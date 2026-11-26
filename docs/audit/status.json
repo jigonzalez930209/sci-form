@@ -194,5 +194,13 @@
   "CLI-049": {
     "status": "FIXED",
     "notes": "simplified-neb-path: spring_k negativo/NaN y step_size negativo/NaN no se validaban (NaN pasaba el <=0), los flags negativos se parseaban como opciones y las coords no se comprobaban finitas. Ahora validacion finita con spring_k>=0, step>0, coords finitas y allow_hyphen_values; CCO start=end n=3 genera 3 imagenes con energias finitas y nota de que no es CI-NEB. Docs con limites de opciones; test CLI de imagenes y errores; Python usa el mismo core."
+  },
+  "CLI-050": {
+    "status": "FIXED",
+    "notes": "neb-energy: los 7 backends funcionan (uff 6.9930, mmff94 2.3254, pm3 -14379.22, xtb/gfn2 -7146.24, gfn1 -7629.47, hf3c -94898.47 kcal/mol) y validan SMILES/coords; se anadio validacion de coords finitas (NaN/Inf) en el core. Docs con backends y energias absolutas no comparables; nueva pagina neb-paths con diagrama y limites."
+  },
+  "CLI-051": {
+    "status": "FIXED",
+    "notes": "neb-gradient: devuelve la energia del mismo backend y 3N gradientes en kcal/mol/A; energia coincide con neb-energy en uff/mmff94/pm3/xtb/gfn1/gfn2/hf3c (test CLI, 53 s), errores de metodo/SMILES/coords exit 1; validacion de coords finitas anadida; documentado que usa los gradientes ya validados (analitico/estacionario/diferencias) y que no es CI-NEB."
   }
 }

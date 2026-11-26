@@ -1064,3 +1064,53 @@ fn simplified_neb_path_validates_parameters_and_coordinates() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn neb_energy_and_gradient_agree_across_backends() {
+    let smiles = "CCO";
+    let coords = "[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]";
+    for method in ["uff", "mmff94", "pm3", "xtb", "hf3c"] {
+        let energy = Command::new(bin())
+            .args(["neb-energy", smiles, coords, "--method", method])
+            .output()
+            .unwrap();
+        assert_eq!(energy.status.code(), Some(0), "{method}");
+        let energy_value: serde_json::Value = serde_json::from_slice(&energy.stdout).unwrap();
+        assert!(energy_value["energy_kcal_mol"]
+            .as_f64()
+            .unwrap()
+            .is_finite());
+
+        let gradient = Command::new(bin())
+            .args(["neb-gradient", smiles, coords, "--method", method])
+            .output()
+            .unwrap();
+        assert_eq!(gradient.status.code(), Some(0), "{method}");
+        let gradient_value: serde_json::Value = serde_json::from_slice(&gradient.stdout).unwrap();
+        assert_eq!(
+            gradient_value["gradient_kcal_mol_ang"]
+                .as_array()
+                .unwrap()
+                .len(),
+            27
+        );
+        assert!(
+            (gradient_value["energy_kcal_mol"].as_f64().unwrap()
+                - energy_value["energy_kcal_mol"].as_f64().unwrap())
+            .abs()
+                < 1e-9,
+            "{method}"
+        );
+    }
+
+    for cmd in ["neb-energy", "neb-gradient"] {
+        for args in [
+            vec![cmd, smiles, coords, "--method", "foo"],
+            vec![cmd, "not_a_smiles", coords],
+            vec![cmd, smiles, "[0,0,0]"],
+        ] {
+            let out = Command::new(bin()).args(args).output().unwrap();
+            assert_eq!(out.status.code(), Some(1), "{cmd}");
+        }
+    }
+}

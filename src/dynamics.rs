@@ -864,18 +864,32 @@ pub fn compute_simplified_neb_path_configurable(
 /// - `"coords length {n} != 3 * atoms {m}"` when the coordinate array does not
 ///   hold exactly three coordinates per atom.
 /// - Any error raised by the selected energy backend.
+fn validate_neb_coords(coords: &[f64], n_xyz: usize) -> Result<(), String> {
+    if coords.len() != n_xyz {
+        return Err(format!(
+            "coords length {} != 3 * atoms {}",
+            coords.len(),
+            n_xyz / 3
+        ));
+    }
+    if let Some((index, value)) = coords
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
+        ));
+    }
+    Ok(())
+}
+
 pub fn neb_backend_energy_kcal(method: &str, smiles: &str, coords: &[f64]) -> Result<f64, String> {
     let backend = NebBackend::from_method(method)?;
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
-    if coords.len() != n_xyz {
-        return Err(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n_atoms
-        ));
-    }
+    validate_neb_coords(coords, n_xyz)?;
     let elements: Vec<u8> = (0..n_atoms)
         .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
         .collect();
@@ -901,13 +915,7 @@ pub fn neb_backend_energy_and_gradient(
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
-    if coords.len() != n_xyz {
-        return Err(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n_atoms
-        ));
-    }
+    validate_neb_coords(coords, n_xyz)?;
     let elements: Vec<u8> = (0..n_atoms)
         .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
         .collect();
