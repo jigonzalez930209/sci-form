@@ -55,6 +55,17 @@ impl<'a> SmilesParser<'a> {
     /// Returns `Err` with a human-readable message on invalid input.
     pub fn parse(&mut self) -> Result<(), String> {
         self.parse_chain(None)?;
+        if !self.rings.is_empty() {
+            let mut open: Vec<u32> = self.rings.keys().copied().collect();
+            open.sort_unstable();
+            return Err(format!(
+                "Unclosed ring closure(s): {}",
+                open.iter()
+                    .map(|number| number.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
         Ok(())
@@ -792,6 +803,13 @@ impl<'a> SmilesParser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_unclosed_ring_is_rejected() {
+        assert!(Molecule::from_smiles("C1CC").is_err());
+        assert!(Molecule::from_smiles("C%12CC").is_err());
+        assert!(Molecule::from_smiles("C1CC1").is_ok());
+    }
 
     #[test]
     fn test_parse_benzene_aliphatic() {

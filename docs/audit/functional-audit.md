@@ -1,0 +1,207 @@
+# Functional audit
+
+Review of every user-facing functionality: behaviour, documentation,
+diagrams and cross-surface parity. Each row is checked one by one.
+
+## Method
+
+1. Run the catalogue example and inspect the output semantics.
+2. Check edge cases and error paths.
+3. Compare CLI, Rust/Python/WASM where the capability is exposed.
+4. Read the API/algorithm page; add a diagram if the flow is not visible.
+5. Fix defects at the owning layer and add a regression test.
+
+## Inventory
+
+- CLI commands: 120
+- Audited: 7
+- Pending: 113
+
+## CLI catalogue
+
+| ID | Command | Category | Docs | Status | Notes |
+|---|---|---|---|---|---|
+| CLI-001 | `embed` | Getting started | docs/api/cli.md, docs/guide/cli.md | PASS | CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid. |
+| CLI-002 | `batch` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | Exit code era 0 con fallos parciales; ahora 1. Registros por molecula con error, stdin/fichero y XYZ/SDF verificados; docs actualizadas; test guide. |
+| CLI-003 | `parse` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide. |
+| CLI-004 | `info` | Getting started | docs/api/cli.md | FIXED | info mostraba 2.0.0 y una lista de features obsoleta; actualizado a 2.2.0 con GCMC, redes/kMC, sampling, active learning, Raman/VCD/ROA, XPS, EPR; docs alineadas. |
+| CLI-005 | `canonical-smiles` | Structure & chemistry | docs/algorithm/canonical-smiles.md, docs/api/cli.md | PASS | Idempotente y estable al reordenar (C(F)(Cl)(Br)I/IC(Cl)(Br)F -> FC(Cl)(Br)I); [O]/[OH]/O=O[O] preservados; paridad CLI/Python; pagina canonica y diagrama anadidos. |
+| CLI-006 | `sssr` | Structure & chemistry | docs/algorithm/rings-stereo.md, docs/api/cli.md | PASS | Naftaleno 2 anillos de 6 con carbonos fusionados en ambos; benceno 1x6; CCO 0; histograma y atom_ring_count coherentes; pagina rings-stereo y diagrama anadidos. |
+| CLI-007 | `stereo` | Structure & chemistry | docs/algorithm/rings-stereo.md, docs/api/cli.md | PASS | Topologia: centro C(F)(Cl)(Br)I con prioridades I>Br>Cl>F y configuracion nula; con coordenadas tetraedricas devuelve S; E/Z y descriptores extra documentados; pagina rings-stereo. |
+| CLI-008 | `charges` | Structure & chemistry | docs/api/cli.md, docs/experimental/eeq.md | PENDING |  |
+| CLI-009 | `charges-configured` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-010 | `tpsa` | Structure & chemistry | docs/api/cli.md | PENDING |  |
+| CLI-011 | `ecfp` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-012 | `ecfp-batch` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-013 | `tanimoto` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-014 | `rmsd` | Structure & chemistry | docs/algorithm/molecular-alignment.md, docs/api/cli.md | PENDING |  |
+| CLI-015 | `embed-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-016 | `filter-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-017 | `ensemble` | Conformers | docs/api/cli.md, docs/benchmarks.md | PENDING |  |
+| CLI-018 | `ensemble-j-couplings` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-019 | `eht` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-020 | `pm3` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-021 | `xtb` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-022 | `gfn1` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-023 | `gfn2` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-024 | `hf3c` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-025 | `uhf` | Quantum chemistry | docs/api/cli.md | PENDING |  |
+| CLI-026 | `rohf` | Quantum chemistry | docs/api/cli.md | PENDING |  |
+| CLI-027 | `cisd` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-028 | `ani` | Quantum chemistry | docs/api/cli.md | PENDING |  |
+| CLI-029 | `eeq` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-030 | `population` | Quantum chemistry | docs/algorithm/population-analysis.md, docs/api/cli.md | PENDING |  |
+| CLI-031 | `dipole` | Quantum chemistry | docs/algorithm/dipole-moments.md, docs/api/cli.md | PENDING |  |
+| CLI-032 | `esp` | Quantum chemistry | docs/algorithm/electrostatic-potential.md, docs/api/cli.md | PENDING |  |
+| CLI-033 | `dos` | Quantum chemistry | docs/algorithm/density-of-states.md, docs/api/cli.md | PENDING |  |
+| CLI-034 | `dos-multimethod` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-035 | `ir-spectrum-broadened` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-040 | `optimize-framework` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-042 | `uff-breakdown` | Gradients & optimisation | docs/api/cli.md | PENDING |  |
+| CLI-043 | `mmff94-breakdown` | Gradients & optimisation | docs/api/cli.md | PENDING |  |
+| CLI-044 | `sasa` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-045 | `solvation` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-046 | `alpb` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-047 | `d4` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-048 | `cpm` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-049 | `simplified-neb-path` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-050 | `neb-energy` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-051 | `neb-gradient` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-053 | `gsm-compare-backends` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-054 | `htst-rate` | Reaction paths & kinetics | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
+| CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
+| CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
+| CLI-059 | `whim` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-060 | `rdf` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-061 | `getaway` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/api/cli.md | PENDING |  |
+| CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
+| CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
+| CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-071 | `hapticity` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-072 | `parse-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-073 | `write-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-075 | `compute-periodic-dos` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-077 | `bloch-phase` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-078 | `build-bloch-hamiltonian` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-079 | `assemble-periodic-operators` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-080 | `validate-electron-count` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-081 | `edl-profile` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-082 | `edl-capacitance-scan` | Electrochemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-083 | `edl-helmholtz` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-084 | `edl-gouy-chapman` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-085 | `edl-gcs` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-086 | `edl-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-087 | `capacitance-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-088 | `arrhenius-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-089 | `thermal-prop-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-090 | `phase-portrait-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-091 | `band-structure-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-092 | `dos-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-093 | `kpoint-path-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-094 | `fermi-surface-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-095 | `trajectory-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-096 | `reaction-coordinate-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-097 | `chart-to-json` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-098 | `chart-from-json` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-099 | `validate-chart-schema` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-100 | `pka` | Electrochemistry | docs/algorithm/redox-pka.md | PENDING |  |
+| CLI-101 | `redox` | Electrochemistry | docs/algorithm/redox-pka.md | PENDING |  |
+| CLI-102 | `epr` | Spectroscopy | docs/algorithm/epr.md | PENDING |  |
+| CLI-103 | `mp2` | Quantum chemistry | docs/algorithm/mp2.md | PENDING |  |
+| CLI-104 | `xps` | Spectroscopy | docs/algorithm/xps.md | PENDING |  |
+| CLI-105 | `gcmc` | Crystals & materials | docs/algorithm/gcmc.md | PENDING |  |
+| CLI-106 | `network` | Reaction networks | docs/algorithm/reaction-networks.md | PENDING |  |
+| CLI-107 | `raman` | Spectroscopy | docs/algorithm/raman.md | PENDING |  |
+| CLI-108 | `vcd` | Spectroscopy | docs/algorithm/vcd-roa.md | PENDING |  |
+| CLI-109 | `roa` | Spectroscopy | docs/algorithm/vcd-roa.md | PENDING |  |
+| CLI-110 | `qmmm` | Multiscale | docs/algorithm/qmmm.md | PENDING |  |
+| CLI-111 | `free-energy` | Thermodynamics | docs/algorithm/free-energy.md | PENDING |  |
+| CLI-112 | `metadynamics` | Free energy & sampling | docs/validation/full-matrix.md | PENDING |  |
+| CLI-113 | `opes` | Free energy & sampling | - | PENDING |  |
+| CLI-114 | `conformal` | Machine learning | docs/algorithm/active-learning.md | PENDING |  |
+| CLI-115 | `rism` | Solvation | docs/algorithm/rism.md | PENDING |  |
+| CLI-116 | `kmc` | Reaction networks | docs/algorithm/kmc.md | PENDING |  |
+| CLI-117 | `pbe0` | Quantum chemistry | docs/algorithm/hybrid-dft.md | PENDING |  |
+| CLI-118 | `nmr-all` | Spectroscopy | docs/algorithm/nmr-all.md | PENDING |  |
+| CLI-119 | `nmr-isotopes` | Spectroscopy | docs/algorithm/nmr-all.md | PENDING |  |
+| CLI-120 | `active-learning` | Machine learning | docs/algorithm/active-learning.md | PENDING |  |
+
+## Audit log
+
+### CLI-001 `embed`
+
+- Category: Getting started
+- Example: `sci-form embed "CCO"`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **PASS**
+- Notes: CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid.
+
+### CLI-002 `batch`
+
+- Category: Getting started
+- Example: `printf 'CCO\nc1ccccc1\n' | sci-form batch -f xyz`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: Exit code era 0 con fallos parciales; ahora 1. Registros por molecula con error, stdin/fichero y XYZ/SDF verificados; docs actualizadas; test guide.
+
+### CLI-003 `parse`
+
+- Category: Getting started
+- Example: `sci-form parse "c1ccccc1"`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide.
+
+### CLI-004 `info`
+
+- Category: Getting started
+- Example: `sci-form info`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: info mostraba 2.0.0 y una lista de features obsoleta; actualizado a 2.2.0 con GCMC, redes/kMC, sampling, active learning, Raman/VCD/ROA, XPS, EPR; docs alineadas.
+
+### CLI-005 `canonical-smiles`
+
+- Category: Structure & chemistry
+- Example: `sci-form canonical-smiles "C(F)(Cl)(Br)I"`
+- Docs: docs/algorithm/canonical-smiles.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Idempotente y estable al reordenar (C(F)(Cl)(Br)I/IC(Cl)(Br)F -> FC(Cl)(Br)I); [O]/[OH]/O=O[O] preservados; paridad CLI/Python; pagina canonica y diagrama anadidos.
+
+### CLI-006 `sssr`
+
+- Category: Structure & chemistry
+- Example: `sci-form sssr "c1ccc2ccccc2c1"`
+- Docs: docs/algorithm/rings-stereo.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Naftaleno 2 anillos de 6 con carbonos fusionados en ambos; benceno 1x6; CCO 0; histograma y atom_ring_count coherentes; pagina rings-stereo y diagrama anadidos.
+
+### CLI-007 `stereo`
+
+- Category: Structure & chemistry
+- Example: `sci-form stereo "C(F)(Cl)(Br)I"`
+- Docs: docs/algorithm/rings-stereo.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Topologia: centro C(F)(Cl)(Br)I con prioridades I>Br>Cl>F y configuracion nula; con coordenadas tetraedricas devuelve S; E/Z y descriptores extra documentados; pagina rings-stereo.
+
+## Queue
+
+The next pending rows are audited in catalogue order. New functional
+areas (Rust API, Python, WASM, docs pages) are appended to this table
+as their own IDs once the CLI catalogue is complete.

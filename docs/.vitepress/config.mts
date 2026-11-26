@@ -111,6 +111,8 @@ export default defineConfig({
           items: [
             { text: 'Pipeline Overview', link: '/algorithm/overview' },
             { text: 'SMILES Parsing', link: '/algorithm/smiles-parsing' },
+            { text: 'Canonical SMILES', link: '/algorithm/canonical-smiles' },
+            { text: 'Rings & Stereochemistry', link: '/algorithm/rings-stereo' },
             { text: 'Distance Geometry', link: '/algorithm/distance-geometry' },
             { text: 'Bounds Matrix', link: '/algorithm/bounds-matrix' },
             { text: 'Embedding', link: '/algorithm/embedding' },

@@ -269,6 +269,10 @@ Processing molecules from molecules.smi (auto threads)...
 Done: 3/3 OK, 0 failed, 0.0s total (2.9 ms/mol)
 ```
 
+The JSON array still contains one record per input molecule, including per-molecule
+`error` fields. `batch` exits with code `1` when at least one molecule fails, so CI
+scripts can detect partial failures while keeping the successful records.
+
 ---
 
 ### `parse`
@@ -305,10 +309,13 @@ sci-form info
 
 ```bash
 $ sci-form info
-sci-form 2.0.0
+sci-form 2.2.0
 Features: ETKDG distance geometry, CSD torsion patterns, SMARTS matching
-  EHT, PM3, xTB, GFN1, GFN2, HF-3c, ANI, Gasteiger charges, SASA, ESP,
-   DOS, MMFF94, UFF, stereochemistry, solvation, SSSR, ECFP, Tanimoto, cell, MOF assembly
+  EHT, PM3, xTB, GFN1, GFN2, HF-3c, ANI, PBE0 DFT, MP2, QM/MM,
+   charges, SASA, ESP, DOS, MMFF94, UFF, stereochemistry, solvation, SSSR,
+   ECFP, Tanimoto, NMR, IR, UV-Vis, Raman, VCD, ROA, XPS, EPR, cells, MOFs,
+   GCMC adsorption, reaction networks, kMC, metadynamics, OPES, replica exchange,
+   active learning
 Formats: JSON, XYZ, SDF
 Bindings: CLI, Python (PyO3), TypeScript (WASM)
 ```

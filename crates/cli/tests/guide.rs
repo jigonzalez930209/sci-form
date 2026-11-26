@@ -98,3 +98,44 @@ fn completions_are_generated() {
     assert!(out.status.success());
     assert!(String::from_utf8_lossy(&out.stdout).contains("sci-form"));
 }
+
+#[test]
+fn batch_reports_partial_failure_with_exit_one() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let mut child = Command::new(bin())
+        .arg("batch")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(b"CCO\nnot_a_smiles\n")
+        .unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "batch must report partial failure"
+    );
+    let records: Vec<serde_json::Value> = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(records.len(), 2);
+    assert!(records[0]["error"].is_null());
+    assert!(records[1]["error"].is_string());
+}
+
+#[test]
+fn parse_rejects_an_unclosed_ring() {
+    let out = Command::new(bin())
+        .args(["parse", "C1CC"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("Unclosed ring"), "{text}");
+}
