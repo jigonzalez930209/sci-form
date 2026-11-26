@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 35
-- Pending: 85
+- Audited: 37
+- Pending: 83
 
 ## CLI catalogue
 
@@ -56,8 +56,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-033 | `dos` | Quantum chemistry | docs/algorithm/density-of-states.md, docs/api/cli.md | FIXED | dos aceptaba e_min==e_max y producia 500 puntos degenerados en el mismo valor; -s -0.3 y --e-min -20 se parseaban como flags. Ahora validate_dos_params exige e_max>e_min, allow_hyphen_values en sigma/e_min/e_max, test CLI de ventana y errores. La pagina density-of-states tenia API inexistente (compute_dos("O",...), grid_points), defaults falsos (1000), ventana 'automatica', peso PDOS sin overlap y export JSON mal atribuido; reescrita con compute_dos/compute_pdos reales, formula Mulliken S, ejemplo CLI -20..-5 (1.152776 en -8 eV) y reexports dos_mse/export_dos_json; Python ValueError y test. |
 | CLI-034 | `dos-multimethod` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | dos-multimethod tenia los mismos flags negativos mal parseados; el CLI serializaba method como 'Eht' mientras Python/docs usan 'eht'; Python no validaba coords y devolvia RuntimeError en ventana igual. Ahora allow_hyphen_values, DosMethod con serde lowercase, validate_dos_params publico y usado por Python (ValueError + coords), test CLI de eht/xtb/hf3c con gaps, y docs con ejemplo real -20..-5, method lowercase y errores. |
 | CLI-035 | `ir-spectrum-broadened` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | ir-spectrum-broadened: (1) el fallback de asignacion era ciego a elementos y etiquetaba agua como C-H/C-O; ahora el fallback con elementos es 'unassigned' y el indice de asignacion ya no se desplaza por modos <400. (2) n_points<2 se clampeaba, gamma<=0 se clampeaba a 1e-6, wn_min>=wn_max generaba rejilla descendente, step_size<=0 no se validaba; ahora validate_ir_spectrum_params y validacion de step_size devuelven exit 1. (3) flags negativos se parseaban como opciones; allow_hyphen_values. (4) broadening desconocido decia 'Invalid method'. Python expone assignment y ValueError; WASM ya no trata step negativo como default. Docs corregidas (step 0.005, firmas HessianMethod/compute_pdos, O(N^2), APIs Python/WASM, assignments) y tests CLI/unitarios. |
-| CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
-| CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
+| CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | FIXED | pm3-gradient funciona (agua: energy -324.898755 eV = pm3 total, Hof -53.234595, suma de fuerzas ~1.7e-10; F80 vs diferencias finitas PASS) y valida geometria/Z. Docs: ejemplo obsoleto, coste decia '6N SCF runs' (son 6N rebuilds + 1 SCF), y afirmaba que open-shell devuelve error cuando puede usar el fallback legacy; corregido. Test CLI de energia/suma y errores. |
+| CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A). |
 | CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-040 | `optimize-framework` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -423,6 +423,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: ir-spectrum-broadened: (1) el fallback de asignacion era ciego a elementos y etiquetaba agua como C-H/C-O; ahora el fallback con elementos es 'unassigned' y el indice de asignacion ya no se desplaza por modos <400. (2) n_points<2 se clampeaba, gamma<=0 se clampeaba a 1e-6, wn_min>=wn_max generaba rejilla descendente, step_size<=0 no se validaba; ahora validate_ir_spectrum_params y validacion de step_size devuelven exit 1. (3) flags negativos se parseaban como opciones; allow_hyphen_values. (4) broadening desconocido decia 'Invalid method'. Python expone assignment y ValueError; WASM ya no trata step negativo como default. Docs corregidas (step 0.005, firmas HessianMethod/compute_pdos, O(N^2), APIs Python/WASM, assignments) y tests CLI/unitarios.
+
+### CLI-036 `pm3-gradient`
+
+- Category: Gradients & optimisation
+- Example: `sci-form pm3-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: pm3-gradient funciona (agua: energy -324.898755 eV = pm3 total, Hof -53.234595, suma de fuerzas ~1.7e-10; F80 vs diferencias finitas PASS) y valida geometria/Z. Docs: ejemplo obsoleto, coste decia '6N SCF runs' (son 6N rebuilds + 1 SCF), y afirmaba que open-shell devuelve error cuando puede usar el fallback legacy; corregido. Test CLI de energia/suma y errores.
+
+### CLI-037 `xtb-gradient`
+
+- Category: Gradients & optimisation
+- Example: `sci-form xtb-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A).
 
 ## Queue
 

@@ -1232,10 +1232,13 @@ projection caveat.
 
 ### `pm3-gradient`, `xtb-gradient`
 
-Energy gradients in **eV/Å** per atom. PM3 uses stationary-density (Pulay-free) differentiation; xTB uses warm-started central differences (5·10⁻⁴ Å) of
-the energy that the matching command returns: `pm3-gradient` differentiates the
+Energy gradients in **eV/Å** per atom. PM3 uses stationary-density (Pulay-free)
+differentiation; xTB uses warm-started central differences (5·10⁻⁴ Å) of the
+energy that the matching command returns: `pm3-gradient` differentiates the
 `pm3` total energy and `xtb-gradient` the `xtb` total energy (which is GFN2-xTB).
-Cost: `6·N` SCF runs. See [PM3 and xTB gradients](/algorithm/semiempirical-gradients).
+Cost: `6·N` fixed-density integral rebuilds plus one SCF for PM3, and `6·N`
+warm-started SCC solves plus one reference solve for xTB. See
+[PM3 and xTB gradients](/algorithm/semiempirical-gradients).
 
 ```
 sci-form pm3-gradient <ELEMENTS_JSON> <COORDS_JSON>
@@ -1243,23 +1246,24 @@ sci-form xtb-gradient <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
 ```bash
-$ sci-form pm3-gradient "$EL" "$COORDS"
+$ sci-form pm3-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[0.778649, 0.255027, 0.293863], [1.426959, 0.399377, -0.030397], "..."],
-  "energy": -623.5433767674897,
-  "heat_of_formation": -53.99776430051929
+  "gradients": [[0.0, 0.0, 0.7114315108651681], [0.0, 0.040422160509479, -0.35571575540416234], [0.0, -0.04042216045263558, -0.355715755631536]],
+  "energy": -324.8987548272898,
+  "heat_of_formation": -53.234594942110505
 }
 
-$ sci-form xtb-gradient "$EL" "$COORDS"
+$ sci-form xtb-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[1.285348, 0.165227, 0.274245], [1.058439, 0.77458, -0.314952], "..."],
-  "energy": -309.8910594776795
+  "gradients": [[-1.1368683772161603e-10, 1.1368683772161603e-10, 0.1511913549734345], [-1.4210854715202004e-10, -0.22761443733543274, -0.07559584386740426], [2.8421709430404007e-11, 0.22761443716490248, -0.0755958439810911]],
+  "energy": -137.97181114461645
 }
 ```
 
-`gradients` has one `[dE/dx, dE/dy, dE/dz]` triple per atom in input order (9 for ethanol), in eV/Å.
-`energy` (eV) equals the `total_energy` of `pm3` / `xtb` for the same input, and `heat_of_formation`
-is in kcal/mol.
+`gradients` has one `[dE/dx, dE/dy, dE/dz]` triple per atom in input order, in
+eV/Å. `energy` (eV) equals the `total_energy` of `pm3` / `xtb` for the same
+input, `heat_of_formation` is in kcal/mol, and the gradient sums to zero within
+numerical noise (translational invariance).
 
 ### `uff-breakdown`, `mmff94-breakdown`
 

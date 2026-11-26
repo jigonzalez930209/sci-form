@@ -150,9 +150,13 @@ function signature.
   practice this only happens for geometries the closed-shell SCF cannot
   represent; the gradient does not expose `notes`, so check `compute_pm3`
   first if a gradient looks implausible.
-* **Open-shell and odd-electron systems.** `compute_pm3_gradient` returns the
-  SCF error (for example an odd electron count). Use `compute_uhf` / `compute_rohf` for
-  open-shell energies; they have no gradient.
+* **Open-shell and odd-electron systems.** The faithful MOPAC-parity PM3
+  solver rejects odd electron counts, so `solve_pm3` may fall back to the
+  legacy NDDO path (recorded in its `notes`). The gradient differentiates
+  whichever surface `compute_pm3` returns, so the energies agree, but
+  `Pm3GradientResult` does not carry the solver note. Check `compute_pm3` on
+  the same geometry when a gradient looks implausible. For open-shell
+  energies use `compute_uhf` / `compute_rohf`; they have no gradient.
 * **Errors.** An SCF failure at the reference geometry or at any displaced
   geometry is returned unchanged (`Err(SciFormError)` in Rust; in Python
   `ValueError` for a malformed geometry, `NotConvergedError` for a

@@ -554,3 +554,45 @@ fn ir_spectrum_validates_parameters_and_keeps_assignments_element_aware() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn semiempirical_gradients_match_their_energy_and_sum_to_zero() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    for (gradient_cmd, energy_cmd) in [("pm3-gradient", "pm3"), ("xtb-gradient", "xtb")] {
+        let grad = Command::new(bin())
+            .args([gradient_cmd, elements, coords])
+            .output()
+            .unwrap();
+        assert_eq!(grad.status.code(), Some(0), "{gradient_cmd}");
+        let value: serde_json::Value = serde_json::from_slice(&grad.stdout).unwrap();
+        let gradients = value["gradients"].as_array().unwrap();
+        assert_eq!(gradients.len(), 3);
+        for axis in 0..3 {
+            let sum: f64 = gradients.iter().map(|g| g[axis].as_f64().unwrap()).sum();
+            assert!(sum.abs() < 1e-5, "{gradient_cmd} axis {axis}: {sum}");
+        }
+
+        let energy = Command::new(bin())
+            .args([energy_cmd, elements, coords])
+            .output()
+            .unwrap();
+        let energy_value: serde_json::Value = serde_json::from_slice(&energy.stdout).unwrap();
+        assert!(
+            (value["energy"].as_f64().unwrap() - energy_value["total_energy"].as_f64().unwrap())
+                .abs()
+                < 1e-6,
+            "{gradient_cmd}"
+        );
+    }
+
+    for args in [
+        vec!["pm3-gradient", "[]", "[]"],
+        vec!["pm3-gradient", elements, "[0,0,0]"],
+        vec!["pm3-gradient", "[119]", "[0,0,0]"],
+        vec!["xtb-gradient", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
