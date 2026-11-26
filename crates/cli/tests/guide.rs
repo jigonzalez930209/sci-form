@@ -276,3 +276,44 @@ fn ani_supports_every_documented_element() {
     assert_eq!(unsupported.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&unsupported.stderr).contains("Unsupported element Z=2"));
 }
+
+#[test]
+fn eeq_validates_input_and_accepts_a_negative_total_charge() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["eeq", elements, coords, "-t", "-1"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["total_charge"].as_f64().unwrap() + 1.0).abs() < 1e-9);
+    let sum: f64 = value["charges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q.as_f64().unwrap())
+        .sum();
+    assert!((sum + 1.0).abs() < 1e-9);
+
+    let empty = Command::new(bin())
+        .args(["eeq", "[]", "[]"])
+        .output()
+        .unwrap();
+    assert_eq!(empty.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&empty.stderr).contains("empty geometry"));
+
+    let mismatch = Command::new(bin())
+        .args(["eeq", elements, "[0,0,0]"])
+        .output()
+        .unwrap();
+    assert_eq!(mismatch.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&mismatch.stderr).contains("positions"));
+
+    let unsupported = Command::new(bin())
+        .args(["eeq", "[119]", "[0,0,0]"])
+        .output()
+        .unwrap();
+    assert_eq!(unsupported.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&unsupported.stderr).contains("Z=1..=86"));
+}

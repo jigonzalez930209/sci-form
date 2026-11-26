@@ -2,7 +2,9 @@
 //!
 //! Electrostatic energy from EEQ charges and numerical gradients.
 
-use super::charges::{compute_eeq_charges, erf_approx, get_eeq_params, EeqConfig};
+use super::charges::{
+    compute_eeq_charges, erf_approx, get_eeq_params, validate_eeq_input, EeqConfig,
+};
 use serde::{Deserialize, Serialize};
 
 /// Result of EEQ energy calculation.
@@ -14,6 +16,21 @@ pub struct EeqEnergyResult {
     pub charges: Vec<f64>,
     /// Fractional coordination numbers (dimensionless).
     pub coordination_numbers: Vec<f64>,
+}
+
+/// Checked EEQ electrostatic energy for external surfaces.
+///
+/// # Errors
+///
+/// Returns an error for invalid geometries, elements outside Z=1..=86, or a
+/// non-finite total charge.
+pub fn compute_eeq_energy_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &EeqConfig,
+) -> Result<EeqEnergyResult, String> {
+    validate_eeq_input(elements, positions, config)?;
+    Ok(compute_eeq_energy(elements, positions, config))
 }
 
 /// Compute EEQ electrostatic energy.

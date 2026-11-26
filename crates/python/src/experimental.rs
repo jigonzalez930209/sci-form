@@ -48,12 +48,20 @@ mod eeq_py {
         coords: Vec<f64>,
         total_charge: f64,
     ) -> PyResult<EeqChargeResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let pos: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let config = sci_form_core::charges_eeq::EeqConfig {
             total_charge,
             regularization: 1e-10,
         };
-        let r = sci_form_core::charges_eeq::compute_eeq_charges(&elements, &pos, &config);
+        let r = sci_form_core::charges_eeq::compute_eeq_charges_checked(&elements, &pos, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(EeqChargeResultPy {
             charges: r.charges,
             coordination_numbers: r.coordination_numbers,
@@ -69,12 +77,20 @@ mod eeq_py {
         coords: Vec<f64>,
         total_charge: f64,
     ) -> PyResult<EeqEnergyResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let pos: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let config = sci_form_core::charges_eeq::EeqConfig {
             total_charge,
             regularization: 1e-10,
         };
-        let r = sci_form_core::charges_eeq::compute_eeq_energy(&elements, &pos, &config);
+        let r = sci_form_core::charges_eeq::compute_eeq_energy_checked(&elements, &pos, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(EeqEnergyResultPy {
             electrostatic_energy: r.electrostatic_energy,
             charges: r.charges,

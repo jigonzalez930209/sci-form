@@ -413,6 +413,46 @@ pub fn compute_eeq_charges(
     }
 }
 
+/// Validate the geometry and configuration before running EEQ.
+///
+/// The unchecked [`compute_eeq_charges`] keeps its historical fallback
+/// behaviour for internal callers; the CLI, Python and WASM surfaces use this
+/// validator so malformed input cannot silently return an empty result.
+pub(crate) fn validate_eeq_input(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &EeqConfig,
+) -> Result<(), String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 86) {
+        return Err(format!(
+            "EEQ supports elements Z=1..=86 (H..Rn); got Z={element}"
+        ));
+    }
+    if !config.total_charge.is_finite() {
+        return Err("total_charge must be a finite number".to_string());
+    }
+    if !config.regularization.is_finite() || config.regularization < 0.0 {
+        return Err("regularization must be finite and non-negative".to_string());
+    }
+    Ok(())
+}
+
+/// Checked EEQ charge calculation for external surfaces.
+///
+/// # Errors
+///
+/// Returns an error for an empty geometry, a length mismatch, a non-finite
+/// coordinate, an element outside Z=1..=86, or a non-finite charge.
+pub fn compute_eeq_charges_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &EeqConfig,
+) -> Result<EeqChargeResult, String> {
+    validate_eeq_input(elements, positions, config)?;
+    Ok(compute_eeq_charges(elements, positions, config))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -466,5 +506,34 @@ mod tests {
     fn test_gamma_damped_asymptotic() {
         let g = gamma_damped(10.0, 1.0, 1.0);
         assert!((g - 0.1).abs() < 0.01, "gamma(10) = {}, expected ~0.1", g);
+    }
+    #[test]
+    fn checked_eeq_rejects_bad_inputs() {
+        let config = EeqConfig::default();
+        let empty = compute_eeq_charges_checked(&[], &[], &config).unwrap_err();
+        assert!(empty.contains("empty geometry"), "{empty}");
+
+        let mismatch =
+            compute_eeq_charges_checked(&[8, 1, 1], &[[0.0, 0.0, 0.0]], &config).unwrap_err();
+        assert!(mismatch.contains("positions"), "{mismatch}");
+
+        let unsupported =
+            compute_eeq_charges_checked(&[119], &[[0.0, 0.0, 0.0]], &config).unwrap_err();
+        assert!(unsupported.contains("Z=1..=86"), "{unsupported}");
+
+        let nan = compute_eeq_charges_checked(&[8], &[[f64::NAN, 0.0, 0.0]], &config).unwrap_err();
+        assert!(nan.contains("non-finite"), "{nan}");
+    }
+
+    #[test]
+    fn checked_eeq_matches_the_unchecked_water_result() {
+        let elements = [8, 1, 1];
+        let pos = water_positions();
+        let config = EeqConfig::default();
+        let checked = compute_eeq_charges_checked(&elements, &pos, &config).unwrap();
+        let plain = compute_eeq_charges(&elements, &pos, &config);
+        assert_eq!(checked.charges, plain.charges);
+        assert_eq!(checked.coordination_numbers, plain.coordination_numbers);
+        assert!((checked.charges[0] + 0.5461).abs() < 1e-3);
     }
 }

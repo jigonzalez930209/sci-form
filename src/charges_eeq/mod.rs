@@ -34,11 +34,13 @@ mod eeqbc_data;
 mod energy;
 
 pub use charges::{
-    compute_eeq_charges, fractional_coordination, get_eeq_params, EeqChargeResult, EeqConfig,
-    EeqParams,
+    compute_eeq_charges, compute_eeq_charges_checked, fractional_coordination, get_eeq_params,
+    EeqChargeResult, EeqConfig, EeqParams,
 };
 pub use eeq2019::compute_eeq2019_charges;
 pub use eeqbc::{
     compute_eeqbc_charges, eeqbc_coordination_numbers, eeqbc_local_charges, EEQBC_MAX_Z,
 };
-pub use energy::{compute_eeq_energy, compute_eeq_gradient, EeqEnergyResult};
+pub use energy::{
+    compute_eeq_energy, compute_eeq_energy_checked, compute_eeq_gradient, EeqEnergyResult,
+};

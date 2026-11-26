@@ -541,6 +541,8 @@ Output (with charges):
 ### `eeq`
 
 Compute EEQ (electronegativity-equalization) geometry-dependent charges.
+Elements Z=1–86 are accepted; elements outside that range, empty geometries and
+length mismatches are rejected with exit code 1.
 
 ```
 sci-form eeq [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
@@ -548,16 +550,20 @@ sci-form eeq [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-t, --total-charge <F>` | `0.0` | Total molecular charge |
+| `-t, --total-charge <F>` | `0.0` | Total molecular charge (negative values: `-t -1`) |
 
 ```bash
-$ sci-form eeq "$EL" "$COORDS"
+$ sci-form eeq "[8,1,1]" "$WATER"
 {
-  "charges": [-0.24266719355854416, -0.025089103301529116, -0.4990266160632522, "..."],
-  "coordination_numbers": [1.8598524075112612, 2.2522901147968173, 1.6024019714740372, "..."],
-  "total_charge": -1.5265566588595902e-15
+  "charges": [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145],
+  "coordination_numbers": [1.6471164240972276, 0.8236554505895528, 0.8236554505895528],
+  "total_charge": -3.3306690738754696e-16
 }
 ```
+
+The charge constraint is enforced exactly: the returned charges sum to
+`--total-charge`. See [EEQ charges](/experimental/eeq) for the model and its
+validation limits.
 
 ---
 

@@ -26,7 +26,10 @@ pub fn compute_eeq_charges(elements: &str, coords_flat: &str, total_charge: f64)
         total_charge,
         regularization: 1e-10,
     };
-    let r = sci_form::charges_eeq::compute_eeq_charges(&elems, &pos, &config);
+    let r = match sci_form::charges_eeq::compute_eeq_charges_checked(&elems, &pos, &config) {
+        Ok(r) => r,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({
         "charges": r.charges,
         "coordination_numbers": r.coordination_numbers,
@@ -48,7 +51,10 @@ pub fn compute_eeq_energy(elements: &str, coords_flat: &str, total_charge: f64) 
         total_charge,
         regularization: 1e-10,
     };
-    let r = sci_form::charges_eeq::compute_eeq_energy(&elems, &pos, &config);
+    let r = match sci_form::charges_eeq::compute_eeq_energy_checked(&elems, &pos, &config) {
+        Ok(r) => r,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({
         "electrostatic_energy": r.electrostatic_energy,
         "charges": r.charges,

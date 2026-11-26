@@ -128,7 +128,8 @@ documented as method choices, not as exact analytic gradients.
 | Method | Compared with | Measured separation | Confidence region | Main limitation |
 |---|---|---|---|---|
 | Gasteiger charges | RDKit | 8.33e-17 e | 251 neutral organic molecules | no metals, no periodic systems |
-| EEQ charges | multicharge 0.6.0 | 6.90e-12 e; coordination numbers 1.91e-11 | 23 molecules | main-group plus selected metals; no periodic boundary conditions |
+| EEQ charges (base model) | no external gate in-tree | — | water/ethanol invariants; gradients vs finite differences | fitted parameters; generic fallback outside the fitted subset |
+| EEQ-BC charges | multicharge 0.6.0 | 6.90e-12 e; coordination numbers 1.91e-11 | 23 molecules | main-group plus selected metals; no periodic boundary conditions |
 | EEQ2019 charges | independent NumPy oracle | 6.08e-7 e; total charge 8.33e-17 e | 14 cases | same equations, not an experimental reference |
 | Mulliken charges | PySCF 2.14.0 | 8.56e-8 e | 11 molecules, STO-3G | basis-set dependent; no NPA/NBO |
 | SCF dipole | PySCF 2.14.0 | 1.83e-7 D | 11 molecules, STO-3G | no correlation; minimal basis |

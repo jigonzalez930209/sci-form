@@ -37,15 +37,17 @@ pub fn cmd_eeq(elements: &str, coords: &str, total_charge: f64) {
         total_charge,
         regularization: 1e-10,
     };
-    let r = sci_form::charges_eeq::compute_eeq_charges(&elems, &positions, &config);
-    println!(
-        "{}",
-        serde_json::json!({
-            "charges": r.charges,
-            "coordination_numbers": r.coordination_numbers,
-            "total_charge": r.total_charge
-        })
-    );
+    match sci_form::charges_eeq::compute_eeq_charges_checked(&elems, &positions, &config) {
+        Ok(r) => println!(
+            "{}",
+            serde_json::json!({
+                "charges": r.charges,
+                "coordination_numbers": r.coordination_numbers,
+                "total_charge": r.total_charge
+            })
+        ),
+        Err(error) => crate::format::fail(format!("EEQ error: {error}")),
+    }
 }
 
 /// ALPB implicit solvation.

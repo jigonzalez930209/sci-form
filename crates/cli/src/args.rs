@@ -615,7 +615,7 @@ pub enum Commands {
     Eeq {
         elements: String,
         coords: String,
-        #[arg(short, long, default_value_t = 0.0)]
+        #[arg(short, long, default_value_t = 0.0, allow_hyphen_values = true)]
         total_charge: f64,
     },
 

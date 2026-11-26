@@ -7,12 +7,16 @@
 
 ## Validation and limits
 
-| Question | Answer |
-|---|---|
-| Compared with | multicharge 0.6.0 and an independent NumPy EEQ2019 oracle |
-| Measured separation | charges 6.9e-12 e; coordination numbers 1.9e-11; EEQ2019 charge 6.1e-7 e |
-| Confidence region | 23 molecules vs multicharge; 14 EEQ2019 cases |
-| Main limitation | numerical gradients; no periodic boundary conditions; parameter coverage is not universal |
+| Variant | Compared with | Measured separation | Confidence region |
+|---|---|---|---|
+| EEQ (this page, base model) | internal invariants only — no external gate in-tree | charge neutrality and water/ethanol sanity; gradients vs finite differences | fitted parameter set |
+| EEQ-BC | multicharge 0.6.0 (`--model eeqbc`) | charges 6.9e-12 e; coordination numbers 1.9e-11 | 23 molecules |
+| EEQ2019 | independent NumPy oracle | charge 6.1e-7 e; total charge 8.3e-17 e | 14 cases |
+
+Main limitations: numerical gradients, no periodic boundary conditions, and
+parameter coverage is not universal. Elements without element-specific fitted
+parameters fall back to generic values, so use EEQ-BC or EEQ2019 for
+quantitative work on those elements.
 
 The raw rows and the exact tolerances are in the
 [full validation matrix](/validation/full-matrix).
@@ -60,28 +64,40 @@ where $\sigma_{ij}$ is derived from atomic charge radii. The damping exponent wa
 ```rust
 use sci_form::charges_eeq::*;
 
+let config = EeqConfig {
+    total_charge: 0.0,
+    regularization: 1e-10,
+};
+
 // Compute EEQ charges
-let result = compute_eeq_charges(&elements, &positions, total_charge);
+let result = compute_eeq_charges(&elements, &positions, &config);
 // result.charges: Vec<f64>
 // result.coordination_numbers: Vec<f64>
+
+// Checked entry point used by the CLI, Python and WASM surfaces
+let checked = compute_eeq_charges_checked(&elements, &positions, &config)?;
 
 // Fractional coordination numbers
 let cn = fractional_coordination(&elements, &positions);
 
 // EEQ electrostatic energy
-let energy_result = compute_eeq_energy(&elements, &positions, total_charge);
-// energy_result.energy_kcal_mol: f64
+let energy_result = compute_eeq_energy(&elements, &positions, &config);
+// energy_result.electrostatic_energy: f64 (kcal/mol)
 // energy_result.charges: Vec<f64>
 
-// Numerical gradient
-let gradient = compute_eeq_gradient(&elements, &positions, total_charge, 0.001);
+// Numerical gradient (central differences, internal step 1e-4 Å)
+let gradient = compute_eeq_gradient(&elements, &positions, &config);
 ```
 
 ---
 
 ## Supported Elements
 
-Full coverage for Z=1–86: H through Rn, including all 3d/4d/5d transition metals (Ti–Au), lanthanides (La–Lu), and period-6 main-group elements.
+Z=1–86 (H through Rn) are accepted, including all 3d/4d/5d transition metals
+(Ti–Au), lanthanides (La–Lu) and period-6 main-group elements. This is the
+accepted range, not a claim that every element has a dedicated fitted
+parameter set; see the limitation above. The CLI, Python and WASM surfaces
+reject Z=0 and Z>86 instead of silently using generic parameters.
 
 ---
 

@@ -110,5 +110,9 @@
   "CLI-028": {
     "status": "FIXED",
     "notes": "El CLI ani solo construia redes para H/C/N/O, aunque ANI_ELEMENTS y la documentacion incluyen F/S/Cl: esos tres elementos fallaban con 'No model weights'. Ahora usa ANI_ELEMENTS (7 elementos); agua 0.240398 Ha y fuerzas identicas en CLI/Python/WASM; 22 tests ANI (incluye fuerzas vs diferencias finitas); Python devuelve ValueError para elementos no soportados; docs con ejemplo real y unidades Hartree corregidas."
+  },
+  "CLI-029": {
+    "status": "FIXED",
+    "notes": "eeq aceptaba geometria vacia o coords desacompasadas y devolvia cargas [] con exit 0; Z=119 producia carga 0; -t -1 no se parseaba. Ahora compute_eeq_charges_checked valida geometria, Z=1..86 y carga finita (CLI/Python/WASM), -t -1 funciona; agua O -0.546085, H +0.273043, suma 0; Python ValueError y paridad WASM. Docs: ejemplo real, rango de elementos, firmas API corregidas y tabla de validacion separa EEQ base (sin gate externo) de EEQ-BC (multicharge)."
   }
 }
