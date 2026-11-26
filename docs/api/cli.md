@@ -469,17 +469,21 @@ sci-form sasa [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-p, --probe-radius <F>` | `1.4` | Probe radius in Å |
+| `-p, --probe-radius <F>` | `1.4` | Probe radius in Å (≥ 0) |
 
 ```bash
-$ sci-form sasa "$EL" "$COORDS"
+$ sci-form sasa "[8,1,1]" "$WATER"
 {
-  "total_sasa": 198.45192083308308,
-  "atom_sasa": [7.296087138574494, 3.3964543576122646, 30.692836626796677, "..."],
+  "total_sasa": 121.68973804445778,
+  "atom_sasa": [53.90778214815562, 33.802489755074966, 33.97946614122719],
   "probe_radius": 1.4,
   "num_points": 960
 }
 ```
+
+A probe radius of 0 gives the van der Waals surface; negative or non-finite
+values exit 1. Elements without an explicit Bondi radius use the generic
+1.70 Å fallback. See [solvent-accessible surface](/algorithm/surface-area).
 
 ---
 

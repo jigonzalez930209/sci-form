@@ -1379,6 +1379,13 @@ pub fn compute_sasa(
     probe_radius: Option<f64>,
 ) -> Result<surface::sasa::SasaResult, SciFormError> {
     validation::validate_flat_geometry(elements, coords_flat)?;
+    if let Some(probe) = probe_radius {
+        if !probe.is_finite() || probe < 0.0 {
+            return Err(SciFormError::from(format!(
+                "probe_radius must be finite and >= 0 Å (got {probe})"
+            )));
+        }
+    }
     let positions: Vec<[f64; 3]> = coords_flat
         .as_chunks::<3>()
         .0

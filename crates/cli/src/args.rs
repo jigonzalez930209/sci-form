@@ -90,7 +90,7 @@ pub enum Commands {
         /// JSON array of flat xyz coords
         coords: String,
         /// Probe radius in Å (default 1.4)
-        #[arg(short, long, default_value_t = 1.4)]
+        #[arg(short, long, default_value_t = 1.4, allow_hyphen_values = true)]
         probe_radius: f64,
     },
     /// Mulliken & Löwdin population analysis (requires EHT)
@@ -227,7 +227,7 @@ pub enum Commands {
         #[arg(short, long)]
         charges: Option<String>,
         /// Probe radius in Å
-        #[arg(short, long, default_value_t = 1.4)]
+        #[arg(short, long, default_value_t = 1.4, allow_hyphen_values = true)]
         probe_radius: f64,
     },
     /// Compute SSSR (Smallest Set of Smallest Rings)

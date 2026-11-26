@@ -803,3 +803,34 @@ fn force_field_breakdowns_sum_to_their_totals() {
         }
     }
 }
+
+#[test]
+fn sasa_reports_the_expected_water_area_and_validates_the_probe() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["sasa", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["total_sasa"].as_f64().unwrap() - 121.689738).abs() < 1e-5);
+    assert_eq!(value["atom_sasa"].as_array().unwrap().len(), 3);
+    assert_eq!(value["num_points"], 960);
+
+    let vdw = Command::new(bin())
+        .args(["sasa", elements, coords, "--probe-radius", "0"])
+        .output()
+        .unwrap();
+    let vdw_value: serde_json::Value = serde_json::from_slice(&vdw.stdout).unwrap();
+    assert!(vdw_value["total_sasa"].as_f64().unwrap() < value["total_sasa"].as_f64().unwrap());
+
+    for args in [
+        vec!["sasa", elements, coords, "--probe-radius", "-1"],
+        vec!["sasa", "[]", "[]"],
+        vec!["sasa", elements, "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

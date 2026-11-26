@@ -146,6 +146,7 @@ export default defineConfig({
             { text: 'Dipole Moments', link: '/algorithm/dipole-moments' },
             { text: 'Redox & pKa', link: '/algorithm/redox-pka' },
             { text: '3D-RISM Solvation', link: '/algorithm/rism' },
+            { text: 'Solvent-Accessible Surface', link: '/algorithm/surface-area' },
             { text: 'Enhanced Sampling', link: '/algorithm/enhanced-sampling' },
             { text: 'Alchemical Free Energy', link: '/algorithm/free-energy' },
             { text: 'Kinetic Monte Carlo', link: '/algorithm/kmc' },

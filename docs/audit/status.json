@@ -170,5 +170,9 @@
   "CLI-043": {
     "status": "PASS",
     "notes": "mmff94-breakdown: CCO terms bond 1.391349, angle 3.127397, stretch_bend -0.732929, torsion -2.216336, vdw 0.755909 (oop/electrostatic omitidos por ser cero); suma 2.3253890756250906 = compute_mmff94_energy; docs aclaran omision de ceros y ejemplo real; test CLI de suma."
+  },
+  "CLI-044": {
+    "status": "FIXED",
+    "notes": "sasa: -p -1 se parseaba como flag y no habia validacion de probe; WASM trataba probe<=0 como 'usar default' (0 no daba superficie vdW y -1 se ignoraba). Ahora allow_hyphen_values, compute_sasa valida probe finito >=0, WASM pasa Some siempre; agua 121.689738 A^2, probe 0 -> 36.206395, Z>86 usa fallback 1.70 documentado. Docs: nueva pagina surface-area (Shrake-Rupley, radios Bondi/fallback, F28 60 moleculas 1.53% vs 2%, SAS no SES) y ejemplo real; tests CLI."
   }
 }

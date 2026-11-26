@@ -24,12 +24,9 @@ pub fn compute_sasa(elements: &str, coords_flat: &str, probe_radius: f64) -> Str
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let pr = if probe_radius <= 0.0 {
-        None
-    } else {
-        Some(probe_radius)
-    };
-    match sci_form::compute_sasa(&elems, &flat, pr) {
+    // `0.0` is a valid probe radius (van der Waals surface); negative
+    // values must reach the validator instead of selecting the default.
+    match sci_form::compute_sasa(&elems, &flat, Some(probe_radius)) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
     }

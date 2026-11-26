@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 43
-- Pending: 77
+- Audited: 44
+- Pending: 76
 
 ## CLI catalogue
 
@@ -64,7 +64,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | uff funciona (CCO: 6.993048 kcal/mol, coincide con el ejemplo) y valida SMILES/coords; un defecto de taxonomia Python hacia RuntimeError en coords mal y lo etiquetaba como error de SMILES. Ahora smiles_or_engine_error devuelve ValueError con el mensaje de coords; test Python y CLI; docs correctas (kcal/mol). |
 | CLI-042 | `uff-breakdown` | Gradients & optimisation | docs/api/cli.md | PASS | uff-breakdown: CCO terms bond 0.597978, angle 5.446584, torsion 0.021754, vdw 0.926732; suma 6.99304843290388 = uff total; errores SMILES/coords exit 1. Docs aclaran que solo se emiten terminos no nulos y ejemplo real; test CLI de suma. |
 | CLI-043 | `mmff94-breakdown` | Gradients & optimisation | docs/api/cli.md | PASS | mmff94-breakdown: CCO terms bond 1.391349, angle 3.127397, stretch_bend -0.732929, torsion -2.216336, vdw 0.755909 (oop/electrostatic omitidos por ser cero); suma 2.3253890756250906 = compute_mmff94_energy; docs aclaran omision de ceros y ejemplo real; test CLI de suma. |
-| CLI-044 | `sasa` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-044 | `sasa` | Surface, solvation & dispersion | docs/algorithm/surface-area.md, docs/api/cli.md | FIXED | sasa: -p -1 se parseaba como flag y no habia validacion de probe; WASM trataba probe<=0 como 'usar default' (0 no daba superficie vdW y -1 se ignoraba). Ahora allow_hyphen_values, compute_sasa valida probe finito >=0, WASM pasa Some siempre; agua 121.689738 A^2, probe 0 -> 36.206395, Z>86 usa fallback 1.70 documentado. Docs: nueva pagina surface-area (Shrake-Rupley, radios Bondi/fallback, F28 60 moleculas 1.53% vs 2%, SAS no SES) y ejemplo real; tests CLI. |
 | CLI-045 | `solvation` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-046 | `alpb` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-047 | `d4` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -487,6 +487,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md
 - Status: **PASS**
 - Notes: mmff94-breakdown: CCO terms bond 1.391349, angle 3.127397, stretch_bend -0.732929, torsion -2.216336, vdw 0.755909 (oop/electrostatic omitidos por ser cero); suma 2.3253890756250906 = compute_mmff94_energy; docs aclaran omision de ceros y ejemplo real; test CLI de suma.
+
+### CLI-044 `sasa`
+
+- Category: Surface, solvation & dispersion
+- Example: `sci-form sasa '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/surface-area.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: sasa: -p -1 se parseaba como flag y no habia validacion de probe; WASM trataba probe<=0 como 'usar default' (0 no daba superficie vdW y -1 se ignoraba). Ahora allow_hyphen_values, compute_sasa valida probe finito >=0, WASM pasa Some siempre; agua 121.689738 A^2, probe 0 -> 36.206395, Z>86 usa fallback 1.70 documentado. Docs: nueva pagina surface-area (Shrake-Rupley, radios Bondi/fallback, F28 60 moleculas 1.53% vs 2%, SAS no SES) y ejemplo real; tests CLI.
 
 ## Queue
 
