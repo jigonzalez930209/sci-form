@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 59
-- Pending: 61
+- Audited: 60
+- Pending: 60
 
 ## CLI catalogue
 
@@ -80,7 +80,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | FIXED | solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated. |
 | CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | FIXED | analyze-gsm-mbh-htst-step con endpoints identicos (ejemplo del catalogo) devolvia activation 9.3e36 kcal/mol, ts_coords ~1e16 A, frecuencias MBH a cero y rates 0 con exit 0. Causa: grow_string y refine_saddle aplicaban step_size*gradiente sin tope; ahora el desplazamiento se limita a step_size A, el backend rechaza caminos/TS no finitos o >1e4 A y activation no fisica, y el adaptador exige endpoints distintos y un TS interior por encima de ambos endpoints. Ejemplo del catalogo cambiado a etano staggered/120 (Ea 2.0818, Ea_rev 2.0971, TS 5.8435, imag -127.42 cm^-1); H2 monotono y endpoints identicos dan error claro. Docs con ejemplo real y caveat; tests CLI y unitarios GSM. |
 | CLI-059 | `whim` | Descriptors & machine learning | docs/algorithm/whim.md, docs/api/cli.md | FIXED | whim: geometria vacia o coords desacompasadas devolvian eigenvalores 0 y exit 0 (n=min(elements,positions)). Ahora compute_whim_checked valida geometria y CLI/Python/WASM devuelven error; agua planar da eigenvalues [0.0641619,0.0341862,0], total_spread 0.0983481, anisotropy 1.0; pesos unit/mass/volume/electronegativity/polarizability. Docs: nueva pagina whim con formulas y limites; ejemplo real; tests CLI y paridad Python/WASM. |
-| CLI-060 | `rdf` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-060 | `rdf` | Descriptors & machine learning | docs/algorithm/rdf-descriptors.md, docs/api/cli.md | FIXED | rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM. |
 | CLI-061 | `getaway` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/api/cli.md | PENDING |  |
 | CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -615,6 +615,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/whim.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: whim: geometria vacia o coords desacompasadas devolvian eigenvalores 0 y exit 0 (n=min(elements,positions)). Ahora compute_whim_checked valida geometria y CLI/Python/WASM devuelven error; agua planar da eigenvalues [0.0641619,0.0341862,0], total_spread 0.0983481, anisotropy 1.0; pesos unit/mass/volume/electronegativity/polarizability. Docs: nueva pagina whim con formulas y limites; ejemplo real; tests CLI y paridad Python/WASM.
+
+### CLI-060 `rdf`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form rdf '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' --n-points 3`
+- Docs: docs/algorithm/rdf-descriptors.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM.
 
 ## Queue
 

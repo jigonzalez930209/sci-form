@@ -1398,3 +1398,33 @@ fn whim_reports_planar_water_and_validates_geometry() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn rdf_reports_pair_counts_and_validates_sampling() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["rdf", elements, coords, "--n-points", "16"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_pairs"], 3);
+    assert_eq!(value["radii"].as_array().unwrap().len(), 16);
+    assert_eq!(value["rdf_unweighted"].as_array().unwrap().len(), 16);
+
+    for args in [
+        vec!["rdf", elements, coords, "--beta", "0"],
+        vec!["rdf", elements, coords, "--beta", "-10"],
+        vec!["rdf", elements, coords, "--r-max", "0"],
+        vec!["rdf", elements, coords, "--r-max", "-1"],
+        vec!["rdf", elements, coords, "--n-points", "1"],
+        vec!["rdf", elements, coords, "--charges", "[0.0]"],
+        vec!["rdf", "[]", "[]"],
+        vec!["rdf", elements, "[0,0,0]"],
+        vec!["rdf", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

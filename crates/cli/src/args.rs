@@ -419,10 +419,10 @@ pub enum Commands {
         #[arg(long)]
         charges: Option<String>,
         /// Gaussian smoothing factor in Å⁻²
-        #[arg(long, default_value_t = 100.0)]
+        #[arg(long, default_value_t = 100.0, allow_hyphen_values = true)]
         beta: f64,
         /// Maximum radius in Å
-        #[arg(long, default_value_t = 12.0)]
+        #[arg(long, default_value_t = 12.0, allow_hyphen_values = true)]
         r_max: f64,
         /// Number of sampling points
         #[arg(long, default_value_t = 128)]

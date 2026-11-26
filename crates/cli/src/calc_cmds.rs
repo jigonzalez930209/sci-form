@@ -554,9 +554,12 @@ pub fn cmd_rdf(
             fail(crate::format::bad_json("'charges'", raw, &e));
         }),
     };
-    let result =
-        sci_form::ml::rdf_descriptors::compute_rdf(&elems, &positions, &q, beta, r_max, n_points);
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    match sci_form::ml::rdf_descriptors::compute_rdf_checked(
+        &elems, &positions, &q, beta, r_max, n_points,
+    ) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => crate::format::fail(format!("RDF error: {error}")),
+    }
 }
 
 pub fn cmd_getaway(elements: &str, coords: &str, bonds: Option<&str>, max_lag: usize) {

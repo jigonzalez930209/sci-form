@@ -1544,18 +1544,24 @@ sci-form rdf [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--r-max <F>` | `12.0` | Maximum radius in Å |
 | `--n-points <N>` | `128` | Number of sampling points |
 
+`--beta`, `--r-max` and `--n-points` must be positive (`n-points` ≥ 2), and
+`--charges` must have one finite value per atom.
+
 ```bash
-$ sci-form rdf "$EL" "$COORDS" --n-points 3
+$ sci-form rdf "[8,1,1]" "$WATER" --n-points 3
 {
   "radii": [2.0, 6.0, 10.0],
-  "rdf_unweighted": [0.057364339808192256, 1.0595680824025278e-238, 0.0],
-  "rdf_mass": [0.7803947670122672, 1.0765889840782421e-238, 0.0],
-  "rdf_electronegativity": [0.37220077878129904, 5.128309518828235e-238, 0.0],
-  "rdf_charge": [-0.00041614178062904564, 5.5828220761880704e-241, 0.0],
+  "rdf_unweighted": [1.142211742551103e-12, 0.0, 0.0],
+  "rdf_mass": [1.1605602319834438e-12, 0.0, 0.0],
+  "rdf_electronegativity": [5.528304833947339e-12, 0.0, 0.0],
+  "rdf_charge": [4.8110740318794345e-14, 0.0, 0.0],
   "beta": 100.0,
-  "n_pairs": 36
+  "n_pairs": 3
 }
 ```
+
+With only three samples the O-H distances fall between grid points; the
+default 128 points give a useful curve. See [RDF descriptors](/algorithm/rdf-descriptors).
 
 ---
 

@@ -37,6 +37,49 @@ pub struct RdfDescriptors {
 /// * `beta` - Gaussian smoothing factor (default: 100 Å⁻²)
 /// * `r_max` - Maximum radius (default: 12.0 Å)
 /// * `n_points` - Number of sampling points (default: 128)
+/// Checked RDF descriptor calculation for external surfaces.
+///
+/// # Errors
+///
+/// Rejects fewer than two atoms, coordinate mismatches, non-finite
+/// coordinates, a charge array that does not match the atom count, a
+/// non-positive/non-finite `beta` or `r_max`, and fewer than two grid points.
+pub fn compute_rdf_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charges: &[f64],
+    beta: f64,
+    r_max: f64,
+    n_points: usize,
+) -> Result<RdfDescriptors, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if elements.len() < 2 {
+        return Err("RDF requires at least 2 atoms".to_string());
+    }
+    if charges.len() != elements.len() {
+        return Err(format!(
+            "charges length {} must match atom count {}",
+            charges.len(),
+            elements.len()
+        ));
+    }
+    if charges.iter().any(|q| !q.is_finite()) {
+        return Err("charges must be finite".to_string());
+    }
+    if !beta.is_finite() || beta <= 0.0 {
+        return Err(format!("beta must be finite and > 0 Å⁻² (got {beta})"));
+    }
+    if !r_max.is_finite() || r_max <= 0.0 {
+        return Err(format!("r_max must be finite and > 0 Å (got {r_max})"));
+    }
+    if n_points < 2 {
+        return Err(format!("n_points must be >= 2 (got {n_points})"));
+    }
+    Ok(compute_rdf(
+        elements, positions, charges, beta, r_max, n_points,
+    ))
+}
+
 pub fn compute_rdf(
     elements: &[u8],
     positions: &[[f64; 3]],

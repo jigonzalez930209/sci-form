@@ -157,9 +157,12 @@ pub fn compute_rdf(
             }
         }
     };
-    crate::helpers::serialize_or_error(&sci_form::ml::rdf_descriptors::compute_rdf(
+    match sci_form::ml::rdf_descriptors::compute_rdf_checked(
         &elements, &positions, &charges, beta, r_max, n_points,
-    ))
+    ) {
+        Ok(result) => crate::helpers::serialize_or_error(&result),
+        Err(error) => crate::helpers::json_error(&error),
+    }
 }
 
 /// Compute GETAWAY 3D molecular descriptors.
