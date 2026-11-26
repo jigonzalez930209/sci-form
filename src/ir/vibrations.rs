@@ -1120,14 +1120,7 @@ impl std::str::FromStr for BroadeningType {
     /// An unknown name is an error: it used to fall back to the Lorentzian
     /// shape, so a typo such as `gauassian` silently changed the spectrum.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let canonical =
-            crate::method::match_method(s, Self::ALIASES, Self::SUPPORTED).map_err(|_| {
-                format!(
-                    "Invalid broadening '{}'. Supported: {}.",
-                    s,
-                    Self::SUPPORTED.join(", ")
-                )
-            })?;
+        let canonical = crate::method::match_method(s, Self::ALIASES, Self::SUPPORTED)?;
         Ok(match canonical {
             "gaussian" => Self::Gaussian,
             "lorentzian" => Self::Lorentzian,

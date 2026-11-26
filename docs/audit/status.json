@@ -137,7 +137,7 @@
   },
   "CLI-035": {
     "status": "FIXED",
-    "notes": "ir-spectrum-broadened: (1) el fallback de asignacion era ciego a elementos y etiquetaba agua como C-H/C-O; ahora el fallback con elementos es 'unassigned' y el indice de asignacion ya no se desplaza por modos <400. (2) n_points<2 se clampeaba, gamma<=0 se clampeaba a 1e-6, wn_min>=wn_max generaba rejilla descendente, step_size<=0 no se validaba; ahora validate_ir_spectrum_params y validacion de step_size devuelven exit 1. (3) flags negativos se parseaban como opciones; allow_hyphen_values. (4) broadening desconocido decia 'Invalid method'. Python expone assignment y ValueError; WASM ya no trata step negativo como default. Docs corregidas (step 0.005, firmas HessianMethod/compute_pdos, O(N^2), APIs Python/WASM, assignments) y tests CLI/unitarios."
+    "notes": "ir-spectrum-broadened: (1) el fallback de asignacion era ciego a elementos y etiquetaba agua como C-H/C-O; ahora el fallback con elementos es 'unassigned' y el indice de asignacion ya no se desplaza por modos <400. (2) n_points<2 se clampeaba, gamma<=0 se clampeaba a 1e-6, wn_min>=wn_max generaba rejilla descendente, step_size<=0 no se validaba; ahora validate_ir_spectrum_params y validacion de step_size devuelven exit 1. (3) flags negativos se parseaban como opciones; allow_hyphen_values. Python expone assignment y ValueError; WASM ya no trata step negativo como default. Docs corregidas (step 0.005, firmas HessianMethod/compute_pdos, O(N^2), APIs Python/WASM, assignments) y tests CLI/unitarios."
   },
   "CLI-036": {
     "status": "FIXED",
