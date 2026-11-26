@@ -109,4 +109,4 @@ cargo test --features "beta-cpm beta-riemannian" --test experimental_gates -- te
 
 11 integration tests (`tests/experimental/test_riemannian.rs`) covering: PSD projection correctness, retraction stays on manifold, Riemannian gradient orthogonality, L-BFGS convergence on Rosenbrock and distance geometry objectives.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.

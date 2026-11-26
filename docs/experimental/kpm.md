@@ -132,4 +132,4 @@ cargo test --test experimental_gates -- test_kpm
 
 9 integration tests (`tests/experimental/test_kpm.rs`) covering: spectral bounds estimation, Chebyshev recursion stability, Jackson kernel positivity, DOS peak detection, band gap identification, and Mulliken charge conservation.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.

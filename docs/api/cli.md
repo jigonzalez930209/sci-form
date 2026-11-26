@@ -26,7 +26,7 @@ cargo install sci-form-cli
 
 ### Subcommands with historical feature labels
 
-> **State note (2.0.0).** The Rust implementations of CGA, SDR, EDL, GSM,
+> **State note (2.2.0).** The Rust implementations of CGA, SDR, EDL, GSM,
 > KPM, CPM, RandNLA, Riemannian, kinetics, the periodic adapters and the
 > render bridge are core. Some Python/WASM/CLI wrappers still carry the
 > historical `experimental-*`, `alpha-*` or `beta-*` feature flag; the flag is

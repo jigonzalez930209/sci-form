@@ -1372,6 +1372,128 @@ scalar part of the result (the same payload the JSON bindings return).
 
 ---
 
+## Root function index
+
+Every public root function in `sci_form` (115 entry points), with the first line of its Rust documentation. Module-level helpers are listed in the next section.
+
+| Function | Purpose |
+|---|---|
+| `sci_form::analyze_graph_features` | Analyze aromaticity and graph-level stereocenters from a SMILES string. |
+| `sci_form::analyze_stereo` | Analyze stereochemistry: detect chiral centers (R/S) and E/Z double bonds. |
+| `sci_form::assemble_framework` | Assemble a framework crystal structure from node/linker SBUs on a topology. |
+| `sci_form::assemble_framework_with_linkers` | Assemble a framework with one linker SBU per inequivalent edge type. |
+| `sci_form::butina_cluster` | Cluster conformers using Butina (Taylor-Butina) algorithm based on RMSD. |
+| `sci_form::compare_methods` | Compare multiple supported methods on the same geometry/system. |
+| `sci_form::compute_alpb_solvation` | Compute ALPB (Analytical Linearized Poisson-Boltzmann) solvation energy. |
+| `sci_form::compute_ani` | Compute ANI neural-network potential energy (and optionally forces). |
+| `sci_form::compute_ani_with_models` | Compute ANI neural-network potential energy with custom config and pre-loaded models. |
+| `sci_form::compute_bond_orders` | Compute Wiberg-like and Mayer-like bond orders from EHT. |
+| `sci_form::compute_charges` | Compute Gasteiger-Marsili partial charges from a SMILES string. |
+| `sci_form::compute_charges_configured` | Compute Gasteiger-Marsili charges with configurable parameters. |
+| `sci_form::compute_dipole` | Compute molecular dipole moment (Debye) from atomic elements and positions. |
+| `sci_form::compute_dos` | Compute DOS/PDOS from EHT orbital energies. |
+| `sci_form::compute_ecfp` | Compute Extended-Connectivity Fingerprint (ECFP/Morgan). |
+| `sci_form::compute_ecfp_batch` | Compute ECFP fingerprints for a batch of SMILES (parallelized with rayon when enabled). |
+| `sci_form::compute_eht_or_uff_fallback` | Compute electronic properties with automatic fallback to UFF energy. |
+| `sci_form::compute_empirical_pka` | Estimate acidic/basic pKa sites from graph environments and Gasteiger-charge heuristics. |
+| `sci_form::compute_ensemble_j_couplings` | Predict J-couplings averaged over a conformer ensemble using Boltzmann weighting. |
+| `sci_form::compute_epr_hyperfine` | Compute isotropic EPR hyperfine coupling from the UHF spin density. |
+| `sci_form::compute_esp` | Compute ESP grid from atomic elements, positions and Mulliken charges. |
+| `sci_form::compute_esp_grid` | Compute ESP grid and return full result with values, origin, spacing and dimensions. |
+| `sci_form::compute_esp_with_config` | Compute the ESP grid with explicit evaluation settings |
+| `sci_form::compute_fluorescence` | Fluorescence spectrum from the same sTDA singlets as UV-Vis absorption. |
+| `sci_form::compute_frontier_descriptors` | Compute atom-resolved HOMO/LUMO frontier descriptors from EHT. |
+| `sci_form::compute_fukui_descriptors` | Compute Fukui-function workflows and condensed per-atom descriptors from EHT. |
+| `sci_form::compute_gb_solvation` | Compute Generalized Born (Still-HCT) electrostatic + non-polar solvation. |
+| `sci_form::compute_gcmc_isotherm` | Compute a GCMC adsorption isotherm on a rigid periodic framework. |
+| `sci_form::compute_gfn1` | Compute a GFN1-xTB single point (electrical structure + total energy). |
+| `sci_form::compute_gfn2` | Compute a GFN2-xTB single point (electrical structure + total energy). |
+| `sci_form::compute_giao_nmr` | Compute isotope-specific GIAO NMR shieldings using the public SCF route. |
+| `sci_form::compute_giao_nmr_configured` | Compute isotope-specific GIAO NMR shieldings using the public SCF route and explicit settings. |
+| `sci_form::compute_hf3c` | Run a complete HF-3c calculation (Hartree-Fock with D3, gCP, SRB corrections). |
+| `sci_form::compute_hose_codes` | Generate HOSE codes for all atoms in a molecule. |
+| `sci_form::compute_ir_spectrum` | Generate a Lorentzian-broadened IR spectrum from vibrational analysis. |
+| `sci_form::compute_ir_spectrum_broadened` | Compute IR spectrum with configurable broadening type. |
+| `sci_form::compute_md_trajectory` | Run short exploratory molecular dynamics with Velocity Verlet (NVE-like). |
+| `sci_form::compute_md_trajectory_nvt` | Run short exploratory molecular dynamics with Velocity Verlet + Berendsen NVT thermostat. |
+| `sci_form::compute_ml_descriptors` | Compute molecular descriptors for ML property prediction. |
+| `sci_form::compute_mmff94_energy` | Compute MMFF94 force field energy for a molecule. |
+| `sci_form::compute_mmff94_energy_breakdown` | Per-term-type MMFF94 energy breakdown (kcal/mol) for a molecule. |
+| `sci_form::compute_mp2_energy` | Compute the conventional closed-shell MP2 correlation energy. |
+| `sci_form::compute_nmr_spectrum` | Generate a complete NMR spectrum from SMILES. |
+| `sci_form::compute_nmr_spectrum_with_coords` | Generate a complete NMR spectrum from SMILES and optional 3D coordinates. |
+| `sci_form::compute_nonpolar_solvation` | Compute non-polar solvation energy from SASA and atomic solvation parameters. |
+| `sci_form::compute_orbital_mesh` | Compute orbital isosurface mesh for visualization. |
+| `sci_form::compute_pka` | Compute a solution pKa from an explicit acid/conjugate-base pair. |
+| `sci_form::compute_pm3` | Compute PM3 semi-empirical energy and orbital information. |
+| `sci_form::compute_pm3_gradient` | Compute PM3 energy gradients. |
+| `sci_form::compute_population` | Compute Mulliken & Löwdin population analysis from atomic elements and positions. |
+| `sci_form::compute_qmmm_energy` | Compute a mechanical-embedding QM/MM energy. |
+| `sci_form::compute_raman_spectrum` | Compute a Raman stick spectrum from the UFF normal modes. |
+| `sci_form::compute_reaction_dynamics` | Compute a full reaction dynamics path: embed reactant + product fragments, |
+| `sci_form::compute_reactivity_ranking` | Build empirical reactivity rankings using condensed Fukui descriptors and Mulliken charges. |
+| `sci_form::compute_redox_potential` | Compute a redox potential from an explicit oxidised/reduced pair. |
+| `sci_form::compute_rmsd` | Compute RMSD between two coordinate sets after Kabsch alignment. |
+| `sci_form::compute_rmsd_matrix` | Compute all-pairs RMSD matrix for a set of conformers. |
+| `sci_form::compute_roa_spectrum` | Compute ROA screening intensities from Raman activities and the VCD magnetic term. |
+| `sci_form::compute_rohf` | Run a Restricted Open-shell Hartree-Fock (ROHF) calculation. |
+| `sci_form::compute_sasa` | Compute solvent-accessible surface area from SMILES + 3D coordinates. |
+| `sci_form::compute_simplified_neb_path` | Build a simplified NEB path between two geometries. |
+| `sci_form::compute_simplified_neb_path_configurable` | Build a simplified NEB path using a configurable energy backend. |
+| `sci_form::compute_sssr` | Compute the Smallest Set of Smallest Rings (SSSR). |
+| `sci_form::compute_stda_uvvis` | Compute an sTDA UV-Vis spectrum with proper oscillator strengths. |
+| `sci_form::compute_tanimoto` | Compute Tanimoto similarity between two ECFP fingerprints. |
+| `sci_form::compute_topology` | Compute structured topology analysis for transition-metal coordination environments. |
+| `sci_form::compute_tpsa` | Compute Topological Polar Surface Area (TPSA) in Å². |
+| `sci_form::compute_tpsa_from_smiles` | Compute the Topological Polar Surface Area (TPSA) in Å², from a SMILES. |
+| `sci_form::compute_uff_energy` | Compute UFF force field energy for a molecule. |
+| `sci_form::compute_uff_energy_breakdown` | Per-term-type UFF energy breakdown (kcal/mol) for a molecule. |
+| `sci_form::compute_uff_energy_with_aromatic_heuristics` | Compute UFF energy and apply an aromaticity-informed heuristic correction. |
+| `sci_form::compute_uhf` | Run an Unrestricted Hartree-Fock (UHF) calculation for open-shell systems. |
+| `sci_form::compute_uhf_configured` | Run UHF/ROHF with full configuration control. |
+| `sci_form::compute_uv_vis_spectrum` | Build an exploratory UV-Vis-like spectrum from low-cost EHT transitions. |
+| `sci_form::compute_vcd_spectrum` | Compute VCD rotational strengths with a nuclear charge-current screening model. |
+| `sci_form::compute_vibrational_analysis` | Perform vibrational analysis via numerical Hessian. |
+| `sci_form::compute_vibrational_analysis_uff` | Perform vibrational analysis using UFF analytical Hessian. |
+| `sci_form::compute_xps_binding_energies` | Compute Koopmans core-level XPS binding energies. |
+| `sci_form::compute_xtb` | Compute a generic xTB single point (electrical structure + total energy). |
+| `sci_form::compute_xtb_gradient` | Compute xTB (GFN2) energy gradients. |
+| `sci_form::create_unit_cell` | Create a periodic unit cell from lattice parameters (a, b, c in Å; α, β, γ in degrees). |
+| `sci_form::discover_reaction_network` | Discover a reaction network from explicit rules. |
+| `sci_form::discover_template_network` | Discover a reaction network from serialisable template rules. |
+| `sci_form::eht_support` | Report EHT capability metadata for a given element list. |
+| `sci_form::embed` | Generate a 3D conformer from a SMILES string. |
+| `sci_form::embed_batch` | Batch-embed multiple SMILES in parallel. |
+| `sci_form::embed_batch` | Batch-embed multiple SMILES sequentially (no rayon dependency). |
+| `sci_form::embed_diverse` | Generate multiple conformers for a SMILES and filter by Butina RMSD clustering. |
+| `sci_form::evaluate_mlip` | Evaluate a user-supplied MLIP model through the documented contract. |
+| `sci_form::get_eht_support` |  |
+| `sci_form::get_system_capabilities` |  |
+| `sci_form::get_system_method_plan` |  |
+| `sci_form::neb_backend_energy_and_gradient` | Compute energy (kcal/mol) and gradient (kcal/mol/Å) with any NEB-capable backend. |
+| `sci_form::neb_backend_energy_kcal` | Compute single-point energy (kcal/mol) with any NEB-capable backend. |
+| `sci_form::parse` | Parse a SMILES string and return molecular structure (no 3D generation). |
+| `sci_form::parse_cif` | Parse a CIF (Crystallographic Information File) string into a crystal structure. |
+| `sci_form::predict_ensemble` | Predict molecular properties using ensemble ML models. |
+| `sci_form::predict_ensemble_from_smiles` | Predict molecular properties using ensemble ML models, from a SMILES. |
+| `sci_form::predict_ml_properties` | Predict molecular properties using ML proxy models. |
+| `sci_form::predict_nmr_couplings` | Predict J-coupling constants for a molecule. |
+| `sci_form::predict_nmr_shifts` | Predict representative NMR chemical shifts from SMILES. |
+| `sci_form::predict_nmr_shifts_for_nucleus` | Predict chemical shifts for a specific NMR nucleus from SMILES. |
+| `sci_form::predict_nmr_shifts_with_hose_database` | Predict NMR chemical shifts using an external HOSE database. |
+| `sci_form::refine_barrier_with_gsm` | Refine a reaction barrier with the existing GSM backend. |
+| `sci_form::run_kinetic_monte_carlo` | Run a Gillespie kinetic Monte Carlo simulation on an elementary-step network. |
+| `sci_form::run_multi_opes` | Run two-dimensional OPES with self-consistent kernel weights. |
+| `sci_form::run_uff_metadynamics` | Run well-tempered metadynamics on a UFF molecule. |
+| `sci_form::run_uff_opes` | Run OPES-style enhanced sampling on a UFF molecule. |
+| `sci_form::search_conformers_with_uff` | Search conformers by sampling multiple embeddings, optimizing torsions, and ranking with UFF. |
+| `sci_form::solve_3d_rism` | Solve the 3D-RISM Ornstein–Zernike equations on a periodic grid. |
+| `sci_form::system_capabilities` | Report operation capability metadata for a given element list. |
+| `sci_form::system_method_plan` | Build a structured method plan with recommendations, fallback paths, and confidence scores. |
+| `sci_form::to_canonical_smiles` | Generate a canonical SMILES string from an input SMILES. |
+| `sci_form::version` | Library version string. |
+| `sci_form::write_cif` | Write a crystal structure to CIF format string. |
+
 ## Internal Module Reference
 
 

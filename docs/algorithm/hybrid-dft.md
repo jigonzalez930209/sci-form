@@ -1,6 +1,6 @@
 # Hybrid DFT: PBE0 exact exchange
 
-The v2.3 electronic-structure prototype adds **PBE0** to the gated KS-DFT
+The v2.x electronic-structure prototype adds **PBE0** to the gated KS-DFT
 engine. PBE0 is PBE exchange-correlation plus 25 % exact Hartree–Fock exchange.
 The exact-exchange path is currently restricted to closed-shell systems.
 

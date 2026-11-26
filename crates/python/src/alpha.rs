@@ -291,6 +291,7 @@ mod mlff_py {
         coords: Vec<f64>,
         config_dict: pyo3::Bound<'_, pyo3::types::PyDict>,
     ) -> PyResult<MlffResultPy> {
+        crate::errors::check_coords_len(&coords, elements.len())?;
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let json = py
             .import("json")

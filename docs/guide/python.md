@@ -22,7 +22,7 @@ maturin develop --release
   (`compute_charges`, `solve_eht`, `predict_nmr_shifts`, …). The old bare-noun names
   (`charges`, `sasa`, `population`, `dipole`, `dos`, `esp`, `rmsd`, …) and the `*_calculate`
   forms (`pm3_calculate`, `xtb_calculate`, …) are **deprecated aliases**: they still work but
-  emit a `DeprecationWarning` and will be removed in sci-form 2.0.
+  emit a `DeprecationWarning` and will be removed in a future major release.
 - Coordinates are flat `[x0, y0, z0, ...]` arrays in **Å**.
 - Partial charges are in **elementary charge (e)**, dipole moments in **Debye**, IR/NMR
   frequencies in **cm⁻¹**/**ppm**, J-couplings in **Hz** and UFF/MMFF94 energies in
@@ -92,8 +92,8 @@ for atom in info.atoms:
 ### `version() → str`
 
 ```python
-print(sci_form.version())         # "sci-form 2.0.0"
-print(sci_form.__version__)       # "2.0.0"
+print(sci_form.version())         # "sci-form 2.2.0"
+print(sci_form.__version__)       # "2.2.0"
 ```
 
 ## ConformerResult

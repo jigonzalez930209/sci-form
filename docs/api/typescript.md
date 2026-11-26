@@ -129,7 +129,7 @@ aliases of `predict_ml_properties` and `compute_ml_descriptors`).
 function version(): string
 ```
 
-Returns `"sci-form 2.0.0"`.
+Returns `"sci-form 2.2.0"`.
 
 ### `alpha_modules_info` / `beta_modules_info`
 
@@ -1753,7 +1753,7 @@ function compare_methods(smiles: string, elements: string, coords_flat: string, 
 
 ## Experimental (feature-gated)
 
-> **State note (2.0.0).** The Rust implementations of CGA, SDR, EDL, GSM,
+> **State note (2.2.0).** The Rust implementations of CGA, SDR, EDL, GSM,
 > KPM, CPM, RandNLA, Riemannian, kinetics, the periodic adapters and the
 > render bridge are core. Some Python/WASM/CLI wrappers still carry the
 > historical `experimental-*`, `alpha-*` or `beta-*` feature flag; the flag is
@@ -1770,8 +1770,27 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `compute_d4_energy` | `experimental-d4` |
 | `compute_cpm_charges`, `compute_cpm_surface` | `experimental-cpm` |
 | `compute_kmesh`, `compute_periodic_dos`, `solve_periodic_randnla`, `bloch_phase`, `build_bloch_hamiltonian`, `assemble_periodic_operators`, `validate_electron_count`, `validate_kmesh_weights`, `alpha_periodic_kpath_standard`, `alpha_periodic_fermi_surface_from_bands` | `alpha-periodic-linear` |
+| `bz_integrate_scalar`, `bz_integrate_vector` | `alpha-periodic-linear` |
+| `compute_edl_profile`, `compute_edl_capacitance_scan`, `compute_helmholtz_profile`, `compute_gouy_chapman_profile`, `compute_gcs_profile` | `alpha-edl` |
 | `compute_htst_rate`, `compute_htst_sweep`, `extract_kinetics_diagnostics`, `solve_microkinetic_network`, `solve_microkinetic_steady_state`, `analyze_gsm_mbh_htst_step` | `alpha-kinetics` |
 | `chart_to_json`, `chart_from_json`, `validate_chart_schema`, `pack_chart_payload`, `compute_edl_chart`, `compute_capacitance_chart`, `compute_arrhenius_chart`, `compute_thermal_prop_chart`, `compute_phase_portrait_chart`, `compute_band_structure_chart`, `compute_dos_chart`, `compute_kpoint_path_chart`, `compute_fermi_surface_chart`, `compute_trajectory_chart`, `compute_reaction_coordinate_chart` | `alpha-render-bridge` |
+| `compute_pka`, `compute_pka_relative`, `compute_redox_potential`, `compute_redox_potential_relative` | `alpha-redox-pka` |
+| `compute_epr_hyperfine` | `alpha-epr` |
+| `compute_mp2_energy` | `alpha-mp2` |
+| `compute_xps_binding_energies` | `alpha-core-spectroscopy` |
+| `compute_qmmm_energy` | `alpha-qmmm` |
+| `compute_raman_spectrum`, `compute_vcd_spectrum`, `compute_roa_spectrum` | `alpha-raman` |
+| `estimate_free_energy` | `alpha-free-energy` |
+| `run_uff_metadynamics`, `run_uff_opes`, `reweight_free_energy`, `reweight_free_energy_correlated`, `reweight_free_energy_2d` | `alpha-enhanced-sampling` |
+| `solve_3d_rism` | `alpha-rism` |
+| `compute_gcmc_isotherm` | always built |
+| `run_kinetic_monte_carlo` | always built |
+| `discover_reaction_network`, `refine_barrier_with_gsm` | always built |
+| `conformal_calibrate`, `active_learning_propose` | always built |
+| `compute_pbe0_energy` | `alpha-dft-hybrid` |
+| `active_nmr_isotopes`, `compute_all_nmr` | `alpha-nmr-all` |
+| `compute_dft` | `alpha-dft` |
+| `webgpu_status` | `experimental-gpu` |
 | `alpha_*`, `beta_*` research functions | the matching `alpha-*` / `beta-*` features |
 
 ---

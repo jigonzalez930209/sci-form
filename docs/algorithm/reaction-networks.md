@@ -1,6 +1,6 @@
 # Rule-based reaction-network discovery
 
-The v2.3 reactivity prototype adds a rule-based discovery engine on top of the
+The v2.x reactivity prototype adds a rule-based discovery engine on top of the
 existing SMILES canonicalisation and Gillespie kMC solver. The engine applies
 explicit rules, deduplicates canonical species, records directed elementary
 edges and converts the result into a kMC configuration.
@@ -193,13 +193,12 @@ and prefactor come from the rule.
 - The species limit can truncate the network; skipped products are recorded in
   `notes`.
 - Bimolecular enumeration is combinatorial but bounded by `max_species`.
-- No Python wrapper and no curated benchmark yet.
+- No curated multi-step mechanism benchmark yet.
 
 ## Next steps
 
 1. Extend the SMIRKS adapter to atom creation/removal and multi-component products.
 2. Wire MBH refinement into the network edge.
 3. Add thermodynamic cycles and reverse rates.
-4. Add a published mechanism benchmark.
+4. Add a published multi-step mechanism benchmark.
 5. Add site-based surface kMC.
-6. Add curated multi-step mechanism benchmarks.

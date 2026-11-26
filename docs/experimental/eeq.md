@@ -121,4 +121,4 @@ cargo test --features beta-cpm --test experimental_gates -- test_eeq
 
 8 integration tests (`tests/experimental/test_eeq.rs`) covering: charge neutrality, coordination numbers, energy computation, gradient accuracy, element coverage, and comparison with Gasteiger charges.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.

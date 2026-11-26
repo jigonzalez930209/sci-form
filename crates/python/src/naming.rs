@@ -251,7 +251,7 @@ pub(crate) const ALIASES: &[(Scope, &str, &str)] = &[
 fn add_alias(module: &Bound<'_, PyAny>, canonical: &str, alias: &str) -> PyResult<()> {
     let py = module.py();
     let message = format!(
-        "sci_form.{alias} is deprecated and will be removed in sci-form 2.0; \
+        "sci_form.{alias} is deprecated and will be removed in a future major release; \
          use sci_form.{canonical} instead."
     );
     let code = format!(

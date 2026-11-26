@@ -102,4 +102,4 @@ cargo test --features "beta-cpm alpha-cga" --test experimental_gates -- test_cga
 
 20 integration tests (`tests/experimental/test_cga.rs`) covering: multivector algebra, motor construction, point embedding round-trips, dihedral rotations, and materials assembly comparison.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.

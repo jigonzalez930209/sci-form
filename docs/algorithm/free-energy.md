@@ -146,7 +146,6 @@ Estimator names are `fep`, `bar` and `mbar`.
 - FEP requires state-0 samples and fails hard when none are supplied.
 - The implementation assumes all samples are independent; correlated MD frames
   need subsampling or a correlation-aware estimator.
-- No Python, WASM or CLI wrapper yet.
 
 ## Next steps
 
@@ -155,4 +154,4 @@ Estimator names are `fep`, `bar` and `mbar`.
 3. Add block averaging and correlation-aware uncertainty.
 4. Add endpoint corrections for charge changes.
 5. Benchmark hydration free energies against experiment.
-6. Add Python, WASM and CLI wrappers.
+6. Add a held-out hydration free-energy benchmark and error model.

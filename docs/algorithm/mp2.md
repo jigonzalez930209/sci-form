@@ -1,6 +1,6 @@
 # Conventional MP2 correlation energy
 
-The v2.3 wavefunction prototype adds a closed-shell MP2 correlation energy on
+The v2.x wavefunction prototype adds a closed-shell MP2 correlation energy on
 top of the existing RHF/STO-3G orbitals. It is a conventional four-index MP2,
 not yet the RI/local variant.
 

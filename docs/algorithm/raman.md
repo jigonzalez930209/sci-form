@@ -130,9 +130,11 @@ All three return the same spectrum; Python returns the JSON encoding of
   correlated response.
 - The normal modes come from the UFF Hessian, not the same electronic method as
   the polarizability.
-- VCD and ROA are not implemented; they need magnetic-dipole derivatives.
-- The finite-difference step is a fixed 0.01 Å. A step convergence study is
-  required for production.
+- VCD and ROA use separate screening models documented in
+  [VCD and ROA](/algorithm/vcd-roa); they do not feed back into this Raman
+  tensor.
+- The finite-difference step defaults to 0.01 Å but is configurable; a step
+  convergence study is required for production.
 - Absolute Raman cross-sections are not calibrated; only relative activities
   are meaningful.
 - The tensor origin is the coordinate origin. For neutral molecules the
@@ -147,4 +149,4 @@ All three return the same spectrum; Python returns the JSON encoding of
 3. Add VCD and ROA magnetic-dipole response.
 4. Add a step-size convergence study.
 5. Benchmark against ORCA/Gaussian for a small molecule set.
-6. Add Python, WASM and CLI wrappers.
+6. Add a step-size convergence study and a coupled-response benchmark.

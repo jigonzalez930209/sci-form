@@ -105,7 +105,7 @@ println!("Atoms: {}, Bonds: {}", mol.graph.node_count(), mol.graph.edge_count())
 ### `version() → String`
 
 ```rust
-println!("{}", sci_form::version()); // "sci-form 2.0.0"
+println!("{}", sci_form::version()); // "sci-form 2.2.0"
 ```
 
 ## Working with Coordinates

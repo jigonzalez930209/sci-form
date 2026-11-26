@@ -119,5 +119,5 @@ Example with `--n-steps 200 --tol 1e-5`:
 |---|---|
 | CLI | `solve-microkinetic-network`, `solve-microkinetic-steady-state`, `extract-kinetics-diagnostics` |
 | Rust | `kinetics::solve_microkinetic_network`, `solve_microkinetic_steady_state`, `extract_kinetics_diagnostics` |
-| Python | `alpha.solve_microkinetic_network` |
-| WASM | `alpha_solve_microkinetic_network` |
+| Python | `solve_microkinetic_network` |
+| WASM | `solve_microkinetic_network` |

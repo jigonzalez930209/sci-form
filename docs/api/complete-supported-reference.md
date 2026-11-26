@@ -36,7 +36,7 @@ If any future API change diverges from this document, the source files above win
 ### Naming
 
 - The **canonical name of a capability is the Rust root function name**, and it is identical on all four surfaces.
-- The old Python spellings (bare nouns such as `charges`, `sasa`, `population`, `dipole`, `dos`, `esp`, `rmsd`, `sssr`, `ecfp`, `tanimoto`, `orbital_mesh`, `unit_cell`, and the `*_calculate` forms such as `pm3_calculate`, `xtb_calculate`, `gfn1_calculate`, `gfn2_calculate`, `hf3c_calculate`, `ani_calculate`) are **deprecated aliases**: they still work but emit a `DeprecationWarning` and will be removed in sci-form 2.0.
+- The old Python spellings (bare nouns such as `charges`, `sasa`, `population`, `dipole`, `dos`, `esp`, `rmsd`, `sssr`, `ecfp`, `tanimoto`, `orbital_mesh`, `unit_cell`, and the `*_calculate` forms such as `pm3_calculate`, `xtb_calculate`, `gfn1_calculate`, `gfn2_calculate`, `hf3c_calculate`, `ani_calculate`) are **deprecated aliases**: they still work but emit a `DeprecationWarning` and will be removed in a future major release.
 - The CLI keeps its own kebab-case command names (`charges`, `sasa`, `population`, `dipole`, `dos`, `esp`, `rmsd`, `sssr`, `ecfp`, `tanimoto`); the CLI naming was not part of the canonicalisation.
 
 ### Units
@@ -103,7 +103,7 @@ directly exposed on that surface.
 
 The **canonical name of a capability is the Rust root function name**, and it is the same on all
 four surfaces. The *Deprecated Python alias* column lists the old Python spelling, which still
-works but emits a `DeprecationWarning` and will be removed in sci-form 2.0.
+works but emits a `DeprecationWarning` and will be removed in a future major release.
 
 ### 1. Geometry, Parsing, and Canonicalization
 
@@ -286,6 +286,53 @@ Practical note:
 |------|--------|--------------------------|------|-----|---------|-------------------|
 | `smirks::parse_smirks` | `parse_smirks` | – | `parse_smirks` | – | Parse a SMIRKS reaction string | SMIRKS grammar |
 | `smirks::apply_smirks` | `apply_smirks` | – | `apply_smirks` | – | Apply a SMIRKS transform to a molecule | Substructure matching + transform |
+
+### 13. Periodic, kinetics, EDL, charts and v2 alpha capabilities
+
+| Rust | Python | Deprecated Python alias | WASM | CLI | Purpose | Algorithmic basis |
+|------|--------|--------------------------|------|-----|---------|-------------------|
+| `kmesh::monkhorst_pack_mesh` | `compute_kmesh` | `kmesh` | `compute_kmesh` | `kmesh` | Monkhorst-Pack/Gamma k-mesh | Reciprocal-space grid |
+| `periodic_linear::compute_periodic_kpm_dos_from_operators` | `compute_periodic_dos` | – | `compute_periodic_dos` | `compute-periodic-dos` | k-averaged KPM DOS | Chebyshev KPM + global bounds |
+| `periodic_linear::solve_periodic_randnla` | `solve_periodic_randnla` | – | `solve_periodic_randnla` | `solve-periodic-randnla` | Periodic randomized eigensolve | RandNLA + Nyström sketch |
+| `kmesh::bloch_phase` | `bloch_phase` | – | `bloch_phase` | `bloch-phase` | Bloch phase factor | exp(2πi k·R) |
+| `kmesh::build_bloch_hamiltonian` | `build_bloch_hamiltonian` | – | `build_bloch_hamiltonian` | `build-bloch-hamiltonian` | Real-space Bloch sum | Σ H_R cos(2π k·R) |
+| `kmesh::assemble_periodic_operators` | `assemble_periodic_operators` | – | `assemble_periodic_operators` | `assemble-periodic-operators` | H(k)/S(k) on a mesh | Bloch sum + identity overlap |
+| `kmesh::validate_electron_count` | `validate_electron_count` | – | `validate_electron_count` | `validate-electron-count` | Band/k-point state capacity | 2·n_bands·n_kpoints |
+| `edl::compute_edl_profile` | `compute_edl_profile` | `edl_profile` | `compute_edl_profile` | `edl-profile` | Potential-based EDL profile | Helmholtz/GC/GCS + charge inversion |
+| `edl::scan_edl_capacitance` | `compute_edl_capacitance_scan` | `edl_capacitance_scan` | `compute_edl_capacitance_scan` | `edl-capacitance-scan` | C(φ) scan | EDL model sweep |
+| `edl::compute_helmholtz_profile` | `compute_helmholtz_profile` | `edl_helmholtz` | `compute_helmholtz_profile` | `edl-helmholtz` | Compact-layer profile | Helmholtz capacitor |
+| `edl::compute_gouy_chapman_profile` | `compute_gouy_chapman_profile` | `edl_gouy_chapman` | `compute_gouy_chapman_profile` | `edl-gouy-chapman` | Diffuse-layer profile | Grahame equation |
+| `edl::compute_gcs_profile` | `compute_gcs_profile` | `edl_gcs` | `compute_gcs_profile` | `edl-gcs` | Stern + diffuse profile | Series capacitance |
+| `kinetics::evaluate_htst_rate` | `compute_htst_rate` | `htst_rate` | `compute_htst_rate` | `htst-rate` | Eyring/HTST rate | Transition-state theory |
+| `kinetics::evaluate_htst_temperature_sweep` | `compute_htst_sweep` | `htst_temperature_sweep` | `compute_htst_sweep` | – | Temperature sweep | HTST |
+| `kinetics::extract_kinetics_diagnostics` | `extract_kinetics_diagnostics` | – | `extract_kinetics_diagnostics` | `extract-kinetics-diagnostics` | Trace diagnostics | Mass/steady-state checks |
+| `kinetics::solve_microkinetic_network` | `solve_microkinetic_network` | – | `solve_microkinetic_network` | `solve-microkinetic-network` | Mass-action integration | Forward Euler |
+| `kinetics::solve_microkinetic_steady_state` | `solve_microkinetic_steady_state` | – | `solve_microkinetic_steady_state` | `solve-microkinetic-steady-state` | Steady state | Residual/tolerance |
+| `render_bridge::chart_to_json` | `chart_to_json` | – | `chart_to_json` | `chart-to-json` | Chart wrapper serialization | ChartPayload schema |
+| `render_bridge::chart_from_json` | `chart_from_json` | – | `chart_from_json` | `chart-from-json` | Chart deserialization | ChartPayload schema |
+| `render_bridge::ChartPayload::validate` | `validate_chart_schema` | – | `validate_chart_schema` | `validate-chart-schema` | Chart schema validation | Series ids, lengths, finiteness |
+| `electrochemistry::compute_pka` | `compute_pka` | – | `compute_pka` / `compute_pka_relative` | `pka` | Solution pKa | Thermodynamic cycle + ALPB |
+| `electrochemistry::compute_redox_potential` | `compute_redox_potential` | – | `compute_redox_potential` / `_relative` | `redox` | Redox potential | Thermodynamic cycle + SHE |
+| `epr::compute_epr_hyperfine` | `compute_epr_hyperfine` | – | `compute_epr_hyperfine` | `epr` | Isotropic hyperfine | Fermi contact + UHF |
+| `mp2::compute_mp2_energy` | `compute_mp2_energy` | – | `compute_mp2_energy` | `mp2` | MP2 correlation | Four-index transform |
+| `xps::compute_xps_binding_energies` | `compute_xps_binding_energies` | – | `compute_xps_binding_energies` | `xps` | Koopmans core binding | UHF/STO-3G orbital energies |
+| `qmmm::compute_qmmm_energy` | `compute_qmmm_energy` | – | `compute_qmmm_energy` | `qmmm` | Mechanical-embedding QM/MM | QM + point-charge Coulomb |
+| `raman::compute_raman_spectrum` | `compute_raman_spectrum` | – | `compute_raman_spectrum` | `raman` | Raman activities | Uncoupled polarizability |
+| `vcd_roa::compute_vcd_spectrum` | `compute_vcd_spectrum` | – | `compute_vcd_spectrum` | `vcd` | VCD rotational strengths | Nuclear charge-current |
+| `vcd_roa::compute_roa_spectrum` | `compute_roa_spectrum` | – | `compute_roa_spectrum` | `roa` | ROA screening | Raman × VCD |
+| `free_energy::estimate_free_energy` | `estimate_free_energy` | – | `estimate_free_energy` | `free-energy` | FEP/BAR/MBAR | Reduced potentials |
+| `enhanced_sampling::run_uff_metadynamics` | `run_uff_metadynamics` | – | `run_uff_metadynamics` | `metadynamics` | Well-tempered MetaD | Gaussian bias + Langevin |
+| `enhanced_sampling::run_uff_opes` | `run_uff_opes` | – | `run_uff_opes` | `opes` | OPES-style bias | Kernel density + flow |
+| `rism::solve_3d_rism` | `solve_3d_rism` | – | `solve_3d_rism` | `rism` | 3D-RISM | KH closure + FFT |
+| `gcmc::compute_gcmc_isotherm` | `compute_gcmc_isotherm` | – | `compute_gcmc_isotherm` | `gcmc` | GCMC isotherm | Metropolis + Ewald/LJ |
+| `kmc::run_kinetic_monte_carlo` | `run_kinetic_monte_carlo` | – | `run_kinetic_monte_carlo` | `kmc` | Gillespie kMC | Direct method |
+| `networks::discover_reaction_network` | `discover_reaction_network` | – | `discover_reaction_network` | `network` | Rule-based network | BFS + canonical SMILES |
+| `networks::refine_barrier_with_gsm` | `refine_barrier_with_gsm` | – | `refine_barrier_with_gsm` | – | GSM barrier refinement | Growing String Method |
+| `active_learning::ConformalCalibrator::fit` | `conformal_calibrate` | – | `conformal_calibrate` | `conformal` | Split-conformal radius | Residual quantile |
+| `active_learning::propose_active_learning` | `active_learning_propose` | – | `active_learning_propose` | `active-learning` | Query-by-committee labels | Uncertainty/distance/hybrid |
+| `dft::ks_fock::solve_ks_dft` (PBE0) | `compute_pbe0_energy` | – | `compute_pbe0_energy` | `pbe0` | PBE0 single point | KS-DFT + 25 % exact exchange |
+| `nmr_all::compute_all_nmr` | `compute_all_nmr` | – | `compute_all_nmr` | `nmr-all` | Multi-nucleus GIAO | One SCF per element |
+| `nmr_all::active_isotopes` | `active_nmr_isotopes` | – | `active_nmr_isotopes` | `nmr-isotopes` | Active isotope registry | NmrNucleus table |
 
 ---
 
@@ -732,7 +779,7 @@ Related SVGs:
 
 ## Experimental APIs
 
-> **State note (2.0.0).** The Rust implementations of CGA, SDR, EDL, GSM,
+> **State note (2.2.0).** The Rust implementations of CGA, SDR, EDL, GSM,
 > KPM, CPM, RandNLA, Riemannian, kinetics, the periodic adapters and the
 > render bridge are core. Some Python/WASM/CLI wrappers still carry the
 > historical `experimental-*`, `alpha-*` or `beta-*` feature flag; the flag is

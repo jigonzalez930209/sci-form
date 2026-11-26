@@ -117,4 +117,4 @@ cargo test --features beta-cpm --test experimental_gates -- test_alpb
 
 8 integration tests (`tests/experimental/test_alpb.rs`) covering: Born radii computation, GB kernel asymptotics, electrostatic solvation energy, vacuum limit (zero energy), solvent dielectric dependence, non-polar contributions, and total solvation energy.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.

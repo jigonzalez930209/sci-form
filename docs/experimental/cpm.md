@@ -146,7 +146,7 @@ cargo test --features beta-cpm --test experimental_gates -- test_cpm
 
 9 integration tests (`tests/experimental/test_cpm.rs`) covering: charge equilibration convergence, total charge response to potential, monotonic charge-potential relationship, grand potential computation, capacitance positivity, electrochemical surface scanning, solvent dielectric effects, multi-element systems, and the LAMMPS bilayer comparison.
 
-These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-tests) for the full command matrix.
+These tests live in the `experimental_gates` target — see [Overview](./overview.md#run-the-tests) for the full command matrix.
 
 ## Validation vs LAMMPS (F95, 2026-10-13)
 

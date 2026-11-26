@@ -9,8 +9,8 @@ pip install sciforma
 ```python
 import sci_form
 
-print(sci_form.__version__)   # "2.0.0"
-print(sci_form.version())      # "sci-form 2.0.0"
+print(sci_form.__version__)   # "2.2.0"
+print(sci_form.version())      # "sci-form 2.2.0"
 ```
 
 ---
@@ -22,7 +22,7 @@ action carries an explicit verb (`compute_*`, `analyze_*`, `predict_*`). The old
 bare nouns such as `charges`, `sasa`, `population`, `dipole`, `dos`, and the `*_calculate` forms
 such as `pm3_calculate`, `xtb_calculate`, `gfn1_calculate`, `gfn2_calculate`, `hf3c_calculate`,
 `ani_calculate` — are **deprecated aliases**. They still work, but they emit a
-`DeprecationWarning` and will be removed in sci-form 2.0:
+`DeprecationWarning` and will be removed in a future major release:
 
 ```python
 >>> import warnings, sci_form
@@ -30,7 +30,7 @@ such as `pm3_calculate`, `xtb_calculate`, `gfn1_calculate`, `gfn2_calculate`, `h
 ...     warnings.simplefilter("always")
 ...     sci_form.charges("CCO")
 ...     print(w[0].category.__name__, w[0].message)
-DeprecationWarning sci_form.charges is deprecated and will be removed in sci-form 2.0; use sci_form.compute_charges instead.
+DeprecationWarning sci_form.charges is deprecated and will be removed in a future major release; use sci_form.compute_charges instead.
 ```
 
 Every deprecated alias is listed next to its canonical function below, and the complete table
@@ -126,8 +126,8 @@ message, and a NaN is never returned.
 
 | Name | Type | Description |
 |---|---|---|
-| `sci_form.__version__` | `str` | Crate version, e.g. `"2.0.0"` |
-| `version` | `str` | `"sci-form 2.0.0"` (also available as `sci_form.version()`) |
+| `sci_form.__version__` | `str` | Crate version, e.g. `"2.2.0"` |
+| `version` | `str` | `"sci-form 2.2.0"` (also available as `sci_form.version()`) |
 | `sci_form.NotConvergedError` | exception | Subclass of `RuntimeError` |
 
 ---
@@ -1911,7 +1911,7 @@ sci_form.optimize_framework("CCO", coords, options={"nope": 1})
 
 ## Experimental surface
 
-> **State note (2.0.0).** The Rust implementations of CGA, SDR, EDL, GSM,
+> **State note (2.2.0).** The Rust implementations of CGA, SDR, EDL, GSM,
 > KPM, CPM, RandNLA, Riemannian, kinetics, the periodic adapters and the
 > render bridge are core. Some Python/WASM/CLI wrappers still carry the
 > historical `experimental-*`, `alpha-*` or `beta-*` feature flag; the flag is
@@ -1930,9 +1930,24 @@ These functions are exposed by the Python package when the matching Cargo featur
 | Periodic linear algebra | `alpha-periodic-linear` | `compute_kmesh`, `compute_periodic_dos`, `solve_periodic_randnla`, `bloch_phase`, `build_bloch_hamiltonian`, `assemble_periodic_operators`, `bz_integrate_scalar`, `bz_integrate_vector`, `validate_electron_count`, `validate_kmesh_weights` | `kmesh` |
 | Kinetics | `alpha-kinetics` | `compute_htst_rate`, `compute_htst_sweep`, `extract_kinetics_diagnostics`, `solve_microkinetic_network`, `solve_microkinetic_steady_state`, `analyze_gsm_mbh_htst_step` | `htst_rate`, `htst_temperature_sweep` |
 | Chart utilities | `alpha-render-bridge` | `chart_to_json`, `chart_from_json`, `validate_chart_schema`, `pack_chart_payload`, `compute_edl_chart`, `compute_capacitance_chart`, `compute_arrhenius_chart`, `compute_thermal_prop_chart`, `compute_phase_portrait_chart`, `compute_band_structure_chart`, `compute_dos_chart`, `compute_kpoint_path_chart`, `compute_fermi_surface_chart`, `compute_trajectory_chart`, `compute_reaction_coordinate_chart` | `edl_chart`, `capacitance_chart`, `arrhenius_chart`, `thermal_prop_chart`, `phase_portrait_chart`, `band_structure_chart`, `density_of_states_chart`, `kpoint_path_chart`, `fermi_surface_chart`, `trajectory_chart`, `reaction_coordinate_chart` |
+| pKa and redox | `alpha-redox-pka` | `compute_pka`, `compute_redox_potential` | — |
+| EPR hyperfine | `alpha-epr` | `compute_epr_hyperfine` | — |
+| MP2 | `alpha-mp2` | `compute_mp2_energy` | — |
+| XPS | `alpha-core-spectroscopy` | `compute_xps_binding_energies` | — |
+| QM/MM | `alpha-qmmm` | `compute_qmmm_energy` | — |
+| Raman/VCD/ROA | `alpha-raman` | `compute_raman_spectrum`, `compute_vcd_spectrum`, `compute_roa_spectrum` | — |
+| Alchemical free energy | `alpha-free-energy` | `estimate_free_energy` | — |
+| Enhanced sampling | `alpha-enhanced-sampling` | `run_uff_metadynamics`, `run_uff_opes`, `reweight_free_energy`, `reweight_free_energy_correlated`, `reweight_free_energy_2d` | — |
+| 3D-RISM | `alpha-rism` | `solve_3d_rism` | — |
+| GCMC | always built | `compute_gcmc_isotherm` | — |
+| kMC | always built | `run_kinetic_monte_carlo` | — |
+| Reaction networks | always built | `discover_reaction_network`, `refine_barrier_with_gsm` | — |
+| Conformal/active learning | always built | `conformal_calibrate`, `active_learning_propose` | — |
+| PBE0 | `alpha-dft-hybrid` | `compute_pbe0_energy` | — |
+| All-nuclide NMR | `alpha-nmr-all` | `active_nmr_isotopes`, `compute_all_nmr` | — |
 
 The deprecated aliases follow exactly the same rule as the stable ones: they still work, they emit
-a `DeprecationWarning`, and they will be removed in sci-form 2.0.
+a `DeprecationWarning`, and they will be removed in a future major release.
 
 
 ## Submodules

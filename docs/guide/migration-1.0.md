@@ -199,8 +199,8 @@ every action is a `compute_*` / `analyze_*` / `predict_*` verb. The
 | `empirical_pka` | `compute_empirical_pka` |
 | `ml_descriptors` | `compute_ml_descriptors` |
 | `ml_predict` | `predict_ml_properties` |
-| `nmr_shifts` | `compute_nmr_shifts` |
-| `nmr_couplings` | `compute_nmr_couplings` |
+| `nmr_shifts` | `predict_nmr_shifts` |
+| `nmr_couplings` | `predict_nmr_couplings` |
 | `nmr_spectrum` | `compute_nmr_spectrum` |
 | `giao_nmr` | `compute_giao_nmr` |
 | `hose_codes` | `compute_hose_codes` |

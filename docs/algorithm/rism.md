@@ -1,6 +1,6 @@
 # 3D-RISM solver core
 
-The v2.3 solvation prototype implements the numerical core of the
+The v2.x solvation prototype implements the numerical core of the
 three-dimensional reference interaction site model (3D-RISM): a periodic-grid
 Ornstein–Zernike solver with the Kovalenko–Hirata closure and a 3D FFT. The
 solute–solvent potential and the solvent susceptibility are caller-supplied.

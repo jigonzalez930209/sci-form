@@ -1,6 +1,6 @@
 # Core-level XPS binding energies
 
-The first v2.3 core-spectroscopy prototype estimates core-level binding
+The first v2.x core-spectroscopy prototype estimates core-level binding
 energies from the UHF/STO-3G orbital energies. It is a Koopmans screening model:
 it does **not** perform a ΔSCF core-hole calculation and does **not** implement
 XANES.
