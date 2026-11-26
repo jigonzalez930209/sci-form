@@ -375,3 +375,32 @@ fn dipole_reports_a_consistent_decomposition_and_validates_inputs() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn esp_reports_a_consistent_grid_and_validates_settings() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["esp", elements, coords, "-s", "1", "-p", "2"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["dims"], serde_json::json!([5, 7, 6]));
+    assert_eq!(value["n_values"], 210);
+    assert_eq!(
+        value["values"].as_array().unwrap().len(),
+        value["n_values"].as_u64().unwrap() as usize
+    );
+
+    for args in [
+        vec!["esp", elements, coords, "-s", "-1"],
+        vec!["esp", elements, coords, "-p", "-1"],
+        vec!["esp", "[]", "[]"],
+        vec!["esp", elements, "[0,0,0]"],
+        vec!["esp", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

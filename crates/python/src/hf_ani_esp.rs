@@ -154,7 +154,7 @@ fn compute_esp_grid(
             spacing: grid.spacing,
             dims: (grid.dims[0], grid.dims[1], grid.dims[2]),
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 #[pyclass(name = "AniTmAevs")]

@@ -101,9 +101,9 @@ pub enum Commands {
     Esp {
         elements: String,
         coords: String,
-        #[arg(short, long, default_value_t = 0.5)]
+        #[arg(short, long, default_value_t = 0.5, allow_hyphen_values = true)]
         spacing: f64,
-        #[arg(short, long, default_value_t = 3.0)]
+        #[arg(short, long, default_value_t = 3.0, allow_hyphen_values = true)]
         padding: f64,
     },
     /// Compute density of states (DOS/PDOS)

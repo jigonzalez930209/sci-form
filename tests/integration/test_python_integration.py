@@ -129,6 +129,8 @@ def test_esp_grid_has_origin_dims_and_values():
     assert len(grid.dims) == 3
     assert len(grid.values) == grid.dims[0] * grid.dims[1] * grid.dims[2]
     assert finite(*grid.values[:8])
+    with pytest.raises(ValueError):
+        sci_form.esp(E, C, spacing=0.0)
 
 
 def test_dos():

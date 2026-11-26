@@ -15,9 +15,15 @@ $$
 $$
 
 where:
-- $q_A$ = partial charge on atom $A$ (from population analysis)
-- $\vec{R}_A$ = position of atom $A$
-- $|\vec{r} - \vec{R}_A|$ = distance from the grid point to atom $A$
+- $q_A$ is the **Mulliken valence charge** of atom $A$ from EHT population
+  analysis (not the full nuclear charge plus all electrons)
+- $\vec{R}_A$ is the position of atom $A$
+- $|\vec{r} - \vec{R}_A|$ is the distance from the grid point to atom $A$
+
+This is a point-charge approximation to the density-based ESP. It is exact for
+the point-charge model and agrees with a PySCF density ESP in the far field
+(F78), but it is not a near-nucleus density-parity method. The `1/r`
+singularity is clamped at a minimum distance of 0.1 Å.
 
 ### Grid Construction
 
@@ -29,19 +35,20 @@ The 3D grid is built from the molecular bounding box:
 4. **Dimensions**: $N_x \times N_y \times N_z$ grid points
 
 $$
-N_i = \left\lfloor \frac{(\text{max}_i - \text{min}_i) + 2 \cdot \text{padding}}{\text{spacing}} \right\rfloor + 1
+N_i = \left\lceil \frac{(\text{max}_i - \text{min}_i) + 2 \cdot \text{padding}}{\text{spacing}} \right\rceil + 1
 $$
+
+Configurations whose `Nx × Ny × Nz` exceeds `2^30` points are rejected instead
+of exhausting memory.
 
 ### ESP Data Structure
 
 ```rust
 pub struct EspGrid {
-    pub origin: [f64; 3],     // grid corner
-    pub spacing: f64,          // grid spacing in Å
-    pub dims: [usize; 3],     // (Nx, Ny, Nz)
-    pub values: Vec<f64>,     // Nx × Ny × Nz ESP values
-    pub elements: Vec<u8>,    // atomic numbers
-    pub positions: Vec<[f64; 3]>, // atom positions
+    pub origin: [f64; 3],  // grid corner (Å)
+    pub spacing: f64,      // grid spacing (Å)
+    pub dims: [usize; 3],  // (Nx, Ny, Nz)
+    pub values: Vec<f64>,  // Nx × Ny × Nz ESP values (Hartree/e)
 }
 ```
 
@@ -51,10 +58,10 @@ The full 3D grid can involve millions of points. sci-form evaluates grid points 
 
 ```rust
 // Serial (default)
-let grid = compute_esp_grid(&mol, 0.5, 3.0);
+let grid = compute_esp_grid(&elements, &positions, &charges, 0.5, 3.0);
 
 // Parallel (requires feature = "parallel")
-let grid = compute_esp_grid_parallel(&mol, 0.5, 3.0);
+let grid = compute_esp_grid_parallel(&elements, &positions, &charges, 0.5, 3.0);
 ```
 
 The parallel version partitions grid points into chunks across all available threads, giving near-linear speedup on multi-core systems.
@@ -87,9 +94,9 @@ where $R$ is the saturation range (values beyond ±$R$ map to full red or full b
 The full grid can be converted to an RGB byte array:
 
 ```rust
-use sci_form::esp::{esp_grid_to_colors};
+use sci_form::esp::esp_grid_to_colors;
 
-let colors = esp_grid_to_colors(&grid, 0.05); // range = 0.05 a.u.
+let colors = esp_grid_to_colors(&grid, 0.05); // range = 0.05 Hartree/e
 // returns Vec<u8> of length 3 × Nx × Ny × Nz  (r,g,b per point)
 ```
 
@@ -119,34 +126,49 @@ Units in cube files are **Bohr** (1 Bohr = 0.529177 Å).
 
 ```rust
 use sci_form::compute_esp;
+use sci_form::esp::export_cube;
 
-let grid = compute_esp("O", 0.5, 3.0, None);
-// grid.values: Vec<f64> — ESP at each grid point
+let grid = compute_esp(&elements, &positions, 0.5, 3.0)?;
+// grid.values: Vec<f64> — ESP at each grid point (Hartree/e)
 // grid.dims: [usize; 3] — grid dimensions
-// grid.to_cube() -> String — export as .cube format
+
+let mut cube = Vec::new();
+export_cube(&mut cube, &elements, &positions, &grid)?;
 ```
 
 ### CLI
 
 ```bash
-sci-form esp "O" --spacing 0.5 --padding 3.0
-# Output: JSON with grid metadata and values
+sci-form esp "[8,1,1]" "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]" --spacing 0.5 --padding 3.0
+# JSON with grid metadata and values
 ```
 
 ### Python
 
 ```python
 import sci_form
-grid = sci_form.esp("O", spacing=0.5, padding=3.0)
-print(grid.dims)       # (Nx, Ny, Nz)
+grid = sci_form.compute_esp_grid([8, 1, 1], coords, spacing=0.5, padding=3.0)
+print(grid.dims)        # (Nx, Ny, Nz)
 print(len(grid.values)) # Nx * Ny * Nz
-cube_str = grid.to_cube()
+# `.cube` export lives on the Rust side (`export_cube`), not on this object.
+```
+
+### WASM
+
+```typescript
+const grid = JSON.parse(compute_esp(elementsJson, coordsJson, 0.5, 3.0));
+// grid.values, grid.dims, grid.origin, grid.n_values
 ```
 
 ## Validation
 
-- **Consistency**: $N_x \times N_y \times N_z$ = `len(values)`
-- **Finiteness**: All ESP values are finite (no infinities or NaN)
-- **Polarity**: Polar molecules have both positive and negative ESP regions
-- **Cube roundtrip**: Export to `.cube` and re-import produces identical grid
-- **Resolution**: Finer spacing produces more grid points
+- **Consistency**: $N_x \times N_y \times N_z$ = `len(values)`.
+- **Finiteness**: all ESP values are finite (the `1/r` singularity is clamped).
+- **Point-charge formula**: grid values reproduce the analytic Mulliken
+  point-charge sum to `1e-12` Hartree/e (F78).
+- **PySCF parity**: far-field (> 8 Å from every atom) agreement with the
+  PySCF density ESP is 4.39e-3 Hartree/e; the relative tolerance is 3.2 %.
+  Near-field values are not a density-parity test.
+- **Polarity**: polar molecules have both positive and negative regions.
+- **Cube roundtrip**: `export_cube` followed by `read_cube` preserves the grid.
+- **Resolution**: finer spacing produces more grid points.

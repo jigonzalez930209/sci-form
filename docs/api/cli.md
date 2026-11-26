@@ -1061,21 +1061,27 @@ sci-form esp [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-s, --spacing <F>` | `0.5` | Grid spacing in Å |
-| `-p, --padding <F>` | `3.0` | Padding beyond the molecule in Å |
+| `-s, --spacing <F>` | `0.5` | Grid spacing in Å (> 0) |
+| `-p, --padding <F>` | `3.0` | Padding beyond the molecule in Å (≥ 0) |
 
 Output: `{"origin": [...], "spacing": ..., "dims": [...], "n_values": ..., "values": [...]}`.
+Negative values are accepted as option values (`-s -1` reaches validation and
+exits 1 instead of being parsed as a flag).
 
 ```bash
-$ sci-form esp "$EL" "$COORDS" --spacing 1.0 --padding 2.0
+$ sci-form esp "[8,1,1]" "$WATER" --spacing 1.0 --padding 2.0
 {
-  "origin": [-3.6034250259399414, -3.4132779836654663, -3.206077814102173],
-  "spacing": 1,
-  "dims": [9, 8, 8],
-  "n_values": 576,
-  "values": [0.011519911150848217, 0.012910413639238533, 0.013471356599164, "..."]
+  "origin": [-2.0, -2.7572, -2.4692],
+  "spacing": 1.0,
+  "dims": [5, 7, 6],
+  "n_values": 210,
+  "values": [0.013249000639018974, 0.012759136259970397, 0.0068865467351674065, "..."]
 }
 ```
+
+The values are the Mulliken point-charge ESP in **Hartree/e**; see
+[electrostatic potential](/algorithm/electrostatic-potential) for the
+approximation and its validation limits.
 
 ---
 
