@@ -908,18 +908,9 @@ fn as_core_refs(
 /// Parse a k-mesh centering label.
 #[cfg(feature = "alpha-periodic-linear")]
 fn parse_centering(centering: &str) -> sci_form::kmesh::KMeshCentering {
-    use sci_form::kmesh::KMeshCentering;
-    match centering {
-        "monkhorst-pack" | "mp" => KMeshCentering::MonkhorstPack,
-        "gamma" | "gamma-centered" => KMeshCentering::GammaCentered,
-        _ => {
-            crate::format::fail(crate::format::invalid_value(
-                "'centering'",
-                centering,
-                &["monkhorst-pack", "mp", "gamma", "gamma-centered"],
-            ));
-        }
-    }
+    centering
+        .parse()
+        .unwrap_or_else(|e| crate::format::fail(format!("k-mesh error: {e}")))
 }
 
 /// Row-major representation of a square matrix.

@@ -2187,3 +2187,43 @@ fn periodic_dos_reports_a_nonzero_spectrum_and_validates_the_window() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn periodic_randnla_reports_dispersion_and_validates_sketch_size() {
+    let h = "[{\"matrix\":[[-1.0,-0.2],[-0.2,-0.6]],\"translation\":[0,0,0]},{\"matrix\":[[-0.3,0.0],[0.0,-0.2]],\"translation\":[1,0,0]},{\"matrix\":[[-0.3,0.0],[0.0,-0.2]],\"translation\":[-1,0,0]}]";
+    let s = "[{\"matrix\":[[1.0,0.0],[0.0,1.0]],\"translation\":[0,0,0]}]";
+    let out = Command::new(bin())
+        .args([
+            "solve-periodic-randnla",
+            h,
+            s,
+            "--n-electrons",
+            "2",
+            "--nx",
+            "4",
+            "--ny",
+            "1",
+            "--nz",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_kpoints"], 4);
+    assert_eq!(value["kpoint_results"].as_array().unwrap().len(), 4);
+    assert!((value["band_gap_ev"].as_f64().unwrap() - 0.476301285963152).abs() < 1e-12);
+    assert_eq!(value["used_fallback"], false);
+
+    for args in [
+        vec!["solve-periodic-randnla", h, s, "--sketch-size", "0"],
+        vec!["solve-periodic-randnla", h, s, "--n-electrons", "0"],
+        vec!["solve-periodic-randnla", h, s, "--n-electrons", "5"],
+        vec!["solve-periodic-randnla", h, s, "--nx", "0"],
+        vec!["solve-periodic-randnla", h, s, "--centering", "foo"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

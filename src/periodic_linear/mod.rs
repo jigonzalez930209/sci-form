@@ -147,6 +147,9 @@ pub fn solve_periodic_randnla(
     if hamiltonians.len() != overlaps.len() {
         return Err("Hamiltonian and overlap lists must have the same length".into());
     }
+    if config.sketch_size == Some(0) {
+        return Err("sketch_size must be >= 1 (or omitted for the engine default)".into());
+    }
 
     let kmesh = monkhorst_pack_mesh(&config.kmesh)?;
     if hamiltonians.len() != kmesh.points.len() {

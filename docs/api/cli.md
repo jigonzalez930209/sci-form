@@ -2362,7 +2362,27 @@ sci-form solve-periodic-randnla [OPTIONS] <HAMILTONIAN_BLOCKS> <OVERLAP_BLOCKS>
 | `--n-electrons <N>` | `2` | Number of valence electrons |
 | `--nx`, `--ny`, `--nz` | `2` | Mesh divisions along the reciprocal axes |
 | `-c, --centering <C>` | `monkhorst-pack` | Centering |
-| `--sketch-size <N>` | *absent* (engine default) | Nyström sketch rank |
+| `--sketch-size <N>` | *absent* (engine default) | Nyström sketch rank (≥ 1; omit for default) |
+
+A 4×1×1 mesh gives dispersive k-points for a chain; the default 2×2×2 mesh can
+place every k-point at a node where the hopping term vanishes. `sketch_size=0`
+and invalid grid/centering values exit 1.
+
+```bash
+$ sci-form solve-periodic-randnla "$H" "$S" --n-electrons 2 --nx 4 --ny 1 --nz 1
+{
+  "n_kpoints": 4,
+  "sketch_size": null,
+  "homo_energy_ev": -0.6845972523883022,
+  "lumo_energy_ev": -0.8169761019247392,
+  "band_gap_ev": 0.476301285963152,
+  "direct_gap_ev": 0.476301285963152,
+  "indirect_gap_ev": 0.476301285963152,
+  "max_residual": 1.3084103822364793e-16,
+  "used_fallback": false,
+  "kpoint_results": ["..."]
+}
+```
 
 ### `bloch-phase`
 

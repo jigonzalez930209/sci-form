@@ -298,5 +298,9 @@
   "CLI-075": {
     "status": "FIXED",
     "notes": "compute-periodic-dos: order=0 paniqueaba en Chebyshev (moments vec vacio), ventana e_min>=e_max se aceptaba y generaba DOS invertido/cero, y los k-DOS de Hamiltonianos 1x1 se calculaban con bounds por operador (a=0 o picos mas finos que la rejilla). Ahora valida order>=1, ventana finita e_max>e_min, n_points>=2 y fermi finito; usar bounds espectrales globales y margin para ancho cero; allow_hyphen_values. Ejemplo 2-band 4x1x1 -3..1: 7 puntos con DOS>0 (max 8.832), order0/ventana mala/grid0 exit1. Test CLI y unitario 1-banda."
+  },
+  "CLI-076": {
+    "status": "FIXED",
+    "notes": "solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI."
   }
 }

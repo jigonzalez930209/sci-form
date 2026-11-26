@@ -932,7 +932,7 @@ pub enum Commands {
         /// JSON array of real-space overlap blocks
         overlap_blocks: String,
         /// Number of valence electrons
-        #[arg(long, default_value_t = 2)]
+        #[arg(long, default_value_t = 2, allow_hyphen_values = true)]
         n_electrons: usize,
         /// Mesh divisions along the first reciprocal axis
         #[arg(long, default_value_t = 2)]
@@ -947,7 +947,7 @@ pub enum Commands {
         #[arg(short, long, default_value = "monkhorst-pack")]
         centering: String,
         /// Nyström sketch rank
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         sketch_size: Option<usize>,
     },
 

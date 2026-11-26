@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 75
-- Pending: 45
+- Audited: 76
+- Pending: 44
 
 ## CLI catalogue
 
@@ -96,7 +96,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-073 | `write-cif` | Crystals & materials | docs/algorithm/cif-io.md, docs/api/cli.md | FIXED | write-cif: serializaba cualquier CifStructure deserializada sin validar (celda degenerada, sin atomos, Z=0, occupancy fuera de (0,1]). Ahora CifStructure::validate se aplica en Rust/CLI/Python/WASM y escribe solo estructuras validas; roundtrip parse->write->parse conserva Na1 y parametros de celda; JSON invalido exit1; test CLI cubre parse/write/roundtrip. |
 | CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | FIXED | kmesh (feature alpha-periodic-linear): el CLI solo devolvia grid/n_points/weights_sum y descartaba los k-points, y el centering era case-sensitive (MP fallaba) pese a que el parser admite alias. Ahora usa KMeshCentering::parse (case-insensitive), valida grid>0 y devuelve centering + points completos (fractional/index/weight). Default 4x4x1: 16 puntos, suma 1.0; gamma 3x3x1 incluye Gamma. Docs y test CLI feature-gated. |
 | CLI-075 | `compute-periodic-dos` | Crystals & materials | docs/api/cli.md | FIXED | compute-periodic-dos: order=0 paniqueaba en Chebyshev (moments vec vacio), ventana e_min>=e_max se aceptaba y generaba DOS invertido/cero, y los k-DOS de Hamiltonianos 1x1 se calculaban con bounds por operador (a=0 o picos mas finos que la rejilla). Ahora valida order>=1, ventana finita e_max>e_min, n_points>=2 y fermi finito; usar bounds espectrales globales y margin para ancho cero; allow_hyphen_values. Ejemplo 2-band 4x1x1 -3..1: 7 puntos con DOS>0 (max 8.832), order0/ventana mala/grid0 exit1. Test CLI y unitario 1-banda. |
-| CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | FIXED | solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI. |
 | CLI-077 | `bloch-phase` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-078 | `build-bloch-hamiltonian` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-079 | `assemble-periodic-operators` | Crystals & materials | docs/api/cli.md | PENDING |  |
@@ -743,6 +743,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md
 - Status: **FIXED**
 - Notes: compute-periodic-dos: order=0 paniqueaba en Chebyshev (moments vec vacio), ventana e_min>=e_max se aceptaba y generaba DOS invertido/cero, y los k-DOS de Hamiltonianos 1x1 se calculaban con bounds por operador (a=0 o picos mas finos que la rejilla). Ahora valida order>=1, ventana finita e_max>e_min, n_points>=2 y fermi finito; usar bounds espectrales globales y margin para ancho cero; allow_hyphen_values. Ejemplo 2-band 4x1x1 -3..1: 7 puntos con DOS>0 (max 8.832), order0/ventana mala/grid0 exit1. Test CLI y unitario 1-banda.
+
+### CLI-076 `solve-periodic-randnla`
+
+- Category: Crystals & materials
+- Example: `sci-form solve-periodic-randnla '[{"matrix":[[-1.0,-0.2],[-0.2,-0.6]],"translation":[0,0,0]},{"matrix":[[-0.3,0.0],[0.0,-0.2]],"translation":[1,0,0]},{"matrix":[[-0.3,0.0],[0.0,-0.2]],"translation":[-1,0,0]}]' '[{"matrix":[[1.0,0.0],[0.0,1.0]],"translation":[0,0,0]}]' --n-electrons 2 --nx 4 --ny 1 --nz 1`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI.
 
 ## Queue
 
