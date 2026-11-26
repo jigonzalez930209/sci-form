@@ -10,7 +10,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Rust root API | 114/114 unique names indexed | `docs/api/rust.md#root-function-index`; 1059 library tests |
 | Python exports | 347 `__all__` entries | every name resolves; docs table covers all canonical/alias names; 118 integration tests |
 | WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row |
-| Documentation pages | 114/114 checked | links, anchors and images machine-checked; 65 algorithm pages in the sidebar; build passes |
+| Documentation pages | 116/116 checked | links, anchors and images machine-checked; 65 algorithm pages in the sidebar; build passes |
 
 ## Documentation pages
 
@@ -81,6 +81,8 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/webgpu-validation.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/whim.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/xps.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
+| `docs/audit/export-inventory.md` | PASS | generated name inventory; links checked. |
+| `docs/audit/surface-audit.md` | PASS | this inventory; links checked. |
 | `docs/api/cli.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/api/complete-supported-reference.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/api/python.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
