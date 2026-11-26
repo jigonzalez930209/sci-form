@@ -317,5 +317,8 @@ pub fn write_cif(cif_json: &str) -> String {
             return crate::helpers::json_error(&crate::helpers::bad_json("'cif'", cif_json, &e))
         }
     };
+    if let Err(error) = structure.validate() {
+        return json_error(&error);
+    }
     sci_form::write_cif(&structure)
 }

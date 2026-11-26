@@ -1007,6 +1007,9 @@ pub fn cmd_write_cif(path: &str) {
     let text = read_input(path);
     let structure: sci_form::materials::CifStructure = serde_json::from_str(&text)
         .unwrap_or_else(|e| fail(crate::format::bad_json("'structure'", &text, &e)));
+    if let Err(error) = structure.validate() {
+        fail(format!("CIF structure error: {error}"));
+    }
     print!("{}", sci_form::write_cif(&structure));
 }
 

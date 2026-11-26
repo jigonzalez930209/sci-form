@@ -1999,3 +1999,92 @@ fn hapticity_detects_a_metallocene_and_validates_bonds() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn cif_parse_write_roundtrip_and_validation() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let cif = "data_test\n_cell_length_a 5.0\n_cell_length_b 5.0\n_cell_length_c 5.0\n_cell_angle_alpha 90.0\n_cell_angle_beta 90.0\n_cell_angle_gamma 90.0\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nNa1 Na 0.0 0.0 0.0 1.0\n";
+    let mut child = Command::new(bin())
+        .args(["parse-cif", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(cif.as_bytes())
+        .unwrap();
+    let parsed = child.wait_with_output().unwrap();
+    assert_eq!(parsed.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&parsed.stdout).unwrap();
+    assert_eq!(value["cell_params"]["a"], 5.0);
+    assert_eq!(value["atom_sites"][0]["atomic_number"], 11);
+
+    let mut child = Command::new(bin())
+        .args(["write-cif", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(&parsed.stdout)
+        .unwrap();
+    let written = child.wait_with_output().unwrap();
+    assert_eq!(written.status.code(), Some(0));
+    let written_text = String::from_utf8_lossy(&written.stdout);
+    assert!(written_text.contains("_cell_length_a"));
+    assert!(written_text.contains("Na1"));
+
+    let mut child = Command::new(bin())
+        .args(["parse-cif", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(&written.stdout)
+        .unwrap();
+    let roundtrip = child.wait_with_output().unwrap();
+    let roundtrip_value: serde_json::Value = serde_json::from_slice(&roundtrip.stdout).unwrap();
+    assert_eq!(roundtrip_value["atom_sites"][0]["label"], "Na1");
+
+    for bad in [
+        "data_t\n_cell_length_b 5\n_cell_length_c 5\n",
+        "data_t\n_cell_length_a 0\n_cell_length_b 5\n_cell_length_c 5\n",
+        "data_t\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\n",
+        "data_t\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nXx1 Xx 0 0 0\n",
+        "data_t\n_cell_length_a 5\n_cell_length_b 5\n_cell_length_c 5\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nNa1 Na 0 0 0 -1\n",
+    ] {
+        let mut child = Command::new(bin())
+            .args(["parse-cif", "-"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.as_mut().unwrap().write_all(bad.as_bytes()).unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(out.status.code(), Some(1), "{bad}");
+    }
+
+    let mut child = Command::new(bin())
+        .args(["write-cif", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.as_mut().unwrap().write_all(b"{}").unwrap();
+    let out = child.wait_with_output().unwrap();
+    assert_eq!(out.status.code(), Some(1));
+}

@@ -282,5 +282,9 @@
   "CLI-071": {
     "status": "FIXED",
     "notes": "hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM."
+  },
+  "CLI-072": {
+    "status": "FIXED",
+    "notes": "parse-cif: celdas a=0/negativas se aceptaban, atomos con elemento desconocido daban Z=0, CIF sin atomos se aceptaba, occupancy negativa pasaba, y filas de atomos cortas se saltaban en silencio; write-cif no validaba. Ahora parse_cif valida CellParameters, exige atomos, elemento conocido, occupancy (0,1] y filas completas; CifStructure::validate se usa tambien en write-cif/CLI/Python/WASM. Roundtrip Na1 parse->write->parse OK; docs nuevas cif-io; tests CLI y paridad."
   }
 }

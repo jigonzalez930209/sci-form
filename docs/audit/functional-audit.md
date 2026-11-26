@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 71
-- Pending: 49
+- Audited: 72
+- Pending: 48
 
 ## CLI catalogue
 
@@ -23,7 +23,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 |---|---|---|---|---|---|
 | CLI-001 | `embed` | Getting started | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | PASS | CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid. |
 | CLI-002 | `batch` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | Exit code era 0 con fallos parciales; ahora 1. Registros por molecula con error, stdin/fichero y XYZ/SDF verificados; docs actualizadas; test guide. |
-| CLI-003 | `parse` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide. |
+| CLI-003 | `parse` | Getting started | docs/algorithm/cif-io.md, docs/api/cli.md | FIXED | C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide. |
 | CLI-004 | `info` | Getting started | docs/api/cli.md | FIXED | info mostraba 2.0.0 y una lista de features obsoleta; actualizado a 2.2.0 con GCMC, redes/kMC, sampling, active learning, Raman/VCD/ROA, XPS, EPR; docs alineadas. |
 | CLI-005 | `canonical-smiles` | Structure & chemistry | docs/algorithm/canonical-smiles.md, docs/api/cli.md | PASS | Idempotente y estable al reordenar (C(F)(Cl)(Br)I/IC(Cl)(Br)F -> FC(Cl)(Br)I); [O]/[OH]/O=O[O] preservados; paridad CLI/Python; pagina canonica y diagrama anadidos. |
 | CLI-006 | `sssr` | Structure & chemistry | docs/algorithm/rings-stereo.md, docs/api/cli.md | PASS | Naftaleno 2 anillos de 6 con carbonos fusionados en ambos; benceno 1x6; CCO 0; histograma y atom_ring_count coherentes; pagina rings-stereo y diagrama anadidos. |
@@ -92,8 +92,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PASS | all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI. |
 | CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests. |
 | CLI-071 | `hapticity` | Crystals & materials | docs/algorithm/hapticity.md, docs/api/cli.md | FIXED | hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM. |
-| CLI-072 | `parse-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
-| CLI-073 | `write-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-072 | `parse-cif` | Crystals & materials | docs/algorithm/cif-io.md, docs/api/cli.md | FIXED | parse-cif: celdas a=0/negativas se aceptaban, atomos con elemento desconocido daban Z=0, CIF sin atomos se aceptaba, occupancy negativa pasaba, y filas de atomos cortas se saltaban en silencio; write-cif no validaba. Ahora parse_cif valida CellParameters, exige atomos, elemento conocido, occupancy (0,1] y filas completas; CifStructure::validate se usa tambien en write-cif/CLI/Python/WASM. Roundtrip Na1 parse->write->parse OK; docs nuevas cif-io; tests CLI y paridad. |
+| CLI-073 | `write-cif` | Crystals & materials | docs/algorithm/cif-io.md, docs/api/cli.md | PENDING |  |
 | CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
 | CLI-075 | `compute-periodic-dos` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | PENDING |  |
@@ -164,7 +164,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 
 - Category: Getting started
 - Example: `sci-form parse "c1ccccc1"`
-- Docs: docs/api/cli.md, docs/guide/cli.md
+- Docs: docs/algorithm/cif-io.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide.
 
@@ -711,6 +711,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/hapticity.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM.
+
+### CLI-072 `parse-cif`
+
+- Category: Crystals & materials
+- Example: `printf 'data_test\n_cell_length_a 5.0\n_cell_length_b 5.0\n_cell_length_c 5.0\n_cell_angle_alpha 90.0\n_cell_angle_beta 90.0\n_cell_angle_gamma 90.0\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nNa1 Na 0.0 0.0 0.0 1.0\n' | sci-form parse-cif -`
+- Docs: docs/algorithm/cif-io.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: parse-cif: celdas a=0/negativas se aceptaban, atomos con elemento desconocido daban Z=0, CIF sin atomos se aceptaba, occupancy negativa pasaba, y filas de atomos cortas se saltaban en silencio; write-cif no validaba. Ahora parse_cif valida CellParameters, exige atomos, elemento conocido, occupancy (0,1] y filas completas; CifStructure::validate se usa tambien en write-cif/CLI/Python/WASM. Roundtrip Na1 parse->write->parse OK; docs nuevas cif-io; tests CLI y paridad.
 
 ## Queue
 

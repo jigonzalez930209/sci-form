@@ -1378,6 +1378,11 @@ sci-form parse-cif structure.cif      # CIF  -> JSON
 sci-form write-cif structure.json     # JSON -> CIF
 ```
 
+`parse-cif` requires positive cell lengths, angles in (0°, 180°), a positive
+volume and at least one atom site with a known element and occupancy in
+`(0, 1]`. Malformed atom rows and missing cell lengths exit 1. `write-cif`
+validates the JSON structure before writing. See [CIF input/output](/algorithm/cif-io).
+
 ## Spectroscopy
 
 ### `ir-spectrum-broadened`

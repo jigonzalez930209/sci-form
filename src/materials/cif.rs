@@ -194,8 +194,12 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
 
                     let fields: Vec<&str> = split_cif_fields(data_line);
                     if fields.len() < col_names.len() {
-                        j += 1;
-                        continue;
+                        return Err(format!(
+                            "CIF atom row has {} fields but the loop declares {} columns: {}",
+                            fields.len(),
+                            col_names.len(),
+                            data_line
+                        ));
                     }
 
                     let label = label_col.map(|c| fields[c].to_string()).unwrap_or_default();
@@ -209,26 +213,50 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
 
                     let (fx, fy, fz) = if has_frac {
                         (
-                            parse_cif_float(fields[fx_col.unwrap()]).unwrap_or(0.0),
-                            parse_cif_float(fields[fy_col.unwrap()]).unwrap_or(0.0),
-                            parse_cif_float(fields[fz_col.unwrap()]).unwrap_or(0.0),
+                            parse_cif_float(fields[fx_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_fract_x for '{label}'")
+                            })?,
+                            parse_cif_float(fields[fy_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_fract_y for '{label}'")
+                            })?,
+                            parse_cif_float(fields[fz_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_fract_z for '{label}'")
+                            })?,
                         )
                     } else if has_cart {
                         // Will convert below after cell is built
                         (
-                            parse_cif_float(fields[cx_col.unwrap()]).unwrap_or(0.0),
-                            parse_cif_float(fields[cy_col.unwrap()]).unwrap_or(0.0),
-                            parse_cif_float(fields[cz_col.unwrap()]).unwrap_or(0.0),
+                            parse_cif_float(fields[cx_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_Cartn_x for '{label}'")
+                            })?,
+                            parse_cif_float(fields[cy_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_Cartn_y for '{label}'")
+                            })?,
+                            parse_cif_float(fields[cz_col.unwrap()]).ok_or_else(|| {
+                                format!("invalid _atom_site_Cartn_z for '{label}'")
+                            })?,
                         )
                     } else {
                         (0.0, 0.0, 0.0)
                     };
 
-                    let occ = occ_col
-                        .and_then(|c| parse_cif_float(fields[c]))
-                        .unwrap_or(1.0);
+                    let occ = match occ_col {
+                        Some(column) => parse_cif_float(fields[column])
+                            .ok_or_else(|| format!("invalid _atom_site_occupancy for '{label}'"))?,
+                        None => 1.0,
+                    };
+                    if !occ.is_finite() || occ <= 0.0 || occ > 1.0 {
+                        return Err(format!(
+                            "occupancy for '{label}' must be in (0, 1], got {occ}"
+                        ));
+                    }
 
                     let z = symbol_to_atomic_number(&type_sym);
+                    if z == 0 {
+                        return Err(format!(
+                            "unknown element symbol '{type_sym}' for atom '{label}'"
+                        ));
+                    }
 
                     atom_sites.push((
                         CifAtomSite {
@@ -273,6 +301,7 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
         beta,
         gamma,
     };
+    cell_params.validate()?;
     let cell = UnitCell::from_parameters(&cell_params);
 
     // Convert Cartesian atom sites to fractional if needed, then normalize
@@ -295,14 +324,56 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
         })
         .collect();
 
-    Ok(CifStructure {
+    if atom_sites.is_empty() {
+        return Err("CIF contains no atom sites".to_string());
+    }
+
+    let structure = CifStructure {
         data_block,
         cell,
         cell_params,
         space_group_hm: sg_hm,
         space_group_number: sg_number,
         atom_sites,
-    })
+    };
+    structure.validate()?;
+    Ok(structure)
+}
+
+impl CifStructure {
+    /// Validate the cell and atom sites.
+    ///
+    /// # Errors
+    ///
+    /// Rejects a degenerate cell, no atoms, elements outside Z=1..=118,
+    /// non-finite coordinates, or occupancies outside `(0, 1]`.
+    pub fn validate(&self) -> Result<(), String> {
+        self.cell_params.validate()?;
+        if self.atom_sites.is_empty() {
+            return Err("CIF contains no atom sites".to_string());
+        }
+        for site in &self.atom_sites {
+            if site.atomic_number == 0 || site.atomic_number > 118 {
+                return Err(format!(
+                    "atom '{}' has invalid atomic number {}",
+                    site.label, site.atomic_number
+                ));
+            }
+            if !site.frac_x.is_finite() || !site.frac_y.is_finite() || !site.frac_z.is_finite() {
+                return Err(format!(
+                    "atom '{}' has non-finite fractional coordinates",
+                    site.label
+                ));
+            }
+            if !site.occupancy.is_finite() || site.occupancy <= 0.0 || site.occupancy > 1.0 {
+                return Err(format!(
+                    "atom '{}' has occupancy {} outside (0, 1]",
+                    site.label, site.occupancy
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Write a CIF-format string from a crystal structure.

@@ -245,8 +245,10 @@ fn parse_cif(cif_text: &str) -> PyResult<CifStructurePy> {
 
 /// Write a crystal structure as a CIF-format string.
 #[pyfunction]
-fn write_cif(structure: &CifStructurePy) -> String {
-    sci_form_core::write_cif(&structure.to_core())
+fn write_cif(structure: &CifStructurePy) -> PyResult<String> {
+    let core = structure.to_core();
+    core.validate().map_err(crate::errors::value_error)?;
+    Ok(sci_form_core::write_cif(&core))
 }
 
 #[pyclass(name = "SpaceGroup")]
