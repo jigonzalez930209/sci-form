@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 38
-- Pending: 82
+- Audited: 39
+- Pending: 81
 
 ## CLI catalogue
 
@@ -59,7 +59,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | FIXED | pm3-gradient funciona (agua: energy -324.898755 eV = pm3 total, Hof -53.234595, suma de fuerzas ~1.7e-10; F80 vs diferencias finitas PASS) y valida geometria/Z. Docs: ejemplo obsoleto, coste decia '6N SCF runs' (son 6N rebuilds + 1 SCF), y afirmaba que open-shell devuelve error cuando puede usar el fallback legacy; corregido. Test CLI de energia/suma y errores. |
 | CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A). |
 | CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate("C6H6", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores. |
-| CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | optimize-geometry-eht: el campo step_size se ignoraba (max_step fijo 0.2), max_steps=0 y thresholds=0 se aceptaban, flags negativos fallaban al parsear y Python devolvia RuntimeError. Ahora EhtOptConfig::validate exige max_steps>=1, thresholds>0 y step_size>0; step_size se mapea a max_step con default 0.2 (preserva el comportamiento previo), allow_hyphen_values, Python ValueError, tests unitarios (traza y efecto real de step_size) y CLI; docs con default 0.2 y nota de converged=false/exit 0. |
 | CLI-040 | `optimize-framework` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-042 | `uff-breakdown` | Gradients & optimisation | docs/api/cli.md | PENDING |  |
@@ -447,6 +447,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate("C6H6", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores.
+
+### CLI-039 `optimize-geometry-eht`
+
+- Category: Gradients & optimisation
+- Example: `sci-form optimize-geometry-eht '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: optimize-geometry-eht: el campo step_size se ignoraba (max_step fijo 0.2), max_steps=0 y thresholds=0 se aceptaban, flags negativos fallaban al parsear y Python devolvia RuntimeError. Ahora EhtOptConfig::validate exige max_steps>=1, thresholds>0 y step_size>0; step_size se mapea a max_step con default 0.2 (preserva el comportamiento previo), allow_hyphen_values, Python ValueError, tests unitarios (traza y efecto real de step_size) y CLI; docs con default 0.2 y nota de converged=false/exit 0.
 
 ## Queue
 

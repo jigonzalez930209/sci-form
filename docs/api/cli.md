@@ -793,17 +793,21 @@ sci-form optimize-geometry-eht [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--max-steps <N>` | `200` | Maximum number of optimization steps |
 | `--grad-threshold <F>` | `0.01` | RMS gradient convergence threshold in eV/Å |
 | `--energy-threshold <F>` | `1e-6` | Energy convergence threshold in eV |
-| `--step-size <F>` | `0.05` | Initial step size for steepest descent in Å |
+| `--step-size <F>` | `0.2` | Maximum BFGS step size in Å (> 0) |
+
+The command exits 0 for a completed optimization even when `converged` is
+`false`; check that field. On the qualitative EHT surface, polar molecules can
+dissociate, so the final geometry is not a production structure.
 
 ```bash
-$ sci-form optimize-geometry-eht "$EL" "$COORDS"
+$ sci-form optimize-geometry-eht "[8,1,1]" "$WATER"
 {
-  "positions": [[-2.228681350704961, 3.742950765522979, -8.305902124169542], "..."],
-  "energy": -56.40417039919288,
+  "positions": [[22.73484916404946, -15.052740960597381, 3.179487824741697], "..."],
+  "energy": -147.02560989354768,
   "n_steps": 200,
   "converged": false,
-  "rms_gradient": 2.7638612117764696,
-  "energies": [1886.0591362006721, 1751.3898905746394, "..."]
+  "rms_gradient": 0.059858849048139116,
+  "energies": [92.57766304910245, 52.72459563168903, "...", -147.02560989354768]
 }
 ```
 

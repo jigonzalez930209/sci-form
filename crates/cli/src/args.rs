@@ -382,13 +382,13 @@ pub enum Commands {
         #[arg(long, default_value_t = 200)]
         max_steps: usize,
         /// RMS gradient convergence threshold in eV/Å
-        #[arg(long, default_value_t = 0.01)]
+        #[arg(long, default_value_t = 0.01, allow_hyphen_values = true)]
         grad_threshold: f64,
         /// Energy convergence threshold in eV
-        #[arg(long, default_value_t = 1e-6)]
+        #[arg(long, default_value_t = 1e-6, allow_hyphen_values = true)]
         energy_threshold: f64,
-        /// Initial step size for steepest descent in Å
-        #[arg(long, default_value_t = 0.05)]
+        /// Maximum BFGS step size in Å
+        #[arg(long, default_value_t = 0.2, allow_hyphen_values = true)]
         step_size: f64,
     },
     /// Compute ANI-TM atomic environment vectors (24-element extended set)

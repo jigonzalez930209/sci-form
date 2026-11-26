@@ -51,8 +51,41 @@ pub struct EhtOptConfig {
     pub grad_threshold: f64,
     /// Energy convergence threshold (eV).
     pub energy_threshold: f64,
-    /// Initial step size for steepest descent (Å).
+    /// Maximum BFGS step size (Å).
     pub step_size: f64,
+}
+
+impl EhtOptConfig {
+    /// Validate the optimization settings.
+    ///
+    /// # Errors
+    ///
+    /// Rejects zero iterations, non-positive/non-finite thresholds and a
+    /// non-positive/non-finite step size.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.max_steps == 0 {
+            return Err("max_steps must be >= 1".to_string());
+        }
+        if !self.grad_threshold.is_finite() || self.grad_threshold <= 0.0 {
+            return Err(format!(
+                "grad_threshold must be finite and > 0 eV/Å (got {})",
+                self.grad_threshold
+            ));
+        }
+        if !self.energy_threshold.is_finite() || self.energy_threshold <= 0.0 {
+            return Err(format!(
+                "energy_threshold must be finite and > 0 eV (got {})",
+                self.energy_threshold
+            ));
+        }
+        if !self.step_size.is_finite() || self.step_size <= 0.0 {
+            return Err(format!(
+                "step_size must be finite and > 0 Å (got {})",
+                self.step_size
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Default for EhtOptConfig {
@@ -61,7 +94,7 @@ impl Default for EhtOptConfig {
             max_steps: 200,
             grad_threshold: 0.01,
             energy_threshold: 1e-6,
-            step_size: 0.05,
+            step_size: 0.2,
         }
     }
 }
@@ -209,6 +242,7 @@ pub fn optimize_geometry_eht(
     config: Option<EhtOptConfig>,
 ) -> Result<EhtOptResult, String> {
     let cfg = config.unwrap_or_default();
+    cfg.validate()?;
 
     // Shared BFGS optimizer with line search (same engine as the periodic
     // materials optimizer); the EHT gradient provides energy and forces.
@@ -222,7 +256,7 @@ pub fn optimize_geometry_eht(
         max_iter: cfg.max_steps,
         force_tol: cfg.grad_threshold,
         energy_tol: cfg.energy_threshold,
-        max_step: 0.2,
+        max_step: cfg.step_size,
         fixed_atoms: vec![],
         lattice: None,
     };
@@ -292,6 +326,63 @@ mod tests {
         assert!(
             result.rms_gradient.is_finite() && result.rms_gradient >= 0.0,
             "rms gradient must be reported"
+        );
+    }
+    #[test]
+    fn test_eht_optimization_config_is_validated() {
+        let mut config = EhtOptConfig::default();
+        config.max_steps = 0;
+        assert!(config.validate().is_err());
+        let config = EhtOptConfig {
+            grad_threshold: 0.0,
+            ..Default::default()
+        };
+        assert!(config.validate().is_err());
+        let config = EhtOptConfig {
+            energy_threshold: 0.0,
+            ..Default::default()
+        };
+        assert!(config.validate().is_err());
+        let config = EhtOptConfig {
+            step_size: 0.0,
+            ..Default::default()
+        };
+        assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn test_eht_optimization_step_size_changes_the_trajectory() {
+        let elements = [8u8, 1, 1];
+        let start = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let small = optimize_geometry_eht(
+            &elements,
+            &start,
+            Some(EhtOptConfig {
+                max_steps: 5,
+                step_size: 0.01,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        let large = optimize_geometry_eht(
+            &elements,
+            &start,
+            Some(EhtOptConfig {
+                max_steps: 5,
+                step_size: 0.2,
+                ..Default::default()
+            }),
+        )
+        .unwrap();
+        assert!(
+            (small.energy - large.energy).abs() > 1e-3,
+            "step_size must affect the optimization: {} vs {}",
+            small.energy,
+            large.energy
         );
     }
 }

@@ -246,7 +246,10 @@ flowchart LR
 
 `optimize_geometry_eht` feeds the same gradient to the shared BFGS engine and
 returns the optimized positions, the energy at each step and the convergence
-flags. Because the EHT surface has no electron-electron repulsion, optimized
+flags. `step_size` is the maximum BFGS step (default 0.2 Å); `max_steps`,
+`grad_threshold` and `energy_threshold` must be positive. The command reports
+`converged` explicitly and still exits 0 for a completed non-converged run.
+Because the EHT surface has no electron-electron repulsion, optimized
 geometries are qualitative; use PM3/xTB or UFF for production structures.
 
 ---

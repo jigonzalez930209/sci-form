@@ -232,8 +232,13 @@ def test_eht_gradient():
 
 
 def test_optimize_geometry_eht():
-    result = sci_form.optimize_geometry_eht(E, C)
+    result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
     assert finite(result.energy)
+    assert len(result.positions) == len(E)
+    with pytest.raises(ValueError):
+        sci_form.optimize_geometry_eht(E, C, max_steps=0)
+    with pytest.raises(ValueError):
+        sci_form.optimize_geometry_eht(E, C, step_size=0.0)
 
 
 def test_eht_or_uff_fallback():

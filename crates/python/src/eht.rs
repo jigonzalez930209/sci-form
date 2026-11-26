@@ -183,7 +183,7 @@ fn optimize_geometry_eht(
             rms_gradient: r.rms_gradient,
             energies: r.energies,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 #[pyfunction]

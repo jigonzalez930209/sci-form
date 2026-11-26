@@ -150,5 +150,9 @@
   "CLI-038": {
     "status": "FIXED",
     "notes": "eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate(\"C6H6\", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores."
+  },
+  "CLI-039": {
+    "status": "FIXED",
+    "notes": "optimize-geometry-eht: el campo step_size se ignoraba (max_step fijo 0.2), max_steps=0 y thresholds=0 se aceptaban, flags negativos fallaban al parsear y Python devolvia RuntimeError. Ahora EhtOptConfig::validate exige max_steps>=1, thresholds>0 y step_size>0; step_size se mapea a max_step con default 0.2 (preserva el comportamiento previo), allow_hyphen_values, Python ValueError, tests unitarios (traza y efecto real de step_size) y CLI; docs con default 0.2 y nota de converged=false/exit 0."
   }
 }

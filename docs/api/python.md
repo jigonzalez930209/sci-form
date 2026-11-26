@@ -574,12 +574,14 @@ def optimize_geometry_eht(
     max_steps: int = 200,
     grad_threshold: float = 0.01,
     energy_threshold: float = 1e-6,
-    step_size: float = 0.05,
+    step_size: float = 0.2,
 ) -> EhtOptResult
 ```
 
 Optimise a geometry on the EHT surface with the shared BFGS engine. Energies in **eV**,
-gradients in **eV/Å**.
+gradients in **eV/Å**. `step_size` is the maximum BFGS step in Å; `max_steps`,
+`grad_threshold` and `energy_threshold` must be positive. A completed run can
+return `converged=False`.
 
 ```python
 opt = sci_form.optimize_geometry_eht(conf.elements, conf.coords)

@@ -630,3 +630,70 @@ fn eht_gradient_is_translationally_invariant_and_validates_inputs() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn eht_geometry_optimization_validates_settings_and_records_the_trajectory() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args([
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--max-steps",
+            "3",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_steps"], 3);
+    assert_eq!(value["positions"].as_array().unwrap().len(), 3);
+    let energies = value["energies"].as_array().unwrap();
+    assert_eq!(energies.len(), 4);
+    assert!(energies.last().unwrap().as_f64().unwrap() <= energies[0].as_f64().unwrap());
+
+    for args in [
+        vec![
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--max-steps",
+            "0",
+        ],
+        vec![
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--grad-threshold",
+            "0",
+        ],
+        vec![
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--energy-threshold",
+            "0",
+        ],
+        vec![
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--step-size",
+            "0",
+        ],
+        vec![
+            "optimize-geometry-eht",
+            elements,
+            coords,
+            "--step-size",
+            "-0.1",
+        ],
+        vec!["optimize-geometry-eht", "[]", "[]"],
+        vec!["optimize-geometry-eht", elements, "[0,0,0]"],
+        vec!["optimize-geometry-eht", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
