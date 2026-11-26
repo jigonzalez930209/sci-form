@@ -268,8 +268,20 @@ pub fn simulate_velocity_verlet_uff(
     if n_steps == 0 {
         return Err("n_steps must be > 0".to_string());
     }
-    if dt_fs <= 0.0 {
-        return Err("dt_fs must be > 0".to_string());
+    if !dt_fs.is_finite() || dt_fs <= 0.0 {
+        return Err(format!("dt_fs must be finite and > 0 (got {dt_fs})"));
+    }
+    if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
+        if !target_temp_k.is_finite() || target_temp_k <= 0.0 {
+            return Err(format!(
+                "target_temp_k must be finite and > 0 (got {target_temp_k})"
+            ));
+        }
+        if !tau_fs.is_finite() || tau_fs <= 0.0 {
+            return Err(format!(
+                "thermostat_tau_fs must be finite and > 0 (got {tau_fs})"
+            ));
+        }
     }
 
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
@@ -279,6 +291,15 @@ pub fn simulate_velocity_verlet_uff(
             "coords length {} != 3 * atoms {}",
             coords.len(),
             n_atoms
+        ));
+    }
+    if let Some((index, value)) = coords
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "coordinate {index} is not finite ({value}); NaN and Inf are not valid MD coordinates"
         ));
     }
 

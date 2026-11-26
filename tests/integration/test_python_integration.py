@@ -1413,6 +1413,52 @@ def test_active_learning_proposes_and_validates_requests():
         sci_form.active_learning_propose("notjson")
 
 
+def test_md_trajectory_and_uff_conformer_search():
+    coords = sci_form.embed("CCO", 42).coords
+    trajectory = sci_form.compute_md_trajectory("CCO", coords, 10, 0.25, 7)
+    assert len(trajectory.frames) == 11
+    assert trajectory.frames[-1].step == 10
+    assert math.isclose(trajectory.frames[-1].time_fs, 2.5, abs_tol=1e-12)
+    assert math.isfinite(trajectory.energy_drift_percent)
+
+    nvt = sci_form.compute_md_trajectory_nvt(
+        "CCO", coords, 100, 0.25, 17, target_temp_k=300.0, thermostat_tau_fs=10.0
+    )
+    assert len(nvt.frames) == 101
+    assert nvt.energy_drift_percent is None
+    assert all(math.isfinite(frame.temperature_k) for frame in nvt.frames)
+
+    for kwargs in (
+        {"n_steps": 0},
+        {"dt_fs": 0.0},
+        {"dt_fs": float("nan")},
+    ):
+        with pytest.raises((ValueError, RuntimeError)):
+            sci_form.compute_md_trajectory("CCO", coords, **kwargs)
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_md_trajectory_nvt(
+            "CCO", coords, 5, 0.25, 7, target_temp_k=0.0
+        )
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_md_trajectory_nvt(
+            "CCO", coords, 5, 0.25, 7, thermostat_tau_fs=0.0
+        )
+
+    search = sci_form.search_conformers_with_uff("CCCC", 5, 42, 0.5)
+    assert search.generated >= 1
+    assert search.unique >= 1
+    assert search.unique == len(search.conformers) == len(search.clusters)
+    assert search.rotatable_bonds >= 1
+    assert all(
+        search.conformers[i - 1].energy_kcal_mol
+        <= search.conformers[i].energy_kcal_mol
+        for i in range(1, len(search.conformers))
+    )
+    for threshold in (0.0, -0.5, float("nan")):
+        with pytest.raises((ValueError, RuntimeError)):
+            sci_form.search_conformers_with_uff("CCCC", 2, 42, threshold)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

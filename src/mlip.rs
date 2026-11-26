@@ -3,8 +3,8 @@
 //! The library does not bundle a trained universal potential. This module
 //! defines the contract that a user-supplied model (MACE, CHGNet, Orb, eSEN or
 //! a private checkpoint) must satisfy, plus a callback-backed implementation
-//! for bindings and tests. The ONNX adapter is a follow-up; it is intentionally
-//! not hidden behind a hard-coded model.
+//! for bindings and tests. The optional `mlip-onnx` adapter is the native load
+//! path; no model weights are bundled.
 //!
 //! # Contract
 //!
@@ -209,6 +209,23 @@ where
                 self.manifest.name
             )));
         }
+        if let Some(cell) = cell {
+            if cell.iter().flatten().any(|value| !value.is_finite()) {
+                return Err(SciFormError::validation(
+                    "MLIP cell components must be finite",
+                ));
+            }
+            let volume = nalgebra::Matrix3::from_row_slice(&[
+                cell[0][0], cell[0][1], cell[0][2], cell[1][0], cell[1][1], cell[1][2], cell[2][0],
+                cell[2][1], cell[2][2],
+            ])
+            .determinant();
+            if volume.abs() <= 1e-12 {
+                return Err(SciFormError::validation(
+                    "MLIP cell must have a non-zero volume",
+                ));
+            }
+        }
         let (energy, forces, stress) = (self.evaluator)(elements, positions_angstrom, cell)?;
         // The closure answers in the manifest's unit; the contract is kcal/mol.
         let factor = self.manifest.energy_unit.to_kcal_mol();
@@ -375,5 +392,45 @@ mod tests {
         let mut bad = manifest();
         bad.elements.clear();
         assert!(bad.validate().is_err());
+    }
+
+    #[test]
+    fn ev_units_are_converted_at_the_boundary() {
+        let mut eV_manifest = manifest();
+        eV_manifest.energy_unit = MlipEnergyUnit::Ev;
+        let model = CallbackMlip::new(
+            eV_manifest,
+            |_elements: &[u8], _positions: &[[f64; 3]], _cell: Option<&[[f64; 3]; 3]>| {
+                Ok((1.0, vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], None))
+            },
+        )
+        .unwrap();
+        let result =
+            crate::evaluate_mlip(&model, &[1, 8], &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]], None)
+                .unwrap();
+        assert!((result.energy_kcal_mol - 23.060_548_867).abs() < 1e-12);
+        assert!((result.forces_kcal_mol_per_angstrom[0][0] - 23.060_548_867).abs() < 1e-12);
+        assert!((result.forces_kcal_mol_per_angstrom[1][1] - 23.060_548_867).abs() < 1e-12);
+    }
+
+    #[test]
+    fn invalid_cells_are_rejected() {
+        let model = lj_model();
+        let nan_cell = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, f64::NAN]];
+        assert!(model
+            .evaluate(
+                &[8, 1],
+                &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+                Some(&nan_cell)
+            )
+            .is_err());
+        let flat_cell = [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        assert!(model
+            .evaluate(
+                &[8, 1],
+                &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]],
+                Some(&flat_cell)
+            )
+            .is_err());
     }
 }

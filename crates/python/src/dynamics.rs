@@ -28,6 +28,8 @@ pub(crate) struct MdTrajectoryPy {
     dt_fs: f64,
     #[pyo3(get)]
     notes: Vec<String>,
+    #[pyo3(get)]
+    energy_drift_percent: Option<f64>,
 }
 
 #[pyclass(name = "NebImage")]
@@ -109,6 +111,7 @@ fn map_trajectory(r: sci_form_core::dynamics::MdTrajectory) -> MdTrajectoryPy {
             .collect(),
         dt_fs: r.dt_fs,
         notes: r.notes,
+        energy_drift_percent: r.energy_drift_percent,
     }
 }
 

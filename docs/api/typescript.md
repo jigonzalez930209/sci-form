@@ -1520,6 +1520,7 @@ function compute_md_trajectory_nvt(smiles: string, coords_json: string, n_steps:
 ```
 
 NVT with the Berendsen thermostat; `target_temp_k` in K, `thermostat_tau_fs` in fs.
+See [molecular dynamics](/algorithm/molecular-dynamics).
 
 ### `compute_md_trajectory_nvt_seed64`
 

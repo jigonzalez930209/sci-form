@@ -1754,7 +1754,8 @@ def compute_md_trajectory_nvt(
 ```
 
 NVT molecular dynamics with the Berendsen thermostat. `target_temp_k` in **K**,
-`thermostat_tau_fs` in **fs**.
+`thermostat_tau_fs` in **fs**. See [molecular dynamics](/algorithm/molecular-dynamics)
+for the equations and limits.
 
 > **Deprecated alias:** `md_trajectory_nvt` → `compute_md_trajectory_nvt`.
 

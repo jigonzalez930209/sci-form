@@ -151,6 +151,11 @@ let mut file = std::fs::File::open("model.bin")?;
 let models = load_weights(&mut file)?;
 ```
 
+`sci_form::compute_ani_with_models` is the root convenience wrapper: it validates
+the geometry and maps the engine error string to `SciFormError`. The engine
+rejects a non-finite/non-positive cutoff, an element outside the ANI table, a
+missing model, and an AEV/model input-dimension mismatch.
+
 `ani::api::compute_ani_batch` runs the same computation over a slice of molecules. It is backed by rayon when the `parallel` feature is on and falls back to a sequential loop otherwise.
 
 ### Python API

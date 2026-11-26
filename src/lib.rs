@@ -3207,8 +3207,10 @@ pub fn search_conformers_with_uff(
     if n_samples == 0 {
         return Err(SciFormError::validation("n_samples must be > 0"));
     }
-    if rmsd_threshold <= 0.0 {
-        return Err(SciFormError::validation("rmsd_threshold must be > 0"));
+    if !rmsd_threshold.is_finite() || rmsd_threshold <= 0.0 {
+        return Err(SciFormError::validation(
+            "rmsd_threshold must be finite and > 0",
+        ));
     }
 
     let mol = graph::Molecule::from_smiles(smiles)?;
@@ -4179,6 +4181,53 @@ mod tests {
     }
 
     #[test]
+    fn test_compute_ani_with_models_validates_the_contract() {
+        use std::collections::HashMap;
+        let params = ani::aev_params::default_ani2x_params();
+        let mut models = HashMap::new();
+        for z in [8u8, 1u8] {
+            models.insert(z, ani::weights::make_test_model(params.total_aev_length()));
+        }
+        let water = [
+            [0.0, 0.0, 0.117],
+            [0.0, 0.757, -0.469],
+            [0.0, -0.757, -0.469],
+        ];
+        let result =
+            compute_ani_with_models(&[8, 1, 1], &water, &ani::AniConfig::default(), &models)
+                .unwrap();
+        assert!(result.energy.is_finite());
+        assert_eq!(result.forces.len(), 3);
+        assert_eq!(result.atomic_energies.len(), 3);
+        let sum: f64 = result.atomic_energies.iter().sum();
+        assert!((result.energy - sum).abs() < 1e-12);
+
+        for cutoff in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let config = ani::AniConfig {
+                cutoff,
+                ..ani::AniConfig::default()
+            };
+            assert!(
+                compute_ani_with_models(&[8, 1, 1], &water, &config, &models).is_err(),
+                "cutoff={cutoff}"
+            );
+        }
+        let mut missing = models.clone();
+        missing.remove(&1);
+        assert!(
+            compute_ani_with_models(&[8, 1, 1], &water, &ani::AniConfig::default(), &missing)
+                .is_err()
+        );
+        assert!(compute_ani_with_models(
+            &[2],
+            &[[0.0, 0.0, 0.0]],
+            &ani::AniConfig::default(),
+            &models
+        )
+        .is_err());
+    }
+
+    #[test]
     fn test_search_conformers_with_uff_returns_ranked_unique_ensemble() {
         let result = search_conformers_with_uff("CCCC", 10, 42, 0.2).unwrap();
         assert!(result.generated >= 1);
@@ -4202,6 +4251,18 @@ mod tests {
                 result.conformers[i - 1].energy_kcal_mol <= result.conformers[i].energy_kcal_mol
             );
         }
+    }
+
+    #[test]
+    fn test_search_conformers_with_uff_rejects_invalid_controls() {
+        for threshold in [0.0, -0.1, f64::NAN, f64::INFINITY] {
+            assert!(
+                search_conformers_with_uff("CCCC", 2, 42, threshold).is_err(),
+                "threshold={threshold}"
+            );
+        }
+        assert!(search_conformers_with_uff("CCCC", 0, 42, 0.5).is_err());
+        assert!(search_conformers_with_uff("not_a_smiles", 2, 42, 0.5).is_err());
     }
 
     #[test]
@@ -4234,6 +4295,64 @@ mod tests {
             compute_md_trajectory_nvt("CCO", &conf.coords, 12, 0.25, 17, 300.0, 10.0).unwrap();
         assert_eq!(trj.frames.len(), 13);
         assert!(trj.frames.iter().all(|f| f.temperature_k.is_finite()));
+    }
+
+    #[test]
+    fn test_md_trajectory_frame_times_and_nvt_thermostat() {
+        let conf = embed("CC", 42);
+        assert!(conf.error.is_none());
+        let trj = compute_md_trajectory("CC", &conf.coords, 100, 0.25, 7).unwrap();
+        assert_eq!(trj.frames.len(), 101);
+        assert_eq!(trj.frames.last().unwrap().step, 100);
+        assert!((trj.frames.last().unwrap().time_fs - 25.0).abs() < 1e-12);
+        let drift = trj.energy_drift_percent.unwrap();
+        assert!(drift.is_finite(), "energy drift = {drift}");
+
+        let conf = embed("CCO", 42);
+        assert!(conf.error.is_none());
+        let nvt =
+            compute_md_trajectory_nvt("CCO", &conf.coords, 500, 0.25, 17, 300.0, 10.0).unwrap();
+        assert_eq!(nvt.frames.len(), 501);
+        assert!(nvt.energy_drift_percent.is_none());
+        let tail: Vec<f64> = nvt.frames[450..]
+            .iter()
+            .map(|frame| frame.temperature_k)
+            .collect();
+        let mean = tail.iter().sum::<f64>() / tail.len() as f64;
+        eprintln!("NVT tail temperature = {mean:.2} K");
+        assert!(
+            (240.0..=360.0).contains(&mean),
+            "NVT thermostat settled at {mean} K"
+        );
+    }
+
+    #[test]
+    fn test_md_trajectory_rejects_invalid_controls() {
+        let conf = embed("CC", 42);
+        assert!(conf.error.is_none());
+        for dt in [0.0, -0.5, f64::NAN, f64::INFINITY] {
+            assert!(
+                compute_md_trajectory("CC", &conf.coords, 5, dt, 7).is_err(),
+                "dt={dt}"
+            );
+        }
+        assert!(compute_md_trajectory("CC", &conf.coords, 0, 0.25, 7).is_err());
+        let mut bad = conf.coords.clone();
+        bad[0] = f64::NAN;
+        assert!(compute_md_trajectory("CC", &bad, 5, 0.25, 7).is_err());
+        for (temp, tau) in [
+            (0.0, 10.0),
+            (-300.0, 10.0),
+            (f64::NAN, 10.0),
+            (300.0, 0.0),
+            (300.0, -10.0),
+            (300.0, f64::NAN),
+        ] {
+            assert!(
+                compute_md_trajectory_nvt("CC", &conf.coords, 5, 0.25, 7, temp, tau).is_err(),
+                "temp={temp}, tau={tau}"
+            );
+        }
     }
 
     #[test]

@@ -39,6 +39,53 @@ result into exit code 1.
 The cutoff is a real distance in Å and must be finite and positive. `0` would
 make every conformer its own singleton cluster and is rejected by the CLI.
 
+## UFF conformer search
+
+`search_conformers_with_uff` is the force-field-ranked search, distinct from the
+cheap `embed_diverse` ensemble. It generates up to `n_samples` embeddings with
+consecutive seeds, preconditions each with Monte Carlo torsion sampling and a
+greedy rotatable-bond pass, scores it with UFF, sorts by energy, and collapses
+structures whose Kabsch RMSD is below `rmsd_threshold`.
+
+```mermaid
+flowchart LR
+    A[SMILES] --> B[n_samples embeddings]
+    B --> C[MC torsion sampling]
+    C --> D[Greedy torsion refinement]
+    D --> E[UFF energy]
+    E --> F[Sort by energy]
+    F --> G[Kabsch RMSD dedup]
+    G --> H[Clusters + representatives]
+```
+
+```rust
+let result = sci_form::search_conformers_with_uff("CCCC", 10, 42, 0.2)?;
+println!("{} generated, {} unique, {} rotatable bonds",
+    result.generated, result.unique, result.rotatable_bonds);
+for conformer in &result.conformers {
+    println!("seed {}  {:.3} kcal/mol", conformer.seed, conformer.energy_kcal_mol);
+}
+```
+
+| Surface | Entry point |
+|---|---|
+| Rust | `search_conformers_with_uff(smiles, n_samples, seed, rmsd_threshold)` |
+| Python | `search_conformers_with_uff(...)` (deprecated `search_conformers`) |
+| WASM | `search_conformers_with_uff[_seed64]` |
+| CLI | not exposed |
+
+`n_samples ≥ 1` and `rmsd_threshold` must be finite and `> 0`; otherwise the
+call is rejected. The threshold is in Å and is applied to the aligned RMSD.
+`generated` counts successful embeddings before deduplication, `unique` is the
+number of retained representatives, and `clusters` maps every representative to
+its member seeds. Energies are UFF kcal/mol and are only comparable within one
+molecule.
+
+Limitations: UFF is a classical force field, the search is stochastic (the seed
+controls reproducibility), and no quantum refinement or Boltzmann weighting is
+applied. A large threshold intentionally collapses all structures into one
+cluster; that is useful as a test but not as a conformer search.
+
 ## Surfaces
 
 | Surface | Entry point |

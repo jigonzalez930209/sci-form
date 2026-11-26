@@ -6,11 +6,22 @@ model weights have their own licences and training provenance. The registry and
 callback backend make the contract executable and testable without pretending
 that a random or test-weight model is a production potential.
 
-> **Status.** Contract, callback backend and the optional `mlip-onnx` adapter are
-> implemented in `feat/wave-c`. A real checkpoint is user-supplied; no weights
-> are bundled. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Contract, callback backend and the optional `mlip-onnx` adapter
+> are implemented. A real checkpoint is user-supplied; no weights are bundled.
+> See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-mlip` (included in `alpha-v2`).
+
+```mermaid
+flowchart LR
+    A[Manifest: elements, cutoff, license, unit] --> B[Validate manifest]
+    B --> C[Register model]
+    C --> D[Evaluate elements + positions + optional cell]
+    D --> E[Check coverage, cell, stress flag]
+    E --> F[Convert eV to kcal/mol at boundary]
+    F --> G[Validate energy/force/stress shapes and finiteness]
+    G --> H[MlipResult]
+```
 
 ## Contract
 
@@ -88,7 +99,7 @@ Enable the optional dependency:
 
 ```toml
 [dependencies]
-sci-form = { version = "2.0", features = ["mlip-onnx"] }
+sci-form = { version = "2.2", features = ["mlip-onnx"] }
 ```
 
 Load a user-supplied checkpoint:
@@ -137,6 +148,8 @@ to a different model.
 | Registry | Duplicate name | rejected |
 | Manifest | Empty elements / licence | rejected |
 | Stress | Model declares stress but returns none | rejected |
+| Cell | Non-finite component or zero-volume cell | rejected |
+| Units | eV callback (energy + force) | converted by 23.060548867 at the boundary |
 | ONNX adapter | Missing checkpoint | explicit load error |
 | ONNX adapter | Wrong input count | explicit contract error |
 

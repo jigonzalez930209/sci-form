@@ -142,4 +142,6 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 - Root functions: every `pub fn` in `src/lib.rs` appears in the Rust function index.
 - Full name lists: [`export-inventory.md`](./export-inventory) (114 unique Rust root
   functions, Python `__all__`, 240 WASM exports).
+- Library-only functions: [`library-audit.md`](./library-audit) records the
+  one-by-one checks for entry points without a CLI command.
 

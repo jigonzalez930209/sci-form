@@ -877,6 +877,46 @@ test('Active-learning proposal validates its request', () => {
   }
 });
 
+test('MD trajectory and UFF conformer search', () => {
+  const embedded = JSON.parse(wasm.embed('CCO', 42));
+  const coords = JSON.stringify(embedded.coords);
+  const nve = JSON.parse(wasm.compute_md_trajectory('CCO', coords, 10, 0.25, 7));
+  assert(nve.frames.length === 11, `NVE frames = ${nve.frames.length}`);
+  assert(nve.frames[10].step === 10, 'last step');
+  assert(Math.abs(nve.frames[10].time_fs - 2.5) < 1e-12, 'last time');
+  assert(Number.isFinite(nve.energy_drift_percent), 'NVE drift');
+  const nvt = JSON.parse(
+    wasm.compute_md_trajectory_nvt('CCO', coords, 100, 0.25, 17, 300, 10),
+  );
+  assert(nvt.frames.length === 101, `NVT frames = ${nvt.frames.length}`);
+  assert(nvt.energy_drift_percent === null, 'NVT drift is null');
+  assert(nvt.frames.every((f) => Number.isFinite(f.temperature_k)), 'NVT temperatures');
+  assert(
+    JSON.parse(wasm.compute_md_trajectory('CCO', coords, 5, 0, 7)).error !== undefined,
+    'zero dt must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_md_trajectory_nvt('CCO', coords, 5, 0.25, 7, 0, 10)).error !== undefined,
+    'zero target temperature must be an error',
+  );
+
+  const search = JSON.parse(wasm.search_conformers_with_uff('CCCC', 5, 42, 0.5));
+  assert(search.generated >= 1 && search.unique >= 1, 'search counts');
+  assert(search.unique === search.conformers.length, 'representatives');
+  assert(search.unique === search.clusters.length, 'clusters');
+  assert(search.rotatable_bonds >= 1, 'rotatable bonds');
+  for (let i = 1; i < search.conformers.length; i++) {
+    assert(
+      search.conformers[i - 1].energy_kcal_mol <= search.conformers[i].energy_kcal_mol,
+      'ranked by UFF energy',
+    );
+  }
+  assert(
+    JSON.parse(wasm.search_conformers_with_uff('CCCC', 2, 42, Number.NaN)).error !== undefined,
+    'NaN threshold must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
