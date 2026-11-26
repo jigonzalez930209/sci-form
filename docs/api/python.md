@@ -849,8 +849,9 @@ Complete MMFF94 force-field energy in **kcal/mol**: bond, angle, stretch-bend, o
 def compute_uff_energy_breakdown(smiles: str, coords: list[float]) -> list[tuple[str, float]]
 ```
 
-The UFF energy split by term type (`bond`, `angle`, `torsion`, `inversion`, `vdw`).
-The values are in **kcal/mol** and sum to `compute_uff_energy`.
+The UFF energy split by term type (`bond`, `angle`, `torsion`, `inversion`,
+`vdw`). Only non-zero terms are emitted. The values are in **kcal/mol** and sum
+to `compute_uff_energy`.
 
 ### `compute_mmff94_energy_breakdown`
 
@@ -858,7 +859,9 @@ The values are in **kcal/mol** and sum to `compute_uff_energy`.
 def compute_mmff94_energy_breakdown(smiles: str, coords: list[float]) -> list[tuple[str, float]]
 ```
 
-The same split for MMFF94 (`bond`, `angle`, `stretch_bend`, `oop`, `torsion`, `vdw`, `electrostatic`); the values sum to `compute_mmff94_energy`.
+The same split for MMFF94 (`bond`, `angle`, `stretch_bend`, `oop`, `torsion`,
+`vdw`, `electrostatic`); only non-zero terms are emitted and the values sum to
+`compute_mmff94_energy`.
 
 ### `compute_empirical_pka`
 

@@ -162,5 +162,13 @@
   "CLI-041": {
     "status": "FIXED",
     "notes": "uff funciona (CCO: 6.993048 kcal/mol, coincide con el ejemplo) y valida SMILES/coords; un defecto de taxonomia Python hacia RuntimeError en coords mal y lo etiquetaba como error de SMILES. Ahora smiles_or_engine_error devuelve ValueError con el mensaje de coords; test Python y CLI; docs correctas (kcal/mol)."
+  },
+  "CLI-042": {
+    "status": "PASS",
+    "notes": "uff-breakdown: CCO terms bond 0.597978, angle 5.446584, torsion 0.021754, vdw 0.926732; suma 6.99304843290388 = uff total; errores SMILES/coords exit 1. Docs aclaran que solo se emiten terminos no nulos y ejemplo real; test CLI de suma."
+  },
+  "CLI-043": {
+    "status": "PASS",
+    "notes": "mmff94-breakdown: CCO terms bond 1.391349, angle 3.127397, stretch_bend -0.732929, torsion -2.216336, vdw 0.755909 (oop/electrostatic omitidos por ser cero); suma 2.3253890756250906 = compute_mmff94_energy; docs aclaran omision de ceros y ejemplo real; test CLI de suma."
   }
 }

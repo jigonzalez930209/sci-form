@@ -1282,13 +1282,36 @@ numerical noise (translational invariance).
 
 ### `uff-breakdown`, `mmff94-breakdown`
 
-The force-field energy split by term type, in **kcal/mol**. MMFF94 terms are
-`bond`, `angle`, `stretch_bend`, `oop`, `torsion`, `vdw` and `electrostatic`.
-The values sum to the corresponding total energy.
+The force-field energy split by term type, in **kcal/mol**. UFF terms are
+`bond`, `angle`, `torsion`, `inversion` and `vdw`; MMFF94 terms are `bond`,
+`angle`, `stretch_bend`, `oop`, `torsion`, `vdw` and `electrostatic`. Only
+terms with a non-zero contribution are emitted, so a missing term means zero;
+the emitted values sum to the corresponding total energy.
 
 ```
 sci-form uff-breakdown    <SMILES> <COORDS_JSON>
 sci-form mmff94-breakdown <SMILES> <COORDS_JSON>
+```
+
+```bash
+$ sci-form uff-breakdown "CCO" "$COORDS"
+[
+  ["bond", 0.5979784639429583],
+  ["angle", 5.446583632606365],
+  ["torsion", 0.021754201971758553],
+  ["vdw", 0.926732134382798]
+]
+# sum = 6.99304843290388 kcal/mol = `sci-form uff`
+
+$ sci-form mmff94-breakdown "CCO" "$COORDS"
+[
+  ["bond", 1.3913486280932996],
+  ["angle", 3.1273972497932854],
+  ["stretch_bend", -0.7329293668360718],
+  ["torsion", -2.21633624454027],
+  ["vdw", 0.7559088091148465]
+]
+# sum = 2.3253890756250906 kcal/mol = compute_mmff94_energy
 ```
 
 ### `tpsa`
