@@ -92,17 +92,19 @@ pub fn cmd_d4(elements: &str, coords: &str, three_body: bool) {
         three_body,
         s9: 1.0,
     };
-    let r = sci_form::dispersion::compute_d4_energy(&elems, &positions, &config);
-    println!(
-        "{}",
-        serde_json::json!({
-            "e2_body": r.e2_body,
-            "e3_body": r.e3_body,
-            "total_energy": r.total_energy,
-            "total_kcal_mol": r.total_kcal_mol,
-            "coordination_numbers": r.coordination_numbers
-        })
-    );
+    match sci_form::dispersion::compute_d4_energy_checked(&elems, &positions, &config) {
+        Ok(r) => println!(
+            "{}",
+            serde_json::json!({
+                "e2_body": r.e2_body,
+                "e3_body": r.e3_body,
+                "total_energy": r.total_energy,
+                "total_kcal_mol": r.total_kcal_mol,
+                "coordination_numbers": r.coordination_numbers
+            })
+        ),
+        Err(error) => crate::format::fail(format!("D4 error: {error}")),
+    }
 }
 
 /// CPM charges at a given potential.

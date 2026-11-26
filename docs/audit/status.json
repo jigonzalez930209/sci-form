@@ -182,5 +182,9 @@
   "CLI-046": {
     "status": "FIXED",
     "notes": "alpb (feature experimental-alpb): -d -1 se parseaba como flag y el ejemplo de docs tenia born radii obsoletos (2.742). Ahora allow_hyphen_values, dielectric>=1, ejemplo real de agua (radios 1.7556/1.7117, electrostatica -2.57810, nonpolar 0.60845, total -1.96965), nota de feature/cargas cero/fallback 1.70; seccion ALPB en implicit-solvation; F84 vs tblite PASS; test CLI feature-gated y paridad Python/WASM."
+  },
+  "CLI-047": {
+    "status": "FIXED",
+    "notes": "d4: geometria vacia devolvia ceros, coords desacompasadas paniqueaban (src/xtb/d4.rs:675) y Z=119 devolvia ceros. Ahora compute_d4_energy_checked valida geometria y Z=1..118 en CLI/Python/WASM (ValueError/exit1); agua e2 -0.000356543 Ha, total -0.2237338 kcal/mol, ATM 1.5e-10. La pagina experimental/d4 tenia formula CN Fermi incorrecta (es erf + factor EN con k4/k5/k6 reales), afirmaba C6 sin CN/carga (falso), campos two_body_energy inexistentes y ejemplo obsoleto; corregida con F46 25 moleculas 6.2e-10 Ha, cobertura Z y limites. Tests CLI feature-gated y paridad Python/WASM."
   }
 }

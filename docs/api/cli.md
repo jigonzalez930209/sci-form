@@ -1985,9 +1985,16 @@ sci-form d4 [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--three-body` | off | Include the three-body ATM term |
 
 ```bash
-$ sci-form d4 "$EL" "$COORDS"
-{"coordination_numbers": [3.7422894434484193, "..."], "e2_body": -0.006217973865799453, "e3_body": 0.0, "total_energy": -0.006217973865799453, "total_kcal_mol": -3.901834562553949}
+$ sci-form d4 "[8,1,1]" "$WATER"
+{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":0.0,"total_energy":-0.00035654274698183484,"total_kcal_mol":-0.22373378261582422}
+
+$ sci-form d4 "[8,1,1]" "$WATER" --three-body
+{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":1.5051867516949722e-10,"total_energy":-0.0003565425964631597,"total_kcal_mol":-0.22373368816400088}
 ```
+
+Energies are in Hartree (`total_kcal_mol` in kcal/mol), and the model is the
+same CN/charge-dependent D4 path gated by F46. Elements Z=0 or >118 and
+malformed geometries exit 1. See [dispersion correction](/experimental/d4).
 
 ---
 

@@ -19,7 +19,9 @@
 mod dispersion;
 mod params;
 
-pub use dispersion::{compute_d4_energy, compute_d4_gradient, D4Config, D4Result};
+pub use dispersion::{
+    compute_d4_energy, compute_d4_energy_checked, compute_d4_gradient, D4Config, D4Result,
+};
 pub use params::{
     c8_from_c6, d4_coordination_number, dynamic_c6, get_c6_reference, get_d4_params, D4Params,
 };

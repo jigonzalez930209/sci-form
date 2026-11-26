@@ -233,6 +233,13 @@ mod d4_py {
         a2: f64,
         three_body: bool,
     ) -> PyResult<D4ResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let pos: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let config = sci_form_core::dispersion::D4Config {
             s6,
@@ -242,7 +249,8 @@ mod d4_py {
             three_body,
             s9: 1.0,
         };
-        let r = sci_form_core::dispersion::compute_d4_energy(&elements, &pos, &config);
+        let r = sci_form_core::dispersion::compute_d4_energy_checked(&elements, &pos, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(D4ResultPy {
             e2_body: r.e2_body,
             e3_body: r.e3_body,

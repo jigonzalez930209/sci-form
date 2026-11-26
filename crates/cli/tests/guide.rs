@@ -919,3 +919,41 @@ fn alpb_reports_gb_and_nonpolar_terms_and_validates_dielectric() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "experimental-d4")]
+#[test]
+fn d4_reports_two_and_three_body_terms_and_validates_inputs() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["d4", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["e2_body"].as_f64().unwrap() + 0.000356543).abs() < 1e-9);
+    assert_eq!(value["e3_body"], 0.0);
+    assert_eq!(value["coordination_numbers"].as_array().unwrap().len(), 3);
+
+    let three = Command::new(bin())
+        .args(["d4", elements, coords, "--three-body"])
+        .output()
+        .unwrap();
+    let three_value: serde_json::Value = serde_json::from_slice(&three.stdout).unwrap();
+    assert!(three_value["e3_body"].as_f64().unwrap().abs() > 0.0);
+    assert!(
+        (three_value["total_energy"].as_f64().unwrap()
+            - (value["e2_body"].as_f64().unwrap() + three_value["e3_body"].as_f64().unwrap()))
+        .abs()
+            < 1e-15
+    );
+
+    for args in [
+        vec!["d4", "[]", "[]"],
+        vec!["d4", elements, "[0,0,0]"],
+        vec!["d4", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

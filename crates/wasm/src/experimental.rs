@@ -154,15 +154,17 @@ pub fn compute_d4_energy(
         three_body,
         s9: 1.0,
     };
-    let r = sci_form::dispersion::compute_d4_energy(&elems, &pos, &config);
-    serde_json::json!({
-        "e2_body": r.e2_body,
-        "e3_body": r.e3_body,
-        "total_energy": r.total_energy,
-        "total_kcal_mol": r.total_kcal_mol,
-        "coordination_numbers": r.coordination_numbers
-    })
-    .to_string()
+    match sci_form::dispersion::compute_d4_energy_checked(&elems, &pos, &config) {
+        Ok(r) => serde_json::json!({
+            "e2_body": r.e2_body,
+            "e3_body": r.e3_body,
+            "total_energy": r.total_energy,
+            "total_kcal_mol": r.total_kcal_mol,
+            "coordination_numbers": r.coordination_numbers
+        })
+        .to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 // ─── E10: CPM ──────────────────────────────────────────────────────────────

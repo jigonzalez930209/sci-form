@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 46
-- Pending: 74
+- Audited: 47
+- Pending: 73
 
 ## CLI catalogue
 
@@ -67,7 +67,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-044 | `sasa` | Surface, solvation & dispersion | docs/algorithm/surface-area.md, docs/api/cli.md | FIXED | sasa: -p -1 se parseaba como flag y no habia validacion de probe; WASM trataba probe<=0 como 'usar default' (0 no daba superficie vdW y -1 se ignoraba). Ahora allow_hyphen_values, compute_sasa valida probe finito >=0, WASM pasa Some siempre; agua 121.689738 A^2, probe 0 -> 36.206395, Z>86 usa fallback 1.70 documentado. Docs: nueva pagina surface-area (Shrake-Rupley, radios Bondi/fallback, F28 60 moleculas 1.53% vs 2%, SAS no SES) y ejemplo real; tests CLI. |
 | CLI-045 | `solvation` | Surface, solvation & dispersion | docs/algorithm/implicit-solvation.md, docs/api/cli.md | FIXED | solvation: el camino GB usaba una integral HCT propia que para agua daba Born radii 50 A (fallback) y electrostatica -0.0001 kcal/mol. Ahora compute_born_radii delega en la implementacion HCT/OBC validada de solvation_alpb (radios 1.756/1.712/1.712 A), GB con cargas EEQ -2.57856 kcal/mol y TIP3P -6.01436; no-polar -8.474218 y total -11.05278. Test b4 exige igualdad GB/ALPB; CLI test de sumas/radios/errores; nueva pagina implicit-solvation con diagrama, formulas y limites; docs CLI con ejemplo real; paridad Python/WASM. |
 | CLI-046 | `alpb` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | FIXED | alpb (feature experimental-alpb): -d -1 se parseaba como flag y el ejemplo de docs tenia born radii obsoletos (2.742). Ahora allow_hyphen_values, dielectric>=1, ejemplo real de agua (radios 1.7556/1.7117, electrostatica -2.57810, nonpolar 0.60845, total -1.96965), nota de feature/cargas cero/fallback 1.70; seccion ALPB en implicit-solvation; F84 vs tblite PASS; test CLI feature-gated y paridad Python/WASM. |
-| CLI-047 | `d4` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-047 | `d4` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | FIXED | d4: geometria vacia devolvia ceros, coords desacompasadas paniqueaban (src/xtb/d4.rs:675) y Z=119 devolvia ceros. Ahora compute_d4_energy_checked valida geometria y Z=1..118 en CLI/Python/WASM (ValueError/exit1); agua e2 -0.000356543 Ha, total -0.2237338 kcal/mol, ATM 1.5e-10. La pagina experimental/d4 tenia formula CN Fermi incorrecta (es erf + factor EN con k4/k5/k6 reales), afirmaba C6 sin CN/carga (falso), campos two_body_energy inexistentes y ejemplo obsoleto; corregida con F46 25 moleculas 6.2e-10 Ha, cobertura Z y limites. Tests CLI feature-gated y paridad Python/WASM. |
 | CLI-048 | `cpm` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-049 | `simplified-neb-path` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-050 | `neb-energy` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -511,6 +511,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: alpb (feature experimental-alpb): -d -1 se parseaba como flag y el ejemplo de docs tenia born radii obsoletos (2.742). Ahora allow_hyphen_values, dielectric>=1, ejemplo real de agua (radios 1.7556/1.7117, electrostatica -2.57810, nonpolar 0.60845, total -1.96965), nota de feature/cargas cero/fallback 1.70; seccion ALPB en implicit-solvation; F84 vs tblite PASS; test CLI feature-gated y paridad Python/WASM.
+
+### CLI-047 `d4`
+
+- Category: Surface, solvation & dispersion
+- Example: `sci-form d4 '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: d4: geometria vacia devolvia ceros, coords desacompasadas paniqueaban (src/xtb/d4.rs:675) y Z=119 devolvia ceros. Ahora compute_d4_energy_checked valida geometria y Z=1..118 en CLI/Python/WASM (ValueError/exit1); agua e2 -0.000356543 Ha, total -0.2237338 kcal/mol, ATM 1.5e-10. La pagina experimental/d4 tenia formula CN Fermi incorrecta (es erf + factor EN con k4/k5/k6 reales), afirmaba C6 sin CN/carga (falso), campos two_body_energy inexistentes y ejemplo obsoleto; corregida con F46 25 moleculas 6.2e-10 Ha, cobertura Z y limites. Tests CLI feature-gated y paridad Python/WASM.
 
 ## Queue
 

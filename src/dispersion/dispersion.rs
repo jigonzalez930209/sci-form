@@ -98,6 +98,24 @@ pub fn compute_d4_energy(elements: &[u8], positions: &[[f64; 3]], config: &D4Con
         coordination_numbers: model.cn.clone(),
     }
 }
+/// Checked D4 dispersion energy for external surfaces.
+///
+/// # Errors
+///
+/// Returns an error for an empty geometry, a length mismatch, a non-finite
+/// coordinate, or an element outside Z=1..=118.
+pub fn compute_d4_energy_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &D4Config,
+) -> Result<D4Result, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+        return Err(format!("D4 supports elements Z=1..=118; got Z={element}"));
+    }
+    Ok(compute_d4_energy(elements, positions, config))
+}
+
 /// Compute numerical D4 gradient.
 pub fn compute_d4_gradient(
     elements: &[u8],
