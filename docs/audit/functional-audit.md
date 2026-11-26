@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 57
-- Pending: 63
+- Audited: 58
+- Pending: 62
 
 ## CLI catalogue
 
@@ -78,7 +78,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PASS | extract-kinetics-diagnostics: demo A<->B devuelve is_steady_state false, mass_conservation_error 2.22e-16, max_population 0.980007, max_rate_of_change 7.95e-6, total_population 1.0; red JSON valida y errores de red vacia/JSON invalido exit 1; docs con salida y schema en nueva pagina microkinetic-networks. |
 | CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PASS | solve-microkinetic-network: --n-steps 5 produce 5 frames, 1 rate, final_time 0.001 s, poblaciones que suman 1.0; red JSON custom funciona; docs con ejemplo real y schema. |
 | CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | FIXED | solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated. |
-| CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
+| CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | FIXED | analyze-gsm-mbh-htst-step con endpoints identicos (ejemplo del catalogo) devolvia activation 9.3e36 kcal/mol, ts_coords ~1e16 A, frecuencias MBH a cero y rates 0 con exit 0. Causa: grow_string y refine_saddle aplicaban step_size*gradiente sin tope; ahora el desplazamiento se limita a step_size A, el backend rechaza caminos/TS no finitos o >1e4 A y activation no fisica, y el adaptador exige endpoints distintos y un TS interior por encima de ambos endpoints. Ejemplo del catalogo cambiado a etano staggered/120 (Ea 2.0818, Ea_rev 2.0971, TS 5.8435, imag -127.42 cm^-1); H2 monotono y endpoints identicos dan error claro. Docs con ejemplo real y caveat; tests CLI y unitarios GSM. |
 | CLI-059 | `whim` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-060 | `rdf` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-061 | `getaway` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -599,6 +599,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md
 - Status: **FIXED**
 - Notes: solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated.
+
+### CLI-058 `analyze-gsm-mbh-htst-step`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form analyze-gsm-mbh-htst-step "CC" '[-0.7622005939483643,-0.005560997873544693,-0.06853387504816055,0.7405127882957458,-0.03335829824209213,0.02481810934841633,-1.1345206499099731,-0.16261477768421173,0.9831891059875488,-1.065557837486267,1.0133341550827026,-0.3401004374027252,-1.2027016878128052,-0.8066222071647644,-0.6562017798423767,1.0532429218292236,0.8923130631446838,0.5541571974754333,1.2244774103164673,0.046977680176496506,-0.9764147400856018,1.1467477083206177,-0.94446861743927,0.4790864884853363]' '[-0.7622005939483643,-0.005560997873544693,-0.06853387504816055,0.7405127882957458,-0.03335829824209213,0.02481810934841633,-1.1345206499099731,-0.16261477768421173,0.9831891059875488,-1.065557837486267,1.0133341550827026,-0.3401004374027252,-1.2027016878128052,-0.8066222071647644,-0.6562017798423767,1.0166638527471474,-0.9459421551808677,0.5956059592434211,1.138005458612453,0.8061207930075355,0.6415978722955222,1.2531789627994288,0.038952066795897966,-0.9413357028920126]' --n-nodes 11`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: analyze-gsm-mbh-htst-step con endpoints identicos (ejemplo del catalogo) devolvia activation 9.3e36 kcal/mol, ts_coords ~1e16 A, frecuencias MBH a cero y rates 0 con exit 0. Causa: grow_string y refine_saddle aplicaban step_size*gradiente sin tope; ahora el desplazamiento se limita a step_size A, el backend rechaza caminos/TS no finitos o >1e4 A y activation no fisica, y el adaptador exige endpoints distintos y un TS interior por encima de ambos endpoints. Ejemplo del catalogo cambiado a etano staggered/120 (Ea 2.0818, Ea_rev 2.0971, TS 5.8435, imag -127.42 cm^-1); H2 monotono y endpoints identicos dan error claro. Docs con ejemplo real y caveat; tests CLI y unitarios GSM.
 
 ## Queue
 

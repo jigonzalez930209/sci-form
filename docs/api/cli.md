@@ -1922,6 +1922,36 @@ sci-form analyze-gsm-mbh-htst-step [OPTIONS] <SMILES> <REACTANT_COORDS> <PRODUCT
 | `--n-nodes <N>` | `11` | Maximum number of GSM nodes |
 | `--mbh-fd-step <F>` | `0.005` | MBH finite-difference step in Å |
 
+The endpoints must be distinct and finite. A path without a positive barrier
+(GSM finds the TS at or below the reactant) is rejected instead of feeding a
+negative activation energy to HTST.
+
+```bash
+$ sci-form analyze-gsm-mbh-htst-step "CC" "$STAGGERED" "$ROTATED_120" --n-nodes 11
+{
+  "backend": "uff",
+  "step_id": "elementary-step",
+  "temperature_k": 298.15,
+  "pressure_bar": 1.0,
+  "forward_rate_s_inv": 113775638651.74066,
+  "reverse_rate_s_inv": 110888020509.86586,
+  "equilibrium_constant": 1.0260408484938,
+  "ts_energy_kcal_mol": 5.8434729199791695,
+  "activation_energy_kcal_mol": 2.081844476576894,
+  "reverse_barrier_kcal_mol": 2.0970758146704997,
+  "imaginary_frequency_cm1": -127.4182275263456,
+  "n_blocks": 0,
+  "n_flexible": 8,
+  "n_nodes": 11,
+  "energy_evaluations": 3600
+}
+```
+
+This chain is exploratory: it combines a simplified GSM string, MBH
+finite-difference frequencies and HTST with unit transmission. Use it to sanity
+check a mechanism, not as a quantitative barrier. See
+[transition-state theory](/algorithm/transition-state-theory).
+
 ---
 
 ### `trajectory-chart` and `reaction-coordinate-chart` *(feature `alpha-render-bridge` + `alpha-gsm`)*

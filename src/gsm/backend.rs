@@ -370,6 +370,25 @@ pub fn find_transition_state_with_backend(
             backend.as_str()
         ));
     }
+    const MAX_PATH_COORDINATE: f64 = 1.0e4; // Å
+    if let Some(value) = result
+        .ts_coords
+        .iter()
+        .chain(result.path_coords.iter().flatten())
+        .find(|value| !value.is_finite() || value.abs() > MAX_PATH_COORDINATE)
+    {
+        return Err(format!(
+            "GSM backend '{}' diverged (coordinate {value} Å); check the endpoint geometries or use a smaller step",
+            backend.as_str()
+        ));
+    }
+    if !result.activation_energy.is_finite() || result.activation_energy.abs() > 1.0e12 {
+        return Err(format!(
+            "GSM backend '{}' produced a non-physical activation energy ({})",
+            backend.as_str(),
+            result.activation_energy
+        ));
+    }
     Ok(result)
 }
 

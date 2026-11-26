@@ -619,8 +619,47 @@ pub fn analyze_gsm_mbh_htst_step(
     if config.mbh_fd_step <= 0.0 {
         return Err("MBH finite-difference step must be positive".into());
     }
+    if let Some((index, value)) = reactant
+        .iter()
+        .chain(product.iter())
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "reactant/product coordinate {index} is not finite ({value})"
+        ));
+    }
+    if reactant
+        .iter()
+        .zip(product.iter())
+        .all(|(start, end)| (start - end).abs() < 1e-8)
+    {
+        return Err(
+            "reactant and product geometries are identical; a reaction path needs distinct endpoints"
+                .into(),
+        );
+    }
 
     let gsm_result = crate::gsm::find_transition_state(reactant, product, energy_fn, &config.gsm);
+    let e_reactant = energy_fn(reactant);
+    let e_product = energy_fn(product);
+    if !gsm_result.activation_energy.is_finite()
+        || gsm_result.activation_energy <= 0.0
+        || gsm_result.ts_energy <= e_reactant.max(e_product) + 1e-9
+    {
+        return Err(format!(
+            "GSM found no interior saddle (TS {} kcal/mol vs endpoints {} / {}); the path is monotonic or the TS is below a product",
+            gsm_result.ts_energy, e_reactant, e_product
+        ));
+    }
+    if !gsm_result.ts_energy.is_finite()
+        || gsm_result
+            .ts_coords
+            .iter()
+            .any(|value| !value.is_finite() || value.abs() > 1.0e4)
+    {
+        return Err("GSM produced a non-finite or diverged transition-state geometry".into());
+    }
     let ts_positions = flat_coords_to_positions(&gsm_result.ts_coords)?;
     let mbh_result = crate::beta::mbh::compute_mbh_frequencies(
         elements,

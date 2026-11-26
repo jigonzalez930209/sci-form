@@ -1317,3 +1317,58 @@ fn microkinetic_commands_honor_steps_and_report_diagnostics() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-kinetics")]
+#[test]
+fn gsm_mbh_htst_analysis_rejects_degenerate_paths_and_reports_a_saddle() {
+    let staggered = "[-0.7622005939483643,-0.005560997873544693,-0.06853387504816055,0.7405127882957458,-0.03335829824209213,0.02481810934841633,-1.1345206499099731,-0.16261477768421173,0.9831891059875488,-1.065557837486267,1.0133341550827026,-0.3401004374027252,-1.2027016878128052,-0.8066222071647644,-0.6562017798423767,1.0532429218292236,0.8923130631446838,0.5541571974754333,1.2244774103164673,0.046977680176496506,-0.9764147400856018,1.1467477083206177,-0.94446861743927,0.4790864884853363]";
+    let rotated = "[-0.7622005939483643,-0.005560997873544693,-0.06853387504816055,0.7405127882957458,-0.03335829824209213,0.02481810934841633,-1.1345206499099731,-0.16261477768421173,0.9831891059875488,-1.065557837486267,1.0133341550827026,-0.3401004374027252,-1.2027016878128052,-0.8066222071647644,-0.6562017798423767,1.0166638527471474,-0.9459421551808677,0.5956059592434211,1.138005458612453,0.8061207930075355,0.6415978722955222,1.2531789627994288,0.038952066795897966,-0.9413357028920126]";
+    let out = Command::new(bin())
+        .args([
+            "analyze-gsm-mbh-htst-step",
+            "CC",
+            staggered,
+            rotated,
+            "--n-nodes",
+            "11",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(value["activation_energy_kcal_mol"].as_f64().unwrap() > 0.0);
+    assert!(value["reverse_barrier_kcal_mol"].as_f64().unwrap() > 0.0);
+    assert!(value["imaginary_frequency_cm1"].as_f64().unwrap() < 0.0);
+    assert!(value["n_nodes"].as_u64().unwrap() >= 3);
+
+    for args in [
+        vec![
+            "analyze-gsm-mbh-htst-step",
+            "CC",
+            staggered,
+            staggered,
+            "--n-nodes",
+            "5",
+        ],
+        vec![
+            "analyze-gsm-mbh-htst-step",
+            "[H][H]",
+            "[0,0,0,0.74,0,0]",
+            "[0,0,0,0.9,0,0]",
+            "--n-nodes",
+            "7",
+        ],
+        vec![
+            "analyze-gsm-mbh-htst-step",
+            "CC",
+            staggered,
+            rotated,
+            "--method",
+            "foo",
+        ],
+        vec!["analyze-gsm-mbh-htst-step", "CC", "[0,0,0]", rotated],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

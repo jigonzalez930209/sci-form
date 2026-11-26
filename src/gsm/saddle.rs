@@ -97,9 +97,11 @@ pub fn refine_saddle(
             break;
         }
 
-        // Move along negative perpendicular gradient
+        // Move along the negative perpendicular gradient, capped at
+        // `step_size` Å per iteration.
+        let scale = step_size / perp_norm.max(1.0);
         for i in 0..n {
-            coords[i] -= step_size * perp[i];
+            coords[i] -= scale * perp[i];
         }
     }
 

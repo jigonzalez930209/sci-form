@@ -244,10 +244,15 @@ pub fn grow_string(
             let grad = numerical_gradient(&nodes[i], energy_fn, config.fd_step);
             let perp = perpendicular_gradient(&grad, &tangent);
 
-            // Step along negative perpendicular gradient
-            let step = config.step_size;
-            for k in 0..n_coords {
-                nodes[i][k] -= step * perp[k];
+            // Step along the negative perpendicular gradient. The
+            // displacement is capped at `step_size` Å; using the gradient
+            // magnitude directly made strained UFF nodes explode.
+            let perp_norm = vec_norm(&perp);
+            let scale = config.step_size / perp_norm.max(1.0);
+            if perp_norm > 1e-12 {
+                for k in 0..n_coords {
+                    nodes[i][k] -= scale * perp[k];
+                }
             }
         }
 
