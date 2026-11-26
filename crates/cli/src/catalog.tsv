@@ -67,7 +67,7 @@ Crystals & materials	cell	sci-form cell --a 5.43 --b 5.43 --c 5.43
 Crystals & materials	assemble	sci-form assemble --topology pcu --metal 30 --geometry octahedral --a 10.0
 Crystals & materials	space-group	sci-form space-group --number 14
 Crystals & materials	all-space-groups	sci-form all-space-groups
-Crystals & materials	periodic-molecule	sci-form periodic-molecule '[8,1,1]' "[[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3]]" --a 10 --b 10 --c 10
+Crystals & materials	periodic-molecule	sci-form periodic-molecule '[8,1,1]' "[[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3]]" --a 10 --b 10 --c 10
 Crystals & materials	hapticity	sci-form hapticity '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
 Crystals & materials	parse-cif	printf 'data_test\n_cell_length_a 5.0\n_cell_length_b 5.0\n_cell_length_c 5.0\n_cell_angle_alpha 90.0\n_cell_angle_beta 90.0\n_cell_angle_gamma 90.0\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nNa1 Na 0.0 0.0 0.0 1.0\n' | sci-form parse-cif -
 Crystals & materials	write-cif	printf 'data_test\n_cell_length_a 5.0\n_cell_length_b 5.0\n_cell_length_c 5.0\n_cell_angle_alpha 90.0\n_cell_angle_beta 90.0\n_cell_angle_gamma 90.0\nloop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\nNa1 Na 0.0 0.0 0.0 1.0\n' | sci-form parse-cif - | sci-form write-cif -
