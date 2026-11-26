@@ -552,7 +552,7 @@ mod alpha_edl_py {
             temperature_k,
             ..Default::default()
         };
-        let result = compute_helmholtz_profile(surface_potential_v, &config)
+        let result = compute_edl_profile(surface_potential_v, &config)
             .map_err(crate::errors::engine_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,
@@ -616,7 +616,7 @@ mod alpha_edl_py {
             stern_thickness_angstrom: stern_thickness_a,
             ..Default::default()
         };
-        let result = compute_gcs_profile(surface_potential_v, &config)
+        let result = compute_edl_profile(surface_potential_v, &config)
             .map_err(crate::errors::engine_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,

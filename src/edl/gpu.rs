@@ -11,8 +11,8 @@
 //! the profile fields).
 
 use super::{
-    compute_edl_profile, scan_edl_capacitance, CapacitanceBreakdown, EdlBackend, EdlConfig,
-    EdlModel, EdlProfileResult,
+    compute_edl_profile, scan_edl_capacitance, surface_charge_from_potential, CapacitanceBreakdown,
+    EdlBackend, EdlConfig, EdlModel, EdlProfileResult,
 };
 use crate::gpu::context::{
     bytes_to_f32_vec, ceil_div_u32, f32_slice_to_bytes, pack_uniform_values,
@@ -67,10 +67,9 @@ pub fn scan_edl_capacitance_gpu(
 
 /// GPU-accelerated batch EDL profile computation for multiple surface potentials.
 ///
-/// `surface_potentials_v` are potentials for the Gouy-Chapman model and surface
-/// charge densities for the Helmholtz/GCS models, matching
-/// [`compute_edl_profile`]. Falls back to the CPU path below the threshold or
-/// without an adapter.
+/// `surface_potentials_v` are surface potentials in volts for every model,
+/// matching [`compute_edl_profile`]. Falls back to the CPU path below the
+/// threshold or without an adapter.
 pub fn compute_edl_profiles_gpu(
     ctx: &GpuContext,
     surface_potentials_v: &[f64],
@@ -140,6 +139,16 @@ fn compute_profiles_gpu(
     validate_config(config)?;
     let n_values = values.len();
     let n_points = config.numerics.n_points;
+    // The kernel works in the native variable of each model: potential for
+    // Gouy-Chapman, surface charge for Helmholtz/GCS. The public GPU API takes
+    // potentials for every model, so convert here.
+    let kernel_values: Vec<f64> = match config.model {
+        EdlModel::GouyChapman => values.to_vec(),
+        EdlModel::Helmholtz | EdlModel::GouyChapmanStern | EdlModel::CompactDiffuseHybrid => values
+            .iter()
+            .map(|&phi| surface_charge_from_potential(phi, config))
+            .collect::<Result<_, _>>()?,
+    };
     let total = n_values
         .checked_mul(n_points)
         .ok_or_else(|| "EDL profile grid is too large".to_string())?;
@@ -169,7 +178,9 @@ fn compute_profiles_gpu(
             ComputeBindingDescriptor {
                 label: "surface_values".to_string(),
                 kind: ComputeBindingKind::StorageReadOnly,
-                bytes: f32_slice_to_bytes(&values.iter().map(|&v| v as f32).collect::<Vec<_>>()),
+                bytes: f32_slice_to_bytes(
+                    &kernel_values.iter().map(|&v| v as f32).collect::<Vec<_>>(),
+                ),
             },
             ComputeBindingDescriptor {
                 label: "params".to_string(),

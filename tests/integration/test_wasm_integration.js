@@ -334,6 +334,39 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
   assert(bad.error !== undefined, 'ragged blocks must be an error');
 });
 
+test('EDL profiles are potential-based for every model', () => {
+  const helmholtz = JSON.parse(wasm.compute_helmholtz_profile(0.1, 0.1));
+  assert(
+    Math.abs(helmholtz.total_interfacial_drop_v - 0.1) < 1e-9,
+    `Helmholtz drop = ${helmholtz.total_interfacial_drop_v}`,
+  );
+  assert(
+    Math.abs(helmholtz.capacitance_total_f_per_m2 - 0.177083756256) < 1e-12,
+    `Helmholtz C = ${helmholtz.capacitance_total_f_per_m2}`,
+  );
+
+  const gcs = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, 3.0));
+  assert(
+    Math.abs(gcs.total_interfacial_drop_v - 0.1) < 1e-8,
+    `GCS drop = ${gcs.total_interfacial_drop_v}`,
+  );
+  assert(
+    Math.abs(gcs.compact_layer_drop_v + gcs.diffuse_layer_drop_v - 0.1) < 1e-8,
+    'GCS compact + diffuse must equal the applied potential',
+  );
+
+  const scan = JSON.parse(
+    wasm.compute_edl_capacitance_scan(-0.1, 0.1, 5, 0.1, 'gcs'),
+  );
+  assert(scan.length === 5, `scan points = ${scan.length}`);
+  assert(Math.abs(scan[0][0] + 0.1) < 1e-12, `first = ${scan[0][0]}`);
+  assert(Math.abs(scan[4][0] - 0.1) < 1e-12, `last = ${scan[4][0]}`);
+  assert(Math.abs(scan[0][1] - scan[4][1]) < 1e-9, 'C(-V) = C(V)');
+
+  const bad = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, 0.0));
+  assert(bad.error !== undefined, 'zero Stern thickness must be an error');
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

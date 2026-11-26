@@ -359,51 +359,57 @@ Defines serializable electrical double-layer inputs and outputs for electrochemi
 ```rust
 use sci_form::edl::*;
 
-// Compute individual model profiles
-let helmholtz = compute_helmholtz_profile(0.2, &EdlConfig::default())?;
-let gc = compute_gouy_chapman_profile(0.2, &EdlConfig::default())?;
-let gcs = compute_gcs_profile(0.2, &EdlConfig::default())?;
-
-// Unified dispatcher (auto-selects model from config)
+// The public dispatcher is potential-based for every model.
 let config = EdlConfig {
     model: EdlModel::GouyChapmanStern,
     ionic_strength_m: 0.1,
     ..Default::default()
 };
 let profile = compute_edl_profile(0.2, &config)?;
+assert!((profile.total_interfacial_drop_v - 0.2).abs() < 1e-9);
 println!("Capacitance: {:.3} F/m²", profile.differential_capacitance.total_f_per_m2);
 
-// Scan capacitance over potential range
+// Explicit charge-based entry points: Helmholtz and GCS take σ (C/m²),
+// Gouy-Chapman takes φ (V). Convert with the helpers when needed.
+let sigma = surface_charge_from_potential(0.2, &config)?;
+let gcs = compute_gcs_profile(sigma, &config)?;
+let phi = surface_potential_from_charge(sigma, &config)?;
+let gc = compute_gouy_chapman_profile(phi, &config)?;
+let helmholtz = compute_helmholtz_profile(sigma, &config)?;
+
+// Scan capacitance over a potential range (V).
 let scan = scan_edl_capacitance(-0.5, 0.5, 50, &config)?;
 for (v, c) in &scan {
     println!("  V={:6.3}, C={:10.6}", v, c);
 }
+
+// A charge-density scan is available separately.
+let charge_scan = scan_edl_capacitance_from_charge(-0.05, 0.05, 21, &config)?;
 ```
 
 ### Python
 
 ```python
-from sci_form.alpha import (
-    edl_profile, edl_helmholtz, edl_gouy_chapman, edl_gcs,
-    edl_capacitance_scan, edl_chart, capacitance_chart
-)
+import sci_form
 
-# Standard dispatcher
-profile = edl_profile(surface_potential_v=0.2, model="gcs", ionic_strength_m=0.1)
+# Potential-based dispatcher and model-specific helpers (all take volts).
+profile = sci_form.compute_edl_profile(
+    surface_potential_v=0.2, model="gcs", ionic_strength_m=0.1
+)
 print(f"Total drop: {profile.total_interfacial_drop_v:.4f} V")
 
-# Model-specific functions
-helmholtz = edl_helmholtz(0.2, ionic_strength_m=0.1)
-gc = edl_gouy_chapman(0.2, ionic_strength_m=0.1)
-gcs = edl_gcs(0.2, ionic_strength_m=0.1, stern_thickness_a=3.0)
+helmholtz = sci_form.compute_helmholtz_profile(0.2, ionic_strength_m=0.1)
+gc = sci_form.compute_gouy_chapman_profile(0.2, ionic_strength_m=0.1)
+gcs = sci_form.compute_gcs_profile(0.2, ionic_strength_m=0.1, stern_thickness_a=3.0)
 
-# Capacitance scan
-scan_data = edl_capacitance_scan(v_min=-0.5, v_max=0.5, n_points=50)
+# Capacitance vs potential
+scan_data = sci_form.compute_edl_capacitance_scan(
+    v_min=-0.5, v_max=0.5, n_points=50
+)
 
 # Visualization payloads
-edl_plot = edl_chart(surface_potential_v=0.2)
-cap_plot = capacitance_chart(v_min=-0.5, v_max=0.5, n_points=50)
-print(f"EDL chart: {edl_plot.title}, {len(edl_plot.series)} series")
+edl_plot = sci_form.compute_edl_chart(0.2)
+cap_plot = sci_form.compute_capacitance_chart(v_min=-0.5, v_max=0.5, n_points=50)
 ```
 
 ### WASM / TypeScript
@@ -436,16 +442,16 @@ console.log(`Scan points: ${scan.length}`);
 ### CLI
 
 ```bash
-# Individual model profiles
+# Individual model profiles (surface potential in V)
 sci-form edl-helmholtz --potential 0.2 --ionic-strength 0.1 --temperature 298.15
 sci-form edl-gouy-chapman --potential 0.2 --ionic-strength 0.1
-sci-form edl-gcs --potential 0.2 --ionic-strength 0.1 --stern 3.0
+sci-form edl-gcs --potential 0.2 --ionic-strength 0.1 --stern-thickness 3.0
 
 # Standard dispatcher
 sci-form edl-profile --potential 0.2 --model gcs --ionic-strength 0.1
 
 # Scan mode
-sci-form edl-scan --v-min -0.5 --v-max 0.5 --n-points 50 --model gcs
+sci-form edl-capacitance-scan --v-min=-0.5 --v-max=0.5 --n-points 50 --model gcs
 ```
 
 ---

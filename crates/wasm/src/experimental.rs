@@ -1439,7 +1439,7 @@ pub fn compute_helmholtz_profile(surface_potential_v: f64, ionic_strength_m: f64
         ionic_strength_m,
         ..Default::default()
     };
-    match compute_helmholtz_profile(surface_potential_v, &config) {
+    match compute_edl_profile(surface_potential_v, &config) {
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,
@@ -1502,7 +1502,7 @@ pub fn compute_gcs_profile(
         stern_thickness_angstrom: stern_thickness_a,
         ..Default::default()
     };
-    match compute_gcs_profile(surface_potential_v, &config) {
+    match compute_edl_profile(surface_potential_v, &config) {
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,

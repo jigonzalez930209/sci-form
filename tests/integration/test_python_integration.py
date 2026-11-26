@@ -767,6 +767,40 @@ def test_periodic_kmesh_bloch_and_electron_validation():
         sci_form.assemble_periodic_operators(json.dumps(ragged))
 
 
+def test_edl_profiles_are_potential_based_for_every_model():
+    helmholtz = sci_form.compute_helmholtz_profile(0.1, ionic_strength_m=0.1)
+    assert math.isclose(helmholtz.total_interfacial_drop_v, 0.1, abs_tol=1e-9)
+    assert math.isclose(
+        helmholtz.capacitance_total_f_per_m2, 0.177083756256, rel_tol=1e-12
+    )
+
+    gcs = sci_form.compute_gcs_profile(
+        0.1, ionic_strength_m=0.1, stern_thickness_a=3.0
+    )
+    assert math.isclose(gcs.total_interfacial_drop_v, 0.1, abs_tol=1e-8)
+    assert math.isclose(
+        gcs.compact_layer_drop_v + gcs.diffuse_layer_drop_v,
+        0.1,
+        abs_tol=1e-8,
+    )
+
+    profile = sci_form.compute_edl_profile(
+        0.1, "gcs", 0.1, 298.15, 3.0, 6.0, 78.5, 32, 8.0
+    )
+    assert math.isclose(profile.total_interfacial_drop_v, 0.1, abs_tol=1e-8)
+    assert len(profile.distance_axis_angstrom) == 32
+
+    scan = sci_form.compute_edl_capacitance_scan(-0.1, 0.1, 5, 0.1, "gcs")
+    assert len(scan) == 5
+    assert math.isclose(scan[0][0], -0.1, abs_tol=1e-12)
+    assert math.isclose(scan[4][0], 0.1, abs_tol=1e-12)
+    assert math.isclose(scan[0][1], scan[4][1], rel_tol=1e-9)
+    assert scan[2][1] < scan[0][1]
+
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_gcs_profile(0.1, 0.1, 298.15, 0.0)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

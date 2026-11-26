@@ -173,6 +173,9 @@ pub fn cmd_edl_profile(
                     "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
                     "total_interfacial_drop_v": r.total_interfacial_drop_v,
                     "capacitance_total_f_per_m2": r.differential_capacitance.total_f_per_m2,
+                    "surface_charge_c_per_m2":
+                        surface_charge_from_potential(surface_potential_v, &config)
+                            .unwrap_or(f64::NAN),
                     "model_name": r.model_name,
                     "converged": r.converged
                 })
@@ -388,7 +391,7 @@ pub fn cmd_edl_helmholtz(surface_potential_v: f64, ionic_strength_m: f64, temper
         temperature_k,
         ..Default::default()
     };
-    match compute_helmholtz_profile(surface_potential_v, &config) {
+    match compute_edl_profile(surface_potential_v, &config) {
         Ok(r) => {
             println!(
                 "{}",
@@ -396,6 +399,9 @@ pub fn cmd_edl_helmholtz(surface_potential_v: f64, ionic_strength_m: f64, temper
                     "model": "helmholtz",
                     "surface_potential_v": surface_potential_v,
                     "capacitance_f_per_m2": r.differential_capacitance.total_f_per_m2,
+                    "surface_charge_c_per_m2":
+                        surface_charge_from_potential(surface_potential_v, &config)
+                            .unwrap_or(f64::NAN),
                     "compact_layer_drop_v": r.compact_layer_drop_v,
                     "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
                     "total_drop_v": r.total_interfacial_drop_v
@@ -427,6 +433,9 @@ pub fn cmd_edl_gouy_chapman(surface_potential_v: f64, ionic_strength_m: f64, tem
                     "model": "gouy-chapman",
                     "surface_potential_v": surface_potential_v,
                     "capacitance_f_per_m2": r.differential_capacitance.total_f_per_m2,
+                    "surface_charge_c_per_m2":
+                        surface_charge_from_potential(surface_potential_v, &config)
+                            .unwrap_or(f64::NAN),
                     "compact_layer_drop_v": r.compact_layer_drop_v,
                     "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
                     "total_drop_v": r.total_interfacial_drop_v
@@ -456,7 +465,7 @@ pub fn cmd_edl_gcs(
         stern_thickness_angstrom: stern_thickness_a,
         ..Default::default()
     };
-    match compute_gcs_profile(surface_potential_v, &config) {
+    match compute_edl_profile(surface_potential_v, &config) {
         Ok(r) => {
             println!(
                 "{}",
@@ -465,6 +474,9 @@ pub fn cmd_edl_gcs(
                     "surface_potential_v": surface_potential_v,
                     "stern_thickness_a": stern_thickness_a,
                     "capacitance_f_per_m2": r.differential_capacitance.total_f_per_m2,
+                    "surface_charge_c_per_m2":
+                        surface_charge_from_potential(surface_potential_v, &config)
+                            .unwrap_or(f64::NAN),
                     "compact_layer_drop_v": r.compact_layer_drop_v,
                     "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
                     "total_drop_v": r.total_interfacial_drop_v

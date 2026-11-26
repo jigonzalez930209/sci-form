@@ -2116,7 +2116,7 @@ sci-form edl-profile [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-p, --potential <F>` | `0.05` | Surface potential (or surface charge) in V |
+| `-p, --potential <F>` | `0.05` | Surface potential in V |
 | `-m, --model <M>` | `gouy-chapman-stern` | EDL model: `helmholtz`, `gouy-chapman`, `gouy-chapman-stern` |
 | `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
 | `-t, --temperature <F>` | `298.15` | Temperature in K |
@@ -2133,8 +2133,8 @@ sci-form edl-capacitance-scan [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--v-min <F>` | `-0.5` | Minimum potential in V |
-| `--v-max <F>` | `0.5` | Maximum potential in V |
+| `--v-min <F>` | `-0.5` | Minimum surface potential in V (may be negative) |
+| `--v-max <F>` | `0.5` | Maximum surface potential in V (may be negative) |
 | `-n, --n-points <N>` | `50` | Number of grid points |
 | `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
 | `-m, --model <M>` | `gouy-chapman-stern` | EDL model |
@@ -2150,7 +2150,7 @@ sci-form edl-gouy-chapman [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-p, --potential <F>` | `0.05` | Surface potential in V |
+| `-p, --potential <F>` | `0.05` | Surface potential in V (may be negative) |
 | `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
 | `-t, --temperature <F>` | `298.15` | Temperature in K |
 
@@ -2164,10 +2164,29 @@ sci-form edl-gcs [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-p, --potential <F>` | `0.05` | Surface potential in V |
+| `-p, --potential <F>` | `0.05` | Surface potential in V (may be negative) |
 | `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
 | `-t, --temperature <F>` | `298.15` | Temperature in K |
 | `-s, --stern-thickness <F>` | `3.0` | Stern-layer thickness in Å |
+
+All EDL commands take a **surface potential in volts**, for every model.
+Helmholtz and Gouy-Chapman-Stern are solved internally in terms of the surface
+charge density: the reported `surface_charge_c_per_m2` is obtained from the
+potential through `σ = C_H φ` (Helmholtz) or the inversion of
+`φ = σ/C_H + 2V_T asinh(σ/σ_ref)` (GCS). Gouy-Chapman uses the Grahame
+relation `σ = σ_ref sinh(φ/2V_T)`. The profile's
+`total_interfacial_drop_v` therefore equals the requested potential.
+
+```bash
+$ sci-form edl-helmholtz --potential 0.1
+{"capacitance_f_per_m2":0.177...,"compact_layer_drop_v":0.1,...,"total_drop_v":0.1,"surface_charge_c_per_m2":0.0177...}
+$ sci-form edl-capacitance-scan --v-min=-0.1 --v-max=0.1 -n 5 --model gcs
+[[-0.1, ...], ..., [0.1, ...]]
+```
+
+A non-positive temperature or ionic strength, a non-positive Stern thickness
+or dielectric, a non-positive grid extent, fewer than two grid points, or a
+non-finite potential exits with code 1.
 
 ---
 
@@ -2545,8 +2564,8 @@ sci-form capacitance-chart [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--v-min <F>` | `-0.5` | Minimum potential in V |
-| `--v-max <F>` | `0.5` | Maximum potential in V |
+| `--v-min <F>` | `-0.5` | Minimum surface potential in V (may be negative) |
+| `--v-max <F>` | `0.5` | Maximum surface potential in V (may be negative) |
 | `-n, --n-points <N>` | `50` | Number of grid points |
 | `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
 | `-m, --model <M>` | `gouy-chapman` | EDL model |

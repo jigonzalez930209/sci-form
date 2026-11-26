@@ -700,34 +700,266 @@ pub fn compute_gcs_profile(
     })
 }
 
-/// Compute EDL profile dispatching by model type.
-pub fn compute_edl_profile(
-    surface_charge_or_potential: f64,
+fn validate_thermal(config: &EdlConfig) -> Result<(), String> {
+    if !config.temperature_k.is_finite() || config.temperature_k <= 0.0 {
+        return Err("temperature must be finite and positive".into());
+    }
+    Ok(())
+}
+
+fn validate_diffuse(config: &EdlConfig) -> Result<(), String> {
+    if !config.ionic_strength_m.is_finite() || config.ionic_strength_m <= 0.0 {
+        return Err("ionic strength must be finite and positive".into());
+    }
+    if !config.bulk_dielectric.is_finite() || config.bulk_dielectric <= 0.0 {
+        return Err("bulk dielectric must be finite and positive".into());
+    }
+    Ok(())
+}
+
+fn validate_compact(config: &EdlConfig) -> Result<(), String> {
+    if !config.stern_thickness_angstrom.is_finite() || config.stern_thickness_angstrom <= 0.0 {
+        return Err("Stern thickness must be finite and positive".into());
+    }
+    if !config.compact_dielectric.is_finite() || config.compact_dielectric <= 0.0 {
+        return Err("compact dielectric must be finite and positive".into());
+    }
+    Ok(())
+}
+
+fn gc_charge_prefactor(config: &EdlConfig) -> Result<f64, String> {
+    validate_thermal(config)?;
+    validate_diffuse(config)?;
+    let c0 = config.ionic_strength_m * 1000.0; // mol/m³
+    Ok((8.0
+        * c0
+        * AVOGADRO
+        * EPSILON_0_F_PER_M
+        * config.bulk_dielectric
+        * BOLTZMANN_J_PER_K
+        * config.temperature_k)
+        .sqrt())
+}
+
+fn gc_potential_scale(config: &EdlConfig) -> f64 {
+    BOLTZMANN_J_PER_K * config.temperature_k / ELEMENTARY_CHARGE_C
+}
+
+fn gc_charge_from_potential(surface_potential_v: f64, config: &EdlConfig) -> Result<f64, String> {
+    let prefactor = gc_charge_prefactor(config)?;
+    let scale = gc_potential_scale(config);
+    Ok(prefactor * (surface_potential_v / (2.0 * scale)).sinh())
+}
+
+fn gc_potential_from_charge(
+    surface_charge_c_per_m2: f64,
     config: &EdlConfig,
-) -> Result<EdlProfileResult, String> {
+) -> Result<f64, String> {
+    let prefactor = gc_charge_prefactor(config)?;
+    let scale = gc_potential_scale(config);
+    Ok(2.0 * scale * (surface_charge_c_per_m2 / prefactor).asinh())
+}
+
+fn gcs_charge_from_potential(surface_potential_v: f64, config: &EdlConfig) -> Result<f64, String> {
+    validate_compact(config)?;
+    let stiffness = EPSILON_0_F_PER_M * config.compact_dielectric
+        / (config.stern_thickness_angstrom * ANGSTROM_TO_M);
+    let prefactor = gc_charge_prefactor(config)?;
+    let scale = gc_potential_scale(config);
+    let target = surface_potential_v.abs();
+    if target == 0.0 {
+        return Ok(0.0);
+    }
+    let drop = |sigma: f64| sigma / stiffness + 2.0 * scale * (sigma / prefactor).asinh();
+    let mut hi = prefactor.max(1e-12);
+    for _ in 0..200 {
+        if drop(hi) >= target {
+            break;
+        }
+        hi *= 2.0;
+        if !hi.is_finite() {
+            return Err("could not bracket the surface charge for the requested potential".into());
+        }
+    }
+    let mut lo = 0.0_f64;
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if drop(mid) < target {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+        if hi - lo <= 1e-14 * hi.max(1.0) {
+            break;
+        }
+    }
+    Ok(surface_potential_v.signum() * 0.5 * (lo + hi))
+}
+
+/// Convert a surface potential (V) to the equivalent surface charge density
+/// (C/m²) for the configured model.
+///
+/// The Helmholtz and Gouy-Chapman-Stern profiles are parameterised by the
+/// surface charge, so this conversion is what makes the public
+/// [`compute_edl_profile`] dispatcher potential-based for every model.
+pub fn surface_charge_from_potential(
+    surface_potential_v: f64,
+    config: &EdlConfig,
+) -> Result<f64, String> {
+    if !surface_potential_v.is_finite() {
+        return Err("surface potential must be finite".into());
+    }
     match config.model {
-        EdlModel::Helmholtz => compute_helmholtz_profile(surface_charge_or_potential, config),
-        EdlModel::GouyChapman => compute_gouy_chapman_profile(surface_charge_or_potential, config),
-        EdlModel::GouyChapmanStern => compute_gcs_profile(surface_charge_or_potential, config),
-        EdlModel::CompactDiffuseHybrid => compute_gcs_profile(surface_charge_or_potential, config),
+        EdlModel::Helmholtz => {
+            validate_compact(config)?;
+            let capacitance = EPSILON_0_F_PER_M * config.compact_dielectric
+                / (config.stern_thickness_angstrom * ANGSTROM_TO_M);
+            Ok(surface_potential_v * capacitance)
+        }
+        EdlModel::GouyChapman => gc_charge_from_potential(surface_potential_v, config),
+        EdlModel::GouyChapmanStern | EdlModel::CompactDiffuseHybrid => {
+            gcs_charge_from_potential(surface_potential_v, config)
+        }
     }
 }
 
-/// Scan differential capacitance across a potential range.
+/// Convert a surface charge density (C/m²) to the corresponding surface
+/// potential (V) for the configured model.
+pub fn surface_potential_from_charge(
+    surface_charge_c_per_m2: f64,
+    config: &EdlConfig,
+) -> Result<f64, String> {
+    if !surface_charge_c_per_m2.is_finite() {
+        return Err("surface charge must be finite".into());
+    }
+    match config.model {
+        EdlModel::Helmholtz => {
+            validate_compact(config)?;
+            let capacitance = EPSILON_0_F_PER_M * config.compact_dielectric
+                / (config.stern_thickness_angstrom * ANGSTROM_TO_M);
+            Ok(surface_charge_c_per_m2 / capacitance)
+        }
+        EdlModel::GouyChapman => gc_potential_from_charge(surface_charge_c_per_m2, config),
+        EdlModel::GouyChapmanStern | EdlModel::CompactDiffuseHybrid => {
+            validate_compact(config)?;
+            let stiffness = EPSILON_0_F_PER_M * config.compact_dielectric
+                / (config.stern_thickness_angstrom * ANGSTROM_TO_M);
+            let prefactor = gc_charge_prefactor(config)?;
+            let scale = gc_potential_scale(config);
+            Ok(surface_charge_c_per_m2 / stiffness
+                + 2.0 * scale * (surface_charge_c_per_m2 / prefactor).asinh())
+        }
+    }
+}
+
+/// Compute an EDL profile from a surface potential (V).
+///
+/// This is the canonical dispatcher: the argument is always a potential in
+/// volts, independent of the model. Use [`compute_edl_profile_from_charge`]
+/// when the calculation naturally produces a surface charge density.
+pub fn compute_edl_profile(
+    surface_potential_v: f64,
+    config: &EdlConfig,
+) -> Result<EdlProfileResult, String> {
+    if !surface_potential_v.is_finite() {
+        return Err("surface potential must be finite".into());
+    }
+    match config.model {
+        EdlModel::Helmholtz => {
+            let charge = surface_charge_from_potential(surface_potential_v, config)?;
+            compute_helmholtz_profile(charge, config)
+        }
+        EdlModel::GouyChapman => compute_gouy_chapman_profile(surface_potential_v, config),
+        EdlModel::GouyChapmanStern | EdlModel::CompactDiffuseHybrid => {
+            let charge = surface_charge_from_potential(surface_potential_v, config)?;
+            compute_gcs_profile(charge, config)
+        }
+    }
+}
+
+/// Compute an EDL profile from a surface charge density (C/m²).
+pub fn compute_edl_profile_from_charge(
+    surface_charge_c_per_m2: f64,
+    config: &EdlConfig,
+) -> Result<EdlProfileResult, String> {
+    if !surface_charge_c_per_m2.is_finite() {
+        return Err("surface charge must be finite".into());
+    }
+    match config.model {
+        EdlModel::Helmholtz => compute_helmholtz_profile(surface_charge_c_per_m2, config),
+        EdlModel::GouyChapman => {
+            let potential = surface_potential_from_charge(surface_charge_c_per_m2, config)?;
+            compute_gouy_chapman_profile(potential, config)
+        }
+        EdlModel::GouyChapmanStern | EdlModel::CompactDiffuseHybrid => {
+            compute_gcs_profile(surface_charge_c_per_m2, config)
+        }
+    }
+}
+
+/// Scan differential capacitance across a surface-potential range (V).
 pub fn scan_edl_capacitance(
-    charge_min: f64,
-    charge_max: f64,
+    potential_min_v: f64,
+    potential_max_v: f64,
     n_points: usize,
     config: &EdlConfig,
 ) -> Result<Vec<(f64, f64)>, String> {
     if n_points < 2 {
         return Err("capacitance scan requires at least 2 points".into());
     }
+    if !potential_min_v.is_finite() || !potential_max_v.is_finite() {
+        return Err("capacitance scan endpoints must be finite".into());
+    }
+
+    let potentials: Vec<f64> = (0..n_points)
+        .map(|i| {
+            let t = i as f64 / (n_points - 1) as f64;
+            potential_min_v + t * (potential_max_v - potential_min_v)
+        })
+        .collect();
+
+    #[cfg(feature = "parallel")]
+    {
+        use rayon::prelude::*;
+        let results: Result<Vec<_>, String> = potentials
+            .par_iter()
+            .map(|&potential| {
+                let profile = compute_edl_profile(potential, config)?;
+                Ok((potential, profile.differential_capacitance.total_f_per_m2))
+            })
+            .collect();
+        results
+    }
+
+    #[cfg(not(feature = "parallel"))]
+    {
+        let mut results = Vec::with_capacity(n_points);
+        for &potential in &potentials {
+            let profile = compute_edl_profile(potential, config)?;
+            results.push((potential, profile.differential_capacitance.total_f_per_m2));
+        }
+        Ok(results)
+    }
+}
+
+/// Scan differential capacitance across a surface-charge range (C/m²).
+pub fn scan_edl_capacitance_from_charge(
+    charge_min_c_per_m2: f64,
+    charge_max_c_per_m2: f64,
+    n_points: usize,
+    config: &EdlConfig,
+) -> Result<Vec<(f64, f64)>, String> {
+    if n_points < 2 {
+        return Err("capacitance scan requires at least 2 points".into());
+    }
+    if !charge_min_c_per_m2.is_finite() || !charge_max_c_per_m2.is_finite() {
+        return Err("capacitance scan endpoints must be finite".into());
+    }
 
     let charges: Vec<f64> = (0..n_points)
         .map(|i| {
             let t = i as f64 / (n_points - 1) as f64;
-            charge_min + t * (charge_max - charge_min)
+            charge_min_c_per_m2 + t * (charge_max_c_per_m2 - charge_min_c_per_m2)
         })
         .collect();
 
@@ -737,7 +969,7 @@ pub fn scan_edl_capacitance(
         let results: Result<Vec<_>, String> = charges
             .par_iter()
             .map(|&charge| {
-                let profile = compute_edl_profile(charge, config)?;
+                let profile = compute_edl_profile_from_charge(charge, config)?;
                 Ok((charge, profile.differential_capacitance.total_f_per_m2))
             })
             .collect();
@@ -748,7 +980,7 @@ pub fn scan_edl_capacitance(
     {
         let mut results = Vec::with_capacity(n_points);
         for &charge in &charges {
-            let profile = compute_edl_profile(charge, config)?;
+            let profile = compute_edl_profile_from_charge(charge, config)?;
             results.push((charge, profile.differential_capacitance.total_f_per_m2));
         }
         Ok(results)
@@ -843,7 +1075,7 @@ pub fn compute_eeq_edl_profile(
     let surface_charge =
         total_charge_to_surface_charge_density(total_q, eeq_config.electrode_area_angstrom2);
 
-    let edl_profile = compute_edl_profile(surface_charge, edl_config)?;
+    let edl_profile = compute_edl_profile_from_charge(surface_charge, edl_config)?;
 
     Ok(EeqEdlResult {
         eeq_charges: eeq_result.charges,
@@ -909,7 +1141,7 @@ pub fn couple_cpm_eeq_edl(
             let total_q: f64 = eeq_result.charges.iter().sum();
             let surface_charge =
                 total_charge_to_surface_charge_density(total_q, electrode_area_angstrom2);
-            let edl_profile = compute_edl_profile(surface_charge, edl_config)?;
+            let edl_profile = compute_edl_profile_from_charge(surface_charge, edl_config)?;
             converged = true;
             return Ok(CoupledEdlResult {
                 iterations: iter + 1,
@@ -924,7 +1156,7 @@ pub fn couple_cpm_eeq_edl(
 
     let total_q: f64 = last_charges.iter().sum();
     let surface_charge = total_charge_to_surface_charge_density(total_q, electrode_area_angstrom2);
-    let edl_profile = compute_edl_profile(surface_charge, edl_config)?;
+    let edl_profile = compute_edl_profile_from_charge(surface_charge, edl_config)?;
 
     Ok(CoupledEdlResult {
         iterations: max_iter,
@@ -1089,6 +1321,80 @@ fn total_charge_to_surface_charge_density(total_charge_e: f64, area_angstrom2: f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn potential_charge_conversion_round_trips_for_every_model() {
+        for (model, ionic_strength_m) in [
+            (EdlModel::Helmholtz, 0.1),
+            (EdlModel::GouyChapman, 0.1),
+            (EdlModel::GouyChapmanStern, 0.1),
+        ] {
+            let config = EdlConfig {
+                model,
+                ionic_strength_m,
+                ..Default::default()
+            };
+            for potential in [-0.2, -0.05, 0.0, 0.05, 0.2] {
+                let charge = surface_charge_from_potential(potential, &config).unwrap();
+                let recovered = surface_potential_from_charge(charge, &config).unwrap();
+                assert!(
+                    (recovered - potential).abs() < 1e-10,
+                    "{model:?} phi={potential}: recovered {recovered}, sigma={charge}"
+                );
+                let profile = compute_edl_profile(potential, &config).unwrap();
+                assert!(
+                    (profile.total_interfacial_drop_v - potential).abs() < 1e-9,
+                    "{model:?} phi={potential}: drop {}",
+                    profile.total_interfacial_drop_v
+                );
+                let from_charge = compute_edl_profile_from_charge(charge, &config).unwrap();
+                assert!(
+                    (from_charge.total_interfacial_drop_v - potential).abs() < 1e-8,
+                    "{model:?} from charge: drop {}",
+                    from_charge.total_interfacial_drop_v
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn helmholtz_dispatch_converts_volts_not_charge() {
+        let config = EdlConfig {
+            model: EdlModel::Helmholtz,
+            stern_thickness_angstrom: 3.0,
+            compact_dielectric: 6.0,
+            ..Default::default()
+        };
+        let result = compute_edl_profile(0.1, &config).unwrap();
+        assert!(
+            (result.total_interfacial_drop_v - 0.1).abs() < 1e-12,
+            "total drop = {} V",
+            result.total_interfacial_drop_v
+        );
+        let capacitance = EPSILON_0_F_PER_M * 6.0 / (3.0 * ANGSTROM_TO_M);
+        let charge = 0.1 * capacitance;
+        assert!((result.charge_density_c_per_m3[0] - charge / (3.0 * ANGSTROM_TO_M)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn scan_endpoints_are_potentials_for_every_model() {
+        for model in [
+            EdlModel::Helmholtz,
+            EdlModel::GouyChapman,
+            EdlModel::GouyChapmanStern,
+        ] {
+            let config = EdlConfig {
+                model,
+                ionic_strength_m: 0.1,
+                ..Default::default()
+            };
+            let scan = scan_edl_capacitance(-0.1, 0.1, 5, &config).unwrap();
+            assert_eq!(scan.len(), 5);
+            assert!((scan[0].0 + 0.1).abs() < 1e-12);
+            assert!((scan[4].0 - 0.1).abs() < 1e-12);
+            assert!(scan.iter().all(|(_, c)| *c > 0.0));
+        }
+    }
 
     #[test]
     fn helmholtz_profile_has_expected_shape() {

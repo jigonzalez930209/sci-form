@@ -50,11 +50,20 @@ $$C^{-1} = C_H^{-1} + C_\mathit{diff}^{-1}, \quad C_H = \varepsilon_0\varepsilon
 
 ## API
 
-- `compute_helmholtz_profile(σ, config)` — compact capacitor.
-- `compute_gouy_chapman_profile(φ₀, config)` — diffuse layer.
-- `compute_gcs_profile(σ, config)` — Stern split + series capacitance.
-- `compute_edl_profile(x, config)` — dispatches on `EdlModel`.
-- `scan_edl_capacitance(σmin, σmax, n, config)` — C(σ) curve (even, minimum at σ=0).
+- `compute_edl_profile(φ, config)` — canonical dispatcher; the argument is a
+  **surface potential in V** for every model.
+- `compute_edl_profile_from_charge(σ, config)` — same schemas from a surface
+  charge density in C/m².
+- `surface_charge_from_potential(φ, config)` and
+  `surface_potential_from_charge(σ, config)` — explicit conversions, including
+  the numerical inversion of the GCS relation.
+- `compute_helmholtz_profile(σ, config)` — compact capacitor (charge input).
+- `compute_gouy_chapman_profile(φ₀, config)` — diffuse layer (potential input).
+- `compute_gcs_profile(σ, config)` — Stern split + series capacitance (charge
+  input).
+- `scan_edl_capacitance(φmin, φmax, n, config)` — C(φ) curve over potentials
+  (even, minimum at φ=0).
+- `scan_edl_capacitance_from_charge(σmin, σmax, n, config)` — C(σ) curve.
 - Couples: `compute_alpb_stern_correction`, `compute_eeq_edl_profile`,
   `compute_cpm_helmholtz_scan`, `couple_cpm_eeq_edl`.
 

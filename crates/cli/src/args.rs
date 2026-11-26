@@ -653,36 +653,39 @@ pub enum Commands {
     /// [experimental-alpha] Compute an EDL profile
     #[cfg(feature = "alpha-edl")]
     EdlProfile {
-        /// Surface potential (or surface charge) in V
-        #[arg(short, long, default_value_t = 0.05)]
+        /// Surface potential in V
+        #[arg(short, long, default_value_t = 0.05, allow_hyphen_values = true)]
         potential: f64,
         /// EDL model: helmholtz, gouy-chapman, gouy-chapman-stern
         #[arg(short, long, default_value = "gouy-chapman-stern")]
         model: String,
         /// Bulk ionic strength in mol/L
-        #[arg(short, long, default_value_t = 0.1)]
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
         /// Temperature in K
-        #[arg(short, long, default_value_t = 298.15)]
+        #[arg(short, long, default_value_t = 298.15, allow_hyphen_values = true)]
         temperature: f64,
         /// Number of grid points
         #[arg(short, long, default_value_t = 128)]
         n_points: usize,
         /// Maximum profile extent in Å
-        #[arg(short, long, default_value_t = 12.0)]
+        #[arg(short, long, default_value_t = 12.0, allow_hyphen_values = true)]
         extent: f64,
     },
 
     /// [experimental-alpha] Scan EDL capacitance over a potential range
     #[cfg(feature = "alpha-edl")]
     EdlCapacitanceScan {
-        #[arg(long, default_value_t = -0.5)]
+        /// Minimum surface potential in V
+        #[arg(long, default_value_t = -0.5, allow_hyphen_values = true)]
         v_min: f64,
-        #[arg(long, default_value_t = 0.5)]
+        /// Maximum surface potential in V
+        #[arg(long, default_value_t = 0.5, allow_hyphen_values = true)]
         v_max: f64,
+        /// Number of scan points
         #[arg(short, long, default_value_t = 50)]
         n_points: usize,
-        #[arg(short, long, default_value_t = 0.1)]
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
         /// EDL model: helmholtz, gouy-chapman, gouy-chapman-stern
         #[arg(short, long, default_value = "gouy-chapman-stern")]
@@ -692,36 +695,39 @@ pub enum Commands {
     /// [experimental-alpha] Compute a Helmholtz-only EDL profile
     #[cfg(feature = "alpha-edl")]
     EdlHelmholtz {
-        #[arg(short, long, default_value_t = 0.05)]
+        /// Surface potential in V
+        #[arg(short, long, default_value_t = 0.05, allow_hyphen_values = true)]
         potential: f64,
-        #[arg(short, long, default_value_t = 0.1)]
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
-        #[arg(short, long, default_value_t = 298.15)]
+        #[arg(short, long, default_value_t = 298.15, allow_hyphen_values = true)]
         temperature: f64,
     },
 
     /// [experimental-alpha] Compute a Gouy-Chapman EDL profile
     #[cfg(feature = "alpha-edl")]
     EdlGouyChapman {
-        #[arg(short, long, default_value_t = 0.05)]
+        /// Surface potential in V
+        #[arg(short, long, default_value_t = 0.05, allow_hyphen_values = true)]
         potential: f64,
-        #[arg(short, long, default_value_t = 0.1)]
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
-        #[arg(short, long, default_value_t = 298.15)]
+        #[arg(short, long, default_value_t = 298.15, allow_hyphen_values = true)]
         temperature: f64,
     },
 
     /// [experimental-alpha] Compute a Gouy-Chapman-Stern EDL profile
     #[cfg(feature = "alpha-edl")]
     EdlGcs {
-        #[arg(short, long, default_value_t = 0.05)]
+        /// Surface potential in V
+        #[arg(short, long, default_value_t = 0.05, allow_hyphen_values = true)]
         potential: f64,
-        #[arg(short, long, default_value_t = 0.1)]
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
-        #[arg(short, long, default_value_t = 298.15)]
+        #[arg(short, long, default_value_t = 298.15, allow_hyphen_values = true)]
         temperature: f64,
         /// Stern-layer thickness in Å
-        #[arg(short, long, default_value_t = 3.0)]
+        #[arg(short, long, default_value_t = 3.0, allow_hyphen_values = true)]
         stern_thickness: f64,
     },
 

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 80
-- Pending: 40
+- Audited: 85
+- Pending: 35
 
 ## CLI catalogue
 
@@ -101,11 +101,11 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-078 | `build-bloch-hamiltonian` | Crystals & materials | docs/api/cli.md | FIXED | build-bloch-hamiltonian: k negativa rechazada, NaN producia matriz null, bloques de dimension distinta paniqueaban en la suma nalgebra; Python/WASM solo validaban matrices cuadradas. Ahora parse_blocks (CLI+Python+WASM) exige dimension uniforme ademas de cuadrada/no vacia, k finito, y docs explican que el adapter es real y usa sum_R H_R cos(2*pi*k.R) (hay que aportar +R y -R). Tests CLI de k=0/0.25/0.5/-0.25 y errores, unitario de la convencion coseno, Python y WASM. |
 | CLI-079 | `assemble-periodic-operators` | Crystals & materials | docs/api/cli.md | FIXED | assemble-periodic-operators: sin overlap devolvia matrices 0x0 (JSON overlaps [[],[]]) en vez de la identidad, y en Python el default overlap='[]' hacia fallar la funcion; tampoco validaba dimensiones H/S. Ahora kmesh::assemble_periodic_operators devuelve identidad n_basis cuando no hay S, Python/WASM tratan '' y '[]' como sin overlap, se validan dimensiones y docs describen la salida y la identidad. Tests libreria/CLI/Python/WASM. |
 | CLI-080 | `validate-electron-count` | Crystals & materials | docs/api/cli.md | FIXED | validate-electron-count: usaba n_bands*n_kpoints e ignoraba la degeneracion de spin (2 electrones por banda y k-point), y aceptaba 0 bandas/k-points como validos. Ahora CLI/Python/WASM usan 2*n_bands*n_kpoints con multiplicacion saturante y exigen n_bands>0 y n_kpoints>0; docs aclaran la capacidad y que no inspecciona energias. Tests CLI/Python/WASM de 64/65 electrones y dimensiones cero. |
-| CLI-081 | `edl-profile` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
-| CLI-082 | `edl-capacitance-scan` | Electrochemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-083 | `edl-helmholtz` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
-| CLI-084 | `edl-gouy-chapman` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
-| CLI-085 | `edl-gcs` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-081 | `edl-profile` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-profile: el argumento se llamaba --potential pero se pasaba como carga (C/m2) a Helmholtz/GCS, de modo que 0.05 V producia una caida de ~0.28 V; tampoco validaba potential finito ni permitia negativos. Ahora el dispatcher publico compute_edl_profile es potential-based para todos los modelos (conversion sigma=C_H*phi e inversion numerica GCS), la CLI/Python/WASM usan esa semantica, se rechazan potenciales no finitos y se documenta la conversion y surface_charge_c_per_m2. Tests lib/CLI/Python/WASM. |
+| CLI-082 | `edl-capacitance-scan` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-capacitance-scan: scan_edl_capacitance trataba v_min/v_max como cargas aunque la CLI/docs los llamaban potenciales, asi que la curva C(V) era en realidad C(sigma). Ahora scan_edl_capacitance recorre potenciales y se anadio scan_edl_capacitance_from_charge para el barrido en carga; se validan endpoints finitos y negativos, y CLI/Python/WASM/docs/tests usan la semantica correcta. Paridad GPU conservada convirtiendo a carga en el kernel. |
+| CLI-083 | `edl-helmholtz` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-helmholtz: pasaba el potencial en V como densidad de carga C/m2 a compute_helmholtz_profile; con 0.1 V daba 0.1 C/m2 y una caida de 0.565 V. Ahora usa el dispatcher potential-based, acepta potenciales negativos, valida configuracion y reporta surface_charge_c_per_m2. Docs y tests CLI/Python/WASM. |
+| CLI-084 | `edl-gouy-chapman` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-gouy-chapman: no validaba potential finito y el modelo era correcto en unidades (potencial) pero la documentacion lo mezclaba con carga; ahora rechaza NaN/inf y configuracion no positiva, acepta potenciales negativos y reporta la carga Grahame surface_charge_c_per_m2. Docs y tests CLI/Python/WASM. |
+| CLI-085 | `edl-gcs` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-gcs: pasaba el potencial en V como carga C/m2, con lo que 0.1 V daba una caida de 0.565 V; ahora convierte potencial a carga invirtiendo phi=sigma/C_H+2V_T asinh(sigma/sigma_ref), acepta negativos, valida Stern/dielectricos/ionic strength y reporta carga y caida total igual al potencial. Docs y tests CLI/Python/WASM. |
 | CLI-086 | `edl-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
 | CLI-087 | `capacitance-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
 | CLI-088 | `arrhenius-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
@@ -783,6 +783,46 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md
 - Status: **FIXED**
 - Notes: validate-electron-count: usaba n_bands*n_kpoints e ignoraba la degeneracion de spin (2 electrones por banda y k-point), y aceptaba 0 bandas/k-points como validos. Ahora CLI/Python/WASM usan 2*n_bands*n_kpoints con multiplicacion saturante y exigen n_bands>0 y n_kpoints>0; docs aclaran la capacidad y que no inspecciona energias. Tests CLI/Python/WASM de 64/65 electrones y dimensiones cero.
+
+### CLI-081 `edl-profile`
+
+- Category: Electrochemistry
+- Example: `sci-form edl-profile`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: edl-profile: el argumento se llamaba --potential pero se pasaba como carga (C/m2) a Helmholtz/GCS, de modo que 0.05 V producia una caida de ~0.28 V; tampoco validaba potential finito ni permitia negativos. Ahora el dispatcher publico compute_edl_profile es potential-based para todos los modelos (conversion sigma=C_H*phi e inversion numerica GCS), la CLI/Python/WASM usan esa semantica, se rechazan potenciales no finitos y se documenta la conversion y surface_charge_c_per_m2. Tests lib/CLI/Python/WASM.
+
+### CLI-082 `edl-capacitance-scan`
+
+- Category: Electrochemistry
+- Example: `sci-form edl-capacitance-scan --v-min=-0.3 --v-max=0.3 -n 5`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: edl-capacitance-scan: scan_edl_capacitance trataba v_min/v_max como cargas aunque la CLI/docs los llamaban potenciales, asi que la curva C(V) era en realidad C(sigma). Ahora scan_edl_capacitance recorre potenciales y se anadio scan_edl_capacitance_from_charge para el barrido en carga; se validan endpoints finitos y negativos, y CLI/Python/WASM/docs/tests usan la semantica correcta. Paridad GPU conservada convirtiendo a carga en el kernel.
+
+### CLI-083 `edl-helmholtz`
+
+- Category: Electrochemistry
+- Example: `sci-form edl-helmholtz`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: edl-helmholtz: pasaba el potencial en V como densidad de carga C/m2 a compute_helmholtz_profile; con 0.1 V daba 0.1 C/m2 y una caida de 0.565 V. Ahora usa el dispatcher potential-based, acepta potenciales negativos, valida configuracion y reporta surface_charge_c_per_m2. Docs y tests CLI/Python/WASM.
+
+### CLI-084 `edl-gouy-chapman`
+
+- Category: Electrochemistry
+- Example: `sci-form edl-gouy-chapman`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: edl-gouy-chapman: no validaba potential finito y el modelo era correcto en unidades (potencial) pero la documentacion lo mezclaba con carga; ahora rechaza NaN/inf y configuracion no positiva, acepta potenciales negativos y reporta la carga Grahame surface_charge_c_per_m2. Docs y tests CLI/Python/WASM.
+
+### CLI-085 `edl-gcs`
+
+- Category: Electrochemistry
+- Example: `sci-form edl-gcs`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: edl-gcs: pasaba el potencial en V como carga C/m2, con lo que 0.1 V daba una caida de 0.565 V; ahora convierte potencial a carga invirtiendo phi=sigma/C_H+2V_T asinh(sigma/sigma_ref), acepta negativos, valida Stern/dielectricos/ionic strength y reporta carga y caida total igual al potencial. Docs y tests CLI/Python/WASM.
 
 ## Queue
 

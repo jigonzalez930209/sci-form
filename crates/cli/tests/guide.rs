@@ -2443,3 +2443,118 @@ fn validate_electron_count_uses_spin_degenerate_capacity_and_positive_dimensions
         assert_eq!(out.status.code(), Some(2));
     }
 }
+
+#[cfg(feature = "alpha-edl")]
+#[test]
+fn edl_commands_take_surface_potentials_for_every_model() {
+    let profile = Command::new(bin())
+        .args(["edl-profile", "--model", "gcs", "--potential", "0.05"])
+        .output()
+        .unwrap();
+    assert_eq!(profile.status.code(), Some(0));
+    let profile_value: serde_json::Value = serde_json::from_slice(&profile.stdout).unwrap();
+    assert!((profile_value["total_interfacial_drop_v"].as_f64().unwrap() - 0.05).abs() < 1e-9);
+    assert!(
+        profile_value["capacitance_total_f_per_m2"]
+            .as_f64()
+            .unwrap()
+            > 0.0
+    );
+    assert!(
+        (profile_value["surface_charge_c_per_m2"].as_f64().unwrap() - 0.007119727237821016).abs()
+            < 1e-12
+    );
+    assert_eq!(
+        profile_value["distance_axis_angstrom"]
+            .as_array()
+            .unwrap()
+            .len(),
+        128
+    );
+
+    let helmholtz = Command::new(bin())
+        .args(["edl-helmholtz", "--potential", "0.1"])
+        .output()
+        .unwrap();
+    assert_eq!(helmholtz.status.code(), Some(0));
+    let helmholtz_value: serde_json::Value = serde_json::from_slice(&helmholtz.stdout).unwrap();
+    assert!((helmholtz_value["total_drop_v"].as_f64().unwrap() - 0.1).abs() < 1e-12);
+    assert!(
+        (helmholtz_value["capacitance_f_per_m2"].as_f64().unwrap() - 0.177083756256).abs() < 1e-12
+    );
+    assert!(
+        (helmholtz_value["surface_charge_c_per_m2"].as_f64().unwrap() - 0.0177083756256).abs()
+            < 1e-12
+    );
+
+    let gc = Command::new(bin())
+        .args(["edl-gouy-chapman", "--potential", "0.1"])
+        .output()
+        .unwrap();
+    assert_eq!(gc.status.code(), Some(0));
+    let gc_value: serde_json::Value = serde_json::from_slice(&gc.stdout).unwrap();
+    assert!((gc_value["total_drop_v"].as_f64().unwrap() - 0.1).abs() < 1e-12);
+    assert!(
+        (gc_value["surface_charge_c_per_m2"].as_f64().unwrap() - 0.12731570950368584).abs() < 1e-12
+    );
+
+    let gcs = Command::new(bin())
+        .args(["edl-gcs", "--potential", "0.1"])
+        .output()
+        .unwrap();
+    assert_eq!(gcs.status.code(), Some(0));
+    let gcs_value: serde_json::Value = serde_json::from_slice(&gcs.stdout).unwrap();
+    let compact = gcs_value["compact_layer_drop_v"].as_f64().unwrap();
+    let diffuse = gcs_value["diffuse_layer_drop_v"].as_f64().unwrap();
+    assert!((compact + diffuse - 0.1).abs() < 1e-9);
+    assert!((gcs_value["total_drop_v"].as_f64().unwrap() - 0.1).abs() < 1e-9);
+    assert!(compact > 0.0 && diffuse > 0.0);
+
+    let negative = Command::new(bin())
+        .args(["edl-helmholtz", "--potential", "-0.1"])
+        .output()
+        .unwrap();
+    assert_eq!(negative.status.code(), Some(0));
+    let negative_value: serde_json::Value = serde_json::from_slice(&negative.stdout).unwrap();
+    assert!((negative_value["total_drop_v"].as_f64().unwrap() + 0.1).abs() < 1e-12);
+    assert!(negative_value["surface_charge_c_per_m2"].as_f64().unwrap() < 0.0);
+
+    let scan = Command::new(bin())
+        .args([
+            "edl-capacitance-scan",
+            "--v-min=-0.1",
+            "--v-max=0.1",
+            "-n",
+            "5",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(scan.status.code(), Some(0));
+    let scan_value: Vec<(f64, f64)> = serde_json::from_slice(&scan.stdout).unwrap();
+    assert_eq!(scan_value.len(), 5);
+    assert!((scan_value[0].0 + 0.1).abs() < 1e-12);
+    assert!((scan_value[4].0 - 0.1).abs() < 1e-12);
+    assert!((scan_value[0].1 - scan_value[4].1).abs() < 1e-9);
+    assert!(scan_value[2].1 < scan_value[0].1);
+}
+
+#[cfg(feature = "alpha-edl")]
+#[test]
+fn edl_commands_reject_invalid_configurations() {
+    for args in [
+        vec!["edl-profile", "--model", "foo"],
+        vec!["edl-profile", "--potential", "nan"],
+        vec!["edl-profile", "--ionic-strength", "0"],
+        vec!["edl-profile", "--temperature", "-1"],
+        vec!["edl-profile", "--n-points", "1"],
+        vec!["edl-profile", "--extent", "0"],
+        vec!["edl-helmholtz", "--potential", "inf"],
+        vec!["edl-gouy-chapman", "--ionic-strength", "-0.1"],
+        vec!["edl-gcs", "--stern-thickness", "0"],
+        vec!["edl-capacitance-scan", "--n-points", "1"],
+        vec!["edl-capacitance-scan", "--v-min", "nan"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

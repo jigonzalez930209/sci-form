@@ -11,7 +11,7 @@
 
 use sci_form::edl::{
     compute_edl_profile, compute_gcs_profile, compute_gouy_chapman_profile,
-    compute_helmholtz_profile, scan_edl_capacitance, EdlConfig, EdlModel,
+    compute_helmholtz_profile, scan_edl_capacitance_from_charge, EdlConfig, EdlModel,
 };
 
 #[derive(serde::Deserialize)]
@@ -267,7 +267,8 @@ fn f86_capacitance_scan_shape() {
         cfg.stern_thickness_angstrom = c.stern;
         let lo = c.sigma_grid[0];
         let hi = *c.sigma_grid.last().unwrap();
-        let scan = scan_edl_capacitance(lo, hi, c.sigma_grid.len(), &cfg).expect("scan");
+        let scan =
+            scan_edl_capacitance_from_charge(lo, hi, c.sigma_grid.len(), &cfg).expect("scan");
         assert_eq!(scan.len(), c.c_tot.len());
         let scale = c.c_tot.iter().fold(0.0f64, |m, &v| m.max(v.abs()));
         let e = scan
