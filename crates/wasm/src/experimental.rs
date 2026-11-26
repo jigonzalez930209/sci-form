@@ -1540,8 +1540,8 @@ pub fn compute_edl_chart(surface_potential_v: f64, ionic_strength_m: f64) -> Str
 
 /// Build a capacitance scan chart (visualization payload).
 ///
-/// The interfacial charge is obtained by integrating the computed charge
-/// density of every EDL profile in the scan.
+/// The interfacial charge is obtained from the model's potential-charge
+/// relation.
 ///
 /// Returns JSON ChartPayload with potential vs capacitance series.
 #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
@@ -1572,13 +1572,13 @@ pub fn compute_capacitance_chart(
     let mut capacitances = Vec::with_capacity(scan.len());
     let mut charges = Vec::with_capacity(scan.len());
     for (potential, capacitance) in &scan {
-        let profile = match compute_edl_profile(*potential, &config) {
-            Ok(profile) => profile,
+        let charge = match surface_charge_from_potential(*potential, &config) {
+            Ok(charge) => charge,
             Err(e) => return json_error(&e),
         };
         potentials.push(*potential);
         capacitances.push(*capacitance);
-        charges.push(integrated_charge_c_per_m2(&profile));
+        charges.push(charge);
     }
     let chart = ChartPayload {
         title: "EDL Capacitance Scan".to_string(),
@@ -1604,22 +1604,6 @@ pub fn compute_capacitance_chart(
     chart_json(&chart)
 }
 
-/// Integrate the charge density of an EDL profile into a surface charge
-/// density in coulombs per square metre.
-#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
-fn integrated_charge_c_per_m2(profile: &sci_form::alpha::edl::EdlProfileResult) -> f64 {
-    const ANGSTROM_TO_M: f64 = 1.0e-10;
-    let mut integral = 0.0_f64;
-    for i in 1..profile.distance_axis_angstrom.len() {
-        let dx_m = (profile.distance_axis_angstrom[i] - profile.distance_axis_angstrom[i - 1])
-            * ANGSTROM_TO_M;
-        integral += 0.5
-            * (profile.charge_density_c_per_m3[i] + profile.charge_density_c_per_m3[i - 1])
-            * dx_m;
-    }
-    integral
-}
-
 /// Build an Arrhenius chart from temperature-rate pairs.
 ///
 /// The chart is the core Arrhenius projection `ln(k)` vs `1000/T`; the
@@ -1638,6 +1622,23 @@ pub fn compute_arrhenius_chart(temperatures_json: &str, rates_json: &str) -> Str
     };
     if temps.len() != rates.len() {
         return json_error("Temperature and rate arrays must have same length");
+    }
+    if temps.is_empty() {
+        return json_error("Temperature and rate arrays must not be empty");
+    }
+    if let Some(temperature) = temps
+        .iter()
+        .find(|value| !value.is_finite() || **value <= 0.0)
+    {
+        return json_error(&format!(
+            "temperatures must be finite and positive (got {temperature})"
+        ));
+    }
+    if let Some(rate) = rates
+        .iter()
+        .find(|value| !value.is_finite() || **value <= 0.0)
+    {
+        return json_error(&format!("rates must be finite and positive (got {rate})"));
     }
     let chart = ChartPayload {
         title: "Arrhenius Plot".into(),
@@ -1671,6 +1672,9 @@ pub fn compute_thermal_prop_chart(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'temperatures'", temperatures_json, &e)),
     };
+    if temperatures.is_empty() {
+        return json_error("temperatures must not be empty");
+    }
     let step = ElementaryStep {
         step_id: "thermal".to_string(),
         activation_free_energy_ev,
@@ -1713,10 +1717,14 @@ pub fn compute_thermal_prop_chart(
 pub fn compute_phase_portrait_chart(network_json: &str, n_steps: usize) -> String {
     use sci_form::kinetics::solve_microkinetic_network;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
-    let config = match network_config(network_json, n_steps) {
+    if n_steps < 2 {
+        return json_error("n_steps must be at least 2");
+    }
+    let mut config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
     };
+    config.n_frames = n_steps;
     if config.species.len() < 2 {
         return json_error("a phase portrait needs a network with at least two species");
     }
@@ -1783,10 +1791,27 @@ pub fn compute_band_structure_chart(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'lattice'", lattice_json, &e)),
     };
+    if n_kpoints_per_segment == 0 {
+        return json_error("n_kpoints_per_segment must be at least 1");
+    }
+    if elements.is_empty() {
+        return json_error("at least one atom is required");
+    }
+    if coords.len() != elements.len() * 3 {
+        return json_error(&format!(
+            "coords has {} values but {} atoms require {}",
+            coords.len(),
+            elements.len(),
+            elements.len() * 3
+        ));
+    }
     let lattice = match parse_lattice(&lattice_values) {
         Ok(lattice) => lattice,
         Err(e) => return json_error(&e),
     };
+    if let Some(value) = lattice.iter().flatten().find(|value| !value.is_finite()) {
+        return json_error(&format!("lattice components must be finite (got {value})"));
+    }
     let positions = positions_from_flat(&coords);
     let n_electrons = match sci_form::eht::solve_eht(&elements, &positions, None) {
         Ok(result) => result.n_electrons,
@@ -1818,6 +1843,31 @@ pub fn compute_dos_chart(energies_json: &str, dos_json: &str) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&e.to_string()),
     };
+    if energies.is_empty() {
+        return json_error("energies and DOS values must not be empty");
+    }
+    if energies.len() != dos_values.len() {
+        return json_error(&format!(
+            "energies has {} points but DOS values has {}",
+            energies.len(),
+            dos_values.len()
+        ));
+    }
+    if let Some(value) = energies
+        .iter()
+        .chain(dos_values.iter())
+        .find(|value| !value.is_finite())
+    {
+        return json_error(&format!(
+            "energies and DOS values must be finite (got {value})"
+        ));
+    }
+    if energies.windows(2).any(|pair| pair[1] <= pair[0]) {
+        return json_error("energies must be strictly increasing");
+    }
+    if let Some(value) = dos_values.iter().find(|value| **value < 0.0) {
+        return json_error(&format!("DOS values must be non-negative (got {value})"));
+    }
     let dos_result = PeriodicKpmDosResult {
         energies_ev: energies,
         total_dos: dos_values,
@@ -1834,6 +1884,9 @@ pub fn compute_dos_chart(energies_json: &str, dos_json: &str) -> String {
 pub fn compute_kpoint_path_chart(n_points_per_segment: usize) -> String {
     use sci_form::periodic_linear::BandStructureAdapterConfig;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
+    if n_points_per_segment == 0 {
+        return json_error("n_points_per_segment must be at least 1");
+    }
     let path = BandStructureAdapterConfig::default().path;
     let (distance, points) = interpolate_path(&path, n_points_per_segment);
     let chart = ChartPayload {
@@ -1882,6 +1935,14 @@ pub fn compute_fermi_surface_chart(
     n_ky: usize,
 ) -> String {
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
+    if n_kx < 2 || n_ky < 2 {
+        return json_error("n_kx and n_ky must be at least 2");
+    }
+    if let Some(energy) = fermi_energy_ev {
+        if !energy.is_finite() {
+            return json_error("fermi_energy_ev must be finite");
+        }
+    }
     let blocks = match parse_blocks(blocks_json) {
         Ok(blocks) => blocks,
         Err(e) => return json_error(&e),

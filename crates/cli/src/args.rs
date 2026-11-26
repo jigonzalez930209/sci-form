@@ -765,22 +765,27 @@ pub enum Commands {
     /// [experimental-alpha] Generate EDL profile chart visualization
     #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
     EdlChart {
-        #[arg(short, long, default_value_t = 0.1)]
+        /// Surface potential in V
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         potential: f64,
-        #[arg(short, long, default_value_t = 0.1)]
+        /// Bulk ionic strength in mol/L
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
     },
 
     /// [experimental-alpha] Generate capacitance scan chart visualization
     #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
     CapacitanceChart {
-        #[arg(long, default_value_t = -0.5)]
+        /// Minimum surface potential in V
+        #[arg(long, default_value_t = -0.5, allow_hyphen_values = true)]
         v_min: f64,
-        #[arg(long, default_value_t = 0.5)]
+        /// Maximum surface potential in V
+        #[arg(long, default_value_t = 0.5, allow_hyphen_values = true)]
         v_max: f64,
         #[arg(short, long, default_value_t = 50)]
         n_points: usize,
-        #[arg(short, long, default_value_t = 0.1)]
+        /// Bulk ionic strength in mol/L
+        #[arg(short, long, default_value_t = 0.1, allow_hyphen_values = true)]
         ionic_strength: f64,
         #[arg(short, long, default_value = "gouy-chapman")]
         model: String,
@@ -799,10 +804,10 @@ pub enum Commands {
     #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-kinetics"))]
     ThermalPropChart {
         /// Activation free energy in eV
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         activation_free_energy: f64,
         /// Reaction free energy in eV
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         reaction_free_energy: f64,
         /// JSON array of temperatures in K
         #[arg(short, long)]
@@ -857,7 +862,7 @@ pub enum Commands {
         /// JSON array of real-space operator blocks
         blocks: String,
         /// Fermi energy in eV (estimated from the sampled band structure when omitted)
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         fermi_energy_ev: Option<f64>,
         /// k-points along the first reciprocal axis
         #[arg(long, default_value_t = 24)]

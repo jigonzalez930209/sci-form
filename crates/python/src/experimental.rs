@@ -1151,6 +1151,9 @@ mod alpha_kinetics_py {
         step_id: &str,
     ) -> PyResult<Vec<HtstRateResultPy>> {
         use sci_form_core::kinetics::*;
+        if temperatures_k.is_empty() {
+            return Err(crate::errors::value_error("temperatures must not be empty"));
+        }
         let step = ElementaryStep {
             step_id: step_id.to_string(),
             activation_free_energy_ev,
@@ -1181,7 +1184,12 @@ mod alpha_kinetics_py {
         n_steps: usize,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
-        let config = network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        if n_steps < 2 {
+            return Err(crate::errors::value_error("n_steps must be at least 2"));
+        }
+        let mut config =
+            network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        config.n_frames = n_steps;
         let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
         let diagnostics = extract_kinetics_diagnostics(&trace);
         Ok(serde_json::json!({
@@ -1202,7 +1210,12 @@ mod alpha_kinetics_py {
         n_steps: usize,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
-        let config = network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        if n_steps < 2 {
+            return Err(crate::errors::value_error("n_steps must be at least 2"));
+        }
+        let mut config =
+            network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        config.n_frames = n_steps;
         let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
         let diagnostics = extract_kinetics_diagnostics(&trace);
         let last = trace.frames.last();
@@ -1545,9 +1558,9 @@ mod alpha_edl_chart_py {
 
     /// Build a capacitance scan chart from min/max potential and config.
     ///
-    /// The interfacial charge is obtained by integrating the computed charge
-    /// density of every EDL profile in the scan, so the "Q(μ)" series holds
-    /// real values instead of placeholders.
+    /// The interfacial charge is obtained from the model's potential-charge
+    /// relation, so the "Q(μ)" series holds real values instead of
+    /// placeholders.
     #[pyfunction]
     #[pyo3(signature = (v_min, v_max, n_points, ionic_strength_m = 0.1, model = "gcs"))]
     pub fn compute_capacitance_chart(
@@ -1571,11 +1584,11 @@ mod alpha_edl_chart_py {
         let mut capacitances = Vec::with_capacity(scan.len());
         let mut charges = Vec::with_capacity(scan.len());
         for (potential, capacitance) in &scan {
-            let profile =
-                compute_edl_profile(*potential, &config).map_err(crate::errors::engine_error)?;
+            let charge = surface_charge_from_potential(*potential, &config)
+                .map_err(crate::errors::engine_error)?;
             potentials.push(*potential);
             capacitances.push(*capacitance);
-            charges.push(integrated_charge_c_per_m2(&profile));
+            charges.push(charge);
         }
         let chart = ChartPayload {
             title: "EDL Capacitance Scan".to_string(),
@@ -1599,21 +1612,6 @@ mod alpha_edl_chart_py {
             ],
         };
         Ok(to_py_chart(&chart))
-    }
-
-    /// Integrate the charge density of an EDL profile into a surface charge
-    /// density in coulombs per square metre.
-    fn integrated_charge_c_per_m2(profile: &sci_form_core::alpha::edl::EdlProfileResult) -> f64 {
-        const ANGSTROM_TO_M: f64 = 1.0e-10;
-        let mut integral = 0.0_f64;
-        for i in 1..profile.distance_axis_angstrom.len() {
-            let dx_m = (profile.distance_axis_angstrom[i] - profile.distance_axis_angstrom[i - 1])
-                * ANGSTROM_TO_M;
-            integral += 0.5
-                * (profile.charge_density_c_per_m3[i] + profile.charge_density_c_per_m3[i - 1])
-                * dx_m;
-        }
-        integral
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -1651,6 +1649,21 @@ mod alpha_kinetics_chart_py {
             return Err(crate::errors::value_error(
                 "temperatures and rates must have the same length",
             ));
+        }
+        if temperatures_k.is_empty() {
+            return Err(crate::errors::value_error(
+                "temperatures and rates must not be empty",
+            ));
+        }
+        if let Some(t) = temperatures_k.iter().find(|t| !t.is_finite() || **t <= 0.0) {
+            return Err(crate::errors::value_error(format!(
+                "temperatures must be finite and positive (got {t})"
+            )));
+        }
+        if let Some(r) = rates_s_inv.iter().find(|r| !r.is_finite() || **r <= 0.0) {
+            return Err(crate::errors::value_error(format!(
+                "rates must be finite and positive (got {r})"
+            )));
         }
         let x: Vec<f64> = temperatures_k.iter().map(|t| 1000.0 / t).collect();
         let y: Vec<f64> = rates_s_inv.iter().map(|r| r.ln()).collect();
@@ -1690,6 +1703,9 @@ mod alpha_kinetics_chart_py {
         use sci_form_core::kinetics::{evaluate_htst_temperature_sweep, ElementaryStep};
         use sci_form_core::render_bridge::arrhenius_chart as core_arrhenius_chart;
         use sci_form_core::render_bridge::{ChartPayload, ChartSeries};
+        if temperatures_k.is_empty() {
+            return Err(crate::errors::value_error("temperatures must not be empty"));
+        }
         let step = ElementaryStep {
             step_id: step_id.to_string(),
             activation_free_energy_ev,
@@ -1736,7 +1752,12 @@ mod alpha_kinetics_chart_py {
     ) -> PyResult<ChartPayloadPy> {
         use sci_form_core::kinetics::solve_microkinetic_network;
         use sci_form_core::render_bridge::{ChartPayload, ChartSeries};
-        let config = network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        if n_steps < 2 {
+            return Err(crate::errors::value_error("n_steps must be at least 2"));
+        }
+        let mut config =
+            network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        config.n_frames = n_steps;
         let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
         if config.species.len() < 2 {
             return Err(crate::errors::value_error(
@@ -1812,13 +1833,29 @@ mod alpha_periodic_chart_py {
     ) -> PyResult<ChartPayloadPy> {
         use sci_form_core::periodic_linear::*;
         use sci_form_core::render_bridge::band_structure_chart as build_chart;
-        if !coords.len().is_multiple_of(3) {
+        if n_kpoints_per_segment == 0 {
             return Err(crate::errors::value_error(
-                "coords length must be a multiple of three",
+                "n_kpoints_per_segment must be at least 1",
             ));
+        }
+        if elements.is_empty() {
+            return Err(crate::errors::value_error("at least one atom is required"));
+        }
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords has {} values but {} atoms require {}",
+                coords.len(),
+                elements.len(),
+                elements.len() * 3
+            )));
         }
         let positions = positions_from_flat(&coords);
         let lattice = parse_lattice(&lattice).map_err(crate::errors::value_error)?;
+        if let Some(value) = lattice.iter().flatten().find(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error(format!(
+                "lattice components must be finite (got {value})"
+            )));
+        }
         let n_electrons = sci_form_core::eht::solve_eht(&elements, &positions, None)
             .map_err(crate::errors::engine_error)?
             .n_electrons;
@@ -1840,6 +1877,37 @@ mod alpha_periodic_chart_py {
             PeriodicBandEdgeSummary, PeriodicKpmDosResult, PeriodicSpectralDiagnostics,
         };
         use sci_form_core::render_bridge::periodic_dos_chart as build_chart;
+        if energies.is_empty() {
+            return Err(crate::errors::value_error(
+                "energies and dos_values must not be empty",
+            ));
+        }
+        if energies.len() != dos_values.len() {
+            return Err(crate::errors::value_error(format!(
+                "energies has {} points but dos_values has {}",
+                energies.len(),
+                dos_values.len()
+            )));
+        }
+        if let Some(value) = energies
+            .iter()
+            .chain(dos_values.iter())
+            .find(|value| !value.is_finite())
+        {
+            return Err(crate::errors::value_error(format!(
+                "energies and dos_values must be finite (got {value})"
+            )));
+        }
+        if energies.windows(2).any(|pair| pair[1] <= pair[0]) {
+            return Err(crate::errors::value_error(
+                "energies must be strictly increasing",
+            ));
+        }
+        if let Some(value) = dos_values.iter().find(|value| **value < 0.0) {
+            return Err(crate::errors::value_error(format!(
+                "dos_values must be non-negative (got {value})"
+            )));
+        }
         let dos_result = PeriodicKpmDosResult {
             energies_ev: energies,
             total_dos: dos_values,
@@ -1859,6 +1927,11 @@ mod alpha_periodic_chart_py {
     pub fn compute_kpoint_path_chart(n_points_per_segment: usize) -> PyResult<ChartPayloadPy> {
         use sci_form_core::periodic_linear::kpath_standard;
         use sci_form_core::render_bridge::{ChartPayload, ChartSeries};
+        if n_points_per_segment == 0 {
+            return Err(crate::errors::value_error(
+                "n_points_per_segment must be at least 1",
+            ));
+        }
         let path = kpath_standard(n_points_per_segment);
         let chart = ChartPayload {
             title: "K-Point Path".to_string(),
@@ -1907,6 +1980,16 @@ mod alpha_periodic_chart_py {
     ) -> PyResult<ChartPayloadPy> {
         use sci_form_core::periodic_linear::fermi_surface_from_bands;
         use sci_form_core::render_bridge::{ChartPayload, ChartSeries};
+        if n_kx < 2 || n_ky < 2 {
+            return Err(crate::errors::value_error(
+                "n_kx and n_ky must be at least 2",
+            ));
+        }
+        if let Some(energy) = fermi_energy_ev {
+            if !energy.is_finite() {
+                return Err(crate::errors::value_error("fermi_energy_ev must be finite"));
+            }
+        }
         let blocks = parse_blocks(blocks_json).map_err(crate::errors::value_error)?;
         let refs = as_core_refs(&blocks);
         let surface = fermi_surface_from_bands(&refs, fermi_energy_ev, n_kx, n_ky);

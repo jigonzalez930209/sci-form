@@ -367,6 +367,68 @@ test('EDL profiles are potential-based for every model', () => {
   assert(bad.error !== undefined, 'zero Stern thickness must be an error');
 });
 
+test('Chart builders validate inputs and return real series', () => {
+  const edl = JSON.parse(wasm.compute_edl_chart(-0.1, 0.1));
+  assert(edl.title === 'EDL profile (Gouy-Chapman)', `title = ${edl.title}`);
+  assert(edl.series.length === 2, `series = ${edl.series.length}`);
+  assert(edl.series[0].y[0] < 0.0, 'negative potential must give a negative profile');
+
+  const cap = JSON.parse(wasm.compute_capacitance_chart(-0.1, 0.1, 5, 0.1, 'gcs'));
+  const charges = cap.series[0].y;
+  assert(Math.abs(charges[0] + 0.014287717523357864) < 1e-12, `Q(-0.1) = ${charges[0]}`);
+  assert(Math.abs(charges[2]) < 1e-12, `Q(0) = ${charges[2]}`);
+
+  const arrhenius = JSON.parse(
+    wasm.compute_arrhenius_chart('[300,400,500]', '[0.001,0.1,5]'),
+  );
+  assert(arrhenius.series[0].x[0] === 1000 / 300, 'x = 1000/T');
+  assert(
+    JSON.parse(wasm.compute_arrhenius_chart('[0,400]', '[1,2]')).error !== undefined,
+    'zero temperature must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_arrhenius_chart('[300]', '[0]')).error !== undefined,
+    'zero rate must be an error',
+  );
+
+  const portrait = JSON.parse(wasm.compute_phase_portrait_chart('', 3));
+  assert(portrait.series[0].x.length === 3, `frames = ${portrait.series[0].x.length}`);
+  assert(
+    JSON.parse(wasm.compute_phase_portrait_chart('', 1)).error !== undefined,
+    'n_steps < 2 must be an error',
+  );
+
+  const band = JSON.parse(
+    wasm.compute_band_structure_chart('[6]', '[0,0,0]', '[3,0,0,0,3,0,0,0,3]', 3),
+  );
+  assert(band.title === 'Band Structure', `band title = ${band.title}`);
+  assert(band.series.length === 4, `bands = ${band.series.length}`);
+  assert(
+    JSON.parse(
+      wasm.compute_band_structure_chart('[6]', '[0,0]', '[3,0,0,0,3,0,0,0,3]', 3),
+    ).error !== undefined,
+    'ragged coords must be an error',
+  );
+
+  const dos = JSON.parse(wasm.compute_dos_chart('[-1,0,1]', '[0.1,0.5,0.1]'));
+  assert(dos.series[0].x.length === 3, 'DOS x length');
+  assert(
+    JSON.parse(wasm.compute_dos_chart('[0,1]', '[1]')).error !== undefined,
+    'mismatched DOS arrays must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_dos_chart('[1,0]', '[1,1]')).error !== undefined,
+    'unsorted energies must be an error',
+  );
+
+  const path = JSON.parse(wasm.compute_kpoint_path_chart(5));
+  assert(path.series[0].x.length === 16, `k-path points = ${path.series[0].x.length}`);
+  assert(
+    JSON.parse(wasm.compute_kpoint_path_chart(0)).error !== undefined,
+    'zero points per segment must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

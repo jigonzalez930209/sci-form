@@ -801,6 +801,75 @@ def test_edl_profiles_are_potential_based_for_every_model():
         sci_form.compute_gcs_profile(0.1, 0.1, 298.15, 0.0)
 
 
+def test_chart_builders_validate_and_report_series():
+    edl_chart = sci_form.compute_edl_chart(surface_potential_v=-0.1, ionic_strength_m=0.1)
+    assert edl_chart.title == "EDL profile (Gouy-Chapman)"
+    assert len(edl_chart.series) == 2
+    assert edl_chart.series[0].series_id == "potential"
+    assert edl_chart.series[0].y[0] < 0.0
+
+    cap_chart = sci_form.compute_capacitance_chart(-0.1, 0.1, 5, 0.1, "gcs")
+    charges = cap_chart.series[0].y
+    assert math.isclose(charges[0], -0.014287717523357864, rel_tol=1e-12)
+    assert abs(charges[2]) < 1e-12
+    assert math.isclose(charges[0], -charges[4], rel_tol=1e-12)
+    assert math.isclose(
+        cap_chart.series[1].y[0], cap_chart.series[1].y[4], rel_tol=1e-12
+    )
+
+    arrhenius = sci_form.compute_arrhenius_chart([300.0, 400.0, 500.0], [0.001, 0.1, 5.0])
+    assert arrhenius.series[0].x == [1000.0 / 300.0, 2.5, 2.0]
+    with pytest.raises(ValueError):
+        sci_form.compute_arrhenius_chart([0.0, 400.0], [1.0, 2.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_arrhenius_chart([300.0], [0.0])
+
+    portrait = sci_form.compute_phase_portrait_chart(n_steps=5)
+    assert len(portrait.series[0].x) == 5
+    with pytest.raises(ValueError):
+        sci_form.compute_phase_portrait_chart(n_steps=1)
+
+    band_chart = sci_form.compute_band_structure_chart(
+        [6], [0.0, 0.0, 0.0], [3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0], 3
+    )
+    assert band_chart.title == "Band Structure"
+    assert len(band_chart.series) == 4
+    assert len(band_chart.series[0].x) == 10
+    with pytest.raises(ValueError):
+        sci_form.compute_band_structure_chart([6], [0.0, 0.0], [3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0])
+
+    dos_chart = sci_form.compute_dos_chart([-1.0, 0.0, 1.0], [0.1, 0.5, 0.1])
+    assert dos_chart.series[0].x == [-1.0, 0.0, 1.0]
+    for energies, values in [
+        ([0.0, 1.0], [1.0]),
+        ([1.0, 0.0], [1.0, 1.0]),
+        ([0.0, 1.0], [-1.0, 1.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_dos_chart(energies, values)
+
+    path_chart = sci_form.compute_kpoint_path_chart(5)
+    assert len(path_chart.series[0].x) == 16
+    with pytest.raises(ValueError):
+        sci_form.compute_kpoint_path_chart(0)
+
+    chain = [
+        {"matrix": [[-1.0]], "translation": [0, 0, 0]},
+        {"matrix": [[-0.5]], "translation": [1, 0, 0]},
+        {"matrix": [[-0.5]], "translation": [-1, 0, 0]},
+    ]
+    fermi = sci_form.compute_fermi_surface_chart(
+        json.dumps(chain), fermi_energy_ev=-1.0, n_kx=4, n_ky=4
+    )
+    assert len(fermi.series) == 1
+    with pytest.raises(ValueError):
+        sci_form.compute_fermi_surface_chart(json.dumps(chain), n_kx=1)
+    with pytest.raises(ValueError):
+        sci_form.compute_fermi_surface_chart(
+            json.dumps(chain), fermi_energy_ev=float("nan")
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

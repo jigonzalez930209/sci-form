@@ -2558,3 +2558,311 @@ fn edl_commands_reject_invalid_configurations() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
+#[test]
+fn edl_charts_use_potential_series_and_validate_inputs() {
+    let profile = Command::new(bin())
+        .args(["edl-chart", "--potential", "-0.1"])
+        .output()
+        .unwrap();
+    assert_eq!(profile.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&profile.stdout).unwrap();
+    assert_eq!(value["series_count"], 2);
+    assert_eq!(value["series"][0]["series_id"], "potential");
+    assert_eq!(value["series"][1]["series_id"], "charge_density");
+    assert_eq!(value["series"][0]["x"].as_array().unwrap().len(), 128);
+    assert!(value["series"][0]["y"][0].as_f64().unwrap() < 0.0);
+
+    let capacitance = Command::new(bin())
+        .args([
+            "capacitance-chart",
+            "-n",
+            "5",
+            "--model",
+            "gcs",
+            "--v-min=-0.1",
+            "--v-max=0.1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(capacitance.status.code(), Some(0));
+    let capacitance_value: serde_json::Value = serde_json::from_slice(&capacitance.stdout).unwrap();
+    let charges = capacitance_value["series"][0]["y"].as_array().unwrap();
+    assert!(charges[0].as_f64().unwrap() < 0.0);
+    assert!(charges[2].as_f64().unwrap().abs() < 1e-12);
+    assert!(charges[4].as_f64().unwrap() > 0.0);
+    assert!(
+        (charges[4].as_f64().unwrap() - 0.014287717523357864).abs() < 1e-12,
+        "charge = {}",
+        charges[4]
+    );
+    let capacitances = capacitance_value["series"][1]["y"].as_array().unwrap();
+    assert!((capacitances[0].as_f64().unwrap() - capacitances[4].as_f64().unwrap()).abs() < 1e-12);
+    assert!(capacitances[2].as_f64().unwrap() < capacitances[0].as_f64().unwrap());
+
+    for args in [
+        vec!["edl-chart", "--potential", "nan"],
+        vec!["edl-chart", "--ionic-strength", "0"],
+        vec!["capacitance-chart", "-n", "1"],
+        vec!["capacitance-chart", "--v-min", "nan"],
+        vec!["capacitance-chart", "-n", "3", "--model", "foo"],
+        vec!["capacitance-chart", "-n", "3", "-i", "0"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-kinetics"))]
+#[test]
+fn kinetics_charts_validate_rates_temperatures_and_frames() {
+    let arrhenius = Command::new(bin())
+        .args([
+            "arrhenius-chart",
+            "--temperatures",
+            "[300,400,500]",
+            "--rates",
+            "[0.001,0.1,5.0]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(arrhenius.status.code(), Some(0));
+    let arrhenius_value: serde_json::Value = serde_json::from_slice(&arrhenius.stdout).unwrap();
+    let series = &arrhenius_value["series"][0];
+    assert_eq!(series["series_id"], "arrhenius");
+    assert_eq!(series["x"], serde_json::json!([1000.0 / 300.0, 2.5, 2.0]));
+    assert!(series["y"][0].as_f64().unwrap() < series["y"][2].as_f64().unwrap());
+
+    let thermal = Command::new(bin())
+        .args([
+            "thermal-prop-chart",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "-0.1",
+            "--temperatures",
+            "[300,400]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(thermal.status.code(), Some(0));
+    let thermal_value: serde_json::Value = serde_json::from_slice(&thermal.stdout).unwrap();
+    assert_eq!(thermal_value["series_count"], 2);
+    assert_eq!(
+        thermal_value["series"][1]["series_id"],
+        "equilibrium_constant"
+    );
+
+    let portrait = Command::new(bin())
+        .args(["phase-portrait-chart", "--n-steps", "5"])
+        .output()
+        .unwrap();
+    assert_eq!(portrait.status.code(), Some(0));
+    let portrait_value: serde_json::Value = serde_json::from_slice(&portrait.stdout).unwrap();
+    assert_eq!(
+        portrait_value["series"][0]["x"].as_array().unwrap().len(),
+        5
+    );
+
+    let network = "{\"species\":[\"A\",\"B\"],\"steps\":[{\"step_id\":\"A->B\",\"activation_free_energy_ev\":0.5,\"reaction_free_energy_ev\":-0.1,\"prefactor_s_inv\":null}],\"stoichiometry\":[[[0,-1.0],[1,1.0]]],\"initial_populations\":[1.0,0.0],\"total_time_s\":0.001,\"n_frames\":10,\"state\":{\"temperature_k\":298.15,\"pressure_bar\":1.0}}";
+    let override_frames = Command::new(bin())
+        .args([
+            "phase-portrait-chart",
+            "--network",
+            network,
+            "--n-steps",
+            "3",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(override_frames.status.code(), Some(0));
+    let override_value: serde_json::Value =
+        serde_json::from_slice(&override_frames.stdout).unwrap();
+    assert_eq!(
+        override_value["series"][0]["x"].as_array().unwrap().len(),
+        3
+    );
+
+    for args in [
+        vec![
+            "arrhenius-chart",
+            "--temperatures",
+            "[0,400]",
+            "--rates",
+            "[1,2]",
+        ],
+        vec![
+            "arrhenius-chart",
+            "--temperatures",
+            "[300,400]",
+            "--rates",
+            "[0,2]",
+        ],
+        vec!["arrhenius-chart", "--temperatures", "[]", "--rates", "[]"],
+        vec![
+            "arrhenius-chart",
+            "--temperatures",
+            "[300,400]",
+            "--rates",
+            "[1]",
+        ],
+        vec![
+            "thermal-prop-chart",
+            "--activation-free-energy",
+            "-0.1",
+            "--reaction-free-energy",
+            "0.1",
+            "--temperatures",
+            "[300]",
+        ],
+        vec![
+            "thermal-prop-chart",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "0.1",
+            "--temperatures",
+            "[]",
+        ],
+        vec!["phase-portrait-chart", "--n-steps", "1"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-periodic-linear"))]
+#[test]
+fn periodic_charts_validate_grids_and_arrays() {
+    let band = Command::new(bin())
+        .args([
+            "band-structure-chart",
+            "[6]",
+            "[0,0,0]",
+            "[3,0,0,0,3,0,0,0,3]",
+            "--n-kpoints-per-segment",
+            "3",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(band.status.code(), Some(0));
+    let band_value: serde_json::Value = serde_json::from_slice(&band.stdout).unwrap();
+    assert_eq!(band_value["title"], "Band Structure");
+    assert_eq!(band_value["series_count"], 4);
+    assert_eq!(band_value["series"][0]["x"].as_array().unwrap().len(), 10);
+
+    let dos = Command::new(bin())
+        .args([
+            "dos-chart",
+            "--energies",
+            "[-1,0,1]",
+            "--dos-values",
+            "[0.1,0.5,0.1]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(dos.status.code(), Some(0));
+    let dos_value: serde_json::Value = serde_json::from_slice(&dos.stdout).unwrap();
+    assert_eq!(
+        dos_value["series"][0]["x"],
+        serde_json::json!([-1.0, 0.0, 1.0])
+    );
+
+    let path = Command::new(bin())
+        .args(["kpoint-path-chart", "--n-points-per-segment", "5"])
+        .output()
+        .unwrap();
+    assert_eq!(path.status.code(), Some(0));
+    let path_value: serde_json::Value = serde_json::from_slice(&path.stdout).unwrap();
+    assert_eq!(path_value["series_count"], 3);
+    assert_eq!(path_value["series"][0]["x"].as_array().unwrap().len(), 16);
+
+    let chain = "[{\"matrix\":[[-1.0]],\"translation\":[0,0,0]},{\"matrix\":[[-0.5]],\"translation\":[1,0,0]},{\"matrix\":[[-0.5]],\"translation\":[-1,0,0]}]";
+    let fermi = Command::new(bin())
+        .args([
+            "fermi-surface-chart",
+            chain,
+            "--fermi-energy-ev",
+            "-1.0",
+            "--n-kx",
+            "4",
+            "--n-ky",
+            "4",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(fermi.status.code(), Some(0));
+    let fermi_value: serde_json::Value = serde_json::from_slice(&fermi.stdout).unwrap();
+    assert_eq!(fermi_value["series_count"], 1);
+
+    for args in [
+        vec![
+            "band-structure-chart",
+            "[6]",
+            "[0,0]",
+            "[3,0,0,0,3,0,0,0,3]",
+        ],
+        vec![
+            "band-structure-chart",
+            "[6]",
+            "[0,0,0]",
+            "[3,0,0,0,3,0,0,0,3]",
+            "--n-kpoints-per-segment",
+            "0",
+        ],
+        vec!["band-structure-chart", "[]", "[]", "[3,0,0,0,3,0,0,0,3]"],
+        vec!["dos-chart", "--energies", "[0,1]", "--dos-values", "[1]"],
+        vec!["dos-chart", "--energies", "[1,0]", "--dos-values", "[1,1]"],
+        vec!["dos-chart", "--energies", "[0,1]", "--dos-values", "[-1,1]"],
+        vec!["kpoint-path-chart", "--n-points-per-segment", "0"],
+        vec!["fermi-surface-chart", chain, "--n-kx", "1"],
+        vec!["fermi-surface-chart", chain, "--fermi-energy-ev", "nan"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-gsm"))]
+#[test]
+fn gsm_charts_report_paths_and_validate_inputs() {
+    let coords = "[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]";
+    let trajectory = Command::new(bin())
+        .args(["trajectory-chart", "CCO", coords, coords])
+        .output()
+        .unwrap();
+    assert_eq!(trajectory.status.code(), Some(0));
+    let trajectory_value: serde_json::Value = serde_json::from_slice(&trajectory.stdout).unwrap();
+    assert_eq!(trajectory_value["title"], "GSM Trajectory");
+    assert_eq!(trajectory_value["series_count"], 2);
+    assert_eq!(
+        trajectory_value["series"][0]["x"],
+        trajectory_value["series"][1]["x"]
+    );
+
+    let reaction = Command::new(bin())
+        .args(["reaction-coordinate-chart", "CCO", coords, coords])
+        .output()
+        .unwrap();
+    assert_eq!(reaction.status.code(), Some(0));
+    let reaction_value: serde_json::Value = serde_json::from_slice(&reaction.stdout).unwrap();
+    assert_eq!(
+        reaction_value["series"][0]["series_id"],
+        "reaction_coordinate"
+    );
+    assert_eq!(
+        reaction_value["series"][0]["x"].as_array().unwrap().len(),
+        reaction_value["series"][0]["y"].as_array().unwrap().len()
+    );
+
+    for args in [
+        vec!["trajectory-chart", "not_a_smiles", coords, coords],
+        vec!["trajectory-chart", "CCO", "[0,0,0]", coords],
+        vec!["trajectory-chart", "CCO", coords, coords, "--method", "foo"],
+        vec!["reaction-coordinate-chart", "not_a_smiles", coords, coords],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

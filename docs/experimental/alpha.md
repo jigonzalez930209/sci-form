@@ -692,17 +692,17 @@ println!("Round-trip valid: {}", valid);
 ### Python
 
 ```python
-from sci_form.alpha import edl_chart, capacitance_chart
+import sci_form
 
 # EDL visualization
-plot = edl_chart(surface_potential_v=0.2, ionic_strength_m=0.1)
+plot = sci_form.compute_edl_chart(surface_potential_v=0.2, ionic_strength_m=0.1)
 print(f"Title: {plot.title}")
 print(f"Series: {plot.series}")
 for s in plot.series:
     print(f"  - {s.label}: {len(s.x)} points ({s.x_unit} vs {s.y_unit})")
 
 # Capacitance scan visualization
-cap_plot = capacitance_chart(v_min=-0.5, v_max=0.5, n_points=50)
+cap_plot = sci_form.compute_capacitance_chart(v_min=-0.5, v_max=0.5, n_points=50)
 print(f"Cap plot: {cap_plot.title}, {len(cap_plot.series)} traces")
 ```
 

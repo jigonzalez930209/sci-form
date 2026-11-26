@@ -417,6 +417,9 @@ pub fn compute_gouy_chapman_profile(
     surface_potential_v: f64,
     config: &EdlConfig,
 ) -> Result<EdlProfileResult, String> {
+    if !surface_potential_v.is_finite() {
+        return Err("surface potential must be finite".into());
+    }
     if config.numerics.n_points < 2 {
         return Err("EDL profile requires at least 2 grid points".into());
     }
@@ -544,6 +547,9 @@ pub fn compute_gcs_profile(
     surface_charge_c_per_m2: f64,
     config: &EdlConfig,
 ) -> Result<EdlProfileResult, String> {
+    if !surface_charge_c_per_m2.is_finite() {
+        return Err("surface charge must be finite".into());
+    }
     if config.numerics.n_points < 2 {
         return Err("EDL profile requires at least 2 grid points".into());
     }
@@ -1173,6 +1179,9 @@ pub fn compute_helmholtz_profile(
     surface_charge_c_per_m2: f64,
     config: &EdlConfig,
 ) -> Result<EdlProfileResult, String> {
+    if !surface_charge_c_per_m2.is_finite() {
+        return Err("surface charge must be finite".into());
+    }
     if config.numerics.n_points < 2 {
         return Err("EDL profile requires at least 2 grid points".into());
     }

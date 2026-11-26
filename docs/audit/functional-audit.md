@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 85
-- Pending: 35
+- Audited: 96
+- Pending: 24
 
 ## CLI catalogue
 
@@ -106,17 +106,17 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-083 | `edl-helmholtz` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-helmholtz: pasaba el potencial en V como densidad de carga C/m2 a compute_helmholtz_profile; con 0.1 V daba 0.1 C/m2 y una caida de 0.565 V. Ahora usa el dispatcher potential-based, acepta potenciales negativos, valida configuracion y reporta surface_charge_c_per_m2. Docs y tests CLI/Python/WASM. |
 | CLI-084 | `edl-gouy-chapman` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-gouy-chapman: no validaba potential finito y el modelo era correcto en unidades (potencial) pero la documentacion lo mezclaba con carga; ahora rechaza NaN/inf y configuracion no positiva, acepta potenciales negativos y reporta la carga Grahame surface_charge_c_per_m2. Docs y tests CLI/Python/WASM. |
 | CLI-085 | `edl-gcs` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | FIXED | edl-gcs: pasaba el potencial en V como carga C/m2, con lo que 0.1 V daba una caida de 0.565 V; ahora convierte potencial a carga invirtiendo phi=sigma/C_H+2V_T asinh(sigma/sigma_ref), acepta negativos, valida Stern/dielectricos/ionic strength y reporta carga y caida total igual al potencial. Docs y tests CLI/Python/WASM. |
-| CLI-086 | `edl-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-087 | `capacitance-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-088 | `arrhenius-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-089 | `thermal-prop-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-090 | `phase-portrait-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-091 | `band-structure-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-092 | `dos-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-093 | `kpoint-path-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-094 | `fermi-surface-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-095 | `trajectory-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
-| CLI-096 | `reaction-coordinate-chart` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
+| CLI-086 | `edl-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | edl-chart: --potential negativo se rechazaba como flag, NaN/inf se colaban hasta el chart (Gouy-Chapman no validaba potential finito) y ionic strength<=0 solo fallaba aguas abajo. Ahora allow_hyphen_values, compute_gouy_chapman_profile/helmholtz/gcs validan entrada finita, se rechaza ionic strength no positiva y docs describen las series potential/charge_density. Tests CLI. |
+| CLI-087 | `capacitance-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | capacitance-chart: v-max negativo rechazado, y la serie Q(phi) integraba la densidad de carga truncada a 12 A, dando valores enormes (12905 C/m2 a -0.5 V) en vez de la carga superficial; ahora usa surface_charge_from_potential (Q exacta, 0.0142877 C/m2 a 0.1 V GCS), admite rango descendente, valida n>=2/ionic/potential y la paridad GPU/CPU se conserva. Docs/tests. |
+| CLI-088 | `arrhenius-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | arrhenius-chart: T=0 dividia por cero, temperaturas negativas y rates<=0 producian ln invalido/NaN y arrays vacios generaban un chart vacio. Ahora exige arrays no vacios, misma longitud, temperaturas finitas >0 y rates finitos >0; docs y test CLI de los rechazos. |
+| CLI-089 | `thermal-prop-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | thermal-prop-chart: reaction free energy negativa requeria '=' (clap la tomaba como flag), una lista de temperaturas vacia producia un chart vacio y los errores del sweep no cubrian el caso vacio. Ahora allow_hyphen_values en ambas energias, rechazo de lista vacia y docs/tests de AFE negativa, T<=0 y lista vacia. |
+| CLI-090 | `phase-portrait-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | phase-portrait-chart: --n-steps se ignoraba cuando la red JSON traia n_frames>=2 y 0/1 se convertian silenciosamente en 2. Ahora exige n_steps>=2 y lo aplica siempre como n_frames; red demo y red custom de 10 frames con --n-steps 3 dan 3 puntos. Docs/tests. |
+| CLI-091 | `band-structure-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | band-structure-chart: coords con longitud no multiple de 3 se truncaban en silencio, lattice con NaN pasaba y --n-kpoints-per-segment 0 generaba un k-path con divisiones por cero. Ahora exige 3*N coords, lattice finita de 9 componentes, al menos un atomo y n>=1. Tests CLI con C (4 bandas, 10 k-points). |
+| CLI-092 | `dos-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | dos-chart: no validaba longitudes, finitud, orden de energias ni signo del DOS; un par mal formado producia series x/y descuadradas o null. Ahora exige arrays no vacios e iguales, finitos, energias estrictamente crecientes y DOS>=0. Docs/tests. |
+| CLI-093 | `kpoint-path-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | kpoint-path-chart: --n-points-per-segment 0 se clampaba en silencio a 1 en kpath_from_path. Ahora el CLI lo rechaza (>=1) y el test comprueba 4 vertices/16 puntos con n=5. Docs. |
+| CLI-094 | `fermi-surface-chart` | Charts (JSON for plotting) | docs/api/cli.md | FIXED | fermi-surface-chart: n-kx/n-ky <2 se clampaban en silencio y una energia de Fermi negativa se rechazaba por clap. Ahora valida n>=2, allow_hyphen_values y finitud de la energia (negativa permitida); docs/tests con cadena 1D y E_F=-1.0. |
+| CLI-095 | `trajectory-chart` | Charts (JSON for plotting) | docs/api/cli.md | PASS | trajectory-chart: el ejemplo CCO->CCO produce 2 series (path_energy y path_distance) de 5 nodos; method invalido, SMILES invalido y coords de longitud incorrecta salen 1. La documentacion se reescribio junto con las demas chart utilities y el test CLI cubre salida y errores. |
+| CLI-096 | `reaction-coordinate-chart` | Charts (JSON for plotting) | docs/api/cli.md | PASS | reaction-coordinate-chart: produce la serie reaction_coordinate con x=distancia acumulada e y=energia (5 nodos en el ejemplo CCO->CCO); entradas invalidas salen 1. Documentacion y test CLI anadidos. |
 | CLI-097 | `chart-to-json` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
 | CLI-098 | `chart-from-json` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
 | CLI-099 | `validate-chart-schema` | Charts (JSON for plotting) | docs/api/cli.md | PENDING |  |
@@ -823,6 +823,94 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/experimental/alpha.md
 - Status: **FIXED**
 - Notes: edl-gcs: pasaba el potencial en V como carga C/m2, con lo que 0.1 V daba una caida de 0.565 V; ahora convierte potencial a carga invirtiendo phi=sigma/C_H+2V_T asinh(sigma/sigma_ref), acepta negativos, valida Stern/dielectricos/ionic strength y reporta carga y caida total igual al potencial. Docs y tests CLI/Python/WASM.
+
+### CLI-086 `edl-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form edl-chart`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: edl-chart: --potential negativo se rechazaba como flag, NaN/inf se colaban hasta el chart (Gouy-Chapman no validaba potential finito) y ionic strength<=0 solo fallaba aguas abajo. Ahora allow_hyphen_values, compute_gouy_chapman_profile/helmholtz/gcs validan entrada finita, se rechaza ionic strength no positiva y docs describen las series potential/charge_density. Tests CLI.
+
+### CLI-087 `capacitance-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form capacitance-chart -n 5`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: capacitance-chart: v-max negativo rechazado, y la serie Q(phi) integraba la densidad de carga truncada a 12 A, dando valores enormes (12905 C/m2 a -0.5 V) en vez de la carga superficial; ahora usa surface_charge_from_potential (Q exacta, 0.0142877 C/m2 a 0.1 V GCS), admite rango descendente, valida n>=2/ionic/potential y la paridad GPU/CPU se conserva. Docs/tests.
+
+### CLI-088 `arrhenius-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form arrhenius-chart --temperatures '[300,400,500]' --rates '[1e-3,1e-1,5]'`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: arrhenius-chart: T=0 dividia por cero, temperaturas negativas y rates<=0 producian ln invalido/NaN y arrays vacios generaban un chart vacio. Ahora exige arrays no vacios, misma longitud, temperaturas finitas >0 y rates finitos >0; docs y test CLI de los rechazos.
+
+### CLI-089 `thermal-prop-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form thermal-prop-chart --activation-free-energy 0.8 --reaction-free-energy=-0.2 --temperatures '[300,400,500]'`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: thermal-prop-chart: reaction free energy negativa requeria '=' (clap la tomaba como flag), una lista de temperaturas vacia producia un chart vacio y los errores del sweep no cubrian el caso vacio. Ahora allow_hyphen_values en ambas energias, rechazo de lista vacia y docs/tests de AFE negativa, T<=0 y lista vacia.
+
+### CLI-090 `phase-portrait-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form phase-portrait-chart --n-steps 5`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: phase-portrait-chart: --n-steps se ignoraba cuando la red JSON traia n_frames>=2 y 0/1 se convertian silenciosamente en 2. Ahora exige n_steps>=2 y lo aplica siempre como n_frames; red demo y red custom de 10 frames con --n-steps 3 dan 3 puntos. Docs/tests.
+
+### CLI-091 `band-structure-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form band-structure-chart '[6]' '[0,0,0]' '[3,0,0,0,3,0,0,0,3]' --n-kpoints-per-segment 3`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: band-structure-chart: coords con longitud no multiple de 3 se truncaban en silencio, lattice con NaN pasaba y --n-kpoints-per-segment 0 generaba un k-path con divisiones por cero. Ahora exige 3*N coords, lattice finita de 9 componentes, al menos un atomo y n>=1. Tests CLI con C (4 bandas, 10 k-points).
+
+### CLI-092 `dos-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form dos-chart --energies '[-1,0,1]' --dos-values '[0.1,0.5,0.1]'`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: dos-chart: no validaba longitudes, finitud, orden de energias ni signo del DOS; un par mal formado producia series x/y descuadradas o null. Ahora exige arrays no vacios e iguales, finitos, energias estrictamente crecientes y DOS>=0. Docs/tests.
+
+### CLI-093 `kpoint-path-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form kpoint-path-chart --n-points-per-segment 5`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: kpoint-path-chart: --n-points-per-segment 0 se clampaba en silencio a 1 en kpath_from_path. Ahora el CLI lo rechaza (>=1) y el test comprueba 4 vertices/16 puntos con n=5. Docs.
+
+### CLI-094 `fermi-surface-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form fermi-surface-chart '[{"matrix":[[-1.0]],"translation":[0,0,0]},{"matrix":[[-0.5]],"translation":[1,0,0]},{"matrix":[[-0.5]],"translation":[-1,0,0]}]' --n-kx 4 --n-ky 4`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: fermi-surface-chart: n-kx/n-ky <2 se clampaban en silencio y una energia de Fermi negativa se rechazaba por clap. Ahora valida n>=2, allow_hyphen_values y finitud de la energia (negativa permitida); docs/tests con cadena 1D y E_F=-1.0.
+
+### CLI-095 `trajectory-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form trajectory-chart "CCO" '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]' '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]'`
+- Docs: docs/api/cli.md
+- Status: **PASS**
+- Notes: trajectory-chart: el ejemplo CCO->CCO produce 2 series (path_energy y path_distance) de 5 nodos; method invalido, SMILES invalido y coords de longitud incorrecta salen 1. La documentacion se reescribio junto con las demas chart utilities y el test CLI cubre salida y errores.
+
+### CLI-096 `reaction-coordinate-chart`
+
+- Category: Charts (JSON for plotting)
+- Example: `sci-form reaction-coordinate-chart "CCO" '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]' '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]'`
+- Docs: docs/api/cli.md
+- Status: **PASS**
+- Notes: reaction-coordinate-chart: produce la serie reaction_coordinate con x=distancia acumulada e y=energia (5 nodos en el ejemplo CCO->CCO); entradas invalidas salen 1. Documentacion y test CLI anadidos.
 
 ## Queue
 

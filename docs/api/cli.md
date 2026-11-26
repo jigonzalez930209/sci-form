@@ -2547,16 +2547,24 @@ $ sci-form validate-chart-schema '{"title":"t","series":[{"series_id":"s","label
 
 ### `edl-chart` *(also needs `alpha-edl`)*
 
+Build a chart payload for a Gouy-Chapman profile at a surface potential.
+
 ```
 sci-form edl-chart [OPTIONS]
 ```
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-p, --potential <F>` | `0.1` | Surface potential in V |
-| `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
+| `-p, --potential <F>` | `0.1` | Surface potential in V (may be negative) |
+| `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L (> 0) |
+
+The payload has two series: `potential` (V vs Å) and `charge_density`
+(C/m³ vs Å). A non-finite potential or a non-positive ionic strength exits
+with code 1.
 
 ### `capacitance-chart` *(also needs `alpha-edl`)*
+
+Build a capacitance-scan chart payload.
 
 ```
 sci-form capacitance-chart [OPTIONS]
@@ -2566,14 +2574,14 @@ sci-form capacitance-chart [OPTIONS]
 |--------|---------|-------------|
 | `--v-min <F>` | `-0.5` | Minimum surface potential in V (may be negative) |
 | `--v-max <F>` | `0.5` | Maximum surface potential in V (may be negative) |
-| `-n, --n-points <N>` | `50` | Number of grid points |
-| `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L |
+| `-n, --n-points <N>` | `50` | Number of grid points (≥ 2) |
+| `-i, --ionic-strength <F>` | `0.1` | Bulk ionic strength in mol/L (> 0) |
 | `-m, --model <M>` | `gouy-chapman` | EDL model |
 
-```bash
-$ sci-form dos-chart --energies '[-1,0,1]' --dos-values '[0.1,0.5,0.1]'
-{"series": [{"label": "Density of states", "series_id": "dos", "x": [-1.0, 0.0, 1.0], "x_unit": "eV", "y": [0.1, 0.5, 0.1], "y_unit": "a.u."}], "series_count": 1, "title": "Periodic DOS"}
-```
+The first series is the exact surface charge density from the model's
+potential–charge relation (`Q(φ)`, C/m²), not a trapezoidal integral of the
+truncated profile. The second series is the differential capacitance (F/m²).
+Descending potential ranges are allowed.
 
 ### `arrhenius-chart`, `thermal-prop-chart` *(also need `alpha-kinetics`)*
 
@@ -2581,6 +2589,13 @@ $ sci-form dos-chart --energies '[-1,0,1]' --dos-values '[0.1,0.5,0.1]'
 sci-form arrhenius-chart --temperatures <JSON> --rates <JSON>
 sci-form thermal-prop-chart --activation-free-energy <EV> --reaction-free-energy <EV> --temperatures <JSON>
 ```
+
+`arrhenius-chart` plots `ln(k)` against `1000/T`. The temperature and rate
+arrays must be non-empty, have the same length, and contain finite positive
+values (a non-positive rate has no logarithm). `thermal-prop-chart` accepts a
+negative reaction free energy and adds a `ln(K_eq)` series; the activation
+free energy must be finite and non-negative, the temperature list non-empty,
+and every temperature positive.
 
 ### `phase-portrait-chart` *(also needs `alpha-kinetics`)*
 
@@ -2591,7 +2606,10 @@ sci-form phase-portrait-chart [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` JSON (file path or inline) |
-| `--n-steps <N>` | `50` | Number of integration frames |
+| `--n-steps <N>` | `50` | Number of integration frames (≥ 2); overrides the network's `n_frames` |
+
+The portrait plots the first two species against each other. The network must
+contain at least two species and a valid stoichiometry/state.
 
 ### `band-structure-chart`, `dos-chart`, `kpoint-path-chart`, `fermi-surface-chart` *(also need `alpha-periodic-linear`)*
 
@@ -2604,10 +2622,22 @@ sci-form fermi-surface-chart [OPTIONS] <BLOCKS>
 
 | Command | Options |
 |---------|---------|
-| `band-structure-chart` | `--n-kpoints-per-segment <N>` (default `20`) |
+| `band-structure-chart` | `--n-kpoints-per-segment <N>` (default `20`, ≥ 1) |
 | `dos-chart` | `-e, --energies <JSON>`, `-d, --dos-values <JSON>` (both required) |
-| `kpoint-path-chart` | `--n-points-per-segment <N>` (default `20`) |
-| `fermi-surface-chart` | `--fermi-energy-ev <F>` (*absent*), `--n-kx <N>` (default `24`), `--n-ky <N>` (default `24`) |
+| `kpoint-path-chart` | `--n-points-per-segment <N>` (default `20`, ≥ 1) |
+| `fermi-surface-chart` | `--fermi-energy-ev <F>` (*absent*, may be negative), `--n-kx <N>` (default `24`, ≥ 2), `--n-ky <N>` (default `24`, ≥ 2) |
+
+`band-structure-chart` requires `coords` to contain exactly three values per
+element and a finite nine-component lattice. `dos-chart` requires equal-length,
+finite arrays with strictly increasing energies and non-negative DOS values.
+`fermi-surface-chart` reads the same real-space blocks as the periodic commands
+and returns the `kz = 0` contour; when the Fermi energy is omitted it uses the
+median sampled eigenvalue.
+
+```bash
+$ sci-form dos-chart --energies '[-1,0,1]' --dos-values '[0.1,0.5,0.1]'
+{"series": [{"label": "Density of states", "series_id": "dos", "x": [-1.0, 0.0, 1.0], "x_unit": "eV", "y": [0.1, 0.5, 0.1], "y_unit": "a.u."}], "series_count": 1, "title": "Periodic DOS"}
+```
 
 ---
 

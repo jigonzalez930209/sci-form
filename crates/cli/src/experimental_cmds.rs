@@ -520,22 +520,6 @@ fn print_chart(chart: &sci_form::render_bridge::ChartPayload) {
     );
 }
 
-/// Integrate the charge density of an EDL profile into a surface charge
-/// density in coulombs per square metre.
-#[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
-fn integrated_charge_c_per_m2(profile: &sci_form::alpha::edl::EdlProfileResult) -> f64 {
-    const ANGSTROM_TO_M: f64 = 1.0e-10;
-    let mut integral = 0.0_f64;
-    for i in 1..profile.distance_axis_angstrom.len() {
-        let dx_m = (profile.distance_axis_angstrom[i] - profile.distance_axis_angstrom[i - 1])
-            * ANGSTROM_TO_M;
-        integral += 0.5
-            * (profile.charge_density_c_per_m3[i] + profile.charge_density_c_per_m3[i - 1])
-            * dx_m;
-    }
-    integral
-}
-
 /// Generate an EDL profile chart.
 #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-edl"))]
 pub fn cmd_edl_chart(surface_potential_v: f64, ionic_strength_m: f64) {
@@ -585,8 +569,8 @@ pub fn cmd_capacitance_chart(
     let mut capacitances = Vec::with_capacity(scan.len());
     let mut charges = Vec::with_capacity(scan.len());
     for (potential, capacitance) in &scan {
-        let profile = match compute_edl_profile(*potential, &config) {
-            Ok(profile) => profile,
+        let charge = match surface_charge_from_potential(*potential, &config) {
+            Ok(charge) => charge,
             Err(e) => {
                 eprintln!("Capacitance chart error: {}", e);
                 std::process::exit(1);
@@ -594,7 +578,7 @@ pub fn cmd_capacitance_chart(
         };
         potentials.push(*potential);
         capacitances.push(*capacitance);
-        charges.push(integrated_charge_c_per_m2(&profile));
+        charges.push(charge);
     }
     let chart = ChartPayload {
         title: "EDL Capacitance Scan".to_string(),
@@ -636,6 +620,23 @@ pub fn cmd_arrhenius_chart(temperatures_str: &str, rates_str: &str) {
         eprintln!("Temperature and rate arrays must have same length");
         std::process::exit(1);
     }
+    if temps.is_empty() {
+        crate::format::fail("Temperature and rate arrays must not be empty".to_string());
+    }
+    if let Some(temperature) = temps
+        .iter()
+        .find(|value| !value.is_finite() || **value <= 0.0)
+    {
+        crate::format::fail(format!(
+            "temperatures must be finite and positive (got {temperature})"
+        ));
+    }
+    if let Some(rate) = rates
+        .iter()
+        .find(|value| !value.is_finite() || **value <= 0.0)
+    {
+        crate::format::fail(format!("rates must be finite and positive (got {rate})"));
+    }
     let chart = ChartPayload {
         title: "Arrhenius Plot".to_string(),
         series: vec![ChartSeries {
@@ -664,6 +665,9 @@ pub fn cmd_thermal_prop_chart(
         eprintln!("Failed to parse temperatures: {}", e);
         std::process::exit(1);
     });
+    if temperatures.is_empty() {
+        crate::format::fail("temperatures must not be empty".to_string());
+    }
     let step = ElementaryStep {
         step_id: "thermal".to_string(),
         activation_free_energy_ev,
@@ -705,7 +709,11 @@ pub fn cmd_thermal_prop_chart(
 pub fn cmd_phase_portrait_chart(network: Option<&str>, n_steps: usize) {
     use sci_form::kinetics::solve_microkinetic_network;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
-    let config = microkinetic_config(network, n_steps);
+    if n_steps < 2 {
+        crate::format::fail("n-steps must be at least 2".to_string());
+    }
+    let mut config = microkinetic_config(network, n_steps);
+    config.n_frames = n_steps;
     if config.species.len() < 2 {
         eprintln!("A phase portrait needs a network with at least two species");
         std::process::exit(1);
@@ -759,13 +767,30 @@ pub fn cmd_band_structure_chart(
 ) {
     use sci_form::periodic_linear::*;
     use sci_form::render_bridge::band_structure_chart;
-    let (elems, _, positions) = parse_elems_coords(elements, coords);
+    if n_kpoints_per_segment == 0 {
+        crate::format::fail("n-kpoints-per-segment must be at least 1".to_string());
+    }
+    let (elems, flat, positions) = parse_elems_coords(elements, coords);
+    if elems.is_empty() {
+        crate::format::fail("at least one atom is required".to_string());
+    }
+    if flat.len() != elems.len() * 3 {
+        crate::format::fail(format!(
+            "coords has {} values but {} atoms require {}",
+            flat.len(),
+            elems.len(),
+            elems.len() * 3
+        ));
+    }
     let lattice_values: Vec<f64> = serde_json::from_str(lattice).unwrap_or_else(|e| {
         crate::format::fail(crate::format::bad_json("'lattice'", lattice, &e));
     });
     if lattice_values.len() != 9 {
         eprintln!("Lattice needs exactly nine components");
         std::process::exit(1);
+    }
+    if let Some(value) = lattice_values.iter().find(|value| !value.is_finite()) {
+        crate::format::fail(format!("lattice components must be finite (got {value})"));
     }
     let mut lattice_matrix = [[0.0_f64; 3]; 3];
     for (row, chunk) in lattice_values.as_chunks::<3>().0.iter().enumerate() {
@@ -807,6 +832,31 @@ pub fn cmd_dos_chart(energies_str: &str, dos_str: &str) {
         eprintln!("Failed to parse DOS values: {}", e);
         std::process::exit(1);
     });
+    if energies.is_empty() {
+        crate::format::fail("energies and DOS values must not be empty".to_string());
+    }
+    if energies.len() != dos_values.len() {
+        crate::format::fail(format!(
+            "energies has {} points but DOS values has {}",
+            energies.len(),
+            dos_values.len()
+        ));
+    }
+    if let Some(value) = energies
+        .iter()
+        .chain(dos_values.iter())
+        .find(|value| !value.is_finite())
+    {
+        crate::format::fail(format!(
+            "energies and DOS values must be finite (got {value})"
+        ));
+    }
+    if energies.windows(2).any(|pair| pair[1] <= pair[0]) {
+        crate::format::fail("energies must be strictly increasing".to_string());
+    }
+    if let Some(value) = dos_values.iter().find(|value| **value < 0.0) {
+        crate::format::fail(format!("DOS values must be non-negative (got {value})"));
+    }
     let dos_result = PeriodicKpmDosResult {
         energies_ev: energies,
         total_dos: dos_values,
@@ -956,6 +1006,9 @@ fn symmetric_eigenvalues(matrix: &nalgebra::DMatrix<f64>) -> Vec<f64> {
 #[cfg(all(feature = "alpha-render-bridge", feature = "alpha-periodic-linear"))]
 pub fn cmd_kpoint_path_chart(n_points_per_segment: usize) {
     use sci_form::periodic_linear::kpath_standard;
+    if n_points_per_segment == 0 {
+        crate::format::fail("n-points-per-segment must be at least 1".to_string());
+    }
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
     let path = kpath_standard(n_points_per_segment);
     let chart = ChartPayload {
@@ -1000,6 +1053,14 @@ pub fn cmd_fermi_surface_chart(
 ) {
     use sci_form::periodic_linear::fermi_surface_from_bands;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
+    if n_kx < 2 || n_ky < 2 {
+        crate::format::fail("n-kx and n-ky must be at least 2".to_string());
+    }
+    if let Some(energy) = fermi_energy_ev {
+        if !energy.is_finite() {
+            crate::format::fail("fermi-energy-ev must be finite".to_string());
+        }
+    }
     let parsed = parse_blocks(blocks);
     let refs = as_core_refs(&parsed);
     let surface = fermi_surface_from_bands(&refs, fermi_energy_ev, n_kx, n_ky);
