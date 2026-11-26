@@ -404,3 +404,40 @@ fn esp_reports_a_consistent_grid_and_validates_settings() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn dos_validates_the_window_and_reports_grid_pairs() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args([
+            "dos",
+            elements,
+            coords,
+            "--e-min=-20",
+            "--e-max=-5",
+            "-n",
+            "6",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let data = value["data"].as_array().unwrap();
+    assert_eq!(data.len(), 6);
+    assert_eq!(data[0][0].as_f64().unwrap(), -20.0);
+    assert_eq!(data[5][0].as_f64().unwrap(), -5.0);
+    assert!((data[4][1].as_f64().unwrap() - 1.152776).abs() < 1e-6);
+
+    for args in [
+        vec!["dos", elements, coords, "--e-min", "5"],
+        vec!["dos", elements, coords, "-s", "-0.3"],
+        vec!["dos", elements, coords, "-n", "1"],
+        vec!["dos", "[]", "[]"],
+        vec!["dos", elements, "[0,0,0]"],
+        vec!["dos", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

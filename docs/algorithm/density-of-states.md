@@ -1,170 +1,150 @@
 # Density of States (DOS) and Projected DOS
 
-The density of states (DOS) describes how many electronic states exist at each energy level. sci-form computes DOS from EHT orbital energies using Gaussian smearing.
+The density of states (DOS) describes how many electronic states exist at each
+energy. sci-form computes the total DOS by Gaussian-smearing the orbital
+energies of an electronic-structure method, and the atom-projected DOS (PDOS)
+by weighting each orbital with its Mulliken populations.
 
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
 
-## DOS via Gaussian Smearing
+## Total DOS
 
 <SvgDiagram src="/svg/dos-smearing.svg" alt="Water DOS from its six EHT eigenvalues broadened with σ = 0.1, 0.3 and 0.5 eV." />
 
-### Total DOS Formula
-
-Given a set of orbital energies $\{\varepsilon_i\}$ from the EHT solver, the density of states at energy $E$ is:
+Given orbital energies $\{\varepsilon_i\}$, the total DOS at energy $E$ is
 
 $$
-D(E) = \sum_{i=1}^{N_{\text{orb}}} G(E - \varepsilon_i, \sigma)
+D(E) = \sum_{i=1}^{N_{\text{orb}}} G(E - \varepsilon_i, \sigma),
 $$
 
-where $G$ is a Gaussian kernel:
+with the Gaussian kernel
 
 $$
-G(x, \sigma) = \frac{1}{\sigma \sqrt{2\pi}} \exp\left(-\frac{x^2}{2\sigma^2}\right)
+G(x, \sigma) = \frac{1}{\sigma \sqrt{2\pi}} \exp\left(-\frac{x^2}{2\sigma^2}\right).
 $$
+
+The integral over the full window is approximately the number of orbitals
+included, and $D(E) \geq 0$ everywhere.
 
 ### Parameters
 
-| Parameter | Symbol | Typical Range | Default |
-|-----------|--------|---------------|---------|
-| Smearing width | $\sigma$ | 0.1–0.5 eV | 0.3 eV |
-| Energy grid points | $N_{\text{grid}}$ | 500–2000 | 1000 |
-| Energy range | $[E_{\min}, E_{\max}]$ | Auto from eigenvalues ± 5σ | Auto |
+| Parameter | Meaning | Default (CLI/Python) |
+|-----------|---------|----------------------|
+| $\sigma$ | Gaussian smearing width (eV), must be > 0 | 0.3 eV |
+| $N_{\text{grid}}$ | number of energy points, must be ≥ 2 | 500 |
+| $E_{\min}$ | lower edge of the energy window (eV) | -30 eV |
+| $E_{\max}$ | upper edge, must be > $E_{\min}$ | 5 eV |
 
-### Properties
+The energy window is **explicit**; it is not derived from the eigenvalues. The
+implementation validates that both bounds are finite and that
+$E_{\max} > E_{\min}$ (equal bounds are rejected because they produce a
+degenerate grid).
 
-1. **Integral**: $\int D(E) \, dE \approx N_{\text{orbitals}}$
-2. **Non-negative**: $D(E) \geq 0$ for all $E$
-3. **σ dependence**: Smaller σ → sharper peaks near eigenvalue positions
+## Energy grid
 
-## Projected DOS (PDOS)
-
-PDOS decomposes the total DOS into contributions from individual atoms, revealing which atoms contribute to states at each energy.
-
-### PDOS Formula
-
-The projected density of states for atom $A$ at energy $E$:
+The grid is evenly spaced:
 
 $$
-D_A(E) = \sum_{i=1}^{N_{\text{orb}}} w_{Ai} \cdot G(E - \varepsilon_i, \sigma)
+E_k = E_{\min} + k \cdot \frac{E_{\max} - E_{\min}}{N_{\text{grid}} - 1},
+\qquad k = 0, \ldots, N_{\text{grid}}-1.
 $$
 
-where the **Mulliken weight** for atom $A$ in orbital $i$ is:
+## Projected DOS
+
+For atom $A$, the projected DOS is
 
 $$
-w_{Ai} = \sum_{\mu \in A} |C_{\mu i}|^2
+D_A(E) = \sum_{i=1}^{N_{\text{orb}}} w_{Ai} \, G(E - \varepsilon_i, \sigma),
 $$
 
-### PDOS Sum Rule
-
-The atom-projected contributions always sum to the total DOS:
+where the Mulliken weight of atom $A$ in orbital $i$ is
 
 $$
-\sum_A D_A(E) = D(E) \quad \forall E
+w_{Ai} = \sum_{\mu \in A} \sum_\nu c_{\mu i} S_{\mu\nu} c_{\nu i}.
 $$
 
-This is guaranteed because $\sum_A w_{Ai} = 1$ for each orbital $i$ (the coefficients squared sum to 1 in the orthonormal basis).
-
-## Energy Grid
-
-The energy grid is constructed automatically:
+The weights are normalized so that $\sum_A w_{Ai} = 1$ for each orbital, hence
 
 $$
-E_{\min} = \min_i \varepsilon_i - 5\sigma, \quad E_{\max} = \max_i \varepsilon_i + 5\sigma
+\sum_A D_A(E) = D(E) \quad \forall E.
 $$
 
-Grid points are evenly spaced:
-
-$$
-E_k = E_{\min} + k \cdot \frac{E_{\max} - E_{\min}}{N_{\text{grid}} - 1}, \quad k = 0, \ldots, N_{\text{grid}}-1
-$$
+The expansion coefficients are the EHT MO coefficients and $S$ is the overlap
+matrix; this is not the simpler $\sum_{\mu\in A}|c_{\mu i}|^2$ weight because
+the EHT basis is non-orthogonal.
 
 ## API
 
 ### Rust
 
+The root helper returns the total DOS:
+
 ```rust
 use sci_form::compute_dos;
 
-let result = compute_dos("O", 0.3, 1000, None);
-// result.energies: Vec<f64> — energy grid points
-// result.total_dos: Vec<f64> — D(E) values
-// result.pdos: Vec<Vec<f64>> — per-atom PDOS
-// result.eigenvalues: Vec<f64> — orbital energies
+let result = compute_dos(&elements, &positions, 0.3, -30.0, 5.0, 500)?;
+// result.energies: Vec<f64>   (eV)
+// result.total_dos: Vec<f64>  (states/eV)
+// result.pdos: Vec<Vec<f64>>  (empty in this path)
+// result.sigma: f64           (eV)
 ```
+
+Per-atom PDOS is computed by `sci_form::dos::compute_pdos`, which takes the
+EHT orbital energies and coefficients:
+
+```rust
+use sci_form::dos::{compute_pdos, dos_mse, export_dos_json};
+
+let result = compute_pdos(
+    &elements, &flat_positions, &orbital_energies, &coefficients,
+    n_electrons, 0.3, -30.0, 5.0, 500,
+)?;
+// result.pdos[atom][grid_point]
+```
+
+`export_dos_json` serializes a `DosResult` with a `pdos` object keyed by atom
+index when PDOS is present; `dos_mse` compares two equal-length curves.
 
 ### CLI
 
 ```bash
-sci-form dos "O" --sigma 0.3 --grid-points 1000
-# Output: JSON with energies, total_dos, pdos arrays
+sci-form dos "[8,1,1]" "$WATER" --e-min=-20 --e-max=-5 -n 6
 ```
+
+The CLI reports the total DOS as `{"sigma": ..., "data": [[energy, dos], ...]}`.
+It does not emit PDOS arrays.
 
 ### Python
 
 ```python
 import sci_form
-result = sci_form.dos("O", sigma=0.3, grid_points=1000)
-print(len(result.energies))   # 1000
-print(len(result.total_dos))  # 1000
+result = sci_form.compute_dos(
+    elements, coords, sigma=0.3, e_min=-30.0, e_max=5.0, n_points=500
+)
+print(result.energies, result.total_dos, result.sigma)
+```
+
+The Python `DosResult` contains `energies`, `total_dos` and `sigma`; PDOS is a
+Rust-side API.
+
+### WASM
+
+```typescript
+const result = JSON.parse(
+  compute_dos(elementsJson, coordsJson, 0.3, -30, 5, 500)
+);
+// result.energies, result.total_dos, result.sigma, result.n_atoms_pdos
 ```
 
 ## Validation
 
-- **Grid match**: `len(energies)` = `len(total_dos)` = `grid_points`
-- **Non-negative**: All DOS values ≥ 0
-- **PDOS sum**: Sum of PDOS arrays equals total DOS at each energy point
-- **σ effect**: Narrower σ produces sharper, taller peaks
-- **Energy range**: Grid spans all eigenvalues with sufficient margin
-
-## DOS Comparison (MSE)
-
-Two DOS curves can be quantitatively compared using the **Mean Squared Error**:
-
-$$
-\text{MSE}(D_A, D_B) = \frac{1}{N} \sum_{k=1}^{N} \left(D_A(E_k) - D_B(E_k)\right)^2
-$$
-
-This is used for benchmarking and to compare computed DOS against reference spectra. Both curves must be on the same energy grid (same length).
-
-```rust
-use sci_form::dos::{compute_dos, dos_mse};
-
-let res_a = compute_dos("O", 0.3, 1000, None)?;
-let res_b = compute_dos("O", 0.5, 1000, None)?;  // different sigma
-let mse = dos_mse(&res_a.total_dos, &res_b.total_dos);
-println!("MSE = {mse:.6}");
-```
-
-## JSON Export for Web Visualization
-
-The `export_dos_json` function serializes a `DosResult` into a compact JSON string suitable for sending to a browser or plotting library:
-
-```json
-{
-  "energies": [-35.2, -34.8, ..., 5.0],
-  "total_dos": [0.0, 0.12, ..., 0.0],
-  "sigma": 0.3,
-  "pdos": {
-    "0": [0.0, 0.08, ...],
-    "1": [0.0, 0.04, ...]
-  }
-}
-```
-
-```rust
-use sci_form::dos::{compute_dos, export_dos_json};
-
-let result = compute_dos("c1ccccc1", 0.3, 1000, None)?;
-let json = export_dos_json(&result);
-// Send to frontend over WebSocket or WASM call
-```
-
-The PDOS dictionary keys are **atom indices** (0-based). This format is consumed directly by the TypeScript WASM API:
-
-```typescript
-const result = JSON.parse(compute_dos("c1ccccc1", 0.3, 1000));
-// result.energies: number[]
-// result.total_dos: number[]
-// result.pdos: { [atomIndex: string]: number[] }
-```
+- **Grid match**: `len(energies) == len(total_dos) == n_points`.
+- **Non-negative**: all DOS values are ≥ 0.
+- **PDOS sum**: for `compute_pdos`, the per-atom curves sum to the total at
+  every grid point.
+- **σ effect**: narrower σ produces sharper, taller peaks.
+- **Window**: `n_points < 2`, `sigma <= 0`, non-finite bounds and
+  `e_max <= e_min` are rejected.
+- **MSE**: `dos_mse` requires equal-length curves and returns the mean squared
+  difference.

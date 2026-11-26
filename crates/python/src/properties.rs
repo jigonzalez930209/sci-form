@@ -257,6 +257,13 @@ fn compute_dos(
     e_max: f64,
     n_points: usize,
 ) -> PyResult<DosResultPy> {
+    if coords.len() != elements.len() * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            coords.len(),
+            elements.len() * 3
+        )));
+    }
     let positions = coords_to_positions(&coords);
     sci_form_core::compute_dos(&elements, &positions, sigma, e_min, e_max, n_points)
         .map(|r| DosResultPy {
@@ -264,7 +271,7 @@ fn compute_dos(
             total_dos: r.total_dos,
             sigma: r.sigma,
         })
-        .map_err(engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 /// Compute the RMSD between two coordinate sets after a Kabsch alignment.

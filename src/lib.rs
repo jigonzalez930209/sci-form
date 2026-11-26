@@ -1867,7 +1867,8 @@ pub fn compute_esp_with_config(
 /// # Errors
 ///
 /// Returns `Err` when `n_points < 2`, when `sigma` is not a positive
-/// finite number, or when the EHT solve fails.
+/// finite number, when the energy window is not finite or `e_max <= e_min`,
+/// or when the EHT solve fails.
 pub fn compute_dos(
     elements: &[u8],
     positions: &[[f64; 3]],

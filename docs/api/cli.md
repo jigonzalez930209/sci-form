@@ -1001,21 +1001,33 @@ sci-form dos [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-s, --sigma <F>` | `0.3` | Broadening width in eV |
+| `-s, --sigma <F>` | `0.3` | Broadening width in eV (> 0) |
 | `--e-min <F>` | `-30.0` | Energy window minimum in eV |
-| `--e-max <F>` | `5.0` | Energy window maximum in eV |
-| `-n, --n-points <N>` | `500` | Grid points |
+| `--e-max <F>` | `5.0` | Energy window maximum in eV (> `e_min`) |
+| `-n, --n-points <N>` | `500` | Grid points (≥ 2) |
 
-Output: `{"sigma": ..., "data": [[energy, dos], ...]}` with the energy in **eV** and the DOS in
-**1/eV**.
+Negative values are accepted as option values (`--e-min -20`, `-s -0.3`).
+Output: `{"sigma": ..., "data": [[energy, dos], ...]}` with the energy in
+**eV** and the DOS in **1/eV**.
 
 ```bash
-$ sci-form dos "$EL" "$COORDS" -n 3
+$ sci-form dos "[8,1,1]" "$WATER" --e-min=-20 --e-max=-5 -n 6
 {
   "sigma": 0.3,
-  "data": [[-30.0, 0.0], [-12.5, 0.0122], [5.0, 0.0]]
+  "data": [
+    [-20.0, 0.0],
+    [-17.0, 0.001417],
+    [-14.0, 0.038092],
+    [-11.0, 0.0],
+    [-8.0, 1.152776],
+    [-5.0, 0.0]
+  ]
 }
 ```
+
+The CLI reports the **total** DOS only. Per-atom PDOS is available from the
+Rust `compute_pdos` API; the `dos-multimethod` command reports total DOS for
+another electronic-structure method.
 
 ---
 

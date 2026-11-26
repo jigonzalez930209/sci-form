@@ -46,9 +46,9 @@ fn validate_dos_params(sigma: f64, e_min: f64, e_max: f64, n_points: usize) -> R
             e_min, e_max
         ));
     }
-    if e_max < e_min {
+    if e_max <= e_min {
         return Err(format!(
-            "e_max ({}) must not be smaller than e_min ({})",
+            "e_max ({}) must be greater than e_min ({})",
             e_max, e_min
         ));
     }
@@ -589,5 +589,13 @@ mod tests {
         assert!(parsed["pdos"].is_object());
         assert!(parsed["pdos"]["0"].is_array());
         assert!(parsed["pdos"]["1"].is_array());
+    }
+    #[test]
+    fn test_dos_rejects_an_empty_energy_window() {
+        let energies = [-10.0, -5.0, 0.0];
+        let equal = compute_dos(&energies, 0.3, 1.0, 1.0, 11).unwrap_err();
+        assert!(equal.contains("greater than"), "{equal}");
+        let reversed = compute_dos(&energies, 0.3, 2.0, 1.0, 11).unwrap_err();
+        assert!(reversed.contains("greater than"), "{reversed}");
     }
 }
