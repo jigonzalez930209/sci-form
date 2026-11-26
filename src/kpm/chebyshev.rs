@@ -42,8 +42,16 @@ pub fn estimate_spectral_bounds(h: &DMatrix<f64>) -> (f64, f64) {
         }
     }
 
-    // Add small margin to ensure all eigenvalues are strictly inside [-1, 1]
-    let margin = (e_max - e_min) * 0.01;
+    // Add a small margin so every eigenvalue is strictly inside [-1, 1].
+    // A 1x1 (or exactly diagonal) Hamiltonian has zero numerical bandwidth;
+    // use a relative scale instead of a zero margin so rescaling does not
+    // divide by zero.
+    let span = e_max - e_min;
+    let margin = if span > 0.0 {
+        span * 0.01
+    } else {
+        e_max.abs().max(1.0) * 0.01
+    };
     (e_min - margin, e_max + margin)
 }
 
@@ -164,8 +172,22 @@ impl ChebyshevExpansion {
     /// Compute exact Chebyshev moments using full diagonal traces.
     /// More accurate but O(N^2 * order) instead of O(N * n_vec * order).
     pub fn from_matrix_exact(h: &DMatrix<f64>, order: usize) -> Self {
-        let n = h.nrows();
         let (e_min, e_max) = estimate_spectral_bounds(h);
+        Self::from_matrix_exact_with_bounds(h, order, e_min, e_max)
+    }
+
+    /// Compute exact Chebyshev moments using caller-supplied spectral bounds.
+    ///
+    /// This is used by k-averaged DOS, where every k-point operator must share
+    /// one global window; otherwise a zero-bandwidth 1x1 Hamiltonian would
+    /// produce a delta-like expansion that misses the output grid.
+    pub fn from_matrix_exact_with_bounds(
+        h: &DMatrix<f64>,
+        order: usize,
+        e_min: f64,
+        e_max: f64,
+    ) -> Self {
+        let n = h.nrows();
         let a = (e_max - e_min) / 2.0;
         let b = (e_max + e_min) / 2.0;
         let h_tilde = rescale_matrix(h, e_min, e_max);
@@ -398,5 +420,15 @@ mod tests {
                 stoch.moments[k]
             );
         }
+    }
+    #[test]
+    fn one_by_one_hamiltonian_has_a_finite_positive_dos() {
+        let h = DMatrix::from_row_slice(1, 1, &[-1.0]);
+        let (e_min, e_max) = estimate_spectral_bounds(&h);
+        assert!(e_max > e_min, "bounds {e_min}..{e_max}");
+        let expansion = ChebyshevExpansion::from_matrix_exact_with_bounds(&h, 100, e_min, e_max);
+        let jackson = jackson_kernel(100);
+        let value = expansion.dos_at_energy(-1.0, &jackson);
+        assert!(value.is_finite() && value > 0.0, "DOS = {value}");
     }
 }

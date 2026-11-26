@@ -46,6 +46,23 @@ pub fn compute_periodic_kpm_dos_from_operators(
     if config.n_points < 2 {
         return Err("periodic KPM output requires at least 2 energy points".into());
     }
+    if config.order == 0 {
+        return Err("periodic KPM order must be >= 1".into());
+    }
+    if !config.e_min_ev.is_finite()
+        || !config.e_max_ev.is_finite()
+        || config.e_max_ev <= config.e_min_ev
+    {
+        return Err(format!(
+            "periodic KPM energy window must be finite with e_max > e_min (got {}..{})",
+            config.e_min_ev, config.e_max_ev
+        ));
+    }
+    if let Some(fermi) = config.fermi_energy_ev {
+        if !fermi.is_finite() {
+            return Err(format!("fermi_energy_ev must be finite (got {fermi})"));
+        }
+    }
 
     let kmesh = monkhorst_pack_mesh(&config.kmesh)?;
     if operators.len() != kmesh.points.len() {
@@ -59,26 +76,33 @@ pub fn compute_periodic_kpm_dos_from_operators(
         temperature: config.temperature_k,
     };
 
-    let first = crate::kpm::compute_kpm_dos(
-        &operators[0],
-        &beta_config,
-        config.e_min_ev,
-        config.e_max_ev,
-        config.n_points,
-    );
-    let energies_ev = first.energies.clone();
-    let mut total_dos = vec![0.0; first.total_dos.len()];
+    // Use one global spectral window for every k-point. Estimating the
+    // bounds per operator makes 1x1 (zero-bandwidth) Hamiltonians look like
+    // delta functions narrower than the output grid.
+    let mut global_min = f64::INFINITY;
+    let mut global_max = f64::NEG_INFINITY;
+    for operator in operators {
+        let (lo, hi) = crate::kpm::estimate_spectral_bounds(operator);
+        global_min = global_min.min(lo);
+        global_max = global_max.max(hi);
+    }
+
+    let step = (config.e_max_ev - config.e_min_ev) / (config.n_points - 1) as f64;
+    let energies_ev: Vec<f64> = (0..config.n_points)
+        .map(|i| config.e_min_ev + i as f64 * step)
+        .collect();
+    let jackson = crate::kpm::jackson_kernel(config.order);
+    let mut total_dos = vec![0.0; config.n_points];
 
     for (operator, point) in operators.iter().zip(&kmesh.points) {
-        let result = crate::kpm::compute_kpm_dos(
+        let expansion = crate::kpm::ChebyshevExpansion::from_matrix_exact_with_bounds(
             operator,
-            &beta_config,
-            config.e_min_ev,
-            config.e_max_ev,
-            config.n_points,
+            beta_config.order,
+            global_min,
+            global_max,
         );
-        for (accumulator, value) in total_dos.iter_mut().zip(result.total_dos) {
-            *accumulator += point.weight * value;
+        for (index, &energy) in energies_ev.iter().enumerate() {
+            total_dos[index] += point.weight * expansion.dos_at_energy(energy, &jackson);
         }
     }
 
@@ -229,5 +253,43 @@ mod tests {
         assert_eq!(result.kpoint_results.len(), 1);
         assert!(result.band_edges.direct_gap_ev >= 0.0);
         assert!(result.diagnostics.max_residual < 1e-8);
+    }
+    #[test]
+    fn one_band_chain_periodic_dos_is_nonzero() {
+        let onsite = DMatrix::from_row_slice(1, 1, &[-1.0]);
+        let hop = DMatrix::from_row_slice(1, 1, &[-0.5]);
+        let blocks = vec![(&onsite, [0, 0, 0]), (&hop, [1, 0, 0]), (&hop, [-1, 0, 0])];
+        let mesh = monkhorst_pack_mesh(&KMeshConfig {
+            grid: [2, 2, 2],
+            centering: KMeshCentering::MonkhorstPack,
+        })
+        .unwrap();
+        let (hamiltonians, _) = crate::kmesh::assemble_periodic_operators(&blocks, &[], &mesh);
+        println!("hamiltonians = {hamiltonians:?}");
+        for h in &hamiltonians {
+            println!("bounds = {:?}", crate::kpm::estimate_spectral_bounds(h));
+            let (lo, hi) = crate::kpm::estimate_spectral_bounds(h);
+            let exp = crate::kpm::ChebyshevExpansion::from_matrix_exact_with_bounds(h, 100, lo, hi);
+            println!(
+                "dos -1 = {:?}",
+                exp.dos_at_energy(-1.0, &crate::kpm::jackson_kernel(100))
+            );
+        }
+        let config = PeriodicKpmAdapterConfig {
+            kmesh: KMeshConfig {
+                grid: [2, 2, 2],
+                centering: KMeshCentering::MonkhorstPack,
+            },
+            n_points: 40,
+            e_min_ev: -1.1,
+            e_max_ev: -0.9,
+            ..Default::default()
+        };
+        let result = compute_periodic_kpm_dos_from_operators(&hamiltonians, &config).unwrap();
+        assert!(
+            result.total_dos.iter().any(|value| *value > 1e-9),
+            "total DOS is zero: {:?}",
+            result.total_dos
+        );
     }
 }

@@ -911,16 +911,16 @@ pub enum Commands {
         #[arg(long, default_value_t = 100)]
         order: usize,
         /// Output minimum energy in eV
-        #[arg(long, default_value_t = -20.0)]
+        #[arg(long, default_value_t = -20.0, allow_hyphen_values = true)]
         e_min: f64,
         /// Output maximum energy in eV
-        #[arg(long, default_value_t = 10.0)]
+        #[arg(long, default_value_t = 10.0, allow_hyphen_values = true)]
         e_max: f64,
         /// Number of output grid points
         #[arg(long, default_value_t = 512)]
         n_points: usize,
         /// Fermi energy in eV
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         fermi_energy_ev: Option<f64>,
     },
 

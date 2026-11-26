@@ -2142,3 +2142,48 @@ fn kmesh_reports_full_points_and_validates_centering() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn periodic_dos_reports_a_nonzero_spectrum_and_validates_the_window() {
+    let h = "[{\"matrix\":[[-1.0,-0.2],[-0.2,-0.6]],\"translation\":[0,0,0]},{\"matrix\":[[-0.3,0.0],[0.0,-0.2]],\"translation\":[1,0,0]},{\"matrix\":[[-0.3,0.0],[0.0,-0.2]],\"translation\":[-1,0,0]}]";
+    let out = Command::new(bin())
+        .args([
+            "compute-periodic-dos",
+            h,
+            "--nx",
+            "4",
+            "--ny",
+            "1",
+            "--nz",
+            "1",
+            "--e-min=-3",
+            "--e-max=1",
+            "--n-points",
+            "20",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["energies_ev"].as_array().unwrap().len(), 20);
+    assert_eq!(value["total_dos"].as_array().unwrap().len(), 20);
+    assert_eq!(value["n_kpoints"], 4);
+    assert!(value["total_dos"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v.as_f64().unwrap() > 1e-9));
+
+    for args in [
+        vec!["compute-periodic-dos", h, "--order", "0"],
+        vec!["compute-periodic-dos", h, "--e-min", "1", "--e-max", "1"],
+        vec!["compute-periodic-dos", h, "--e-min", "2", "--e-max", "1"],
+        vec!["compute-periodic-dos", h, "--n-points", "1"],
+        vec!["compute-periodic-dos", h, "--nx", "0"],
+        vec!["compute-periodic-dos", h, "--centering", "foo"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

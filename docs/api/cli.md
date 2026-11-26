@@ -2330,6 +2330,25 @@ sci-form compute-periodic-dos [OPTIONS] <HAMILTONIAN_BLOCKS>
 | `--n-points <N>` | `512` | Number of output grid points |
 | `--fermi-energy-ev <F>` | *absent* | Fermi energy in eV |
 
+`--order` must be ≥ 1, `--n-points` ≥ 2 and the energy window must satisfy
+`e_max > e_min`. The executable example uses a two-band chain and a window
+around its spectrum:
+
+```bash
+$ sci-form compute-periodic-dos '[...]' --nx 4 --ny 1 --nz 1 --e-min=-3 --e-max=1 --n-points 20
+{
+  "energies_ev": ["..."],
+  "total_dos": ["..."],
+  "n_kpoints": 4,
+  "order": 100,
+  "e_min": -3.0,
+  "e_max": 1.0,
+  "fermi_energy_ev": null,
+  "band_edges": {"...": "..."},
+  "diagnostics": {"n_kpoints": 4, "...": "..."}
+}
+```
+
 ### `solve-periodic-randnla`
 
 Solve the periodic RandNLA problem.
