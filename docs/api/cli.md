@@ -764,13 +764,17 @@ Compute EHT energy-surface gradients by central finite differences. Gradients in
 sci-form eht-gradient <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
+Central differences use a step of `1e-5 Å` on the EHT surface energy (band +
+nuclear repulsion). Cost: `6N` EHT solves. The net gradient over all atoms is
+zero within numerical noise.
+
 ```bash
-$ sci-form eht-gradient "$EL" "$COORDS"
+$ sci-form eht-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[303.8476992855976, -41.757622227578395, -9.075754780951684], "..."],
-  "rms_gradient": 141.26950682295026,
-  "max_gradient": 407.27235699478114,
-  "energy": 1886.0591362006721
+  "gradients": [[2.8421709430404003e-9, 0.0, -149.33940221766306], [-9.947598300641403e-9, -103.52112082330221, 74.66970111238425], [-4.263256414560601e-9, 103.52112082046004, 74.66970110812099]],
+  "rms_gradient": 78.0929862371739,
+  "max_gradient": 149.33940221766306,
+  "energy": 92.57766304910245
 }
 ```
 

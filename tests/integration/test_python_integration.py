@@ -225,6 +225,10 @@ def test_eht_orbital_mesh():
 
 def test_eht_gradient():
     assert finite(sci_form.compute_eht_gradient(E, C).rms_gradient)
+    with pytest.raises(ValueError):
+        sci_form.compute_eht_gradient([8, 1], [0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_eht_gradient([119], [0.0, 0.0, 0.0])
 
 
 def test_optimize_geometry_eht():

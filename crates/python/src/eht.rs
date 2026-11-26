@@ -148,7 +148,7 @@ fn compute_eht_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<EhtGrad
             max_gradient: g.max_gradient,
             energy: g.energy,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 /// Optimize a geometry on the EHT energy surface with the shared BFGS engine.

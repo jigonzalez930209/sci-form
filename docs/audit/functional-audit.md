@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 37
-- Pending: 83
+- Audited: 38
+- Pending: 82
 
 ## CLI catalogue
 
@@ -58,7 +58,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-035 | `ir-spectrum-broadened` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | ir-spectrum-broadened: (1) el fallback de asignacion era ciego a elementos y etiquetaba agua como C-H/C-O; ahora el fallback con elementos es 'unassigned' y el indice de asignacion ya no se desplaza por modos <400. (2) n_points<2 se clampeaba, gamma<=0 se clampeaba a 1e-6, wn_min>=wn_max generaba rejilla descendente, step_size<=0 no se validaba; ahora validate_ir_spectrum_params y validacion de step_size devuelven exit 1. (3) flags negativos se parseaban como opciones; allow_hyphen_values. (4) broadening desconocido decia 'Invalid method'. Python expone assignment y ValueError; WASM ya no trata step negativo como default. Docs corregidas (step 0.005, firmas HessianMethod/compute_pdos, O(N^2), APIs Python/WASM, assignments) y tests CLI/unitarios. |
 | CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | FIXED | pm3-gradient funciona (agua: energy -324.898755 eV = pm3 total, Hof -53.234595, suma de fuerzas ~1.7e-10; F80 vs diferencias finitas PASS) y valida geometria/Z. Docs: ejemplo obsoleto, coste decia '6N SCF runs' (son 6N rebuilds + 1 SCF), y afirmaba que open-shell devuelve error cuando puede usar el fallback legacy; corregido. Test CLI de energia/suma y errores. |
 | CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A). |
-| CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate("C6H6", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores. |
 | CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-040 | `optimize-framework` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -439,6 +439,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
 - Status: **PASS**
 - Notes: xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A).
+
+### CLI-038 `eht-gradient`
+
+- Category: Gradients & optimisation
+- Example: `sci-form eht-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate("C6H6", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores.
 
 ## Queue
 

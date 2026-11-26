@@ -596,3 +596,37 @@ fn semiempirical_gradients_match_their_energy_and_sum_to_zero() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn eht_gradient_is_translationally_invariant_and_validates_inputs() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["eht-gradient", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let gradients = value["gradients"].as_array().unwrap();
+    assert_eq!(gradients.len(), 3);
+    for axis in 0..3 {
+        let sum: f64 = gradients.iter().map(|g| g[axis].as_f64().unwrap()).sum();
+        assert!(sum.abs() < 1e-6, "axis {axis}: {sum}");
+    }
+    let squares: f64 = gradients
+        .iter()
+        .flat_map(|g| g.as_array().unwrap())
+        .map(|v| v.as_f64().unwrap().powi(2))
+        .sum();
+    let rms = (squares / 9.0).sqrt();
+    assert!((value["rms_gradient"].as_f64().unwrap() - rms).abs() < 1e-9);
+
+    for args in [
+        vec!["eht-gradient", "[]", "[]"],
+        vec!["eht-gradient", elements, "[0,0,0]"],
+        vec!["eht-gradient", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

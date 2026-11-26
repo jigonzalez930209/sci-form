@@ -146,5 +146,9 @@
   "CLI-037": {
     "status": "PASS",
     "notes": "xtb-gradient: agua energy -137.971811 eV = xtb total, suma de fuerzas ~3.3e-7, paridad CLI/Python/WASM; F80 vs diferencias finitas PASS. Documentacion compartida corregida en CLI-036 (coste 6N SCC calientes + 1 referencia, step 5e-4 A)."
+  },
+  "CLI-038": {
+    "status": "FIXED",
+    "notes": "eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate(\"C6H6\", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores."
   }
 }

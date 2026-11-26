@@ -222,21 +222,60 @@ pub struct IsosurfaceMesh {
 
 ---
 
+## Gradients and geometry optimization
+
+The EHT surface energy is the sum of the occupied orbital band and the
+nuclear-repulsion term. Its gradient is evaluated by central differences of
+that surface:
+
+```mermaid
+flowchart LR
+    A[Geometry] --> B[EHT surface energy]
+    B --> C[Displace each coordinate by ±h]
+    C --> D[Central difference]
+    D --> E[Gradient eV/Å]
+    E --> F[Optional BFGS optimization]
+```
+
+- Step: `h = 1e-5 Å`, chosen small enough for the smooth EHT surface.
+- Cost: `6N` EHT solves (one per Cartesian coordinate), plus the reference.
+- `gradients` is one `[dE/dx, dE/dy, dE/dz]` triple per atom in eV/Å.
+- `rms_gradient` and `max_gradient` summarise the gradient norm.
+- The net gradient over all atoms is zero within numerical noise
+  (translational invariance).
+
+`optimize_geometry_eht` feeds the same gradient to the shared BFGS engine and
+returns the optimized positions, the energy at each step and the convergence
+flags. Because the EHT surface has no electron-electron repulsion, optimized
+geometries are qualitative; use PM3/xTB or UFF for production structures.
+
+---
+
 ## API
 
 ### Rust
 
 ```rust
-use sci_form::{eht_calculate, eht_orbital_mesh};
+use sci_form::eht::solve_eht;
 
-// Run EHT calculation
-let result = eht_calculate("C6H6", None)?;  // benzene
+let elements = [8u8, 1, 1];
+let positions = [
+    [0.0, 0.0, 0.1173],
+    [0.0, 0.7572, -0.4692],
+    [0.0, -0.7572, -0.4692],
+];
+
+let result = solve_eht(&elements, &positions, None)?;
 println!("HOMO: {:.2} eV", result.homo_energy);
 println!("LUMO: {:.2} eV", result.lumo_energy);
 println!("Gap:  {:.2} eV", result.gap);
 
-// Get orbital isosurface as JSON mesh
-let mesh_json = eht_orbital_mesh("C6H6", result.homo_index, 0.05, 0.15, None)?;
+let gradient = sci_form::eht::gradients::compute_eht_gradient(&elements, &positions)?;
+println!("RMS gradient: {:.3} eV/Å", gradient.rms_gradient);
+
+let mesh = sci_form::compute_orbital_mesh(
+    &elements, &positions, "eht", result.homo_index, 0.2, 3.0, 0.02,
+)?;
 ```
 
 ### Python
@@ -244,14 +283,17 @@ let mesh_json = eht_orbital_mesh("C6H6", result.homo_index, 0.05, 0.15, None)?;
 ```python
 import sci_form
 
-result = sci_form.eht_calculate("c1ccccc1")  # benzene (aromatic SMILES)
+elements = [8, 1, 1]
+coords = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+
+result = sci_form.solve_eht(elements, coords)   # `eht_calculate` is a deprecated alias
 print(f"HOMO = {result.homo_energy:.2f} eV")
 print(f"LUMO = {result.lumo_energy:.2f} eV")
 print(f"Gap  = {result.gap:.2f} eV")
 print(f"Coefficients shape: {len(result.coefficients)} x {len(result.coefficients[0])}")
 
-# Get orbital grid for visualization
-grid = sci_form.eht_orbital_mesh("c1ccccc1", result.homo_index, 0.05, 0.15)
+gradient = sci_form.compute_eht_gradient(elements, coords)
+print(gradient.rms_gradient, gradient.max_gradient)
 ```
 
 ### TypeScript / WASM
@@ -261,13 +303,19 @@ import init, { eht_calculate, eht_orbital_grid_typed } from 'sci-form-wasm';
 
 await init();
 
-const result = JSON.parse(eht_calculate("c1ccccc1"));
+const elements = JSON.stringify([8, 1, 1]);
+const coords = JSON.stringify([
+  0.0, 0.0, 0.1173,
+  0.0, 0.7572, -0.4692,
+  0.0, -0.7572, -0.4692,
+]);
+
+const result = JSON.parse(eht_calculate(elements, coords, 1.75));
 console.log(`HOMO = ${result.homo_energy.toFixed(2)} eV`);
 console.log(`Gap  = ${result.gap.toFixed(2)} eV`);
 
-// Get orbital volume as a flat Float32Array (Nx × Ny × Nz)
-const gridInfo = JSON.parse(compute_esp_grid_info("c1ccccc1", ...));
-const orbital = eht_orbital_grid_typed("c1ccccc1", result.homo_index, 0.05, 0.15);
+// Orbital volume as a flat Float32Array (Nx × Ny × Nz)
+const orbital = eht_orbital_grid_typed(elements, coords, result.homo_index, 0.2);
 // orbital: Float32Array — ready for Three.js Data3DTexture
 ```
 
