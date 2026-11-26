@@ -317,3 +317,32 @@ fn eeq_validates_input_and_accepts_a_negative_total_charge() {
     assert_eq!(unsupported.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&unsupported.stderr).contains("Z=1..=86"));
 }
+
+#[test]
+fn population_validates_inputs_and_reports_per_ao_populations() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["population", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["mulliken_populations"].as_array().unwrap().len(), 6);
+    let sum: f64 = value["mulliken_charges"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|q| q.as_f64().unwrap())
+        .sum();
+    assert!(sum.abs() < 1e-9);
+
+    for args in [
+        vec!["population", "[]", "[]"],
+        vec!["population", elements, "[0,0,0]"],
+        vec!["population", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

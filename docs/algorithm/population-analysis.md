@@ -85,35 +85,41 @@ $$
 ```rust
 use sci_form::compute_population;
 
-let result = compute_population("O", None);
-// result.mulliken_charges: Vec<f64>
-// result.lowdin_charges: Vec<f64>
-// result.gross_populations: Vec<f64>
-// result.bond_orders: Vec<Vec<f64>>
+let result = compute_population(&elements, &positions)?;
+// result.mulliken_charges: Vec<f64>     (per atom)
+// result.lowdin_charges: Vec<f64>       (per atom)
+// result.mulliken_populations: Vec<f64> (per AO)
+// result.warnings: Vec<String>
 ```
 
 ### CLI
 
 ```bash
-sci-form population "O"
-# Output: JSON with mulliken_charges, lowdin_charges, etc.
+sci-form population "[8,1,1]" "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]"
+# JSON with mulliken_charges, lowdin_charges, mulliken_populations, ...
 ```
 
 ### Python
 
 ```python
 import sci_form
-result = sci_form.population("O")
-print(result.mulliken_charges)  # [-0.33, 0.17, 0.17]
+result = sci_form.compute_population([8, 1, 1], coords)
+print(result.mulliken_charges)      # per atom
+print(result.mulliken_populations)  # per AO
 ```
 
 ### WASM
 
 ```typescript
 import { compute_population } from 'sci-form';
-const result = compute_population("O");
+const result = JSON.parse(compute_population("[8,1,1]", coordsJson));
 // result.mulliken_charges, result.lowdin_charges
 ```
+
+All three surfaces reject empty geometries and coordinate-length mismatches.
+Elements without EHT parameters make the calculation fail; `warnings` only
+reports coverage gaps that do not prevent it (for example an element without a
+valence-electron model).
 
 ## Validation
 

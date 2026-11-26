@@ -110,6 +110,9 @@ def test_population():
     result = sci_form.population(E, C)
     assert len(result.mulliken_charges) == 3
     assert finite(*result.mulliken_charges)
+    assert len(result.mulliken_populations) > len(result.mulliken_charges)
+    with pytest.raises(ValueError):
+        sci_form.compute_population([8, 1], [0.0, 0.0])
 
 
 def test_dipole_returns_finite_3_vector():

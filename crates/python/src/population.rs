@@ -11,6 +11,8 @@ pub(crate) struct PopulationResultPy {
     #[pyo3(get)]
     lowdin_charges: Vec<f64>,
     #[pyo3(get)]
+    mulliken_populations: Vec<f64>,
+    #[pyo3(get)]
     num_atoms: usize,
     #[pyo3(get)]
     total_charge_mulliken: f64,
@@ -96,11 +98,19 @@ impl FrontierDescriptorsPy {
 
 #[pyfunction]
 fn compute_population(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<PopulationResultPy> {
+    if coords.len() != elements.len() * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            coords.len(),
+            elements.len() * 3
+        )));
+    }
     let positions = coords_to_positions(&coords);
     sci_form_core::compute_population(&elements, &positions)
         .map(|r| PopulationResultPy {
             mulliken_charges: r.mulliken_charges,
             lowdin_charges: r.lowdin_charges,
+            mulliken_populations: r.mulliken_populations,
             num_atoms: r.num_atoms,
             total_charge_mulliken: r.total_charge_mulliken,
             total_charge_lowdin: r.total_charge_lowdin,
@@ -110,7 +120,7 @@ fn compute_population(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Populatio
             gap: r.gap,
             warnings: r.warnings,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 #[pyfunction]

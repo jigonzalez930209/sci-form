@@ -114,5 +114,9 @@
   "CLI-029": {
     "status": "FIXED",
     "notes": "eeq aceptaba geometria vacia o coords desacompasadas y devolvia cargas [] con exit 0; Z=119 producia carga 0; -t -1 no se parseaba. Ahora compute_eeq_charges_checked valida geometria, Z=1..86 y carga finita (CLI/Python/WASM), -t -1 funciona; agua O -0.546085, H +0.273043, suma 0; Python ValueError y paridad WASM. Docs: ejemplo real, rango de elementos, firmas API corregidas y tabla de validacion separa EEQ base (sin gate externo) de EEQ-BC (multicharge)."
+  },
+  "CLI-030": {
+    "status": "FIXED",
+    "notes": "population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population(\"O\", None), population(\"O\"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM."
   }
 }

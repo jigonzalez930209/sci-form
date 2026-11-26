@@ -336,7 +336,8 @@ energies in **eV**.
 
 ```python
 pop = sci_form.compute_population(conf.elements, conf.coords)
-print(pop.mulliken_charges, pop.lowdin_charges)
+print(pop.mulliken_charges, pop.lowdin_charges)  # per atom
+print(pop.mulliken_populations)                  # per AO (n_basis entries)
 print(pop.total_charge_mulliken, pop.charge_conservation_error)
 print(pop.homo_energy, pop.lumo_energy, pop.gap)   # eV
 ```

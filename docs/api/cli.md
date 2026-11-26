@@ -942,21 +942,27 @@ sci-form population <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
 ```bash
-$ sci-form population "$EL" "$COORDS"
+$ sci-form population "[8,1,1]" "$WATER"
 {
-  "mulliken_charges": [-0.09449102702381129, 0.4563487412194829, -1.2894376098578126, "..."],
-  "lowdin_charges": [-0.05092419844160023, 0.4799987561029999, -1.2376280130457857, "..."],
-  "mulliken_populations": [1.4166064141980024, 0.8184169414172641, "..."],
-  "num_atoms": 9,
-  "total_charge_mulliken": -1.4988010832439613e-14,
-  "total_charge_lowdin": -2.5757174171303632e-14,
-  "charge_conservation_error": 1.4988010832439613e-14,
-  "homo_energy": -13.41902554862098,
-  "lumo_energy": -10.31046604789137,
-  "gap": 3.1085595007296085,
+  "mulliken_charges": [-1.172140982427667, 0.5860704912138248, 0.5860704912138263],
+  "lowdin_charges": [-1.0926415761622188, 0.5463207880810946, 0.5463207880810956],
+  "mulliken_populations": [1.866270587878781, 2.0, 1.546976159313931, 1.758894235234952, 0.4139295087861751, 0.41392950878617374],
+  "num_atoms": 3,
+  "total_charge_mulliken": -1.587618925213974e-14,
+  "total_charge_lowdin": -2.853273173286652e-14,
+  "charge_conservation_error": 1.587618925213974e-14,
+  "homo_energy": -14.800000000000024,
+  "lumo_energy": -8.43736333327947,
+  "gap": 6.3626366667205545,
   "warnings": []
 }
 ```
+
+`mulliken_populations` has one entry per atomic orbital (`n_basis`), not per
+atom; `mulliken_charges` and `lowdin_charges` have one entry per atom. All
+elements must have EHT parameters; otherwise the command exits 1. `warnings`
+reports coverage gaps that do not prevent the calculation (for example an
+element without a valence-electron model).
 
 ---
 

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 29
-- Pending: 91
+- Audited: 30
+- Pending: 90
 
 ## CLI catalogue
 
@@ -50,7 +50,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-027 | `cisd` | Quantum chemistry | docs/algorithm/configuration-interaction.md, docs/api/cli.md | FIXED | CISD aceptaba n_states=0, radicales de capa abierta y elementos sin base STO-3G (Z=119 panico, exit 101); dominant_transition devolvia (virtual, ocupado) al reves. Ahora comparte compute_cisd_from_geometry con CLI/Python/WASM, exige n_states>=1, capa cerrada y H/C/N/O/F/P/S/Cl, y devuelve (ocupado, virtual): agua HOMO 4 -> LUMO 5, E_corr -0.04885002 Ha (PySCF -0.04885003), 141 CSFs, aproximacion full; tests Rust/CLI y pagina configuration-interaction. |
 | CLI-028 | `ani` | Quantum chemistry | docs/algorithm/machine-learning-potentials.md, docs/api/cli.md | FIXED | El CLI ani solo construia redes para H/C/N/O, aunque ANI_ELEMENTS y la documentacion incluyen F/S/Cl: esos tres elementos fallaban con 'No model weights'. Ahora usa ANI_ELEMENTS (7 elementos); agua 0.240398 Ha y fuerzas identicas en CLI/Python/WASM; 22 tests ANI (incluye fuerzas vs diferencias finitas); Python devuelve ValueError para elementos no soportados; docs con ejemplo real y unidades Hartree corregidas. |
 | CLI-029 | `eeq` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | eeq aceptaba geometria vacia o coords desacompasadas y devolvia cargas [] con exit 0; Z=119 producia carga 0; -t -1 no se parseaba. Ahora compute_eeq_charges_checked valida geometria, Z=1..86 y carga finita (CLI/Python/WASM), -t -1 funciona; agua O -0.546085, H +0.273043, suma 0; Python ValueError y paridad WASM. Docs: ejemplo real, rango de elementos, firmas API corregidas y tabla de validacion separa EEQ base (sin gate externo) de EEQ-BC (multicharge). |
-| CLI-030 | `population` | Quantum chemistry | docs/algorithm/population-analysis.md, docs/api/cli.md | PENDING |  |
+| CLI-030 | `population` | Quantum chemistry | docs/algorithm/population-analysis.md, docs/api/cli.md | FIXED | population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population("O", None), population("O"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM. |
 | CLI-031 | `dipole` | Quantum chemistry | docs/algorithm/dipole-moments.md, docs/api/cli.md | PENDING |  |
 | CLI-032 | `esp` | Quantum chemistry | docs/algorithm/electrostatic-potential.md, docs/api/cli.md | PENDING |  |
 | CLI-033 | `dos` | Quantum chemistry | docs/algorithm/density-of-states.md, docs/api/cli.md | PENDING |  |
@@ -375,6 +375,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: eeq aceptaba geometria vacia o coords desacompasadas y devolvia cargas [] con exit 0; Z=119 producia carga 0; -t -1 no se parseaba. Ahora compute_eeq_charges_checked valida geometria, Z=1..86 y carga finita (CLI/Python/WASM), -t -1 funciona; agua O -0.546085, H +0.273043, suma 0; Python ValueError y paridad WASM. Docs: ejemplo real, rango de elementos, firmas API corregidas y tabla de validacion separa EEQ base (sin gate externo) de EEQ-BC (multicharge).
+
+### CLI-030 `population`
+
+- Category: Quantum chemistry
+- Example: `sci-form population '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/population-analysis.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population("O", None), population("O"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM.
 
 ## Queue
 
