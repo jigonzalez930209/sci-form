@@ -1472,8 +1472,10 @@ sci-form assign-peaks [OPTIONS] <FREQUENCIES> <INTENSITIES> <ELEMENTS>
 |--------|---------|-------------|
 | `--mode-displacements <JSON>` | *absent* | JSON array of modes, each an array of `[x, y, z]` triples |
 
-`FREQUENCIES` are vibrational wavenumbers in cm⁻¹ and `INTENSITIES` the matching IR
-intensities.
+`FREQUENCIES` are vibrational wavenumbers in cm⁻¹ and `INTENSITIES` the
+matching IR intensities. Both arrays must be non-empty, finite and the same
+length; `ELEMENTS` must be non-empty. `--mode-displacements`, when supplied,
+must have one mode per frequency and one `[x,y,z]` triple per element.
 
 ```bash
 $ sci-form assign-peaks "[1000.0,3000.0]" "[10.0,20.0]" "[6,6,8,1,1,1,1,1,1]"

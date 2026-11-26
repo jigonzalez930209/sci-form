@@ -513,30 +513,35 @@ fn assign_peaks(
     intensities: Vec<f64>,
     elements: Vec<u8>,
     mode_displacements: Option<Vec<Vec<Vec<f64>>>>,
-) -> AssignmentResultPy {
-    let displacements: Option<Vec<Vec<[f64; 3]>>> = mode_displacements.map(|modes| {
-        modes
-            .into_iter()
-            .map(|mode| {
-                mode.into_iter()
-                    .map(|xyz| {
-                        if xyz.len() != 3 {
-                            [0.0, 0.0, 0.0]
-                        } else {
-                            [xyz[0], xyz[1], xyz[2]]
-                        }
-                    })
-                    .collect::<Vec<[f64; 3]>>()
-            })
-            .collect()
-    });
-    let result = sci_form_core::ir::peak_assignment::assign_peaks(
+) -> PyResult<AssignmentResultPy> {
+    let displacements: Option<Vec<Vec<[f64; 3]>>> = match mode_displacements {
+        Some(modes) => {
+            let mut converted = Vec::with_capacity(modes.len());
+            for (mode_index, mode) in modes.into_iter().enumerate() {
+                let mut atoms = Vec::with_capacity(mode.len());
+                for (atom_index, xyz) in mode.into_iter().enumerate() {
+                    if xyz.len() != 3 {
+                        return Err(crate::errors::value_error(format!(
+                            "mode_displacements[{mode_index}][{atom_index}] must have 3 coordinates, got {}",
+                            xyz.len()
+                        )));
+                    }
+                    atoms.push([xyz[0], xyz[1], xyz[2]]);
+                }
+                converted.push(atoms);
+            }
+            Some(converted)
+        }
+        None => None,
+    };
+    let result = sci_form_core::ir::peak_assignment::assign_peaks_checked(
         &frequencies,
         &intensities,
         &elements,
         displacements.as_deref(),
-    );
-    AssignmentResultPy {
+    )
+    .map_err(crate::errors::value_error)?;
+    Ok(AssignmentResultPy {
         assignments: result
             .assignments
             .iter()
@@ -556,7 +561,7 @@ fn assign_peaks(
             })
             .collect(),
         functional_groups: result.functional_groups,
-    }
+    })
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -170,6 +170,7 @@ export default defineConfig({
             { text: 'UV-Vis Spectroscopy', link: '/algorithm/uvvis-spectroscopy' },
             { text: 'Fluorescence', link: '/algorithm/fluorescence' },
             { text: 'IR Spectroscopy', link: '/algorithm/ir-spectroscopy' },
+            { text: 'IR Peak Assignment', link: '/algorithm/ir-peak-assignment' },
             { text: 'NMR Spectroscopy', link: '/algorithm/nmr-spectroscopy' },
             { text: 'All-Nuclide NMR', link: '/algorithm/nmr-all' },
             { text: 'Raman Spectroscopy', link: '/algorithm/raman' },

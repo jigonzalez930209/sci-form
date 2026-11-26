@@ -710,13 +710,15 @@ pub fn cmd_assign_peaks(
             fail(crate::format::bad_json("'mode displacements'", raw, &e));
         })
     });
-    let result = sci_form::ir::peak_assignment::assign_peaks(
+    match sci_form::ir::peak_assignment::assign_peaks_checked(
         &freqs,
         &ints,
         &elems,
         displacements.as_deref(),
-    );
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    ) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => crate::format::fail(format!("assign-peaks error: {error}")),
+    }
 }
 
 pub fn cmd_space_group(number: Option<u16>, symbol: Option<&str>) {

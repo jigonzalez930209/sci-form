@@ -1641,3 +1641,45 @@ fn gradient_boosting_validates_the_training_matrix_and_hyperparameters() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn assign_peaks_validates_frequency_intensity_and_mode_lengths() {
+    let out = Command::new(bin())
+        .args([
+            "assign-peaks",
+            "[1000.0,3000.0]",
+            "[10.0,20.0]",
+            "[6,6,8,1,1,1,1,1,1]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["assignments"].as_array().unwrap().len(), 2);
+    assert!(!value["functional_groups"].as_array().unwrap().is_empty());
+
+    for args in [
+        vec!["assign-peaks", "[1000]", "[10,20]", "[6]"],
+        vec!["assign-peaks", "[]", "[]", "[6]"],
+        vec!["assign-peaks", "[1000]", "[10]", "[]"],
+        vec![
+            "assign-peaks",
+            "[1000]",
+            "[10]",
+            "[6]",
+            "--mode-displacements",
+            "[[[0,0,0]],[[0,0,0]]]",
+        ],
+        vec![
+            "assign-peaks",
+            "[1000]",
+            "[10]",
+            "[6]",
+            "--mode-displacements",
+            "[[[0,0]]]",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

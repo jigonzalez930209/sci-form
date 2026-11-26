@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 64
-- Pending: 56
+- Audited: 65
+- Pending: 55
 
 ## CLI catalogue
 
@@ -85,7 +85,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/algorithm/machine-learning-potentials.md, docs/api/cli.md | FIXED | aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM. |
 | CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-random-forest: features vacio paniqueaba en bootstrap (% n), filas ragged se aceptaban, y n_trees=0/max_depth=0/min_samples_split<2/min_samples_leaf=0/sample_fraction<=0 o >1 se aceptaban; sample-fraction negativo no parseaba. Ahora RandomForestConfig::validate + train_random_forest_checked validan matriz finita/no vacia/regular, targets y hiperparametros en CLI/Python/WASM; allow_hyphen_values. Ejemplo 4 muestras sigue dando 2.505 y RMSE 1.118045; docs con reglas y pagina tree-models; tests CLI/Python/WASM. |
 | CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM. |
-| CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/algorithm/ir-peak-assignment.md, docs/api/cli.md | FIXED | assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM. |
 | CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
 | CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
 | CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -655,6 +655,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/tree-models.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM.
+
+### CLI-065 `assign-peaks`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form assign-peaks "[1000.0,3000.0]" "[10.0,20.0]" "[6,6,8,1,1,1,1,1,1]"`
+- Docs: docs/algorithm/ir-peak-assignment.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM.
 
 ## Queue
 

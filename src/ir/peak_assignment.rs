@@ -504,6 +504,73 @@ const GROUP_FREQUENCIES: &[GroupFrequency] = &[
 /// the atomic numbers of the molecule and `mode_displacements` the
 /// mass-weighted normal coordinates (used to check that the mode's motion
 /// matches the assigned group).
+/// Checked peak assignment for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty/mismatched frequency and intensity arrays, empty element
+/// lists, non-finite values, and displacement arrays whose mode or atom
+/// counts do not match.
+pub fn assign_peaks_checked(
+    frequencies: &[f64],
+    intensities: &[f64],
+    elements: &[u8],
+    mode_displacements: Option<&[Vec<[f64; 3]>]>,
+) -> Result<AssignmentResult, String> {
+    if frequencies.is_empty() {
+        return Err("frequencies must not be empty".to_string());
+    }
+    if frequencies.len() != intensities.len() {
+        return Err(format!(
+            "frequencies length {} != intensities length {}",
+            frequencies.len(),
+            intensities.len()
+        ));
+    }
+    if elements.is_empty() {
+        return Err("elements must not be empty".to_string());
+    }
+    if frequencies.iter().any(|value| !value.is_finite())
+        || intensities.iter().any(|value| !value.is_finite())
+    {
+        return Err("frequencies and intensities must be finite".to_string());
+    }
+    if let Some(modes) = mode_displacements {
+        if modes.len() != frequencies.len() {
+            return Err(format!(
+                "mode_displacements length {} != frequencies length {}",
+                modes.len(),
+                frequencies.len()
+            ));
+        }
+        if let Some((index, mode)) = modes
+            .iter()
+            .enumerate()
+            .find(|(_, mode)| mode.len() != elements.len())
+        {
+            return Err(format!(
+                "mode {index} has {} atoms but elements has {}",
+                mode.len(),
+                elements.len()
+            ));
+        }
+        if modes
+            .iter()
+            .flatten()
+            .flatten()
+            .any(|value| !value.is_finite())
+        {
+            return Err("mode displacements must be finite".to_string());
+        }
+    }
+    Ok(assign_peaks(
+        frequencies,
+        intensities,
+        elements,
+        mode_displacements,
+    ))
+}
+
 pub fn assign_peaks(
     frequencies: &[f64],
     intensities: &[f64],

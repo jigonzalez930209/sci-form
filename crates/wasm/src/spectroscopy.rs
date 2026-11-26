@@ -219,12 +219,15 @@ pub fn assign_peaks(
             Err(e) => return json_error(&bad_json("'mode displacements'", elements_json, &e)),
         }
     };
-    let result = sci_form::ir::peak_assignment::assign_peaks(
+    let result = match sci_form::ir::peak_assignment::assign_peaks_checked(
         &frequencies,
         &intensities,
         &elements,
         displacements.as_deref(),
-    );
+    ) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
     serialize_or_error(&result)
 }
 

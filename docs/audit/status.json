@@ -254,5 +254,9 @@
   "CLI-064": {
     "status": "FIXED",
     "notes": "train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM."
+  },
+  "CLI-065": {
+    "status": "FIXED",
+    "notes": "assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM."
   }
 }
