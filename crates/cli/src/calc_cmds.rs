@@ -568,8 +568,10 @@ pub fn cmd_getaway(elements: &str, coords: &str, bonds: Option<&str>, max_lag: u
         Some(b) => b,
         None => perceive_bonds(&elems, &positions, 0.3),
     };
-    let result = sci_form::ml::getaway::compute_getaway(&elems, &positions, &bond_list, max_lag);
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    match sci_form::ml::getaway::compute_getaway_checked(&elems, &positions, &bond_list, max_lag) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => crate::format::fail(format!("GETAWAY error: {error}")),
+    }
 }
 
 fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {

@@ -6,6 +6,7 @@
 //!
 //! Reference: Consonni et al., J. Chem. Inf. Model. 42, 682–692 (2002).
 
+use nalgebra::Matrix3;
 use serde::{Deserialize, Serialize};
 
 /// GETAWAY descriptor result.
@@ -38,6 +39,40 @@ pub struct GetawayDescriptors {
 /// * `positions` - 3D coordinates
 /// * `bonds` - Bond list as (atom_i, atom_j) pairs
 /// * `max_lag` - Maximum topological distance for autocorrelation (default: 8)
+/// Checked GETAWAY descriptor calculation for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty geometries, coordinate mismatches, fewer than two atoms,
+/// non-finite coordinates, `max_lag == 0`, and bond indices outside
+/// `0..n_atoms` or self-bonds.
+pub fn compute_getaway_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    bonds: &[(usize, usize)],
+    max_lag: usize,
+) -> Result<GetawayDescriptors, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if elements.len() < 2 {
+        return Err("GETAWAY requires at least 2 atoms".to_string());
+    }
+    if max_lag == 0 {
+        return Err("max_lag must be >= 1".to_string());
+    }
+    for &(a, b) in bonds {
+        if a == b {
+            return Err(format!("bond ({a}, {b}) is a self-bond"));
+        }
+        if a >= elements.len() || b >= elements.len() {
+            return Err(format!(
+                "bond ({a}, {b}) is out of range for {} atoms",
+                elements.len()
+            ));
+        }
+    }
+    Ok(compute_getaway(elements, positions, bonds, max_lag))
+}
+
 pub fn compute_getaway(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -85,9 +120,10 @@ pub fn compute_getaway(
         }
     }
 
-    // Influence matrix: H = X (X^T X)^{-1} X^T
-    // Leverages: h_ii = X_i (X^T X)^{-1} X_i^T
-    let xtx_inv = invert_3x3(&xtx);
+    // Influence matrix: H = X (X^T X)^+ X^T.
+    // A planar or linear molecule makes X^T X singular; use the
+    // Moore-Penrose pseudo-inverse so its leverages are not all zero.
+    let xtx_inv = pseudo_inverse_3x3(&xtx);
     let mut leverages = Vec::with_capacity(n);
     for i in 0..n {
         let dx = [
@@ -238,30 +274,34 @@ fn build_topo_distance(n: usize, bonds: &[(usize, usize)]) -> Vec<Vec<usize>> {
     dist
 }
 
-/// Invert a 3×3 matrix using Cramer's rule.
-fn invert_3x3(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
-    let det = m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1])
-        - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0])
-        + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0]);
-
-    if det.abs() < 1e-12 {
-        return [[0.0; 3]; 3];
+/// Moore-Penrose pseudo-inverse of a 3x3 symmetric matrix.
+///
+/// Eigenvalues below a relative tolerance are dropped. This handles planar
+/// (rank 2) and linear (rank 1) geometries, where the ordinary inverse does
+/// not exist.
+fn pseudo_inverse_3x3(m: &[[f64; 3]; 3]) -> [[f64; 3]; 3] {
+    let matrix = Matrix3::new(
+        m[0][0], m[0][1], m[0][2], m[1][0], m[1][1], m[1][2], m[2][0], m[2][1], m[2][2],
+    );
+    let eig = matrix.symmetric_eigen();
+    let max_abs = eig
+        .eigenvalues
+        .iter()
+        .fold(0.0_f64, |acc, value| acc.max(value.abs()));
+    let tolerance = (max_abs * 1e-12).max(1e-15);
+    let mut inverse = Matrix3::zeros();
+    for index in 0..3 {
+        let value = eig.eigenvalues[index];
+        if value.abs() > tolerance {
+            let vector = eig.eigenvectors.column(index);
+            inverse += vector * vector.transpose() / value;
+        }
     }
-
-    let inv_det = 1.0 / det;
-    let mut inv = [[0.0f64; 3]; 3];
-
-    inv[0][0] = (m[1][1] * m[2][2] - m[1][2] * m[2][1]) * inv_det;
-    inv[0][1] = (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * inv_det;
-    inv[0][2] = (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * inv_det;
-    inv[1][0] = (m[1][2] * m[2][0] - m[1][0] * m[2][2]) * inv_det;
-    inv[1][1] = (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * inv_det;
-    inv[1][2] = (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * inv_det;
-    inv[2][0] = (m[1][0] * m[2][1] - m[1][1] * m[2][0]) * inv_det;
-    inv[2][1] = (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * inv_det;
-    inv[2][2] = (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * inv_det;
-
-    inv
+    [
+        [inverse[(0, 0)], inverse[(0, 1)], inverse[(0, 2)]],
+        [inverse[(1, 0)], inverse[(1, 1)], inverse[(1, 2)]],
+        [inverse[(2, 0)], inverse[(2, 1)], inverse[(2, 2)]],
+    ]
 }
 
 #[cfg(test)]

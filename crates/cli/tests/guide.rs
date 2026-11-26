@@ -1428,3 +1428,41 @@ fn rdf_reports_pair_counts_and_validates_sampling() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn getaway_handles_planar_molecules_and_validates_bonds() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["getaway", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let leverages = value["leverages"].as_array().unwrap();
+    assert_eq!(leverages.len(), 3);
+    for leverage in leverages {
+        assert!((leverage.as_f64().unwrap() - 2.0 / 3.0).abs() < 1e-12);
+    }
+    assert!((value["hat_total"].as_f64().unwrap() - 1.0).abs() < 1e-12);
+    assert!(value["r_total"].as_f64().unwrap() > 0.0);
+
+    let explicit = Command::new(bin())
+        .args(["getaway", elements, coords, "--bonds", "[[0,1],[0,2]]"])
+        .output()
+        .unwrap();
+    assert_eq!(explicit.status.code(), Some(0));
+    let explicit_value: serde_json::Value = serde_json::from_slice(&explicit.stdout).unwrap();
+    assert_eq!(value["hat_total"], explicit_value["hat_total"]);
+
+    for args in [
+        vec!["getaway", "[]", "[]"],
+        vec!["getaway", elements, "[0,0,0]"],
+        vec!["getaway", elements, coords, "--max-lag", "0"],
+        vec!["getaway", elements, coords, "--bonds", "[[0,9]]"],
+        vec!["getaway", elements, coords, "--bonds", "[[0,0]]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

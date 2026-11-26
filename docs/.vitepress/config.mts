@@ -116,6 +116,7 @@ export default defineConfig({
             { text: 'Charges, TPSA & Fingerprints', link: '/algorithm/descriptors' },
             { text: 'WHIM Descriptors', link: '/algorithm/whim' },
             { text: 'RDF Descriptors', link: '/algorithm/rdf-descriptors' },
+            { text: 'GETAWAY Descriptors', link: '/algorithm/getaway' },
             { text: 'Conformer Ensembles', link: '/algorithm/conformer-ensembles' },
             { text: 'Property Ensemble', link: '/algorithm/property-ensemble' },
             { text: 'Open-shell HF (UHF/ROHF)', link: '/algorithm/open-shell-hf' },

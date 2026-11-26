@@ -238,5 +238,9 @@
   "CLI-060": {
     "status": "FIXED",
     "notes": "rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM."
+  },
+  "CLI-061": {
+    "status": "FIXED",
+    "notes": "getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad."
   }
 }

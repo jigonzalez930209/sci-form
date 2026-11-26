@@ -1576,22 +1576,28 @@ sci-form getaway [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--bonds <JSON>` | *absent* | JSON array of `[i, j]` bond pairs; when absent bonds are perceived from the geometry |
-| `--max-lag <N>` | `8` | Maximum topological distance for the autocorrelations |
+| `--max-lag <N>` | `8` | Maximum topological distance for the autocorrelations (≥ 1) |
+
+At least two finite coordinates are required; bond indices must be in range
+and cannot be self-bonds.
 
 ```bash
-$ sci-form getaway "$EL" "$COORDS"
+$ sci-form getaway "[8,1,1]" "$WATER"
 {
-  "leverages": [0.07676409836167276, 0.06192187725391481, "..."],
-  "hat_autocorrelation": [1.402739873882024, 3.5290159966929386, "..."],
-  "r_autocorrelation": [1.269920321983992, 1.8085469206448157, "..."],
-  "hat_total": 4.121156515642049,
-  "r_total": 2.030294077854183,
-  "h_information": 2.054885008317817,
-  "h_max": 0.48705220350105116,
-  "h_mean": 0.3333333333333333,
+  "leverages": [0.6666666666666666, 0.6666666666666666, 0.6666666666666666],
+  "hat_autocorrelation": [1.3333333333333333, 0.6666666666666666, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "r_autocorrelation": [1.3921145418283023, 0.4402183483007572, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+  "hat_total": 1.0,
+  "r_total": 0.9161664450645297,
+  "h_information": 1.0986122886681096,
+  "h_max": 0.6666666666666666,
+  "h_mean": 0.6666666666666666,
   "max_lag": 8
 }
 ```
+
+Water is planar, so the rank-2 influence matrix has finite equal leverages
+thanks to the pseudo-inverse. See [GETAWAY descriptors](/algorithm/getaway).
 
 ---
 

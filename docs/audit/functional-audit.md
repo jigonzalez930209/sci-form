@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 60
-- Pending: 60
+- Audited: 61
+- Pending: 59
 
 ## CLI catalogue
 
@@ -81,7 +81,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | FIXED | analyze-gsm-mbh-htst-step con endpoints identicos (ejemplo del catalogo) devolvia activation 9.3e36 kcal/mol, ts_coords ~1e16 A, frecuencias MBH a cero y rates 0 con exit 0. Causa: grow_string y refine_saddle aplicaban step_size*gradiente sin tope; ahora el desplazamiento se limita a step_size A, el backend rechaza caminos/TS no finitos o >1e4 A y activation no fisica, y el adaptador exige endpoints distintos y un TS interior por encima de ambos endpoints. Ejemplo del catalogo cambiado a etano staggered/120 (Ea 2.0818, Ea_rev 2.0971, TS 5.8435, imag -127.42 cm^-1); H2 monotono y endpoints identicos dan error claro. Docs con ejemplo real y caveat; tests CLI y unitarios GSM. |
 | CLI-059 | `whim` | Descriptors & machine learning | docs/algorithm/whim.md, docs/api/cli.md | FIXED | whim: geometria vacia o coords desacompasadas devolvian eigenvalores 0 y exit 0 (n=min(elements,positions)). Ahora compute_whim_checked valida geometria y CLI/Python/WASM devuelven error; agua planar da eigenvalues [0.0641619,0.0341862,0], total_spread 0.0983481, anisotropy 1.0; pesos unit/mass/volume/electronegativity/polarizability. Docs: nueva pagina whim con formulas y limites; ejemplo real; tests CLI y paridad Python/WASM. |
 | CLI-060 | `rdf` | Descriptors & machine learning | docs/algorithm/rdf-descriptors.md, docs/api/cli.md | FIXED | rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM. |
-| CLI-061 | `getaway` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-061 | `getaway` | Descriptors & machine learning | docs/algorithm/getaway.md, docs/api/cli.md | FIXED | getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad. |
 | CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/api/cli.md | PENDING |  |
 | CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -623,6 +623,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/rdf-descriptors.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM.
+
+### CLI-061 `getaway`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form getaway '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/getaway.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad.
 
 ## Queue
 

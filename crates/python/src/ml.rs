@@ -425,7 +425,17 @@ fn compute_getaway(
         }
         None => crate::system::perceive_bonds(&elements, &positions, 0.3),
     };
-    let d = sci_form_core::ml::getaway::compute_getaway(&elements, &positions, &bond_list, max_lag);
+    if coords.len() != elements.len() * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            coords.len(),
+            elements.len() * 3
+        )));
+    }
+    let d = sci_form_core::ml::getaway::compute_getaway_checked(
+        &elements, &positions, &bond_list, max_lag,
+    )
+    .map_err(crate::errors::value_error)?;
     Ok(GetawayDescriptorsPy {
         leverages: d.leverages,
         hat_autocorrelation: d.hat_autocorrelation,
