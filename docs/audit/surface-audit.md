@@ -7,9 +7,9 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Surface | Audited | Evidence |
 |---|---|---|
 | CLI commands | 120/120 | `docs/audit/functional-audit.md` (96 FIXED, 24 PASS) |
-| Rust root API | 115/115 indexed | `docs/api/rust.md#root-function-index`; 1059 library tests |
+| Rust root API | 114/114 unique names indexed | `docs/api/rust.md#root-function-index`; 1059 library tests |
 | Python exports | 347 `__all__` entries | every name resolves; docs table covers all canonical/alias names; 118 integration tests |
-| WASM exports | 248 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row |
+| WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row |
 | Documentation pages | 114/114 checked | links, anchors and images machine-checked; 65 algorithm pages in the sidebar; build passes |
 
 ## Documentation pages
@@ -138,4 +138,6 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 - WASM: every exported symbol resolves; Node integration suite is 38/38.
 - `npm run docs:build`: clean build with MathJax, Mermaid blocks and internal links.
 - Root functions: every `pub fn` in `src/lib.rs` appears in the Rust function index.
+- Full name lists: [`export-inventory.md`](./export-inventory) (114 unique Rust root
+  functions, Python `__all__`, 240 WASM exports).
 

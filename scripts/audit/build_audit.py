@@ -101,6 +101,10 @@ def main() -> None:
         "by one, with the same evidence and regression-test standard. Those",
         "surface IDs are appended here as they are completed.",
         "",
+        "See the [surface audit](./surface-audit) for the Rust/Python/WASM",
+        "export counts, the 114-page documentation inventory and the full",
+        "[export inventory](./export-inventory).",
+        "",
     ]
     OUTPUT.write_text("\n".join(lines))
 

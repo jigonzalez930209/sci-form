@@ -11,16 +11,18 @@ Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and 
 [![npm](https://img.shields.io/npm/v/sci-form-wasm)](https://www.npmjs.com/package/sci-form-wasm)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migration-2.0.md) · [Migrating to 1.0 (historical)](docs/guide/migration-1.0.md) · [Release checklist](docs/release-checklist-2.0.md) · [TESTING.md](TESTING.md) · [Roadmap: v2.x feature roadmap](docs/v2-roadmap.md) · [Dynamics & reactivity](docs/dynamics_reactivity_roadmap.md)
+See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migration-2.0.md) · [Migrating to 1.0 (historical)](docs/guide/migration-1.0.md) · [Release checklist](docs/release-checklist-2.2.md) · [TESTING.md](TESTING.md) · [Roadmap: v2.x feature roadmap](docs/v2-roadmap.md) · [Dynamics & reactivity](docs/dynamics_reactivity_roadmap.md)
 
-> **Status: 2.0.0 — complete MMFF94, typed errors and promoted core modules.**
-> The library no longer panics on malformed input, the force-field results are
-> bit-for-bit reproducible regardless of the machine's core count, and every
-> public item is documented. Read the
-> [2.0 migration guide](docs/guide/migration-2.0.md) before upgrading from 1.x:
-> the root Rust API now returns `SciFormError`, and the validated experimental
-> modules moved to top-level core paths. The
-> [1.0 guide](docs/guide/migration-1.0.md) remains for the 0.15 → 1.0 step.
+> **Status: 2.2.0 — stable CLI/API plus the v2 research surfaces.**
+> The 2.0 baseline removed panics on malformed input and made force-field
+> results reproducible. 2.1 promoted GCMC, reaction networks and kMC to core;
+> 2.2 adds the alpha-tested v2 candidates: PBE0/MP2, EPR/XPS, Raman/VCD/ROA,
+> QM/MM, pKa/redox, FEP/BAR/MBAR, metadynamics/OPES, 3D-RISM, all-nuclide NMR,
+> periodic KPM/RandNLA adapters and conformal active learning. These are
+> screening implementations with the limits documented on their algorithm
+> pages. Read the [2.0 migration guide](docs/guide/migration-2.0.md) before
+> upgrading from 1.x; the [1.0 guide](docs/guide/migration-1.0.md) remains for
+> the 0.15 → 1.0 step.
 
 ## Features
 
@@ -96,6 +98,14 @@ See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migr
 - **230 space groups** — full ITC space group library with equivalent position generation
 - **CIF import/export** — parse and write CIF 1.1 crystallographic files with uncertainty notation support
 
+### v2.2 research & electrochemistry
+- **Electrochemistry** — explicit-pair pKa/redox cycles, EDL profiles and capacitance scans
+- **Free energy & sampling** — FEP/BAR/MBAR, well-tempered metadynamics, OPES, GCMC and Gillespie kMC
+- **Quantum extensions** — PBE0/3-21G, conventional MP2, mechanical-embedding QM/MM, EPR hyperfine, XPS and 3D-RISM
+- **Spectroscopy** — Raman, VCD, ROA, all-nuclide GIAO NMR
+- **Networks & ML** — SMIRKS/template reaction networks, GSM barrier refinement, conformal calibration and active learning
+- **Periodic adapters** — k-meshes, Bloch sums, KPM DOS and randomized eigensolves
+
 ### Platform
 - **Multi-platform** — Rust lib, Python (PyO3), TypeScript/JS (WASM), CLI (Linux/macOS/Windows)
 - **Zero runtime dependencies** — pure Rust, no C++ toolchain needed
@@ -111,7 +121,7 @@ See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migr
 [dependencies]
 sci-form = "1.0"
 # For parallel batch + ESP:
-sci-form = { version = "2.0", features = ["parallel"] }
+sci-form = { version = "2.2", features = ["parallel"] }
 ```
 
 ```rust
@@ -498,7 +508,7 @@ cargo clippy --all-targets -- -D warnings
 Use the provided bump script. It updates all version strings, commits, tags, and pushes:
 
 ```bash
-# Auto-increment patch (2.0.0 → 2.0.1)
+# Auto-increment patch (2.2.0 → 2.2.1)
 ./scripts/bump_version.sh
 
 # Set a specific version
@@ -518,7 +528,7 @@ Then creates a `vX.Y.Z` git tag, which triggers the [release workflow](.github/w
 
 The workflow refuses to publish a tag that does not match the manifest
 versions, so a mismatch fails fast instead of shipping mislabelled artefacts.
-Before tagging, walk through the [release checklist](docs/release-checklist-2.0.md).
+Before tagging, walk through the [release checklist](docs/release-checklist-2.2.md).
 
 **Required repository secrets:**
 

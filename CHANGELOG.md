@@ -27,7 +27,7 @@ human-written changelog for the repository.
 - Existing gates remain green: F114 conformal coverage, F124/F125 PMF,
   F129 replica-exchange acceptance 28.7 %.
 
-### Still alpha (2.3)
+### Still alpha (2.2; promotion candidates for 2.3)
 
 - V2-05 Raman/VCD and coupled response.
 - V2-08 pKa/redox.
