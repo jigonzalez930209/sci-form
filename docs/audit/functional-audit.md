@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 51
-- Pending: 69
+- Audited: 53
+- Pending: 67
 
 ## CLI catalogue
 
@@ -72,8 +72,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-049 | `simplified-neb-path` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | simplified-neb-path: spring_k negativo/NaN y step_size negativo/NaN no se validaban (NaN pasaba el <=0), los flags negativos se parseaban como opciones y las coords no se comprobaban finitas. Ahora validacion finita con spring_k>=0, step>0, coords finitas y allow_hyphen_values; CCO start=end n=3 genera 3 imagenes con energias finitas y nota de que no es CI-NEB. Docs con limites de opciones; test CLI de imagenes y errores; Python usa el mismo core. |
 | CLI-050 | `neb-energy` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | neb-energy: los 7 backends funcionan (uff 6.9930, mmff94 2.3254, pm3 -14379.22, xtb/gfn2 -7146.24, gfn1 -7629.47, hf3c -94898.47 kcal/mol) y validan SMILES/coords; se anadio validacion de coords finitas (NaN/Inf) en el core. Docs con backends y energias absolutas no comparables; nueva pagina neb-paths con diagrama y limites. |
 | CLI-051 | `neb-gradient` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | neb-gradient: devuelve la energia del mismo backend y 3N gradientes en kcal/mol/A; energia coincide con neb-energy en uff/mmff94/pm3/xtb/gfn1/gfn2/hf3c (test CLI, 53 s), errores de metodo/SMILES/coords exit 1; validacion de coords finitas anadida; documentado que usa los gradientes ya validados (analitico/estacionario/diferencias) y que no es CI-NEB. |
-| CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-053 | `gsm-compare-backends` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-backend-plan: SMILES vacio devolvia un plan con todos los backends en vez de error; ahora elements_from_smiles exige >=1 atomo. Ejemplo CCO con 9 backends, uff disponible/suitable y eht marcado no suitable. Docs con salida real; test CLI con vacio/error. |
+| CLI-053 | `gsm-compare-backends` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI. |
 | CLI-054 | `htst-rate` | Reaction paths & kinetics | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
 | CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
 | CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -551,6 +551,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: neb-gradient: devuelve la energia del mismo backend y 3N gradientes en kcal/mol/A; energia coincide con neb-energy en uff/mmff94/pm3/xtb/gfn1/gfn2/hf3c (test CLI, 53 s), errores de metodo/SMILES/coords exit 1; validacion de coords finitas anadida; documentado que usa los gradientes ya validados (analitico/estacionario/diferencias) y que no es CI-NEB.
+
+### CLI-052 `gsm-backend-plan`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form gsm-backend-plan "CCO"`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: gsm-backend-plan: SMILES vacio devolvia un plan con todos los backends en vez de error; ahora elements_from_smiles exige >=1 atomo. Ejemplo CCO con 9 backends, uff disponible/suitable y eht marcado no suitable. Docs con salida real; test CLI con vacio/error.
+
+### CLI-053 `gsm-compare-backends`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form gsm-compare-backends "CCO" '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]' --methods '["uff"]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI.
 
 ## Queue
 

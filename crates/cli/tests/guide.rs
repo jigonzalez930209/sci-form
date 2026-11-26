@@ -1114,3 +1114,70 @@ fn neb_energy_and_gradient_agree_across_backends() {
         }
     }
 }
+
+#[cfg(feature = "alpha-gsm")]
+#[test]
+fn gsm_backends_plan_and_compare_validate_the_molecule() {
+    let plan = Command::new(bin())
+        .args(["gsm-backend-plan", "CCO"])
+        .output()
+        .unwrap();
+    assert_eq!(plan.status.code(), Some(0));
+    let plan_value: serde_json::Value = serde_json::from_slice(&plan.stdout).unwrap();
+    let plan = plan_value.as_array().unwrap();
+    assert!(plan.iter().any(|entry| entry["backend"] == "uff"));
+    let eht = plan.iter().find(|entry| entry["backend"] == "eht").unwrap();
+    assert_eq!(eht["suitable_for_reaction_path"], false);
+
+    let empty = Command::new(bin())
+        .args(["gsm-backend-plan", ""])
+        .output()
+        .unwrap();
+    assert_eq!(empty.status.code(), Some(1));
+
+    let coords = "[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]";
+    let one = Command::new(bin())
+        .args([
+            "gsm-compare-backends",
+            "CCO",
+            coords,
+            "--methods",
+            "[\"uff\"]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(one.status.code(), Some(0));
+    let one_value: serde_json::Value = serde_json::from_slice(&one.stdout).unwrap();
+    let results = one_value.as_array().unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0]["status"], "success");
+    assert!((results[0]["energy_kcal_mol"].as_f64().unwrap() - 6.993048).abs() < 1e-5);
+
+    let all = Command::new(bin())
+        .args(["gsm-compare-backends", "CCO", coords, "--methods", "[]"])
+        .output()
+        .unwrap();
+    assert!(
+        serde_json::from_slice::<serde_json::Value>(&all.stdout)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .len()
+            > 1
+    );
+
+    for args in [
+        vec![
+            "gsm-compare-backends",
+            "CCO",
+            coords,
+            "--methods",
+            "[\"foo\"]",
+        ],
+        vec!["gsm-compare-backends", "", coords],
+        vec!["gsm-compare-backends", "CCO", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

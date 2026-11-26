@@ -787,16 +787,29 @@ fn validate_flat_coords(coords: &[f64], n_atoms: usize) -> Result<(), String> {
             n_atoms
         ));
     }
+    if let Some((index, value)) = coords
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
+        ));
+    }
     Ok(())
 }
 
 fn elements_from_smiles(smiles: &str) -> Result<Vec<u8>, String> {
     let mol = Molecule::from_smiles(smiles)?;
-    Ok(mol
+    let elements: Vec<u8> = mol
         .graph
         .node_indices()
         .map(|idx| mol.graph[idx].element)
-        .collect())
+        .collect();
+    if elements.is_empty() {
+        return Err("empty molecule: at least one atom is required".to_string());
+    }
+    Ok(elements)
 }
 
 fn capability_message(capability: &GsmBackendCapability) -> String {

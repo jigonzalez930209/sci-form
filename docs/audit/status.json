@@ -202,5 +202,13 @@
   "CLI-051": {
     "status": "FIXED",
     "notes": "neb-gradient: devuelve la energia del mismo backend y 3N gradientes en kcal/mol/A; energia coincide con neb-energy en uff/mmff94/pm3/xtb/gfn1/gfn2/hf3c (test CLI, 53 s), errores de metodo/SMILES/coords exit 1; validacion de coords finitas anadida; documentado que usa los gradientes ya validados (analitico/estacionario/diferencias) y que no es CI-NEB."
+  },
+  "CLI-052": {
+    "status": "FIXED",
+    "notes": "gsm-backend-plan: SMILES vacio devolvia un plan con todos los backends en vez de error; ahora elements_from_smiles exige >=1 atomo. Ejemplo CCO con 9 backends, uff disponible/suitable y eht marcado no suitable. Docs con salida real; test CLI con vacio/error."
+  },
+  "CLI-053": {
+    "status": "FIXED",
+    "notes": "gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI."
   }
 }
