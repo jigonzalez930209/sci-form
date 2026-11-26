@@ -1,6 +1,6 @@
 # Dipole Moments
 
-The molecular dipole moment $\vec{\mu}$ measures the overall polarity of a molecule. sci-form computes it from partial charges and atomic positions.
+The molecular dipole moment $\vec{\mu}$ measures the overall polarity of a molecule. sci-form computes it from the EHT density matrix (Mulliken partitioning) and the atomic positions.
 
 ## Dipole Calculation
 
@@ -8,13 +8,23 @@ The molecular dipole moment $\vec{\mu}$ measures the overall polarity of a molec
 
 ### Formula
 
-The molecular dipole moment is computed as the charge-weighted sum of atomic positions:
+The dipole is split into nuclear and electronic contributions:
 
 $$
-\vec{\mu} = \sum_A q_A \, \vec{R}_A
+\vec{\mu}_{\mathrm{nuc}} = \sum_A Z_A^{\mathrm{val}} \vec{R}_A,
+\qquad
+\vec{\mu}_{\mathrm{el}} = -\sum_A P_A \vec{R}_A,
 $$
 
-where $q_A$ is the partial charge on atom $A$ (from Mulliken or Löwdin analysis) and $\vec{R}_A$ is the Cartesian position of atom $A$.
+where $Z_A^{\mathrm{val}}$ is the valence-electron count, $P_A = \sum_{\mu \in A}(PS)_{\mu\mu}$ is the Mulliken population of atom $A$, and $\vec{R}_A$ is its Cartesian position. The total is
+
+$$
+\vec{\mu} = \vec{\mu}_{\mathrm{nuc}} + \vec{\mu}_{\mathrm{el}} = \sum_A q_A \vec{R}_A,
+\qquad
+q_A = Z_A^{\mathrm{val}} - P_A.
+$$
+
+The high-level `compute_dipole` path uses **Mulliken** populations. The lower-level `dipole::compute_dipole` accepts any per-atom charge array (Mulliken or Löwdin). The sign convention is the one above: the vector points from the centre of negative charge toward the centre of positive charge. `nuclear_dipole` and `electronic_dipole` are reported separately.
 
 ### Unit Conversion
 
@@ -44,9 +54,10 @@ $$
 
 - **Nonpolar molecules**: $|\vec{\mu}| \approx 0$ D — symmetric charge distribution (CO₂, CH₄, H₂)
 - **Polar molecules**: $|\vec{\mu}| > 0$ — asymmetric charge distribution
-  - H₂O ≈ 1.85 D
-  - HF ≈ 1.83 D
-  - NH₃ ≈ 1.47 D
+  - H₂O experiment ≈ 1.85 D; EHT/Mulliken gives ≈ 3.30 D for the
+    standard geometry because the minimal basis overestimates the moment
+  - HF ≈ 1.83 D experiment
+  - NH₃ ≈ 1.47 D experiment
 - **Direction**: Points from the center of negative charge toward the center of positive charge
 
 ## Conformer Dependence
@@ -60,31 +71,46 @@ The dipole moment depends on the 3D geometry. Different conformers of the same m
 ```rust
 use sci_form::compute_dipole;
 
-let result = compute_dipole("O", None);
-// result.components: [f64; 3] — (μx, μy, μz)
-// result.magnitude: f64 — |μ| in Debye
+let result = compute_dipole(&elements, &positions)?;
+// result.vector: [f64; 3]          (Debye)
+// result.magnitude: f64            (Debye)
+// result.nuclear_dipole: Option<[f64; 3]>
+// result.electronic_dipole: Option<[f64; 3]>
 ```
 
 ### CLI
 
 ```bash
-sci-form dipole "O"
-# Output: JSON with components and magnitude
+sci-form dipole "[8,1,1]" "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]"
+# JSON with vector, magnitude, nuclear_dipole, electronic_dipole
 ```
 
 ### Python
 
 ```python
 import sci_form
-result = sci_form.dipole("O")
-print(result.magnitude)    # ~1.85 D for water
-print(result.components)   # [μx, μy, μz]
+result = sci_form.compute_dipole([8, 1, 1], coords)
+print(result.magnitude)          # 3.30 D for this EHT water geometry
+print(result.vector)             # [μx, μy, μz]
+print(result.nuclear_dipole)
+print(result.electronic_dipole)
+```
+
+### WASM
+
+```typescript
+const result = JSON.parse(compute_dipole("[8,1,1]", coordsJson));
+// result.vector, result.magnitude, result.nuclear_dipole, result.electronic_dipole
 ```
 
 ## Validation
 
-- **H₂O**: magnitude in range 1.5–2.5 D
-- **H₂**: magnitude ≈ 0 D (symmetric)
-- **CH₄**: magnitude ≈ 0 D (tetrahedral symmetry)
-- **HF**: dipole points from H toward F (more electronegative)
-- **Consistency**: $|\vec{\mu}| = \sqrt{\mu_x^2 + \mu_y^2 + \mu_z^2}$ always holds
+- **H₂O**: sanity gate 0.3–10 D; EHT/Mulliken gives 3.30 D for the
+  standard geometry, overestimating the 1.85 D experiment.
+- **H₂**: magnitude ≈ 0 D (symmetric).
+- **CH₄**: magnitude ≈ 0 D (tetrahedral symmetry).
+- **HF**: dipole points from H toward F (more electronegative).
+- **Consistency**: $|\vec{\mu}| = \sqrt{\mu_x^2 + \mu_y^2 + \mu_z^2}$ and
+  $\vec{\mu} = \vec{\mu}_{\mathrm{nuc}} + \vec{\mu}_{\mathrm{el}}`.
+- **SCF parity**: the STO-3G SCF dipole is separately validated against
+  PySCF (1.83e-7 D over 11 molecules); that gate does not cover the EHT path.

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 30
-- Pending: 90
+- Audited: 31
+- Pending: 89
 
 ## CLI catalogue
 
@@ -51,7 +51,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-028 | `ani` | Quantum chemistry | docs/algorithm/machine-learning-potentials.md, docs/api/cli.md | FIXED | El CLI ani solo construia redes para H/C/N/O, aunque ANI_ELEMENTS y la documentacion incluyen F/S/Cl: esos tres elementos fallaban con 'No model weights'. Ahora usa ANI_ELEMENTS (7 elementos); agua 0.240398 Ha y fuerzas identicas en CLI/Python/WASM; 22 tests ANI (incluye fuerzas vs diferencias finitas); Python devuelve ValueError para elementos no soportados; docs con ejemplo real y unidades Hartree corregidas. |
 | CLI-029 | `eeq` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | eeq aceptaba geometria vacia o coords desacompasadas y devolvia cargas [] con exit 0; Z=119 producia carga 0; -t -1 no se parseaba. Ahora compute_eeq_charges_checked valida geometria, Z=1..86 y carga finita (CLI/Python/WASM), -t -1 funciona; agua O -0.546085, H +0.273043, suma 0; Python ValueError y paridad WASM. Docs: ejemplo real, rango de elementos, firmas API corregidas y tabla de validacion separa EEQ base (sin gate externo) de EEQ-BC (multicharge). |
 | CLI-030 | `population` | Quantum chemistry | docs/algorithm/population-analysis.md, docs/api/cli.md | FIXED | population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population("O", None), population("O"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM. |
-| CLI-031 | `dipole` | Quantum chemistry | docs/algorithm/dipole-moments.md, docs/api/cli.md | PENDING |  |
+| CLI-031 | `dipole` | Quantum chemistry | docs/algorithm/dipole-moments.md, docs/api/cli.md | FIXED | dipole funciona y valida geometria/EHT (vacio, mismatch y Z=119 exit 1; paridad CLI/Python/WASM), pero la pagina dipole-moments tenia API inexistente (compute_dipole("O", None), components, population("O")), llamaba e·Å 'atomic units', usaba Z nuclear completo en vez de valencia y afirmaba un gate 1.5-2.5 D cuando el test real es 0.3-10 D. Docs corregidas con formula nuclear/electronica, descomposicion, ejemplo real de agua 3.302018 D y caveat EHT vs 1.85 D; test CLI de coherencia |mu| y descomposicion. |
 | CLI-032 | `esp` | Quantum chemistry | docs/algorithm/electrostatic-potential.md, docs/api/cli.md | PENDING |  |
 | CLI-033 | `dos` | Quantum chemistry | docs/algorithm/density-of-states.md, docs/api/cli.md | PENDING |  |
 | CLI-034 | `dos-multimethod` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -383,6 +383,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/population-analysis.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population("O", None), population("O"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM.
+
+### CLI-031 `dipole`
+
+- Category: Quantum chemistry
+- Example: `sci-form dipole '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/dipole-moments.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: dipole funciona y valida geometria/EHT (vacio, mismatch y Z=119 exit 1; paridad CLI/Python/WASM), pero la pagina dipole-moments tenia API inexistente (compute_dipole("O", None), components, population("O")), llamaba e·Å 'atomic units', usaba Z nuclear completo en vez de valencia y afirmaba un gate 1.5-2.5 D cuando el test real es 0.3-10 D. Docs corregidas con formula nuclear/electronica, descomposicion, ejemplo real de agua 3.302018 D y caveat EHT vs 1.85 D; test CLI de coherencia |mu| y descomposicion.
 
 ## Queue
 

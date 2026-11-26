@@ -346,3 +346,32 @@ fn population_validates_inputs_and_reports_per_ao_populations() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn dipole_reports_a_consistent_decomposition_and_validates_inputs() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["dipole", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["unit"], "Debye");
+    assert!((value["magnitude"].as_f64().unwrap() - 3.302018).abs() < 1e-5);
+    for axis in 0..3 {
+        let total = value["vector"][axis].as_f64().unwrap();
+        let parts = value["nuclear_dipole"][axis].as_f64().unwrap()
+            + value["electronic_dipole"][axis].as_f64().unwrap();
+        assert!((total - parts).abs() < 1e-9, "axis {axis}");
+    }
+
+    for args in [
+        vec!["dipole", "[]", "[]"],
+        vec!["dipole", elements, "[0,0,0]"],
+        vec!["dipole", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

@@ -975,15 +975,19 @@ sci-form dipole <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
 ```bash
-$ sci-form dipole "$EL" "$COORDS"
+$ sci-form dipole "[8,1,1]" "$WATER"
 {
-  "vector": [-3.409698969668939, -0.7030268699182814, -3.418342844600006],
-  "magnitude": 4.879073851338651,
+  "vector": [0.0, -5.332634334109798e-15, -3.3020180425330143],
+  "magnitude": 3.3020180425330143,
   "unit": "Debye",
-  "nuclear_dipole": [28.085597083396912, 5.735898877275735, 10.017142454130425],
-  "electronic_dipole": [-31.495296053065843, -6.438925747194016, -13.435485298730434]
+  "nuclear_dipole": [0.0, 0.0, -1.126833066],
+  "electronic_dipole": [0.0, -5.332634334109798e-15, -2.1751849765330147]
 }
 ```
+
+The decomposition satisfies `vector = nuclear_dipole + electronic_dipole`.
+The EHT/Mulliken water value (3.30 D) is larger than the 1.85 D experiment;
+see [dipole moments](/algorithm/dipole-moments).
 
 ---
 

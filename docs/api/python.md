@@ -354,9 +354,11 @@ Molecular dipole moment in **Debye**.
 
 ```python
 d = sci_form.compute_dipole(conf.elements, conf.coords)
-print(d.magnitude)   # 4.8790738513386565
-print(d.vector)      # [x, y, z] in Debye
-print(d.unit)        # "Debye"
+print(d.magnitude)          # Debye
+print(d.vector)             # [x, y, z] in Debye
+print(d.nuclear_dipole)     # optional decomposition
+print(d.electronic_dipole)  # optional decomposition
+print(d.unit)               # "Debye"
 ```
 
 > **Deprecated alias:** `dipole` → `compute_dipole`.

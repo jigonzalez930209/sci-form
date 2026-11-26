@@ -118,5 +118,9 @@
   "CLI-030": {
     "status": "FIXED",
     "notes": "population validaba CLI/core, pero Python no exponia mulliken_populations (documentado) y devolvia RuntimeError en coords malas; la pagina population-analysis tenia firmas inexistentes (compute_population(\"O\", None), population(\"O\"), gross_populations/bond_orders) y afirmaba que elementos sin EHT se avisaban, cuando el CLI falla. Anadido campo y ValueError en Python, ejemplos CLI/Python/WASM/Rust corregidos, ejemplo real de agua (cargas Mulliken -1.17214/+0.58607, 6 poblaciones AO) y aclarado warnings; paridad CLI/Python/WASM."
+  },
+  "CLI-031": {
+    "status": "FIXED",
+    "notes": "dipole funciona y valida geometria/EHT (vacio, mismatch y Z=119 exit 1; paridad CLI/Python/WASM), pero la pagina dipole-moments tenia API inexistente (compute_dipole(\"O\", None), components, population(\"O\")), llamaba e\u00b7\u00c5 'atomic units', usaba Z nuclear completo en vez de valencia y afirmaba un gate 1.5-2.5 D cuando el test real es 0.3-10 D. Docs corregidas con formula nuclear/electronica, descomposicion, ejemplo real de agua 3.302018 D y caveat EHT vs 1.85 D; test CLI de coherencia |mu| y descomposicion."
   }
 }
