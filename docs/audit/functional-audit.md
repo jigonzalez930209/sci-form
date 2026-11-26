@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 69
-- Pending: 51
+- Audited: 70
+- Pending: 50
 
 ## CLI catalogue
 
@@ -90,7 +90,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI. |
 | CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | space-group: --number y --symbol juntos elegian number en silencio y --number -1 se parseaba como flag. Ahora son mutuamente excluyentes (clap conflicts_with) y allow_hyphen_values; numeros 1-230 validados, simbolos con/sin espacio (P21/c) resuelven; P1=1 op, P-1=2, P21/c=4, Fm-3m=192, Ia-3d=96. Docs actualizadas; test CLI. |
 | CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PASS | all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI. |
-| CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests. |
 | CLI-071 | `hapticity` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-072 | `parse-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-073 | `write-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
@@ -695,6 +695,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **PASS**
 - Notes: all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI.
+
+### CLI-070 `periodic-molecule`
+
+- Category: Crystals & materials
+- Example: `sci-form periodic-molecule '[8,1,1]' "[[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3]]" --a 10 --b 10 --c 10`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests.
 
 ## Queue
 

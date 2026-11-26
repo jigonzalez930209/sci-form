@@ -124,14 +124,37 @@ pub fn build_periodic_molecule(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'cell'", cell_json, &e)),
     };
-    let unit = sci_form::create_unit_cell(cell[0], cell[1], cell[2], cell[3], cell[4], cell[5]);
-    let tolerance = if bond_tolerance > 0.0 {
-        Some(bond_tolerance)
-    } else {
-        None
+    let params = sci_form::materials::CellParameters {
+        a: cell[0],
+        b: cell[1],
+        c: cell[2],
+        alpha: cell[3],
+        beta: cell[4],
+        gamma: cell[5],
     };
-    let pm = sci_form::periodic::build_periodic_molecule(&elements, &frac_coords, &unit, tolerance);
-    serialize_or_error(&pm)
+    if let Err(error) = params.validate() {
+        return json_error(&error);
+    }
+    let unit = sci_form::materials::UnitCell::from_parameters(&params);
+    if !bond_tolerance.is_finite() || bond_tolerance < 0.0 {
+        return json_error(&format!(
+            "bond_tolerance must be finite and >= 0 Å (got {bond_tolerance})"
+        ));
+    }
+    let tolerance = if bond_tolerance == 0.0 {
+        None
+    } else {
+        Some(bond_tolerance)
+    };
+    match sci_form::periodic::build_periodic_molecule_checked(
+        &elements,
+        &frac_coords,
+        &unit,
+        tolerance,
+    ) {
+        Ok(pm) => serialize_or_error(&pm),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Detect haptic (η) metal–ring interactions and metallocene motifs.

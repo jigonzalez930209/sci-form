@@ -75,6 +75,63 @@ fn is_transition_metal(z: u8) -> bool {
 /// Build a periodic molecular graph from elements, fractional coordinates, and a unit cell.
 ///
 /// Automatically detects bonds using distance criteria with periodic images.
+/// Checked periodic-molecule builder for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty geometries, element/coordinate mismatches, non-finite
+/// coordinates, elements outside Z=1..=118, a degenerate cell and a negative
+/// or non-finite bond tolerance.
+pub fn build_periodic_molecule_checked(
+    elements: &[u8],
+    frac_coords: &[[f64; 3]],
+    cell: &UnitCell,
+    bond_tolerance: Option<f64>,
+) -> Result<PeriodicMolecule, String> {
+    if elements.is_empty() {
+        return Err("empty geometry: at least one atom is required".to_string());
+    }
+    if elements.len() != frac_coords.len() {
+        return Err(format!(
+            "elements length {} != fractional coordinates length {}",
+            elements.len(),
+            frac_coords.len()
+        ));
+    }
+    if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+        return Err(format!(
+            "periodic molecule supports elements Z=1..=118; got Z={element}"
+        ));
+    }
+    if let Some((index, value)) = frac_coords
+        .iter()
+        .flatten()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "fractional coordinate {index} is not finite ({value})"
+        ));
+    }
+    let volume = cell.volume();
+    if !volume.is_finite() || volume.abs() < 1e-12 {
+        return Err(format!("unit cell has a degenerate volume ({volume})"));
+    }
+    if let Some(tolerance) = bond_tolerance {
+        if !tolerance.is_finite() || tolerance < 0.0 {
+            return Err(format!(
+                "bond_tolerance must be finite and >= 0 Å (got {tolerance})"
+            ));
+        }
+    }
+    Ok(build_periodic_molecule(
+        elements,
+        frac_coords,
+        cell,
+        bond_tolerance,
+    ))
+}
+
 pub fn build_periodic_molecule(
     elements: &[u8],
     frac_coords: &[[f64; 3]],

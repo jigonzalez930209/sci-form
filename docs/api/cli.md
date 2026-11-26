@@ -1794,9 +1794,13 @@ sci-form periodic-molecule [OPTIONS] --a <A> --b <B> --c <C> <ELEMENTS> <FRAC_CO
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--a`, `--b`, `--c` | (required) | Lattice lengths in Å |
-| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees |
-| `--bond-tolerance <F>` | *absent* | Extra bonding tolerance in Å (omit for the default 0.3) |
+| `--a`, `--b`, `--c` | (required) | Lattice lengths in Å (> 0) |
+| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees (0° < angle < 180°) |
+| `--bond-tolerance <F>` | *absent* | Extra bonding tolerance in Å (finite, ≥ 0; omit for the default 0.3) |
+
+`FRAC_COORDS` must have one `[x,y,z]` triple per element and all values must
+be finite. Empty geometries, length mismatches, elements outside Z=1–118,
+degenerate cells and negative tolerances exit 1.
 
 ```bash
 $ sci-form periodic-molecule "$EL" "[[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3],[0.1,0.2,0.3]]" --a 10 --b 10 --c 10

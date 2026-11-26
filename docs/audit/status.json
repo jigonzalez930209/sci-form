@@ -274,5 +274,9 @@
   "CLI-069": {
     "status": "PASS",
     "notes": "all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI."
+  },
+  "CLI-070": {
+    "status": "FIXED",
+    "notes": "periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests."
   }
 }

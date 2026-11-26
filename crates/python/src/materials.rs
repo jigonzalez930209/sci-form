@@ -568,9 +568,23 @@ fn build_periodic_molecule(
         }
         frac.push([f[0], f[1], f[2]]);
     }
-    let unit = sci_form_core::create_unit_cell(a, b, c, alpha, beta, gamma);
-    let pm =
-        sci_form_core::periodic::build_periodic_molecule(&elements, &frac, &unit, bond_tolerance);
+    let params = sci_form_core::materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    params.validate().map_err(crate::errors::value_error)?;
+    let unit = sci_form_core::materials::UnitCell::from_parameters(&params);
+    let pm = sci_form_core::periodic::build_periodic_molecule_checked(
+        &elements,
+        &frac,
+        &unit,
+        bond_tolerance,
+    )
+    .map_err(crate::errors::value_error)?;
     let p = unit.parameters();
     Ok(PeriodicMoleculePy {
         n_atoms: pm.n_atoms,

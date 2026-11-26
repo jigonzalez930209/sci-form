@@ -526,25 +526,25 @@ pub enum Commands {
         /// JSON array of fractional coordinates
         frac_coords: String,
         /// Lattice length a in Å
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         a: f64,
         /// Lattice length b in Å
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         b: f64,
         /// Lattice length c in Å
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         c: f64,
         /// Lattice angle alpha in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         alpha: f64,
         /// Lattice angle beta in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         beta: f64,
         /// Lattice angle gamma in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         gamma: f64,
         /// Extra bonding tolerance in Å; omit the flag for the default 0.3
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         bond_tolerance: Option<f64>,
     },
     /// Detect haptic (η) metal-ring interactions and metallocene motifs

@@ -810,11 +810,23 @@ pub fn cmd_periodic_molecule(
             &e,
         ));
     });
-    let cell = sci_form::create_unit_cell(a, b, c, alpha, beta, gamma);
-    // `--bond-tolerance` omitted means "engine default" (blocker C-M5).
-    let tolerance = bond_tolerance;
-    let pm = sci_form::periodic::build_periodic_molecule(&elems, &frac, &cell, tolerance);
-    println!("{}", serde_json::to_string_pretty(&pm).unwrap());
+    let params = sci_form::materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    if let Err(error) = params.validate() {
+        fail(format!("Cell error: {error}"));
+    }
+    let cell = sci_form::materials::UnitCell::from_parameters(&params);
+    match sci_form::periodic::build_periodic_molecule_checked(&elems, &frac, &cell, bond_tolerance)
+    {
+        Ok(pm) => println!("{}", serde_json::to_string_pretty(&pm).unwrap()),
+        Err(error) => fail(format!("Periodic molecule error: {error}")),
+    }
 }
 
 pub fn cmd_hapticity(elements: &str, coords: &str, bonds: Option<&str>) {

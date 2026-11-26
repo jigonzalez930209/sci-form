@@ -1821,3 +1821,115 @@ fn space_group_lookup_and_listing_are_consistent() {
         assert_eq!(out.status.code(), Some(2));
     }
 }
+
+#[test]
+fn periodic_molecule_validates_cells_coordinates_and_tolerance() {
+    let elements = "[6,6]";
+    let frac = "[[0,0,0],[0.5,0.5,0.5]]";
+    let out = Command::new(bin())
+        .args([
+            "periodic-molecule",
+            elements,
+            frac,
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_atoms"], 2);
+    assert_eq!(value["cart_coords"][1], serde_json::json!([2.5, 2.5, 2.5]));
+    assert_eq!(value["cell"]["lattice"][0][0], 5.0);
+
+    for args in [
+        vec![
+            "periodic-molecule",
+            "[]",
+            "[]",
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ],
+        vec![
+            "periodic-molecule",
+            elements,
+            "[[0,0,0]]",
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ],
+        vec![
+            "periodic-molecule",
+            "[6]",
+            "[[0,0,0],[0.5,0.5,0.5]]",
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ],
+        vec![
+            "periodic-molecule",
+            "[119]",
+            "[[0,0,0]]",
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ],
+        vec![
+            "periodic-molecule",
+            elements,
+            frac,
+            "--a",
+            "0",
+            "--b",
+            "5",
+            "--c",
+            "5",
+        ],
+        vec![
+            "periodic-molecule",
+            elements,
+            frac,
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+            "--alpha",
+            "0",
+        ],
+        vec![
+            "periodic-molecule",
+            elements,
+            frac,
+            "--a",
+            "5",
+            "--b",
+            "5",
+            "--c",
+            "5",
+            "--bond-tolerance",
+            "-0.1",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
