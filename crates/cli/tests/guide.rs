@@ -1372,3 +1372,29 @@ fn gsm_mbh_htst_analysis_rejects_degenerate_paths_and_reports_a_saddle() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn whim_reports_planar_water_and_validates_geometry() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["whim", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let eigenvalues = value["eigenvalues"].as_array().unwrap();
+    assert_eq!(eigenvalues.len(), 3);
+    assert_eq!(eigenvalues[2], 0.0);
+    assert!(eigenvalues[0].as_f64().unwrap() >= eigenvalues[1].as_f64().unwrap());
+    assert!((value["total_spread"].as_f64().unwrap() - 0.09834814).abs() < 1e-8);
+
+    for args in [
+        vec!["whim", "[]", "[]"],
+        vec!["whim", elements, "[0,0,0]"],
+        vec!["whim", elements, coords, "--weighting", "foo"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

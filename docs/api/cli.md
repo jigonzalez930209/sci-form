@@ -1509,19 +1509,23 @@ sci-form whim [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--weighting <W>` | `mass` | Weighting: `unit`, `mass`, `volume`, `electronegativity` or `polarizability` |
 
 ```bash
-$ sci-form whim "$EL" "$COORDS"
+$ sci-form whim "[8,1,1]" "$WATER"
 {
-  "eigenvalues": [1.033237341984902, 0.25228372095377516, 0.08062139400291679],
-  "lambda": [1.033237341984902, 0.25228372095377516, 0.08062139400291679],
-  "nu": [0.7563174226339673, 0.18466867761255804, 0.05901389975347466],
-  "gamma": [-0.24577459077723623, -0.6156797284172242, -0.12340579807615487],
-  "eta": [1.6438974110884448, 2.849790381993459, 9.148746251418517],
-  "total_spread": 1.3661424569415939,
-  "anisotropy": 0.6767367754460833,
-  "directional": 0.008242361511986561,
-  "kurtosis": 13.64243404450042
+  "eigenvalues": [0.06416193779850124, 0.034186202920713456, 0.0],
+  "lambda": [0.06416193779850124, 0.034186202920713456, 0.0],
+  "nu": [0.6523960425615413, 0.3476039574384588, 0.0],
+  "gamma": [0.0, -2.462116930662336, 0.0],
+  "eta": [8.936011904761907, 7.062019780254124, 0.0],
+  "total_spread": 0.09834814071921469,
+  "anisotropy": 1.0,
+  "directional": 0.0,
+  "kurtosis": 15.99803168501603
 }
 ```
+
+Water is planar, so one eigenvalue and its shape moments are zero. Empty
+geometries and coordinate mismatches exit 1; see
+[WHIM descriptors](/algorithm/whim).
 
 ---
 

@@ -94,6 +94,21 @@ impl std::str::FromStr for WhimWeighting {
 }
 
 /// Compute WHIM descriptors from 3D coordinates with specified weighting.
+/// Checked WHIM descriptor calculation for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty geometries, coordinate mismatches and non-finite
+/// coordinates.
+pub fn compute_whim_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    weighting: WhimWeighting,
+) -> Result<WhimDescriptors, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    Ok(compute_whim(elements, positions, weighting))
+}
+
 pub fn compute_whim(
     elements: &[u8],
     positions: &[[f64; 3]],

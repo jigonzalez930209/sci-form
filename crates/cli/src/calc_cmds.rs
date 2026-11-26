@@ -527,8 +527,10 @@ pub fn cmd_whim(elements: &str, coords: &str, weighting: &str) {
     let w: sci_form::ml::whim::WhimWeighting = weighting
         .parse()
         .unwrap_or_else(|e| fail(format!("WHIM weighting error: {e}")));
-    let result = sci_form::ml::whim::compute_whim(&elems, &positions, w);
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    match sci_form::ml::whim::compute_whim_checked(&elems, &positions, w) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => crate::format::fail(format!("WHIM error: {error}")),
+    }
 }
 
 pub fn cmd_rdf(

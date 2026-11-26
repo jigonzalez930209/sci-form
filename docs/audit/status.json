@@ -230,5 +230,9 @@
   "CLI-058": {
     "status": "FIXED",
     "notes": "analyze-gsm-mbh-htst-step con endpoints identicos (ejemplo del catalogo) devolvia activation 9.3e36 kcal/mol, ts_coords ~1e16 A, frecuencias MBH a cero y rates 0 con exit 0. Causa: grow_string y refine_saddle aplicaban step_size*gradiente sin tope; ahora el desplazamiento se limita a step_size A, el backend rechaza caminos/TS no finitos o >1e4 A y activation no fisica, y el adaptador exige endpoints distintos y un TS interior por encima de ambos endpoints. Ejemplo del catalogo cambiado a etano staggered/120 (Ea 2.0818, Ea_rev 2.0971, TS 5.8435, imag -127.42 cm^-1); H2 monotono y endpoints identicos dan error claro. Docs con ejemplo real y caveat; tests CLI y unitarios GSM."
+  },
+  "CLI-059": {
+    "status": "FIXED",
+    "notes": "whim: geometria vacia o coords desacompasadas devolvian eigenvalores 0 y exit 0 (n=min(elements,positions)). Ahora compute_whim_checked valida geometria y CLI/Python/WASM devuelven error; agua planar da eigenvalues [0.0641619,0.0341862,0], total_spread 0.0983481, anisotropy 1.0; pesos unit/mass/volume/electronegativity/polarizability. Docs: nueva pagina whim con formulas y limites; ejemplo real; tests CLI y paridad Python/WASM."
   }
 }

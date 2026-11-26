@@ -346,7 +346,8 @@ fn compute_whim(
     let positions = crate::system::coords_to_positions(&coords);
     let w: sci_form_core::ml::whim::WhimWeighting =
         weighting.parse().map_err(crate::errors::value_error)?;
-    let d = sci_form_core::ml::whim::compute_whim(&elements, &positions, w);
+    let d = sci_form_core::ml::whim::compute_whim_checked(&elements, &positions, w)
+        .map_err(crate::errors::value_error)?;
     Ok(WhimDescriptorsPy {
         eigenvalues: d.eigenvalues,
         lambda_: d.lambda,

@@ -116,7 +116,10 @@ pub fn compute_whim(elements_json: &str, coords_flat_json: &str, weighting: &str
         Ok(w) => w,
         Err(e) => return crate::helpers::json_error(&e),
     };
-    crate::helpers::serialize_or_error(&sci_form::ml::whim::compute_whim(&elements, &positions, w))
+    match sci_form::ml::whim::compute_whim_checked(&elements, &positions, w) {
+        Ok(result) => crate::helpers::serialize_or_error(&result),
+        Err(error) => crate::helpers::json_error(&error),
+    }
 }
 
 /// Compute radial distribution function (RDF) descriptors.
