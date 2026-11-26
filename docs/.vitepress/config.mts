@@ -115,6 +115,7 @@ export default defineConfig({
             { text: 'Rings & Stereochemistry', link: '/algorithm/rings-stereo' },
             { text: 'Charges, TPSA & Fingerprints', link: '/algorithm/descriptors' },
             { text: 'Conformer Ensembles', link: '/algorithm/conformer-ensembles' },
+            { text: 'Property Ensemble', link: '/algorithm/property-ensemble' },
             { text: 'Distance Geometry', link: '/algorithm/distance-geometry' },
             { text: 'Bounds Matrix', link: '/algorithm/bounds-matrix' },
             { text: 'Embedding', link: '/algorithm/embedding' },

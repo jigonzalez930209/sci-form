@@ -86,6 +86,32 @@ with parameters $A = 7.76$, $B = 1.10$, $C = 1.40$ Hz (Altona–Sundaralingam, J
 
 <SvgDiagram src="/svg/nmr-karplus.svg" alt="Karplus curve with values at 0, 60, 90 and 180 degrees and the 5.28 Hz free-rotation average." />
 
+### Boltzmann ensemble averaging
+
+When several conformers are available, `compute_ensemble_j_couplings` averages
+each coupling with Boltzmann weights:
+
+$$
+w_i = \frac{e^{-(E_i-E_{\min})/k_BT}}{\sum_j e^{-(E_j-E_{\min})/k_BT}},
+\qquad
+J = \sum_i w_i J_i.
+$$
+
+The lowest-energy conformer dominates at low temperature; all conformers
+contribute as `T` grows. The public API rejects empty ensembles, mismatched
+coordinate/energy lengths, non-finite energies and non-positive temperatures
+instead of silently falling back to the first conformer.
+
+```mermaid
+flowchart LR
+    A[Conformer coordinates] --> B[Karplus J per conformer]
+    C[Energies] --> D[Boltzmann weights]
+    B --> E[Weighted average]
+    D --> E
+    E --> F[Ensemble J-couplings]
+```
+
+
 When 3D coordinates are available, the actual H–C–C–H dihedral angle $\phi$ is computed from the positions. When only topology is available, a **free-rotation average** is used:
 
 $$

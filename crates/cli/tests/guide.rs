@@ -188,3 +188,26 @@ fn filter_diverse_rejects_a_zero_cutoff() {
     let text = String::from_utf8_lossy(&out.stderr);
     assert!(text.contains("rmsd-cutoff"), "{text}");
 }
+
+#[test]
+fn ensemble_rejects_invalid_smiles() {
+    let out = Command::new(bin())
+        .args(["ensemble", "not_a_smiles"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("Ensemble error"), "{text}");
+}
+
+#[test]
+fn ensemble_j_couplings_rejects_mismatched_energies() {
+    let coords = "[[0,0,0,1,0,0,0,0,1]]";
+    let out = Command::new(bin())
+        .args(["ensemble-j-couplings", "CCO", coords, "[0.0,1.0]"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("same length"), "{text}");
+}

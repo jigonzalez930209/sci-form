@@ -2862,7 +2862,7 @@ pub fn compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn compute_tpsa_from_smiles(smiles: &str) -> Result<f64, SciFormError> {
-    let (elements, bonds) = elements_and_bonds(smiles)?;
+    let (elements, bonds, _) = elements_and_bonds(smiles)?;
     Ok(ml::compute_tpsa(&elements, &bonds))
 }
 
@@ -2870,7 +2870,7 @@ pub fn compute_tpsa_from_smiles(smiles: &str) -> Result<f64, SciFormError> {
 ///
 /// The bond order is encoded as 1 = single, 2 = double, 3 = triple and
 /// 4 = aromatic.
-type ElementsAndBonds = (Vec<u8>, Vec<(usize, usize, u8)>);
+type ElementsAndBonds = (Vec<u8>, Vec<(usize, usize, u8)>, Vec<bool>);
 
 fn elements_and_bonds(smiles: &str) -> Result<ElementsAndBonds, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
@@ -2893,7 +2893,14 @@ fn elements_and_bonds(smiles: &str) -> Result<ElementsAndBonds, SciFormError> {
             (a.index(), b.index(), order)
         })
         .collect();
-    Ok((elements, bonds))
+    let aromatic_atoms: Vec<bool> = (0..n)
+        .map(|i| {
+            mol.graph
+                .edges(graph::NodeIndex::new(i))
+                .any(|edge| matches!(edge.weight().order, graph::BondOrder::Aromatic))
+        })
+        .collect();
+    Ok((elements, bonds, aromatic_atoms))
 }
 
 /// Predict molecular properties using ensemble ML models, from a SMILES.
@@ -2904,8 +2911,8 @@ fn elements_and_bonds(smiles: &str) -> Result<ElementsAndBonds, SciFormError> {
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn predict_ensemble_from_smiles(smiles: &str) -> Result<ml::EnsembleResult, SciFormError> {
-    let (elements, bonds) = elements_and_bonds(smiles)?;
-    Ok(predict_ensemble(&elements, &bonds, &[], &[]))
+    let (elements, bonds, aromatic_atoms) = elements_and_bonds(smiles)?;
+    Ok(predict_ensemble(&elements, &bonds, &[], &aromatic_atoms))
 }
 
 /// Run short exploratory molecular dynamics with Velocity Verlet (NVE-like).
@@ -3887,6 +3894,34 @@ pub fn compute_ensemble_j_couplings(
     energies_kcal: &[f64],
     temperature_k: f64,
 ) -> Result<Vec<nmr::JCoupling>, SciFormError> {
+    if conformer_coords.is_empty() {
+        return Err(SciFormError::validation(
+            "at least one conformer is required",
+        ));
+    }
+    if conformer_coords.len() != energies_kcal.len() {
+        return Err(SciFormError::validation(
+            "conformer_coords and energies_kcal must have the same length",
+        ));
+    }
+    if !temperature_k.is_finite() || temperature_k <= 0.0 {
+        return Err(SciFormError::validation(
+            "temperature_k must be finite and > 0",
+        ));
+    }
+    if energies_kcal.iter().any(|energy| !energy.is_finite()) {
+        return Err(SciFormError::validation(
+            "conformer energies must be finite",
+        ));
+    }
+    if conformer_coords
+        .iter()
+        .any(|coords| coords.is_empty() || !coords.len().is_multiple_of(3))
+    {
+        return Err(SciFormError::validation(
+            "each conformer must be a non-empty flat xyz array (length multiple of 3)",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let positions: Vec<Vec<[f64; 3]>> = conformer_coords
         .iter()
@@ -4274,5 +4309,20 @@ mod tests {
     #[test]
     fn embed_diverse_zero_attempts_is_empty() {
         assert!(embed_diverse("CCO", 0, 1.0, 42).is_empty());
+    }
+    #[test]
+    fn ensemble_j_couplings_validate_their_inputs() {
+        let coords = embed("CCO", 42).coords;
+        assert!(compute_ensemble_j_couplings("CCO", &[], &[0.0], 298.15).is_err());
+        assert!(
+            compute_ensemble_j_couplings("CCO", &[coords.clone()], &[0.0, 1.0], 298.15).is_err()
+        );
+        assert!(compute_ensemble_j_couplings("CCO", &[vec![0.0, 0.0]], &[0.0], 298.15).is_err());
+        assert!(compute_ensemble_j_couplings("CCO", &[coords.clone()], &[0.0], 0.0).is_err());
+        assert!(
+            compute_ensemble_j_couplings("CCO", &[coords.clone()], &[f64::NAN], 298.15).is_err()
+        );
+        let couplings = compute_ensemble_j_couplings("CCO", &[coords], &[0.0], 298.15).unwrap();
+        assert!(!couplings.is_empty());
     }
 }

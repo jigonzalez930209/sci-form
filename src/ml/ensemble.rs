@@ -292,10 +292,12 @@ fn predict_pka_acidic(desc: &MolecularDescriptors, tpsa: f64) -> Option<f64> {
 }
 
 /// Predict basic pKa. Returns None if no basic group detected.
-fn predict_pka_basic(desc: &MolecularDescriptors) -> Option<f64> {
-    // Check for nitrogen atoms that could be basic
-    let has_nitrogen =
-        desc.n_hba > 0 && desc.sum_electronegativity / desc.n_heavy_atoms.max(1) as f64 > 2.6;
+fn predict_pka_basic(desc: &MolecularDescriptors, elements: &[u8]) -> Option<f64> {
+    // A basic centre must be a nitrogen atom. Hydrogen-bond acceptors alone
+    // (for example the oxygen of ethanol) do not make a molecule basic.
+    let has_nitrogen = elements
+        .iter()
+        .any(|&element| element == 7 && desc.n_hba > 0);
     if !has_nitrogen {
         return None;
     }
@@ -375,7 +377,7 @@ pub fn predict_ensemble(
 
     // pKa predictions
     let pka_acidic = predict_pka_acidic(desc, tpsa);
-    let pka_basic = predict_pka_basic(desc);
+    let pka_basic = predict_pka_basic(desc, elements);
 
     // Veber rules
     let tpsa_ok = tpsa <= 140.0;
@@ -595,5 +597,28 @@ mod tests {
             result.pka_acidic.is_some(),
             "Carboxylic acid should have pKa"
         );
+    }
+    #[test]
+    fn ethanol_has_no_basic_centre() {
+        let result = crate::predict_ensemble_from_smiles("CCO").unwrap();
+        assert!(result.pka_acidic.is_some());
+        assert!(
+            result.pka_basic.is_none(),
+            "ethanol has no nitrogen, pKa_basic must be None"
+        );
+    }
+
+    #[test]
+    fn methylamine_and_pyridine_have_basic_centres() {
+        let methylamine = crate::predict_ensemble_from_smiles("CN").unwrap();
+        assert!(methylamine.pka_basic.is_some());
+        assert!(methylamine.pka_basic.unwrap() > 8.0);
+        let pyridine = crate::predict_ensemble_from_smiles("n1ccccc1").unwrap();
+        eprintln!(
+            "pyridine pka_basic={:?} tpsa={} confidence={}",
+            pyridine.pka_basic, pyridine.tpsa, pyridine.confidence
+        );
+        assert!(pyridine.pka_basic.is_some());
+        assert!(pyridine.pka_basic.unwrap() < 8.0);
     }
 }

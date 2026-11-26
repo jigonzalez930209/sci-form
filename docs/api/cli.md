@@ -1231,6 +1231,26 @@ and an overall confidence score.
 sci-form ensemble <SMILES>
 ```
 
+```bash
+$ sci-form ensemble "CCO"
+{
+  "logp": -0.5850213822006243,
+  "logp_std": 0.9045703967460684,
+  "log_solubility": 0.3749356707863932,
+  "tpsa": 20.23,
+  "pka_acidic": 13.371400000000001,
+  "pka_basic": null,
+  "veber": { "tpsa_ok": true, "rotb_ok": true, "passes": true },
+  "bbb_permeable": true,
+  "bbb_score": 0.8,
+  "confidence": 0.6834003611388759
+}
+```
+
+`pka_basic` is `null` when the molecule has no nitrogen. The values are proxy
+heuristics; see [property ensemble](/algorithm/property-ensemble) for the
+pipeline and caveats.
+
 ### `parse-cif`, `write-cif`
 
 Read a CIF file into a JSON crystal structure and write it back. The path `-`
@@ -1301,8 +1321,10 @@ sci-form ensemble-j-couplings [OPTIONS] <SMILES> <CONFORMER_COORDS> <ENERGIES_KC
 |--------|---------|-------------|
 | `--temperature-k <F>` | `298.15` | Temperature in K |
 
-`CONFORMER_COORDS` is a JSON array of conformers (each a flat xyz array) and `ENERGIES_KCAL` a
-JSON array of the matching energies in kcal/mol.
+`CONFORMER_COORDS` is a JSON array of conformers (each a flat xyz array, length a multiple of 3)
+and `ENERGIES_KCAL` a JSON array of the matching energies in kcal/mol. Both arrays must have the
+same non-zero length; energies must be finite and the temperature must be positive. The command
+rejects mismatched inputs instead of silently using the first conformer.
 
 ```bash
 $ sci-form ensemble-j-couplings "CC" "[$COORDS]" "[0.0]"

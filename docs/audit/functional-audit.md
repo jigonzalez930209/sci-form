@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 16
-- Pending: 104
+- Audited: 18
+- Pending: 102
 
 ## CLI catalogue
 
@@ -37,8 +37,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-014 | `rmsd` | Structure & chemistry | docs/algorithm/molecular-alignment.md, docs/api/cli.md | PASS | Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG. |
 | CLI-015 | `embed-diverse` | Conformers | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | FIXED | SMILES invalido devolvia [] y exit 0; ahora conserva errores por intento y CLI exit 1; n_conformers=0 y cutoff<=0 rechazados; semilla determinista; 3 tests Rust + 2 guide; pagina conformer-ensembles y diagrama; WASM requiere base_seed bigint. |
 | CLI-016 | `filter-diverse` | Conformers | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | FIXED | Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas. |
-| CLI-017 | `ensemble` | Conformers | docs/api/cli.md, docs/benchmarks.md | PENDING |  |
-| CLI-018 | `ensemble-j-couplings` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-017 | `ensemble` | Conformers | docs/algorithm/property-ensemble.md, docs/api/cli.md | FIXED | pKa_basico se asignaba a etanol (sin N) y la aromaticidad no llegaba a descriptores. Ahora exige N real y propaga flags aromaticos: etanol base null, metilamina 11.1, piridina 5.2, acido acetico 4.15; tests unitarios y guide; pagina property-ensemble y diagrama. |
+| CLI-018 | `ensemble-j-couplings` | Conformers | docs/api/cli.md, docs/guide/cli.md | FIXED | Aceptaba energias desacompasadas, coords no multiplas de 3 y T=0, cayendo al primer conformero o generando NaN. Ahora valida longitudes, coords, energias finitas y T>0; test unitario y guide; seccion Boltzmann con diagrama en nmr-spectroscopy. |
 | CLI-019 | `eht` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-020 | `pm3` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
 | CLI-021 | `xtb` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
@@ -271,6 +271,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/conformer-ensembles.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas.
+
+### CLI-017 `ensemble`
+
+- Category: Conformers
+- Example: `sci-form ensemble "CCO"`
+- Docs: docs/algorithm/property-ensemble.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: pKa_basico se asignaba a etanol (sin N) y la aromaticidad no llegaba a descriptores. Ahora exige N real y propaga flags aromaticos: etanol base null, metilamina 11.1, piridina 5.2, acido acetico 4.15; tests unitarios y guide; pagina property-ensemble y diagrama.
+
+### CLI-018 `ensemble-j-couplings`
+
+- Category: Conformers
+- Example: `sci-form ensemble-j-couplings "CCO" '[[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]]' '[0.0]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: Aceptaba energias desacompasadas, coords no multiplas de 3 y T=0, cayendo al primer conformero o generando NaN. Ahora valida longitudes, coords, energias finitas y T>0; test unitario y guide; seccion Boltzmann con diagrama en nmr-spectroscopy.
 
 ## Queue
 
