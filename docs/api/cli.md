@@ -1150,12 +1150,16 @@ Compute ANI-TM atomic environment vectors (extended element set).
 sci-form aevs-tm <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
+Supported elements: H, C, N, O, F, Si, P, S, Cl, Ti, Cr, Mn, Fe, Co, Ni, Cu,
+Zn, Br, Ru, Pd, Ag, I, Pt, Au. The output has 176256 AEV entries per atom;
+empty geometries, coordinate mismatches and other elements exit 1.
+
 ```bash
-$ sci-form aevs-tm "$EL" "$COORDS"
+$ sci-form aevs-tm "[8,1,1]" "$WATER"
 {
   "aev_length": 176256,
-  "aevs": [[0.6041681147195205, 1.5593699558625387, "..."], "..."],
-  "n_atoms": 9
+  "aevs": [[1.2722657343158947, 0.29089551553524035, 2.2312095831493354e-05, "..."], "..."],
+  "n_atoms": 3
 }
 ```
 

@@ -512,7 +512,10 @@ pub fn cmd_optimize_geometry_eht(
 pub fn cmd_aevs_tm(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     let params = sci_form::ani::ani_tm::default_ani_tm_params();
-    let aevs = sci_form::ani::ani_tm::compute_aevs_tm(&elems, &positions, &params);
+    let aevs = match sci_form::ani::ani_tm::compute_aevs_tm_checked(&elems, &positions, &params) {
+        Ok(aevs) => aevs,
+        Err(error) => crate::format::fail(format!("ANI-TM AEV error: {error}")),
+    };
     let aev_length = aevs.first().map(|a| a.len()).unwrap_or(0);
     let payload = serde_json::json!({
         "n_atoms": elems.len(),

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 61
-- Pending: 59
+- Audited: 62
+- Pending: 58
 
 ## CLI catalogue
 
@@ -82,7 +82,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-059 | `whim` | Descriptors & machine learning | docs/algorithm/whim.md, docs/api/cli.md | FIXED | whim: geometria vacia o coords desacompasadas devolvian eigenvalores 0 y exit 0 (n=min(elements,positions)). Ahora compute_whim_checked valida geometria y CLI/Python/WASM devuelven error; agua planar da eigenvalues [0.0641619,0.0341862,0], total_spread 0.0983481, anisotropy 1.0; pesos unit/mass/volume/electronegativity/polarizability. Docs: nueva pagina whim con formulas y limites; ejemplo real; tests CLI y paridad Python/WASM. |
 | CLI-060 | `rdf` | Descriptors & machine learning | docs/algorithm/rdf-descriptors.md, docs/api/cli.md | FIXED | rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM. |
 | CLI-061 | `getaway` | Descriptors & machine learning | docs/algorithm/getaway.md, docs/api/cli.md | FIXED | getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad. |
-| CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/api/cli.md | PENDING |  |
+| CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/algorithm/machine-learning-potentials.md, docs/api/cli.md | FIXED | aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM. |
 | CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -631,6 +631,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/getaway.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad.
+
+### CLI-062 `aevs-tm`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form aevs-tm '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/machine-learning-potentials.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM.
 
 ## Queue
 

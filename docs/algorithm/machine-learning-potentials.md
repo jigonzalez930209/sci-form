@@ -53,6 +53,38 @@ The generalized descriptor module used by the MLFF path (`src/ml/symmetry_functi
 
 Total descriptor length: **320**. The element labels do not enter the descriptor at all. The radial block used to be filled with a zip of the shift and eta lists (only 16 of the 256 slots were ever computed); both the implementation and the F79 oracle now use the full grid.
 
+## ANI-TM extended AEVs
+
+`aevs-tm` computes atomic environment vectors for a 24-element ANI-TM set
+(base ANI-2x plus Si, P, Br, I, Ti, Cr, Mn, Fe, Co, Ni, Cu, Zn, Ru, Pd, Ag,
+Pt, Au):
+
+H, C, N, O, F, Si, P, S, Cl, Ti, Cr, Mn, Fe, Co, Ni, Cu, Zn, Br, Ru, Pd, Ag,
+I, Pt, Au.
+
+The default ANI-TM parameters use radial/angular cutoffs of 6.5/4.5 Å and a
+larger symmetry-function grid than ANI-2x. One atom's AEV has **176256**
+entries:
+
+| Block | Layout | Entries |
+|-------|--------|---------|
+| Radial | 24 species × (12 eta × 12 shift) | 3456 |
+| Angular | 300 unordered species pairs × (6 eta × 6 shift × 2 zeta × 8 theta) | 172800 |
+
+```bash
+$ sci-form aevs-tm "[8,1,1]" "$WATER"
+{
+  "aev_length": 176256,
+  "aevs": [[1.2722657343158947, 0.29089551553524035, 2.2312095831493354e-05, "..."], "..."],
+  "n_atoms": 3
+}
+```
+
+The command returns descriptors only; it does not evaluate an ANI-TM energy.
+Empty geometries, coordinate mismatches and elements outside the set are
+rejected. The output is large (176256 floats per atom), so prefer deriving it
+once and caching it.
+
 ## Weights
 
 `src/ani/weights.rs` implements a **bespoke binary container**:

@@ -1466,3 +1466,30 @@ fn getaway_handles_planar_molecules_and_validates_bonds() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn aevs_tm_reports_the_extended_layout_and_validates_elements() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["aevs-tm", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_atoms"], 3);
+    assert_eq!(value["aev_length"], 176256);
+    let aevs = value["aevs"].as_array().unwrap();
+    assert_eq!(aevs.len(), 3);
+    assert_eq!(aevs[0].as_array().unwrap().len(), 176256);
+
+    for args in [
+        vec!["aevs-tm", "[]", "[]"],
+        vec!["aevs-tm", elements, "[0,0,0]"],
+        vec!["aevs-tm", "[119]", "[0,0,0]"],
+        vec!["aevs-tm", "[2]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

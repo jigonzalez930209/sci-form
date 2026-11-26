@@ -193,7 +193,8 @@ fn compute_aevs_tm(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniTmAevsPy>
     }
     let positions = coords_to_positions(&coords);
     let params = sci_form_core::ani::ani_tm::default_ani_tm_params();
-    let aevs = sci_form_core::ani::ani_tm::compute_aevs_tm(&elements, &positions, &params);
+    let aevs = sci_form_core::ani::ani_tm::compute_aevs_tm_checked(&elements, &positions, &params)
+        .map_err(crate::errors::value_error)?;
     let aev_length = aevs.first().map(|a| a.len()).unwrap_or(0);
     Ok(AniTmAevsPy {
         n_atoms: elements.len(),

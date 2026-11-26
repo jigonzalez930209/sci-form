@@ -242,5 +242,9 @@
   "CLI-061": {
     "status": "FIXED",
     "notes": "getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad."
+  },
+  "CLI-062": {
+    "status": "FIXED",
+    "notes": "aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM."
   }
 }

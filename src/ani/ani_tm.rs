@@ -84,6 +84,30 @@ pub fn default_ani_tm_params() -> AevParams {
 /// Returns empty AEVs for atoms with unsupported elements, but logs
 /// unsupported species. Callers should validate elements beforehand
 /// using [`is_ani_tm_supported`].
+/// Checked ANI-TM AEV calculation for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty/mismatched/non-finite geometries and elements outside the
+/// 24-element ANI-TM set.
+pub fn compute_aevs_tm_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    params: &AevParams,
+) -> Result<Vec<Vec<f64>>, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if let Some((index, element)) = elements
+        .iter()
+        .enumerate()
+        .find(|(_, element)| !is_ani_tm_supported(**element))
+    {
+        return Err(format!(
+            "ANI-TM does not support element Z={element} at atom {index}; supported: H, C, N, O, F, Si, P, S, Cl, Ti, Cr, Mn, Fe, Co, Ni, Cu, Zn, Br, Ru, Pd, Ag, I, Pt, Au"
+        ));
+    }
+    Ok(compute_aevs_tm(elements, positions, params))
+}
+
 pub fn compute_aevs_tm(
     elements: &[u8],
     positions: &[[f64; 3]],

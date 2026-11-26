@@ -139,7 +139,11 @@ pub fn compute_aevs_tm(elements_json: &str, coords_flat_json: &str) -> String {
         Err(e) => return json_error(&e),
     };
     let params = sci_form::ani::ani_tm::default_ani_tm_params();
-    let aevs = sci_form::ani::ani_tm::compute_aevs_tm(&elements, &positions, &params);
+    let aevs = match sci_form::ani::ani_tm::compute_aevs_tm_checked(&elements, &positions, &params)
+    {
+        Ok(aevs) => aevs,
+        Err(error) => return json_error(&error),
+    };
     let aev_length = aevs.first().map(|a| a.len()).unwrap_or(0);
     serialize_or_error(&serde_json::json!({
         "n_atoms": elements.len(),
