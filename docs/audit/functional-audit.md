@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 65
-- Pending: 55
+- Audited: 66
+- Pending: 54
 
 ## CLI catalogue
 
@@ -86,7 +86,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-random-forest: features vacio paniqueaba en bootstrap (% n), filas ragged se aceptaban, y n_trees=0/max_depth=0/min_samples_split<2/min_samples_leaf=0/sample_fraction<=0 o >1 se aceptaban; sample-fraction negativo no parseaba. Ahora RandomForestConfig::validate + train_random_forest_checked validan matriz finita/no vacia/regular, targets y hiperparametros en CLI/Python/WASM; allow_hyphen_values. Ejemplo 4 muestras sigue dando 2.505 y RMSE 1.118045; docs con reglas y pagina tree-models; tests CLI/Python/WASM. |
 | CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM. |
 | CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/algorithm/ir-peak-assignment.md, docs/api/cli.md | FIXED | assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM. |
-| CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
+| CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI. |
 | CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
 | CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -663,6 +663,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/ir-peak-assignment.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM.
+
+### CLI-066 `cell`
+
+- Category: Crystals & materials
+- Example: `sci-form cell --a 5.43 --b 5.43 --c 5.43`
+- Docs: docs/algorithm/materials-assembly.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI.
 
 ## Queue
 

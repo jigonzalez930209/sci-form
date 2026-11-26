@@ -112,12 +112,35 @@ pub fn cmd_dos(elements: &str, coords: &str, sigma: f64, e_min: f64, e_max: f64,
 }
 
 pub fn cmd_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) {
-    let cell = sci_form::create_unit_cell(a, b, c, alpha, beta, gamma);
+    let params = sci_form::materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    if let Err(error) = params.validate() {
+        crate::format::fail(format!("Cell error: {error}"));
+    }
+    let cell = sci_form::materials::UnitCell::from_parameters(&params);
     let vol = cell.volume();
     let p = cell.parameters();
+    let snap = |value: f64| if value.abs() < 1e-12 { 0.0 } else { value };
+    let lattice: Vec<[f64; 3]> = cell.lattice.iter().map(|row| row.map(snap)).collect();
     println!(
-        "{{\"a\":{:.4},\"b\":{:.4},\"c\":{:.4},\"alpha\":{:.2},\"beta\":{:.2},\"gamma\":{:.2},\"volume\":{:.4},\"lattice\":{:?}}}",
-        p.a, p.b, p.c, p.alpha, p.beta, p.gamma, vol, cell.lattice
+        "{}",
+        serde_json::to_string_pretty(&serde_json::json!({
+            "a": p.a,
+            "b": p.b,
+            "c": p.c,
+            "alpha": p.alpha,
+            "beta": p.beta,
+            "gamma": p.gamma,
+            "volume": vol,
+            "lattice": lattice,
+        }))
+        .unwrap()
     );
 }
 

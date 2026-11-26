@@ -169,17 +169,17 @@ pub enum Commands {
     },
     /// Create a unit cell and show parameters
     Cell {
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         a: f64,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         b: f64,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         c: f64,
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         alpha: f64,
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         beta: f64,
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         gamma: f64,
     },
     /// Assemble a framework from a topology

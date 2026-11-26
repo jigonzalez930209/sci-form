@@ -60,6 +60,10 @@ $$
 V = \vec{a} \cdot (\vec{b} \times \vec{c}) = \det(M)
 $$
 
+The CLI and checked surfaces reject non-positive lengths, angles outside
+$(0^\circ, 180^\circ)$, and angle combinations whose volume factor is not
+positive. A degenerate cell is an error, not a silent warning.
+
 ### Periodic Boundary Conditions
 
 **Wrapping** fractional coordinates into $[0, 1)$:

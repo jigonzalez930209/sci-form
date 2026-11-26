@@ -1683,3 +1683,30 @@ fn assign_peaks_validates_frequency_intensity_and_mode_lengths() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn cell_validates_lattice_lengths_and_angles() {
+    let out = Command::new(bin())
+        .args(["cell", "--a", "5.43", "--b", "5.43", "--c", "5.43"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["volume"].as_f64().unwrap() - 160.103007).abs() < 1e-5);
+    assert_eq!(value["lattice"][1][0], 0.0);
+    assert_eq!(value["lattice"][2][2], 5.43);
+
+    for args in [
+        vec!["cell", "--a", "0", "--b", "5", "--c", "5"],
+        vec!["cell", "--a", "-5", "--b", "5", "--c", "5"],
+        vec!["cell", "--a", "5", "--b", "5", "--c", "5", "--alpha", "0"],
+        vec!["cell", "--a", "5", "--b", "5", "--c", "5", "--gamma", "180"],
+        vec![
+            "cell", "--a", "5", "--b", "5", "--c", "5", "--alpha", "0", "--beta", "0", "--gamma",
+            "0",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

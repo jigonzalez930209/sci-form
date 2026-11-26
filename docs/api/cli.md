@@ -1685,8 +1685,11 @@ sci-form cell [OPTIONS] --a <A> --b <B> --c <C>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--a`, `--b`, `--c` | (required) | Lattice parameters in Å |
-| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees |
+| `--a`, `--b`, `--c` | (required) | Lattice lengths in Å (> 0) |
+| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees (0° < angle < 180°) |
+
+Lengths must be finite and positive, and the angles must produce a positive
+cell volume; otherwise the command exits 1.
 
 ```bash
 $ sci-form cell --a 5.43 --b 5.43 --c 5.43
@@ -1697,7 +1700,7 @@ $ sci-form cell --a 5.43 --b 5.43 --c 5.43
   "alpha": 90.0,
   "beta": 90.0,
   "gamma": 90.0,
-  "volume": 160.103,
+  "volume": 160.10300699999996,
   "lattice": [[5.43, 0.0, 0.0], [0.0, 5.43, 0.0], [0.0, 0.0, 5.43]]
 }
 ```
