@@ -1710,3 +1710,58 @@ fn cell_validates_lattice_lengths_and_angles() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn assemble_validates_topology_metal_cell_and_supercell() {
+    let out = Command::new(bin())
+        .args([
+            "assemble",
+            "--topology",
+            "pcu",
+            "--a",
+            "10",
+            "--metal",
+            "30",
+            "--geometry",
+            "octahedral",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["atoms"].as_array().unwrap().len(), 7);
+    assert_eq!(value["labels"].as_array().unwrap().len(), 7);
+    assert_eq!(value["cell"]["lattice"][0][0], 10.0);
+    for atom in value["atoms"].as_array().unwrap() {
+        for coord in atom["frac_coords"].as_array().unwrap() {
+            let coord = coord.as_f64().unwrap();
+            assert!((0.0..1.0).contains(&coord), "{coord}");
+        }
+    }
+
+    let supercell = Command::new(bin())
+        .args(["assemble", "--supercell", "2"])
+        .output()
+        .unwrap();
+    let supercell_value: serde_json::Value = serde_json::from_slice(&supercell.stdout).unwrap();
+    assert_eq!(supercell_value["atoms"].as_array().unwrap().len(), 56);
+
+    for args in [
+        vec!["assemble", "--topology", "foo"],
+        vec!["assemble", "--geometry", "foo"],
+        vec!["assemble", "--a", "0"],
+        vec!["assemble", "--a", "-10"],
+        vec!["assemble", "--metal", "0"],
+        vec!["assemble", "--metal", "119"],
+        vec!["assemble", "--supercell", "0"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+
+    let negative = Command::new(bin())
+        .args(["assemble", "--supercell", "-1"])
+        .output()
+        .unwrap();
+    assert_eq!(negative.status.code(), Some(2));
+}

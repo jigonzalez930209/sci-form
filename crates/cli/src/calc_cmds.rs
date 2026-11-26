@@ -145,6 +145,19 @@ pub fn cmd_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) {
 }
 
 pub fn cmd_assemble(topology: &str, a: f64, metal: u8, geometry: &str, supercell: usize) {
+    if !a.is_finite() || a <= 0.0 {
+        fail(format!(
+            "Assemble error: lattice parameter a must be finite and > 0 Å (got {a})"
+        ));
+    }
+    if metal == 0 || metal > 118 {
+        fail(format!(
+            "Assemble error: metal atomic number must be in 1..=118 (got {metal})"
+        ));
+    }
+    if supercell == 0 {
+        fail("Assemble error: supercell must be >= 1".to_string());
+    }
     let geom = match geometry {
         "linear" => sci_form::materials::CoordinationGeometry::Linear,
         "trigonal" => sci_form::materials::CoordinationGeometry::Trigonal,

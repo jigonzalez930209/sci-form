@@ -186,13 +186,13 @@ pub enum Commands {
     Assemble {
         #[arg(short, long, default_value = "pcu")]
         topology: String,
-        #[arg(long, default_value_t = 10.0)]
+        #[arg(long, default_value_t = 10.0, allow_hyphen_values = true)]
         a: f64,
-        #[arg(long, default_value_t = 30)]
+        #[arg(long, default_value_t = 30, allow_hyphen_values = true)]
         metal: u8,
         #[arg(long, default_value = "octahedral")]
         geometry: String,
-        #[arg(long, default_value_t = 1)]
+        #[arg(long, default_value_t = 1, allow_hyphen_values = true)]
         supercell: usize,
     },
     /// Run ANI ML Potential calculation

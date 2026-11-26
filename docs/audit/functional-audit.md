@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 66
-- Pending: 54
+- Audited: 67
+- Pending: 53
 
 ## CLI catalogue
 
@@ -87,7 +87,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM. |
 | CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/algorithm/ir-peak-assignment.md, docs/api/cli.md | FIXED | assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM. |
 | CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI. |
-| CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
+| CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI. |
 | CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -671,6 +671,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/materials-assembly.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI.
+
+### CLI-067 `assemble`
+
+- Category: Crystals & materials
+- Example: `sci-form assemble --topology pcu --metal 30 --geometry octahedral --a 10.0`
+- Docs: docs/algorithm/materials-assembly.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI.
 
 ## Queue
 

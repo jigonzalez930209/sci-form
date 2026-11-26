@@ -1718,10 +1718,13 @@ sci-form assemble [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `-t, --topology <T>` | `pcu` | Framework topology, any name accepted by `Topology::from_name` (`pcu`, `dia`, `sql`, `bcu`, `fcu`, `nbo`, `pts`, `kgm`, `hxl`, `pillared_sql`, `acs`, `afw`, `sod`, `xah`, `tfy`) |
-| `--a <F>` | `10.0` | Lattice parameter a in Å |
-| `--metal <N>` | `30` | Metal atomic number |
+| `--a <F>` | `10.0` | Lattice parameter a in Å (finite, > 0) |
+| `--metal <N>` | `30` | Metal atomic number in 1–118 |
 | `--geometry <G>` | `octahedral` | Coordination geometry: `linear`, `trigonal`, `tetrahedral`, `square_planar` or `octahedral` |
-| `--supercell <N>` | `1` | Replication factor |
+| `--supercell <N>` | `1` | Replication factor (≥ 1) |
+
+Invalid topologies/geometries, a non-positive `a`, an invalid metal atomic
+number and `--supercell 0` exit 1.
 
 ```bash
 $ sci-form assemble --topology pcu --metal 30 --geometry octahedral --a 10.0

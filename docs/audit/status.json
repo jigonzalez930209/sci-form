@@ -262,5 +262,9 @@
   "CLI-066": {
     "status": "FIXED",
     "notes": "cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI."
+  },
+  "CLI-067": {
+    "status": "FIXED",
+    "notes": "assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI."
   }
 }
