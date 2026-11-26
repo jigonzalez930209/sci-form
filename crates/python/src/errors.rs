@@ -201,6 +201,8 @@ pub(crate) fn smiles_or_engine_error(message: impl Into<String>, smiles: &str) -
     let message = message.into();
     if is_parse_error(&message) {
         value_error(smiles_error(&message, smiles))
+    } else if message.contains("coords length") {
+        value_error(message)
     } else {
         engine_error(message)
     }

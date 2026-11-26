@@ -158,5 +158,9 @@
   "CLI-040": {
     "status": "FIXED",
     "notes": "optimize-framework aceptaba max_iter=0, tolerancias/step 0, indices fixed-atoms fuera de rango (p.ej. [99]) e ignoraba silenciosamente una celda parcial (--a solo); angulos/longitudes invalidos solo avisaban y producian volumen no positivo. Ahora FrameworkOptConfig::validate (max_iter>=1, tols/step>0, fixed<n, lattice finita/no singular) y CellParameters::validate (longitudes>0, angulos 0..180, volumen>0) se aplican en CLI/Python/WASM; --a/--b/--c deben ir juntos; allow_hyphen_values. Anadida pagina framework-optimization con diagrama BFGS/SD, PBC (solo wrap), salida y limites; docs CLI actualizadas; tests unitarios y CLI; paridad Python/WASM."
+  },
+  "CLI-041": {
+    "status": "FIXED",
+    "notes": "uff funciona (CCO: 6.993048 kcal/mol, coincide con el ejemplo) y valida SMILES/coords; un defecto de taxonomia Python hacia RuntimeError en coords mal y lo etiquetaba como error de SMILES. Ahora smiles_or_engine_error devuelve ValueError con el mensaje de coords; test Python y CLI; docs correctas (kcal/mol)."
   }
 }

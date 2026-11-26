@@ -166,6 +166,10 @@ def test_rmsd_matrix():
 
 def test_uff_energy():
     assert finite(sci_form.uff_energy("CCO", CCO))
+    with pytest.raises(ValueError):
+        sci_form.compute_uff_energy("CCO", [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_uff_energy("not_a_smiles", CCO)
 
 
 def test_mmff94_energy():

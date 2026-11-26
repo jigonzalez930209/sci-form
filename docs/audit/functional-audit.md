@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 40
-- Pending: 80
+- Audited: 41
+- Pending: 79
 
 ## CLI catalogue
 
@@ -61,7 +61,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-038 | `eht-gradient` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | eht-gradient funciona (agua energy 92.5777 eV, RMS 78.0930, suma ~1e-8; F80 vs diferencias finitas PASS) y valida geometria/EHT. Defectos: Python devolvia RuntimeError para Z=119 (ahora ValueError); la pagina extended-huckel-theory tenia APIs inexistentes con SMILES (eht_calculate("C6H6", None), eht_orbital_mesh(...)), no documentaba gradientes; anadida seccion con diagrama, paso 1e-5 A, coste 6N, invariancia traslacional y ejemplos reales Rust/Python/WASM. Test CLI de RMS/suma/errores. |
 | CLI-039 | `optimize-geometry-eht` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | optimize-geometry-eht: el campo step_size se ignoraba (max_step fijo 0.2), max_steps=0 y thresholds=0 se aceptaban, flags negativos fallaban al parsear y Python devolvia RuntimeError. Ahora EhtOptConfig::validate exige max_steps>=1, thresholds>0 y step_size>0; step_size se mapea a max_step con default 0.2 (preserva el comportamiento previo), allow_hyphen_values, Python ValueError, tests unitarios (traza y efecto real de step_size) y CLI; docs con default 0.2 y nota de converged=false/exit 0. |
 | CLI-040 | `optimize-framework` | Gradients & optimisation | docs/algorithm/framework-optimization.md, docs/api/cli.md | FIXED | optimize-framework aceptaba max_iter=0, tolerancias/step 0, indices fixed-atoms fuera de rango (p.ej. [99]) e ignoraba silenciosamente una celda parcial (--a solo); angulos/longitudes invalidos solo avisaban y producian volumen no positivo. Ahora FrameworkOptConfig::validate (max_iter>=1, tols/step>0, fixed<n, lattice finita/no singular) y CellParameters::validate (longitudes>0, angulos 0..180, volumen>0) se aplican en CLI/Python/WASM; --a/--b/--c deben ir juntos; allow_hyphen_values. Anadida pagina framework-optimization con diagrama BFGS/SD, PBC (solo wrap), salida y limites; docs CLI actualizadas; tests unitarios y CLI; paridad Python/WASM. |
-| CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-041 | `uff` | Gradients & optimisation | docs/api/cli.md, docs/guide/cli.md | FIXED | uff funciona (CCO: 6.993048 kcal/mol, coincide con el ejemplo) y valida SMILES/coords; un defecto de taxonomia Python hacia RuntimeError en coords mal y lo etiquetaba como error de SMILES. Ahora smiles_or_engine_error devuelve ValueError con el mensaje de coords; test Python y CLI; docs correctas (kcal/mol). |
 | CLI-042 | `uff-breakdown` | Gradients & optimisation | docs/api/cli.md | PENDING |  |
 | CLI-043 | `mmff94-breakdown` | Gradients & optimisation | docs/api/cli.md | PENDING |  |
 | CLI-044 | `sasa` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -463,6 +463,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/framework-optimization.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: optimize-framework aceptaba max_iter=0, tolerancias/step 0, indices fixed-atoms fuera de rango (p.ej. [99]) e ignoraba silenciosamente una celda parcial (--a solo); angulos/longitudes invalidos solo avisaban y producian volumen no positivo. Ahora FrameworkOptConfig::validate (max_iter>=1, tols/step>0, fixed<n, lattice finita/no singular) y CellParameters::validate (longitudes>0, angulos 0..180, volumen>0) se aplican en CLI/Python/WASM; --a/--b/--c deben ir juntos; allow_hyphen_values. Anadida pagina framework-optimization con diagrama BFGS/SD, PBC (solo wrap), salida y limites; docs CLI actualizadas; tests unitarios y CLI; paridad Python/WASM.
+
+### CLI-041 `uff`
+
+- Category: Gradients & optimisation
+- Example: `sci-form uff "CCO" '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: uff funciona (CCO: 6.993048 kcal/mol, coincide con el ejemplo) y valida SMILES/coords; un defecto de taxonomia Python hacia RuntimeError en coords mal y lo etiquetaba como error de SMILES. Ahora smiles_or_engine_error devuelve ValueError con el mensaje de coords; test Python y CLI; docs correctas (kcal/mol).
 
 ## Queue
 
