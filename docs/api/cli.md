@@ -888,7 +888,10 @@ $ sci-form hf3c "$EL" "$COORDS"
 
 ### `cisd`
 
-Compute CISD excited states from an internal STO-3G RHF calculation.
+Compute CISD excited states from an internal STO-3G RHF calculation. The
+reference must be closed-shell (even electron count) and use an element with an
+STO-3G contraction (H, C, N, O, F, P, S, Cl); `--n-states` must be at least 1.
+Excitation energies are relative to the CI ground state.
 
 ```
 sci-form cisd [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
@@ -896,27 +899,31 @@ sci-form cisd [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--n-states <N>` | `5` | Number of excited states to report |
+| `--n-states <N>` | `5` | Number of excited states to report (≥ 1; capped at the number of states in the CI space) |
 
 ```bash
-$ sci-form cisd "$EL" "$COORDS" --n-states 1
+$ sci-form cisd "[8,1,1]" "$WATER" --n-states 1
 {
   "excitations": [
     {
-      "energy": 0.4585478005172503,
-      "energy_ev": 12.477721208496853,
-      "wavelength_nm": 99.3644519927016,
-      "oscillator_strength": 0.30569853367816624,
-      "dominant_transition": [[12, 13]],
+      "energy": 0.4191404324575245,
+      "energy_ev": 11.405392104191437,
+      "wavelength_nm": 108.70664670479528,
+      "oscillator_strength": 0.2694557295780764,
+      "dominant_transition": [[4, 5]],
       "character": "singles",
-      "singles_weight": 1.0
+      "singles_weight": 0.9643154491140016
     }
   ],
-  "correlation_energy": -0.13837407597225154,
-  "n_csfs": 15393,
-  "approximation": "perturbative"
+  "correlation_energy": -0.04885002271124961,
+  "n_csfs": 141,
+  "approximation": "full"
 }
 ```
+
+`dominant_transition` uses zero-based spatial orbital indices. The reported
+`oscillator_strength` is the proxy `2/3·ΔE·singles_weight`, not a transition
+dipole; see [configuration interaction](/algorithm/configuration-interaction).
 
 ---
 

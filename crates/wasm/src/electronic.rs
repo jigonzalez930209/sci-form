@@ -122,40 +122,10 @@ pub fn compute_cisd(elements_json: &str, coords_flat_json: &str, n_states: usize
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let system = sci_form::scf::types::MolecularSystem::from_angstrom(&elements, &positions, 0, 1);
-    let scf_config = sci_form::scf::scf_loop::ScfConfig::default();
-    let scf = sci_form::scf::scf_loop::run_scf(&system, &scf_config);
-    if !scf.converged {
-        return json_error("RHF/STO-3G SCF did not converge; CISD requires a converged reference");
+    match sci_form::hf::compute_cisd_from_geometry(&elements, &positions, n_states) {
+        Ok(result) => serialize_or_error(&result.cisd),
+        Err(error) => json_error(&error),
     }
-
-    let basis =
-        sci_form::scf::basis::BasisSet::sto3g(&system.atomic_numbers, &system.positions_bohr);
-    let n_basis = basis.n_basis;
-    let engine = sci_form::scf::two_electron::TwoElectronIntegrals::compute(&basis);
-    let n_pair = n_basis * (n_basis + 1) / 2;
-    let mut eris = vec![0.0f64; n_pair * (n_pair + 1) / 2];
-    for i in 0..n_basis {
-        for j in 0..n_basis {
-            for k in 0..n_basis {
-                for l in 0..n_basis {
-                    eris[sci_form::hf::integrals::eri_index(i, j, k, l, n_basis)] =
-                        engine.get(i, j, k, l);
-                }
-            }
-        }
-    }
-
-    let n_occupied = scf.n_electrons / 2;
-    let result = sci_form::hf::compute_cisd(
-        &scf.orbital_energies,
-        &scf.mo_coefficients,
-        &eris,
-        n_basis,
-        n_occupied,
-        n_states,
-    );
-    serialize_or_error(&result)
 }
 
 /// Compute ANI-TM atomic environment vectors (24-element extended set).

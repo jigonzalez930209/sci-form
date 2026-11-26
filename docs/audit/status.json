@@ -102,5 +102,9 @@
   "CLI-026": {
     "status": "FIXED",
     "notes": "ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion."
+  },
+  "CLI-027": {
+    "status": "FIXED",
+    "notes": "CISD aceptaba n_states=0, radicales de capa abierta y elementos sin base STO-3G (Z=119 panico, exit 101); dominant_transition devolvia (virtual, ocupado) al reves. Ahora comparte compute_cisd_from_geometry con CLI/Python/WASM, exige n_states>=1, capa cerrada y H/C/N/O/F/P/S/Cl, y devuelve (ocupado, virtual): agua HOMO 4 -> LUMO 5, E_corr -0.04885002 Ha (PySCF -0.04885003), 141 CSFs, aproximacion full; tests Rust/CLI y pagina configuration-interaction."
   }
 }

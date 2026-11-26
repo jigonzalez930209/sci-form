@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 26
-- Pending: 94
+- Audited: 27
+- Pending: 93
 
 ## CLI catalogue
 
@@ -47,7 +47,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-024 | `hf3c` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | HF-3c con Z=119 hacia panic (slice fuera de rango, exit 101). Ahora valida H/C/N/O/F/P/S/Cl y devuelve error exit 1; test unitario + guide; docs indican el conjunto soportado. |
 | CLI-025 | `uhf` | Quantum chemistry | docs/algorithm/open-shell-hf.md, docs/api/cli.md | PASS | CH3 doblete: total -39.06969 Ha, S2 0.75863 (contaminacion 0.00863), gap 18.898 eV, 33 iteraciones; agua singlete -74.963023 Ha coincide con HF; multiplicidad 0/incompatible y coords mal rechazadas; Python/WASM paridad; pagina open-shell-hf. |
 | CLI-026 | `rohf` | Quantum chemistry | docs/algorithm/open-shell-hf.md, docs/api/cli.md | FIXED | ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion. |
-| CLI-027 | `cisd` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-027 | `cisd` | Quantum chemistry | docs/algorithm/configuration-interaction.md, docs/api/cli.md | FIXED | CISD aceptaba n_states=0, radicales de capa abierta y elementos sin base STO-3G (Z=119 panico, exit 101); dominant_transition devolvia (virtual, ocupado) al reves. Ahora comparte compute_cisd_from_geometry con CLI/Python/WASM, exige n_states>=1, capa cerrada y H/C/N/O/F/P/S/Cl, y devuelve (ocupado, virtual): agua HOMO 4 -> LUMO 5, E_corr -0.04885002 Ha (PySCF -0.04885003), 141 CSFs, aproximacion full; tests Rust/CLI y pagina configuration-interaction. |
 | CLI-028 | `ani` | Quantum chemistry | docs/api/cli.md | PENDING |  |
 | CLI-029 | `eeq` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-030 | `population` | Quantum chemistry | docs/algorithm/population-analysis.md, docs/api/cli.md | PENDING |  |
@@ -351,6 +351,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/open-shell-hf.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion.
+
+### CLI-027 `cisd`
+
+- Category: Quantum chemistry
+- Example: `sci-form cisd '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' --n-states 1`
+- Docs: docs/algorithm/configuration-interaction.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: CISD aceptaba n_states=0, radicales de capa abierta y elementos sin base STO-3G (Z=119 panico, exit 101); dominant_transition devolvia (virtual, ocupado) al reves. Ahora comparte compute_cisd_from_geometry con CLI/Python/WASM, exige n_states>=1, capa cerrada y H/C/N/O/F/P/S/Cl, y devuelve (ocupado, virtual): agua HOMO 4 -> LUMO 5, E_corr -0.04885002 Ha (PySCF -0.04885003), 141 CSFs, aproximacion full; tests Rust/CLI y pagina configuration-interaction.
 
 ## Queue
 

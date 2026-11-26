@@ -441,39 +441,13 @@ pub fn cmd_ir_spectrum_broadened(
 
 pub fn cmd_cisd(elements: &str, coords: &str, n_states: usize) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
-    let system = sci_form::scf::types::MolecularSystem::from_angstrom(&elems, &positions, 0, 1);
-    let scf_config = sci_form::scf::scf_loop::ScfConfig::default();
-    let scf = sci_form::scf::scf_loop::run_scf(&system, &scf_config);
-    if !scf.converged {
-        eprintln!("CISD error: RHF/STO-3G SCF did not converge");
-        std::process::exit(1);
-    }
-    let basis =
-        sci_form::scf::basis::BasisSet::sto3g(&system.atomic_numbers, &system.positions_bohr);
-    let n_basis = basis.n_basis;
-    let engine = sci_form::scf::two_electron::TwoElectronIntegrals::compute(&basis);
-    let n_pair = n_basis * (n_basis + 1) / 2;
-    let mut eris = vec![0.0f64; n_pair * (n_pair + 1) / 2];
-    for i in 0..n_basis {
-        for j in 0..n_basis {
-            for k in 0..n_basis {
-                for l in 0..n_basis {
-                    eris[sci_form::hf::integrals::eri_index(i, j, k, l, n_basis)] =
-                        engine.get(i, j, k, l);
-                }
-            }
+    match sci_form::hf::compute_cisd_from_geometry(&elems, &positions, n_states) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result.cisd).unwrap()),
+        Err(error) => {
+            eprintln!("CISD error: {error}");
+            std::process::exit(1);
         }
     }
-    let n_occupied = scf.n_electrons / 2;
-    let result = sci_form::hf::compute_cisd(
-        &scf.orbital_energies,
-        &scf.mo_coefficients,
-        &eris,
-        n_basis,
-        n_occupied,
-        n_states,
-    );
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
 }
 
 pub fn cmd_dos_multimethod(

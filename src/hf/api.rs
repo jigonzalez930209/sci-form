@@ -404,4 +404,145 @@ mod tests {
         let error = solve_hf3c(&[119], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
         assert!(error.contains("no STO-3G basis"), "{error}");
     }
+
+    #[test]
+    fn cisd_from_water_geometry_reports_a_reference_and_states() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let result = compute_cisd_from_geometry(&elements, &positions, 2).unwrap();
+        assert!(result.scf_converged);
+        assert!(
+            (result.scf_energy + 74.963).abs() < 0.01,
+            "{}",
+            result.scf_energy
+        );
+        assert_eq!(result.n_basis, 7);
+        assert_eq!(result.n_occupied, 5);
+        assert_eq!(result.cisd.excitations.len(), 2);
+        assert!(result.cisd.correlation_energy < 0.0);
+        assert!(result.cisd.excitations[0].energy > 0.0);
+        // HOMO (spatial 4) -> LUMO (spatial 5), in (occupied, virtual) order.
+        assert_eq!(result.cisd.excitations[0].dominant_transition, vec![(4, 5)]);
+    }
+
+    #[test]
+    fn cisd_rejects_zero_states_open_shells_and_missing_bases() {
+        let water = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let zero = compute_cisd_from_geometry(&[8, 1, 1], &water, 0).unwrap_err();
+        assert!(zero.contains("n_states"), "{zero}");
+
+        let radical = compute_cisd_from_geometry(
+            &[6, 1, 1, 1],
+            &[
+                [0.0, 0.0, 0.0],
+                [1.09, 0.0, 0.0],
+                [-0.36, 1.03, 0.0],
+                [-0.36, -0.52, 0.89],
+            ],
+            1,
+        )
+        .unwrap_err();
+        assert!(radical.contains("closed-shell"), "{radical}");
+
+        let unsupported = compute_cisd_from_geometry(&[12], &[[0.0, 0.0, 0.0]], 1).unwrap_err();
+        assert!(unsupported.contains("STO-3G basis"), "{unsupported}");
+        let helium = compute_cisd_from_geometry(&[2], &[[0.0, 0.0, 0.0]], 1).unwrap_err();
+        assert!(helium.contains("no STO-3G basis"), "{helium}");
+    }
+}
+
+/// CISD result together with the RHF/STO-3G reference it was built from.
+#[derive(Debug)]
+pub struct CisdGeometryResult {
+    /// CISD result relative to the CI ground state.
+    pub cisd: super::CisdResult,
+    /// Total RHF/STO-3G reference energy in Hartree.
+    pub scf_energy: f64,
+    /// Whether the reference SCF converged.
+    pub scf_converged: bool,
+    /// Number of basis functions in the reference.
+    pub n_basis: usize,
+    /// Number of doubly occupied reference orbitals.
+    pub n_occupied: usize,
+}
+
+/// Run STO-3G RHF and then CISD from a geometry.
+///
+/// This is the shared entry point behind the CLI, Python and WASM `cisd`
+/// surfaces. It validates the closed-shell reference, the basis availability
+/// and the requested number of states before running the SCF, so unsupported
+/// elements or open-shell radicals return an error instead of panicking or
+/// silently dropping an electron.
+pub fn compute_cisd_from_geometry(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    n_states: usize,
+) -> Result<CisdGeometryResult, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    for &element in elements {
+        if !matches!(element, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17) {
+            return Err(format!(
+                "CISD supports H, C, N, O, F, P, S and Cl; element Z={element} has no STO-3G basis in this backend"
+            ));
+        }
+    }
+    if n_states == 0 {
+        return Err("n_states must be >= 1".to_string());
+    }
+    let system = crate::scf::types::MolecularSystem::from_angstrom(elements, positions, 0, 1);
+    let basis = crate::scf::basis::BasisSet::sto3g(&system.atomic_numbers, &system.positions_bohr);
+    let n_basis = basis.n_basis;
+    let n_electrons: usize = elements.iter().map(|&element| element as usize).sum();
+    if n_basis == 0 || n_basis < n_electrons / 2 {
+        return Err(format!(
+            "STO-3G basis is not available for this composition (n_basis={n_basis}, electrons={n_electrons})"
+        ));
+    }
+    if n_electrons % 2 != 0 {
+        return Err(format!(
+            "CISD requires a closed-shell even electron count (got {n_electrons}); odd-electron radicals need ROHF/UHF"
+        ));
+    }
+    let scf_config = crate::scf::scf_loop::ScfConfig::default();
+    let scf = crate::scf::scf_loop::run_scf(&system, &scf_config);
+    if !scf.converged {
+        return Err(
+            "RHF/STO-3G SCF did not converge; CISD requires a converged reference".to_string(),
+        );
+    }
+    let engine = crate::scf::two_electron::TwoElectronIntegrals::compute(&basis);
+    let n_pair = n_basis * (n_basis + 1) / 2;
+    let mut eris = vec![0.0f64; n_pair * (n_pair + 1) / 2];
+    for i in 0..n_basis {
+        for j in 0..n_basis {
+            for k in 0..n_basis {
+                for l in 0..n_basis {
+                    eris[super::integrals::eri_index(i, j, k, l, n_basis)] = engine.get(i, j, k, l);
+                }
+            }
+        }
+    }
+    let n_occupied = n_electrons / 2;
+    Ok(CisdGeometryResult {
+        cisd: super::compute_cisd(
+            &scf.orbital_energies,
+            &scf.mo_coefficients,
+            &eris,
+            n_basis,
+            n_occupied,
+            n_states,
+        ),
+        scf_energy: scf.total_energy,
+        scf_converged: scf.converged,
+        n_basis,
+        n_occupied,
+    })
 }

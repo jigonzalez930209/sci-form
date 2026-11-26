@@ -307,15 +307,18 @@ pub fn compute_cisd(
                 } else {
                     (det.beta, reference.beta)
                 };
-                let mut removed = det_mask & !ref_mask;
-                let mut added = ref_mask & !det_mask;
-                while removed != 0 && added != 0 {
+                // `hole` is occupied in the reference and empty in the
+                // determinant; `particle` is the virtual orbital occupied in
+                // the determinant. The public pair is (occupied, virtual).
+                let mut hole = ref_mask & !det_mask;
+                let mut particle = det_mask & !ref_mask;
+                while hole != 0 && particle != 0 {
                     transitions.push((
-                        removed.trailing_zeros() as usize,
-                        added.trailing_zeros() as usize,
+                        hole.trailing_zeros() as usize,
+                        particle.trailing_zeros() as usize,
                     ));
-                    removed &= removed - 1;
-                    added &= added - 1;
+                    hole &= hole - 1;
+                    particle &= particle - 1;
                 }
             }
         }

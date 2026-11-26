@@ -483,47 +483,17 @@ fn compute_gfn2(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> {
 #[pyo3(signature = (elements, coords, n_states=5))]
 fn compute_cisd(elements: Vec<u8>, coords: Vec<f64>, n_states: usize) -> PyResult<CisdResultPy> {
     let positions = validate_coords(&elements, &coords)?;
-
-    // STO-3G RHF SCF (shared engine).
-    let system =
-        sci_form_core::scf::types::MolecularSystem::from_angstrom(&elements, &positions, 0, 1);
-    let scf_config = sci_form_core::scf::scf_loop::ScfConfig::default();
-    let scf = sci_form_core::scf::scf_loop::run_scf(&system, &scf_config);
-    if !scf.converged {
-        return Err(crate::errors::engine_error(
-            "RHF/STO-3G SCF did not converge; CISD requires a converged reference",
-        ));
-    }
-
-    // AO ERIs in the packed layout the CISD driver expects.
-    let basis =
-        sci_form_core::scf::basis::BasisSet::sto3g(&system.atomic_numbers, &system.positions_bohr);
-    let n_basis = basis.n_basis;
-    let engine = sci_form_core::scf::two_electron::TwoElectronIntegrals::compute(&basis);
-    let n_pair = n_basis * (n_basis + 1) / 2;
-    let mut eris = vec![0.0f64; n_pair * (n_pair + 1) / 2];
-    for i in 0..n_basis {
-        for j in 0..n_basis {
-            for k in 0..n_basis {
-                for l in 0..n_basis {
-                    eris[sci_form_core::hf::integrals::eri_index(i, j, k, l, n_basis)] =
-                        engine.get(i, j, k, l);
-                }
+    let result = sci_form_core::hf::compute_cisd_from_geometry(&elements, &positions, n_states)
+        .map_err(|error| {
+            if error.contains("did not converge") {
+                crate::errors::engine_error(error)
+            } else {
+                crate::errors::value_error(error)
             }
-        }
-    }
-
-    let n_occupied = scf.n_electrons / 2;
-    let result = sci_form_core::hf::compute_cisd(
-        &scf.orbital_energies,
-        &scf.mo_coefficients,
-        &eris,
-        n_basis,
-        n_occupied,
-        n_states,
-    );
+        })?;
     Ok(CisdResultPy {
         excitations: result
+            .cisd
             .excitations
             .iter()
             .map(|e| CisdExcitationPy {
@@ -531,18 +501,18 @@ fn compute_cisd(elements: Vec<u8>, coords: Vec<f64>, n_states: usize) -> PyResul
                 energy_ev: e.energy_ev,
                 wavelength_nm: e.wavelength_nm,
                 oscillator_strength: e.oscillator_strength,
-                dominant_transition: e.dominant_transition.iter().map(|t| [t.0, t.1]).collect(),
+                dominant_transition: e.dominant_transition.iter().map(|&(a, b)| [a, b]).collect(),
                 character: e.character.clone(),
                 singles_weight: e.singles_weight,
             })
             .collect(),
-        correlation_energy: result.correlation_energy,
-        n_csfs: result.n_csfs,
-        approximation: result.approximation,
-        scf_energy: scf.total_energy,
-        scf_converged: scf.converged,
-        n_basis,
-        n_occupied,
+        correlation_energy: result.cisd.correlation_energy,
+        n_csfs: result.cisd.n_csfs,
+        approximation: result.cisd.approximation,
+        scf_energy: result.scf_energy,
+        scf_converged: result.scf_converged,
+        n_basis: result.n_basis,
+        n_occupied: result.n_occupied,
     })
 }
 

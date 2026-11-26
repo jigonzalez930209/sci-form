@@ -181,6 +181,17 @@ def test_cisd():
     result = sci_form.compute_cisd(E, C, n_states=3)
     assert len(result.excitations) <= 3
     assert finite(result.correlation_energy)
+    assert result.scf_converged
+    assert result.n_basis > 0
+    assert result.n_occupied > 0
+    assert finite(result.scf_energy)
+
+
+def test_cisd_rejects_invalid_inputs():
+    with pytest.raises(ValueError):
+        sci_form.compute_cisd(E, C, n_states=0)
+    with pytest.raises(ValueError):
+        sci_form.compute_cisd([2], [0.0, 0.0, 0.0], 1)
 
 
 def test_eht():

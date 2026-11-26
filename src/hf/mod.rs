@@ -26,7 +26,7 @@ pub mod scf;
 pub mod scf_trait;
 pub mod srb;
 
-pub use api::{solve_hf3c, Hf3cResult, HfConfig};
+pub use api::{compute_cisd_from_geometry, solve_hf3c, CisdGeometryResult, Hf3cResult, HfConfig};
 pub use cisd::{compute_cisd, CisdExcitation, CisdResult};
 pub use scf_trait::{
     HfScfSolver, Pm3ScfSolver, ScfConvergenceConfig, ScfOutput, ScfSolver, XtbScfSolver,

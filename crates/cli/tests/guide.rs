@@ -223,3 +223,36 @@ fn hf3c_rejects_an_unsupported_element_without_panicking() {
     assert!(text.contains("no STO-3G basis"), "{text}");
     assert!(!text.contains("panicked"), "{text}");
 }
+
+#[test]
+fn cisd_reports_full_ci_for_water_and_rejects_invalid_inputs() {
+    let water_elements = "[8,1,1]";
+    let water_coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["cisd", water_elements, water_coords, "--n-states", "1"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["approximation"], "full");
+    assert_eq!(value["n_csfs"], 141);
+    assert!((value["correlation_energy"].as_f64().unwrap() + 0.04885).abs() < 1e-4);
+
+    let zero = Command::new(bin())
+        .args(["cisd", water_elements, water_coords, "--n-states", "0"])
+        .output()
+        .unwrap();
+    assert_eq!(zero.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&zero.stderr).contains("n_states"));
+
+    let radical = Command::new(bin())
+        .args([
+            "cisd",
+            "[6,1,1,1]",
+            "[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(radical.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&radical.stderr).contains("closed-shell"));
+}

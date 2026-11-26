@@ -709,8 +709,13 @@ are not physically meaningful ANI-2x energies.
 def compute_cisd(elements: list[int], coords: list[float], n_states: int = 5) -> CisdResult
 ```
 
-CISD excited states from an internal STO-3G RHF calculation. `correlation_energy` and each
-excitation's `energy` are in **Hartree**; `energy_ev` is the same excitation in **eV**.
+CISD excited states from an internal STO-3G RHF calculation. The reference must
+be closed-shell (even electron count) and use an element with an STO-3G
+contraction (H, C, N, O, F, P, S, Cl); `n_states` must be at least 1.
+`correlation_energy` and each excitation's `energy` are in **Hartree**;
+`energy_ev` is the same excitation in **eV**. The geometry entry point returns
+the reference values as well, so `scf_energy`, `scf_converged`, `n_basis` and
+`n_occupied` are available on the result.
 
 ```python
 cisd = sci_form.compute_cisd(conf.elements, conf.coords, n_states=2)
@@ -790,7 +795,7 @@ ANI-TM atomic environment vectors over the extended element set (24 elements). D
 | `Gfn2Result` | as `XtbResult` plus `dispersion_energy` (eV), `dispersion_2_body_energy` (eV), `halogen_bond_energy` (eV), `atomic_dipoles` (Debye), `atomic_quadrupoles` |
 | `Hf3cResult` | `energy`, `hf_energy`, `nuclear_repulsion`, `d3_energy`, `gcp_energy`, `srb_energy`, `orbital_energies` (Hartree), `scf_iterations`, `converged`, `n_basis`, `n_electrons`, `homo_energy`, `lumo_energy`, `gap` (Hartree), `mulliken_charges` (e) |
 | `AniResult` | `energy` (Hartree), `forces` (Hartree/Å), `species`, `atomic_energies` (Hartree), `aevs` |
-| `CisdResult` | `excitations`, `correlation_energy` (Hartree), `n_csfs`, `approximation` |
+| `CisdResult` | `excitations`, `correlation_energy` (Hartree), `n_csfs`, `approximation`, `scf_energy` (Hartree), `scf_converged`, `n_basis`, `n_occupied` |
 | `CisdExcitation` | `energy` (Hartree), `energy_ev` (eV), `wavelength_nm`, `oscillator_strength`, `dominant_transition`, `character`, `singles_weight` |
 | `AniTmAevs` | `aev_length`, `aevs`, `n_atoms` |
 

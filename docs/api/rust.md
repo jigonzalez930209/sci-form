@@ -1169,8 +1169,25 @@ pub fn compute_cisd(
 ```
 
 CISD excited states. `correlation_energy` is in **Hartree**; each excitation carries `energy`
-(Hartree) and `energy_ev` (eV). The high-level entry point `compute_cisd` on the Python and
-WASM surfaces runs the internal STO-3G RHF plus the ERIs for you.
+(Hartree) and `energy_ev` (eV).
+
+The high-level geometry entry point is shared by the CLI, Python and WASM
+surfaces:
+
+```rust
+// sci_form::hf::compute_cisd_from_geometry
+pub fn compute_cisd_from_geometry(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    n_states: usize,
+) -> Result<CisdGeometryResult, String>
+```
+
+It validates the geometry, the STO-3G basis and the closed-shell electron
+count, runs the RHF reference, transforms the ERIs to the MO basis and returns
+the CISD result together with `scf_energy`, `scf_converged`, `n_basis` and
+`n_occupied`. An unsupported element, an odd electron count, `n_states == 0`
+or a non-converged reference returns `Err` instead of panicking.
 
 ### `compute_dos_multimethod`
 
