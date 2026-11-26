@@ -985,3 +985,82 @@ fn cpm_reports_charges_and_validates_elements_and_dielectrics() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn simplified_neb_path_validates_parameters_and_coordinates() {
+    let smiles = "CCO";
+    let coords = "[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]";
+    let out = Command::new(bin())
+        .args([
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--n-images",
+            "3",
+            "--n-iter",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let images = value["images"].as_array().unwrap();
+    assert_eq!(images.len(), 3);
+    for (index, image) in images.iter().enumerate() {
+        assert_eq!(image["index"], index);
+        assert!(image["potential_energy_kcal_mol"]
+            .as_f64()
+            .unwrap()
+            .is_finite());
+    }
+
+    for args in [
+        vec![
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--n-images",
+            "1",
+        ],
+        vec![
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--n-iter",
+            "0",
+        ],
+        vec![
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--spring-k",
+            "-0.1",
+        ],
+        vec![
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--step-size",
+            "0",
+        ],
+        vec![
+            "simplified-neb-path",
+            smiles,
+            coords,
+            coords,
+            "--step-size",
+            "-0.01",
+        ],
+        vec!["simplified-neb-path", "not_a_smiles", coords, coords],
+        vec!["simplified-neb-path", smiles, "[0,0,0]", coords],
+        vec!["simplified-neb-path", smiles, "[]", "[]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

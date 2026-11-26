@@ -1817,11 +1817,15 @@ sci-form simplified-neb-path [OPTIONS] <SMILES> <START_COORDS> <END_COORDS>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--n-images <N>` | `8` | Number of images along the path |
-| `--n-iter <N>` | `50` | Number of relaxation iterations |
-| `--spring-k <F>` | `0.1` | Harmonic spring constant between adjacent images |
-| `--step-size <F>` | `0.01` | Cartesian update step size |
+| `--n-images <N>` | `8` | Number of images along the path (≥ 2) |
+| `--n-iter <N>` | `50` | Number of relaxation iterations (> 0) |
+| `--spring-k <F>` | `0.1` | Harmonic spring constant between adjacent images (finite, ≥ 0; 0 disables coupling) |
+| `--step-size <F>` | `0.01` | Cartesian update step size (finite, > 0) |
 | `--method <M>` | `uff` | Energy backend: `uff`, `mmff94`, `pm3`, `xtb`, `gfn1`, `gfn2`, `hf3c` |
+
+Start and end coordinates must each contain `3 × n_atoms` finite values. This is
+a spring-coupled gradient relaxation, not a climbing-image/tangent-projected
+NEB. Use `neb-energy`/`neb-gradient` for single-image evaluations.
 
 ```bash
 $ sci-form simplified-neb-path "CCO" "$COORDS" "$COORDS" --n-images 2 --n-iter 2

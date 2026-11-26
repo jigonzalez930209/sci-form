@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 48
-- Pending: 72
+- Audited: 49
+- Pending: 71
 
 ## CLI catalogue
 
@@ -69,7 +69,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-046 | `alpb` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | FIXED | alpb (feature experimental-alpb): -d -1 se parseaba como flag y el ejemplo de docs tenia born radii obsoletos (2.742). Ahora allow_hyphen_values, dielectric>=1, ejemplo real de agua (radios 1.7556/1.7117, electrostatica -2.57810, nonpolar 0.60845, total -1.96965), nota de feature/cargas cero/fallback 1.70; seccion ALPB en implicit-solvation; F84 vs tblite PASS; test CLI feature-gated y paridad Python/WASM. |
 | CLI-047 | `d4` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | FIXED | d4: geometria vacia devolvia ceros, coords desacompasadas paniqueaban (src/xtb/d4.rs:675) y Z=119 devolvia ceros. Ahora compute_d4_energy_checked valida geometria y Z=1..118 en CLI/Python/WASM (ValueError/exit1); agua e2 -0.000356543 Ha, total -0.2237338 kcal/mol, ATM 1.5e-10. La pagina experimental/d4 tenia formula CN Fermi incorrecta (es erf + factor EN con k4/k5/k6 reales), afirmaba C6 sin CN/carga (falso), campos two_body_energy inexistentes y ejemplo obsoleto; corregida con F46 25 moleculas 6.2e-10 Ha, cobertura Z y limites. Tests CLI feature-gated y paridad Python/WASM. |
 | CLI-048 | `cpm` | Surface, solvation & dispersion | docs/api/cli.md, docs/guide/cli.md | FIXED | cpm: geometria vacia paniqueaba (nalgebra), coords desacompasadas se truncaban silenciosamente (3 elementos -> 1 carga), Z=119 usaba parametros C por defecto y dielectric -1 se aceptaba; -m -5 se parseaba como flag. Ahora compute_cpm_charges_checked valida geometria, elementos soportados (H,C,N,O,F,P,S,Cl,Fe,Cu,Zn,Br,I), dielectric>=1, mu/charge_tol finitos, max_iter>=1 y mu_per_atom; allow_hyphen_values. Docs: J_ij estaba en kcal/mol (es eV), ejemplo real de agua (total -5.41563, electrostatica -8.51522), cobertura y limite LAMMPS; tests CLI y paridad Python/WASM. |
-| CLI-049 | `simplified-neb-path` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-049 | `simplified-neb-path` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | simplified-neb-path: spring_k negativo/NaN y step_size negativo/NaN no se validaban (NaN pasaba el <=0), los flags negativos se parseaban como opciones y las coords no se comprobaban finitas. Ahora validacion finita con spring_k>=0, step>0, coords finitas y allow_hyphen_values; CCO start=end n=3 genera 3 imagenes con energias finitas y nota de que no es CI-NEB. Docs con limites de opciones; test CLI de imagenes y errores; Python usa el mismo core. |
 | CLI-050 | `neb-energy` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-051 | `neb-gradient` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -527,6 +527,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: cpm: geometria vacia paniqueaba (nalgebra), coords desacompasadas se truncaban silenciosamente (3 elementos -> 1 carga), Z=119 usaba parametros C por defecto y dielectric -1 se aceptaba; -m -5 se parseaba como flag. Ahora compute_cpm_charges_checked valida geometria, elementos soportados (H,C,N,O,F,P,S,Cl,Fe,Cu,Zn,Br,I), dielectric>=1, mu/charge_tol finitos, max_iter>=1 y mu_per_atom; allow_hyphen_values. Docs: J_ij estaba en kcal/mol (es eV), ejemplo real de agua (total -5.41563, electrostatica -8.51522), cobertura y limite LAMMPS; tests CLI y paridad Python/WASM.
+
+### CLI-049 `simplified-neb-path`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form simplified-neb-path "CCO" '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]' '[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]' --n-images 3 --n-iter 3`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: simplified-neb-path: spring_k negativo/NaN y step_size negativo/NaN no se validaban (NaN pasaba el <=0), los flags negativos se parseaban como opciones y las coords no se comprobaban finitas. Ahora validacion finita con spring_k>=0, step>0, coords finitas y allow_hyphen_values; CCO start=end n=3 genera 3 imagenes con energias finitas y nota de que no es CI-NEB. Docs con limites de opciones; test CLI de imagenes y errores; Python usa el mismo core.
 
 ## Queue
 

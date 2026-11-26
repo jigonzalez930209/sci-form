@@ -138,10 +138,10 @@ pub enum Commands {
         #[arg(long, default_value_t = 50)]
         n_iter: usize,
         /// Harmonic spring constant between adjacent images
-        #[arg(long, default_value_t = 0.1)]
+        #[arg(long, default_value_t = 0.1, allow_hyphen_values = true)]
         spring_k: f64,
         /// Cartesian update step size
-        #[arg(long, default_value_t = 0.01)]
+        #[arg(long, default_value_t = 0.01, allow_hyphen_values = true)]
         step_size: f64,
         /// Energy backend: uff, mmff94, pm3, xtb, gfn1, gfn2, hf3c
         #[arg(long, default_value = "uff")]

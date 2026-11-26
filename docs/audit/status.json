@@ -190,5 +190,9 @@
   "CLI-048": {
     "status": "FIXED",
     "notes": "cpm: geometria vacia paniqueaba (nalgebra), coords desacompasadas se truncaban silenciosamente (3 elementos -> 1 carga), Z=119 usaba parametros C por defecto y dielectric -1 se aceptaba; -m -5 se parseaba como flag. Ahora compute_cpm_charges_checked valida geometria, elementos soportados (H,C,N,O,F,P,S,Cl,Fe,Cu,Zn,Br,I), dielectric>=1, mu/charge_tol finitos, max_iter>=1 y mu_per_atom; allow_hyphen_values. Docs: J_ij estaba en kcal/mol (es eV), ejemplo real de agua (total -5.41563, electrostatica -8.51522), cobertura y limite LAMMPS; tests CLI y paridad Python/WASM."
+  },
+  "CLI-049": {
+    "status": "FIXED",
+    "notes": "simplified-neb-path: spring_k negativo/NaN y step_size negativo/NaN no se validaban (NaN pasaba el <=0), los flags negativos se parseaban como opciones y las coords no se comprobaban finitas. Ahora validacion finita con spring_k>=0, step>0, coords finitas y allow_hyphen_values; CCO start=end n=3 genera 3 imagenes con energias finitas y nota de que no es CI-NEB. Docs con limites de opciones; test CLI de imagenes y errores; Python usa el mismo core."
   }
 }

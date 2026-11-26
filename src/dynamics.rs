@@ -439,8 +439,13 @@ pub fn compute_simplified_neb_path(
     if n_iter == 0 {
         return Err("n_iter must be > 0".to_string());
     }
-    if step_size <= 0.0 {
-        return Err("step_size must be > 0".to_string());
+    if !step_size.is_finite() || step_size <= 0.0 {
+        return Err(format!(
+            "step_size must be finite and > 0 (got {step_size})"
+        ));
+    }
+    if !spring_k.is_finite() || spring_k < 0.0 {
+        return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
     }
 
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
@@ -450,6 +455,16 @@ pub fn compute_simplified_neb_path(
         return Err(format!(
             "start/end coords must each have length {} (3 * n_atoms)",
             n_xyz
+        ));
+    }
+    if let Some((index, value)) = start_coords
+        .iter()
+        .chain(end_coords.iter())
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "start/end coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
         ));
     }
 
@@ -744,8 +759,13 @@ pub fn compute_simplified_neb_path_configurable(
     if n_iter == 0 {
         return Err("n_iter must be > 0".to_string());
     }
-    if step_size <= 0.0 {
-        return Err("step_size must be > 0".to_string());
+    if !step_size.is_finite() || step_size <= 0.0 {
+        return Err(format!(
+            "step_size must be finite and > 0 (got {step_size})"
+        ));
+    }
+    if !spring_k.is_finite() || spring_k < 0.0 {
+        return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
     }
 
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
@@ -755,6 +775,16 @@ pub fn compute_simplified_neb_path_configurable(
         return Err(format!(
             "start/end coords must each have length {} (3 * n_atoms)",
             n_xyz
+        ));
+    }
+    if let Some((index, value)) = start_coords
+        .iter()
+        .chain(end_coords.iter())
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "start/end coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
         ));
     }
 
