@@ -1751,8 +1751,8 @@ sci-form space-group [OPTIONS]
 
 | Option | Description |
 |--------|-------------|
-| `--number <N>` | ITC number (1–230) |
-| `--symbol <S>` | Hermann-Mauguin symbol, e.g. `"P 21/c"` |
+| `--number <N>` | ITC number (1–230); mutually exclusive with `--symbol` |
+| `--symbol <S>` | Hermann-Mauguin symbol, e.g. `"P 21/c"` or `"P21/c"` |
 
 ```bash
 $ sci-form space-group --number 14

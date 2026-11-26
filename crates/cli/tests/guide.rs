@@ -1765,3 +1765,59 @@ fn assemble_validates_topology_metal_cell_and_supercell() {
         .unwrap();
     assert_eq!(negative.status.code(), Some(2));
 }
+
+#[test]
+fn space_group_lookup_and_listing_are_consistent() {
+    let by_number = Command::new(bin())
+        .args(["space-group", "--number", "14"])
+        .output()
+        .unwrap();
+    assert_eq!(by_number.status.code(), Some(0));
+    let number_value: serde_json::Value = serde_json::from_slice(&by_number.stdout).unwrap();
+    assert_eq!(number_value["number"], 14);
+    assert_eq!(number_value["symbol"], "P 21/c");
+    assert_eq!(number_value["operations"].as_array().unwrap().len(), 4);
+
+    let by_symbol = Command::new(bin())
+        .args(["space-group", "--symbol", "P21/c"])
+        .output()
+        .unwrap();
+    assert_eq!(by_symbol.status.code(), Some(0));
+    let symbol_value: serde_json::Value = serde_json::from_slice(&by_symbol.stdout).unwrap();
+    assert_eq!(symbol_value["number"], 14);
+
+    let cubic = Command::new(bin())
+        .args(["space-group", "--number", "225"])
+        .output()
+        .unwrap();
+    let cubic_value: serde_json::Value = serde_json::from_slice(&cubic.stdout).unwrap();
+    assert_eq!(cubic_value["operations"].as_array().unwrap().len(), 192);
+
+    let all = Command::new(bin())
+        .arg("all-space-groups")
+        .output()
+        .unwrap();
+    assert_eq!(all.status.code(), Some(0));
+    let all_value: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
+    let all = all_value.as_array().unwrap();
+    assert_eq!(all.len(), 230);
+    assert_eq!(all[0], serde_json::json!([1, "P 1"]));
+    assert_eq!(all[229], serde_json::json!([230, "I a -3 d"]));
+
+    for args in [
+        vec!["space-group", "--number", "0"],
+        vec!["space-group", "--number", "231"],
+        vec!["space-group", "--symbol", "foo"],
+        vec!["space-group"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+    for args in [
+        vec!["space-group", "--number", "14", "--symbol", "P 1"],
+        vec!["space-group", "--number", "-1"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+    }
+}

@@ -266,5 +266,13 @@
   "CLI-067": {
     "status": "FIXED",
     "notes": "assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI."
+  },
+  "CLI-068": {
+    "status": "FIXED",
+    "notes": "space-group: --number y --symbol juntos elegian number en silencio y --number -1 se parseaba como flag. Ahora son mutuamente excluyentes (clap conflicts_with) y allow_hyphen_values; numeros 1-230 validados, simbolos con/sin espacio (P21/c) resuelven; P1=1 op, P-1=2, P21/c=4, Fm-3m=192, Ia-3d=96. Docs actualizadas; test CLI."
+  },
+  "CLI-069": {
+    "status": "PASS",
+    "notes": "all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI."
   }
 }

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 67
-- Pending: 53
+- Audited: 69
+- Pending: 51
 
 ## CLI catalogue
 
@@ -88,8 +88,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/algorithm/ir-peak-assignment.md, docs/api/cli.md | FIXED | assign-peaks: frecuencias/intensidades desacompasadas se aceptaban (intensidad 0 implicita), arrays vacios/elementos vacios no se validaban y Python convertia triples mal formados a [0,0,0]; modes con distinto numero de atomos tambien pasaban. Ahora assign_peaks_checked valida longitudes, finitud, elementos y displacements (1 modo por frecuencia, 1 xyz por atomo) en CLI/Python/WASM. Ejemplo del catalogo da 2 asignaciones (C-O 1000, O-H 3000); nueva pagina ir-peak-assignment; tests CLI/Python/WASM. |
 | CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | cell: longitudes <=0 producian NaN/volume 0, angulos 0/180 solo avisaban y devolvian celdas degeneradas con parametros incoherentes, y negativos no parseaban. Ahora usa CellParameters::validate (longitudes>0, angulos (0,180), volumen>0), allow_hyphen_values, salida JSON pretty con componentes ~0 normalizados; cubo 5.43 da volume 160.103007 y lattice diagonal limpia; docs con validacion y ejemplo; test CLI. |
 | CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | FIXED | assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI. |
-| CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | space-group: --number y --symbol juntos elegian number en silencio y --number -1 se parseaba como flag. Ahora son mutuamente excluyentes (clap conflicts_with) y allow_hyphen_values; numeros 1-230 validados, simbolos con/sin espacio (P21/c) resuelven; P1=1 op, P-1=2, P21/c=4, Fm-3m=192, Ia-3d=96. Docs actualizadas; test CLI. |
+| CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PASS | all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI. |
 | CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-071 | `hapticity` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-072 | `parse-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
@@ -679,6 +679,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/materials-assembly.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: assemble: --a 0/negativo producia celda cero y estructura incompleta, metal 0/119 se aceptaba, supercell 0 se trataba como 1 y negativos no parseaban. Ahora valida a finito>0, metal 1..118 y supercell>=1, allow_hyphen_values; default pcu sigue dando 7 atomos/7 labels, supercell 2 da 56; docs con reglas; test CLI.
+
+### CLI-068 `space-group`
+
+- Category: Crystals & materials
+- Example: `sci-form space-group --number 14`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: space-group: --number y --symbol juntos elegian number en silencio y --number -1 se parseaba como flag. Ahora son mutuamente excluyentes (clap conflicts_with) y allow_hyphen_values; numeros 1-230 validados, simbolos con/sin espacio (P21/c) resuelven; P1=1 op, P-1=2, P21/c=4, Fm-3m=192, Ia-3d=96. Docs actualizadas; test CLI.
+
+### CLI-069 `all-space-groups`
+
+- Category: Crystals & materials
+- Example: `sci-form all-space-groups`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **PASS**
+- Notes: all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI.
 
 ## Queue
 

@@ -511,7 +511,7 @@ pub enum Commands {
     /// Look up a crystallographic space group by number or symbol
     SpaceGroup {
         /// ITC number (1-230)
-        #[arg(long)]
+        #[arg(long, conflicts_with = "symbol", allow_hyphen_values = true)]
         number: Option<u16>,
         /// Hermann-Mauguin symbol, e.g. "P 21/c"
         #[arg(long)]
