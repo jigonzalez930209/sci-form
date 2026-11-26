@@ -631,7 +631,9 @@ fn detect_hapticity(
         Some(b) => parse_bond_pairs(&b)?,
         None => crate::system::perceive_bonds(&elements, &positions, 0.3),
     };
-    let analysis = sci_form_core::periodic::detect_hapticity(&elements, &positions, &bond_list);
+    let analysis =
+        sci_form_core::periodic::detect_hapticity_checked(&elements, &positions, &bond_list)
+            .map_err(crate::errors::value_error)?;
     Ok(HapticityAnalysisPy {
         interactions: analysis
             .interactions

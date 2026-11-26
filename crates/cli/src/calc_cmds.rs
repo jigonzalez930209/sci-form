@@ -835,8 +835,10 @@ pub fn cmd_hapticity(elements: &str, coords: &str, bonds: Option<&str>) {
         Some(b) => b,
         None => perceive_bonds(&elems, &positions, 0.3),
     };
-    let result = sci_form::periodic::detect_hapticity(&elems, &positions, &bond_list);
-    println!("{}", serde_json::to_string_pretty(&result).unwrap());
+    match sci_form::periodic::detect_hapticity_checked(&elems, &positions, &bond_list) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => crate::format::fail(format!("Hapticity error: {error}")),
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

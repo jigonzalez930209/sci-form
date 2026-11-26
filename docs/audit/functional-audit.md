@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 70
-- Pending: 50
+- Audited: 71
+- Pending: 49
 
 ## CLI catalogue
 
@@ -91,7 +91,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-068 | `space-group` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | space-group: --number y --symbol juntos elegian number en silencio y --number -1 se parseaba como flag. Ahora son mutuamente excluyentes (clap conflicts_with) y allow_hyphen_values; numeros 1-230 validados, simbolos con/sin espacio (P21/c) resuelven; P1=1 op, P-1=2, P21/c=4, Fm-3m=192, Ia-3d=96. Docs actualizadas; test CLI. |
 | CLI-069 | `all-space-groups` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PASS | all-space-groups: 230 entradas, primera [1,'P 1'], ultima [230,'I a -3 d'], JSON valido; docs muestran el formato compacto [numero,simbolo]. Test CLI. |
 | CLI-070 | `periodic-molecule` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | FIXED | periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests. |
-| CLI-071 | `hapticity` | Crystals & materials | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-071 | `hapticity` | Crystals & materials | docs/algorithm/hapticity.md, docs/api/cli.md | FIXED | hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM. |
 | CLI-072 | `parse-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-073 | `write-cif` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
@@ -703,6 +703,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: periodic-molecule: a=0 producia celda cero, angulos invalidos solo avisaban, elementos/coords desacompasados paniqueaban en src/periodic.rs:102, elementos extra se ignoraban y Z=119 se aceptaba. Ahora build_periodic_molecule_checked valida geometria 1..118, frac coords 1:1 finitas, volumen de celda>0 y bond_tolerance>=0; CLI valida CellParameters y allow_hyphen_values; Python/WASM idem. Ejemplo 2 atomos da cart [0,0,0] y [2.5,2.5,2.5]; docs y tests.
+
+### CLI-071 `hapticity`
+
+- Category: Crystals & materials
+- Example: `sci-form hapticity '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/hapticity.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM.
 
 ## Queue
 

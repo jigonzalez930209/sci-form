@@ -1828,14 +1828,20 @@ sci-form hapticity [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 |--------|---------|-------------|
 | `--bonds <JSON>` | *absent* | JSON array of `[i, j]` bond pairs; when absent bonds are perceived from the geometry |
 
+Bond indices must be in range and cannot be self-bonds. A ferrocene-like
+Fe(Cp)₂ model gives two `hapticity: 5` interactions and
+`is_metallocene: true`; water gives an empty result.
+
 ```bash
-$ sci-form hapticity "$EL" "$COORDS"
+$ sci-form hapticity "[8,1,1]" "$WATER"
 {
   "interactions": [],
   "is_metallocene": false,
   "n_interactions": 0
 }
 ```
+
+See [hapticity and metallocenes](/algorithm/hapticity).
 
 ---
 

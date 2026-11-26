@@ -183,6 +183,7 @@ export default defineConfig({
           text: 'Materials',
           items: [
             { text: 'Materials Assembly', link: '/algorithm/materials-assembly' },
+            { text: 'Hapticity & Metallocenes', link: '/algorithm/hapticity' },
             { text: 'GCMC Adsorption', link: '/algorithm/gcmc' },
             { text: 'Web Transport', link: '/algorithm/web-transport' },
             { text: 'WebGPU Validation', link: '/algorithm/webgpu-validation' },

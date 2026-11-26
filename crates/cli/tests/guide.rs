@@ -1933,3 +1933,69 @@ fn periodic_molecule_validates_cells_coordinates_and_tolerance() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn hapticity_detects_a_metallocene_and_validates_bonds() {
+    let water = Command::new(bin())
+        .args([
+            "hapticity",
+            "[8,1,1]",
+            "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(water.status.code(), Some(0));
+    let water_value: serde_json::Value = serde_json::from_slice(&water.stdout).unwrap();
+    assert_eq!(water_value["interactions"].as_array().unwrap().len(), 0);
+
+    let mut coords = vec![0.0f64, 0.0, 0.0];
+    for (z, phase) in [(1.65f64, 0.0f64), (-1.65, 36.0)] {
+        for k in 0..5 {
+            let angle = (phase + 72.0 * k as f64).to_radians();
+            coords.extend_from_slice(&[1.2 * angle.cos(), 1.2 * angle.sin(), z]);
+        }
+    }
+    let mut bonds = Vec::new();
+    for offset in [1usize, 6] {
+        for k in 0..5 {
+            bonds.push([offset + k, offset + (k + 1) % 5]);
+        }
+    }
+    let elements =
+        serde_json::to_string(&[26u8].iter().chain([6u8; 10].iter()).collect::<Vec<_>>()).unwrap();
+    let coords = serde_json::to_string(&coords).unwrap();
+    let bonds = serde_json::to_string(&bonds).unwrap();
+    let out = Command::new(bin())
+        .args(["hapticity", &elements, &coords, "--bonds", &bonds])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["is_metallocene"], true);
+    assert_eq!(value["n_interactions"], 2);
+    for interaction in value["interactions"].as_array().unwrap() {
+        assert_eq!(interaction["hapticity"], 5);
+    }
+
+    for args in [
+        vec!["hapticity", "[]", "[]"],
+        vec!["hapticity", "[8,1,1]", "[0,0,0]"],
+        vec![
+            "hapticity",
+            "[8,1,1]",
+            "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]",
+            "--bonds",
+            "[[0,9]]",
+        ],
+        vec![
+            "hapticity",
+            "[8,1,1]",
+            "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]",
+            "--bonds",
+            "[[0,0]]",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

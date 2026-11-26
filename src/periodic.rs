@@ -212,6 +212,37 @@ pub fn build_periodic_molecule(
 ///
 /// Scans for transition metals bonded to contiguous ring atoms
 /// and determines the hapticity (η1–η8).
+/// Checked hapticity detection for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty/mismatched/non-finite geometries, elements outside Z=1..=118,
+/// and bond indices outside `0..n_atoms` or self-bonds.
+pub fn detect_hapticity_checked(
+    elements: &[u8],
+    coords: &[[f64; 3]],
+    bonds: &[(usize, usize)],
+) -> Result<HapticityAnalysis, String> {
+    crate::validation::validate_geometry(elements, coords)?;
+    if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+        return Err(format!(
+            "hapticity supports elements Z=1..=118; got Z={element}"
+        ));
+    }
+    for &(a, b) in bonds {
+        if a == b {
+            return Err(format!("bond ({a}, {b}) is a self-bond"));
+        }
+        if a >= elements.len() || b >= elements.len() {
+            return Err(format!(
+                "bond ({a}, {b}) is out of range for {} atoms",
+                elements.len()
+            ));
+        }
+    }
+    Ok(detect_hapticity(elements, coords, bonds))
+}
+
 pub fn detect_hapticity(
     elements: &[u8],
     coords: &[[f64; 3]],
