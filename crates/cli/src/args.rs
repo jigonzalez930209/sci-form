@@ -571,34 +571,34 @@ pub enum Commands {
         #[arg(long, default_value_t = 200)]
         max_iter: usize,
         /// Force convergence threshold in eV/Å
-        #[arg(long, default_value_t = 0.05)]
+        #[arg(long, default_value_t = 0.05, allow_hyphen_values = true)]
         force_tol: f64,
         /// Energy convergence threshold in eV
-        #[arg(long, default_value_t = 1e-6)]
+        #[arg(long, default_value_t = 1e-6, allow_hyphen_values = true)]
         energy_tol: f64,
         /// Maximum step size in Å
-        #[arg(long, default_value_t = 0.2)]
+        #[arg(long, default_value_t = 0.2, allow_hyphen_values = true)]
         max_step: f64,
         /// JSON array of fixed atom indices; omit the flag to fix no atom
         #[arg(long)]
         fixed_atoms: Option<String>,
         /// Lattice length a in Å (enables periodic optimization)
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         a: Option<f64>,
         /// Lattice length b in Å
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         b: Option<f64>,
         /// Lattice length c in Å
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         c: Option<f64>,
         /// Lattice angle alpha in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         alpha: f64,
         /// Lattice angle beta in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         beta: f64,
         /// Lattice angle gamma in degrees
-        #[arg(long, default_value_t = 90.0)]
+        #[arg(long, default_value_t = 90.0, allow_hyphen_values = true)]
         gamma: f64,
     },
     /// Filter a conformer ensemble to keep only the diverse cluster centroids

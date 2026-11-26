@@ -1189,13 +1189,20 @@ sci-form optimize-framework [OPTIONS] <SMILES> <COORDS_JSON>
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--method <M>` | `bfgs` | Optimization method: `bfgs` or `steepest_descent` |
-| `--max-iter <N>` | `200` | Maximum number of iterations |
-| `--force-tol <F>` | `0.05` | Force convergence threshold in eV/Å |
-| `--energy-tol <F>` | `1e-6` | Energy convergence threshold in eV |
-| `--max-step <F>` | `0.2` | Maximum step size in Å |
-| `--fixed-atoms <JSON>` | *absent* | JSON array of fixed atom indices |
-| `--a`, `--b`, `--c` | *absent* | Lattice lengths in Å (all three enable periodic optimization) |
-| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees |
+| `--max-iter <N>` | `200` | Maximum number of iterations (≥ 1) |
+| `--force-tol <F>` | `0.05` | Force convergence threshold in eV/Å (> 0) |
+| `--energy-tol <F>` | `1e-6` | Energy convergence threshold in eV (> 0) |
+| `--max-step <F>` | `0.2` | Maximum step size in Å (> 0) |
+| `--fixed-atoms <JSON>` | *absent* | JSON array of fixed atom indices; indices must be in range |
+| `--a`, `--b`, `--c` | *absent* | Lattice lengths in Å (must be supplied together; > 0) |
+| `--alpha`, `--beta`, `--gamma` | `90.0` | Lattice angles in degrees (0° < angle < 180°) |
+
+A partial lattice (`--a` without `--b`/`--c`), non-positive lengths, invalid
+angles, a non-positive cell volume, out-of-range fixed atoms and non-positive
+tolerances/step sizes are rejected with exit code 1. The command exits 0 for a
+completed optimization even when `converged` is `false`; check that field.
+Periodic optimization wraps positions in the cell; it does not relax the cell
+or add periodic images to the UFF energy.
 
 ```bash
 $ sci-form optimize-framework "CCO" "$COORDS"

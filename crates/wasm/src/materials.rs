@@ -220,10 +220,18 @@ pub fn optimize_framework(
             Ok(v) => v,
             Err(e) => return json_error(&bad_json("'cell'", cell_json, &e)),
         };
-        Some(
-            sci_form::create_unit_cell(cell[0], cell[1], cell[2], cell[3], cell[4], cell[5])
-                .lattice,
-        )
+        let params = sci_form::materials::CellParameters {
+            a: cell[0],
+            b: cell[1],
+            c: cell[2],
+            alpha: cell[3],
+            beta: cell[4],
+            gamma: cell[5],
+        };
+        if let Err(error) = params.validate() {
+            return json_error(&error);
+        }
+        Some(sci_form::materials::UnitCell::from_parameters(&params).lattice)
     };
 
     let config = sci_form::materials::geometry_opt::FrameworkOptConfig {

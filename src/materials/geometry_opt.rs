@@ -76,6 +76,61 @@ pub struct FrameworkOptConfig {
     pub lattice: Option<[[f64; 3]; 3]>,
 }
 
+impl FrameworkOptConfig {
+    /// Validate the optimizer settings and fixed-atom indices.
+    ///
+    /// # Errors
+    ///
+    /// Rejects zero iterations, non-positive/non-finite tolerances or step
+    /// sizes, fixed-atom indices outside `0..n_atoms`, and a non-finite or
+    /// singular lattice.
+    pub fn validate(&self, n_atoms: usize) -> Result<(), String> {
+        if self.max_iter == 0 {
+            return Err("max_iter must be >= 1".to_string());
+        }
+        if !self.force_tol.is_finite() || self.force_tol <= 0.0 {
+            return Err(format!(
+                "force_tol must be finite and > 0 eV/Å (got {})",
+                self.force_tol
+            ));
+        }
+        if !self.energy_tol.is_finite() || self.energy_tol <= 0.0 {
+            return Err(format!(
+                "energy_tol must be finite and > 0 eV (got {})",
+                self.energy_tol
+            ));
+        }
+        if !self.max_step.is_finite() || self.max_step <= 0.0 {
+            return Err(format!(
+                "max_step must be finite and > 0 Å (got {})",
+                self.max_step
+            ));
+        }
+        if let Some(&index) = self.fixed_atoms.iter().find(|&&i| i >= n_atoms) {
+            return Err(format!(
+                "fixed atom index {index} is out of range for {n_atoms} atoms"
+            ));
+        }
+        if let Some(lattice) = self.lattice {
+            for row in lattice {
+                if row.iter().any(|value| !value.is_finite()) {
+                    return Err("lattice vectors must be finite".to_string());
+                }
+            }
+            let det = lattice[0][0]
+                * (lattice[1][1] * lattice[2][2] - lattice[1][2] * lattice[2][1])
+                - lattice[0][1] * (lattice[1][0] * lattice[2][2] - lattice[1][2] * lattice[2][0])
+                + lattice[0][2] * (lattice[1][0] * lattice[2][1] - lattice[1][1] * lattice[2][0]);
+            if !det.is_finite() || det.abs() < 1e-12 {
+                return Err(format!(
+                    "lattice must have a non-zero volume (determinant {det})"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 impl Default for FrameworkOptConfig {
     fn default() -> Self {
         Self {
@@ -129,6 +184,7 @@ pub fn optimize_framework<F>(
 where
     F: Fn(&[u8], &[[f64; 3]]) -> Result<(f64, Vec<[f64; 3]>), String>,
 {
+    config.validate(elements.len())?;
     match config.method {
         OptMethod::SteepestDescent => {
             optimize_steepest_descent(elements, initial_positions, energy_force_fn, config)
@@ -657,5 +713,46 @@ mod tests {
 
         let back = cart_to_frac(&cart, &lattice);
         assert!((back[0] - 0.5).abs() < 1e-10);
+    }
+    #[test]
+    fn test_framework_optimizer_config_is_validated() {
+        let config = FrameworkOptConfig::default();
+        assert!(config.validate(3).is_ok());
+        assert!(FrameworkOptConfig {
+            max_iter: 0,
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
+        assert!(FrameworkOptConfig {
+            force_tol: 0.0,
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
+        assert!(FrameworkOptConfig {
+            energy_tol: 0.0,
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
+        assert!(FrameworkOptConfig {
+            max_step: 0.0,
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
+        assert!(FrameworkOptConfig {
+            fixed_atoms: vec![3],
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
+        assert!(FrameworkOptConfig {
+            lattice: Some([[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]),
+            ..Default::default()
+        }
+        .validate(3)
+        .is_err());
     }
 }

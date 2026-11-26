@@ -711,10 +711,24 @@ fn optimize_framework(
         method.parse().map_err(crate::errors::value_error)?;
 
     let lattice = match (cell_a, cell_b, cell_c) {
-        (Some(a), Some(b), Some(c)) => Some(
-            sci_form_core::create_unit_cell(a, b, c, cell_alpha, cell_beta, cell_gamma).lattice,
-        ),
-        _ => None,
+        (Some(a), Some(b), Some(c)) => {
+            let params = sci_form_core::materials::CellParameters {
+                a,
+                b,
+                c,
+                alpha: cell_alpha,
+                beta: cell_beta,
+                gamma: cell_gamma,
+            };
+            params.validate().map_err(crate::errors::value_error)?;
+            Some(sci_form_core::materials::UnitCell::from_parameters(&params).lattice)
+        }
+        (None, None, None) => None,
+        _ => {
+            return Err(crate::errors::value_error(
+                "cell_a, cell_b and cell_c must be supplied together",
+            ))
+        }
     };
 
     let config = sci_form_core::materials::geometry_opt::FrameworkOptConfig {
@@ -726,6 +740,7 @@ fn optimize_framework(
         fixed_atoms: fixed_atoms.unwrap_or_default(),
         lattice,
     };
+    config.validate(n).map_err(crate::errors::value_error)?;
 
     // UFF-backed energy/force closure (UFF works in kcal/mol and kcal/mol/Å).
     let ff = sci_form_core::forcefield::builder::build_uff_force_field(&mol);

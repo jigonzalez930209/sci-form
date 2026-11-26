@@ -122,6 +122,7 @@ export default defineConfig({
             { text: 'Bounds Matrix', link: '/algorithm/bounds-matrix' },
             { text: 'Embedding', link: '/algorithm/embedding' },
             { text: 'Force Fields', link: '/algorithm/force-fields' },
+            { text: 'Framework Optimization', link: '/algorithm/framework-optimization' },
             { text: 'ETKDG Refinement', link: '/algorithm/etkdg-refinement' },
             { text: 'SMARTS Matching', link: '/algorithm/smarts-matching' },
             { text: 'Validation', link: '/algorithm/validation' },

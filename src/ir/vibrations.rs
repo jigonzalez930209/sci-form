@@ -1213,23 +1213,6 @@ pub fn compute_ir_spectrum_with_broadening(
         .enumerate()
         .filter(|(_, mode)| mode.is_real && mode.frequency_cm1 > 0.0)
         .collect();
-    let active_frequencies: Vec<f64> = active_modes
-        .iter()
-        .map(|(_, mode)| mode.frequency_cm1)
-        .collect();
-    let active_mode_intensities: Vec<f64> = active_modes
-        .iter()
-        .map(|(_, mode)| mode.ir_intensity)
-        .collect();
-    let active_mode_displacements: Vec<Vec<[f64; 3]>> = active_modes
-        .iter()
-        .map(|(_, mode)| {
-            mode.displacement
-                .chunks(3)
-                .map(|chunk| [chunk[0], chunk[1], chunk[2]])
-                .collect()
-        })
-        .collect();
     let assigned_labels = if analysis.elements.is_empty() {
         vec![None; active_modes.len()]
     } else {

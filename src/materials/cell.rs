@@ -33,6 +33,47 @@ pub struct CellParameters {
     pub gamma: f64,
 }
 
+impl CellParameters {
+    /// Validate the cell parameters.
+    ///
+    /// # Errors
+    ///
+    /// Rejects non-positive/non-finite lengths, angles outside (0°, 180°) and
+    /// angle combinations whose volume factor is not positive.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, value) in [("a", self.a), ("b", self.b), ("c", self.c)] {
+            if !value.is_finite() || value <= 0.0 {
+                return Err(format!(
+                    "lattice length {name} must be finite and > 0 Å (got {value})"
+                ));
+            }
+        }
+        for (name, value) in [
+            ("alpha", self.alpha),
+            ("beta", self.beta),
+            ("gamma", self.gamma),
+        ] {
+            if !value.is_finite() || value <= 0.0 || value >= 180.0 {
+                return Err(format!(
+                    "lattice angle {name} must be in (0°, 180°) (got {value})"
+                ));
+            }
+        }
+        let alpha = self.alpha.to_radians();
+        let beta = self.beta.to_radians();
+        let gamma = self.gamma.to_radians();
+        let vol_factor = 1.0 - alpha.cos().powi(2) - beta.cos().powi(2) - gamma.cos().powi(2)
+            + 2.0 * alpha.cos() * beta.cos() * gamma.cos();
+        if !vol_factor.is_finite() || vol_factor <= 0.0 {
+            return Err(format!(
+                "lattice angles α={}° β={}° γ={}° produce a non-positive cell volume",
+                self.alpha, self.beta, self.gamma
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl UnitCell {
     /// Create a unit cell from three lattice vectors (row vectors).
     pub fn new(lattice: [[f64; 3]; 3]) -> Self {
@@ -1067,5 +1108,37 @@ mod tests {
         assert!((back.a - 5.0).abs() < 1e-6);
         assert!((back.b - 7.0).abs() < 1e-6);
         assert!((back.c - 9.0).abs() < 1e-6);
+    }
+    #[test]
+    fn test_cell_parameters_are_validated() {
+        let good = CellParameters {
+            a: 10.0,
+            b: 10.0,
+            c: 10.0,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 90.0,
+        };
+        assert!(good.validate().is_ok());
+        for bad in [
+            CellParameters {
+                a: 0.0,
+                ..good.clone()
+            },
+            CellParameters {
+                c: -1.0,
+                ..good.clone()
+            },
+            CellParameters {
+                alpha: 0.0,
+                ..good.clone()
+            },
+            CellParameters {
+                gamma: 180.0,
+                ..good.clone()
+            },
+        ] {
+            assert!(bad.validate().is_err());
+        }
     }
 }

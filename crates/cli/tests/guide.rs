@@ -697,3 +697,65 @@ fn eht_geometry_optimization_validates_settings_and_records_the_trajectory() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn framework_optimization_validates_settings_fixed_atoms_and_cells() {
+    let smiles = "CCO";
+    let coords = "[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]";
+    let out = Command::new(bin())
+        .args(["optimize-framework", smiles, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["positions"].as_array().unwrap().len(), 9);
+    assert_eq!(value["forces"].as_array().unwrap().len(), 9);
+    assert!(value["n_iterations"].as_u64().unwrap() >= 1);
+    assert!(value["energy"].as_f64().unwrap().is_finite());
+    assert!(value["max_force"].as_f64().unwrap().is_finite());
+
+    for args in [
+        vec!["optimize-framework", smiles, coords, "--max-iter", "0"],
+        vec!["optimize-framework", smiles, coords, "--force-tol", "0"],
+        vec!["optimize-framework", smiles, coords, "--energy-tol", "0"],
+        vec!["optimize-framework", smiles, coords, "--max-step", "0"],
+        vec!["optimize-framework", smiles, coords, "--max-step", "-0.1"],
+        vec![
+            "optimize-framework",
+            smiles,
+            coords,
+            "--fixed-atoms",
+            "[99]",
+        ],
+        vec!["optimize-framework", smiles, coords, "--a", "10"],
+        vec![
+            "optimize-framework",
+            smiles,
+            coords,
+            "--a",
+            "-10",
+            "--b",
+            "10",
+            "--c",
+            "10",
+        ],
+        vec![
+            "optimize-framework",
+            smiles,
+            coords,
+            "--a",
+            "10",
+            "--b",
+            "10",
+            "--c",
+            "10",
+            "--alpha",
+            "0",
+        ],
+        vec!["optimize-framework", "not_a_smiles", coords],
+        vec!["optimize-framework", smiles, "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

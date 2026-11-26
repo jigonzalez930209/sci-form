@@ -512,7 +512,11 @@ fn main() {
         } => {
             let cell = match (a, b, c) {
                 (Some(a), Some(b), Some(c)) => Some([a, b, c, alpha, beta, gamma]),
-                _ => None,
+                (None, None, None) => None,
+                _ => {
+                    eprintln!("Cell error: --a, --b and --c must be supplied together");
+                    std::process::exit(1);
+                }
             };
             calc_cmds::cmd_optimize_framework(
                 &smiles,

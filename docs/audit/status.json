@@ -154,5 +154,9 @@
   "CLI-039": {
     "status": "FIXED",
     "notes": "optimize-geometry-eht: el campo step_size se ignoraba (max_step fijo 0.2), max_steps=0 y thresholds=0 se aceptaban, flags negativos fallaban al parsear y Python devolvia RuntimeError. Ahora EhtOptConfig::validate exige max_steps>=1, thresholds>0 y step_size>0; step_size se mapea a max_step con default 0.2 (preserva el comportamiento previo), allow_hyphen_values, Python ValueError, tests unitarios (traza y efecto real de step_size) y CLI; docs con default 0.2 y nota de converged=false/exit 0."
+  },
+  "CLI-040": {
+    "status": "FIXED",
+    "notes": "optimize-framework aceptaba max_iter=0, tolerancias/step 0, indices fixed-atoms fuera de rango (p.ej. [99]) e ignoraba silenciosamente una celda parcial (--a solo); angulos/longitudes invalidos solo avisaban y producian volumen no positivo. Ahora FrameworkOptConfig::validate (max_iter>=1, tols/step>0, fixed<n, lattice finita/no singular) y CellParameters::validate (longitudes>0, angulos 0..180, volumen>0) se aplican en CLI/Python/WASM; --a/--b/--c deben ir juntos; allow_hyphen_values. Anadida pagina framework-optimization con diagrama BFGS/SD, PBC (solo wrap), salida y limites; docs CLI actualizadas; tests unitarios y CLI; paridad Python/WASM."
   }
 }

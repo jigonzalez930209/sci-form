@@ -813,8 +813,20 @@ pub fn cmd_optimize_framework(
     // `--fixed-atoms` omitted means "fix no atom" (blocker C-M5).
     let fixed: Vec<usize> =
         crate::format::parse_usize_list(fixed_atoms, "'fixed atoms'").unwrap_or_default();
-    let lattice =
-        cell.map(|c| sci_form::create_unit_cell(c[0], c[1], c[2], c[3], c[4], c[5]).lattice);
+    let lattice = cell.map(|c| {
+        let params = sci_form::materials::CellParameters {
+            a: c[0],
+            b: c[1],
+            c: c[2],
+            alpha: c[3],
+            beta: c[4],
+            gamma: c[5],
+        };
+        if let Err(error) = params.validate() {
+            fail(format!("Cell error: {error}"));
+        }
+        sci_form::materials::UnitCell::from_parameters(&params).lattice
+    });
 
     let config = sci_form::materials::geometry_opt::FrameworkOptConfig {
         method: opt_method,
