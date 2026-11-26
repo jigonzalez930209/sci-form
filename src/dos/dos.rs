@@ -30,7 +30,12 @@ pub struct DosResult {
 /// A `n_points` of `0` or `1` used to underflow the `n_points - 1` step
 /// denominator and produce an empty / degenerate curve, and a `sigma` of `0`
 /// produced `inf`/`NaN` intensities.  Both are rejected now.
-fn validate_dos_params(sigma: f64, e_min: f64, e_max: f64, n_points: usize) -> Result<(), String> {
+pub fn validate_dos_params(
+    sigma: f64,
+    e_min: f64,
+    e_max: f64,
+    n_points: usize,
+) -> Result<(), String> {
     if n_points < 2 {
         return Err(format!("n_points must be >= 2 (got {})", n_points));
     }

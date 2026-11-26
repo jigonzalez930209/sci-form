@@ -356,11 +356,11 @@ pub enum Commands {
         /// Method: eht, pm3, xtb, gfn1, gfn2 or hf3c
         #[arg(long, default_value = "eht")]
         method: String,
-        #[arg(short, long, default_value_t = 0.3)]
+        #[arg(short, long, default_value_t = 0.3, allow_hyphen_values = true)]
         sigma: f64,
-        #[arg(long, default_value_t = -30.0)]
+        #[arg(long, default_value_t = -30.0, allow_hyphen_values = true)]
         e_min: f64,
-        #[arg(long, default_value_t = 5.0)]
+        #[arg(long, default_value_t = 5.0, allow_hyphen_values = true)]
         e_max: f64,
         #[arg(short, long, default_value_t = 500)]
         n_points: usize,

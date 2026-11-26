@@ -137,6 +137,13 @@ const result = JSON.parse(
 // result.energies, result.total_dos, result.sigma, result.n_atoms_pdos
 ```
 
+### Other electronic-structure methods
+
+`compute_dos_multimethod` / `dos-multimethod` build the same total DOS from the
+orbital energies of `eht`, `pm3`, `xtb` (GFN2), `gfn1`, `gfn2` or `hf3c`, and
+also report the method string in lowercase, `homo_energy`, `lumo_energy`,
+`gap` and the underlying `orbital_energies`.
+
 ## Validation
 
 - **Grid match**: `len(energies) == len(total_dos) == n_points`.

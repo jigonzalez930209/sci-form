@@ -447,7 +447,7 @@ The same DOS, but the orbital energies come from the chosen electronic-structure
 
 ```python
 dos = sci_form.compute_dos_multimethod(conf.elements, conf.coords, method="eht")
-print(dos.method, dos.gap)   # 'Eht', 3.1085595007296085  eV
+print(dos.method, dos.gap)   # 'eht', 6.3626366667205545 eV
 ```
 
 ### `compute_rmsd`

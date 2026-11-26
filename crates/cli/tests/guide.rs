@@ -441,3 +441,49 @@ fn dos_validates_the_window_and_reports_grid_pairs() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn dos_multimethod_reports_lowercase_methods_and_validates_inputs() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    for (method, gap) in [
+        ("eht", 6.3626366667205545),
+        ("xtb", 14.629711256177073),
+        ("hf3c", 27.11367030927162),
+    ] {
+        let out = Command::new(bin())
+            .args([
+                "dos-multimethod",
+                elements,
+                coords,
+                "--method",
+                method,
+                "--e-min=-20",
+                "--e-max=-5",
+                "-n",
+                "6",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{method}");
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["method"], method);
+        assert!(
+            (value["gap"].as_f64().unwrap() - gap).abs() < 1e-6,
+            "{method}"
+        );
+        assert_eq!(value["energies"].as_array().unwrap().len(), 6);
+    }
+
+    for args in [
+        vec!["dos-multimethod", elements, coords, "--e-min", "5"],
+        vec!["dos-multimethod", elements, coords, "-s", "-0.3"],
+        vec!["dos-multimethod", elements, coords, "--method", "foo"],
+        vec!["dos-multimethod", "[]", "[]"],
+        vec!["dos-multimethod", elements, "[0,0,0]"],
+        vec!["dos-multimethod", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

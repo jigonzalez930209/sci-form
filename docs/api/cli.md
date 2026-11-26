@@ -1042,21 +1042,25 @@ sci-form dos-multimethod [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--method <M>` | `eht` | Method: `eht`, `pm3`, `xtb`, `gfn1`, `gfn2` or `hf3c` |
-| `-s, --sigma <F>` | `0.3` | Broadening width in eV |
+| `-s, --sigma <F>` | `0.3` | Broadening width in eV (> 0) |
 | `--e-min <F>` | `-30.0` | Energy window minimum in eV |
-| `--e-max <F>` | `5.0` | Energy window maximum in eV |
-| `-n, --n-points <N>` | `500` | Grid points |
+| `--e-max <F>` | `5.0` | Energy window maximum in eV (> `e_min`) |
+| `-n, --n-points <N>` | `500` | Grid points (≥ 2) |
+
+The `method` field is lowercase (`"eht"`, `"pm3"`, `"xtb"`, `"gfn1"`,
+`"gfn2"`, `"hf3c"`), matching the `--method` values. Negative values are
+accepted as option values (`--e-min -20`, `-s -0.3`).
 
 ```bash
-$ sci-form dos-multimethod "$EL" "$COORDS" -n 3
+$ sci-form dos-multimethod "[8,1,1]" "$WATER" --e-min=-20 --e-max=-5 -n 6
 {
-  "energies": [-30.0, -12.5, 5.0],
-  "total_dos": [7.087422781333044e-18, 0.012199607342232369, 5.750197910390419e-187],
-  "method": "Eht",
-  "homo_energy": -13.41902554862098,
-  "lumo_energy": -10.31046604789137,
-  "gap": 3.1085595007296085,
-  "orbital_energies": [-32.67566514175308, "..."],
+  "energies": [-20.0, -17.0, -14.0, -11.0, -8.0, -5.0],
+  "total_dos": [2.336717677571194e-41, 0.0014171274933360782, 0.03809240551679816, 1.9011704594808223e-16, 1.1527760076234912, 1.2105002262608862e-17],
+  "method": "eht",
+  "homo_energy": -14.800000000000024,
+  "lumo_energy": -8.43736333327947,
+  "gap": 6.3626366667205545,
+  "orbital_energies": [-32.74760517356369, -15.890059653547342, -15.303475811841889, -14.800000000000024, -8.43736333327947, -7.657598632259621],
   "sigma": 0.3
 }
 ```

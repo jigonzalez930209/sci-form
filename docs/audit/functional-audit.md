@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 33
-- Pending: 87
+- Audited: 34
+- Pending: 86
 
 ## CLI catalogue
 
@@ -54,7 +54,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-031 | `dipole` | Quantum chemistry | docs/algorithm/dipole-moments.md, docs/api/cli.md | FIXED | dipole funciona y valida geometria/EHT (vacio, mismatch y Z=119 exit 1; paridad CLI/Python/WASM), pero la pagina dipole-moments tenia API inexistente (compute_dipole("O", None), components, population("O")), llamaba e·Å 'atomic units', usaba Z nuclear completo en vez de valencia y afirmaba un gate 1.5-2.5 D cuando el test real es 0.3-10 D. Docs corregidas con formula nuclear/electronica, descomposicion, ejemplo real de agua 3.302018 D y caveat EHT vs 1.85 D; test CLI de coherencia |mu| y descomposicion. |
 | CLI-032 | `esp` | Quantum chemistry | docs/algorithm/electrostatic-potential.md, docs/api/cli.md | FIXED | esp validaba el grid y geometria, pero -s -1 / -p -1 se parseaban como flags (exit 2) y la pagina electrostatic-potential tenia API inexistente (compute_esp("O",...,None), grid.to_cube(), campos elements/positions), formula floor en vez de ceil, paralelo con argumentos falsos y validacion 1.5-2.5 D. Ahora allow_hyphen_values con error claro, esp_grid_to_colors reexportado, docs con formula Mulliken de valencia, struct real, export_cube, ejemplo de agua 5x7x6 (210 valores) y gate F78; Python ValueError. Test CLI de grid y errores. |
 | CLI-033 | `dos` | Quantum chemistry | docs/algorithm/density-of-states.md, docs/api/cli.md | FIXED | dos aceptaba e_min==e_max y producia 500 puntos degenerados en el mismo valor; -s -0.3 y --e-min -20 se parseaban como flags. Ahora validate_dos_params exige e_max>e_min, allow_hyphen_values en sigma/e_min/e_max, test CLI de ventana y errores. La pagina density-of-states tenia API inexistente (compute_dos("O",...), grid_points), defaults falsos (1000), ventana 'automatica', peso PDOS sin overlap y export JSON mal atribuido; reescrita con compute_dos/compute_pdos reales, formula Mulliken S, ejemplo CLI -20..-5 (1.152776 en -8 eV) y reexports dos_mse/export_dos_json; Python ValueError y test. |
-| CLI-034 | `dos-multimethod` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-034 | `dos-multimethod` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | dos-multimethod tenia los mismos flags negativos mal parseados; el CLI serializaba method como 'Eht' mientras Python/docs usan 'eht'; Python no validaba coords y devolvia RuntimeError en ventana igual. Ahora allow_hyphen_values, DosMethod con serde lowercase, validate_dos_params publico y usado por Python (ValueError + coords), test CLI de eht/xtb/hf3c con gaps, y docs con ejemplo real -20..-5, method lowercase y errores. |
 | CLI-035 | `ir-spectrum-broadened` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-036 | `pm3-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
 | CLI-037 | `xtb-gradient` | Gradients & optimisation | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
@@ -407,6 +407,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/density-of-states.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: dos aceptaba e_min==e_max y producia 500 puntos degenerados en el mismo valor; -s -0.3 y --e-min -20 se parseaban como flags. Ahora validate_dos_params exige e_max>e_min, allow_hyphen_values en sigma/e_min/e_max, test CLI de ventana y errores. La pagina density-of-states tenia API inexistente (compute_dos("O",...), grid_points), defaults falsos (1000), ventana 'automatica', peso PDOS sin overlap y export JSON mal atribuido; reescrita con compute_dos/compute_pdos reales, formula Mulliken S, ejemplo CLI -20..-5 (1.152776 en -8 eV) y reexports dos_mse/export_dos_json; Python ValueError y test.
+
+### CLI-034 `dos-multimethod`
+
+- Category: Quantum chemistry
+- Example: `sci-form dos-multimethod '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' -n 3`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: dos-multimethod tenia los mismos flags negativos mal parseados; el CLI serializaba method como 'Eht' mientras Python/docs usan 'eht'; Python no validaba coords y devolvia RuntimeError en ventana igual. Ahora allow_hyphen_values, DosMethod con serde lowercase, validate_dos_params publico y usado por Python (ValueError + coords), test CLI de eht/xtb/hf3c con gaps, y docs con ejemplo real -20..-5, method lowercase y errores.
 
 ## Queue
 

@@ -305,6 +305,15 @@ fn compute_dos_multimethod(
     e_max: f64,
     n_points: usize,
 ) -> PyResult<MultiMethodDosResultPy> {
+    if coords.len() != elements.len() * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            coords.len(),
+            elements.len() * 3
+        )));
+    }
+    sci_form_core::dos::validate_dos_params(sigma, e_min, e_max, n_points)
+        .map_err(crate::errors::value_error)?;
     let positions = coords_to_positions(&coords);
     let dos_method: sci_form_core::dos::multi_method::DosMethod =
         method.parse().map_err(crate::errors::value_error)?;

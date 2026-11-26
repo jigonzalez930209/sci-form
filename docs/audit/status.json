@@ -130,5 +130,9 @@
   "CLI-033": {
     "status": "FIXED",
     "notes": "dos aceptaba e_min==e_max y producia 500 puntos degenerados en el mismo valor; -s -0.3 y --e-min -20 se parseaban como flags. Ahora validate_dos_params exige e_max>e_min, allow_hyphen_values en sigma/e_min/e_max, test CLI de ventana y errores. La pagina density-of-states tenia API inexistente (compute_dos(\"O\",...), grid_points), defaults falsos (1000), ventana 'automatica', peso PDOS sin overlap y export JSON mal atribuido; reescrita con compute_dos/compute_pdos reales, formula Mulliken S, ejemplo CLI -20..-5 (1.152776 en -8 eV) y reexports dos_mse/export_dos_json; Python ValueError y test."
+  },
+  "CLI-034": {
+    "status": "FIXED",
+    "notes": "dos-multimethod tenia los mismos flags negativos mal parseados; el CLI serializaba method como 'Eht' mientras Python/docs usan 'eht'; Python no validaba coords y devolvia RuntimeError en ventana igual. Ahora allow_hyphen_values, DosMethod con serde lowercase, validate_dos_params publico y usado por Python (ValueError + coords), test CLI de eht/xtb/hf3c con gaps, y docs con ejemplo real -20..-5, method lowercase y errores."
   }
 }
