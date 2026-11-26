@@ -667,7 +667,7 @@ mod periodic_blocks {
         let array = value
             .as_array()
             .ok_or_else(|| "real-space blocks must be a JSON array".to_string())?;
-        let mut blocks = Vec::with_capacity(array.len());
+        let mut blocks: Vec<(DMatrix<f64>, [i32; 3])> = Vec::with_capacity(array.len());
         for item in array {
             let matrix = item
                 .get("matrix")
@@ -705,6 +705,14 @@ mod periodic_blocks {
                             "real-space matrix entries must be numbers".to_string()
                         })?,
                     );
+                }
+            }
+            if let Some((first, _)) = blocks.first() {
+                if first.nrows() != n {
+                    return Err(format!(
+                        "real-space block dimension {n} does not match the first block's {}",
+                        first.nrows()
+                    ));
                 }
             }
             blocks.push((DMatrix::from_row_slice(n, n, &flat), trans));
@@ -944,7 +952,7 @@ mod alpha_periodic_py {
     #[pyfunction]
     #[pyo3(signature = (
         hamiltonian_blocks_json,
-        overlap_blocks_json = "[]",
+        overlap_blocks_json = "",
         grid = [2, 2, 2],
         centering = "monkhorst-pack"
     ))]
@@ -956,7 +964,7 @@ mod alpha_periodic_py {
     ) -> PyResult<String> {
         let hamiltonian_blocks =
             parse_blocks(hamiltonian_blocks_json).map_err(crate::errors::value_error)?;
-        let overlap_blocks = if overlap_blocks_json.trim().is_empty() {
+        let overlap_blocks = if matches!(overlap_blocks_json.trim(), "" | "[]") {
             Vec::new()
         } else {
             parse_blocks(overlap_blocks_json).map_err(crate::errors::value_error)?
@@ -1015,13 +1023,16 @@ mod alpha_periodic_py {
     }
 
     /// Check that the electron count fits into the available band/k-point states.
+    ///
+    /// Each band at each k-point is spin-degenerate and holds two electrons, so
+    /// the capacity is `2 * n_bands * n_kpoints`.
     #[pyfunction]
     pub fn validate_electron_count(
         n_electrons: usize,
         n_bands: usize,
         n_kpoints: usize,
     ) -> PyResult<bool> {
-        Ok(n_electrons <= n_bands * n_kpoints)
+        Ok(n_bands > 0 && n_kpoints > 0 && n_electrons <= 2 * n_bands.saturating_mul(n_kpoints))
     }
 
     /// Verify that k-mesh weights sum to 1 within a tolerance.

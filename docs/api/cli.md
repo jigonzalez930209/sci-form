@@ -2386,7 +2386,10 @@ $ sci-form solve-periodic-randnla "$H" "$S" --n-electrons 2 --nx 4 --ny 1 --nz 1
 
 ### `bloch-phase`
 
-Compute a Bloch phase.
+Compute the Bloch phase factor for a fractional k-point and a lattice
+translation:
+
+$$e^{i\theta},\qquad \theta = 2\pi\,(k_x t_x + k_y t_y + k_z t_z).$$
 
 ```
 sci-form bloch-phase [OPTIONS]
@@ -2394,12 +2397,28 @@ sci-form bloch-phase [OPTIONS]
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--k-x`, `--k-y`, `--k-z` | `0.0` | Fractional k coordinates |
-| `--t-x`, `--t-y`, `--t-z` | `1`, `0`, `0` | Lattice translation indices |
+| `--k-x`, `--k-y`, `--k-z` | `0.0` | Fractional k coordinates (finite, may be negative) |
+| `--t-x`, `--t-y`, `--t-z` | `1`, `0`, `0` | Lattice translation indices (may be negative) |
+
+```bash
+$ sci-form bloch-phase --k-x 0.5
+{"cos":-1.0,"k":[0.5,0.0,0.0],"sin":1.2246467991473532e-16,"translation":[1,0,0]}
+```
+
+The phase is periodic in `k` with period 1 along each reciprocal axis. A
+non-finite k coordinate is rejected with exit code 1.
 
 ### `build-bloch-hamiltonian`
 
-Build the Bloch Hamiltonian.
+Build the real-space Bloch Hamiltonian
+
+$$H(\mathbf{k}) = \sum_{\mathbf{R}} H_{\mathbf{R}}\cos\!\bigl(2\pi\,\mathbf{k}\cdot\mathbf{R}\bigr).$$
+
+The implementation is real-valued: it retains the cosine part of the Bloch
+sum. Supply both `+R` and `-R` blocks for each hopping (and the on-site `R=0`
+block) so that the imaginary parts cancel and the result is the physical
+Hermitian Bloch Hamiltonian. A model that needs a genuinely complex `H(k)`
+(e.g. a non-centrosymmetric hopping) is outside this real adapter.
 
 ```
 sci-form build-bloch-hamiltonian [OPTIONS] <BLOCKS>
@@ -2407,7 +2426,17 @@ sci-form build-bloch-hamiltonian [OPTIONS] <BLOCKS>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--k-x`, `--k-y`, `--k-z` | `0.0` | Fractional k coordinates |
+| `--k-x`, `--k-y`, `--k-z` | `0.0` | Fractional k coordinates (finite, may be negative) |
+
+```bash
+$ sci-form build-bloch-hamiltonian '[{"matrix":[[-1.0]],"translation":[0,0,0]},{"matrix":[[-0.5]],"translation":[1,0,0]},{"matrix":[[-0.5]],"translation":[-1,0,0]}]' --k-x 0.25
+{"eigenvalues":[-1.0],"k":[0.25,0.0,0.0],"matrix":[[-1.0]],"matrix_shape":[1,1],"n_basis":1}
+```
+
+At `k = 0.25` the two hopping phases cancel (`cos(π/2) = 0`), leaving only the
+on-site block. Blocks must be non-empty, square, real, and share one
+dimension; empty input, ragged blocks, a dimension mismatch, or a non-finite k
+coordinate exit with code 1.
 
 ### `assemble-periodic-operators`
 
@@ -2420,13 +2449,29 @@ sci-form assemble-periodic-operators [OPTIONS] <HAMILTONIAN_BLOCKS> [OVERLAP_BLO
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--nx`, `--ny`, `--nz` | `2` | Mesh divisions along the reciprocal axes |
-| `-c, --centering <C>` | `monkhorst-pack` | Centering |
+| `-c, --centering <C>` | `monkhorst-pack` | Centering (`monkhorst-pack`/`mp` or `gamma`) |
 
-`OVERLAP_BLOCKS` is optional; when absent a non-overlapping operator is assembled.
+`OVERLAP_BLOCKS` is optional; when absent the overlap is the identity matrix in
+the Hamiltonian basis. The output reports `n_kpoints`, `n_basis`, `assembled`,
+the mesh `kpoints` (fractional coordinates, indices and weights),
+`hamiltonians` and `overlaps` for every k-point.
+
+```bash
+$ sci-form assemble-periodic-operators "$H" --nx 2 --ny 1 --nz 1
+{"assembled":true,"hamiltonians":[[[-1.0]],[[-1.0]]],"kpoints":[{"fractional":[-0.25,0.0,0.0],"index":[0,0,0],"weight":0.5},{"fractional":[0.25,0.0,0.0],"index":[1,0,0],"weight":0.5}],"n_basis":1,"n_kpoints":2,"overlaps":[[[1.0]],[[1.0]]]}
+```
+
+An empty Hamiltonian block list, a non-positive grid dimension, a bad
+centering name, or a Hamiltonian/overlap dimension mismatch exits with code 1.
 
 ### `validate-electron-count`
 
-Validate the electron count of a periodic calculation.
+Check that a valence-electron count fits into the available band/k-point
+states. A band at a k-point is spin-degenerate and holds two electrons, so the
+capacity is `2 × n_bands × n_kpoints`. The command returns `valid = true` only
+when `n_bands > 0`, `n_kpoints > 0`, and
+`n_electrons ≤ 2 × n_bands × n_kpoints`. It does not inspect the band energies
+or check for an occupied/unoccupied split.
 
 ```
 sci-form validate-electron-count --n-electrons <N> --n-bands <N> --n-kpoints <N>
@@ -2437,6 +2482,8 @@ All three options are required.
 ```bash
 $ sci-form validate-electron-count --n-electrons 2 --n-bands 4 --n-kpoints 8
 {"n_bands": 4, "n_electrons": 2, "n_kpoints": 8, "valid": true}
+$ sci-form validate-electron-count --n-electrons 65 --n-bands 4 --n-kpoints 8
+{"n_bands": 4, "n_electrons": 65, "n_kpoints": 8, "valid": false}
 ```
 
 ---

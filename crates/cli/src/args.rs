@@ -954,20 +954,20 @@ pub enum Commands {
     /// [experimental-alpha] Compute Bloch phase
     #[cfg(feature = "alpha-periodic-linear")]
     BlochPhase {
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_x: f64,
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_y: f64,
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_z: f64,
         /// Lattice translation along the first axis
-        #[arg(long, default_value_t = 1)]
+        #[arg(long, default_value_t = 1, allow_hyphen_values = true)]
         t_x: i32,
         /// Lattice translation along the second axis
-        #[arg(long, default_value_t = 0)]
+        #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
         t_y: i32,
         /// Lattice translation along the third axis
-        #[arg(long, default_value_t = 0)]
+        #[arg(long, default_value_t = 0, allow_hyphen_values = true)]
         t_z: i32,
     },
 
@@ -976,11 +976,11 @@ pub enum Commands {
     BuildBlochHamiltonian {
         /// JSON array of real-space operator blocks
         blocks: String,
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_x: f64,
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_y: f64,
-        #[arg(long, default_value_t = 0.0)]
+        #[arg(long, default_value_t = 0.0, allow_hyphen_values = true)]
         k_z: f64,
     },
 
@@ -1009,11 +1009,11 @@ pub enum Commands {
     /// [experimental-alpha] Validate electron count
     #[cfg(feature = "alpha-periodic-linear")]
     ValidateElectronCount {
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         n_electrons: usize,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         n_bands: usize,
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         n_kpoints: usize,
     },
 

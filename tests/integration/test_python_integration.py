@@ -725,6 +725,48 @@ def test_periodic_kpm_and_randnla_adapters():
     assert finite(result["band_gap_ev"])
 
 
+def test_periodic_kmesh_bloch_and_electron_validation():
+    mesh = sci_form.compute_kmesh([2, 1, 1], "monkhorst-pack")
+    assert mesh.n_points == 2
+    assert math.isclose(sum(mesh.weights), 1.0, abs_tol=1e-12)
+    assert len(mesh.fractional_coords) == 2
+
+    cos_theta, sin_theta = sci_form.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0)
+    assert math.isclose(cos_theta, -1.0, abs_tol=1e-12)
+    assert abs(sin_theta) < 1e-12
+
+    chain = [
+        {"matrix": [[-1.0]], "translation": [0, 0, 0]},
+        {"matrix": [[-0.5]], "translation": [1, 0, 0]},
+        {"matrix": [[-0.5]], "translation": [-1, 0, 0]},
+    ]
+    h_k = json.loads(sci_form.build_bloch_hamiltonian(json.dumps(chain), 0.25, 0.0, 0.0))
+    assert h_k["matrix"] == [[-1.0]]
+
+    assembled = json.loads(
+        sci_form.assemble_periodic_operators(
+            json.dumps(chain), grid=[2, 1, 1], centering="monkhorst-pack"
+        )
+    )
+    assert assembled["n_kpoints"] == 2
+    assert assembled["n_basis"] == 1
+    assert assembled["overlaps"] == [[[1.0]], [[1.0]]]
+
+    assert sci_form.validate_electron_count(64, 4, 8)
+    assert not sci_form.validate_electron_count(65, 4, 8)
+    assert not sci_form.validate_electron_count(0, 0, 8)
+    assert not sci_form.validate_electron_count(0, 4, 0)
+
+    ragged = [
+        {"matrix": [[1.0]], "translation": [0, 0, 0]},
+        {"matrix": [[1.0, 2.0], [3.0, 4.0]], "translation": [1, 0, 0]},
+    ]
+    with pytest.raises(ValueError):
+        sci_form.build_bloch_hamiltonian(json.dumps(ragged))
+    with pytest.raises(ValueError):
+        sci_form.assemble_periodic_operators(json.dumps(ragged))
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

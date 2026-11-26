@@ -827,7 +827,7 @@ fn parse_blocks(json_str: &str) -> Vec<(nalgebra::DMatrix<f64>, [i32; 3])> {
             std::process::exit(1);
         }
     };
-    let mut blocks = Vec::with_capacity(array.len());
+    let mut blocks: Vec<(nalgebra::DMatrix<f64>, [i32; 3])> = Vec::with_capacity(array.len());
     for item in array {
         let matrix = match item.get("matrix").and_then(|m| m.as_array()) {
             Some(matrix) => matrix,
@@ -883,6 +883,15 @@ fn parse_blocks(json_str: &str) -> Vec<(nalgebra::DMatrix<f64>, [i32; 3])> {
                         std::process::exit(1);
                     }
                 }
+            }
+        }
+        if let Some((first, _)) = blocks.first() {
+            if first.nrows() != n {
+                eprintln!(
+                    "Real-space block dimension {n} does not match the first block's {}",
+                    first.nrows()
+                );
+                std::process::exit(1);
             }
         }
         blocks.push((nalgebra::DMatrix::from_row_slice(n, n, &flat), trans));
@@ -1245,6 +1254,9 @@ pub fn cmd_solve_periodic_randnla(
 /// Compute the Bloch phase factor for a lattice translation.
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_bloch_phase(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i32) {
+    if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+        crate::format::fail("k coordinates must be finite".to_string());
+    }
     let (cos_theta, sin_theta) = sci_form::kmesh::bloch_phase([k_x, k_y, k_z], [t_x, t_y, t_z]);
     println!(
         "{}",
@@ -1260,6 +1272,9 @@ pub fn cmd_bloch_phase(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i3
 /// Build the Bloch Hamiltonian `H(k)` from real-space operator blocks.
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_build_bloch_hamiltonian(blocks: &str, k_x: f64, k_y: f64, k_z: f64) {
+    if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+        crate::format::fail("k coordinates must be finite".to_string());
+    }
     let parsed = parse_blocks(blocks);
     let refs = as_core_refs(&parsed);
     let hamiltonian = sci_form::kmesh::build_bloch_hamiltonian(&refs, [k_x, k_y, k_z]);
@@ -1286,11 +1301,41 @@ pub fn cmd_assemble_periodic_operators(
 ) {
     use sci_form::periodic_linear::{monkhorst_pack_mesh, KMeshConfig};
     let hamiltonian_blocks = parse_blocks(hamiltonian_blocks);
+    if hamiltonian_blocks.is_empty() {
+        crate::format::fail("At least one real-space Hamiltonian block is required".to_string());
+    }
     // `--overlap-blocks` omitted means "no overlap operator" (blocker C-M5).
     let overlap_blocks = match overlap_blocks {
         None => Vec::new(),
-        Some(raw) => parse_blocks(raw),
+        Some(raw) => {
+            let blocks = parse_blocks(raw);
+            if blocks.is_empty() {
+                crate::format::fail("Overlap blocks were supplied but are empty".to_string());
+            }
+            blocks
+        }
     };
+    let n_basis = hamiltonian_blocks[0].0.nrows();
+    if let Some((index, block)) = hamiltonian_blocks
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.0.nrows() != n_basis)
+    {
+        crate::format::fail(format!(
+            "Hamiltonian block {index} has dimension {} but block 0 has {n_basis}",
+            block.0.nrows()
+        ));
+    }
+    if let Some((index, block)) = overlap_blocks
+        .iter()
+        .enumerate()
+        .find(|(_, b)| b.0.nrows() != n_basis)
+    {
+        crate::format::fail(format!(
+            "Overlap block {index} has dimension {} but the Hamiltonian has {n_basis}",
+            block.0.nrows()
+        ));
+    }
     let centering = parse_centering(centering);
     let mesh = match monkhorst_pack_mesh(&KMeshConfig { grid, centering }) {
         Ok(mesh) => mesh,
@@ -1322,9 +1367,12 @@ pub fn cmd_assemble_periodic_operators(
 }
 
 /// Check that the electron count fits into the available band/k-point states.
+///
+/// A band at a k-point is spin-degenerate and holds two electrons.
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_validate_electron_count(n_electrons: usize, n_bands: usize, n_kpoints: usize) {
-    let valid = n_electrons <= n_bands * n_kpoints;
+    let valid =
+        n_bands > 0 && n_kpoints > 0 && n_electrons <= 2 * n_bands.saturating_mul(n_kpoints);
     println!(
         "{}",
         serde_json::json!({

@@ -459,46 +459,79 @@ Defines reusable periodic spectral contracts and CPU reference reciprocal-space 
 ### Rust
 
 ```rust
+use nalgebra::DMatrix;
 use sci_form::periodic_linear::*;
 
-// Generate k-mesh
-let mesh_config = KMeshConfig {
+// Generate the k-mesh (Monkhorst-Pack or Gamma-centred).
+let mesh = monkhorst_pack_mesh(&KMeshConfig {
     grid: [6, 6, 6],
     centering: KMeshCentering::MonkhorstPack,
-};
-let kmesh = monkhorst_pack_mesh(&mesh_config)?;
-println!("n_k = {}, weights sum = {:.6}", kmesh.points.len(), 
-    kmesh.points.iter().map(|p| p.weight).sum::<f64>());
+})?;
+println!("n_k = {}, weights sum = {:.6}", mesh.points.len(),
+    mesh.points.iter().map(|p| p.weight).sum::<f64>());
 
-// Build Bloch Hamiltonian at a k-point
-let phase = bloch_phase(kmesh.points[0].fractional, [1, 0, 0]);
-println!("Bloch phase: {:?}", phase);
+// Bloch phase exp(2*pi*i k.R) for one translation.
+let (cos_theta, sin_theta) = bloch_phase(mesh.points[0].fractional, [1, 0, 0]);
+println!("Bloch phase: {cos_theta} + {sin_theta}i");
 
-// Band structure from assembled operators
-let bs = compute_band_structure_adapter(&hamiltonians, &overlaps, kmesh, 10)?;
-println!("Band edges: HOMO {} eV, LUMO {} eV, gap {} eV",
-    bs.homo_edge_ev, bs.lumo_edge_ev, bs.band_edges.indirect_gap_ev);
+// Assemble H(k) = sum_R H_R cos(2*pi*k.R) and S(k) for every k-point.
+// The real adapter is cosine-only: list both +R and -R blocks so the
+// imaginary parts cancel for a Hermitian model.
+let onsite = DMatrix::from_row_slice(1, 1, &[-1.0]);
+let hop = DMatrix::from_row_slice(1, 1, &[-0.5]);
+let blocks = [(&onsite, [0, 0, 0]), (&hop, [1, 0, 0]), (&hop, [-1, 0, 0])];
+let (hamiltonians, overlaps) = assemble_periodic_operators(&blocks, &[], &mesh);
+assert_eq!(hamiltonians.len(), mesh.points.len());
+assert!(overlaps.iter().all(|s| s == &DMatrix::identity(1, 1)));
 
-// BZ integration
-let dos_integrated = bz_integrate_scalar(&dos_values, &kmesh_weights);
-println!("Integrated DOS: {}", dos_integrated);
+// One operator per k-point feeds the KPM/RandNLA adapters.
+let dos = compute_periodic_kpm_dos_from_operators(
+    &hamiltonians,
+    &PeriodicKpmAdapterConfig {
+        kmesh: KMeshConfig { grid: [6, 6, 6], centering: KMeshCentering::MonkhorstPack },
+        ..Default::default()
+    },
+)?;
+println!("n_k = {}, DOS peak = {:?}", dos.diagnostics.n_kpoints,
+    dos.total_dos.iter().cloned().fold(f64::NEG_INFINITY, f64::max));
 
-// Core chart helpers (no alpha feature required)
+// BZ integration of a per-k-point scalar with the mesh weights.
+let value = bz_integrate_scalar(&[1.0; 216], &mesh.points.iter().map(|p| p.weight).collect::<Vec<_>>());
+println!("Integrated value: {value}");
+
+// EHT band structure adapter (elements/positions/lattice, not operators).
+let bs = compute_band_structure_adapter(
+    &[6, 6],
+    &[[0.0, 0.0, 0.0], [1.42, 0.0, 0.0]],
+    &[[2.46, 0.0, 0.0], [-1.23, 2.13, 0.0], [0.0, 0.0, 10.0]],
+    8,
+    &BandStructureAdapterConfig::default(),
+)?;
+println!("band edges: {:?}", bs.band_edges);
+
+// Core chart helpers (no alpha feature required).
 let path = sci_form::kmesh::kpath_standard(20);
 println!("k-path vertices: {:?}", path.vertices);
-// `fermi_surface_from_bands(&blocks, None, 40, 40)` traces the kz = 0 contour
-// from the same real-space operator blocks.
+// `fermi_surface_from_bands(&blocks, None, 40, 40)` traces the kz = 0 contour.
 ```
 
 ### Python
 
-```python
-from sci_form.alpha import kmesh
+The periodic helpers live at the package root (they are not in
+`sci_form.alpha`), and require an `alpha-periodic-linear` build:
 
-# Generate k-mesh
-mesh = kmesh(grid=[4, 4, 4], centering="monkhorst-pack")  # or "gamma"
-print(f"n_k = {mesh.n_points}, grid = {mesh.grid}")
-print(f"Weights sum: {sum(mesh.weights)}")
+```python
+import sci_form
+
+mesh = sci_form.compute_kmesh([4, 4, 4], "monkhorst-pack")  # or "gamma"
+print(f"n_k = {mesh.n_points}, weights sum = {sum(mesh.weights)}")
+print(sci_form.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0))  # (cos, sin)
+
+assembled = sci_form.assemble_periodic_operators(
+    '[{"matrix":[[-1.0]],"translation":[0,0,0]},'
+    '{"matrix":[[-0.5]],"translation":[1,0,0]},'
+    '{"matrix":[[-0.5]],"translation":[-1,0,0]}]',
+)  # overlap defaults to the identity
 ```
 
 ### WASM / TypeScript
@@ -506,9 +539,8 @@ print(f"Weights sum: {sum(mesh.weights)}")
 ```typescript
 import { alpha_periodic_kpath_standard, compute_kmesh } from 'sci-form-wasm/alpha';
 
-// Generate k-mesh
 const mesh = JSON.parse(compute_kmesh('[4,4,4]', 'monkhorst-pack'));
-console.log(`n_k = ${mesh.n_points}, weights sum = ${mesh.weights.reduce((a,b)=>a+b,0)}`);
+console.log(`n_k = ${mesh.n_points}, weights sum = ${mesh.weights.reduce((a, b) => a + b, 0)}`);
 
 // Core k-path helper (no alpha feature required)
 const kpath = JSON.parse(alpha_periodic_kpath_standard(20));
@@ -518,9 +550,8 @@ console.log(kpath.vertices);
 ### CLI
 
 ```bash
-# Generate k-mesh
 sci-form kmesh --grid 4 4 4 --centering monkhorst-pack
-# Output: {n_points, grid, weights_sum}
+# Output: {n_points, grid, centering, weights_sum, weights, points}
 ```
 
 ---

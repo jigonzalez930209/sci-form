@@ -293,6 +293,47 @@ test('Periodic KPM DOS and RandNLA adapters', () => {
   assert(Number.isFinite(result.band_gap_ev), `gap = ${result.band_gap_ev}`);
 });
 
+test('Periodic assembly, Bloch phase, and electron capacity', () => {
+  const chain = [
+    { matrix: [[-1.0]], translation: [0, 0, 0] },
+    { matrix: [[-0.5]], translation: [1, 0, 0] },
+    { matrix: [[-0.5]], translation: [-1, 0, 0] },
+  ];
+  const phase = JSON.parse(wasm.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0));
+  assert(Math.abs(phase.cos + 1.0) < 1e-12, `cos = ${phase.cos}`);
+
+  const hk = JSON.parse(
+    wasm.build_bloch_hamiltonian(JSON.stringify(chain), 0.25, 0.0, 0.0),
+  );
+  assert(Math.abs(hk.matrix[0][0] + 1.0) < 1e-12, `H(k) = ${hk.matrix[0][0]}`);
+
+  const assembled = JSON.parse(
+    wasm.assemble_periodic_operators(
+      JSON.stringify(chain), '[]', '[2,1,1]', 'monkhorst-pack',
+    ),
+  );
+  assert(assembled.n_kpoints === 2, `n_kpoints = ${assembled.n_kpoints}`);
+  assert(
+    JSON.stringify(assembled.overlaps) === JSON.stringify([[[1.0]], [[1.0]]]),
+    `overlaps = ${JSON.stringify(assembled.overlaps)}`,
+  );
+
+  const capacity = (n, bands, kpoints) =>
+    JSON.parse(wasm.validate_electron_count(n, bands, kpoints)).valid;
+  assert(capacity(64, 4, 8), '64 electrons fit in 2*4*8 states');
+  assert(!capacity(65, 4, 8), '65 electrons do not fit');
+  assert(!capacity(0, 0, 8), 'zero bands is not a calculation');
+
+  const ragged = [
+    { matrix: [[1.0]], translation: [0, 0, 0] },
+    { matrix: [[1.0, 2.0], [3.0, 4.0]], translation: [1, 0, 0] },
+  ];
+  const bad = JSON.parse(
+    wasm.build_bloch_hamiltonian(JSON.stringify(ragged), 0.0, 0.0, 0.0),
+  );
+  assert(bad.error !== undefined, 'ragged blocks must be an error');
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

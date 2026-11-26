@@ -1065,7 +1065,7 @@ fn parse_blocks(json_str: &str) -> Result<RealSpaceBlocks, String> {
     let array = value
         .as_array()
         .ok_or_else(|| "real-space blocks must be a JSON array".to_string())?;
-    let mut blocks = Vec::with_capacity(array.len());
+    let mut blocks: Vec<(nalgebra::DMatrix<f64>, [i32; 3])> = Vec::with_capacity(array.len());
     for item in array {
         let matrix = item
             .get("matrix")
@@ -1103,6 +1103,14 @@ fn parse_blocks(json_str: &str) -> Result<RealSpaceBlocks, String> {
                         .as_f64()
                         .ok_or_else(|| "real-space matrix entries must be numbers".to_string())?,
                 );
+            }
+        }
+        if let Some((first, _)) = blocks.first() {
+            if first.nrows() != n {
+                return Err(format!(
+                    "real-space block dimension {n} does not match the first block's {}",
+                    first.nrows()
+                ));
             }
         }
         blocks.push((nalgebra::DMatrix::from_row_slice(n, n, &flat), trans));
@@ -2283,7 +2291,7 @@ pub fn assemble_periodic_operators_wasm(
         Ok(blocks) => blocks,
         Err(e) => return json_error(&e),
     };
-    let overlap_blocks = if overlap_blocks_json.trim().is_empty() {
+    let overlap_blocks = if matches!(overlap_blocks_json.trim(), "" | "[]") {
         Vec::new()
     } else {
         match parse_blocks(overlap_blocks_json) {
@@ -2402,6 +2410,9 @@ pub fn bz_integrate_vector(vectors_json: &str, weights_json: &str) -> String {
 }
 
 /// Check that the electron count fits into the available band/k-point states.
+///
+/// Each band at each k-point is spin-degenerate and holds two electrons, so
+/// the capacity is `2 * n_bands * n_kpoints`.
 #[cfg(feature = "alpha-periodic-linear")]
 #[wasm_bindgen]
 pub fn validate_electron_count_wasm(
@@ -2410,7 +2421,9 @@ pub fn validate_electron_count_wasm(
     n_kpoints: usize,
 ) -> String {
     serde_json::json!({
-        "valid": n_electrons <= n_bands * n_kpoints
+        "valid": n_bands > 0
+            && n_kpoints > 0
+            && n_electrons <= 2 * n_bands.saturating_mul(n_kpoints)
     })
     .to_string()
 }

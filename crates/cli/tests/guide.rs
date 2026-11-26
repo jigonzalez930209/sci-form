@@ -2227,3 +2227,219 @@ fn periodic_randnla_reports_dispersion_and_validates_sketch_size() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn bloch_phase_matches_the_definition_and_accepts_negative_indices() {
+    let out = Command::new(bin())
+        .args(["bloch-phase", "--k-x", "0.5"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["k"], serde_json::json!([0.5, 0.0, 0.0]));
+    assert_eq!(value["translation"], serde_json::json!([1, 0, 0]));
+    assert!((value["cos"].as_f64().unwrap() + 1.0).abs() < 1e-12);
+    assert!(value["sin"].as_f64().unwrap().abs() < 1e-12);
+
+    let negative = Command::new(bin())
+        .args(["bloch-phase", "--k-x", "-0.25", "--t-x", "2"])
+        .output()
+        .unwrap();
+    assert_eq!(negative.status.code(), Some(0));
+    let negative_value: serde_json::Value = serde_json::from_slice(&negative.stdout).unwrap();
+    assert_eq!(negative_value["translation"], serde_json::json!([2, 0, 0]));
+    assert!((negative_value["cos"].as_f64().unwrap() + 1.0).abs() < 1e-12);
+
+    let diagonal = Command::new(bin())
+        .args([
+            "bloch-phase",
+            "--k-x",
+            "0.1",
+            "--k-y",
+            "0.2",
+            "--k-z",
+            "0.3",
+            "--t-x",
+            "1",
+            "--t-y",
+            "1",
+            "--t-z",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    let diagonal_value: serde_json::Value = serde_json::from_slice(&diagonal.stdout).unwrap();
+    assert!((diagonal_value["cos"].as_f64().unwrap() + 0.8090169943749472).abs() < 1e-12);
+    assert!((diagonal_value["sin"].as_f64().unwrap() + 0.5877852522924734).abs() < 1e-12);
+
+    for coordinate in ["nan", "inf"] {
+        let out = Command::new(bin())
+            .args(["bloch-phase", "--k-x", coordinate])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn build_bloch_hamiltonian_uses_the_cosine_sum_and_validates_blocks() {
+    let h = "[{\"matrix\":[[-1.0]],\"translation\":[0,0,0]},{\"matrix\":[[-0.5]],\"translation\":[1,0,0]},{\"matrix\":[[-0.5]],\"translation\":[-1,0,0]}]";
+    for (k, expected) in [("0.0", -2.0), ("0.25", -1.0), ("0.5", 0.0), ("-0.25", -1.0)] {
+        let out = Command::new(bin())
+            .args(["build-bloch-hamiltonian", h, "--k-x", k])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "k={k}");
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["n_basis"], 1);
+        assert_eq!(value["matrix_shape"], serde_json::json!([1, 1]));
+        assert!((value["matrix"][0][0].as_f64().unwrap() - expected).abs() < 1e-12);
+        assert!((value["eigenvalues"][0].as_f64().unwrap() - expected).abs() < 1e-12);
+    }
+
+    for args in [
+        vec!["build-bloch-hamiltonian", "[]"],
+        vec![
+            "build-bloch-hamiltonian",
+            "[{\"matrix\":[[1.0,2.0],[3.0]],\"translation\":[0,0,0]}]",
+        ],
+        vec![
+            "build-bloch-hamiltonian",
+            "[{\"matrix\":[[1.0]],\"translation\":[0,0,0]},{\"matrix\":[[1.0,2.0],[3.0,4.0]],\"translation\":[1,0,0]}]",
+        ],
+        vec![
+            "build-bloch-hamiltonian",
+            "[{\"matrix\":[[1.0]],\"translation\":[0,0]}]",
+        ],
+        vec!["build-bloch-hamiltonian", h, "--k-x", "nan"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn assemble_periodic_operators_uses_identity_overlap_and_reports_every_k_point() {
+    let h = "[{\"matrix\":[[-1.0]],\"translation\":[0,0,0]},{\"matrix\":[[-0.5]],\"translation\":[1,0,0]},{\"matrix\":[[-0.5]],\"translation\":[-1,0,0]}]";
+    let out = Command::new(bin())
+        .args([
+            "assemble-periodic-operators",
+            h,
+            "--nx",
+            "2",
+            "--ny",
+            "1",
+            "--nz",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["n_kpoints"], 2);
+    assert_eq!(value["n_basis"], 1);
+    assert_eq!(value["assembled"], true);
+    assert_eq!(value["kpoints"].as_array().unwrap().len(), 2);
+    assert_eq!(value["overlaps"], serde_json::json!([[[1.0]], [[1.0]]]));
+    assert_eq!(
+        value["hamiltonians"],
+        serde_json::json!([[[-1.0]], [[-1.0]]])
+    );
+
+    let h2 = "[{\"matrix\":[[-1.0,0.0],[0.0,-0.5]],\"translation\":[0,0,0]}]";
+    let s2 = "[{\"matrix\":[[1.0,0.0],[0.0,1.0]],\"translation\":[0,0,0]}]";
+    let with_overlap = Command::new(bin())
+        .args([
+            "assemble-periodic-operators",
+            h2,
+            s2,
+            "--nx",
+            "2",
+            "--ny",
+            "1",
+            "--nz",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(with_overlap.status.code(), Some(0));
+    let with_overlap_value: serde_json::Value =
+        serde_json::from_slice(&with_overlap.stdout).unwrap();
+    assert_eq!(with_overlap_value["n_basis"], 2);
+    assert_eq!(
+        with_overlap_value["overlaps"],
+        serde_json::json!([[[1.0, 0.0], [0.0, 1.0]], [[1.0, 0.0], [0.0, 1.0]]])
+    );
+
+    for args in [
+        vec!["assemble-periodic-operators", "[]"],
+        vec!["assemble-periodic-operators", h2, s2, "--nx", "0"],
+        vec!["assemble-periodic-operators", h2, s2, "--centering", "foo"],
+        vec![
+            "assemble-periodic-operators",
+            "[{\"matrix\":[[1.0]],\"translation\":[0,0,0]},{\"matrix\":[[1.0,2.0],[3.0,4.0]],\"translation\":[1,0,0]}]",
+        ],
+        vec!["assemble-periodic-operators", h2, "[{\"matrix\":[[1.0]],\"translation\":[0,0,0]}]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn validate_electron_count_uses_spin_degenerate_capacity_and_positive_dimensions() {
+    for (electrons, bands, kpoints, valid) in [
+        (2, 4, 8, true),
+        (64, 4, 8, true),
+        (65, 4, 8, false),
+        (0, 4, 8, true),
+        (0, 0, 8, false),
+        (0, 4, 0, false),
+    ] {
+        let out = Command::new(bin())
+            .args([
+                "validate-electron-count",
+                "--n-electrons",
+                &electrons.to_string(),
+                "--n-bands",
+                &bands.to_string(),
+                "--n-kpoints",
+                &kpoints.to_string(),
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(
+            value["valid"], valid,
+            "electrons={electrons}, bands={bands}, kpoints={kpoints}"
+        );
+    }
+
+    for args in [
+        vec!["validate-electron-count"],
+        vec![
+            "validate-electron-count",
+            "--n-electrons",
+            "-1",
+            "--n-bands",
+            "4",
+            "--n-kpoints",
+            "8",
+        ],
+        vec![
+            "validate-electron-count",
+            "--n-electrons",
+            "2",
+            "--n-bands",
+            "4",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(2));
+    }
+}

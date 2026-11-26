@@ -302,5 +302,21 @@
   "CLI-076": {
     "status": "FIXED",
     "notes": "solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI."
+  },
+  "CLI-077": {
+    "status": "FIXED",
+    "notes": "bloch-phase: no aceptaba k ni traslaciones negativas (clap trataba -0.25 como flag), NaN/inf se serializaban como null y la documentacion no daba la formula. Ahora allow_hyphen_values, validacion de k finito, docs con exp(2*pi*i k.R), periodo y ejemplo, y test CLI con k/t negativos, diagonal y nan/inf."
+  },
+  "CLI-078": {
+    "status": "FIXED",
+    "notes": "build-bloch-hamiltonian: k negativa rechazada, NaN producia matriz null, bloques de dimension distinta paniqueaban en la suma nalgebra; Python/WASM solo validaban matrices cuadradas. Ahora parse_blocks (CLI+Python+WASM) exige dimension uniforme ademas de cuadrada/no vacia, k finito, y docs explican que el adapter es real y usa sum_R H_R cos(2*pi*k.R) (hay que aportar +R y -R). Tests CLI de k=0/0.25/0.5/-0.25 y errores, unitario de la convencion coseno, Python y WASM."
+  },
+  "CLI-079": {
+    "status": "FIXED",
+    "notes": "assemble-periodic-operators: sin overlap devolvia matrices 0x0 (JSON overlaps [[],[]]) en vez de la identidad, y en Python el default overlap='[]' hacia fallar la funcion; tampoco validaba dimensiones H/S. Ahora kmesh::assemble_periodic_operators devuelve identidad n_basis cuando no hay S, Python/WASM tratan '' y '[]' como sin overlap, se validan dimensiones y docs describen la salida y la identidad. Tests libreria/CLI/Python/WASM."
+  },
+  "CLI-080": {
+    "status": "FIXED",
+    "notes": "validate-electron-count: usaba n_bands*n_kpoints e ignoraba la degeneracion de spin (2 electrones por banda y k-point), y aceptaba 0 bandas/k-points como validos. Ahora CLI/Python/WASM usan 2*n_bands*n_kpoints con multiplicacion saturante y exigen n_bands>0 y n_kpoints>0; docs aclaran la capacidad y que no inspecciona energias. Tests CLI/Python/WASM de 64/65 electrones y dimensiones cero."
   }
 }

@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 76
-- Pending: 44
+- Audited: 80
+- Pending: 40
 
 ## CLI catalogue
 
@@ -97,10 +97,10 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | FIXED | kmesh (feature alpha-periodic-linear): el CLI solo devolvia grid/n_points/weights_sum y descartaba los k-points, y el centering era case-sensitive (MP fallaba) pese a que el parser admite alias. Ahora usa KMeshCentering::parse (case-insensitive), valida grid>0 y devuelve centering + points completos (fractional/index/weight). Default 4x4x1: 16 puntos, suma 1.0; gamma 3x3x1 incluye Gamma. Docs y test CLI feature-gated. |
 | CLI-075 | `compute-periodic-dos` | Crystals & materials | docs/api/cli.md | FIXED | compute-periodic-dos: order=0 paniqueaba en Chebyshev (moments vec vacio), ventana e_min>=e_max se aceptaba y generaba DOS invertido/cero, y los k-DOS de Hamiltonianos 1x1 se calculaban con bounds por operador (a=0 o picos mas finos que la rejilla). Ahora valida order>=1, ventana finita e_max>e_min, n_points>=2 y fermi finito; usar bounds espectrales globales y margin para ancho cero; allow_hyphen_values. Ejemplo 2-band 4x1x1 -3..1: 7 puntos con DOS>0 (max 8.832), order0/ventana mala/grid0 exit1. Test CLI y unitario 1-banda. |
 | CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | FIXED | solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI. |
-| CLI-077 | `bloch-phase` | Crystals & materials | docs/api/cli.md | PENDING |  |
-| CLI-078 | `build-bloch-hamiltonian` | Crystals & materials | docs/api/cli.md | PENDING |  |
-| CLI-079 | `assemble-periodic-operators` | Crystals & materials | docs/api/cli.md | PENDING |  |
-| CLI-080 | `validate-electron-count` | Crystals & materials | docs/api/cli.md | PENDING |  |
+| CLI-077 | `bloch-phase` | Crystals & materials | docs/api/cli.md | FIXED | bloch-phase: no aceptaba k ni traslaciones negativas (clap trataba -0.25 como flag), NaN/inf se serializaban como null y la documentacion no daba la formula. Ahora allow_hyphen_values, validacion de k finito, docs con exp(2*pi*i k.R), periodo y ejemplo, y test CLI con k/t negativos, diagonal y nan/inf. |
+| CLI-078 | `build-bloch-hamiltonian` | Crystals & materials | docs/api/cli.md | FIXED | build-bloch-hamiltonian: k negativa rechazada, NaN producia matriz null, bloques de dimension distinta paniqueaban en la suma nalgebra; Python/WASM solo validaban matrices cuadradas. Ahora parse_blocks (CLI+Python+WASM) exige dimension uniforme ademas de cuadrada/no vacia, k finito, y docs explican que el adapter es real y usa sum_R H_R cos(2*pi*k.R) (hay que aportar +R y -R). Tests CLI de k=0/0.25/0.5/-0.25 y errores, unitario de la convencion coseno, Python y WASM. |
+| CLI-079 | `assemble-periodic-operators` | Crystals & materials | docs/api/cli.md | FIXED | assemble-periodic-operators: sin overlap devolvia matrices 0x0 (JSON overlaps [[],[]]) en vez de la identidad, y en Python el default overlap='[]' hacia fallar la funcion; tampoco validaba dimensiones H/S. Ahora kmesh::assemble_periodic_operators devuelve identidad n_basis cuando no hay S, Python/WASM tratan '' y '[]' como sin overlap, se validan dimensiones y docs describen la salida y la identidad. Tests libreria/CLI/Python/WASM. |
+| CLI-080 | `validate-electron-count` | Crystals & materials | docs/api/cli.md | FIXED | validate-electron-count: usaba n_bands*n_kpoints e ignoraba la degeneracion de spin (2 electrones por banda y k-point), y aceptaba 0 bandas/k-points como validos. Ahora CLI/Python/WASM usan 2*n_bands*n_kpoints con multiplicacion saturante y exigen n_bands>0 y n_kpoints>0; docs aclaran la capacidad y que no inspecciona energias. Tests CLI/Python/WASM de 64/65 electrones y dimensiones cero. |
 | CLI-081 | `edl-profile` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
 | CLI-082 | `edl-capacitance-scan` | Electrochemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-083 | `edl-helmholtz` | Electrochemistry | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
@@ -751,6 +751,38 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md
 - Status: **FIXED**
 - Notes: solve-periodic-randnla: --sketch-size 0 paniqueaba en nalgebra, 2x2x2 por defecto daba k-points degenerados para una cadena (cos(pi/2)=0) y parecia no dispersivo, y centering era case-sensitive. Ahora sketch_size>=1 o ausente, parse_centering usa FromStr (MP/Gamma), allow_hyphen_values; ejemplo del catalogo con nx4/ny1/nz1 da 4 k-points, homo -0.684597, lumo -0.816976, gap 0.476301. Docs con caveat de malla y test CLI.
+
+### CLI-077 `bloch-phase`
+
+- Category: Crystals & materials
+- Example: `sci-form bloch-phase --k-x 0.5`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: bloch-phase: no aceptaba k ni traslaciones negativas (clap trataba -0.25 como flag), NaN/inf se serializaban como null y la documentacion no daba la formula. Ahora allow_hyphen_values, validacion de k finito, docs con exp(2*pi*i k.R), periodo y ejemplo, y test CLI con k/t negativos, diagonal y nan/inf.
+
+### CLI-078 `build-bloch-hamiltonian`
+
+- Category: Crystals & materials
+- Example: `sci-form build-bloch-hamiltonian '[{"matrix":[[-1.0]],"translation":[0,0,0]},{"matrix":[[-0.5]],"translation":[1,0,0]},{"matrix":[[-0.5]],"translation":[-1,0,0]}]' --k-x 0.25`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: build-bloch-hamiltonian: k negativa rechazada, NaN producia matriz null, bloques de dimension distinta paniqueaban en la suma nalgebra; Python/WASM solo validaban matrices cuadradas. Ahora parse_blocks (CLI+Python+WASM) exige dimension uniforme ademas de cuadrada/no vacia, k finito, y docs explican que el adapter es real y usa sum_R H_R cos(2*pi*k.R) (hay que aportar +R y -R). Tests CLI de k=0/0.25/0.5/-0.25 y errores, unitario de la convencion coseno, Python y WASM.
+
+### CLI-079 `assemble-periodic-operators`
+
+- Category: Crystals & materials
+- Example: `sci-form assemble-periodic-operators '[{"matrix":[[-1.0]],"translation":[0,0,0]},{"matrix":[[-0.5]],"translation":[1,0,0]},{"matrix":[[-0.5]],"translation":[-1,0,0]}]' '[{"matrix":[[1.0]],"translation":[0,0,0]}]'`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: assemble-periodic-operators: sin overlap devolvia matrices 0x0 (JSON overlaps [[],[]]) en vez de la identidad, y en Python el default overlap='[]' hacia fallar la funcion; tampoco validaba dimensiones H/S. Ahora kmesh::assemble_periodic_operators devuelve identidad n_basis cuando no hay S, Python/WASM tratan '' y '[]' como sin overlap, se validan dimensiones y docs describen la salida y la identidad. Tests libreria/CLI/Python/WASM.
+
+### CLI-080 `validate-electron-count`
+
+- Category: Crystals & materials
+- Example: `sci-form validate-electron-count --n-electrons 2 --n-bands 4 --n-kpoints 8`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: validate-electron-count: usaba n_bands*n_kpoints e ignoraba la degeneracion de spin (2 electrones por banda y k-point), y aceptaba 0 bandas/k-points como validos. Ahora CLI/Python/WASM usan 2*n_bands*n_kpoints con multiplicacion saturante y exigen n_bands>0 y n_kpoints>0; docs aclaran la capacidad y que no inspecciona energias. Tests CLI/Python/WASM de 64/65 electrones y dimensiones cero.
 
 ## Queue
 

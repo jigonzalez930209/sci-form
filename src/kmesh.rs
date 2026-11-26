@@ -690,12 +690,21 @@ pub fn fermi_surface_from_bands(
 
 /// Build periodic Hamiltonian and overlap matrices for a set of k-points using real-space matrices.
 ///
-/// Returns (hamiltonians, overlaps) for each k-point in the mesh.
+/// Returns `(hamiltonians, overlaps)` for each k-point in the mesh. When
+/// `s_real_space` is empty, the overlap is the identity matrix in the
+/// Hamiltonian basis (the non-overlapping operator), as opposed to a set of
+/// zero-dimensional matrices.
 pub fn assemble_periodic_operators(
     h_real_space: &[(&DMatrix<f64>, [i32; 3])],
     s_real_space: &[(&DMatrix<f64>, [i32; 3])],
     kmesh: &KMesh,
 ) -> (Vec<DMatrix<f64>>, Vec<DMatrix<f64>>) {
+    let n_basis = h_real_space
+        .first()
+        .map(|(matrix, _)| matrix.nrows())
+        .or_else(|| s_real_space.first().map(|(matrix, _)| matrix.nrows()))
+        .unwrap_or(0);
+
     #[cfg(feature = "parallel")]
     {
         use rayon::prelude::*;
@@ -704,11 +713,19 @@ pub fn assemble_periodic_operators(
             .par_iter()
             .map(|kpoint| build_bloch_hamiltonian(h_real_space, kpoint.fractional))
             .collect();
-        let overlaps: Vec<DMatrix<f64>> = kmesh
-            .points
-            .par_iter()
-            .map(|kpoint| build_bloch_hamiltonian(s_real_space, kpoint.fractional))
-            .collect();
+        let overlaps: Vec<DMatrix<f64>> = if s_real_space.is_empty() {
+            kmesh
+                .points
+                .par_iter()
+                .map(|_| DMatrix::identity(n_basis, n_basis))
+                .collect()
+        } else {
+            kmesh
+                .points
+                .par_iter()
+                .map(|kpoint| build_bloch_hamiltonian(s_real_space, kpoint.fractional))
+                .collect()
+        };
         (hamiltonians, overlaps)
     }
 
@@ -718,7 +735,11 @@ pub fn assemble_periodic_operators(
         let mut overlaps = Vec::with_capacity(kmesh.points.len());
         for kpoint in &kmesh.points {
             hamiltonians.push(build_bloch_hamiltonian(h_real_space, kpoint.fractional));
-            overlaps.push(build_bloch_hamiltonian(s_real_space, kpoint.fractional));
+            overlaps.push(if s_real_space.is_empty() {
+                DMatrix::identity(n_basis, n_basis)
+            } else {
+                build_bloch_hamiltonian(s_real_space, kpoint.fractional)
+            });
         }
         (hamiltonians, overlaps)
     }
@@ -850,6 +871,44 @@ mod tests {
         let (hs, ss) = assemble_periodic_operators(&h_rs, &s_rs, &mesh);
         assert_eq!(hs.len(), mesh.points.len());
         assert_eq!(ss.len(), mesh.points.len());
+    }
+
+    #[test]
+    fn build_bloch_hamiltonian_uses_the_cosine_bloch_sum() {
+        let onsite = DMatrix::from_row_slice(1, 1, &[-1.0]);
+        let hop = DMatrix::from_row_slice(1, 1, &[-0.5]);
+        let blocks: Vec<(&DMatrix<f64>, [i32; 3])> =
+            vec![(&onsite, [0, 0, 0]), (&hop, [1, 0, 0]), (&hop, [-1, 0, 0])];
+        for (k, expected) in [(0.0, -2.0), (0.25, -1.0), (0.5, 0.0)] {
+            let h = build_bloch_hamiltonian(&blocks, [k, 0.0, 0.0]);
+            assert!(
+                (h[(0, 0)] - expected).abs() < 1e-12,
+                "H({k}) = {}, expected {expected}",
+                h[(0, 0)]
+            );
+        }
+        // Only +R blocks use cos; callers must supply the -R partner.
+        let unpaired: Vec<(&DMatrix<f64>, [i32; 3])> = vec![(&hop, [1, 0, 0])];
+        let h = build_bloch_hamiltonian(&unpaired, [0.25, 0.0, 0.0]);
+        assert!(h[(0, 0)].abs() < 1e-12);
+    }
+
+    #[test]
+    fn assemble_periodic_operators_without_overlap_uses_identity() {
+        let h = DMatrix::from_row_slice(2, 2, &[-1.0, 0.0, 0.0, -0.5]);
+        let h_rs: Vec<(&DMatrix<f64>, [i32; 3])> = vec![(&h, [0, 0, 0])];
+        let mesh = monkhorst_pack_mesh(&KMeshConfig {
+            grid: [2, 2, 1],
+            ..Default::default()
+        })
+        .unwrap();
+        let (hs, ss) = assemble_periodic_operators(&h_rs, &[], &mesh);
+        assert_eq!(hs.len(), mesh.points.len());
+        assert_eq!(ss.len(), mesh.points.len());
+        for overlap in &ss {
+            assert_eq!(overlap.nrows(), 2);
+            assert_eq!(overlap, &DMatrix::identity(2, 2));
+        }
     }
 
     #[test]
