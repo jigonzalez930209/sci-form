@@ -512,8 +512,10 @@ fn train_random_forest(
         sample_fraction,
         seed,
     };
-    let model =
-        sci_form_core::ml::advanced_models::train_random_forest(&features, &targets, &config);
+    let model = sci_form_core::ml::advanced_models::train_random_forest_checked(
+        &features, &targets, &config,
+    )
+    .map_err(crate::errors::value_error)?;
     let predictions: Vec<f64> = features.iter().map(|f| model.predict(f)).collect();
     Ok(RegressionModelPy {
         train_rmse: rmse(&predictions, &targets),
@@ -579,8 +581,10 @@ fn train_gradient_boosting(
         subsample,
         seed,
     };
-    let model =
-        sci_form_core::ml::advanced_models::train_gradient_boosting(&features, &targets, &config);
+    let model = sci_form_core::ml::advanced_models::train_gradient_boosting_checked(
+        &features, &targets, &config,
+    )
+    .map_err(crate::errors::value_error)?;
     let predictions: Vec<f64> = features.iter().map(|f| model.predict(f)).collect();
     Ok(RegressionModelPy {
         train_rmse: rmse(&predictions, &targets),

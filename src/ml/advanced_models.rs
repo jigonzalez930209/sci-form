@@ -270,6 +270,46 @@ pub struct RandomForestConfig {
     pub seed: u64,
 }
 
+impl RandomForestConfig {
+    /// Validate the forest settings against a training matrix.
+    ///
+    /// # Errors
+    ///
+    /// Rejects zero trees, zero depth, `min_samples_split < 2`,
+    /// `min_samples_leaf == 0`, a sample fraction outside `(0, 1]`, and
+    /// `max_features` larger than the feature count.
+    pub fn validate(&self, n_features: usize) -> Result<(), String> {
+        if self.n_trees == 0 {
+            return Err("n_trees must be >= 1".to_string());
+        }
+        if self.tree_config.max_depth == 0 {
+            return Err("max_depth must be >= 1".to_string());
+        }
+        if self.tree_config.min_samples_split < 2 {
+            return Err("min_samples_split must be >= 2".to_string());
+        }
+        if self.tree_config.min_samples_leaf == 0 {
+            return Err("min_samples_leaf must be >= 1".to_string());
+        }
+        if self.tree_config.max_features > n_features {
+            return Err(format!(
+                "max_features {} exceeds the feature count {n_features}",
+                self.tree_config.max_features
+            ));
+        }
+        if !self.sample_fraction.is_finite()
+            || self.sample_fraction <= 0.0
+            || self.sample_fraction > 1.0
+        {
+            return Err(format!(
+                "sample_fraction must be in (0, 1] (got {})",
+                self.sample_fraction
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl Default for RandomForestConfig {
     fn default() -> Self {
         Self {
@@ -279,6 +319,51 @@ impl Default for RandomForestConfig {
             seed: 42,
         }
     }
+}
+
+/// Checked Random Forest training for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty or ragged feature matrices, mismatched target counts,
+/// non-finite values and invalid forest settings.
+pub fn train_random_forest_checked(
+    features: &[Vec<f64>],
+    targets: &[f64],
+    config: &RandomForestConfig,
+) -> Result<RandomForest, String> {
+    if features.is_empty() {
+        return Err("features must not be empty".to_string());
+    }
+    if features.len() != targets.len() {
+        return Err(format!(
+            "features length {} != targets length {}",
+            features.len(),
+            targets.len()
+        ));
+    }
+    let n_features = features[0].len();
+    if n_features == 0 {
+        return Err("feature vectors must not be empty".to_string());
+    }
+    if let Some((index, row)) = features
+        .iter()
+        .enumerate()
+        .find(|(_, row)| row.len() != n_features)
+    {
+        return Err(format!(
+            "feature row {index} has length {} but row 0 has length {n_features}",
+            row.len()
+        ));
+    }
+    if features.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("features must be finite".to_string());
+    }
+    if targets.iter().any(|value| !value.is_finite()) {
+        return Err("targets must be finite".to_string());
+    }
+    config.validate(n_features)?;
+    Ok(train_random_forest(features, targets, config))
 }
 
 /// Train a Random Forest regressor.
@@ -398,6 +483,49 @@ pub struct GradientBoostingConfig {
     pub seed: u64,
 }
 
+impl GradientBoostingConfig {
+    /// Validate the boosting settings against a training matrix.
+    ///
+    /// # Errors
+    ///
+    /// Rejects zero estimators, a non-positive learning rate, zero depth,
+    /// `min_samples_split < 2`, `min_samples_leaf == 0`, `max_features`
+    /// larger than the feature count, and a subsample outside `(0, 1]`.
+    pub fn validate(&self, n_features: usize) -> Result<(), String> {
+        if self.n_estimators == 0 {
+            return Err("n_estimators must be >= 1".to_string());
+        }
+        if !self.learning_rate.is_finite() || self.learning_rate <= 0.0 {
+            return Err(format!(
+                "learning_rate must be finite and > 0 (got {})",
+                self.learning_rate
+            ));
+        }
+        if self.tree_config.max_depth == 0 {
+            return Err("max_depth must be >= 1".to_string());
+        }
+        if self.tree_config.min_samples_split < 2 {
+            return Err("min_samples_split must be >= 2".to_string());
+        }
+        if self.tree_config.min_samples_leaf == 0 {
+            return Err("min_samples_leaf must be >= 1".to_string());
+        }
+        if self.tree_config.max_features > n_features {
+            return Err(format!(
+                "max_features {} exceeds the feature count {n_features}",
+                self.tree_config.max_features
+            ));
+        }
+        if !self.subsample.is_finite() || self.subsample <= 0.0 || self.subsample > 1.0 {
+            return Err(format!(
+                "subsample must be in (0, 1] (got {})",
+                self.subsample
+            ));
+        }
+        Ok(())
+    }
+}
+
 impl Default for GradientBoostingConfig {
     fn default() -> Self {
         Self {
@@ -413,6 +541,51 @@ impl Default for GradientBoostingConfig {
             seed: 42,
         }
     }
+}
+
+/// Checked gradient-boosting training for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty/ragged feature matrices, mismatched target counts,
+/// non-finite values and invalid boosting settings.
+pub fn train_gradient_boosting_checked(
+    features: &[Vec<f64>],
+    targets: &[f64],
+    config: &GradientBoostingConfig,
+) -> Result<GradientBoosting, String> {
+    if features.is_empty() {
+        return Err("features must not be empty".to_string());
+    }
+    if features.len() != targets.len() {
+        return Err(format!(
+            "features length {} != targets length {}",
+            features.len(),
+            targets.len()
+        ));
+    }
+    let n_features = features[0].len();
+    if n_features == 0 {
+        return Err("feature vectors must not be empty".to_string());
+    }
+    if let Some((index, row)) = features
+        .iter()
+        .enumerate()
+        .find(|(_, row)| row.len() != n_features)
+    {
+        return Err(format!(
+            "feature row {index} has length {} but row 0 has length {n_features}",
+            row.len()
+        ));
+    }
+    if features.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("features must be finite".to_string());
+    }
+    if targets.iter().any(|value| !value.is_finite()) {
+        return Err("targets must be finite".to_string());
+    }
+    config.validate(n_features)?;
+    Ok(train_gradient_boosting(features, targets, config))
 }
 
 /// Train a Gradient Boosting regressor (L2 loss / least squares).

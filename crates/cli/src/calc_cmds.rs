@@ -630,7 +630,11 @@ pub fn cmd_train_random_forest(
         sample_fraction,
         seed,
     };
-    let model = sci_form::ml::advanced_models::train_random_forest(&feats, &tgts, &config);
+    let model =
+        match sci_form::ml::advanced_models::train_random_forest_checked(&feats, &tgts, &config) {
+            Ok(model) => model,
+            Err(error) => crate::format::fail(format!("Random forest error: {error}")),
+        };
     let predictions: Vec<f64> = feats.iter().map(|f| model.predict(f)).collect();
     let payload = serde_json::json!({
         "model_type": "random_forest",
@@ -667,7 +671,12 @@ pub fn cmd_train_gradient_boosting(
         subsample,
         seed,
     };
-    let model = sci_form::ml::advanced_models::train_gradient_boosting(&feats, &tgts, &config);
+    let model = match sci_form::ml::advanced_models::train_gradient_boosting_checked(
+        &feats, &tgts, &config,
+    ) {
+        Ok(model) => model,
+        Err(error) => crate::format::fail(format!("Gradient boosting error: {error}")),
+    };
     let predictions: Vec<f64> = feats.iter().map(|f| model.predict(f)).collect();
     let payload = serde_json::json!({
         "model_type": "gradient_boosting",

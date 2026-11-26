@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 62
-- Pending: 58
+- Audited: 64
+- Pending: 56
 
 ## CLI catalogue
 
@@ -83,8 +83,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-060 | `rdf` | Descriptors & machine learning | docs/algorithm/rdf-descriptors.md, docs/api/cli.md | FIXED | rdf: beta<=0/r_max<=0 se sustituian por 100/12, n_points 0/1 devolvia curvas vacias, charges cortas se rellenaban con 0 y n<2 devolvia vacio; ahora compute_rdf_checked valida geometria, >=2 atomos, charges exactas/finitas, beta/r_max finitos >0 y n_points>=2 en CLI/Python/WASM. allow_hyphen_values para negativos. Docs: nueva pagina rdf-descriptors (formula, curvas, limites) y ejemplo real de agua n=3 (n_pairs 3); tests CLI y paridad Python/WASM. |
 | CLI-061 | `getaway` | Descriptors & machine learning | docs/algorithm/getaway.md, docs/api/cli.md | FIXED | getaway: en moleculas planas (agua) X^T X es singular, invert_3x3 devolvia ceros y todos los leverages/autocorrelaciones salian 0; ahora usa pseudo-inversa de Moore-Penrose via eigenvalores (agua: leverages 2/3, hat_total 1.0, r_total 0.916166, H info 1.098612). Ademas geometria vacia/mismatch devolvian ceros o truncaban, y max_lag=0, bonds fuera de rango o self-bonds se aceptaban; compute_getaway_checked valida todo en CLI/Python/WASM. Nueva pagina getaway con formulas y limites; ejemplo real; tests CLI y paridad. |
 | CLI-062 | `aevs-tm` | Descriptors & machine learning | docs/algorithm/machine-learning-potentials.md, docs/api/cli.md | FIXED | aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM. |
-| CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-063 | `train-random-forest` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-random-forest: features vacio paniqueaba en bootstrap (% n), filas ragged se aceptaban, y n_trees=0/max_depth=0/min_samples_split<2/min_samples_leaf=0/sample_fraction<=0 o >1 se aceptaban; sample-fraction negativo no parseaba. Ahora RandomForestConfig::validate + train_random_forest_checked validan matriz finita/no vacia/regular, targets y hiperparametros en CLI/Python/WASM; allow_hyphen_values. Ejemplo 4 muestras sigue dando 2.505 y RMSE 1.118045; docs con reglas y pagina tree-models; tests CLI/Python/WASM. |
+| CLI-064 | `train-gradient-boosting` | Descriptors & machine learning | docs/algorithm/tree-models.md, docs/api/cli.md | FIXED | train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM. |
 | CLI-065 | `assign-peaks` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-066 | `cell` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
 | CLI-067 | `assemble` | Crystals & materials | docs/algorithm/materials-assembly.md, docs/api/cli.md | PENDING |  |
@@ -639,6 +639,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/machine-learning-potentials.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: aevs-tm: geometria vacia/mismatch devolvia AEVs vacios o truncaba (n=min) y elementos no soportados se saltaban con warning; ahora compute_aevs_tm_checked valida geometria y los 24 elementos ANI-TM en CLI/Python/WASM. Agua: 3 atomos, aev_length 176256 (radial 3456 + angular 172800); Z=119/He/mismatch exit1. Docs con layout, elementos y ejemplo real en machine-learning-potentials y CLI; tests CLI y paridad Python/WASM.
+
+### CLI-063 `train-random-forest`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form train-random-forest "[[1,2],[3,4],[5,6],[7,8]]" "[1.0,2.0,3.0,4.0]"`
+- Docs: docs/algorithm/tree-models.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: train-random-forest: features vacio paniqueaba en bootstrap (% n), filas ragged se aceptaban, y n_trees=0/max_depth=0/min_samples_split<2/min_samples_leaf=0/sample_fraction<=0 o >1 se aceptaban; sample-fraction negativo no parseaba. Ahora RandomForestConfig::validate + train_random_forest_checked validan matriz finita/no vacia/regular, targets y hiperparametros en CLI/Python/WASM; allow_hyphen_values. Ejemplo 4 muestras sigue dando 2.505 y RMSE 1.118045; docs con reglas y pagina tree-models; tests CLI/Python/WASM.
+
+### CLI-064 `train-gradient-boosting`
+
+- Category: Descriptors & machine learning
+- Example: `sci-form train-gradient-boosting "[[1,2],[3,4],[5,6],[7,8]]" "[1.0,2.0,3.0,4.0]"`
+- Docs: docs/algorithm/tree-models.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: train-gradient-boosting: mismos huecos (features vacio/ragged, n_estimators=0, learning_rate<=0, profundidad/splits/leaf invalidos, subsample<=0 o >1, negativos como flags). Ahora GradientBoostingConfig::validate + train_gradient_boosting_checked; ejemplo 100 etapas da 2.510925865628069 y RMSE 1.118087; reglas y limites documentados en tree-models; tests CLI y paridad Python/WASM.
 
 ## Queue
 

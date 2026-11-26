@@ -264,7 +264,12 @@ pub fn train_random_forest(
         sample_fraction,
         seed,
     };
-    let model = sci_form::ml::advanced_models::train_random_forest(&features, &targets, &config);
+    let model = match sci_form::ml::advanced_models::train_random_forest_checked(
+        &features, &targets, &config,
+    ) {
+        Ok(model) => model,
+        Err(error) => return crate::helpers::json_error(&error),
+    };
     let predictions: Vec<f64> = features.iter().map(|f| model.predict(f)).collect();
     crate::helpers::serialize_or_error(&serde_json::json!({
         "model_type": "random_forest",
@@ -328,8 +333,12 @@ pub fn train_gradient_boosting(
         subsample,
         seed,
     };
-    let model =
-        sci_form::ml::advanced_models::train_gradient_boosting(&features, &targets, &config);
+    let model = match sci_form::ml::advanced_models::train_gradient_boosting_checked(
+        &features, &targets, &config,
+    ) {
+        Ok(model) => model,
+        Err(error) => return crate::helpers::json_error(&error),
+    };
     let predictions: Vec<f64> = features.iter().map(|f| model.predict(f)).collect();
     crate::helpers::serialize_or_error(&serde_json::json!({
         "model_type": "gradient_boosting",

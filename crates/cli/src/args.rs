@@ -461,10 +461,10 @@ pub enum Commands {
         #[arg(long, default_value_t = 2)]
         min_samples_leaf: usize,
         /// Bootstrap sample fraction (0.0-1.0)
-        #[arg(long, default_value_t = 1.0)]
+        #[arg(long, default_value_t = 1.0, allow_hyphen_values = true)]
         sample_fraction: f64,
         /// RNG seed
-        #[arg(long, default_value_t = 42)]
+        #[arg(long, default_value_t = 42, allow_hyphen_values = true)]
         seed: u64,
     },
     /// Train a Gradient Boosting regressor on a feature matrix
@@ -477,7 +477,7 @@ pub enum Commands {
         #[arg(long, default_value_t = 100)]
         n_estimators: usize,
         /// Learning rate
-        #[arg(long, default_value_t = 0.1)]
+        #[arg(long, default_value_t = 0.1, allow_hyphen_values = true)]
         learning_rate: f64,
         /// Maximum tree depth
         #[arg(long, default_value_t = 5)]
@@ -489,10 +489,10 @@ pub enum Commands {
         #[arg(long, default_value_t = 2)]
         min_samples_leaf: usize,
         /// Row subsample fraction (0.0-1.0)
-        #[arg(long, default_value_t = 0.8)]
+        #[arg(long, default_value_t = 0.8, allow_hyphen_values = true)]
         subsample: f64,
         /// RNG seed
-        #[arg(long, default_value_t = 42)]
+        #[arg(long, default_value_t = 42, allow_hyphen_values = true)]
         seed: u64,
     },
     /// Assign IR peaks to functional groups (group-frequency tables)

@@ -142,6 +142,7 @@ export default defineConfig({
             { text: 'Hybrid DFT (PBE0)', link: '/algorithm/hybrid-dft' },
             { text: 'Machine Learning Potentials', link: '/algorithm/machine-learning-potentials' },
             { text: 'MLIP Model Contract', link: '/algorithm/mlip' },
+            { text: 'Tree Regressors', link: '/algorithm/tree-models' },
             { text: 'QM/MM', link: '/algorithm/qmmm' },
             { text: 'Electrostatic Potential', link: '/algorithm/electrostatic-potential' },
             { text: 'Density of States', link: '/algorithm/density-of-states' },

@@ -1615,14 +1615,16 @@ sci-form train-random-forest [OPTIONS] <FEATURES> <TARGETS>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--n-trees <N>` | `100` | Number of trees |
-| `--max-depth <N>` | `10` | Maximum tree depth |
-| `--min-samples-split <N>` | `5` | Minimum samples required to split a node |
-| `--min-samples-leaf <N>` | `2` | Minimum samples required for a leaf |
-| `--sample-fraction <F>` | `1.0` | Bootstrap sample fraction (0.0–1.0) |
-| `--seed <N>` | `42` | RNG seed |
+| `--n-trees <N>` | `100` | Number of trees (≥ 1) |
+| `--max-depth <N>` | `10` | Maximum tree depth (≥ 1) |
+| `--min-samples-split <N>` | `5` | Minimum samples required to split a node (≥ 2) |
+| `--min-samples-leaf <N>` | `2` | Minimum samples required for a leaf (≥ 1) |
+| `--sample-fraction <F>` | `1.0` | Bootstrap sample fraction in (0, 1] |
+| `--seed <N>` | `42` | RNG seed (u64) |
 
-`FEATURES` is a JSON array of feature vectors and `TARGETS` a JSON array of target values.
+`FEATURES` is a JSON array of equal-length finite feature vectors and
+`TARGETS` a JSON array of finite target values with the same number of rows.
+Empty or ragged matrices exit 1. See [tree regressors](/algorithm/tree-models).
 
 ```bash
 $ sci-form train-random-forest "[[1,2],[3,4],[5,6],[7,8]]" "[1.0,2.0,3.0,4.0]"
@@ -1647,13 +1649,13 @@ sci-form train-gradient-boosting [OPTIONS] <FEATURES> <TARGETS>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--n-estimators <N>` | `100` | Number of boosting stages |
-| `--learning-rate <F>` | `0.1` | Learning rate |
-| `--max-depth <N>` | `5` | Maximum tree depth |
-| `--min-samples-split <N>` | `5` | Minimum samples required to split a node |
-| `--min-samples-leaf <N>` | `2` | Minimum samples required for a leaf |
-| `--subsample <F>` | `0.8` | Row subsample fraction (0.0–1.0) |
-| `--seed <N>` | `42` | RNG seed |
+| `--n-estimators <N>` | `100` | Number of boosting stages (≥ 1) |
+| `--learning-rate <F>` | `0.1` | Learning rate (> 0) |
+| `--max-depth <N>` | `5` | Maximum tree depth (≥ 1) |
+| `--min-samples-split <N>` | `5` | Minimum samples required to split a node (≥ 2) |
+| `--min-samples-leaf <N>` | `2` | Minimum samples required for a leaf (≥ 1) |
+| `--subsample <F>` | `0.8` | Row subsample fraction in (0, 1] |
+| `--seed <N>` | `42` | RNG seed (u64) |
 
 ```bash
 $ sci-form train-gradient-boosting "[[1,2],[3,4],[5,6],[7,8]]" "[1.0,2.0,3.0,4.0]"

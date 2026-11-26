@@ -1493,3 +1493,151 @@ fn aevs_tm_reports_the_extended_layout_and_validates_elements() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn random_forest_validates_the_training_matrix_and_hyperparameters() {
+    let features = "[[1,2],[3,4],[5,6],[7,8]]";
+    let targets = "[1,2,3,4]";
+    let out = Command::new(bin())
+        .args(["train-random-forest", features, targets])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["model_type"], "random_forest");
+    assert_eq!(value["n_estimators"], 100);
+    assert_eq!(value["predictions"].as_array().unwrap().len(), 4);
+    assert!(value["train_rmse"].as_f64().unwrap().is_finite());
+
+    for args in [
+        vec!["train-random-forest", features, targets, "--n-trees", "0"],
+        vec!["train-random-forest", features, targets, "--max-depth", "0"],
+        vec![
+            "train-random-forest",
+            features,
+            targets,
+            "--min-samples-split",
+            "1",
+        ],
+        vec![
+            "train-random-forest",
+            features,
+            targets,
+            "--min-samples-leaf",
+            "0",
+        ],
+        vec![
+            "train-random-forest",
+            features,
+            targets,
+            "--sample-fraction",
+            "0",
+        ],
+        vec![
+            "train-random-forest",
+            features,
+            targets,
+            "--sample-fraction",
+            "1.5",
+        ],
+        vec![
+            "train-random-forest",
+            features,
+            targets,
+            "--sample-fraction",
+            "-0.1",
+        ],
+        vec!["train-random-forest", "[[1,2],[3]]", "[1,2]"],
+        vec!["train-random-forest", "[[1,2],[3,4]]", "[1]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn gradient_boosting_validates_the_training_matrix_and_hyperparameters() {
+    let features = "[[1,2],[3,4],[5,6],[7,8]]";
+    let targets = "[1,2,3,4]";
+    let out = Command::new(bin())
+        .args(["train-gradient-boosting", features, targets])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["model_type"], "gradient_boosting");
+    assert_eq!(value["n_estimators"], 100);
+    assert_eq!(value["predictions"].as_array().unwrap().len(), 4);
+    assert!(value["train_rmse"].as_f64().unwrap().is_finite());
+
+    for args in [
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--n-estimators",
+            "0",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--learning-rate",
+            "0",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--learning-rate",
+            "-0.1",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--max-depth",
+            "0",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--min-samples-split",
+            "1",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--min-samples-leaf",
+            "0",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--subsample",
+            "0",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--subsample",
+            "1.5",
+        ],
+        vec![
+            "train-gradient-boosting",
+            features,
+            targets,
+            "--subsample",
+            "-0.1",
+        ],
+        vec!["train-gradient-boosting", "[[1,2],[3]]", "[1,2]"],
+        vec!["train-gradient-boosting", "[[1,2],[3,4]]", "[1]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
