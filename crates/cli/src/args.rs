@@ -729,13 +729,13 @@ pub enum Commands {
     #[cfg(feature = "alpha-kinetics")]
     HtstRate {
         /// Activation free energy in eV
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         activation_free_energy: f64,
         /// Reaction free energy in eV
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         reaction_free_energy: f64,
         /// Temperature in K
-        #[arg(short, long, default_value_t = 298.15)]
+        #[arg(short, long, default_value_t = 298.15, allow_hyphen_values = true)]
         temperature: f64,
     },
 

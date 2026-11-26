@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 53
-- Pending: 67
+- Audited: 54
+- Pending: 66
 
 ## CLI catalogue
 
@@ -74,7 +74,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-051 | `neb-gradient` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | neb-gradient: devuelve la energia del mismo backend y 3N gradientes en kcal/mol/A; energia coincide con neb-energy en uff/mmff94/pm3/xtb/gfn1/gfn2/hf3c (test CLI, 53 s), errores de metodo/SMILES/coords exit 1; validacion de coords finitas anadida; documentado que usa los gradientes ya validados (analitico/estacionario/diferencias) y que no es CI-NEB. |
 | CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-backend-plan: SMILES vacio devolvia un plan con todos los backends en vez de error; ahora elements_from_smiles exige >=1 atomo. Ejemplo CCO con 9 backends, uff disponible/suitable y eht marcado no suitable. Docs con salida real; test CLI con vacio/error. |
 | CLI-053 | `gsm-compare-backends` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI. |
-| CLI-054 | `htst-rate` | Reaction paths & kinetics | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-054 | `htst-rate` | Reaction paths & kinetics | docs/algorithm/transition-state-theory.md, docs/api/cli.md | FIXED | htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated. |
 | CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
 | CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
@@ -567,6 +567,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI.
+
+### CLI-054 `htst-rate`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form htst-rate --activation-free-energy 0.5 --reaction-free-energy 0.1`
+- Docs: docs/algorithm/transition-state-theory.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated.
 
 ## Queue
 

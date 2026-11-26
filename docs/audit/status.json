@@ -210,5 +210,9 @@
   "CLI-053": {
     "status": "FIXED",
     "notes": "gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI."
+  },
+  "CLI-054": {
+    "status": "FIXED",
+    "notes": "htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated."
   }
 }

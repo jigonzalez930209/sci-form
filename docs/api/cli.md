@@ -2108,9 +2108,9 @@ sci-form htst-rate --activation-free-energy <EV> --reaction-free-energy <EV>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--activation-free-energy <F>` | (required) | Activation free energy in eV |
-| `--reaction-free-energy <F>` | (required) | Reaction free energy in eV |
-| `-t, --temperature <F>` | `298.15` | Temperature in K |
+| `--activation-free-energy <F>` | (required) | Activation free energy in eV (finite, ≥ 0) |
+| `--reaction-free-energy <F>` | (required) | Reaction free energy in eV (finite; may be negative) |
+| `-t, --temperature <F>` | `298.15` | Temperature in K (finite, > 0) |
 
 ```bash
 $ sci-form htst-rate --activation-free-energy 0.5 --reaction-free-energy 0.1

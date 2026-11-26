@@ -1181,3 +1181,73 @@ fn gsm_backends_plan_and_compare_validate_the_molecule() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-kinetics")]
+#[test]
+fn htst_rate_matches_the_eyring_closed_form_and_validates_inputs() {
+    let out = Command::new(bin())
+        .args([
+            "htst-rate",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "0.1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["forward_rate_s_inv"].as_f64().unwrap() - 21953.948275).abs() < 1e-5);
+    assert!((value["reverse_rate_s_inv"].as_f64().unwrap() - 1076124.509121).abs() < 1e-5);
+    assert!((value["equilibrium_constant"].as_f64().unwrap() - 0.020400936963).abs() < 1e-12);
+
+    let exergonic = Command::new(bin())
+        .args([
+            "htst-rate",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "-0.1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(exergonic.status.code(), Some(0));
+
+    for args in [
+        vec![
+            "htst-rate",
+            "--activation-free-energy",
+            "-0.1",
+            "--reaction-free-energy",
+            "0.1",
+        ],
+        vec![
+            "htst-rate",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "0.1",
+            "-t",
+            "0",
+        ],
+        vec![
+            "htst-rate",
+            "--activation-free-energy",
+            "0.5",
+            "--reaction-free-energy",
+            "0.1",
+            "-t",
+            "-10",
+        ],
+        vec![
+            "htst-rate",
+            "--activation-free-energy",
+            "nan",
+            "--reaction-free-energy",
+            "0.1",
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
