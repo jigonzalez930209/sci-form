@@ -1165,7 +1165,7 @@ print(assignment.functional_groups)
 | `VibrationalAnalysis` | `n_atoms`, `elements`, `modes`, `n_real_modes`, `n_imaginary_modes`, `zpve_ev` (eV), `thermochemistry`, `method`, `notes` |
 | `VibrationalMode` | `frequency_cm1` (cm⁻¹), `ir_intensity` (km/mol), `displacement`, `is_real` |
 | `IrSpectrum` | `wavenumbers` (cm⁻¹), `intensities` (km/mol), `peaks`, `gamma` (cm⁻¹), `notes` |
-| `IrPeak` | `frequency_cm1` (cm⁻¹), `ir_intensity` (km/mol), `mode_index` |
+| `IrPeak` | `frequency_cm1` (cm⁻¹), `ir_intensity` (km/mol), `mode_index`, `assignment` |
 | `PeakAssignment` | `frequency` (cm⁻¹), `intensity`, `assignments`, `confidence` |
 | `AssignmentResult` | `assignments`, `functional_groups` |
 | `FunctionalGroupMatch` | `group`, `vibration_type`, `match_quality` |

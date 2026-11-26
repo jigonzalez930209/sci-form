@@ -15,6 +15,6 @@ pub use peak_assignment::{assign_peaks, AssignmentResult, PeakAssignment};
 pub use vibrations::{
     build_vibrational_analysis_from_hessian, compute_ir_spectrum,
     compute_ir_spectrum_with_broadening, compute_vibrational_analysis,
-    compute_vibrational_analysis_uff, BroadeningType, IrPeak, IrSpectrum, Thermochemistry,
-    VibrationalAnalysis, VibrationalMode,
+    compute_vibrational_analysis_uff, validate_ir_spectrum_params, BroadeningType, IrPeak,
+    IrSpectrum, Thermochemistry, VibrationalAnalysis, VibrationalMode,
 };

@@ -487,3 +487,70 @@ fn dos_multimethod_reports_lowercase_methods_and_validates_inputs() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn ir_spectrum_validates_parameters_and_keeps_assignments_element_aware() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["ir-spectrum-broadened", elements, coords, "--n-points", "3"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["wavenumbers"].as_array().unwrap().len(), 3);
+    for peak in value["peaks"].as_array().unwrap() {
+        let assignment = peak["assignment"].as_str().unwrap();
+        assert!(!assignment.contains("C-"), "{assignment}");
+        assert!(!assignment.contains("C="), "{assignment}");
+    }
+
+    for args in [
+        vec!["ir-spectrum-broadened", elements, coords, "--n-points", "1"],
+        vec!["ir-spectrum-broadened", elements, coords, "--gamma", "-5"],
+        vec![
+            "ir-spectrum-broadened",
+            elements,
+            coords,
+            "--wn-min",
+            "4000",
+        ],
+        vec![
+            "ir-spectrum-broadened",
+            elements,
+            coords,
+            "--wn-min",
+            "5000",
+            "--wn-max",
+            "4000",
+        ],
+        vec![
+            "ir-spectrum-broadened",
+            elements,
+            coords,
+            "--broadening",
+            "foo",
+        ],
+        vec![
+            "ir-spectrum-broadened",
+            elements,
+            coords,
+            "--step-size",
+            "-0.01",
+        ],
+        vec![
+            "ir-spectrum-broadened",
+            elements,
+            coords,
+            "--step-size",
+            "0",
+        ],
+        vec!["ir-spectrum-broadened", elements, coords, "--method", "uff"],
+        vec!["ir-spectrum-broadened", "[]", "[]"],
+        vec!["ir-spectrum-broadened", elements, "[0,0,0]"],
+        vec!["ir-spectrum-broadened", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

@@ -25,7 +25,7 @@ $$
 H_{ij} = \frac{E(\mathbf{q} + \delta_i + \delta_j) - E(\mathbf{q} + \delta_i - \delta_j) - E(\mathbf{q} - \delta_i + \delta_j) + E(\mathbf{q} - \delta_i - \delta_j)}{4\delta^2}
 $$
 
-Default step size: $\delta = 0.01$ Å.
+Default step size: $\delta = 0.005$ Å.
 
 ### Mass-Weighted Hessian
 
@@ -108,8 +108,8 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 |-----------|------|---------|-------------|
 | `elements` | `&[u8]` | — | Atomic numbers |
 | `positions` | `&[[f64;3]]` | — | Cartesian coordinates (Å) |
-| `method` | `&str` | `"eht"` | Hessian method: `"eht"`, `"pm3"` (MOPAC-parity PM3 energy) or `"xtb"` (**GFN2-xTB** energy, identical to `compute_xtb`). The Hessian is a central difference of the *energy*, not of a gradient, so it is unaffected by the PM3/xTB gradient rewrite. |
-| `step_size` | `Option<f64>` | `None` (→ 0.01 Å) | Finite-difference step Δ in Å |
+| `method` | `HessianMethod` | `Eht` | Hessian method: `Eht`, `Pm3` (MOPAC-parity PM3 energy), `Xtb` (**GFN2-xTB** energy, identical to `compute_xtb`) or `Uff`. The Hessian is a central difference of the *energy*, not of a gradient, so it is unaffected by the PM3/xTB gradient rewrite. |
+| `step_size` | `Option<f64>` | `None` (→ 0.005 Å) | Finite-difference step Δ in Å; must be finite and > 0 |
 
 ### `compute_ir_spectrum`
 
@@ -119,7 +119,11 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 | `gamma` | `f64` | — | Lorentzian HWHM in cm⁻¹ (typical: 10–30) |
 | `wn_min` | `f64` | — | Low-wavenumber limit (cm⁻¹) |
 | `wn_max` | `f64` | — | High-wavenumber limit (cm⁻¹) |
-| `n_points` | `usize` | — | Grid resolution |
+| `n_points` | `usize` | — | Grid resolution (≥ 2) |
+
+The checked entry point `compute_ir_spectrum_broadened` validates `gamma > 0`,
+finite bounds, `wn_max > wn_min` and `n_points >= 2`. The lower-level
+`compute_ir_spectrum` keeps its historical clamp to two points.
 
 ## Output Types
 
@@ -128,9 +132,12 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 | Field | Type | Description |
 |-------|------|-------------|
 | `n_atoms` | `usize` | Number of atoms |
+| `elements` | `Vec<u8>` | Atomic numbers, used for element-aware peak assignment |
 | `modes` | `Vec<VibrationalMode>` | All $3N$ modes sorted by frequency |
 | `n_real_modes` | `usize` | Real modes (excluding translation/rotation) |
+| `n_imaginary_modes` | `usize` | Modes with negative (imaginary) frequency |
 | `zpve_ev` | `f64` | Zero-point vibrational energy (eV) |
+| `thermochemistry` | `Option<Thermochemistry>` | RRHO thermochemistry, when computed |
 | `method` | `String` | Method used for Hessian |
 | `notes` | `Vec<String>` | Caveats |
 
@@ -160,19 +167,21 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 | `frequency_cm1` | `f64` | Peak centre (cm⁻¹) |
 | `ir_intensity` | `f64` | Raw intensity (km/mol) |
 | `mode_index` | `usize` | Index into `modes` |
+| `assignment` | `String` | Element-aware functional-group label, or `"unassigned"` |
 
 ## API
 
 ### Rust
 
 ```rust
+use sci_form::ir::HessianMethod;
 use sci_form::{embed, compute_vibrational_analysis, compute_ir_spectrum};
 
 let conf = embed("CCO", 42);
 let pos: Vec<[f64;3]> = conf.coords.chunks(3).map(|c| [c[0],c[1],c[2]]).collect();
 
-// ~6N energy evaluations (may take a few seconds for large molecules)
-let vib = compute_vibrational_analysis(&conf.elements, &pos, "xtb", None).unwrap();
+// Numerical Hessian: O(N^2) energy evaluations (see performance notes).
+let vib = compute_vibrational_analysis(&conf.elements, &pos, HessianMethod::Xtb, None).unwrap();
 println!("ZPVE: {:.4} eV, {} real modes", vib.zpve_ev, vib.n_real_modes);
 
 // Dominant IR mode
@@ -191,11 +200,14 @@ println!("{} wavenumber points, γ = {} cm⁻¹", spec.wavenumbers.len(), spec.g
 ### Python
 
 ```python
-from sci_form import embed, vibrational_analysis, ir_spectrum
+from sci_form import embed, compute_vibrational_analysis, compute_ir_spectrum_broadened
 
 conf = embed("CCO", seed=42)
-vib  = vibrational_analysis(conf.elements, conf.coords, method="xtb")
-spec = ir_spectrum(vib, gamma=15.0, wn_min=600.0, wn_max=4000.0, n_points=1000)
+vib  = compute_vibrational_analysis(conf.elements, conf.coords, method="xtb")
+spec = compute_ir_spectrum_broadened(
+    conf.elements, conf.coords, method="xtb",
+    gamma=15.0, wn_min=600.0, wn_max=4000.0, n_points=1000,
+)
 
 print(f"ZPVE: {vib.zpve_ev:.4f} eV, {vib.n_real_modes} real modes")
 
@@ -218,7 +230,7 @@ const r = JSON.parse(embed('CCO', 42));
 const elements = JSON.stringify(r.elements);
 const coords   = JSON.stringify(r.coords);
 
-const vib = JSON.parse(compute_vibrational_analysis(elements, coords, 'xtb', null));
+const vib = JSON.parse(compute_vibrational_analysis(elements, coords, 'xtb', 0.0));
 const spec = JSON.parse(compute_ir_spectrum(JSON.stringify(vib), 15.0, 600.0, 4000.0, 1000));
 
 console.log(`ZPVE: ${vib.zpve_ev.toFixed(4)} eV`);
@@ -233,7 +245,10 @@ console.log(`Dominant band at ${wn.toFixed(1)} cm⁻¹`);
 
 ## Performance Notes
 
-- The Hessian requires $6N$ energy evaluations for central differences, where $N$ is the number of atoms.
+- The numerical Hessian requires $1 + 6N + 4\binom{3N}{2}$ energy
+  evaluations (O(N²)), where $N$ is the number of atoms.
+- The UFF analytical-Hessian path instead uses O(N) gradient evaluations
+  (about $6N$).
 - For EHT: ~0.3 ms/eval → ~1 s for 50 atoms.
 - For PM3: ~5 ms/eval → ~15 s for 50 atoms.
 - For GFN-xTB: ~20 ms/eval → ~60 s for 50 atoms.

@@ -79,6 +79,8 @@ pub(crate) struct IrPeakPy {
     ir_intensity: f64,
     #[pyo3(get)]
     mode_index: usize,
+    #[pyo3(get)]
+    assignment: String,
 }
 
 #[pyclass(name = "IrSpectrum")]
@@ -362,6 +364,7 @@ fn compute_ir_spectrum(
                 frequency_cm1: p.frequency_cm1,
                 ir_intensity: p.ir_intensity,
                 mode_index: p.mode_index,
+                assignment: p.assignment.clone(),
             })
             .collect(),
         gamma: spectrum.gamma,
@@ -464,7 +467,17 @@ fn compute_ir_spectrum_broadened(
     } else {
         sci_form_core::compute_vibrational_analysis(&elements, &positions, method, step_size)
     }
-    .map_err(crate::errors::engine_error)?;
+    .map_err(|error| {
+        let lower = error.to_ascii_lowercase();
+        if lower.contains("invalid method")
+            || lower.contains("step_size")
+            || lower.contains("at least 2 atoms")
+        {
+            crate::errors::value_error(error)
+        } else {
+            crate::errors::engine_error(error)
+        }
+    })?;
     let spectrum = sci_form_core::compute_ir_spectrum_broadened(
         &analysis, gamma, wn_min, wn_max, n_points, broadening,
     )
@@ -479,6 +492,7 @@ fn compute_ir_spectrum_broadened(
                 frequency_cm1: p.frequency_cm1,
                 ir_intensity: p.ir_intensity,
                 mode_index: p.mode_index,
+                assignment: p.assignment.clone(),
             })
             .collect(),
         gamma: spectrum.gamma,

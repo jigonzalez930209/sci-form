@@ -312,17 +312,17 @@ pub enum Commands {
         elements: String,
         /// JSON array of flat xyz coords
         coords: String,
-        /// Hessian method: eht, pm3, xtb, uff, ...
+        /// Hessian method: eht, pm3, xtb (GFN2) or uff
         #[arg(long, default_value = "eht")]
         method: String,
         /// Broadening width in cm⁻¹
-        #[arg(long, default_value_t = 15.0)]
+        #[arg(long, default_value_t = 15.0, allow_hyphen_values = true)]
         gamma: f64,
         /// Minimum wavenumber in cm⁻¹
-        #[arg(long, default_value_t = 400.0)]
+        #[arg(long, default_value_t = 400.0, allow_hyphen_values = true)]
         wn_min: f64,
         /// Maximum wavenumber in cm⁻¹
-        #[arg(long, default_value_t = 4000.0)]
+        #[arg(long, default_value_t = 4000.0, allow_hyphen_values = true)]
         wn_max: f64,
         /// Number of grid points
         #[arg(long, default_value_t = 1000)]
@@ -331,7 +331,7 @@ pub enum Commands {
         #[arg(long, default_value = "lorentzian")]
         broadening: String,
         /// Finite-difference step in Å; omit the flag for the engine default
-        #[arg(long)]
+        #[arg(long, allow_hyphen_values = true)]
         step_size: Option<f64>,
         /// SMILES string (required for method=uff)
         #[arg(long)]

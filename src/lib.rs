@@ -3954,6 +3954,7 @@ pub fn compute_ir_spectrum_broadened(
     broadening: &str,
 ) -> Result<ir::IrSpectrum, SciFormError> {
     let bt: ir::BroadeningType = broadening.parse()?;
+    ir::validate_ir_spectrum_params(gamma, wn_min, wn_max, n_points).map_err(SciFormError::from)?;
     Ok(ir::vibrations::compute_ir_spectrum_with_broadening(
         analysis, gamma, wn_min, wn_max, n_points, bt,
     ))

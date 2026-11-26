@@ -1341,24 +1341,26 @@ sci-form ir-spectrum-broadened [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--method <M>` | `eht` | Hessian method: `eht`, `pm3`, `xtb`, `uff`, ... |
-| `--gamma <F>` | `15.0` | Broadening width in cm⁻¹ |
+| `--method <M>` | `eht` | Hessian method: `eht`, `pm3`, `xtb` (GFN2) or `uff` (`gfn2` is an alias of `xtb`) |
+| `--gamma <F>` | `15.0` | Broadening width in cm⁻¹ (> 0) |
 | `--wn-min <F>` | `400.0` | Minimum wavenumber in cm⁻¹ |
-| `--wn-max <F>` | `4000.0` | Maximum wavenumber in cm⁻¹ |
-| `--n-points <N>` | `1000` | Number of grid points |
+| `--wn-max <F>` | `4000.0` | Maximum wavenumber in cm⁻¹ (> `wn_min`) |
+| `--n-points <N>` | `1000` | Number of grid points (≥ 2) |
 | `--broadening <T>` | `lorentzian` | Broadening type: `gaussian` or `lorentzian` |
-| `--step-size <F>` | *absent* | Finite-difference step in Å (omit for the engine default) |
+| `--step-size <F>` | *absent* | Finite-difference step in Å (> 0; engine default 0.005 Å) |
 | `--smiles <S>` | *absent* | SMILES string (required for `method=uff`) |
 
+Negative option values are accepted as values (`--gamma -5`, `--step-size -0.01`)
+and rejected by validation with exit code 1.
+
 ```bash
-$ sci-form ir-spectrum-broadened "$EL" "$COORDS" --n-points 3
+$ sci-form ir-spectrum-broadened "[8,1,1]" "$WATER" --n-points 3
 {
   "wavenumbers": [400.0, 2200.0, 4000.0],
-  "intensities": [0.3158458937328895, 0.007591114452204938, 0.0011914799455048945],
+  "intensities": [0.03045896724467752, 0.0016943770090035721, 0.0002661290615469684],
   "peaks": [
-    { "frequency_cm1": 567.1107379279891, "ir_intensity": 476.9858310295087, "mode_index": 14, "assignment": "skeletal mode" },
-    { "frequency_cm1": 1009.3246264224712, "ir_intensity": 476.4248130923807, "mode_index": 17, "assignment": "C-O stretch" },
-    "..."
+    { "frequency_cm1": 644.0829037290523, "ir_intensity": 368.5523546741564, "mode_index": 7, "assignment": "unassigned" },
+    { "frequency_cm1": 1285.2419178863188, "ir_intensity": 169.6149457617302, "mode_index": 8, "assignment": "unassigned" }
   ],
   "gamma": 15.0,
   "notes": [
@@ -1367,6 +1369,9 @@ $ sci-form ir-spectrum-broadened "$EL" "$COORDS" --n-points 3
   ]
 }
 ```
+
+Peak assignments are element-aware: water cannot receive a `C-H` or `C-O`
+label, so modes without a matching functional group are `"unassigned"`.
 
 ::: warning
 The EHT Hessian is a one-electron model with no electron-electron repulsion, so the surface has

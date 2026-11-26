@@ -815,6 +815,9 @@ pub fn compute_vibrational_analysis(
 
     let n_atoms = elements.len();
     let delta = step_size.unwrap_or(0.005);
+    if !delta.is_finite() || delta <= 0.0 {
+        return Err(format!("step_size must be finite and > 0 Å (got {delta})"));
+    }
 
     if n_atoms < 2 {
         return Err("Need at least 2 atoms for vibrational analysis".to_string());
@@ -842,6 +845,9 @@ pub fn compute_vibrational_analysis_uff(
 ) -> Result<VibrationalAnalysis, String> {
     let n_atoms = elements.len();
     let delta = step_size.unwrap_or(0.005);
+    if !delta.is_finite() || delta <= 0.0 {
+        return Err(format!("step_size must be finite and > 0 Å (got {delta})"));
+    }
 
     if n_atoms < 2 {
         return Err("Need at least 2 atoms for vibrational analysis".to_string());
@@ -1114,13 +1120,51 @@ impl std::str::FromStr for BroadeningType {
     /// An unknown name is an error: it used to fall back to the Lorentzian
     /// shape, so a typo such as `gauassian` silently changed the spectrum.
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        let canonical = crate::method::match_method(s, Self::ALIASES, Self::SUPPORTED)?;
+        let canonical =
+            crate::method::match_method(s, Self::ALIASES, Self::SUPPORTED).map_err(|_| {
+                format!(
+                    "Invalid broadening '{}'. Supported: {}.",
+                    s,
+                    Self::SUPPORTED.join(", ")
+                )
+            })?;
         Ok(match canonical {
             "gaussian" => Self::Gaussian,
             "lorentzian" => Self::Lorentzian,
             _ => return Err(crate::method::invalid_method(s, Self::SUPPORTED)),
         })
     }
+}
+
+/// Validate the parameters of a broadened IR spectrum.
+///
+/// # Errors
+///
+/// Returns an error for a non-positive/non-finite `gamma`, a non-finite or
+/// reversed wavenumber window, or fewer than two grid points.
+pub fn validate_ir_spectrum_params(
+    gamma: f64,
+    wn_min: f64,
+    wn_max: f64,
+    n_points: usize,
+) -> Result<(), String> {
+    if !gamma.is_finite() || gamma <= 0.0 {
+        return Err(format!("gamma must be finite and > 0 cm⁻¹ (got {gamma})"));
+    }
+    if !wn_min.is_finite() || !wn_max.is_finite() {
+        return Err(format!(
+            "wavenumber window must be finite (got wn_min={wn_min}, wn_max={wn_max})"
+        ));
+    }
+    if wn_max <= wn_min {
+        return Err(format!(
+            "wn_max ({wn_max}) must be greater than wn_min ({wn_min})"
+        ));
+    }
+    if n_points < 2 {
+        return Err(format!("n_points must be >= 2 (got {n_points})"));
+    }
+    Ok(())
 }
 
 /// Generate a broadened IR spectrum from vibrational analysis.
@@ -1189,33 +1233,54 @@ pub fn compute_ir_spectrum_with_broadening(
     let assigned_labels = if analysis.elements.is_empty() {
         vec![None; active_modes.len()]
     } else {
+        // `assign_peaks` skips modes below 150 cm^-1, while the spectrum
+        // labels only modes above 400 cm^-1. Pass exactly the labeled
+        // window so the assignment indices cannot shift.
+        let labeled_modes: Vec<(usize, &VibrationalMode)> = active_modes
+            .iter()
+            .enumerate()
+            .filter(|(_, (_, mode))| mode.frequency_cm1 >= 400.0)
+            .map(|(active_idx, (_, mode))| (active_idx, *mode))
+            .collect();
+        let labeled_frequencies: Vec<f64> = labeled_modes
+            .iter()
+            .map(|(_, mode)| mode.frequency_cm1)
+            .collect();
+        let labeled_intensities: Vec<f64> = labeled_modes
+            .iter()
+            .map(|(_, mode)| mode.ir_intensity)
+            .collect();
+        let labeled_displacements: Vec<Vec<[f64; 3]>> = labeled_modes
+            .iter()
+            .map(|(_, mode)| {
+                mode.displacement
+                    .chunks(3)
+                    .map(|chunk| [chunk[0], chunk[1], chunk[2]])
+                    .collect()
+            })
+            .collect();
         let assignment_result = super::peak_assignment::assign_peaks(
-            &active_frequencies,
-            &active_mode_intensities,
+            &labeled_frequencies,
+            &labeled_intensities,
             &analysis.elements,
-            Some(&active_mode_displacements),
+            Some(&labeled_displacements),
         );
         let mut labels = vec![None; active_modes.len()];
-        let mut assigned_idx = 0usize;
 
-        for (mode_idx, frequency) in active_frequencies.iter().enumerate() {
-            if *frequency < 400.0 {
-                continue;
-            }
-            if let Some(assignment) = assignment_result.assignments.get(assigned_idx) {
+        for (assignment_idx, (mode_idx, _)) in labeled_modes.iter().enumerate() {
+            if let Some(assignment) = assignment_result.assignments.get(assignment_idx) {
                 if let Some(best) = assignment.assignments.iter().max_by(|left, right| {
                     left.match_quality
                         .partial_cmp(&right.match_quality)
                         .unwrap_or(std::cmp::Ordering::Equal)
                 }) {
-                    labels[mode_idx] = Some(if best.group.contains(&best.vibration_type) {
+                    labels[*mode_idx] = Some(if best.group.contains(&best.vibration_type) {
                         best.group.clone()
                     } else {
                         format!("{} {}", best.group, best.vibration_type)
                     });
                 }
             }
-            assigned_idx += 1;
         }
 
         labels
@@ -1231,7 +1296,13 @@ pub fn compute_ir_spectrum_with_broadening(
             assignment: assigned_labels
                 .get(active_idx)
                 .and_then(|label| label.clone())
-                .unwrap_or_else(|| assign_ir_peak(mode.frequency_cm1)),
+                .unwrap_or_else(|| {
+                    if analysis.elements.is_empty() {
+                        assign_ir_peak(mode.frequency_cm1)
+                    } else {
+                        "unassigned".to_string()
+                    }
+                }),
         });
 
         for (idx, &wn) in wavenumbers.iter().enumerate() {
@@ -1474,5 +1545,27 @@ mod tests {
             spectrum.intensities.iter().any(|&i| i > 0.0),
             "Spectrum should have non-zero intensity"
         );
+    }
+    #[test]
+    fn test_ir_spectrum_parameters_are_validated() {
+        assert!(validate_ir_spectrum_params(15.0, 400.0, 4000.0, 1000).is_ok());
+        assert!(validate_ir_spectrum_params(0.0, 400.0, 4000.0, 1000).is_err());
+        assert!(validate_ir_spectrum_params(-1.0, 400.0, 4000.0, 1000).is_err());
+        assert!(validate_ir_spectrum_params(15.0, 4000.0, 4000.0, 1000).is_err());
+        assert!(validate_ir_spectrum_params(15.0, 4000.0, 400.0, 1000).is_err());
+        assert!(validate_ir_spectrum_params(15.0, 400.0, 4000.0, 1).is_err());
+        assert!(validate_ir_spectrum_params(f64::NAN, 400.0, 4000.0, 1000).is_err());
+    }
+
+    #[test]
+    fn test_vibrational_analysis_rejects_non_positive_step_sizes() {
+        let elements = [8u8, 1, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+        for step in [0.0, -0.005] {
+            let error =
+                compute_vibrational_analysis(&elements, &positions, HessianMethod::Eht, Some(step))
+                    .unwrap_err();
+            assert!(error.contains("step_size"), "{error}");
+        }
     }
 }

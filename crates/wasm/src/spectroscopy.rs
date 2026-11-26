@@ -79,10 +79,13 @@ pub fn compute_vibrational_analysis(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let step = if step_size > 0.0 {
-        Some(step_size)
-    } else {
+    // The wasm ABI has no `Option<f64>`; `0.0` means the engine default.
+    // A negative value must reach the validator instead of silently
+    // selecting the default step.
+    let step = if step_size == 0.0 {
         None
+    } else {
+        Some(step_size)
     };
     match sci_form::compute_vibrational_analysis(&elems, &positions, method, step) {
         Ok(result) => serialize_or_error(&result),
@@ -102,10 +105,13 @@ pub fn compute_vibrational_analysis_uff(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let step = if step_size > 0.0 {
-        Some(step_size)
-    } else {
+    // The wasm ABI has no `Option<f64>`; `0.0` means the engine default.
+    // A negative value must reach the validator instead of silently
+    // selecting the default step.
+    let step = if step_size == 0.0 {
         None
+    } else {
+        Some(step_size)
     };
     match sci_form::compute_vibrational_analysis_uff(smiles, &elems, &positions, step) {
         Ok(result) => serialize_or_error(&result),
@@ -153,10 +159,13 @@ pub fn compute_ir_spectrum_broadened(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let step = if step_size > 0.0 {
-        Some(step_size)
-    } else {
+    // The wasm ABI has no `Option<f64>`; `0.0` means the engine default.
+    // A negative value must reach the validator instead of silently
+    // selecting the default step.
+    let step = if step_size == 0.0 {
         None
+    } else {
+        Some(step_size)
     };
     let analysis = if method.eq_ignore_ascii_case("uff") {
         if smiles.is_empty() {
