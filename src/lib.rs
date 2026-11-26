@@ -1250,11 +1250,13 @@ pub fn embed_diverse(
         .filter(|(_, r)| r.error.is_none() && !r.coords.is_empty())
         .collect();
 
-    if successful.len() <= 1 {
-        return all_results
-            .into_iter()
-            .filter(|r| r.error.is_none())
-            .collect();
+    if successful.is_empty() {
+        // Preserve the per-attempt error records so callers can report why
+        // nothing was generated instead of receiving a silent empty vector.
+        return all_results;
+    }
+    if successful.len() == 1 {
+        return successful.into_iter().map(|(_, r)| r.clone()).collect();
     }
 
     let coords_vecs: Vec<Vec<f64>> = successful.iter().map(|(_, r)| r.coords.clone()).collect();
@@ -4244,5 +4246,33 @@ mod tests {
         assert!(!g.values.is_empty());
         assert!(g.spacing > 0.0);
         assert!(g.dims[0] > 0 && g.dims[1] > 0 && g.dims[2] > 0);
+    }
+    #[test]
+    fn embed_diverse_preserves_errors_for_invalid_smiles() {
+        let results = embed_diverse("not_a_smiles", 3, 1.0, 42);
+        assert_eq!(results.len(), 3);
+        assert!(results.iter().all(|result| result.error.is_some()));
+    }
+
+    #[test]
+    fn embed_diverse_is_deterministic_for_a_base_seed() {
+        let first = embed_diverse("CCO", 4, 1.0, 42);
+        let second = embed_diverse("CCO", 4, 1.0, 42);
+        let other = embed_diverse("CCO", 4, 1.0, 7);
+        let coords = |results: &[ConformerResult]| {
+            results
+                .iter()
+                .map(|result| result.coords.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(coords(&first), coords(&second));
+        assert_ne!(coords(&first), coords(&other));
+        assert!(first.len() <= 4);
+        assert!(first.iter().all(|result| result.error.is_none()));
+    }
+
+    #[test]
+    fn embed_diverse_zero_attempts_is_empty() {
+        assert!(embed_diverse("CCO", 0, 1.0, 42).is_empty());
     }
 }

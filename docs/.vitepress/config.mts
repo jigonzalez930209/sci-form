@@ -114,6 +114,7 @@ export default defineConfig({
             { text: 'Canonical SMILES', link: '/algorithm/canonical-smiles' },
             { text: 'Rings & Stereochemistry', link: '/algorithm/rings-stereo' },
             { text: 'Charges, TPSA & Fingerprints', link: '/algorithm/descriptors' },
+            { text: 'Conformer Ensembles', link: '/algorithm/conformer-ensembles' },
             { text: 'Distance Geometry', link: '/algorithm/distance-geometry' },
             { text: 'Bounds Matrix', link: '/algorithm/bounds-matrix' },
             { text: 'Embedding', link: '/algorithm/embedding' },

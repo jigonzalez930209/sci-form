@@ -324,7 +324,8 @@ Bindings: CLI, Python (PyO3), TypeScript (WASM)
 
 ### `embed-diverse`
 
-Generate a diverse conformer ensemble and cluster it by Butina RMSD.
+Generate a diverse conformer ensemble and cluster it by Butina RMSD. The
+output contains one centroid per cluster, not every embedding attempt.
 
 ```
 sci-form embed-diverse [OPTIONS] <SMILES>
@@ -335,6 +336,12 @@ sci-form embed-diverse [OPTIONS] <SMILES>
 | `--n-conformers <N>` | `10` | Number of embedding attempts (different seeds) |
 | `--rmsd-cutoff <F>` | `1.0` | RMSD clustering cutoff in Å |
 | `--base-seed <N>` | `42` | Base RNG seed (seeds are `base_seed..base_seed+n_conformers`) |
+
+`--n-conformers` must be at least 1 and `--rmsd-cutoff` must be finite and
+positive. If every attempt fails, the per-attempt error records are printed and
+the command exits with code 1. See
+[conformer ensembles](/algorithm/conformer-ensembles) for the clustering
+pipeline.
 
 ```bash
 $ sci-form embed-diverse "CCO" --n-conformers 2
@@ -366,8 +373,9 @@ sci-form filter-diverse [OPTIONS] <CONFORMERS>
 |--------|---------|-------------|
 | `--rmsd-cutoff <F>` | `1.0` | RMSD clustering cutoff in Å |
 
-`CONFORMERS` is a JSON array of conformers, each one a flat xyz coordinate array. The command
-prints the JSON array of the retained indices.
+`CONFORMERS` is a JSON array of conformers, each one a flat xyz coordinate array. All
+conformers must have the same non-empty length divisible by 3, and the cutoff must be finite and
+positive. The command prints the JSON array of the retained indices.
 
 ```bash
 $ sci-form filter-diverse "[$COORDS]"

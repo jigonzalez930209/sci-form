@@ -14,14 +14,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 14
-- Pending: 106
+- Audited: 16
+- Pending: 104
 
 ## CLI catalogue
 
 | ID | Command | Category | Docs | Status | Notes |
 |---|---|---|---|---|---|
-| CLI-001 | `embed` | Getting started | docs/api/cli.md, docs/guide/cli.md | PASS | CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid. |
+| CLI-001 | `embed` | Getting started | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | PASS | CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid. |
 | CLI-002 | `batch` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | Exit code era 0 con fallos parciales; ahora 1. Registros por molecula con error, stdin/fichero y XYZ/SDF verificados; docs actualizadas; test guide. |
 | CLI-003 | `parse` | Getting started | docs/api/cli.md, docs/guide/cli.md | FIXED | C1CC (cierre de anillo abierto) se aceptaba; ahora error Unclosed ring closure. Radicales [H]/[O]/[OH] y O3 correctos; test guide. |
 | CLI-004 | `info` | Getting started | docs/api/cli.md | FIXED | info mostraba 2.0.0 y una lista de features obsoleta; actualizado a 2.2.0 con GCMC, redes/kMC, sampling, active learning, Raman/VCD/ROA, XPS, EPR; docs alineadas. |
@@ -35,8 +35,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-012 | `ecfp-batch` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | Batch JSON en orden, mismas opciones radius/n_bits por registro, longitudes correctas. |
 | CLI-013 | `tanimoto` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | Identicos 1.000000, CCO/CCN 0.280000, simetrico; SMILES invalido exit 1; formula documentada. |
 | CLI-014 | `rmsd` | Structure & chemistry | docs/algorithm/molecular-alignment.md, docs/api/cli.md | PASS | Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG. |
-| CLI-015 | `embed-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-016 | `filter-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
+| CLI-015 | `embed-diverse` | Conformers | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | FIXED | SMILES invalido devolvia [] y exit 0; ahora conserva errores por intento y CLI exit 1; n_conformers=0 y cutoff<=0 rechazados; semilla determinista; 3 tests Rust + 2 guide; pagina conformer-ensembles y diagrama; WASM requiere base_seed bigint. |
+| CLI-016 | `filter-diverse` | Conformers | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | FIXED | Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas. |
 | CLI-017 | `ensemble` | Conformers | docs/api/cli.md, docs/benchmarks.md | PENDING |  |
 | CLI-018 | `ensemble-j-couplings` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-019 | `eht` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -148,7 +148,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 
 - Category: Getting started
 - Example: `sci-form embed "CCO"`
-- Docs: docs/api/cli.md, docs/guide/cli.md
+- Docs: docs/algorithm/conformer-ensembles.md, docs/api/cli.md
 - Status: **PASS**
 - Notes: CLI/Python/WASM paridad exacta (max diff 0.0), seed determinista, C-C 1.516 A, C-O 1.373 A, formatos JSON/XYZ/SDF; docs y diagrama Mermaid.
 
@@ -255,6 +255,22 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/molecular-alignment.md, docs/api/cli.md
 - Status: **PASS**
 - Notes: Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG.
+
+### CLI-015 `embed-diverse`
+
+- Category: Conformers
+- Example: `sci-form embed-diverse "CCO" --n-conformers 2`
+- Docs: docs/algorithm/conformer-ensembles.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: SMILES invalido devolvia [] y exit 0; ahora conserva errores por intento y CLI exit 1; n_conformers=0 y cutoff<=0 rechazados; semilla determinista; 3 tests Rust + 2 guide; pagina conformer-ensembles y diagrama; WASM requiere base_seed bigint.
+
+### CLI-016 `filter-diverse`
+
+- Category: Conformers
+- Example: `sci-form filter-diverse '[[-0.8930637240409851,0.06926389038562775,0.06360100954771042,0.525542140007019,-0.4220063090324402,-0.14715264737606049,1.3899641036987305,0.4504815340042114,0.46723300218582153,-1.0670149326324463,1.050963044166565,-0.4055410325527191,-1.6034250259399414,-0.6513493061065674,-0.40829432010650635,-1.0958760976791382,0.17840571701526642,1.1490761041641235,0.717086672782898,-0.6168873906135559,-1.2060778141021729,0.5986249446868896,-1.4132779836654663,0.3740762174129486,1.428161859512329,1.354406714439392,0.11307937651872635]]'`
+- Docs: docs/algorithm/conformer-ensembles.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas.
 
 ## Queue
 

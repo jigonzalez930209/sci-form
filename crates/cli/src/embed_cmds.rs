@@ -276,7 +276,23 @@ pub fn cmd_rmsd(coords: &str, reference: &str) {
 
 /// Generate a diverse conformer ensemble and cluster it by Butina RMSD.
 pub fn cmd_embed_diverse(smiles: &str, n_conformers: usize, rmsd_cutoff: f64, base_seed: u64) {
+    if n_conformers == 0 {
+        fail("--n-conformers must be >= 1");
+    }
+    if !rmsd_cutoff.is_finite() || rmsd_cutoff <= 0.0 {
+        fail("--rmsd-cutoff must be finite and > 0");
+    }
     let results = sci_form::embed_diverse(smiles, n_conformers, rmsd_cutoff, base_seed);
+    if results.is_empty() {
+        fail("embed-diverse produced no conformers");
+    }
+    if results.iter().all(|result| result.error.is_some()) {
+        let error = results[0]
+            .error
+            .clone()
+            .unwrap_or_else(|| "unknown embedding error".to_string());
+        fail(format!("Embed-diverse error: {error}"));
+    }
     println!("{}", serde_json::to_string_pretty(&results).unwrap());
 }
 
@@ -296,6 +312,19 @@ pub fn cmd_filter_diverse(conformers: &str, rmsd_cutoff: f64) {
     let list: Vec<Vec<f64>> = serde_json::from_str(conformers).unwrap_or_else(|e| {
         fail(crate::format::bad_json("'conformers'", conformers, &e));
     });
+    if list.is_empty() {
+        fail("filter-diverse requires at least one conformer");
+    }
+    if !rmsd_cutoff.is_finite() || rmsd_cutoff <= 0.0 {
+        fail("--rmsd-cutoff must be finite and > 0");
+    }
+    let length = list[0].len();
+    if length == 0 || length % 3 != 0 {
+        fail("each conformer must be a non-empty flat xyz array (length multiple of 3)");
+    }
+    if list.iter().any(|conformer| conformer.len() != length) {
+        fail("all conformers must have the same number of coordinates");
+    }
     let indices = sci_form::clustering::filter_diverse_conformers(&list, rmsd_cutoff);
     println!("{}", serde_json::to_string_pretty(&indices).unwrap());
 }

@@ -54,5 +54,13 @@
   "CLI-014": {
     "status": "PASS",
     "notes": "Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG."
+  },
+  "CLI-015": {
+    "status": "FIXED",
+    "notes": "SMILES invalido devolvia [] y exit 0; ahora conserva errores por intento y CLI exit 1; n_conformers=0 y cutoff<=0 rechazados; semilla determinista; 3 tests Rust + 2 guide; pagina conformer-ensembles y diagrama; WASM requiere base_seed bigint."
+  },
+  "CLI-016": {
+    "status": "FIXED",
+    "notes": "Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas."
   }
 }

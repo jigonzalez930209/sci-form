@@ -139,3 +139,52 @@ fn parse_rejects_an_unclosed_ring() {
     let text = String::from_utf8_lossy(&out.stderr);
     assert!(text.contains("Unclosed ring"), "{text}");
 }
+
+#[test]
+fn embed_diverse_rejects_invalid_input() {
+    let out = Command::new(bin())
+        .args(["embed-diverse", "not_a_smiles", "--n-conformers", "2"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("Embed-diverse error"), "{text}");
+}
+
+#[test]
+fn embed_diverse_rejects_zero_attempts() {
+    let out = Command::new(bin())
+        .args(["embed-diverse", "CCO", "--n-conformers", "0"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("n-conformers"), "{text}");
+}
+
+#[test]
+fn filter_diverse_rejects_mismatched_coordinates() {
+    let out = Command::new(bin())
+        .args([
+            "filter-diverse",
+            "[[0,0,0,1,0,0],[0,0,0]]",
+            "--rmsd-cutoff",
+            "1.0",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("same number of coordinates"), "{text}");
+}
+
+#[test]
+fn filter_diverse_rejects_a_zero_cutoff() {
+    let out = Command::new(bin())
+        .args(["filter-diverse", "[[0,0,0,1,0,0]]", "--rmsd-cutoff", "0"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("rmsd-cutoff"), "{text}");
+}
