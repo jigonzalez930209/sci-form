@@ -37,43 +37,6 @@ fn atomic_solvation_parameter(z: u8) -> f64 {
 
 /// Intrinsic Born radii (Å) used as initial radii for GB calculations.
 /// Based on Bondi vdW radii with scaling factor 0.8.
-fn intrinsic_born_radius(z: u8) -> f64 {
-    let vdw = match z {
-        1 => 1.20,
-        5 => 1.92,
-        6 => 1.70,
-        7 => 1.55,
-        8 => 1.52,
-        9 => 1.47,
-        14 => 2.10,
-        15 => 1.80,
-        16 => 1.80,
-        17 => 1.75,
-        35 => 1.85,
-        53 => 1.98,
-        _ => 1.70,
-    };
-    vdw * 0.8 // HCT scaling
-}
-
-/// HCT descreening parameter by element.
-///
-/// Values from Hawkins, Cramer & Truhlar, J. Phys. Chem. 1996, 100, 19824–19839.
-/// These scale factors adjust the pairwise descreening integral to account for
-/// atomic density overlap differences among elements.
-fn hct_descreening_scale(z: u8) -> f64 {
-    match z {
-        1 => 0.85,
-        6 => 0.72,
-        7 => 0.79,
-        8 => 0.85,
-        9 => 0.88,
-        15 => 0.86,
-        16 => 0.96,
-        _ => 0.80,
-    }
-}
-
 /// Result of non-polar solvation energy calculation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct NonPolarSolvation {
@@ -153,60 +116,17 @@ pub fn compute_nonpolar_solvation(
 /// Returns `Err` when the geometry is invalid (mismatched lengths, empty
 /// system, non-finite coordinates).
 pub fn compute_born_radii(elements: &[u8], positions: &[[f64; 3]]) -> Result<Vec<f64>, String> {
-    crate::validation::validate_geometry(elements, positions)?;
-    let n = elements.len();
+    born_radii_with_probe(elements, positions, 1.4)
+}
 
-    let compute_one = |i: usize| -> f64 {
-        let rho_i = intrinsic_born_radius(elements[i]);
-        let mut integral = 0.0;
-
-        for j in 0..n {
-            if i == j {
-                continue;
-            }
-
-            let rho_j = intrinsic_born_radius(elements[j]);
-            let scale_j = hct_descreening_scale(elements[j]);
-            let scaled_rj = rho_j * scale_j;
-
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let rij = (dx * dx + dy * dy + dz * dz).sqrt();
-
-            if rij > rho_i + scaled_rj {
-                let ljr = if rij > scaled_rj && scaled_rj > 1e-10 {
-                    (rij / scaled_rj).ln()
-                } else {
-                    0.0
-                };
-                let denom1 = (rij - scaled_rj).max(1e-10);
-                let denom2 = rij + scaled_rj;
-                let denom3 = (rij * rij - scaled_rj * scaled_rj).abs().max(1e-10);
-                integral += 0.5 * (1.0 / denom1 - 1.0 / denom2)
-                    + scaled_rj * ljr / (2.0 * rij * denom3.max(1e-10));
-            } else if rij + rho_i > scaled_rj {
-                let denom = (rij - scaled_rj).abs().max(1e-10);
-                integral += 0.5 * (1.0 / denom - 1.0 / (rij + scaled_rj));
-            }
-        }
-
-        let inv_r = 1.0 / rho_i - integral;
-        let born_r = if inv_r > 1e-10 { 1.0 / inv_r } else { 50.0 };
-        born_r.max(rho_i)
-    };
-
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-        let radii: Vec<f64> = (0..n).into_par_iter().map(compute_one).collect();
-        Ok(radii)
-    }
-    #[cfg(not(feature = "parallel"))]
-    {
-        let radii: Vec<f64> = (0..n).map(compute_one).collect();
-        Ok(radii)
-    }
+/// Effective Born radii with an explicit probe radius.
+fn born_radii_with_probe(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    probe_radius: f64,
+) -> Result<Vec<f64>, String> {
+    // Use the validated HCT/OBC implementation shared with the ALPB path.
+    Ok(crate::solvation_alpb::compute_born_radii(elements, positions, probe_radius)?.radii)
 }
 
 /// Compute Generalized Born electrostatic solvation energy using the Still equation.
@@ -244,7 +164,11 @@ pub fn compute_gb_solvation(
     }
 
     let n = elements.len();
-    let born_radii = compute_born_radii(elements, positions)?;
+    let born_radii = born_radii_with_probe(
+        elements,
+        positions,
+        probe_radius.unwrap_or(crate::surface::sasa::DEFAULT_PROBE_RADIUS),
+    )?;
 
     // Electrostatic GB energy (parallelize over rows)
     let prefactor = -332.05 * 0.5 * (1.0 / eps_in - 1.0 / eps_out);

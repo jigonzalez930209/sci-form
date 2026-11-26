@@ -206,4 +206,15 @@ mod tests {
         let f = gb_kernel(0.0, 1.5, 1.5);
         assert!((f - 1.5).abs() < 0.01, "f_GB self: {}", f);
     }
+    #[test]
+    fn debug_water_born_radii_values() {
+        let elements = [8u8, 1, 1];
+        let pos = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let r = compute_born_radii(&elements, &pos, 1.4).unwrap();
+        println!("water born radii = {:?}", r.radii);
+    }
 }

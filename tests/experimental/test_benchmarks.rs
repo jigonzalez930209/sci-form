@@ -525,8 +525,15 @@ mod bench_alpb_vs_gb {
         println!("[B4] ALPB   Born radii: {:?}", alpb_born.radii);
 
         for (i, (&gb_r, &alpb_r)) in gb_born.iter().zip(alpb_born.radii.iter()).enumerate() {
-            // GB-HCT returns 50.0 as fallback for small molecules — accept any positive value
-            assert!(gb_r > 0.0, "GB Born[{}]={}", i, gb_r);
+            // The plain GB path now uses the same validated HCT/OBC radii as
+            // the ALPB path instead of the 50 Å fallback.
+            assert!(
+                (gb_r - alpb_r).abs() < 1e-10,
+                "GB Born[{}]={} ALPB={}",
+                i,
+                gb_r,
+                alpb_r
+            );
             assert!(alpb_r > 0.3 && alpb_r < 50.0, "ALPB Born[{}]={}", i, alpb_r);
         }
     }

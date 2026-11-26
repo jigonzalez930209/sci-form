@@ -147,6 +147,7 @@ export default defineConfig({
             { text: 'Redox & pKa', link: '/algorithm/redox-pka' },
             { text: '3D-RISM Solvation', link: '/algorithm/rism' },
             { text: 'Solvent-Accessible Surface', link: '/algorithm/surface-area' },
+            { text: 'Implicit Solvation', link: '/algorithm/implicit-solvation' },
             { text: 'Enhanced Sampling', link: '/algorithm/enhanced-sampling' },
             { text: 'Alchemical Free Energy', link: '/algorithm/free-energy' },
             { text: 'Kinetic Monte Carlo', link: '/algorithm/kmc' },

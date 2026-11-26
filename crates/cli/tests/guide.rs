@@ -834,3 +834,55 @@ fn sasa_reports_the_expected_water_area_and_validates_the_probe() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[test]
+fn solvation_reports_nonpolar_and_gb_terms_with_sane_born_radii() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args(["solvation", elements, coords])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["energy_kcal_mol"].as_f64().unwrap() + 8.474218).abs() < 1e-5);
+    assert_eq!(value["atom_contributions"].as_array().unwrap().len(), 3);
+    assert!((value["total_sasa"].as_f64().unwrap() - 121.689738).abs() < 1e-5);
+
+    let charged = Command::new(bin())
+        .args([
+            "solvation",
+            elements,
+            coords,
+            "--charges",
+            "[-0.5460852203904293,0.2730426101952145,0.2730426101952145]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(charged.status.code(), Some(0));
+    let charged_value: serde_json::Value = serde_json::from_slice(&charged.stdout).unwrap();
+    assert!(
+        (charged_value["electrostatic_energy_kcal_mol"]
+            .as_f64()
+            .unwrap()
+            + 2.578563)
+            .abs()
+            < 1e-5
+    );
+    let radii = charged_value["born_radii"].as_array().unwrap();
+    assert_eq!(radii.len(), 3);
+    for radius in radii {
+        let radius = radius.as_f64().unwrap();
+        assert!((1.0..3.0).contains(&radius), "Born radius {radius}");
+    }
+
+    for args in [
+        vec!["solvation", elements, coords, "--charges", "[0.0]"],
+        vec!["solvation", elements, coords, "--probe-radius", "-1"],
+        vec!["solvation", "[]", "[]"],
+        vec!["solvation", elements, "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
