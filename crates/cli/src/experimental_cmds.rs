@@ -1450,12 +1450,13 @@ pub fn cmd_solve_microkinetic_steady_state(network: Option<&str>, n_steps: usize
         Ok(trace) => {
             let diag = sci_form::kinetics::extract_kinetics_diagnostics(&trace);
             let last = trace.frames.last();
+            let converged = diag.max_rate_of_change <= tol;
             println!(
                 "{}",
                 serde_json::json!({
                     "n_steps": trace.frames.len(),
                     "n_steps_requested": n_steps,
-                    "converged": diag.is_steady_state,
+                    "converged": converged,
                     "residual": diag.max_rate_of_change,
                     "tol": tol,
                     "final_populations": last.map(|f| f.species.iter().map(|s| s.population).collect::<Vec<_>>()).unwrap_or_default(),

@@ -152,6 +152,7 @@ export default defineConfig({
             { text: 'Alchemical Free Energy', link: '/algorithm/free-energy' },
             { text: 'Kinetic Monte Carlo', link: '/algorithm/kmc' },
             { text: 'Transition-State Theory', link: '/algorithm/transition-state-theory' },
+            { text: 'Microkinetic Networks', link: '/algorithm/microkinetic-networks' },
             { text: 'NEB Reaction Paths', link: '/algorithm/neb-paths' },
             { text: 'Reaction Networks', link: '/algorithm/reaction-networks' },
             { text: 'Active Learning', link: '/algorithm/active-learning' },

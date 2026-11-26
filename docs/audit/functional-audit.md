@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 54
-- Pending: 66
+- Audited: 57
+- Pending: 63
 
 ## CLI catalogue
 
@@ -75,9 +75,9 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-052 | `gsm-backend-plan` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-backend-plan: SMILES vacio devolvia un plan con todos los backends en vez de error; ahora elements_from_smiles exige >=1 atomo. Ejemplo CCO con 9 backends, uff disponible/suitable y eht marcado no suitable. Docs con salida real; test CLI con vacio/error. |
 | CLI-053 | `gsm-compare-backends` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | FIXED | gsm-compare-backends: metodos vacio/ausente evalua todos (documentado), metodo desconocido/coords mal/SMILES vacio dan exit1; coords no finitas ahora se validan en validate_flat_coords. Ejemplo uff: energy_kcal_mol 6.993048, raw kcal/mol, status success; docs con salida y lista de backends (incluye eht no suitable/reaxff); test CLI. |
 | CLI-054 | `htst-rate` | Reaction paths & kinetics | docs/algorithm/transition-state-theory.md, docs/api/cli.md | FIXED | htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated. |
-| CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
-| CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
+| CLI-055 | `extract-kinetics-diagnostics` | Reaction paths & kinetics | docs/api/cli.md | PASS | extract-kinetics-diagnostics: demo A<->B devuelve is_steady_state false, mass_conservation_error 2.22e-16, max_population 0.980007, max_rate_of_change 7.95e-6, total_population 1.0; red JSON valida y errores de red vacia/JSON invalido exit 1; docs con salida y schema en nueva pagina microkinetic-networks. |
+| CLI-056 | `solve-microkinetic-network` | Reaction paths & kinetics | docs/api/cli.md, docs/guide/cli.md | PASS | solve-microkinetic-network: --n-steps 5 produce 5 frames, 1 rate, final_time 0.001 s, poblaciones que suman 1.0; red JSON custom funciona; docs con ejemplo real y schema. |
+| CLI-057 | `solve-microkinetic-steady-state` | Reaction paths & kinetics | docs/api/cli.md | FIXED | solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated. |
 | CLI-058 | `analyze-gsm-mbh-htst-step` | Reaction paths & kinetics | docs/api/cli.md | PENDING |  |
 | CLI-059 | `whim` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-060 | `rdf` | Descriptors & machine learning | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -575,6 +575,30 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/transition-state-theory.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated.
+
+### CLI-055 `extract-kinetics-diagnostics`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form extract-kinetics-diagnostics`
+- Docs: docs/api/cli.md
+- Status: **PASS**
+- Notes: extract-kinetics-diagnostics: demo A<->B devuelve is_steady_state false, mass_conservation_error 2.22e-16, max_population 0.980007, max_rate_of_change 7.95e-6, total_population 1.0; red JSON valida y errores de red vacia/JSON invalido exit 1; docs con salida y schema en nueva pagina microkinetic-networks.
+
+### CLI-056 `solve-microkinetic-network`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form solve-microkinetic-network`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **PASS**
+- Notes: solve-microkinetic-network: --n-steps 5 produce 5 frames, 1 rate, final_time 0.001 s, poblaciones que suman 1.0; red JSON custom funciona; docs con ejemplo real y schema.
+
+### CLI-057 `solve-microkinetic-steady-state`
+
+- Category: Reaction paths & kinetics
+- Example: `sci-form solve-microkinetic-steady-state`
+- Docs: docs/api/cli.md
+- Status: **FIXED**
+- Notes: solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated.
 
 ## Queue
 

@@ -562,9 +562,10 @@ pub fn solve_microkinetic_steady_state(
     config: &MicrokineticNetworkConfig,
     convergence_tol: f64,
 ) -> Result<MicrokineticTrace, String> {
-    // Use the full solver with many frames, return when concentrations stabilize
+    // Propagate exactly the requested number of frames; the caller decides
+    // whether that is enough to reach the steady state.
     let mut extended_config = config.clone();
-    extended_config.n_frames = 200;
+    extended_config.n_frames = config.n_frames.max(2);
     let trace = solve_microkinetic_network(&extended_config)?;
 
     // Check if converged by comparing last two frames

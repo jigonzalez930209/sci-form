@@ -2128,7 +2128,26 @@ sci-form solve-microkinetic-network [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
-| `--n-steps <N>` | `5` | Number of integration frames |
+| `--n-steps <N>` | `5` | Number of output frames (≥ 2) |
+
+```bash
+$ sci-form solve-microkinetic-network --n-steps 5
+{
+  "n_steps": 5,
+  "n_steps_requested": 5,
+  "n_rates": 1,
+  "converged": false,
+  "final_time_s": 0.001,
+  "final_populations": [0.019993059996677224, 0.9800069400033228],
+  "diagnostics": {
+    "is_steady_state": false,
+    "mass_conservation_error": 0.0,
+    "max_population": 0.9800069400033228,
+    "max_rate_of_change": 0.00020007488134299312,
+    "total_population": 1.0
+  }
+}
+```
 
 ### `solve-microkinetic-steady-state`
 
@@ -2141,8 +2160,24 @@ sci-form solve-microkinetic-steady-state [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
-| `--n-steps <N>` | `5` | Number of integration frames |
-| `--tol <F>` | `1e-10` | Convergence tolerance on the population change |
+| `--n-steps <N>` | `5` | Number of integration frames (≥ 2) |
+| `--tol <F>` | `1e-10` | Maximum residual `max_rate_of_change` for `converged: true` |
+
+```bash
+$ sci-form solve-microkinetic-steady-state --n-steps 200 --tol 1e-5
+{
+  "n_steps": 200,
+  "n_steps_requested": 200,
+  "converged": true,
+  "residual": 4.337207037963371e-06,
+  "tol": 1e-05,
+  "final_populations": [0.01999305999313246, 0.9800069400068679],
+  "diagnostics": {"...": "..."}
+}
+```
+
+`converged` compares the residual with `--tol`; `diagnostics.is_steady_state`
+keeps the stricter built-in 1e-10 s⁻¹ threshold.
 
 ### `extract-kinetics-diagnostics`
 
@@ -2155,6 +2190,14 @@ sci-form extract-kinetics-diagnostics [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
+
+```bash
+$ sci-form extract-kinetics-diagnostics
+{"is_steady_state":false,"mass_conservation_error":2.220446049250313e-16,"max_population":0.9800069400037741,"max_rate_of_change":7.94623340044654e-6,"total_population":1.0000000000000002}
+```
+
+See [microkinetic networks](/algorithm/microkinetic-networks) for the network
+schema, ODE and diagnostics.
 
 ---
 

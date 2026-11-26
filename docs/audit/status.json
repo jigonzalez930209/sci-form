@@ -214,5 +214,17 @@
   "CLI-054": {
     "status": "FIXED",
     "notes": "htst-rate: los valores negativos (activacion, reaccion, temperatura) se parseaban como flags; allow_hyphen_values anadido. El core ya validaba activation>=0, reaction finita y T>0. Verificado ejemplo Eyring: kf 21953.948275 s^-1, kr 1076124.509121, K 0.020400936963; F87a CODATA 1.9e-16/8e-16. Nueva pagina transition-state-theory con ecuaciones, reglas y limites; test CLI feature-gated."
+  },
+  "CLI-055": {
+    "status": "PASS",
+    "notes": "extract-kinetics-diagnostics: demo A<->B devuelve is_steady_state false, mass_conservation_error 2.22e-16, max_population 0.980007, max_rate_of_change 7.95e-6, total_population 1.0; red JSON valida y errores de red vacia/JSON invalido exit 1; docs con salida y schema en nueva pagina microkinetic-networks."
+  },
+  "CLI-056": {
+    "status": "PASS",
+    "notes": "solve-microkinetic-network: --n-steps 5 produce 5 frames, 1 rate, final_time 0.001 s, poblaciones que suman 1.0; red JSON custom funciona; docs con ejemplo real y schema."
+  },
+  "CLI-057": {
+    "status": "FIXED",
+    "notes": "solve-microkinetic-steady-state ignoraba --n-steps (siempre 200 frames) y --tol no afectaba el campo converged (usaba is_steady_state con umbral fijo 1e-10). Ahora propaga exactamente n_frames y converged = residual <= tol; con 3 frames false, con 200 y tol 1e-5 true (residual 4.337e-6); docs distinguen ambos umbrales; test CLI feature-gated."
   }
 }

@@ -1251,3 +1251,69 @@ fn htst_rate_matches_the_eyring_closed_form_and_validates_inputs() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "alpha-kinetics")]
+#[test]
+fn microkinetic_commands_honor_steps_and_report_diagnostics() {
+    let diag = Command::new(bin())
+        .args(["extract-kinetics-diagnostics"])
+        .output()
+        .unwrap();
+    assert_eq!(diag.status.code(), Some(0));
+    let diag_value: serde_json::Value = serde_json::from_slice(&diag.stdout).unwrap();
+    assert!(diag_value["total_population"].as_f64().unwrap() > 0.99);
+    assert!(diag_value["mass_conservation_error"].as_f64().unwrap() < 1e-12);
+
+    let network = Command::new(bin())
+        .args(["solve-microkinetic-network", "--n-steps", "5"])
+        .output()
+        .unwrap();
+    assert_eq!(network.status.code(), Some(0));
+    let network_value: serde_json::Value = serde_json::from_slice(&network.stdout).unwrap();
+    assert_eq!(network_value["n_steps"], 5);
+    let populations = network_value["final_populations"].as_array().unwrap();
+    let sum: f64 = populations.iter().map(|p| p.as_f64().unwrap()).sum();
+    assert!((sum - 1.0).abs() < 1e-12);
+
+    let three = Command::new(bin())
+        .args([
+            "solve-microkinetic-steady-state",
+            "--n-steps",
+            "3",
+            "--tol",
+            "1e-5",
+        ])
+        .output()
+        .unwrap();
+    let three_value: serde_json::Value = serde_json::from_slice(&three.stdout).unwrap();
+    assert_eq!(three_value["n_steps"], 3);
+    assert_eq!(three_value["converged"], false);
+
+    let converged = Command::new(bin())
+        .args([
+            "solve-microkinetic-steady-state",
+            "--n-steps",
+            "200",
+            "--tol",
+            "1e-5",
+        ])
+        .output()
+        .unwrap();
+    let converged_value: serde_json::Value = serde_json::from_slice(&converged.stdout).unwrap();
+    assert_eq!(converged_value["n_steps"], 200);
+    assert_eq!(converged_value["converged"], true);
+    assert!(
+        converged_value["residual"].as_f64().unwrap() <= converged_value["tol"].as_f64().unwrap()
+    );
+
+    for network in [
+        "{}",
+        "{\"species\":[],\"steps\":[],\"stoichiometry\":[],\"initial_populations\":[],\"total_time_s\":0.001,\"n_frames\":2,\"state\":{\"temperature_k\":298.15,\"pressure_bar\":1.0}}",
+    ] {
+        let out = Command::new(bin())
+            .args(["extract-kinetics-diagnostics", "--network", network])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
