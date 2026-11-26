@@ -26,5 +26,33 @@
   "CLI-007": {
     "status": "PASS",
     "notes": "Topologia: centro C(F)(Cl)(Br)I con prioridades I>Br>Cl>F y configuracion nula; con coordenadas tetraedricas devuelve S; E/Z y descriptores extra documentados; pagina rings-stereo."
+  },
+  "CLI-008": {
+    "status": "FIXED",
+    "notes": "El default max_iter=6 nunca convergia (converged=false). Ahora max_iter=100 con parada temprana; etanol converge en 30 iteraciones, suma 0, O -0.397 e; F21 RDKit PASS; docs actualizadas."
+  },
+  "CLI-009": {
+    "status": "PASS",
+    "notes": "Configuracion explicita de max_iter/damping/tolerancia; max_iter=0 rechazado con exit 1; --max-iter 12 devuelve converged=false honesto; docs coherentes."
+  },
+  "CLI-010": {
+    "status": "PASS",
+    "notes": "TPSA Ertl: etanol 20.23, benceno 0.00, acido acetico 37.30 A^2; pagina descriptors con metodo y tabla anadida."
+  },
+  "CLI-011": {
+    "status": "PASS",
+    "notes": "ECFP radius/n_bits respetados (128/2), determinista, raw_features y on_bits; pagina descriptors con diagrama Morgan."
+  },
+  "CLI-012": {
+    "status": "PASS",
+    "notes": "Batch JSON en orden, mismas opciones radius/n_bits por registro, longitudes correctas."
+  },
+  "CLI-013": {
+    "status": "PASS",
+    "notes": "Identicos 1.000000, CCO/CCN 0.280000, simetrico; SMILES invalido exit 1; formula documentada."
+  },
+  "CLI-014": {
+    "status": "PASS",
+    "notes": "Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG."
   }
 }

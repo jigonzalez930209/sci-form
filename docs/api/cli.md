@@ -407,19 +407,19 @@ sci-form charges <SMILES>
 $ sci-form charges "CCO"
 {
   "charges": [
-    -0.04182525705714308,
-    0.041384322456729204,
-    -0.39527742524721593,
-    0.025164166823372726,
-    0.025164166823372726,
-    0.025164166823372726,
-    0.05542120163292069,
-    0.05542120163292069,
-    0.20938345611167028
+    -0.04183875391825285,
+    0.04020239984506115,
+    -0.39668550458225543,
+    0.025376599271769065,
+    0.025376599271769065,
+    0.025376599271769065,
+    0.056079890280577,
+    0.056079890280577,
+    0.2100322802789859
   ],
-  "iterations": 6,
-  "total_charge": 8.326672684688674e-17,
-  "converged": false
+  "iterations": 30,
+  "total_charge": -2.7755575615628914e-17,
+  "converged": true
 }
 ```
 
@@ -1204,6 +1204,14 @@ Topological polar surface area, in **Å²**.
 ```
 sci-form tpsa <SMILES>
 ```
+
+```bash
+$ sci-form tpsa "CCO"
+20.23
+```
+
+See [charges, TPSA and fingerprints](/algorithm/descriptors) for the fragment
+method and reference values.
 
 ### `ensemble`
 

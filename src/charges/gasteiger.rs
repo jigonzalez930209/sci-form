@@ -523,7 +523,9 @@ pub fn gasteiger_marsili_charges_full(
 
     let mut damping = config.initial_damping;
     let mut max_delta = 0.0f64;
-    for _ in 0..config.max_iter {
+    let mut iterations = 0usize;
+    for iteration in 0..config.max_iter {
+        iterations = iteration + 1;
         let energ: Vec<f64> = (0..n)
             .map(|i| {
                 let p = params[i];
@@ -549,13 +551,16 @@ pub fn gasteiger_marsili_charges_full(
             max_delta = max_delta.max((damping * delta_q[i]).abs());
         }
         damping *= 0.5;
+        if max_delta < config.convergence_threshold {
+            break;
+        }
     }
 
     let total_charge: f64 = charges.iter().sum();
 
     Ok(ChargeResult {
         charges,
-        iterations: config.max_iter,
+        iterations,
         total_charge,
         converged: max_delta < config.convergence_threshold,
     })
@@ -577,7 +582,8 @@ pub struct ChargeResult {
 /// Configuration for Gasteiger-Marsili charge calculation.
 #[derive(Debug, Clone)]
 pub struct GasteigerConfig {
-    /// Maximum number of iterations (default: 6).
+    /// Maximum number of iterations (default: 100). The loop stops early when
+    /// the maximum charge transfer falls below the convergence threshold.
     pub max_iter: usize,
     /// Initial damping factor (default: 0.5, halved each iteration).
     pub initial_damping: f64,
@@ -588,7 +594,7 @@ pub struct GasteigerConfig {
 impl Default for GasteigerConfig {
     fn default() -> Self {
         GasteigerConfig {
-            max_iter: 6,
+            max_iter: 100,
             initial_damping: 0.5,
             convergence_threshold: 1e-10,
         }

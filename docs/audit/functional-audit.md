@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 7
-- Pending: 113
+- Audited: 14
+- Pending: 106
 
 ## CLI catalogue
 
@@ -28,13 +28,13 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-005 | `canonical-smiles` | Structure & chemistry | docs/algorithm/canonical-smiles.md, docs/api/cli.md | PASS | Idempotente y estable al reordenar (C(F)(Cl)(Br)I/IC(Cl)(Br)F -> FC(Cl)(Br)I); [O]/[OH]/O=O[O] preservados; paridad CLI/Python; pagina canonica y diagrama anadidos. |
 | CLI-006 | `sssr` | Structure & chemistry | docs/algorithm/rings-stereo.md, docs/api/cli.md | PASS | Naftaleno 2 anillos de 6 con carbonos fusionados en ambos; benceno 1x6; CCO 0; histograma y atom_ring_count coherentes; pagina rings-stereo y diagrama anadidos. |
 | CLI-007 | `stereo` | Structure & chemistry | docs/algorithm/rings-stereo.md, docs/api/cli.md | PASS | Topologia: centro C(F)(Cl)(Br)I con prioridades I>Br>Cl>F y configuracion nula; con coordenadas tetraedricas devuelve S; E/Z y descriptores extra documentados; pagina rings-stereo. |
-| CLI-008 | `charges` | Structure & chemistry | docs/api/cli.md, docs/experimental/eeq.md | PENDING |  |
-| CLI-009 | `charges-configured` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-010 | `tpsa` | Structure & chemistry | docs/api/cli.md | PENDING |  |
-| CLI-011 | `ecfp` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-012 | `ecfp-batch` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-013 | `tanimoto` | Structure & chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-014 | `rmsd` | Structure & chemistry | docs/algorithm/molecular-alignment.md, docs/api/cli.md | PENDING |  |
+| CLI-008 | `charges` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | FIXED | El default max_iter=6 nunca convergia (converged=false). Ahora max_iter=100 con parada temprana; etanol converge en 30 iteraciones, suma 0, O -0.397 e; F21 RDKit PASS; docs actualizadas. |
+| CLI-009 | `charges-configured` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | Configuracion explicita de max_iter/damping/tolerancia; max_iter=0 rechazado con exit 1; --max-iter 12 devuelve converged=false honesto; docs coherentes. |
+| CLI-010 | `tpsa` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | TPSA Ertl: etanol 20.23, benceno 0.00, acido acetico 37.30 A^2; pagina descriptors con metodo y tabla anadida. |
+| CLI-011 | `ecfp` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | ECFP radius/n_bits respetados (128/2), determinista, raw_features y on_bits; pagina descriptors con diagrama Morgan. |
+| CLI-012 | `ecfp-batch` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | Batch JSON en orden, mismas opciones radius/n_bits por registro, longitudes correctas. |
+| CLI-013 | `tanimoto` | Structure & chemistry | docs/algorithm/descriptors.md, docs/api/cli.md | PASS | Identicos 1.000000, CCO/CCN 0.280000, simetrico; SMILES invalido exit 1; formula documentada. |
+| CLI-014 | `rmsd` | Structure & chemistry | docs/algorithm/molecular-alignment.md, docs/api/cli.md | PASS | Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG. |
 | CLI-015 | `embed-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-016 | `filter-diverse` | Conformers | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-017 | `ensemble` | Conformers | docs/api/cli.md, docs/benchmarks.md | PENDING |  |
@@ -199,6 +199,62 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/rings-stereo.md, docs/api/cli.md
 - Status: **PASS**
 - Notes: Topologia: centro C(F)(Cl)(Br)I con prioridades I>Br>Cl>F y configuracion nula; con coordenadas tetraedricas devuelve S; E/Z y descriptores extra documentados; pagina rings-stereo.
+
+### CLI-008 `charges`
+
+- Category: Structure & chemistry
+- Example: `sci-form charges "CCO"`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: El default max_iter=6 nunca convergia (converged=false). Ahora max_iter=100 con parada temprana; etanol converge en 30 iteraciones, suma 0, O -0.397 e; F21 RDKit PASS; docs actualizadas.
+
+### CLI-009 `charges-configured`
+
+- Category: Structure & chemistry
+- Example: `sci-form charges-configured "CCO" --max-iter 12`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Configuracion explicita de max_iter/damping/tolerancia; max_iter=0 rechazado con exit 1; --max-iter 12 devuelve converged=false honesto; docs coherentes.
+
+### CLI-010 `tpsa`
+
+- Category: Structure & chemistry
+- Example: `sci-form tpsa "CCO"`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: TPSA Ertl: etanol 20.23, benceno 0.00, acido acetico 37.30 A^2; pagina descriptors con metodo y tabla anadida.
+
+### CLI-011 `ecfp`
+
+- Category: Structure & chemistry
+- Example: `sci-form ecfp "c1ccccc1"`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: ECFP radius/n_bits respetados (128/2), determinista, raw_features y on_bits; pagina descriptors con diagrama Morgan.
+
+### CLI-012 `ecfp-batch`
+
+- Category: Structure & chemistry
+- Example: `sci-form ecfp-batch '["CCO", "c1ccccc1"]'`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Batch JSON en orden, mismas opciones radius/n_bits por registro, longitudes correctas.
+
+### CLI-013 `tanimoto`
+
+- Category: Structure & chemistry
+- Example: `sci-form tanimoto "c1ccccc1" "Cc1ccccc1"`
+- Docs: docs/algorithm/descriptors.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Identicos 1.000000, CCO/CCN 0.280000, simetrico; SMILES invalido exit 1; formula documentada.
+
+### CLI-014 `rmsd`
+
+- Category: Structure & chemistry
+- Example: `sci-form rmsd '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/molecular-alignment.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: Traslacion 0.0, rotacion Kabsch correcta, longitudes distintas exit 1; pagina molecular-alignment con SVG.
 
 ## Queue
 
