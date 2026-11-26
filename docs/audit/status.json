@@ -178,5 +178,9 @@
   "CLI-045": {
     "status": "FIXED",
     "notes": "solvation: el camino GB usaba una integral HCT propia que para agua daba Born radii 50 A (fallback) y electrostatica -0.0001 kcal/mol. Ahora compute_born_radii delega en la implementacion HCT/OBC validada de solvation_alpb (radios 1.756/1.712/1.712 A), GB con cargas EEQ -2.57856 kcal/mol y TIP3P -6.01436; no-polar -8.474218 y total -11.05278. Test b4 exige igualdad GB/ALPB; CLI test de sumas/radios/errores; nueva pagina implicit-solvation con diagrama, formulas y limites; docs CLI con ejemplo real; paridad Python/WASM."
+  },
+  "CLI-046": {
+    "status": "FIXED",
+    "notes": "alpb (feature experimental-alpb): -d -1 se parseaba como flag y el ejemplo de docs tenia born radii obsoletos (2.742). Ahora allow_hyphen_values, dielectric>=1, ejemplo real de agua (radios 1.7556/1.7117, electrostatica -2.57810, nonpolar 0.60845, total -1.96965), nota de feature/cargas cero/fallback 1.70; seccion ALPB en implicit-solvation; F84 vs tblite PASS; test CLI feature-gated y paridad Python/WASM."
   }
 }

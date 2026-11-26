@@ -886,3 +886,36 @@ fn solvation_reports_nonpolar_and_gb_terms_with_sane_born_radii() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+#[cfg(feature = "experimental-alpb")]
+#[test]
+fn alpb_reports_gb_and_nonpolar_terms_and_validates_dielectric() {
+    let elements = "[8,1,1]";
+    let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
+    let out = Command::new(bin())
+        .args([
+            "alpb",
+            elements,
+            coords,
+            "--charges",
+            "[-0.5460852203904293,0.2730426101952145,0.2730426101952145]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["electrostatic_energy"].as_f64().unwrap() + 2.578101).abs() < 1e-5);
+    assert!((value["nonpolar_energy"].as_f64().unwrap() - 0.608449).abs() < 1e-5);
+    assert_eq!(value["born_radii"].as_array().unwrap().len(), 3);
+
+    for args in [
+        vec!["alpb", elements, coords, "-d", "0"],
+        vec!["alpb", elements, coords, "-d", "-1"],
+        vec!["alpb", elements, coords, "-c", "[0.0]"],
+        vec!["alpb", "[]", "[]"],
+        vec!["alpb", elements, "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

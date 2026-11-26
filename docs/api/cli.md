@@ -1947,13 +1947,28 @@ sci-form alpb [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-c, --charges <JSON>` | *absent* | Per-atom charges |
-| `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant |
+| `-c, --charges <JSON>` | *absent* | Per-atom charges (e); omitted means all zero |
+| `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant (≥ 1; 1 = vacuum) |
+
+The command is built only with `--features experimental-alpb`. Without
+charges the electrostatic term is zero and only the cavity/non-polar term is
+reported.
 
 ```bash
-$ sci-form alpb "$EL" "$COORDS" --charges "$CH"
-{"alpb_factor": 0.9871227020284441, "born_radii": [2.742389270922675, "..."], "electrostatic_energy": -0.6413647814752553, "nonpolar_energy": 0.9922596041654154, "total_energy": 0.35089482269016004}
+$ sci-form alpb "[8,1,1]" "$WATER" \
+    --charges "[-0.5460852203904293,0.2730426101952145,0.2730426101952145]"
+{
+  "alpb_factor": 0.9870455471299786,
+  "born_radii": [1.7556277223840924, 1.7116973225275922, 1.7116973225275922],
+  "electrostatic_energy": -2.5781013000810917,
+  "nonpolar_energy": 0.608448690222289,
+  "total_energy": -1.9696526098588027
+}
 ```
+
+The HCT/OBC Born radii are the same machinery used by `solvation --charges`.
+Elements without an explicit radius use the generic 1.70 Å fallback. See
+[implicit solvation](/algorithm/implicit-solvation).
 
 ---
 

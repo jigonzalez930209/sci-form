@@ -77,6 +77,26 @@ With charges:
 
 All energies are in kcal/mol; radii are in Å and charges in e.
 
+## ALPB variant
+
+The `alpb` command (feature `experimental-alpb`) uses the same HCT/OBC Born
+radii plus the ALPB correction factor and a cavity/non-polar term based on the
+surface tension. With the EEQ water charges above:
+
+```json
+{
+  "alpb_factor": 0.9870455471299786,
+  "born_radii": [1.7556277223840924, 1.7116973225275922, 1.7116973225275922],
+  "electrostatic_energy": -2.5781013000810917,
+  "nonpolar_energy": 0.608448690222289,
+  "total_energy": -1.9696526098588027
+}
+```
+
+The default solvent dielectric is 78.5; values below 1 are rejected. Without
+charges the electrostatic term is zero and only the non-polar term is
+reported.
+
 ## Validation and limits
 
 - The non-polar term is the same SASA/ASP decomposition used by the ALPB path
