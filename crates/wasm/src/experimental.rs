@@ -1026,9 +1026,15 @@ pub fn compute_kmesh(grid_json: &str, centering: &str) -> String {
         Ok(mesh) => {
             let coords: Vec<Vec<f64>> = mesh.points.iter().map(|p| p.fractional.to_vec()).collect();
             let weights: Vec<f64> = mesh.points.iter().map(|p| p.weight).collect();
+            let centering_name = match c {
+                KMeshCentering::MonkhorstPack => "monkhorst-pack",
+                KMeshCentering::GammaCentered => "gamma",
+                _ => "unknown",
+            };
             serde_json::json!({
                 "n_points": mesh.points.len(),
                 "grid": grid,
+                "centering": centering_name,
                 "fractional_coords": coords,
                 "weights": weights
             })

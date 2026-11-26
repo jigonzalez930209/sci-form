@@ -350,25 +350,24 @@ pub fn cmd_neb_gradient(smiles: &str, coords: &str, method: &str) {
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_kmesh(grid: [usize; 3], centering: &str) {
     use sci_form::periodic_linear::*;
-    let c = match centering {
-        "monkhorst-pack" | "mp" => KMeshCentering::MonkhorstPack,
-        "gamma" | "gamma-centered" => KMeshCentering::GammaCentered,
-        _ => {
-            crate::format::fail(crate::format::invalid_value(
-                "'centering'",
-                centering,
-                &["monkhorst-pack", "mp", "gamma", "gamma-centered"],
-            ));
-        }
-    };
+    let c: KMeshCentering = centering
+        .parse()
+        .unwrap_or_else(|e| crate::format::fail(format!("k-mesh error: {e}")));
     match monkhorst_pack_mesh(&KMeshConfig { grid, centering: c }) {
         Ok(mesh) => {
+            let centering_name = match c {
+                KMeshCentering::MonkhorstPack => "monkhorst-pack",
+                KMeshCentering::GammaCentered => "gamma",
+                _ => "unknown",
+            };
             println!(
                 "{}",
                 serde_json::json!({
                     "n_points": mesh.points.len(),
                     "grid": grid,
-                    "weights_sum": mesh.points.iter().map(|p| p.weight).sum::<f64>()
+                    "centering": centering_name,
+                    "weights_sum": mesh.points.iter().map(|p| p.weight).sum::<f64>(),
+                    "points": mesh.points,
                 })
             );
         }

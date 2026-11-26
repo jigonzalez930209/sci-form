@@ -2295,8 +2295,22 @@ sci-form kmesh [OPTIONS]
 
 ```bash
 $ sci-form kmesh
-{"grid": [4, 4, 1], "n_points": 16, "weights_sum": 1.0}
+{
+  "grid": [4, 4, 1],
+  "n_points": 16,
+  "centering": "monkhorst-pack",
+  "weights_sum": 1.0,
+  "points": [
+    {"fractional": [-0.375, -0.375, 0.0], "index": [0, 0, 0], "weight": 0.0625},
+    "..."
+  ]
+}
 ```
+
+The full list of fractional k-points, mesh indices and integration weights is
+returned in `points`; the first three fields are a compact summary. Centering
+names are case-insensitive (`MP`, `Gamma`). Zero divisions and unknown
+centering schemes exit 1.
 
 ### `compute-periodic-dos`
 

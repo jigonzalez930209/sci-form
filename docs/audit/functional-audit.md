@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 73
-- Pending: 47
+- Audited: 74
+- Pending: 46
 
 ## CLI catalogue
 
@@ -94,7 +94,7 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-071 | `hapticity` | Crystals & materials | docs/algorithm/hapticity.md, docs/api/cli.md | FIXED | hapticity: geometria vacia/mismatch y bonds fuera de rango/self-bonds podian indexar fuera de rango (find_ring_atoms) y Z=119 se aceptaba. Ahora detect_hapticity_checked valida geometria, Z=1..118 y bonds en CLI/Python/WASM. Ferroceno Fe(Cp)2 generado: 2 interacciones eta5, is_metallocene true, centroides z=+/-1.65; agua 0 interacciones. Nueva pagina hapticity con metodo/cutoff y limites; ejemplo/docs y tests CLI + paridad Python/WASM. |
 | CLI-072 | `parse-cif` | Crystals & materials | docs/algorithm/cif-io.md, docs/api/cli.md | FIXED | parse-cif: celdas a=0/negativas se aceptaban, atomos con elemento desconocido daban Z=0, CIF sin atomos se aceptaba, occupancy negativa pasaba, y filas de atomos cortas se saltaban en silencio; write-cif no validaba. Ahora parse_cif valida CellParameters, exige atomos, elemento conocido, occupancy (0,1] y filas completas; CifStructure::validate se usa tambien en write-cif/CLI/Python/WASM. Roundtrip Na1 parse->write->parse OK; docs nuevas cif-io; tests CLI y paridad. |
 | CLI-073 | `write-cif` | Crystals & materials | docs/algorithm/cif-io.md, docs/api/cli.md | FIXED | write-cif: serializaba cualquier CifStructure deserializada sin validar (celda degenerada, sin atomos, Z=0, occupancy fuera de (0,1]). Ahora CifStructure::validate se aplica en Rust/CLI/Python/WASM y escribe solo estructuras validas; roundtrip parse->write->parse conserva Na1 y parametros de celda; JSON invalido exit1; test CLI cubre parse/write/roundtrip. |
-| CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | PENDING |  |
+| CLI-074 | `kmesh` | Crystals & materials | docs/api/cli.md, docs/experimental/alpha.md | FIXED | kmesh (feature alpha-periodic-linear): el CLI solo devolvia grid/n_points/weights_sum y descartaba los k-points, y el centering era case-sensitive (MP fallaba) pese a que el parser admite alias. Ahora usa KMeshCentering::parse (case-insensitive), valida grid>0 y devuelve centering + points completos (fractional/index/weight). Default 4x4x1: 16 puntos, suma 1.0; gamma 3x3x1 incluye Gamma. Docs y test CLI feature-gated. |
 | CLI-075 | `compute-periodic-dos` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-076 | `solve-periodic-randnla` | Crystals & materials | docs/api/cli.md | PENDING |  |
 | CLI-077 | `bloch-phase` | Crystals & materials | docs/api/cli.md | PENDING |  |
@@ -727,6 +727,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/algorithm/cif-io.md, docs/api/cli.md
 - Status: **FIXED**
 - Notes: write-cif: serializaba cualquier CifStructure deserializada sin validar (celda degenerada, sin atomos, Z=0, occupancy fuera de (0,1]). Ahora CifStructure::validate se aplica en Rust/CLI/Python/WASM y escribe solo estructuras validas; roundtrip parse->write->parse conserva Na1 y parametros de celda; JSON invalido exit1; test CLI cubre parse/write/roundtrip.
+
+### CLI-074 `kmesh`
+
+- Category: Crystals & materials
+- Example: `sci-form kmesh`
+- Docs: docs/api/cli.md, docs/experimental/alpha.md
+- Status: **FIXED**
+- Notes: kmesh (feature alpha-periodic-linear): el CLI solo devolvia grid/n_points/weights_sum y descartaba los k-points, y el centering era case-sensitive (MP fallaba) pese a que el parser admite alias. Ahora usa KMeshCentering::parse (case-insensitive), valida grid>0 y devuelve centering + points completos (fractional/index/weight). Default 4x4x1: 16 puntos, suma 1.0; gamma 3x3x1 incluye Gamma. Docs y test CLI feature-gated.
 
 ## Queue
 

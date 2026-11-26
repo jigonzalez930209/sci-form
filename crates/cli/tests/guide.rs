@@ -2088,3 +2088,57 @@ fn cif_parse_write_roundtrip_and_validation() {
     let out = child.wait_with_output().unwrap();
     assert_eq!(out.status.code(), Some(1));
 }
+
+#[cfg(feature = "alpha-periodic-linear")]
+#[test]
+fn kmesh_reports_full_points_and_validates_centering() {
+    let out = Command::new(bin()).arg("kmesh").output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["grid"], serde_json::json!([4, 4, 1]));
+    assert_eq!(value["n_points"], 16);
+    assert_eq!(value["centering"], "monkhorst-pack");
+    let points = value["points"].as_array().unwrap();
+    assert_eq!(points.len(), 16);
+    let sum: f64 = points.iter().map(|p| p["weight"].as_f64().unwrap()).sum();
+    assert!((sum - 1.0).abs() < 1e-12);
+
+    let gamma = Command::new(bin())
+        .args([
+            "kmesh",
+            "--nx",
+            "3",
+            "--ny",
+            "3",
+            "--nz",
+            "1",
+            "--centering",
+            "Gamma",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(gamma.status.code(), Some(0));
+    let gamma_value: serde_json::Value = serde_json::from_slice(&gamma.stdout).unwrap();
+    assert_eq!(gamma_value["centering"], "gamma");
+    assert!(gamma_value["points"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|p| p["fractional"] == serde_json::json!([0.0, 0.0, 0.0])));
+
+    let upper = Command::new(bin())
+        .args(["kmesh", "--centering", "MP"])
+        .output()
+        .unwrap();
+    assert_eq!(upper.status.code(), Some(0));
+
+    for args in [
+        vec!["kmesh", "--nx", "0"],
+        vec!["kmesh", "--ny", "0"],
+        vec!["kmesh", "--nz", "0"],
+        vec!["kmesh", "--centering", "foo"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

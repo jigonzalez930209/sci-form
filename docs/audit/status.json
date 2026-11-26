@@ -290,5 +290,9 @@
   "CLI-073": {
     "status": "FIXED",
     "notes": "write-cif: serializaba cualquier CifStructure deserializada sin validar (celda degenerada, sin atomos, Z=0, occupancy fuera de (0,1]). Ahora CifStructure::validate se aplica en Rust/CLI/Python/WASM y escribe solo estructuras validas; roundtrip parse->write->parse conserva Na1 y parametros de celda; JSON invalido exit1; test CLI cubre parse/write/roundtrip."
+  },
+  "CLI-074": {
+    "status": "FIXED",
+    "notes": "kmesh (feature alpha-periodic-linear): el CLI solo devolvia grid/n_points/weights_sum y descartaba los k-points, y el centering era case-sensitive (MP fallaba) pese a que el parser admite alias. Ahora usa KMeshCentering::parse (case-insensitive), valida grid>0 y devuelve centering + points completos (fractional/index/weight). Default 4x4x1: 16 puntos, suma 1.0; gamma 3x3x1 incluye Gamma. Docs y test CLI feature-gated."
   }
 }

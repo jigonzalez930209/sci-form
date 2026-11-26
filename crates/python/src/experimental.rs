@@ -748,6 +748,8 @@ mod alpha_periodic_py {
         pub fractional_coords: Vec<Vec<f64>>,
         #[pyo3(get)]
         pub weights: Vec<f64>,
+        #[pyo3(get)]
+        pub centering: String,
     }
 
     /// Generate a Monkhorst-Pack or Gamma-centered k-mesh.
@@ -757,12 +759,18 @@ mod alpha_periodic_py {
         use sci_form_core::periodic_linear::*;
         let c: KMeshCentering = centering.parse().map_err(crate::errors::value_error)?;
         let mesh = monkhorst_pack_mesh(&KMeshConfig { grid, centering: c })
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
+        let centering_name = match c {
+            KMeshCentering::MonkhorstPack => "monkhorst-pack",
+            KMeshCentering::GammaCentered => "gamma",
+            _ => "unknown",
+        };
         Ok(KMeshResultPy {
             n_points: mesh.points.len(),
             grid,
             fractional_coords: mesh.points.iter().map(|p| p.fractional.to_vec()).collect(),
             weights: mesh.points.iter().map(|p| p.weight).collect(),
+            centering: centering_name.to_string(),
         })
     }
 
