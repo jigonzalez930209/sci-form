@@ -2008,13 +2008,20 @@ sci-form cpm [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-m, --mu-ev <F>` | `-4.44` | Electrochemical potential in eV |
-| `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant |
+| `-m, --mu-ev <F>` | `-4.44` | Electrochemical potential in eV (finite) |
+| `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant (≥ 1) |
+
+The command is built only with `--features experimental-cpm`. Supported
+elements are H, C, N, O, F, P, S, Cl, Fe, Cu, Zn, Br and I; other elements,
+empty geometries and coordinate mismatches exit 1.
 
 ```bash
-$ sci-form cpm "$EL" "$COORDS" --mu-ev=-4.44
-{"charges": [-1.8305450096916451, "..."], "converged": true, "electrostatic_energy": -20.21137656783163, "grand_potential": -87.85108248313057, "iterations": 1, "mu_ev": -4.44, "total_charge": -15.2341679989412}
+$ sci-form cpm "[8,1,1]" "$WATER" --mu-ev=-4.44
+{"charges":[-1.9874049218707968,-1.7141127122578812,-1.7141127122578812],"converged":true,"electrostatic_energy":-8.51521920367465,"grand_potential":-32.56061794163098,"iterations":1,"mu_ev":-4.44,"total_charge":-5.415630346386559}
 ```
+
+See [constant potential method](/experimental/cpm) for the equations and the
+LAMMPS comparison.
 
 ---
 

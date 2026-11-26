@@ -45,9 +45,13 @@ $$q_i = \frac{\mu_i - \chi_i - \sum_{j \neq i} J_{ij} q_j}{\eta_i}
 \iff \sum_j M_{ij} q_j = \mu_i - \chi_i,
 \quad M_{ii} = \eta_i,\; M_{ij} = J_{ij}$$
 
-with Coulomb interaction:
+with Coulomb interaction
 
-$$J_{ij} = \frac{14.3996}{\varepsilon \cdot r_{ij}} \quad \text{(kcal/mol per e²)}$$
+$$
+J_{ij} = \frac{14.3996}{\varepsilon \, r_{ij}} \quad \text{(eV per e²)},
+$$
+
+where $r_{ij}$ is in Å and 14.3996 is $e^2/(4\pi\varepsilon_0)$ in eV·Å.
 
 The solver inverts $M$ directly (LU). The damped fixed-point iteration
 ($q \leftarrow (q + q_\text{new})/2$) was removed in 2026-10-13: it diverges
@@ -85,7 +89,7 @@ let config = CpmConfig {
     charge_tol: 1e-6,
     mu_per_atom: None,      // Some(vec) for multi-electrode setups
 };
-let result = compute_cpm_charges(&elements, &positions, &config);
+let result = compute_cpm_charges_checked(&elements, &positions, &config)?;
 // result.charges: Vec<f64>
 // result.total_charge: f64
 // result.grand_potential: f64
@@ -101,6 +105,18 @@ let surface = compute_cpm_surface(&elements, &positions, mu_min, mu_max, n_point
 ```
 
 ---
+
+## Supported elements and validation
+
+CPM has electronegativity/hardness parameters for H, C, N, O, F, P, S, Cl, Fe,
+Cu, Zn, Br and I. The CLI, Python and WASM checked entry point rejects other
+elements, empty geometries, coordinate mismatches and a dielectric < 1. The
+unchecked Rust helper keeps its historical behaviour for internal callers.
+
+The LAMMPS comparison is on a graphene bilayer (3×3 cells, V = ±0.5/1/2 V,
+η = 1.979): plate charge scale 1.76× and per-atom cosine similarity 0.44. The
+point-charge hardness (5 eV) is much smaller than the ~22 eV Gaussian
+self-energy, so dense conductors are over-polarized.
 
 ## Potential Scale
 

@@ -191,7 +191,10 @@ pub fn compute_cpm_charges(
         charge_tol: 1e-6,
         mu_per_atom: None,
     };
-    let r = sci_form::beta::cpm::compute_cpm_charges(&elems, &pos, &config);
+    let r = match sci_form::beta::cpm::compute_cpm_charges_checked(&elems, &pos, &config) {
+        Ok(r) => r,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({
         "charges": r.charges,
         "total_charge": r.total_charge,

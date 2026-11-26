@@ -122,6 +122,62 @@ pub(crate) fn eta_element(z: u8) -> f64 {
 /// The grand potential is: Ω({q}, μ) = Σ χ_i·q_i + ½·Σ η_i·q_i² + Σ_{i<j} q_i·J_ij·q_j - μ·Σ q_i
 /// Minimizing w.r.t. each q_i (no neutrality constraint):
 ///   ∂Ω/∂q_i = χ_i + η_i·q_i + Σ_{j≠i} J_ij·q_j - μ = 0
+/// Whether an element has CPM electronegativity/hardness parameters.
+pub fn is_cpm_supported(z: u8) -> bool {
+    matches!(z, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 26 | 29 | 30 | 35 | 53)
+}
+
+/// Checked CPM charge calculation for external surfaces.
+///
+/// # Errors
+///
+/// Rejects empty/mismatched/non-finite geometries, elements without CPM
+/// parameters, a dielectric < 1, non-finite potentials, a non-positive
+/// convergence tolerance, zero iterations and a malformed `mu_per_atom`.
+pub fn compute_cpm_charges_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &CpmConfig,
+) -> Result<CpmResult, String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    if let Some(&element) = elements.iter().find(|&&z| !is_cpm_supported(z)) {
+        return Err(format!(
+            "CPM parameters are not available for Z={element}; supported: H, C, N, O, F, P, S, Cl, Fe, Cu, Zn, Br, I"
+        ));
+    }
+    if !config.dielectric.is_finite() || config.dielectric < 1.0 {
+        return Err(format!(
+            "dielectric must be finite and >= 1 (1 = vacuum); got {}",
+            config.dielectric
+        ));
+    }
+    if !config.mu_ev.is_finite() {
+        return Err(format!("mu_ev must be finite; got {}", config.mu_ev));
+    }
+    if config.max_iter == 0 {
+        return Err("max_iter must be >= 1".to_string());
+    }
+    if !config.charge_tol.is_finite() || config.charge_tol <= 0.0 {
+        return Err(format!(
+            "charge_tol must be finite and > 0; got {}",
+            config.charge_tol
+        ));
+    }
+    if let Some(mu) = &config.mu_per_atom {
+        if mu.len() != elements.len() {
+            return Err(format!(
+                "mu_per_atom length {} != natoms {}",
+                mu.len(),
+                elements.len()
+            ));
+        }
+        if let Some(value) = mu.iter().find(|value| !value.is_finite()) {
+            return Err(format!("mu_per_atom contains a non-finite value: {value}"));
+        }
+    }
+    Ok(compute_cpm_charges(elements, positions, config))
+}
+
 ///   → q_i = (μ - χ_i - Σ_{j≠i} J_ij·q_j) / η_i
 pub fn compute_cpm_charges(
     elements: &[u8],

@@ -7,5 +7,7 @@
 pub mod grand_potential;
 pub mod surface;
 
-pub use grand_potential::{compute_cpm_charges, CpmConfig, CpmResult};
+pub use grand_potential::{
+    compute_cpm_charges, compute_cpm_charges_checked, is_cpm_supported, CpmConfig, CpmResult,
+};
 pub use surface::{compute_cpm_surface, CpmSurface};

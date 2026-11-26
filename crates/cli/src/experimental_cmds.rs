@@ -118,19 +118,21 @@ pub fn cmd_cpm(elements: &str, coords: &str, mu_ev: f64, dielectric: f64) {
         charge_tol: 1e-6,
         mu_per_atom: None,
     };
-    let r = sci_form::beta::cpm::compute_cpm_charges(&elems, &positions, &config);
-    println!(
-        "{}",
-        serde_json::json!({
-            "charges": r.charges,
-            "total_charge": r.total_charge,
-            "grand_potential": r.grand_potential,
-            "electrostatic_energy": r.electrostatic_energy,
-            "mu_ev": r.mu_ev,
-            "iterations": r.iterations,
-            "converged": r.converged
-        })
-    );
+    match sci_form::beta::cpm::compute_cpm_charges_checked(&elems, &positions, &config) {
+        Ok(r) => println!(
+            "{}",
+            serde_json::json!({
+                "charges": r.charges,
+                "total_charge": r.total_charge,
+                "grand_potential": r.grand_potential,
+                "electrostatic_energy": r.electrostatic_energy,
+                "mu_ev": r.mu_ev,
+                "iterations": r.iterations,
+                "converged": r.converged
+            })
+        ),
+        Err(error) => crate::format::fail(format!("CPM error: {error}")),
+    }
 }
 
 // ─── Alpha: EDL ────────────────────────────────────────────────────────────

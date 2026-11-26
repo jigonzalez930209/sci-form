@@ -324,6 +324,13 @@ mod cpm_py {
         mu_ev: f64,
         dielectric: f64,
     ) -> PyResult<CpmResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let pos: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let config = sci_form_core::beta::cpm::CpmConfig {
             mu_ev,
@@ -332,7 +339,8 @@ mod cpm_py {
             charge_tol: 1e-6,
             mu_per_atom: None,
         };
-        let r = sci_form_core::beta::cpm::compute_cpm_charges(&elements, &pos, &config);
+        let r = sci_form_core::beta::cpm::compute_cpm_charges_checked(&elements, &pos, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(CpmResultPy {
             charges: r.charges,
             total_charge: r.total_charge,
