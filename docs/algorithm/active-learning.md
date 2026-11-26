@@ -6,8 +6,8 @@ model-agnostic: any model that exposes a prediction and an uncertainty estimate
 can use it. The existing Random Forest already exposes both through
 `predict_with_variance`.
 
-> **Status.** Implemented in `feat/wave-b`. Rust, Python, WASM and CLI
-> (`conformal`) expose the calibration; model-bound bindings are pending. See the
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces (`conformal`, `active-learning`). See the
 > [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** Core since 2.2.0; `alpha-active-learning` remains as an empty
@@ -145,7 +145,6 @@ custom models.
 
 1. Add a public calibration/coverage benchmark on a chemical dataset.
 2. Add fingerprint or learned-embedding distances.
-3. Add a retraining loop with a trainer callback.
+3. Add a retraining loop with a trainer callback and a benchmark.
 4. Add Mondrian/conditional conformal intervals.
-5. Add a retraining loop benchmark on a chemical dataset.
-6. Connect the acquisition score to the universal MLIP label budget.
+5. Connect the acquisition score to the universal MLIP label budget.

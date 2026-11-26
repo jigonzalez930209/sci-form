@@ -395,7 +395,7 @@ fn conformal_calibrate(
 #[pyfunction]
 fn active_learning_propose(request_json: &str) -> PyResult<String> {
     let request: sci_form_core::active_learning::ActiveLearningRequest =
-        serde_json::from_str(request_json).map_err(|error| engine_error(error.to_string()))?;
+        serde_json::from_str(request_json).map_err(|error| value_error(error.to_string()))?;
     let indices = sci_form_core::active_learning::propose_active_learning(
         &request.model,
         &request.labeled,

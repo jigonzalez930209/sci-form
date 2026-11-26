@@ -5,9 +5,10 @@ elementary-step network. The existing `kinetics` module already evaluates HTST
 rates and integrates a deterministic microkinetic ODE; the new module propagates
 integer species counts with the Gillespie direct method.
 
-> **Status.** Implemented in `feat/wave-c` for an **explicit** network. Rule-based
-> discovery that feeds it is documented in [reaction networks](./reaction-networks);
-> surface kMC is pending. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces for an **explicit** network. Rule-based discovery that feeds it is
+> documented in [reaction networks](./reaction-networks); surface kMC is
+> pending. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-reaction-network` (included in `alpha-v2`).
 
@@ -151,5 +152,4 @@ Python returns the JSON encoding of `KmcResult`.
 2. Add site-based surface kMC with adsorption, desorption and diffusion.
 3. Add uncertainty propagation from the barrier distribution.
 4. Compare against the deterministic microkinetic solver in the fast-rate limit.
-5. Add Python, WASM and CLI wrappers.
-6. Add a curated catalytic network benchmark.
+5. Add a curated catalytic network benchmark.

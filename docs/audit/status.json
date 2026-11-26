@@ -382,5 +382,101 @@
   "CLI-096": {
     "status": "PASS",
     "notes": "reaction-coordinate-chart: produce la serie reaction_coordinate con x=distancia acumulada e y=energia (5 nodos en el ejemplo CCO->CCO); entradas invalidas salen 1. Documentacion y test CLI anadidos."
+  },
+  "CLI-097": {
+    "status": "FIXED",
+    "notes": "chart-to-json: el argumento opcional no leia stdin (solo fallaba con JSON vacio), y la validacion solo comparaba longitudes x/y. Ahora ChartPayload::validate (libreria) exige series_id no vacio y unico, x/y iguales y valores finitos; CLI/Python/WASM la usan, el argumento omitido lee stdin y se documenta el contrato. Test CLI/Python/WASM."
+  },
+  "CLI-098": {
+    "status": "FIXED",
+    "notes": "chart-from-json: una entrada invalida imprimia {\"error\":...} pero salia 0, el ejemplo del catalogo era el placeholder [JSON] y no leia stdin. Ahora sale 1 con el error en stderr, lee stdin cuando se omite el argumento, valida series_id unico/no vacio y x/y, y el catalogo/docs usan un payload real. Test CLI/Python/WASM."
+  },
+  "CLI-099": {
+    "status": "FIXED",
+    "notes": "validate-chart-schema: solo comprobaba longitudes x/y y el ejemplo del catalogo era [JSON]; ahora usa ChartPayload::validate (serie no vacia/unica, x/y iguales, valores finitos), lee stdin cuando falta el argumento, mantiene exit 0 y {\"valid\":false}; catalogo/docs/tests actualizados."
+  },
+  "CLI-100": {
+    "status": "FIXED",
+    "notes": "pka: el ciclo relativo funciona (acido acetico como referencia da exactamente 4.76) y valida referencias parciales, pKa no finita, method, n_conformers y SMILES; pero docs/algorithm/redox-pka seguia diciendo 'feat/wave-a' y 'wrappers en progreso', no habia referencia CLI y el error de method listaba pbe0 sin alpha-dft-hybrid. Docs actualizadas (estado, ciclo, opciones, errores), mensaje condicional y tests CLI/Python/WASM. Limite conocido: UHF/STO-3G y benchmark pequeno."
+  },
+  "CLI-101": {
+    "status": "FIXED",
+    "notes": "redox: el ciclo absoluto cumple E_abs - E_ref = 4.44 V (SHE) y el relativo contra el mismo par da 0 V; valida n_electrons 1..4, referencias parciales, method y potencial finito. Faltaba seccion CLI y la pagina redox-pka estaba desactualizada; docs/tests CLI/Python/WASM anadidos y mensaje de method corregido para pbe0 feature-gated."
+  },
+  "CLI-102": {
+    "status": "FIXED",
+    "notes": "epr: el calculo H da a_iso=1420.405751 MHz y densidad 0.394694; docs/algorithm/epr seguia en feat/wave-c, decia 'no wrapper yet' y listaba wrappers como pendientes. Ademas coords no multiplo de 3 se truncaban en parse_elems_coords (ahora error central), un nucleo explicito sin g-factor da error y multiplicidad 0/incompatible se rechaza. Docs y tests CLI/Python/WASM."
+  },
+  "CLI-103": {
+    "status": "FIXED",
+    "notes": "mp2: H2O da HF -74.962977684 Ha, correlacion -0.0355206635 Ha (-22.2896 kcal/mol), 7 bases/5 ocupados/2 virtuales; open-shell, atomo sin virtuales y geometria invalida salen 1. docs/algorithm/mp2 seguia en feat/wave-c y decia 'no wrapper'; actualizado, y parse_elems_coords ahora exige 3*N coords. Tests CLI/Python/WASM."
+  },
+  "CLI-104": {
+    "status": "FIXED",
+    "notes": "xps: C 1s de metano 300.148 eV (localizacion 0.985); --multiplicity 0 se convertia silenciosamente en 1 via max(1), filtros vacios/desconocidos solo daban bindings vacios y no habia seccion CLI. Ahora XpsConfig rechaza multiplicity=0, filtro sin orbital core da error, coords 3N validadas, docs actualizadas y tests CLI/Python/WASM."
+  },
+  "CLI-105": {
+    "status": "FIXED",
+    "notes": "gcmc: la caja vacia daba <N>=0.0685 a 1 bar/300 K frente al gas ideal 0.0241 (factor ~2.8). La causa era que insercion y borrado no tenian probabilidad de propuesta constante: al estar vacia solo se proponia insercion, rompiendo el balance detallado en N=0 (y el max_guests forzaba borrado). Ahora se lanza la moneda insert/delete siempre (no-op si no aplica) y translation es un no-op con caja vacia; <N>=0.025 vs 0.0241 (3.6%). Docs actualizadas (estado, gate ideal 5%, propuestas) y tests libreria/CLI/Python/WASM; validacion de payloads (sigma>0, presiones, pasos, celda) intacta."
+  },
+  "CLI-106": {
+    "status": "FIXED",
+    "notes": "network: el ejemplo C->CC funciona (2 especies, 1 edge, barrera 0.05), pero TemplateRule deserializado saltaba el constructor: reactants vacios, products vacios, barrier_ev=-1 y prefactor=0 se aceptaban y producian redes vacias/silenciosas. Ahora ReactionRule::validate (TemplateRule y SmirksRule) se ejecuta en discover_reaction_network y rechaza nombre vacio, aridad !=1/2, barrera no finita/negativa, prefactor<=0, productos vacios y SMIRKS invalido. docs/algorithm/reaction-networks actualizado (estado y siguientes pasos), seccion CLI anadida y tests libreria/CLI/Python/WASM."
+  },
+  "CLI-107": {
+    "status": "FIXED",
+    "notes": "raman: el calculo de agua da 3 modos (1757.46/3706.05/3759.69 cm-1) con actividades finitas; --step -0.01 lo rechazaba clap como flag antes de la validacion, la nota del resultado decia que VCD/ROA 'no estan implementados' (falso, tienen modelos propios) y la pagina seguia en feat/wave-a. Ahora allow_hyphen_values, nota corregida, docs de estado/bindings y tests CLI/Python/WASM. Gap conocido F105: polarizabilidad acoplada ~21%."
+  },
+  "CLI-108": {
+    "status": "FIXED",
+    "notes": "vcd: agua produce 3 modos con rotational_strength finito; --min-frequency negativo se rechazaba como flag, y docs/algorithm/vcd-roa seguia en feat/wave-a, decia 'no wrapper' y listaba wrappers como pendientes. Ahora allow_hyphen_values, validacion >=0 llega al motor, docs actualizadas y tests CLI/Python/WASM; se documenta que es el modelo nuclear charge-current."
+  },
+  "CLI-109": {
+    "status": "FIXED",
+    "notes": "roa: agua produce 3 modos con circular_intensity y raman_activity finitos; mismo problema de --min-frequency negativo, docs desactualizadas y 'no wrapper'. Ahora allow_hyphen_values, docs actualizadas (ROA = R_k * A_k, screening) y tests CLI/Python/WASM."
+  },
+  "CLI-110": {
+    "status": "FIXED",
+    "notes": "qmmm: el ejemplo da QM -47039.9787 kcal/mol, QM-MM 0.21693 y MM-MM 0 (1 MM); las longitudes/finitud se validaban, pero cargas MM coincidentes con un atomo QM o entre si se saltaban en silencio (r<=1e-10) en vez de ser singulares. Ahora dan error de geometria, y docs (estado feat/wave-b, 'no wrapper', next steps) y la seccion CLI ausente se corrigieron. Tests libreria/CLI/Python/WASM; mechanical embedding documentado."
+  },
+  "CLI-111": {
+    "status": "FIXED",
+    "notes": "free-energy: FEP/BAR/MBAR recuperan el offset 1.5 kBT (0.888727 kcal/mol a 298.15 K) y validan muestras/origen/longitudes; pero FreeEnergyConfig no tenia #[serde(default)], asi que un --config parcial como {\"tolerance\":1e-8} fallaba por campos faltantes. Ahora los campos omitidos usan defaults; docs/algorithm/free-energy seguia en feat/wave-b y no habia seccion CLI. Docs/tests CLI/Python/WASM; FEP exige 2 estados y muestras del estado 0, BAR/MBAR todos los estados."
+  },
+  "CLI-112": {
+    "status": "FIXED",
+    "notes": "metadynamics: CCO 200 pasos da 201 puntos de traza, 3 gaussianas y superficies finitas; --steps 0 se rechaza. MetaDynamicsConfig no tenia #[serde(default)], por lo que un --config parcial fallaba; ahora usa defaults. docs/enhanced-sampling decia 'CLI not exposed', seguia en feat/wave-a y listaba wrappers como pendientes. Docs/tests CLI/Python/WASM."
+  },
+  "CLI-113": {
+    "status": "FIXED",
+    "notes": "opes: CCO 200 pasos da 201 puntos, 2 kernels y superficies finitas; OpesConfig tampoco tenia serde(default) para configs parciales. Docs actualizadas (CLI metadynamics/opes, estado, limitacion >2 CV pendiente) y tests CLI/Python/WASM; --steps 0, sigma<=0, bias_factor<=1 y pace 0 se rechazan."
+  },
+  "CLI-114": {
+    "status": "FIXED",
+    "notes": "conformal: el ejemplo [1,2,3]/[1.1,2.1,3.1] da radio 0.1, coverage 0.9 y n=3; valida longitudes, arrays vacios, finitud y coverage en (0,1). docs/algorithm/active-learning seguia en feat/wave-b y decia 'model-bound bindings pending' pese a existir CLI/Python/WASM, y no habia seccion CLI. Docs/tests CLI/Python/WASM."
+  },
+  "CLI-115": {
+    "status": "FIXED",
+    "notes": "rism: el ejemplo 2x2x2 ideal-gas converge en 1 iteracion con mean_g=max_g=1 y residual 0; las longitudes/finitud y parametros se validaban. RismConfig no tenia serde(default) (un config parcial fallaba) y nx*ny*nz podia desbordar usize; ahora defaults y checked_mul con error. docs/algorithm/rism seguia en feat/wave-c, decia 'no wrapper' y listaba wrappers pendientes; se anadieron estado, seccion CLI y tests CLI/Python/WASM."
+  },
+  "CLI-116": {
+    "status": "FIXED",
+    "notes": "kmc: el ejemplo A->B conserva masa (10 eventos, final [0,10], 3 frames, stopped_on_limit false) y el mismo seed reproduce el JSON; valida indices/coeficientes/limites. KmcConfig no tenia serde(default), asi que un config parcial fallaba; ahora usa defaults. docs/algorithm/kmc seguia en feat/wave-c y listaba wrappers pendientes; se anadieron estado, seccion CLI y tests CLI/Python/WASM (masa, determinismo, errores)."
+  },
+  "CLI-117": {
+    "status": "FIXED",
+    "notes": "pbe0: agua converge en 6 iteraciones (E=-75.245483 Ha, gap 14.5227 eV, 10 e-, 7 bases); pero --max-iterations 0 devolvia un resultado con energia 0 y converged=false con exit 0, y con 1 iteracion imprimia un resultado no convergido como exito. Ahora DftConfig valida max_iterations>=1, multiplicity>=1 y thresholds finitos/positivos, y la CLI solo imprime si converged=true (si no, exit1). docs/algorithm/hybrid-dft seguia en feat/wave-c y pedia exponer wrappers; docs/seccion CLI y tests CLI/Python/WASM actualizados."
+  },
+  "CLI-118": {
+    "status": "FIXED",
+    "notes": "nmr-all: agua devuelve nucleos 1H (2 atomos) y 17O (1 atomo), SCF convergido, sin failures; max_scf_iterations=0, multiplicity=0, geometria invalida y Z=119 salen 1. GiaoNmrConfig no tenia serde(default) (un config parcial fallaba) y docs/nmr-all seguia en feat/wave-c con 'no wrapper' y wrappers como pendientes. Ahora defaults, docs/seccion CLI y tests CLI/Python/WASM."
+  },
+  "CLI-119": {
+    "status": "FIXED",
+    "notes": "nmr-isotopes: 6 -> [{element:6,mass_number:13,label:'13C'}], 0 -> [] (consulta valida sin isotopos); no habia seccion CLI ni se documentaba el [] y docs/nmr-all decia que no existia wrapper. Docs actualizadas y tests CLI/Python/WASM."
+  },
+  "CLI-120": {
+    "status": "FIXED",
+    "notes": "active-learning: el ejemplo distance propone [2]; pero n=0 devolvia [] con exit0, un hybrid weight 1.5 se aceptaba, features ragged/longitudes distintas y valores no finitos se colaban (RF usa get().unwrap_or(0)), y distance sin labeled devolvia el primer candidato. Ahora propose_active_learning exige n>=1, dimension unica para labeled/candidates, valores finitos, weight en [0,1] y labeled para distance/hybrid. En Python el JSON invalido ahora es ValueError (antes RuntimeError). Docs/CLI y tests CLI/Python/WASM anadidos."
   }
 }

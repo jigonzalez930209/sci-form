@@ -45,6 +45,45 @@ pub struct ChartPayload {
     pub series: Vec<ChartSeries>,
 }
 
+impl ChartPayload {
+    /// Validate the payload invariants required by the transport layer.
+    ///
+    /// Every series must have a non-empty, unique `series_id`, matching
+    /// `x`/`y` lengths, and finite values. Empty `series` is allowed (an
+    /// empty chart is still a valid container).
+    pub fn validate(&self) -> Result<(), String> {
+        let mut seen = std::collections::HashSet::with_capacity(self.series.len());
+        for series in &self.series {
+            if series.series_id.trim().is_empty() {
+                return Err("chart series_id must not be empty".into());
+            }
+            if !seen.insert(series.series_id.as_str()) {
+                return Err(format!("duplicate chart series_id '{}'", series.series_id));
+            }
+            if series.x.len() != series.y.len() {
+                return Err(format!(
+                    "chart series '{}' has {} x values but {} y values",
+                    series.series_id,
+                    series.x.len(),
+                    series.y.len()
+                ));
+            }
+            if let Some(value) = series
+                .x
+                .iter()
+                .chain(series.y.iter())
+                .find(|value| !value.is_finite())
+            {
+                return Err(format!(
+                    "chart series '{}' contains a non-finite value ({value})",
+                    series.series_id
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// One 3D polyline frame, typically for reaction trajectories.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
 pub struct TrajectoryFrame {

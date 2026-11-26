@@ -47,7 +47,10 @@ pub struct AlchemicalSample {
 }
 
 /// Configuration for a free-energy estimate.
+///
+/// Deserialization fills omitted fields from [`FreeEnergyConfig::default`].
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct FreeEnergyConfig {
     /// Number of alchemical states.
     pub n_states: usize,

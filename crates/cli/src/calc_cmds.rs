@@ -1038,7 +1038,12 @@ fn electrochemistry_config(
         #[cfg(feature = "alpha-dft-hybrid")]
         "pbe0" | "hybrid" => ElectrochemistryMethod::Pbe0,
         other => fail(format!(
-            "Invalid electrochemistry method '{other}'. Expected 'uhf', 'xtb' or 'pbe0'."
+            "Invalid electrochemistry method '{other}'. Expected {}.",
+            if cfg!(feature = "alpha-dft-hybrid") {
+                "'uhf', 'xtb' or 'pbe0'"
+            } else {
+                "'uhf' or 'xtb'"
+            }
         )),
     };
     ElectrochemistryConfig {
@@ -1388,7 +1393,13 @@ pub fn cmd_pbe0(elements: &str, coords: &str, max_iterations: usize) {
         ..Default::default()
     };
     match sci_form::dft::ks_fock::solve_ks_dft(&elems, &positions, &config) {
-        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Ok(result) if result.converged => {
+            println!("{}", serde_json::to_string_pretty(&result).unwrap())
+        }
+        Ok(result) => fail(format!(
+            "PBE0 SCF did not converge after {} iterations",
+            result.scf_iterations
+        )),
         Err(error) => fail(format!("PBE0 error: {error}")),
     }
 }

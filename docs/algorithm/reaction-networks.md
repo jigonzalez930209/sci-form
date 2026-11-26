@@ -5,10 +5,10 @@ existing SMILES canonicalisation and Gillespie kMC solver. The engine applies
 explicit rules, deduplicates canonical species, records directed elementary
 edges and converts the result into a kMC configuration.
 
-> **Status.** Implemented in `feat/wave-c`: explicit template rules, a
-> SMARTS/SMIRKS adapter for mapped atom charges/bond orders and GSM barrier
-> refinement. General atom creation/removal and MBH refinement remain
-> follow-ups. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented with explicit template rules, a SMARTS/SMIRKS adapter
+> for mapped atom charges/bond orders and GSM barrier refinement, and exposed on
+> the Rust, Python, WASM and CLI surfaces. General atom creation/removal and MBH
+> refinement remain follow-ups. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** Core since 2.1.0; `alpha-reaction-network` remains as an empty
 > compatibility alias.
@@ -202,4 +202,4 @@ and prefactor come from the rule.
 3. Add thermodynamic cycles and reverse rates.
 4. Add a published mechanism benchmark.
 5. Add site-based surface kMC.
-6. Add Python bindings and a CLI kMC command.
+6. Add curated multi-step mechanism benchmarks.

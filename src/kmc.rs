@@ -40,6 +40,7 @@ pub struct KmcStep {
 
 /// Configuration for a kMC run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct KmcConfig {
     /// Species and initial populations.
     pub species: Vec<KmcSpecies>,

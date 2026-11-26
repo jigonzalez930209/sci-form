@@ -1659,14 +1659,26 @@ fn parse_chart(json_str: &str) -> Result<sci_form::render_bridge::ChartPayload, 
     let chart_value = value.get("data").cloned().unwrap_or(value);
     let chart: sci_form::render_bridge::ChartPayload =
         serde_json::from_value(chart_value).map_err(|e| format!("invalid chart payload: {e}"))?;
-    if chart.series.iter().any(|s| s.x.len() != s.y.len()) {
-        return Err("chart series must have matching x and y lengths".into());
-    }
+    chart.validate()?;
     Ok(chart)
+}
+
+/// Read the optional chart JSON positional argument, falling back to stdin.
+fn read_chart_input(json_input: &str) -> String {
+    if !json_input.trim().is_empty() {
+        return json_input.to_string();
+    }
+    use std::io::Read;
+    let mut buffer = String::new();
+    std::io::stdin()
+        .read_to_string(&mut buffer)
+        .unwrap_or_else(|e| crate::format::fail(format!("cannot read stdin: {e}")));
+    buffer
 }
 
 /// Serialize a chart payload to the canonical wrapper JSON.
 pub fn cmd_chart_to_json(json_input: String) {
+    let json_input = read_chart_input(&json_input);
     match parse_chart(&json_input) {
         Ok(chart) => {
             println!(
@@ -1687,14 +1699,19 @@ pub fn cmd_chart_to_json(json_input: String) {
 
 /// Deserialize a chart payload (wrapper or bare chart) to chart JSON.
 pub fn cmd_chart_from_json(json_input: String) {
+    let json_input = read_chart_input(&json_input);
     match parse_chart(&json_input) {
         Ok(chart) => println!("{}", serde_json::to_string(&chart).unwrap()),
-        Err(e) => println!("{}", serde_json::json!({"error": e})),
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
     }
 }
 
 /// Validate the structure of a chart payload (wrapper or bare chart).
 pub fn cmd_validate_chart_schema(json_input: String) {
+    let json_input = read_chart_input(&json_input);
     println!(
         "{}",
         serde_json::json!({"valid": parse_chart(&json_input).is_ok()})

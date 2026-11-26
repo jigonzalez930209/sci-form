@@ -6,9 +6,9 @@ molecular states. It is a **thermodynamic-cycle wrapper**, not a new electronic
 structure engine. The quantum energy comes from an existing closed-shell SCF and
 the solvent term comes from the existing ALPB model.
 
-> **Status.** Implemented in the `feat/wave-a` development branch. The
-> validation set and the Python/WASM/CLI wrappers are still in progress; see
-> the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. It remains **alpha**: the validation set is small and the
+> absolute values carry the systematic error of UHF/STO-3G.
 >
 > **Feature.** `alpha-redox-pka` (included in `alpha-v2`).
 
@@ -184,7 +184,11 @@ sci-form pka "CC(=O)O" "CC(=O)[O-]" \
 
 The CLI prints the full JSON result, including every conformer and note.
 The Python classes expose the top-level fields; the WASM functions return the
-full JSON payload.
+full JSON payload. All three reference options must be supplied together; the
+same rule applies to the redox reference couple. `--n-electrons` is limited to
+1–4 and `--n-conformers` must be ≥ 1. The CLI accepts `uhf` and `xtb`, plus
+`pbe0` when built with `alpha-dft-hybrid`; Python and WASM expose `uhf`/`xtb`
+(`xtb` rejects charged states rather than changing the electron count).
 
 ### Result fields
 
@@ -248,9 +252,8 @@ experimental acids, bases and redox couples is still required before promotion.
 
 ## Next steps
 
-1. Add Python, WASM and CLI wrappers.
-2. Add a curated acid/base/redox benchmark with experimental references.
-3. Add thermal corrections from the existing vibrational analysis.
-4. Investigate charged GFN2-xTB support so the fast backend can replace UHF for
+1. Add a curated acid/base/redox benchmark with experimental references.
+2. Add thermal corrections from the existing vibrational analysis.
+3. Investigate charged GFN2-xTB support so the fast backend can replace UHF for
    the production path.
-5. Add the validation rows to the full matrix and the scientific report.
+4. Add the validation rows to the full matrix and the scientific report.

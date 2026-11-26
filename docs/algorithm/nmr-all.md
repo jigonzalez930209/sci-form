@@ -7,9 +7,10 @@ orchestration layer that answers two practical questions:
 1. which isotopes are active for an element?
 2. can the current GIAO route evaluate every element present in this molecule?
 
-> **Status.** Registry and multi-nucleus driver implemented in `feat/wave-c`.
-> Quantitative all-element GIAO still depends on basis/ECP coverage; the driver
-> reports unsupported elements explicitly. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Registry and multi-nucleus driver implemented and exposed on the
+> Rust, Python, WASM and CLI surfaces. Quantitative all-element GIAO still
+> depends on basis/ECP coverage; the driver reports unsupported elements
+> explicitly. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-nmr-all` (included in `alpha-v2`).
 
@@ -81,7 +82,7 @@ Both return JSON. `compute_all_nmr` reports unsupported elements in `failures`.
   larger basis; that is follow-up work.
 - The driver selects the default isotope only. A caller that needs a specific
   isotope can call `compute_giao_nmr` directly.
-- No Python, WASM or CLI wrapper yet.
+- `nmr-isotopes` returns `[]` for an element with no registered active isotope.
 
 ## Validation
 
@@ -98,5 +99,4 @@ Both return JSON. `compute_all_nmr` reports unsupported elements in `failures`.
 2. Add basis/ECP coverage for the full registry.
 3. Add isotope selection and reference standards per nuclide.
 4. Add relativistic corrections for heavy elements.
-5. Add Python, WASM and CLI wrappers.
-6. Benchmark against ORCA for a multi-element set.
+5. Benchmark against ORCA for a multi-element set.

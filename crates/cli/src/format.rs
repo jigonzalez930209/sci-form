@@ -142,12 +142,25 @@ pub fn parse_elems_coords(elements: &str, coords: &str) -> (Vec<u8>, Vec<f64>, V
     let flat: Vec<f64> = serde_json::from_str(coords).unwrap_or_else(|e| {
         fail(bad_json("'coords'", coords, &e));
     });
+    if !flat.len().is_multiple_of(3) {
+        fail(format!(
+            "coords has {} values; a flat xyz array needs a multiple of 3",
+            flat.len()
+        ));
+    }
     let positions: Vec<[f64; 3]> = flat
         .as_chunks::<3>()
         .0
         .iter()
         .map(|c| [c[0], c[1], c[2]])
         .collect();
+    if positions.len() != elems.len() {
+        fail(format!(
+            "coords has {} atoms but elements has {} entries",
+            positions.len(),
+            elems.len()
+        ));
+    }
     (elems, flat, positions)
 }
 

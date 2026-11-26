@@ -1362,9 +1362,7 @@ fn parse_chart(json_str: &str) -> Result<sci_form::render_bridge::ChartPayload, 
     let chart_value = value.get("data").cloned().unwrap_or(value);
     let chart: sci_form::render_bridge::ChartPayload =
         serde_json::from_value(chart_value).map_err(|e| format!("invalid chart payload: {e}"))?;
-    if chart.series.iter().any(|s| s.x.len() != s.y.len()) {
-        return Err("chart series must have matching x and y lengths".into());
-    }
+    chart.validate()?;
     Ok(chart)
 }
 

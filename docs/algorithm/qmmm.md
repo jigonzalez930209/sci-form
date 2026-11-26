@@ -5,9 +5,10 @@ point-charge environment. It is the smallest useful QM/MM model: the QM region
 is computed in vacuum, its Mulliken charges are coupled to the MM point
 charges, and the MM-MM point-charge term is added.
 
-> **Status.** Implemented in `feat/wave-b`. This is **mechanical embedding**,
-> not electrostatic embedding. Link atoms, bonded MM terms and polarizable MM
-> are follow-ups. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. This is **mechanical embedding**, not electrostatic embedding. Link
+> atoms, bonded MM terms and polarizable MM are follow-ups. See the
+> [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-qmmm` (included in `alpha-v2`).
 
@@ -114,6 +115,7 @@ silently using the wrong electron count.
 | Empty MM region | Total energy equals QM energy | < 1e-12 kcal/mol |
 | QM-MM Coulomb | Energy vs manual charge sum | < 1e-8 kcal/mol |
 | Length mismatch | MM arrays | rejected |
+| Coincident point charges | QM-MM or MM-MM distance | rejected (singular Coulomb) |
 | Charged xTB | Neutral-only backend | `Unsupported` |
 
 These are implementation gates. A QM/MM benchmark against ONIOM or an
@@ -138,7 +140,6 @@ The JSON payloads are the serialized `QmMmSystem` and `QmMmConfig`.
 - The QM and MM subsystems must be supplied explicitly; automatic partitioning
   is not implemented.
 - No gradients or geometry optimization yet.
-- No Python, WASM or CLI wrapper.
 
 ## Next steps
 
@@ -149,4 +150,3 @@ The JSON payloads are the serialized `QmMmSystem` and `QmMmConfig`.
 4. Add the QM/MM gradient and geometry optimization.
 5. Add PBC for surface and enzyme models.
 6. Benchmark against ONIOM/ORCA.
-7. Add Python, WASM and CLI wrappers.

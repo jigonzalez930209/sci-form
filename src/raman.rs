@@ -246,7 +246,8 @@ pub fn compute_raman_spectrum(
         notes: vec![
             "Polarizability uses the uncoupled HF/STO-3G sum-over-states expression.".to_string(),
             "Raman activities are finite differences along UFF normal modes.".to_string(),
-            "VCD and ROA require magnetic-dipole response and are not implemented yet.".to_string(),
+            "VCD/ROA use separate screening models; this Raman path does not include magnetic response."
+                .to_string(),
             "Relative activities are meaningful; absolute cross-sections are not calibrated."
                 .to_string(),
         ],

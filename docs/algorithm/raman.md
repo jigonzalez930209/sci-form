@@ -3,11 +3,12 @@
 The first v2.x response-property prototype adds Raman activities for the
 existing UFF normal modes. It is deliberately scoped: the polarizability is an
 uncoupled HF/STO-3G sum-over-states tensor and the Raman intensity is a finite
-difference along each normal mode. VCD and ROA need magnetic-dipole response and
-remain follow-ups.
+difference along each normal mode. VCD and ROA are separate screening models
+documented in [VCD and ROA](/algorithm/vcd-roa).
 
-> **Status.** Implemented in `feat/wave-a`. This is a screening prototype, not a
-> calibrated Raman cross-section. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. This is a screening prototype, not a calibrated Raman
+> cross-section. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 

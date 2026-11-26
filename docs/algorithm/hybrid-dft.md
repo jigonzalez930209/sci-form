@@ -4,9 +4,10 @@ The v2.3 electronic-structure prototype adds **PBE0** to the gated KS-DFT
 engine. PBE0 is PBE exchange-correlation plus 25 % exact Hartree–Fock exchange.
 The exact-exchange path is currently restricted to closed-shell systems.
 
-> **Status.** Implemented in `feat/wave-c` behind `alpha-dft-hybrid`. Range-separated
-> hybrids, unrestricted exact exchange and the ORCA/PySCF parity gate are still
-> pending. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented behind `alpha-dft-hybrid` and exposed on the Rust,
+> Python, WASM and CLI surfaces. Range-separated hybrids, unrestricted exact
+> exchange and the ORCA/PySCF parity gate are still pending. See the
+> [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-dft-hybrid` (included in `alpha-v2`).
 
@@ -112,4 +113,4 @@ All three are built only with `alpha-dft-hybrid` (or `alpha-v2`).
 3. Add range-separated hybrids.
 4. Add the analytical PBE0 gradient.
 5. Add PySCF/ORCA parity and a 20-molecule reaction-energy set.
-6. Expose the method on Python/WASM/CLI.
+6. Add a 20-molecule reaction-energy benchmark.

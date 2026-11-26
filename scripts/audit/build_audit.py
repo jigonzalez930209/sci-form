@@ -43,7 +43,7 @@ def main() -> None:
                     category,
                     ", ".join(docs[:2]) if docs else "-",
                     entry.get("status", "PENDING"),
-                    entry.get("notes", ""),
+                    entry.get("notes", "").replace("<", "&lt;"),
                     example,
                 )
             )
@@ -94,11 +94,12 @@ def main() -> None:
         ]
 
     lines += [
-        "## Queue",
+        "## Surface inventory (next phase)",
         "",
-        "The next pending rows are audited in catalogue order. New functional",
-        "areas (Rust API, Python, WASM, docs pages) are appended to this table",
-        "as their own IDs once the CLI catalogue is complete.",
+        "All 120 CLI commands are audited. The next phase inventories the public",
+        "Rust API, the Python and WASM exports, and every documentation page one",
+        "by one, with the same evidence and regression-test standard. Those",
+        "surface IDs are appended here as they are completed.",
         "",
     ]
     OUTPUT.write_text("\n".join(lines))

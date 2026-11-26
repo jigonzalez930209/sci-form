@@ -5,8 +5,9 @@ from the UHF spin density. It is a light-element, single-reference model; the
 g-tensor, anisotropic tensor, relativistic corrections and paramagnetic shifts
 are documented follow-ups.
 
-> **Status.** Implemented in `feat/wave-c` with Rust, Python, WASM and CLI
-> entry points. The anisotropic tensor, g-tensor and ORCA benchmark are pending. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. The anisotropic tensor, g-tensor and ORCA benchmark are pending.
+> See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-epr` (included in `alpha-v2`).
 
@@ -111,8 +112,10 @@ computed from the basis, so the result is not hard-coded.
 | WASM | `compute_epr_hyperfine(elements, coords, nucleus, charge, multiplicity)` |
 | Python | `compute_epr_hyperfine(elements, coords, nucleus=None, charge=0, multiplicity=2)` |
 
-The CLI prints the full JSON result. `nucleus = 0` in WASM means "all known
-nuclei".
+The CLI prints the full JSON result. Omitting `--nucleus` evaluates every atom
+with a tabulated g-factor; in WASM, `nucleus = 0` has the same meaning. An
+explicit selection with no tabulated nucleus is an error, and a multiplicity
+incompatible with the electron count is rejected by the UHF solver.
 
 ## Limitations
 
@@ -125,7 +128,7 @@ nuclei".
 - The g-factor table is finite; an unknown nucleus is skipped.
 - No paramagnetic contact shift, no zero-field splitting, no EPR spectrum
   simulation.
-- No conformer averaging and no Python/WASM/CLI wrapper yet.
+- No conformer averaging.
 
 ## Next steps
 
@@ -135,4 +138,3 @@ nuclei".
 4. Add spin-contamination diagnostics.
 5. Add conformer averaging.
 6. Validate against ORCA for organic radicals.
-7. Add Python, WASM and CLI wrappers.

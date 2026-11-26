@@ -870,6 +870,549 @@ def test_chart_builders_validate_and_report_series():
         )
 
 
+def test_chart_json_round_trip_and_validation():
+    chart = {
+        "title": "t",
+        "series": [
+            {
+                "series_id": "s",
+                "label": "S",
+                "x": [0.0, 1.0],
+                "y": [0.0, 1.0],
+                "x_unit": "V",
+                "y_unit": "A",
+            }
+        ],
+    }
+    wrapped = json.loads(sci_form.chart_to_json(json.dumps(chart)))
+    assert wrapped["format"] == "json"
+    assert wrapped["version"] == "1.0"
+    assert wrapped["data"]["title"] == "t"
+    assert json.loads(sci_form.chart_from_json(json.dumps(wrapped)))["title"] == "t"
+    assert sci_form.validate_chart_schema(json.dumps(chart))
+
+    mismatch = {
+        "title": "t",
+        "series": [{**chart["series"][0], "y": [0.0]}],
+    }
+    duplicate = {
+        "title": "t",
+        "series": [chart["series"][0], chart["series"][0]],
+    }
+    empty_id = {
+        "title": "t",
+        "series": [{**chart["series"][0], "series_id": ""}],
+    }
+    for payload in (mismatch, duplicate, empty_id):
+        assert not sci_form.validate_chart_schema(json.dumps(payload))
+        with pytest.raises(ValueError):
+            sci_form.chart_from_json(json.dumps(payload))
+        with pytest.raises(ValueError):
+            sci_form.chart_to_json(json.dumps(payload))
+
+
+def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
+    acid = "CC(=O)O"
+    base = "CC(=O)[O-]"
+    result = sci_form.compute_pka(
+        acid,
+        base,
+        reference_acid=acid,
+        reference_base=base,
+        reference_pka=4.76,
+        n_conformers=1,
+    )
+    assert math.isclose(result.pka, 4.76, abs_tol=1e-12)
+    assert result.relative is True
+
+    absolute = sci_form.compute_pka(acid, base, n_conformers=1)
+    assert absolute.relative is False
+    assert math.isfinite(absolute.pka)
+
+    redox = sci_form.compute_redox_potential(acid, base, 1, n_conformers=1)
+    assert redox.relative is False
+    assert math.isclose(
+        redox.absolute_potential_v - redox.potential_vs_reference_v,
+        4.44,
+        abs_tol=1e-12,
+    )
+    relative = sci_form.compute_redox_potential(
+        acid,
+        base,
+        1,
+        reference_oxidized=acid,
+        reference_reduced=base,
+        reference_potential=0.0,
+        n_conformers=1,
+    )
+    assert relative.relative is True
+    assert abs(relative.potential_vs_reference_v) < 1e-12
+
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(acid, base, reference_acid=acid)
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_pka(acid, base, n_conformers=0)
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(acid, base, method_name="foo")
+    with pytest.raises(RuntimeError):
+        sci_form.compute_redox_potential(acid, base, 0)
+    with pytest.raises(ValueError):
+        sci_form.compute_redox_potential(acid, base, 1, reference_oxidized=acid)
+
+
+def test_epr_mp2_and_xps_report_the_expected_scales():
+    epr = json.loads(
+        sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], nucleus=1, multiplicity=2)
+    )
+    assert len(epr["entries"]) == 1
+    assert math.isclose(epr["entries"][0]["a_iso_mhz"], 1420.405751, abs_tol=1e-6)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], nucleus=6, multiplicity=2)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], multiplicity=1)
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    mp2 = json.loads(sci_form.compute_mp2_energy([8, 1, 1], water))
+    assert math.isclose(mp2["hf_energy_hartree"], -74.96297768393549, abs_tol=1e-9)
+    assert math.isclose(
+        mp2["correlation_energy_hartree"], -0.03552066349518875, abs_tol=1e-9
+    )
+    assert (mp2["n_basis"], mp2["n_occupied"], mp2["n_virtual"]) == (7, 5, 2)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_mp2_energy([2], [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_mp2_energy([8, 1, 1], [0.0, 0.0])
+
+    methane = [
+        0.0, 0.0, 0.0,
+        0.629, 0.629, 0.629,
+        0.629, -0.629, -0.629,
+        -0.629, 0.629, -0.629,
+        -0.629, -0.629, 0.629,
+    ]
+    xps = json.loads(
+        sci_form.compute_xps_binding_energies(
+            [6, 1, 1, 1, 1], methane, elements_filter=[6]
+        )
+    )
+    assert len(xps["bindings"]) == 1
+    assert 200.0 < xps["bindings"][0]["binding_energy_ev"] < 400.0
+    with pytest.raises(RuntimeError):
+        sci_form.compute_xps_binding_energies(
+            [6, 1, 1, 1, 1], methane, elements_filter=[92]
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.compute_xps_binding_energies(
+            [6, 1, 1, 1, 1], methane, elements_filter=[6], multiplicity=0
+        )
+
+
+def test_gcmc_empty_box_matches_the_ideal_gas():
+    framework = {
+        "cell": {"lattice": [[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]]},
+        "atoms": [],
+    }
+    guest = {"epsilon_kcal_mol": 0.0, "sigma_angstrom": 3.0, "charge": 0.0}
+    config = {
+        "temperature_k": 300.0,
+        "pressures_bar": [1.0],
+        "equilibration_steps": 50000,
+        "production_steps": 200000,
+        "sample_interval": 20,
+    }
+    result = json.loads(
+        sci_form.compute_gcmc_isotherm(
+            json.dumps(framework), json.dumps(guest), json.dumps(config)
+        )
+    )
+    point = result["points"][0]
+    ideal = 1.0e5 * 1.0e-27 / (1.380649e-23 * 300.0)
+    assert abs(point["mean_loading"] - ideal) / ideal < 0.15
+    assert point["n_samples"] == 10000
+    assert point["fugacity_bar"] > 0.0
+
+    with pytest.raises(ValueError):
+        sci_form.compute_gcmc_isotherm("notjson", json.dumps(guest), json.dumps(config))
+    with pytest.raises(RuntimeError):
+        sci_form.compute_gcmc_isotherm(
+            json.dumps(framework),
+            json.dumps({**guest, "sigma_angstrom": 0.0}),
+            json.dumps(config),
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.compute_gcmc_isotherm(
+            json.dumps(framework),
+            json.dumps(guest),
+            json.dumps({**config, "pressures_bar": []}),
+        )
+
+
+def test_reaction_network_discovery_validates_rules():
+    config = {
+        "initial_species": ["C"],
+        "rules": [
+            {
+                "name": "C1",
+                "reactants": ["C"],
+                "products": ["CC"],
+                "barrier_ev": 0.05,
+                "prefactor_s_inv": 1.0e12,
+            }
+        ],
+        "max_depth": 2,
+        "max_species": 10,
+    }
+    network = json.loads(sci_form.discover_reaction_network(json.dumps(config)))
+    assert [s["smiles"] for s in network["species"]] == ["C", "CC"]
+    assert len(network["edges"]) == 1
+    assert network["edges"][0]["barrier_ev"] == 0.05
+
+    for rule in [
+        {**config["rules"][0], "barrier_ev": -1.0},
+        {**config["rules"][0], "reactants": []},
+        {**config["rules"][0], "products": []},
+        {**config["rules"][0], "prefactor_s_inv": 0.0},
+    ]:
+        with pytest.raises(RuntimeError):
+            sci_form.discover_reaction_network(
+                json.dumps({**config, "rules": [rule]})
+            )
+    with pytest.raises(ValueError):
+        sci_form.discover_reaction_network("notjson")
+
+
+def test_raman_vcd_and_roa_report_finite_modes():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    raman = json.loads(sci_form.compute_raman_spectrum("O", [8, 1, 1], water, 0.01))
+    assert len(raman["modes"]) == 3
+    assert raman["modes"][0]["mode_index"] == 6
+    assert math.isclose(
+        raman["modes"][0]["frequency_cm1"], 1757.4598999427346, abs_tol=1e-9
+    )
+    assert math.isclose(
+        raman["modes"][0]["activity"], 1.4748428641833797, abs_tol=1e-9
+    )
+    assert 0.0 <= raman["modes"][0]["depolarization"] <= 0.75
+    with pytest.raises(RuntimeError):
+        sci_form.compute_raman_spectrum("O", [8, 1, 1], water, 0.0)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_raman_spectrum("not_a_smiles", [8, 1, 1], water, 0.01)
+    with pytest.raises(ValueError):
+        sci_form.compute_raman_spectrum("O", [8, 1, 1], [0.0, 0.0], 0.01)
+
+    vcd = json.loads(sci_form.compute_vcd_spectrum("O", [8, 1, 1], water, 1.0))
+    assert len(vcd["modes"]) == 3
+    assert all(math.isfinite(m["rotational_strength"]) for m in vcd["modes"])
+    with pytest.raises(RuntimeError):
+        sci_form.compute_vcd_spectrum("O", [8, 1, 1], water, -1.0)
+
+    roa = json.loads(sci_form.compute_roa_spectrum("O", [8, 1, 1], water, 1.0))
+    assert len(roa["modes"]) == 3
+    assert all(math.isfinite(m["circular_intensity"]) for m in roa["modes"])
+    assert all(math.isfinite(m["raman_activity"]) for m in roa["modes"])
+    with pytest.raises(RuntimeError):
+        sci_form.compute_roa_spectrum("O", [8, 1, 1], water, -1.0)
+
+
+def test_qmmm_mechanical_embedding_decomposition():
+    system = {
+        "qm_elements": [8, 1, 1],
+        "qm_positions": [[0, 0, 0], [0.9572, 0, 0], [-0.239987, 0.927297, 0]],
+        "mm_elements": [8],
+        "mm_positions": [[0, 0, 5]],
+        "mm_charges": [-0.5],
+    }
+    result = json.loads(
+        sci_form.compute_qmmm_energy(json.dumps(system), "{}")
+    )
+    assert math.isclose(result["qm_energy_kcal_mol"], -47039.97870065027, abs_tol=1e-9)
+    assert math.isclose(result["qm_mm_energy_kcal_mol"], 0.21693176554652638, abs_tol=1e-9)
+    assert result["mm_mm_energy_kcal_mol"] == 0.0
+    assert (result["n_qm"], result["n_mm"]) == (3, 1)
+    parts = (
+        result["qm_energy_kcal_mol"]
+        + result["qm_mm_energy_kcal_mol"]
+        + result["mm_mm_energy_kcal_mol"]
+    )
+    assert math.isclose(result["total_energy_kcal_mol"], parts, abs_tol=1e-9)
+
+    empty_mm = {**system, "mm_elements": [], "mm_positions": [], "mm_charges": []}
+    no_mm = json.loads(sci_form.compute_qmmm_energy(json.dumps(empty_mm), "{}"))
+    assert no_mm["qm_mm_energy_kcal_mol"] == 0.0
+    assert no_mm["mm_mm_energy_kcal_mol"] == 0.0
+
+    coincident = {**system, "mm_positions": [[0, 0, 0]]}
+    with pytest.raises(RuntimeError):
+        sci_form.compute_qmmm_energy(json.dumps(coincident), "{}")
+    with pytest.raises(RuntimeError):
+        sci_form.compute_qmmm_energy(
+            json.dumps(empty_mm), json.dumps({"method": "xtb", "qm_charge": -1})
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_qmmm_energy("notjson", "{}")
+    with pytest.raises(ValueError):
+        sci_form.compute_qmmm_energy(json.dumps(system), "notjson")
+
+
+def test_free_energy_estimators_recover_a_constant_offset():
+    samples = [
+        {"origin_state": 0, "reduced_potentials": [0.0, 1.5]},
+        {"origin_state": 1, "reduced_potentials": [0.0, 1.5]},
+    ]
+    for estimator in ("fep", "bar", "mbar"):
+        result = json.loads(
+            sci_form.estimate_free_energy(json.dumps(samples), estimator)
+        )
+        assert result["estimator"] == estimator
+        assert result["delta_f_kbt"] == [0.0, 1.5]
+        assert math.isclose(
+            result["delta_g_kcal_mol"][1], 0.888727424570645, abs_tol=1e-12
+        )
+        assert result["converged"] is True
+
+    partial = json.loads(
+        sci_form.estimate_free_energy(
+            json.dumps(samples), "mbar", json.dumps({"tolerance": 1e-8})
+        )
+    )
+    assert partial["delta_f_kbt"][1] == 1.5
+
+    with pytest.raises(RuntimeError):
+        sci_form.estimate_free_energy("[]", "mbar")
+    with pytest.raises(RuntimeError):
+        sci_form.estimate_free_energy(
+            json.dumps([{"origin_state": 0, "reduced_potentials": [0.0, 1.5]}]),
+            "mbar",
+        )
+    with pytest.raises(ValueError):
+        sci_form.estimate_free_energy(json.dumps(samples), "foo")
+    with pytest.raises(ValueError):
+        sci_form.estimate_free_energy("notjson", "mbar")
+    with pytest.raises(RuntimeError):
+        sci_form.estimate_free_energy(
+            json.dumps(samples), "mbar", json.dumps({"tolerance": 0.0})
+        )
+
+
+def test_metadynamics_and_opes_run_requested_steps():
+    coords = sci_form.embed("CCO", 42).coords
+    meta = json.loads(
+        sci_form.run_uff_metadynamics(
+            "CCO", coords, json.dumps({"max_steps": 200, "seed": 42})
+        )
+    )
+    assert meta["steps"] == 200
+    assert len(meta["cv_trace"]) == 201
+    assert len(meta["gaussians"]) == 3
+    assert len(meta["final_coords"]) == 27
+    assert all(math.isfinite(v) for v in meta["free_energy"]["values"])
+
+    opes = json.loads(
+        sci_form.run_uff_opes(
+            "CCO", coords, json.dumps({"max_steps": 200, "seed": 42})
+        )
+    )
+    assert opes["steps"] == 200
+    assert len(opes["cv_trace"]) == 201
+    assert len(opes["kernels"]) == 2
+    assert all(math.isfinite(v) for v in opes["free_energy"]["values"])
+
+    partial = json.loads(
+        sci_form.run_uff_metadynamics(
+            "CCO", coords, json.dumps({"max_steps": 10, "sigma": 0.2})
+        )
+    )
+    assert partial["steps"] == 10
+
+    with pytest.raises(RuntimeError):
+        sci_form.run_uff_metadynamics(
+            "CCO", coords, json.dumps({"max_steps": 0})
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.run_uff_metadynamics(
+            "CCO", coords, json.dumps({"sigma": 0.0})
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.run_uff_metadynamics(
+            "CCO", coords, json.dumps({"bias_factor": 1.0})
+        )
+    with pytest.raises(ValueError):
+        sci_form.run_uff_metadynamics("CCO", coords, "notjson")
+
+
+def test_conformal_calibration_radius():
+    result = json.loads(
+        sci_form.conformal_calibrate([1.0, 2.0, 3.0], [1.1, 2.1, 3.1], 0.9)
+    )
+    assert math.isclose(result["radius"], 0.1, abs_tol=1e-12)
+    assert result["coverage"] == 0.9
+    assert result["n_calibration"] == 3
+    with pytest.raises(RuntimeError):
+        sci_form.conformal_calibrate([1.0, 2.0], [1.0], 0.9)
+    with pytest.raises(RuntimeError):
+        sci_form.conformal_calibrate([], [], 0.9)
+    with pytest.raises(RuntimeError):
+        sci_form.conformal_calibrate([1.0, 2.0], [1.0, 2.0], 1.0)
+
+
+def test_rism_ideal_gas_limit():
+    beta_u = [0.0] * 8
+    susceptibility = [0.03] * 8
+    config = {
+        "nx": 2,
+        "ny": 2,
+        "nz": 2,
+        "box_length_angstrom": 8.0,
+        "temperature_k": 300.0,
+        "bulk_density_angstrom3": 0.03,
+        "max_iterations": 20,
+        "mixing": 0.5,
+        "tolerance": 1e-6,
+    }
+    result = json.loads(
+        sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps(config))
+    )
+    assert result["converged"] is True
+    assert math.isclose(result["mean_g"], 1.0, abs_tol=1e-8)
+    assert math.isclose(result["max_g"], 1.0, abs_tol=1e-8)
+    assert result["shape"] == [2, 2, 2]
+    assert len(result["g"]) == 8
+
+    partial = json.loads(sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "tolerance": 1e-5})))
+    assert partial["shape"] == [2, 2, 2]
+
+    with pytest.raises(RuntimeError):
+        sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "nx": 1}))
+    with pytest.raises(RuntimeError):
+        sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "mixing": 0.0}))
+    with pytest.raises(RuntimeError):
+        sci_form.solve_3d_rism([], [], json.dumps(config))
+    with pytest.raises(ValueError):
+        sci_form.solve_3d_rism(beta_u, susceptibility, "notjson")
+
+
+def test_kmc_conserves_mass_and_is_deterministic():
+    config = {
+        "species": [
+            {"id": "A", "initial_count": 10},
+            {"id": "B", "initial_count": 0},
+        ],
+        "steps": [
+            {
+                "step": {
+                    "step_id": "A-to-B",
+                    "activation_free_energy_ev": 0.05,
+                    "reaction_free_energy_ev": -0.1,
+                    "prefactor_s_inv": 1.0e12,
+                },
+                "reactants": [[0, 1]],
+                "products": [[1, 1]],
+            }
+        ],
+        "state": {"temperature_k": 300.0, "pressure_bar": 1.0},
+        "max_events": 20,
+        "max_time_s": 1.0,
+        "seed": 7,
+        "frame_stride": 5,
+    }
+    result = json.loads(sci_form.run_kinetic_monte_carlo(json.dumps(config)))
+    assert result["final_counts"] == [0, 10]
+    assert result["stopped_on_limit"] is False
+    assert len(result["frames"]) == 3
+    for event in result["events"]:
+        assert event["counts"][0] + event["counts"][1] == 10
+    replay = json.loads(sci_form.run_kinetic_monte_carlo(json.dumps(config)))
+    assert replay == result
+
+    partial = {k: config[k] for k in ("species", "steps", "state")}
+    partial["max_events"] = 5
+    partial_result = json.loads(
+        sci_form.run_kinetic_monte_carlo(json.dumps(partial))
+    )
+    assert len(partial_result["events"]) == 5
+
+    with pytest.raises(RuntimeError):
+        sci_form.run_kinetic_monte_carlo(
+            json.dumps({**config, "max_events": 0})
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.run_kinetic_monte_carlo(
+            json.dumps({**config, "frame_stride": 0})
+        )
+    with pytest.raises(ValueError):
+        sci_form.run_kinetic_monte_carlo("notjson")
+
+
+def test_pbe0_water_converges():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = json.loads(
+        sci_form.compute_pbe0_energy([8, 1, 1], water, 50)
+    )
+    assert result["converged"] is True
+    assert result["method"] == "Pbe0"
+    assert result["n_electrons"] == 10
+    assert result["n_basis"] == 7
+    assert math.isclose(result["total_energy"], -75.2454830117255, abs_tol=1e-9)
+    assert math.isclose(result["gap"], 14.522742631047386, abs_tol=1e-9)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_pbe0_energy([8, 1, 1], water, 0)
+    with pytest.raises(ValueError):
+        sci_form.compute_pbe0_energy([8, 1, 1], [0.0, 0.0], 50)
+
+
+def test_all_nuclide_nmr_registry_and_driver():
+    isotopes = json.loads(sci_form.active_nmr_isotopes(6))
+    assert [iso["label"] for iso in isotopes] == ["13C"]
+    assert json.loads(sci_form.active_nmr_isotopes(0)) == []
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = json.loads(
+        sci_form.compute_all_nmr([8, 1, 1], water, "{}")
+    )
+    assert [n["nucleus"] for n in result["nuclei"]] == ["1H", "17O"]
+    assert all(n["scf_converged"] for n in result["nuclei"])
+    assert result["failures"] == []
+    assert result["nuclei"][0]["n_target_atoms"] == 2
+    assert result["nuclei"][1]["n_target_atoms"] == 1
+
+    with pytest.raises(RuntimeError):
+        sci_form.compute_all_nmr([8, 1, 1], water, json.dumps({"max_scf_iterations": 0}))
+    with pytest.raises(RuntimeError):
+        sci_form.compute_all_nmr([8, 1, 1], water, json.dumps({"multiplicity": 0}))
+    with pytest.raises(ValueError):
+        sci_form.compute_all_nmr([8, 1, 1], [0.0, 0.0], "{}")
+    with pytest.raises(ValueError):
+        sci_form.compute_all_nmr([8, 1, 1], water, "notjson")
+
+
+def test_active_learning_proposes_and_validates_requests():
+    model = {"trees": [], "n_trees": 0, "oob_score": None}
+    request = {
+        "model": model,
+        "labeled": [
+            {"features": [0.0], "target": 0.0},
+            {"features": [1.0], "target": 0.0},
+        ],
+        "candidates": [[0.0], [0.25], [0.5], [0.75], [1.0]],
+        "acquisition": {"kind": "distance"},
+        "n": 1,
+    }
+    assert json.loads(sci_form.active_learning_propose(json.dumps(request))) == [2]
+
+    for update in (
+        {"n": 0},
+        {"candidates": []},
+        {"labeled": []},
+        {"candidates": [[1.0, 2.0]]},
+        {"acquisition": {"kind": "hybrid", "uncertainty_weight": 1.5}},
+        {"acquisition": {"kind": "foo"}},
+    ):
+        with pytest.raises((ValueError, RuntimeError)):
+            sci_form.active_learning_propose(json.dumps({**request, **update}))
+    with pytest.raises(ValueError):
+        sci_form.active_learning_propose("notjson")
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

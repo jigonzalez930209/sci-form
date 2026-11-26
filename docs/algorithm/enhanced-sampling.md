@@ -7,12 +7,12 @@ can be sampled. The module covers **well-tempered metadynamics**, an
 **OPES-style kernel-density bias**, **histogram reweighting** and **temperature
 replica exchange**, all with a Langevin thermostat.
 
-> **Status.** Implemented in `feat/wave-a`: WTMetaD, importance-weighted OPES,
-> a self-consistent 1D flow, 2D multi-CV OPES/reweighting, block reweighting
-> and temperature replica exchange are in Rust. Python and WASM wrappers
-> exist; the exact OPES differential flow is still pending. F134 validates the
-> self-consistent importance-weight flow to a fixed-point residual < 1e-8. See the
-> [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented: WTMetaD, importance-weighted OPES, a self-consistent
+> 1D flow, 2D multi-CV OPES/reweighting, block reweighting and temperature
+> replica exchange are in Rust, Python, WASM and the CLI (metadynamics/opes).
+> The exact OPES differential flow is still pending. F134 validates the
+> self-consistent importance-weight flow to a fixed-point residual < 1e-8. See
+> the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** Core since 2.2.0; `alpha-enhanced-sampling` remains as an empty
 > compatibility alias.
@@ -326,7 +326,7 @@ barrier benchmark needs a longer run and is part of the promotion gate.
 
 | Surface | Entry point |
 |---|---|
-| CLI | not exposed; use the JSON payloads through the library |
+| CLI | `metadynamics`, `opes` (UFF molecule, optional JSON config) |
 | WASM | `run_uff_metadynamics`, `run_uff_opes`, `reweight_free_energy`, `reweight_free_energy_correlated`, `reweight_free_energy_2d` |
 | Python | same five functions; results are JSON strings |
 
@@ -334,7 +334,8 @@ The WASM and Python entry points take the serialized configuration types
 (`MetaDynamicsConfig`, `OpesConfig`, `ReweightConfig`, `MultiReweightConfig`).
 ## Limitations
 
-- Only one CV is biased per run. Multi-dimensional metadynamics is a follow-up.
+- Metadynamics biases one CV per run; multi-dimensional metadynamics is a
+  follow-up. OPES supports 1D and 2D grids.
 - The OPES implementation is an importance-weighted bounded-grid
   approximation, not the exact OPES differential flow equation.
 - Multi-CV support is two-dimensional; higher-dimensional grids are not
@@ -353,6 +354,5 @@ The WASM and Python entry points take the serialized configuration types
 2. Implement the exact OPES differential flow equations.
 3. Extend multi-CV grids above two dimensions.
 4. Add autocorrelation-aware error propagation.
-4. Wire the bias into the existing NVT/NPT dynamics module.
-5. Add Python, WASM and CLI wrappers.
+5. Wire the bias into the existing NVT/NPT dynamics module.
 6. Benchmark a known free-energy landscape against long unbiased MD.

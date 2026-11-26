@@ -69,11 +69,14 @@ pub fn compute_xps_binding_energies(
     config: &XpsConfig,
 ) -> Result<XpsResult, SciFormError> {
     crate::validation::validate_geometry(elements, positions_angstrom)?;
+    if config.multiplicity == 0 {
+        return Err(SciFormError::validation("multiplicity must be >= 1"));
+    }
     let scf = crate::compute_uhf(
         elements,
         positions_angstrom,
         config.charge,
-        config.multiplicity.max(1),
+        config.multiplicity,
     )?;
     if !scf.converged {
         return Err(SciFormError::numerical(
@@ -183,6 +186,27 @@ mod tests {
             (200.0..400.0).contains(&binding),
             "C 1s binding = {binding} eV"
         );
+    }
+
+    #[test]
+    fn zero_multiplicity_is_rejected() {
+        let methane = [
+            [0.0, 0.0, 0.0],
+            [0.629, 0.629, 0.629],
+            [0.629, -0.629, -0.629],
+            [-0.629, 0.629, -0.629],
+            [-0.629, -0.629, 0.629],
+        ];
+        let error = compute_xps_binding_energies(
+            &[6, 1, 1, 1, 1],
+            &methane,
+            &XpsConfig {
+                multiplicity: 0,
+                ..XpsConfig::default()
+            },
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("multiplicity"), "{error}");
     }
 
     #[test]

@@ -5,10 +5,9 @@ adsorption on a rigid periodic framework. It answers the question the existing
 materials module could not answer: how much gas does a framework take up at a
 given pressure and temperature?
 
-> **Status.** Implemented in `feat/wave-a` for rigid Lennard-Jones frameworks
-> with optional charges, Ewald electrostatics and multi-site guests. Framework
-> flexibility and bonded MM terms remain follow-ups. See the
-> [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented for rigid Lennard-Jones frameworks with optional
+> charges, Ewald electrostatics and multi-site guests. Framework flexibility
+> and bonded MM terms remain follow-ups. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** Core since 2.1.0; `alpha-gcmc` remains as an empty
 > compatibility alias.
@@ -261,7 +260,7 @@ interactions are summed over every site pair with Lorentz-Berthelot mixing.
 | Gate | Observable | Result |
 |---|---|---|
 | Lennard-Jones minimum | `U(2^(1/6)σ) = -ε` | < 1e-9 kcal/mol |
-| Ideal gas | Mean loading vs `PV/(kBT)` | within 35 % on a 30 Å box |
+| Ideal gas | Mean loading vs `PV/(kBT)` | within 5 % on a 10 Å box, 1 bar, 250k moves |
 | Peng-Robinson | `phi(1 bar)` and `phi(50 bar)` for CO2 | ideal limit and monotone falloff |
 | Tail integral | Analytic correction vs numerical integral | < 0.2 % |
 | Attractive host | Loading vs empty framework | host ≥ empty |
@@ -273,9 +272,12 @@ interactions are summed over every site pair with Lorentz-Berthelot mixing.
 | RASPA CO2/IRMOF-1 (MOF-5) | 298 K, 1 bar, Ewald k_max=8 + shifted LJ | 5.78 vs 6.02 mol/uc (3.9 %, F131) |
 | RASPA N2/Cu-BTC (HKUST-1) | 298 K, 10 bar, Ewald k_max=4 + shifted LJ | 5.59 vs 5.45 mol/cell (2.5 %, F132) |
 
-The ideal-gas test is a statistical check of the insertion/deletion factors. It
-is intentionally loose because the run is short; the point is to catch a wrong
-activity factor, not to replace a production equilibration. The RASPA rows use
+The ideal-gas test is a statistical check of the insertion/deletion factors and
+of the proposal probabilities. Insertion and deletion are proposed with equal
+probability even when the box is empty (a deletion is a no-op) or at
+`max_guests` (an insertion is a no-op); otherwise the boundaries break detailed
+balance and bias the loading by a factor of two at low coverage. The test uses a
+10 Å empty box at 1 bar and 250k moves (mean loading 0.025 vs ideal 0.0241). The RASPA rows use
 the same rigid framework geometry, point charges and Lorentz-Berthelot mixing;
 the IRMOF-1 row also matches RASPA's shifted Lennard-Jones convention
 (`shift_lj = true`).
@@ -293,8 +295,9 @@ The CLI prints the full JSON isotherm. The JSON types are the serialized
 
 ## Limitations
 
-- The framework is rigid. Framework flexibility and swelling are not modelled.
-- The framework is rigid; charges are fixed and no polarization is included.
+- The framework is rigid; framework flexibility, swelling and bonded MM terms
+  are not modelled.
+- Charges are fixed and no polarization is included.
 - Ewald uses a neutralizing background; a non-neutral framework is allowed but
   the physical interpretation of the background must be documented by the user.
 - Multi-site guests are rigid; internal degrees of freedom and bonded terms are

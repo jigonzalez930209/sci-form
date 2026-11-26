@@ -5,10 +5,11 @@ three-dimensional reference interaction site model (3D-RISM): a periodic-grid
 Ornstein–Zernike solver with the Kovalenko–Hirata closure and a 3D FFT. The
 solute–solvent potential and the solvent susceptibility are caller-supplied.
 
-> **Status.** Solver core, two simple susceptibility models and the mean
-> interaction energy are implemented in `feat/wave-c`. A real solvent
-> parameterisation, the excess chemical potential and a hydration-free-energy
-> benchmark are follow-ups. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** The solver core, two simple susceptibility models and the mean
+> interaction energy are implemented and exposed on the Rust, Python, WASM and
+> CLI surfaces. A real solvent parameterisation, the excess chemical potential
+> and a hydration-free-energy benchmark are follow-ups. See the
+> [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-rism` (included in `alpha-v2`).
 
@@ -146,7 +147,6 @@ The grid arrays are row-major `nx × ny × nz` JSON arrays.
   large boxes.
 - The KH closure only; HNC and other closures are follow-ups.
 - No solute-site decomposition or spatial distribution output beyond `g`.
-- No Python, WASM or CLI wrapper.
 - No experimental or reference-code benchmark.
 
 ## Next steps
@@ -157,4 +157,3 @@ The grid arrays are row-major `nx × ny × nz` JSON arrays.
 4. Add HNC and other closures.
 5. Add grid convergence and box-size tests.
 6. Benchmark against Amber/Placevent or a reference 3D-RISM code.
-7. Add Python, WASM and CLI wrappers.

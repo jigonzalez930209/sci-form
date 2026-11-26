@@ -429,6 +429,454 @@ test('Chart builders validate inputs and return real series', () => {
   );
 });
 
+test('Chart JSON round-trip and schema validation', () => {
+  const chart = {
+    title: 't',
+    series: [{
+      series_id: 's', label: 'S', x: [0, 1], y: [0, 1], x_unit: 'V', y_unit: 'A',
+    }],
+  };
+  const wrapped = JSON.parse(wasm.chart_to_json(JSON.stringify(chart)));
+  assert(wrapped.format === 'json' && wrapped.version === '1.0', 'wrapper metadata');
+  assert(JSON.parse(wasm.chart_from_json(JSON.stringify(wrapped))).title === 't');
+  assert(wasm.validate_chart_schema(JSON.stringify(chart)) === true);
+
+  const mismatch = {
+    title: 't',
+    series: [{ ...chart.series[0], y: [0] }],
+  };
+  const duplicate = { title: 't', series: [chart.series[0], chart.series[0]] };
+  const emptyId = { title: 't', series: [{ ...chart.series[0], series_id: '' }] };
+  for (const payload of [mismatch, duplicate, emptyId]) {
+    assert(wasm.validate_chart_schema(JSON.stringify(payload)) === false, 'invalid schema');
+    assert(
+      JSON.parse(wasm.chart_from_json(JSON.stringify(payload))).error !== undefined,
+      'invalid chart_from_json must return an error',
+    );
+    assert(
+      JSON.parse(wasm.chart_to_json(JSON.stringify(payload))).error !== undefined,
+      'invalid chart_to_json must return an error',
+    );
+  }
+});
+
+test('pKa and redox bindings expose relative and absolute cycles', () => {
+  const acid = 'CC(=O)O';
+  const base = 'CC(=O)[O-]';
+  const absolute = JSON.parse(wasm.compute_pka(acid, base, 'uhf'));
+  assert(Number.isFinite(absolute.pka), `absolute pKa = ${absolute.pka}`);
+  assert(absolute.relative === false, 'absolute cycle');
+  const relative = JSON.parse(
+    wasm.compute_pka_relative(acid, base, acid, base, 4.76, 'uhf'),
+  );
+  assert(Math.abs(relative.pka - 4.76) < 1e-12, `relative pKa = ${relative.pka}`);
+  assert(relative.relative === true, 'relative flag');
+
+  const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
+  assert(
+    Math.abs(redox.absolute_potential_v - redox.potential_vs_reference_v - 4.44) < 1e-12,
+    'absolute potential differs from the SHE-relative one by exactly 4.44 V',
+  );
+  const relativeRedox = JSON.parse(
+    wasm.compute_redox_potential_relative(acid, base, 1, acid, base, 0.0, 'uhf'),
+  );
+  assert(Math.abs(relativeRedox.potential_vs_reference_v) < 1e-12, 'self reference');
+  assert(
+    JSON.parse(wasm.compute_pka(acid, base, 'foo')).error !== undefined,
+    'unknown method must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_redox_potential(acid, base, 0, 'uhf')).error !== undefined,
+    'zero electrons must be an error',
+  );
+});
+
+test('EPR, MP2 and XPS bindings report the expected scales', () => {
+  const epr = JSON.parse(wasm.compute_epr_hyperfine('[1]', '[0,0,0]', 1, 0, 2));
+  assert(Math.abs(epr.entries[0].a_iso_mhz - 1420.405751) < 1e-6, 'H hyperfine');
+  assert(
+    JSON.parse(wasm.compute_epr_hyperfine('[1]', '[0,0,0]', 6, 0, 2)).error !== undefined,
+    'unknown nucleus must be an error',
+  );
+
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const mp2 = JSON.parse(wasm.compute_mp2_energy('[8,1,1]', water));
+  assert(Math.abs(mp2.hf_energy_hartree + 74.96297768393549) < 1e-9, 'HF energy');
+  assert(
+    Math.abs(mp2.correlation_energy_hartree + 0.03552066349518875) < 1e-9,
+    'MP2 correlation',
+  );
+  assert(
+    JSON.parse(wasm.compute_mp2_energy('[2]', '[0,0,0]')).error !== undefined,
+    'He has no virtual orbital',
+  );
+
+  const methane = '[0,0,0,0.629,0.629,0.629,0.629,-0.629,-0.629,-0.629,0.629,-0.629,-0.629,-0.629,0.629]';
+  const xps = JSON.parse(
+    wasm.compute_xps_binding_energies('[6,1,1,1,1]', methane, '[6]', 0, 1),
+  );
+  assert(xps.bindings.length === 1, `XPS bindings = ${xps.bindings.length}`);
+  assert(
+    xps.bindings[0].binding_energy_ev > 200 && xps.bindings[0].binding_energy_ev < 400,
+    `C 1s = ${xps.bindings[0].binding_energy_ev}`,
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_xps_binding_energies('[6,1,1,1,1]', methane, '[92]', 0, 1),
+    ).error !== undefined,
+    'empty selection must be an error',
+  );
+});
+
+test('GCMC empty box matches the ideal gas', () => {
+  const framework = JSON.stringify({
+    cell: { lattice: [[10, 0, 0], [0, 10, 0], [0, 0, 10]] },
+    atoms: [],
+  });
+  const guest = JSON.stringify({ epsilon_kcal_mol: 0, sigma_angstrom: 3, charge: 0 });
+  const config = JSON.stringify({
+    temperature_k: 300,
+    pressures_bar: [1],
+    equilibration_steps: 50000,
+    production_steps: 200000,
+    sample_interval: 20,
+  });
+  const result = JSON.parse(wasm.compute_gcmc_isotherm(framework, guest, config));
+  const ideal = 1e5 * 1e-27 / (1.380649e-23 * 300);
+  const loading = result.points[0].mean_loading;
+  assert(Math.abs(loading - ideal) / ideal < 0.15, `loading = ${loading}, ideal = ${ideal}`);
+  assert(result.points[0].n_samples === 10000, 'sample count');
+  assert(
+    JSON.parse(wasm.compute_gcmc_isotherm('notjson', guest, config)).error !== undefined,
+    'invalid framework must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_gcmc_isotherm(
+        framework,
+        JSON.stringify({ epsilon_kcal_mol: 0, sigma_angstrom: 0, charge: 0 }),
+        config,
+      ),
+    ).error !== undefined,
+    'zero sigma must be an error',
+  );
+});
+
+test('Reaction-network discovery validates deserialized rules', () => {
+  const config = {
+    initial_species: ['C'],
+    rules: [{
+      name: 'C1', reactants: ['C'], products: ['CC'],
+      barrier_ev: 0.05, prefactor_s_inv: 1e12,
+    }],
+    max_depth: 2,
+    max_species: 10,
+  };
+  const network = JSON.parse(wasm.discover_reaction_network(JSON.stringify(config)));
+  assert(network.species.length === 2, `species = ${network.species.length}`);
+  assert(network.edges[0].barrier_ev === 0.05, 'barrier');
+  for (const rule of [
+    { ...config.rules[0], barrier_ev: -1 },
+    { ...config.rules[0], reactants: [] },
+    { ...config.rules[0], products: [] },
+    { ...config.rules[0], prefactor_s_inv: 0 },
+  ]) {
+    const result = JSON.parse(
+      wasm.discover_reaction_network(JSON.stringify({ ...config, rules: [rule] })),
+    );
+    assert(result.error !== undefined, 'invalid rule must be an error');
+  }
+  assert(
+    JSON.parse(wasm.discover_reaction_network('notjson')).error !== undefined,
+    'invalid JSON must be an error',
+  );
+});
+
+test('Raman, VCD and ROA report finite modes', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const raman = JSON.parse(
+    wasm.compute_raman_spectrum('O', '[8,1,1]', water, 0.01),
+  );
+  assert(raman.modes.length === 3, `Raman modes = ${raman.modes.length}`);
+  assert(
+    Math.abs(raman.modes[0].frequency_cm1 - 1757.4598999427346) < 1e-9,
+    'Raman frequency',
+  );
+  assert(
+    Math.abs(raman.modes[0].activity - 1.4748428641833797) < 1e-9,
+    'Raman activity',
+  );
+  assert(
+    JSON.parse(wasm.compute_raman_spectrum('O', '[8,1,1]', water, 0)).error !== undefined,
+    'zero step must be an error',
+  );
+
+  const vcd = JSON.parse(wasm.compute_vcd_spectrum('O', '[8,1,1]', water, 1.0));
+  assert(vcd.modes.length === 3, `VCD modes = ${vcd.modes.length}`);
+  assert(vcd.modes.every((m) => Number.isFinite(m.rotational_strength)), 'VCD finite');
+  const roa = JSON.parse(wasm.compute_roa_spectrum('O', '[8,1,1]', water, 1.0));
+  assert(roa.modes.length === 3, `ROA modes = ${roa.modes.length}`);
+  assert(roa.modes.every((m) => Number.isFinite(m.circular_intensity)), 'ROA finite');
+  assert(
+    JSON.parse(wasm.compute_vcd_spectrum('O', '[8,1,1]', water, -1)).error !== undefined,
+    'negative minimum frequency must be an error',
+  );
+});
+
+test('QM/MM mechanical embedding reports its decomposition', () => {
+  const system = JSON.stringify({
+    qm_elements: [8, 1, 1],
+    qm_positions: [[0, 0, 0], [0.9572, 0, 0], [-0.239987, 0.927297, 0]],
+    mm_elements: [8],
+    mm_positions: [[0, 0, 5]],
+    mm_charges: [-0.5],
+  });
+  const result = JSON.parse(wasm.compute_qmmm_energy(system, '{}'));
+  assert(
+    Math.abs(result.qm_energy_kcal_mol + 47039.97870065027) < 1e-9,
+    `QM energy = ${result.qm_energy_kcal_mol}`,
+  );
+  assert(
+    Math.abs(result.qm_mm_energy_kcal_mol - 0.21693176554652638) < 1e-9,
+    `QM-MM = ${result.qm_mm_energy_kcal_mol}`,
+  );
+  const total =
+    result.qm_energy_kcal_mol + result.qm_mm_energy_kcal_mol + result.mm_mm_energy_kcal_mol;
+  assert(Math.abs(result.total_energy_kcal_mol - total) < 1e-9, 'total decomposition');
+  const coincident = JSON.stringify({
+    qm_elements: [8, 1, 1],
+    qm_positions: [[0, 0, 0], [0.9572, 0, 0], [-0.239987, 0.927297, 0]],
+    mm_elements: [8],
+    mm_positions: [[0, 0, 0]],
+    mm_charges: [-0.5],
+  });
+  assert(
+    JSON.parse(wasm.compute_qmmm_energy(coincident, '{}')).error !== undefined,
+    'coincident charges must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_qmmm_energy('notjson', '{}')).error !== undefined,
+    'invalid system JSON must be an error',
+  );
+});
+
+test('Free-energy estimators recover a constant offset', () => {
+  const samples = JSON.stringify([
+    { origin_state: 0, reduced_potentials: [0, 1.5] },
+    { origin_state: 1, reduced_potentials: [0, 1.5] },
+  ]);
+  for (const estimator of ['fep', 'bar', 'mbar']) {
+    const result = JSON.parse(wasm.estimate_free_energy(samples, estimator, '{}'));
+    assert(result.estimator === estimator, `estimator = ${result.estimator}`);
+    assert(
+      Math.abs(result.delta_f_kbt[1] - 1.5) < 1e-12,
+      `delta_f = ${result.delta_f_kbt[1]}`,
+    );
+    assert(
+      Math.abs(result.delta_g_kcal_mol[1] - 0.888727424570645) < 1e-12,
+      'delta_g conversion',
+    );
+  }
+  assert(
+    JSON.parse(wasm.estimate_free_energy('[]', 'mbar', '{}')).error !== undefined,
+    'empty samples must be an error',
+  );
+  assert(
+    JSON.parse(wasm.estimate_free_energy(samples, 'foo', '{}')).error !== undefined,
+    'unknown estimator must be an error',
+  );
+  assert(
+    JSON.parse(wasm.estimate_free_energy(samples, 'mbar', '{"n_states":3}')).error !== undefined,
+    'wrong state count must be an error',
+  );
+});
+
+test('Metadynamics and OPES run the requested steps', () => {
+  const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const meta = JSON.parse(
+    wasm.run_uff_metadynamics('CCO', coords, JSON.stringify({ max_steps: 200, seed: 42 })),
+  );
+  assert(meta.steps === 200, `meta steps = ${meta.steps}`);
+  assert(meta.cv_trace.length === 201, `meta trace = ${meta.cv_trace.length}`);
+  assert(meta.gaussians.length === 3, `meta gaussians = ${meta.gaussians.length}`);
+  assert(meta.final_coords.length === 27, 'meta final coords');
+  assert(meta.free_energy.values.every(Number.isFinite), 'meta finite');
+
+  const opes = JSON.parse(
+    wasm.run_uff_opes('CCO', coords, JSON.stringify({ max_steps: 200, seed: 42 })),
+  );
+  assert(opes.steps === 200, `opes steps = ${opes.steps}`);
+  assert(opes.cv_trace.length === 201, `opes trace = ${opes.cv_trace.length}`);
+  assert(opes.kernels.length === 2, `opes kernels = ${opes.kernels.length}`);
+  assert(opes.free_energy.values.every(Number.isFinite), 'opes finite');
+
+  assert(
+    JSON.parse(
+      wasm.run_uff_metadynamics('CCO', coords, JSON.stringify({ max_steps: 0 })),
+    ).error !== undefined,
+    'zero steps must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.run_uff_metadynamics('CCO', coords, JSON.stringify({ sigma: 0 })),
+    ).error !== undefined,
+    'zero sigma must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.run_uff_metadynamics('CCO', coords, JSON.stringify({ bias_factor: 1 })),
+    ).error !== undefined,
+    'bias_factor 1 must be an error',
+  );
+});
+
+test('Conformal calibration reports the residual quantile', () => {
+  const result = JSON.parse(wasm.conformal_calibrate('[1,2,3]', '[1.1,2.1,3.1]', 0.9));
+  assert(Math.abs(result.radius - 0.1) < 1e-12, `radius = ${result.radius}`);
+  assert(result.coverage === 0.9 && result.n_calibration === 3, 'metadata');
+  assert(
+    JSON.parse(wasm.conformal_calibrate('[1,2]', '[1]', 0.9)).error !== undefined,
+    'length mismatch must be an error',
+  );
+  assert(
+    JSON.parse(wasm.conformal_calibrate('[]', '[]', 0.9)).error !== undefined,
+    'empty calibration must be an error',
+  );
+  assert(
+    JSON.parse(wasm.conformal_calibrate('[1,2]', '[1,2]', 1.0)).error !== undefined,
+    'coverage 1 must be an error',
+  );
+});
+
+test('3D-RISM ideal-gas limit and validation', () => {
+  const betaU = JSON.stringify(new Array(8).fill(0));
+  const chi = JSON.stringify(new Array(8).fill(0.03));
+  const config = JSON.stringify({
+    nx: 2, ny: 2, nz: 2, box_length_angstrom: 8, temperature_k: 300,
+    bulk_density_angstrom3: 0.03, max_iterations: 20, mixing: 0.5, tolerance: 1e-6,
+  });
+  const result = JSON.parse(wasm.solve_3d_rism(betaU, chi, config));
+  assert(result.converged === true, 'RISM converged');
+  assert(Math.abs(result.mean_g - 1) < 1e-8, `mean_g = ${result.mean_g}`);
+  assert(Math.abs(result.max_g - 1) < 1e-8, `max_g = ${result.max_g}`);
+  assert(result.shape.join(',') === '2,2,2', 'shape');
+  assert(
+    JSON.parse(wasm.solve_3d_rism(betaU, chi, JSON.stringify({ ...JSON.parse(config), nx: 1 }))).error !== undefined,
+    'nx < 2 must be an error',
+  );
+  assert(
+    JSON.parse(wasm.solve_3d_rism('[]', '[]', config)).error !== undefined,
+    'wrong array length must be an error',
+  );
+  assert(
+    JSON.parse(wasm.solve_3d_rism(betaU, chi, 'notjson')).error !== undefined,
+    'invalid config must be an error',
+  );
+});
+
+test('kMC conserves mass and is deterministic', () => {
+  const config = JSON.stringify({
+    species: [{ id: 'A', initial_count: 10 }, { id: 'B', initial_count: 0 }],
+    steps: [{
+      step: {
+        step_id: 'A-to-B', activation_free_energy_ev: 0.05,
+        reaction_free_energy_ev: -0.1, prefactor_s_inv: 1e12,
+      },
+      reactants: [[0, 1]], products: [[1, 1]],
+    }],
+    state: { temperature_k: 300, pressure_bar: 1 },
+    max_events: 20,
+    max_time_s: 1.0,
+    seed: 7,
+    frame_stride: 5,
+  });
+  const result = JSON.parse(wasm.run_kinetic_monte_carlo(config));
+  assert(result.final_counts.join(',') === '0,10', `final = ${result.final_counts}`);
+  assert(result.stopped_on_limit === false, 'stop reason');
+  assert(result.frames.length === 3, `frames = ${result.frames.length}`);
+  for (const event of result.events) {
+    assert(event.counts[0] + event.counts[1] === 10, 'mass conservation');
+  }
+  const replay = JSON.parse(wasm.run_kinetic_monte_carlo(config));
+  assert(JSON.stringify(replay) === JSON.stringify(result), 'same seed is deterministic');
+  assert(
+    JSON.parse(wasm.run_kinetic_monte_carlo(JSON.stringify({ ...JSON.parse(config), max_events: 0 }))).error !== undefined,
+    'zero max_events must be an error',
+  );
+  assert(
+    JSON.parse(wasm.run_kinetic_monte_carlo('notjson')).error !== undefined,
+    'invalid config must be an error',
+  );
+});
+
+test('PBE0 water converges', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', water, 50));
+  assert(result.converged === true, 'PBE0 converged');
+  assert(result.method === 'Pbe0', `method = ${result.method}`);
+  assert(result.n_electrons === 10 && result.n_basis === 7, 'electron/basis count');
+  assert(
+    Math.abs(result.total_energy + 75.2454830117255) < 1e-9,
+    `energy = ${result.total_energy}`,
+  );
+  assert(
+    JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', water, 0)).error !== undefined,
+    'zero iterations must be an error',
+  );
+});
+
+test('All-nuclide NMR registry and driver', () => {
+  const carbon = JSON.parse(wasm.active_nmr_isotopes(6));
+  assert(carbon.length === 1 && carbon[0].label === '13C', 'carbon isotope');
+  assert(JSON.parse(wasm.active_nmr_isotopes(0)).length === 0, 'no isotopes for Z=0');
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.compute_all_nmr('[8,1,1]', water, '{}'));
+  assert(
+    result.nuclei.map((n) => n.nucleus).join(',') === '1H,17O',
+    `nuclei = ${result.nuclei.map((n) => n.nucleus)}`,
+  );
+  assert(result.failures.length === 0, 'no failures for water');
+  assert(result.nuclei.every((n) => n.scf_converged), 'SCF convergence');
+  assert(
+    JSON.parse(wasm.compute_all_nmr('[8,1,1]', water, '{"max_scf_iterations":0}')).error !== undefined,
+    'zero SCF iterations must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_all_nmr('[8,1,1]', water, '{"multiplicity":0}')).error !== undefined,
+    'multiplicity zero must be an error',
+  );
+});
+
+test('Active-learning proposal validates its request', () => {
+  const request = {
+    model: { trees: [], n_trees: 0, oob_score: null },
+    labeled: [
+      { features: [0], target: 0 },
+      { features: [1], target: 0 },
+    ],
+    candidates: [[0], [0.25], [0.5], [0.75], [1]],
+    acquisition: { kind: 'distance' },
+    n: 1,
+  };
+  assert(
+    JSON.stringify(JSON.parse(wasm.active_learning_propose(JSON.stringify(request)))) === '[2]',
+    'farthest candidate',
+  );
+  for (const update of [
+    { n: 0 },
+    { candidates: [] },
+    { labeled: [] },
+    { candidates: [[1, 2]] },
+    { acquisition: { kind: 'hybrid', uncertainty_weight: 1.5 } },
+    { acquisition: { kind: 'foo' } },
+  ]) {
+    const result = JSON.parse(
+      wasm.active_learning_propose(JSON.stringify({ ...request, ...update })),
+    );
+    assert(result.error !== undefined, `invalid request: ${JSON.stringify(update)}`);
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

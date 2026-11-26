@@ -6,9 +6,9 @@ magnetic response is a **nuclear charge-current approximation**: the electronic
 magnetic-dipole response is not solved self-consistently. Relative signs and
 trends are the useful output.
 
-> **Status.** Implemented in `feat/wave-a`. This is a qualitative screening
-> model, not a coupled-perturbed magnetic response. See the
-> [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. This is a qualitative screening model, not a coupled-perturbed
+> magnetic response. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 
@@ -99,7 +99,6 @@ Python returns the JSON encoding of `VcdSpectrum` or `RoaSpectrum`.
 - Absolute intensities are not calibrated; only relative signs/trends.
 - The ROA test is `#[ignore]` because it runs two polarizability finite
   differences per mode.
-- No Python, WASM or CLI wrapper.
 
 ## Next steps
 
@@ -108,4 +107,3 @@ Python returns the JSON encoding of `VcdSpectrum` or `RoaSpectrum`.
 3. Derive the full ROA invariants.
 4. Benchmark against ORCA/Gaussian for chiral molecules.
 5. Add VCD/ROA spectrum broadening.
-6. Add Python, WASM and CLI wrappers.

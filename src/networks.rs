@@ -36,6 +36,36 @@ pub trait ReactionRule {
     /// Apply the rule to canonical reactant SMILES. Returns one or more
     /// canonical product sets.
     fn apply(&self, reactants: &[&str]) -> Vec<Vec<String>>;
+
+    /// Validate the common rule invariants before discovery.
+    ///
+    /// Deserialised rules bypass constructors, so discovery re-checks the
+    /// name, unimolecular/bimolecular arity, barrier and prefactor instead of
+    /// silently producing no edges or a negative barrier.
+    fn validate(&self) -> Result<(), SciFormError> {
+        if self.name().trim().is_empty() {
+            return Err(SciFormError::validation("rule name must not be empty"));
+        }
+        let arity = self.reactant_count();
+        if arity == 0 || arity > 2 {
+            return Err(SciFormError::validation(
+                "a rule must consume one or two reactants",
+            ));
+        }
+        if !self.barrier_ev().is_finite() || self.barrier_ev() < 0.0 {
+            return Err(SciFormError::validation(
+                "barrier_ev must be finite and >= 0",
+            ));
+        }
+        if let Some(prefactor) = self.prefactor_s_inv() {
+            if !prefactor.is_finite() || prefactor <= 0.0 {
+                return Err(SciFormError::validation(
+                    "prefactor_s_inv must be finite and > 0",
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 /// A rule with explicit reactant and product templates.
@@ -105,6 +135,35 @@ impl TemplateRule {
 }
 
 impl ReactionRule for TemplateRule {
+    fn validate(&self) -> Result<(), SciFormError> {
+        if self.products.is_empty() {
+            return Err(SciFormError::validation(
+                "a rule needs at least one product",
+            ));
+        }
+        if self.reactants.is_empty() || self.reactants.len() > 2 {
+            return Err(SciFormError::validation(
+                "a rule must consume one or two reactants",
+            ));
+        }
+        if self.name.trim().is_empty() {
+            return Err(SciFormError::validation("rule name must not be empty"));
+        }
+        if !self.barrier_ev.is_finite() || self.barrier_ev < 0.0 {
+            return Err(SciFormError::validation(
+                "barrier_ev must be finite and >= 0",
+            ));
+        }
+        if let Some(prefactor) = self.prefactor_s_inv {
+            if !prefactor.is_finite() || prefactor <= 0.0 {
+                return Err(SciFormError::validation(
+                    "prefactor_s_inv must be finite and > 0",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn name(&self) -> &str {
         &self.name
     }
@@ -192,6 +251,31 @@ impl SmirksRule {
 }
 
 impl ReactionRule for SmirksRule {
+    fn validate(&self) -> Result<(), SciFormError> {
+        if self.smirks.trim().is_empty() {
+            return Err(SciFormError::validation(
+                "SMIRKS transform must not be empty",
+            ));
+        }
+        crate::smirks::parse_smirks(&self.smirks).map_err(SciFormError::from)?;
+        if self.name.trim().is_empty() {
+            return Err(SciFormError::validation("rule name must not be empty"));
+        }
+        if !self.barrier_ev.is_finite() || self.barrier_ev < 0.0 {
+            return Err(SciFormError::validation(
+                "barrier_ev must be finite and >= 0",
+            ));
+        }
+        if let Some(prefactor) = self.prefactor_s_inv {
+            if !prefactor.is_finite() || prefactor <= 0.0 {
+                return Err(SciFormError::validation(
+                    "prefactor_s_inv must be finite and > 0",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn name(&self) -> &str {
         &self.name
     }
@@ -473,6 +557,9 @@ pub fn discover_reaction_network(
         return Err(SciFormError::validation(
             "max_depth and max_species must be >= 1",
         ));
+    }
+    for rule in &config.rules {
+        rule.validate()?;
     }
 
     let mut species: Vec<NetworkSpecies> = Vec::new();
@@ -780,5 +867,50 @@ mod tests {
     #[test]
     fn invalid_rule_product_is_rejected() {
         assert!(TemplateRule::new("bad", &["C"], &["Q"], 0.0, None).is_err());
+    }
+
+    #[test]
+    fn deserialized_template_rules_are_validated_before_discovery() {
+        let negative_barrier = serde_json::json!({
+            "initial_species": ["C"],
+            "rules": [{
+                "name": "C1",
+                "reactants": ["C"],
+                "products": ["CC"],
+                "barrier_ev": -1.0
+            }],
+            "max_depth": 1,
+            "max_species": 10
+        });
+        let config: TemplateNetworkConfig = serde_json::from_value(negative_barrier).unwrap();
+        assert!(config.discover().is_err());
+
+        let empty_products = serde_json::json!({
+            "initial_species": ["C"],
+            "rules": [{
+                "name": "C1",
+                "reactants": ["C"],
+                "products": [],
+                "barrier_ev": 0.1
+            }],
+            "max_depth": 1,
+            "max_species": 10
+        });
+        let config: TemplateNetworkConfig = serde_json::from_value(empty_products).unwrap();
+        assert!(config.discover().is_err());
+
+        let empty_reactants = serde_json::json!({
+            "initial_species": ["C"],
+            "rules": [{
+                "name": "C1",
+                "reactants": [],
+                "products": ["CC"],
+                "barrier_ev": 0.1
+            }],
+            "max_depth": 1,
+            "max_species": 10
+        });
+        let config: TemplateNetworkConfig = serde_json::from_value(empty_reactants).unwrap();
+        assert!(config.discover().is_err());
     }
 }

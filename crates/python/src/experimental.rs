@@ -1445,11 +1445,9 @@ mod alpha_render_py {
     /// Deserialize a chart payload (wrapper or bare chart) to chart JSON.
     #[pyfunction]
     pub fn chart_from_json(json_str: &str) -> PyResult<String> {
-        match parse_chart(json_str) {
-            Ok(chart) => Ok(serde_json::to_string(&chart)
-                .unwrap_or_else(|e| serde_json::json!({"error": e.to_string()}).to_string())),
-            Err(e) => Ok(serde_json::json!({"error": e}).to_string()),
-        }
+        let chart = parse_chart(json_str).map_err(crate::errors::value_error)?;
+        Ok(serde_json::to_string(&chart)
+            .unwrap_or_else(|e| serde_json::json!({"error": e.to_string()}).to_string()))
     }
 
     /// Validate the structure of a chart payload (wrapper or bare chart).
@@ -1484,9 +1482,7 @@ mod alpha_render_py {
         let chart_value = value.get("data").cloned().unwrap_or(value);
         let chart: sci_form_core::render_bridge::ChartPayload = serde_json::from_value(chart_value)
             .map_err(|e| format!("invalid chart payload: {e}"))?;
-        if chart.series.iter().any(|s| s.x.len() != s.y.len()) {
-            return Err("chart series must have matching x and y lengths".into());
-        }
+        chart.validate()?;
         Ok(chart)
     }
 

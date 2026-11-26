@@ -222,6 +222,7 @@ impl FreeEnergySurface {
 
 /// Configuration for a well-tempered metadynamics run.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct MetaDynamicsConfig {
     /// Biased collective variable.
     pub cv: CollectiveVariable,
@@ -709,6 +710,7 @@ pub fn reweight_free_energy_correlated(
 
 /// Configuration for the OPES-style kernel-density bias.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct OpesConfig {
     /// Biased collective variable.
     pub cv: CollectiveVariable,

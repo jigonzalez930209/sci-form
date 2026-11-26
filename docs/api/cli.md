@@ -1253,6 +1253,104 @@ $ sci-form uhf "$CH3" --multiplicity 2
 See [open-shell HF](/algorithm/open-shell-hf) for the equations and the ROHF
 projection caveat.
 
+### `mp2` *(feature `alpha-mp2`)*
+
+Conventional closed-shell MP2 correlation energy on RHF/STO-3G orbitals.
+Energies are in **Hartree** and **kcal/mol**.
+
+```
+sci-form mp2 <ELEMENTS_JSON> <COORDS_JSON>
+```
+
+```bash
+$ sci-form mp2 "[8,1,1]" "$WATER"
+{
+  "hf_energy_hartree": -74.96297768393549,
+  "correlation_energy_hartree": -0.03552066349518875,
+  "correlation_energy_kcal_mol": -22.28955286823825,
+  "total_energy_hartree": -74.99849834743068,
+  "n_basis": 7,
+  "n_occupied": 5,
+  "n_virtual": 2,
+  "notes": ["..."]
+}
+```
+
+The method is neutral and closed-shell only. An odd electron count, empty
+geometry, mismatched coordinates, or a basis with no virtual orbital exits with
+code 1. See [MP2](/algorithm/mp2).
+
+### `pbe0` *(feature `alpha-dft-hybrid`)*
+
+Restricted closed-shell PBE0/3-21G Kohn–Sham DFT with 25 % exact exchange.
+Energies are in **Hartree** and **eV**.
+
+```
+sci-form pbe0 [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--max-iterations <N>` | `100` | SCF iteration cap (≥ 1) |
+
+```bash
+$ sci-form pbe0 "[8,1,1]" "$WATER" --max-iterations 50
+{
+  "total_energy": -75.2454830117255,
+  "total_energy_ev": -2047.5339014979909,
+  "homo_energy": -4.296671774169638,
+  "lumo_energy": 10.22607085687775,
+  "gap": 14.522742631047386,
+  "method": "Pbe0",
+  "scf_iterations": 6,
+  "converged": true,
+  "n_basis": 7,
+  "n_electrons": 10,
+  "n_grid_points": 5775,
+  "unrestricted": false
+}
+```
+
+`--max-iterations 0`, a non-converged SCF, an open-shell/charged system without
+the unrestricted path, an unsupported basis, or malformed coordinates exits
+with code 1. The command prints a result only when `converged: true`. See
+[hybrid DFT](/algorithm/hybrid-dft).
+
+### `qmmm` *(feature `alpha-qmmm`)*
+
+Mechanical-embedding QM/MM energy: a UHF/STO-3G (or GFN2-xTB) QM region, its
+Mulliken charges coupled to MM point charges, and the MM-MM Coulomb term.
+Energies are in **kcal/mol**.
+
+```
+sci-form qmmm <SYSTEM_JSON> <CONFIG_JSON>
+```
+
+| Config key | Default | Description |
+|------------|---------|-------------|
+| `method` | `"uhf"` | `"uhf"` or `"xtb"` (neutral QM only) |
+| `qm_charge` | `0` | Total QM charge |
+| `qm_multiplicity` | `1` | QM spin multiplicity |
+| `include_mm_mm` | `true` | Include the MM-MM point-charge term |
+
+```bash
+$ sci-form qmmm '{"qm_elements":[8,1,1],"qm_positions":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],"mm_elements":[8],"mm_positions":[[0,0,5]],"mm_charges":[-0.5]}' '{}'
+{
+  "qm_energy_kcal_mol": -47039.97870065027,
+  "qm_mm_energy_kcal_mol": ...,
+  "mm_mm_energy_kcal_mol": 0.0,
+  "total_energy_kcal_mol": ...,
+  "qm_charges": ["..."],
+  "n_qm": 3,
+  "n_mm": 1,
+  "notes": ["..."]
+}
+```
+
+An empty QM region, mismatched QM/MM array lengths, non-finite coordinates or
+charges, coincident QM-MM/MM-MM point charges, or a charged xTB QM region exits
+with code 1. This is mechanical embedding; see [QM/MM](/algorithm/qmmm).
+
 ### `pm3-gradient`, `xtb-gradient`
 
 Energy gradients in **eV/Å** per atom. PM3 uses stationary-density (Pulay-free)
@@ -1435,6 +1533,44 @@ no minimum and imaginary frequencies are expected. Use `--method pm3` or `--meth
 
 ---
 
+### `raman`, `vcd`, `roa` *(feature `alpha-raman`)*
+
+Response-property screening spectra on UFF normal modes.
+
+```
+sci-form raman [OPTIONS] <SMILES> <ELEMENTS_JSON> <COORDS_JSON>
+sci-form vcd   [OPTIONS] <SMILES> <ELEMENTS_JSON> <COORDS_JSON>
+sci-form roa   [OPTIONS] <SMILES> <ELEMENTS_JSON> <COORDS_JSON>
+```
+
+| Option | Command | Default | Description |
+|--------|---------|---------|-------------|
+| `--step <F>` | `raman` | `0.01` | Polarizability finite-difference step in Å (> 0) |
+| `--min-frequency <F>` | `vcd`, `roa` | `1.0` | Keep modes above this wavenumber in cm⁻¹ (≥ 0) |
+
+`raman` reports the uncoupled HF/STO-3G polarizability, per-mode activity and
+depolarization. `vcd` reports the nuclear charge-current rotational strength;
+`roa` multiplies it by the Raman activity as a screening circular intensity.
+These are relative/qualitative values, not calibrated cross-sections. See
+[Raman](/algorithm/raman) and [VCD/ROA](/algorithm/vcd-roa).
+
+```bash
+$ sci-form raman O "[8,1,1]" "$WATER"
+{
+  "modes": [
+    {"mode_index": 6, "frequency_cm1": 1757.4598999427346, "activity": 1.4748428641833797, "depolarization": 0.5870549451075456},
+    {"mode_index": 7, "frequency_cm1": 3706.0462968790475, "activity": 27.66093026060657, "depolarization": 0.13591280985935209}
+  ],
+  "polarizability": {"...": "..."},
+  "notes": ["..."]
+}
+```
+
+A non-positive finite-difference step, a negative/non-finite minimum frequency,
+an invalid SMILES, or malformed coordinates exits with code 1.
+
+---
+
 ### `ensemble-j-couplings`
 
 Predict J-couplings averaged over a conformer ensemble with Boltzmann weighting. Couplings in
@@ -1502,6 +1638,196 @@ $ sci-form assign-peaks "[1000.0,3000.0]" "[10.0,20.0]" "[6,6,8,1,1,1,1,1,1]"
   "functional_groups": ["C-O (alcohol)", "O-H (carboxylic)"]
 }
 ```
+
+### `nmr-all`, `nmr-isotopes` *(feature `alpha-nmr-all`)*
+
+Run GIAO NMR for the default isotope of every element in the molecule, or list
+the registered active isotopes of one element.
+
+```
+sci-form nmr-all [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
+sci-form nmr-isotopes <Z>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--charge <I>` | `0` | Total molecular charge |
+| `--multiplicity <N>` | `1` | Spin multiplicity (the public GIAO route is closed-shell singlet) |
+| `--max-scf-iterations <N>` | `100` | SCF iteration cap (≥ 1) |
+| `--allow-basis-fallback` | off | Use the internal hydrogen-like fallback for unsupported elements |
+
+```bash
+$ sci-form nmr-isotopes 6
+[{"element":6,"mass_number":13,"label":"13C"}]
+$ sci-form nmr-all "[8,1,1]" "$WATER"
+{"nuclei":[{"nucleus":"1H","scf_converged":true,"chemical_shifts":["..."],"shieldings":["..."]},{"nucleus":"17O",...}],"failures":[],"notes":["..."]}
+```
+
+`nmr-all` runs one SCF per element. An element without a basis is listed in
+`failures`, never reported as a zero shift; if no element can be evaluated the
+command exits 1. `nmr-isotopes` returns `[]` for an element with no registered
+active isotope. See [all-nuclide NMR](/algorithm/nmr-all).
+
+### `epr` *(feature `alpha-epr`)*
+
+Isotropic EPR hyperfine coupling from the UHF spin density. Couplings are in
+**MHz**, spin densities in electrons/Bohr³.
+
+```
+sci-form epr [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--nucleus <Z>` | *absent* (all tabulated nuclei) | Target atomic number |
+| `--charge <I>` | `0` | Total molecular charge |
+| `--multiplicity <N>` | `2` | Spin multiplicity (≥ 1 and compatible with the electron count) |
+
+```bash
+$ sci-form epr "[1]" "[0,0,0]" --nucleus 1 --multiplicity 2
+{
+  "entries": [{"atom_index": 0, "element": 1, "g_factor": 5.5856946893,
+               "spin_density_au": 0.3946941451474386, "a_iso_mhz": 1420.405751}],
+  "multiplicity": 2,
+  "notes": ["..."]
+}
+```
+
+An explicit nucleus with no tabulated g-factor, an incompatible multiplicity,
+or malformed coordinates exits with code 1. See [EPR hyperfine coupling](/algorithm/epr).
+
+### `xps` *(feature `alpha-core-spectroscopy`)*
+
+Koopmans core-level binding energies from UHF/STO-3G orbital energies, in **eV**.
+
+```
+sci-form xps [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--elements-filter <JSON>` | *absent* | JSON array of atomic numbers to keep |
+| `--charge <I>` | `0` | Total molecular charge |
+| `--multiplicity <N>` | `1` | Spin multiplicity (≥ 1) |
+
+```bash
+$ sci-form xps "[6,1,1,1,1]" "$METHANE" --elements-filter "[6]"
+{
+  "bindings": [{"atom_index": 0, "element": 6,
+                "orbital_energy_hartree": -11.03024796826285,
+                "binding_energy_ev": 300.1483378534248,
+                "localization": 0.985424309144511}],
+  "notes": ["..."]
+}
+```
+
+An empty/invalid filter, a filter that selects no core-like s orbital, a
+multiplicity of zero, or an electron-count/multiplicity mismatch exits with
+code 1. This is not a ΔSCF core-hole or XANES calculation; see
+[XPS binding energies](/algorithm/xps).
+
+### `network`
+
+Rule-based reaction-network discovery from a JSON `TemplateNetworkConfig`.
+Species are canonical SMILES and edges carry the rule name, barrier and
+prefactor.
+
+```
+sci-form network <CONFIG_JSON>
+```
+
+```bash
+$ sci-form network '{"initial_species":["C"],"rules":[{"name":"C1","reactants":["C"],"products":["CC"],"barrier_ev":0.05,"prefactor_s_inv":1e12}],"max_depth":2,"max_species":10}'
+{
+  "species": [{"index": 0, "smiles": "C"}, {"index": 1, "smiles": "CC"}],
+  "edges": [{"reactants": [0], "products": [1], "rule": "C1", "barrier_ev": 0.05, "prefactor_s_inv": 1000000000000.0}],
+  "notes": []
+}
+```
+
+An empty initial-species or rule list, `max_depth`/`max_species` below 1, an
+invalid SMILES, a rule with zero/two-plus reactants, no products, a negative
+barrier or a non-positive prefactor exits with code 1. Deserialised rules are
+re-validated before discovery. See [rule-based reaction networks](/algorithm/reaction-networks).
+
+### `conformal`
+
+Split-conformal calibration radius from paired predictions and targets.
+
+```
+sci-form conformal [OPTIONS] <PREDICTIONS_JSON> <TARGETS_JSON>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--coverage <F>` | `0.9` | Requested coverage in `(0, 1)` |
+
+The finite-sample order statistic is `ceil((n+1)·coverage)/n`, capped at the
+largest residual. Predictions and targets must be non-empty, finite and the
+same length.
+
+```bash
+$ sci-form conformal '[1,2,3]' '[1.1,2.1,3.1]' --coverage 0.9
+{"radius": 0.10000000000000009, "coverage": 0.9, "n_calibration": 3}
+```
+
+Mismatched/empty arrays, non-finite values, or coverage outside `(0, 1)` exits
+with code 1. See [uncertainty-aware active learning](/algorithm/active-learning).
+
+### `rism` *(feature `alpha-rism`)*
+
+3D-RISM solver core on a periodic grid with the Kovalenko–Hirata closure.
+`beta_u` and `susceptibility` are row-major `nx × ny × nz` JSON arrays.
+
+```
+sci-form rism <BETA_U_JSON> <SUSCEPTIBILITY_JSON> <CONFIG_JSON>
+```
+
+| Config key | Default | Description |
+|------------|---------|-------------|
+| `nx`, `ny`, `nz` | `32` | Grid dimensions (each ≥ 2) |
+| `box_length_angstrom` | `16.0` | Cubic periodic box (Å, > 0) |
+| `temperature_k` | `298.15` | Temperature (K, > 0) |
+| `bulk_density_angstrom3` | `0.0334` | Bulk density (Å⁻³, ≥ 0) |
+| `max_iterations` | `500` | Picard iterations (≥ 1) |
+| `mixing` | `0.2` | Mixing fraction in `(0, 1]` |
+| `tolerance` | `1e-6` | Residual tolerance (> 0) |
+| `closure` | `"kh"` | Kovalenko–Hirata closure |
+
+```bash
+$ sci-form rism '[0,0,0,0,0,0,0,0]' '[0.03,0.03,0.03,0.03,0.03,0.03,0.03,0.03]' '{"nx":2,"ny":2,"nz":2,"box_length_angstrom":8,"temperature_k":300,"bulk_density_angstrom3":0.03,"max_iterations":20,"mixing":0.5,"tolerance":1e-6}'
+{"g": [1.0, ...], "h": [0.0, ...], "c": [0.0, ...], "residual": 0.0, "iterations": 1, "converged": true, "mean_g": 1.0, "max_g": 1.0, "mean_interaction_energy_kcal_mol": 0.0, "shape": [2, 2, 2], "notes": ["..."]}
+```
+
+A grid dimension below 2, an overflowing `nx*ny*nz`, a wrong array length,
+non-finite values, or invalid mixing/tolerance/temperature exits with code 1.
+Omitted config keys use defaults. See [3D-RISM](/algorithm/rism).
+
+### `active-learning`
+
+Propose the next labels for a serialized Random Forest from a JSON
+`ActiveLearningRequest`.
+
+```
+sci-form active-learning <REQUEST_JSON>
+```
+
+The request carries `model` (serialized `RandomForest`), `labeled` points
+(`features`, `target`), `candidates` (`features` arrays), `acquisition`
+(`{"kind":"uncertainty"}`, `{"kind":"distance"}` or
+`{"kind":"hybrid","uncertainty_weight":w}`) and `n` (number of labels to
+propose). All labelled/candidate feature vectors must share one finite
+dimension; `n ≥ 1`. Distance and hybrid acquisition need at least one labelled
+point, and the hybrid weight must be in `[0, 1]`.
+
+```bash
+$ sci-form active-learning '{"model":{"trees":[],"n_trees":0,"oob_score":null},"labeled":[{"features":[0.0],"target":0.0},{"features":[1.0],"target":0.0}],"candidates":[[0.0],[0.25],[0.5],[0.75],[1.0]],"acquisition":{"kind":"distance"},"n":1}'
+[2]
+```
+
+Empty candidate pools, ragged/non-finite features, `n = 0`, an out-of-range
+hybrid weight, or distance/hybrid acquisition without labelled points exits
+with code 1. See [uncertainty-aware active learning](/algorithm/active-learning).
 
 ---
 
@@ -2188,6 +2514,146 @@ A non-positive temperature or ionic strength, a non-positive Stern thickness
 or dielectric, a non-positive grid extent, fewer than two grid points, or a
 non-finite potential exits with code 1.
 
+### `pka`, `redox` *(feature `alpha-redox-pka`)*
+
+Compute a solution pKa or a redox potential from an explicit pair of states.
+The electronic energy comes from a closed-shell SCF and the solvent term from
+ALPB; this is a thermodynamic-cycle wrapper, not a new electronic-structure
+engine. See [redox potentials and pKa](/algorithm/redox-pka) for the cycles,
+units and limitations.
+
+```
+sci-form pka   [OPTIONS] <ACID> <BASE>
+sci-form redox [OPTIONS] <OXIDIZED> <REDUCED>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--reference-acid <SMILES>` | *absent* | Reference acid (pKa workflow) |
+| `--reference-base <SMILES>` | *absent* | Reference conjugate base (pKa workflow) |
+| `--reference-pka <F>` | *absent* | Experimental reference pKa (pKa workflow) |
+| `--reference-oxidized <SMILES>` | *absent* | Reference oxidised state (redox workflow) |
+| `--reference-reduced <SMILES>` | *absent* | Reference reduced state (redox workflow) |
+| `--reference-potential <F>` | *absent* | Reference potential in V (redox workflow) |
+| `--n-electrons <N>` | `1` | Electrons transferred (redox only; 1–4) |
+| `--method <M>` | `uhf` | `uhf` or `xtb`; `pbe0` needs `alpha-dft-hybrid` |
+| `--n-conformers <N>` | `1` | Conformers per state (≥ 1) |
+
+The three reference options of a workflow must be supplied together. With no
+reference, pKa uses the absolute proton-solvation convention and redox uses the
+absolute SHE reference; both results report the convention in their `notes`.
+
+```bash
+$ sci-form pka "CC(=O)O" "CC(=O)[O-]" \
+    --reference-acid "CC(=O)O" --reference-base "CC(=O)[O-]" \
+    --reference-pka 4.76 --n-conformers 1
+{"pka": 4.76, "relative": true, "delta_g_kcal_mol": 159.45..., ...}
+
+$ sci-form redox "CC(=O)O" "CC(=O)[O-]" --n-electrons 1 --n-conformers 1
+{"absolute_potential_v": -18.445..., "potential_vs_reference_v": -22.885..., ...}
+```
+
+A partial reference triple, `--n-electrons` outside 1–4, `--n-conformers 0`, an
+unknown method, or a non-finite reference pKa/potential exits with code 1.
+
+### `free-energy` *(feature `alpha-free-energy`)*
+
+Estimate a dimensionless alchemical free-energy difference from JSON
+`AlchemicalSample` records.
+
+```
+sci-form free-energy [OPTIONS] <SAMPLES_JSON>
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--estimator <E>` | `mbar` | `fep`, `bar` or `mbar` |
+| `--config <JSON>` | *absent* (defaults) | `FreeEnergyConfig`; omitted fields use defaults |
+
+Each sample is `{origin_state, reduced_potentials}` with one finite reduced
+potential per state. FEP is one-directional and needs exactly two states plus
+state-0 samples; BAR/MBAR need at least one sample from every state. Empty
+samples, an out-of-range origin, a wrong potential count, or a non-positive
+tolerance/max-iteration count exits with code 1. `delta_f_kbt` is in `kBT`;
+`delta_g_kcal_mol` is filled when `temperature_k` is set.
+
+```bash
+$ sci-form free-energy '[{"origin_state":0,"reduced_potentials":[0,1.5]},{"origin_state":1,"reduced_potentials":[0,1.5]}]' --estimator mbar
+{
+  "estimator": "mbar",
+  "delta_f_kbt": [0.0, 1.5],
+  "delta_g_kcal_mol": [0.0, 0.888727424570645],
+  "overlap": ["..."],
+  "effective_sample_size": ["..."],
+  "converged": true,
+  "iterations": 2,
+  "notes": ["..."]
+}
+```
+
+See [alchemical free energies](/algorithm/free-energy).
+
+### `metadynamics`, `opes` *(feature `alpha-enhanced-sampling`)*
+
+Run well-tempered metadynamics or an OPES-style kernel bias on a UFF molecule.
+The default collective variable is the distance between atoms 0 and 1; the
+output contains the CV trace, deposits/kernels, free-energy surfaces and final
+coordinates.
+
+```
+sci-form metadynamics <SMILES> [OPTIONS]
+sci-form opes         <SMILES> [OPTIONS]
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--coords <JSON>` | *absent* (embed with `--seed`) | Flat xyz coordinates |
+| `--config <JSON>` | *absent* (engine defaults) | `MetaDynamicsConfig` or `OpesConfig`; omitted fields use defaults |
+| `--steps <N>` | *absent* (config default) | Override `max_steps` (≥ 1) |
+| `--seed <N>` | `42` | RNG seed for embedding and dynamics |
+
+```bash
+$ sci-form metadynamics CCO --steps 200
+{"steps": 200, "dt_fs": 0.5, "cv_trace": ["..."], "gaussians": ["..."], "free_energy": {"min": 0.0, "max": 10.0, "bins": 100, "values": ["..."]}, "final_cv": 1.508..., ...}
+```
+
+An invalid SMILES, coordinates with the wrong atom count, `--steps 0`, a
+non-finite/zero Gaussian width, `bias_factor ≤ 1`, a zero pace, an invalid grid,
+or malformed config JSON exits with code 1. The bias is a screening model;
+inspect `notes` and the two free-energy surfaces. See
+[enhanced sampling](/algorithm/enhanced-sampling).
+
+### `kmc`
+
+Gillespie direct-method kinetic Monte Carlo for an explicit irreversible
+elementary-step network.
+
+```
+sci-form kmc <CONFIG_JSON>
+```
+
+`KmcConfig` keys: `species` (`id`, `initial_count`), `steps`
+(`step`, `reactants` and `products` as `[index, coefficient]` pairs), `state`
+(`temperature_k`, `pressure_bar`), `max_events`, `max_time_s`, `seed` and
+`frame_stride`. Omitted fields use defaults.
+
+```bash
+$ sci-form kmc '{"species":[{"id":"A","initial_count":10},{"id":"B","initial_count":0}],"steps":[{"step":{"step_id":"A-to-B","activation_free_energy_ev":0.05,"reaction_free_energy_ev":-0.1,"prefactor_s_inv":1e12},"reactants":[[0,1]],"products":[[1,1]]}],"state":{"temperature_k":300,"pressure_bar":1},"max_events":20,"max_time_s":1.0,"seed":7,"frame_stride":5}'
+{
+  "events": ["..."],
+  "frames": ["..."],
+  "final_counts": [0, 10],
+  "final_time_s": 2.0288939039567387e-11,
+  "stopped_on_limit": false,
+  "notes": ["..."]
+}
+```
+
+An empty species/step list, an unknown species index, a zero stoichiometric
+coefficient, `max_events`/`frame_stride` below 1, or a non-positive
+`max_time_s` exits with code 1. Reversible chemistry must be encoded as two
+irreversible steps. See [kinetic Monte Carlo](/algorithm/kmc).
+
 ---
 
 ## Kinetics *(feature `alpha-kinetics`)*
@@ -2519,8 +2985,12 @@ sci-form chart-from-json      [JSON]
 sci-form validate-chart-schema [JSON]
 ```
 
-The `JSON` positional argument is optional; it accepts an inline JSON string. The payload
-schema is `{title, series: [{series_id, label, x, y, x_unit, y_unit}]}`.
+The `JSON` positional argument accepts an inline JSON string; when it is
+omitted or empty the command reads the payload from stdin. The payload schema
+is `{title, series: [{series_id, label, x, y, x_unit, y_unit}]}`. Every series
+needs a non-empty, unique `series_id`, matching `x`/`y` lengths and finite
+values. `chart-to-json` and `chart-from-json` exit 1 on invalid input;
+`validate-chart-schema` always exits 0 and reports `{"valid": false}`.
 
 ```bash
 $ sci-form chart-to-json '{"title":"t","series":[{"series_id":"s","label":"S","x":[0,1],"y":[0,1],"x_unit":"V","y_unit":"A"}]}'

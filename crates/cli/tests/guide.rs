@@ -308,7 +308,11 @@ fn eeq_validates_input_and_accepts_a_negative_total_charge() {
         .output()
         .unwrap();
     assert_eq!(mismatch.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&mismatch.stderr).contains("positions"));
+    let mismatch_error = String::from_utf8_lossy(&mismatch.stderr);
+    assert!(
+        mismatch_error.contains("coords") || mismatch_error.contains("positions"),
+        "{mismatch_error}"
+    );
 
     let unsupported = Command::new(bin())
         .args(["eeq", "[119]", "[0,0,0]"])
@@ -2864,5 +2868,870 @@ fn gsm_charts_report_paths_and_validate_inputs() {
     ] {
         let out = Command::new(bin()).args(args).output().unwrap();
         assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn chart_serialization_round_trips_and_rejects_invalid_payloads() {
+    let chart = "{\"title\":\"t\",\"series\":[{\"series_id\":\"s\",\"label\":\"S\",\"x\":[0,1],\"y\":[0,1],\"x_unit\":\"V\",\"y_unit\":\"A\"}]}";
+    let to_json = Command::new(bin())
+        .args(["chart-to-json", chart])
+        .output()
+        .unwrap();
+    assert_eq!(to_json.status.code(), Some(0));
+    let wrapped: serde_json::Value = serde_json::from_slice(&to_json.stdout).unwrap();
+    assert_eq!(wrapped["format"], "json");
+    assert_eq!(wrapped["version"], "1.0");
+    assert_eq!(wrapped["data"]["title"], "t");
+
+    let from_wrapper = Command::new(bin())
+        .args(["chart-from-json", &serde_json::to_string(&wrapped).unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(from_wrapper.status.code(), Some(0));
+    let round_tripped: serde_json::Value = serde_json::from_slice(&from_wrapper.stdout).unwrap();
+    assert_eq!(round_tripped["series"][0]["series_id"], "s");
+
+    let validate = Command::new(bin())
+        .args(["validate-chart-schema", chart])
+        .output()
+        .unwrap();
+    assert_eq!(validate.status.code(), Some(0));
+    let validate_value: serde_json::Value = serde_json::from_slice(&validate.stdout).unwrap();
+    assert_eq!(validate_value["valid"], true);
+
+    use std::io::Write;
+    use std::process::Stdio;
+    let mut child = Command::new(bin())
+        .arg("chart-from-json")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .as_mut()
+        .unwrap()
+        .write_all(chart.as_bytes())
+        .unwrap();
+    let stdin_out = child.wait_with_output().unwrap();
+    assert_eq!(stdin_out.status.code(), Some(0));
+    assert!(serde_json::from_slice::<serde_json::Value>(&stdin_out.stdout).is_ok());
+
+    let mismatch = "{\"title\":\"t\",\"series\":[{\"series_id\":\"s\",\"label\":\"S\",\"x\":[0,1],\"y\":[0],\"x_unit\":\"V\",\"y_unit\":\"A\"}]}";
+    let duplicate = "{\"title\":\"t\",\"series\":[{\"series_id\":\"s\",\"label\":\"S\",\"x\":[0],\"y\":[0],\"x_unit\":\"V\",\"y_unit\":\"A\"},{\"series_id\":\"s\",\"label\":\"T\",\"x\":[0],\"y\":[0],\"x_unit\":\"V\",\"y_unit\":\"A\"}]}";
+    let empty_id = "{\"title\":\"t\",\"series\":[{\"series_id\":\"\",\"label\":\"S\",\"x\":[],\"y\":[],\"x_unit\":\"\",\"y_unit\":\"\"}]}";
+    for payload in [mismatch, duplicate, empty_id] {
+        let out = Command::new(bin())
+            .args(["chart-to-json", payload])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let out = Command::new(bin())
+            .args(["chart-from-json", payload])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+        let out = Command::new(bin())
+            .args(["validate-chart-schema", payload])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0));
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["valid"], false);
+    }
+}
+
+#[cfg(feature = "alpha-redox-pka")]
+#[test]
+fn pka_and_redox_report_relative_cycles_and_validate_inputs() {
+    let acid = "CC(=O)O";
+    let base = "CC(=O)[O-]";
+    let pka = Command::new(bin())
+        .args([
+            "pka",
+            acid,
+            base,
+            "--reference-acid",
+            acid,
+            "--reference-base",
+            base,
+            "--reference-pka",
+            "4.76",
+            "--n-conformers",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(pka.status.code(), Some(0));
+    let pka_value: serde_json::Value = serde_json::from_slice(&pka.stdout).unwrap();
+    assert!((pka_value["pka"].as_f64().unwrap() - 4.76).abs() < 1e-12);
+    assert_eq!(pka_value["relative"], true);
+    assert!(pka_value["delta_g_kcal_mol"].as_f64().unwrap().is_finite());
+
+    let absolute = Command::new(bin())
+        .args(["pka", acid, base, "--n-conformers", "1"])
+        .output()
+        .unwrap();
+    assert_eq!(absolute.status.code(), Some(0));
+    let absolute_value: serde_json::Value = serde_json::from_slice(&absolute.stdout).unwrap();
+    assert_eq!(absolute_value["relative"], false);
+    assert!(absolute_value["pka"].as_f64().unwrap().is_finite());
+
+    let redox = Command::new(bin())
+        .args([
+            "redox",
+            acid,
+            base,
+            "--n-electrons",
+            "1",
+            "--n-conformers",
+            "1",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(redox.status.code(), Some(0));
+    let redox_value: serde_json::Value = serde_json::from_slice(&redox.stdout).unwrap();
+    let absolute_potential = redox_value["absolute_potential_v"].as_f64().unwrap();
+    let vs_reference = redox_value["potential_vs_reference_v"].as_f64().unwrap();
+    assert!((absolute_potential - vs_reference - 4.44).abs() < 1e-12);
+    assert_eq!(redox_value["relative"], false);
+
+    let relative = Command::new(bin())
+        .args([
+            "redox",
+            acid,
+            base,
+            "--n-electrons",
+            "1",
+            "--n-conformers",
+            "1",
+            "--reference-oxidized",
+            acid,
+            "--reference-reduced",
+            base,
+            "--reference-potential",
+            "0.0",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(relative.status.code(), Some(0));
+    let relative_value: serde_json::Value = serde_json::from_slice(&relative.stdout).unwrap();
+    assert!((relative_value["potential_vs_reference_v"].as_f64().unwrap()).abs() < 1e-12);
+    assert_eq!(relative_value["relative"], true);
+
+    for args in [
+        vec!["pka", acid, base, "--reference-acid", acid],
+        vec![
+            "pka",
+            acid,
+            base,
+            "--reference-acid",
+            acid,
+            "--reference-base",
+            base,
+            "--reference-pka",
+            "nan",
+        ],
+        vec!["pka", "not_a_smiles", base],
+        vec!["pka", acid, base, "--method", "foo"],
+        vec!["pka", acid, base, "--n-conformers", "0"],
+        vec!["redox", acid, base, "--n-electrons", "0"],
+        vec!["redox", acid, base, "--n-electrons", "5"],
+        vec!["redox", acid, base, "--n-electrons", "1", "--method", "foo"],
+        vec![
+            "redox",
+            acid,
+            base,
+            "--n-electrons",
+            "1",
+            "--reference-oxidized",
+            acid,
+        ],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-epr")]
+#[test]
+fn epr_reports_the_hydrogen_hyperfine_and_validation_errors() {
+    let out = Command::new(bin())
+        .args([
+            "epr",
+            "[1]",
+            "[0,0,0]",
+            "--nucleus",
+            "1",
+            "--multiplicity",
+            "2",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["entries"].as_array().unwrap().len(), 1);
+    assert!((value["entries"][0]["a_iso_mhz"].as_f64().unwrap() - 1420.405751).abs() < 1e-6);
+    assert!(
+        (value["entries"][0]["spin_density_au"].as_f64().unwrap() - 0.3946941451474386).abs()
+            < 1e-12
+    );
+    assert_eq!(value["multiplicity"], 2);
+
+    for args in [
+        vec!["epr", "[1]", "[0,0]"],
+        vec!["epr", "[1]", "[0,0,0]", "--nucleus", "6"],
+        vec!["epr", "[1]", "[0,0,0]", "--multiplicity", "1"],
+        vec!["epr", "[1]", "[0,0,0]", "--multiplicity", "0"],
+        vec!["epr", "[1]", "[0,0,0]", "--charge", "1"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-mp2")]
+#[test]
+fn mp2_reports_the_water_correlation_energy_and_rejects_open_shells() {
+    let water = "[0,0,0,0.9572,0,0,-0.239987,0.927297,0]";
+    let out = Command::new(bin())
+        .args(["mp2", "[8,1,1]", water])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["hf_energy_hartree"].as_f64().unwrap() + 74.96297768393549).abs() < 1e-9);
+    assert!(
+        (value["correlation_energy_hartree"].as_f64().unwrap() + 0.03552066349518875).abs() < 1e-9
+    );
+    assert_eq!(value["n_basis"], 7);
+    assert_eq!(value["n_occupied"], 5);
+    assert_eq!(value["n_virtual"], 2);
+
+    for args in [
+        vec!["mp2", "[1]", "[0,0,0]"],
+        vec!["mp2", "[2]", "[0,0,0]"],
+        vec!["mp2", "[]", "[]"],
+        vec!["mp2", "[8,1,1]", "[0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-core-spectroscopy")]
+#[test]
+fn xps_reports_core_binding_and_validates_filters_and_multiplicity() {
+    let methane =
+        "[0,0,0,0.629,0.629,0.629,0.629,-0.629,-0.629,-0.629,0.629,-0.629,-0.629,-0.629,0.629]";
+    let out = Command::new(bin())
+        .args(["xps", "[6,1,1,1,1]", methane, "--elements-filter", "[6]"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["bindings"].as_array().unwrap().len(), 1);
+    let binding = value["bindings"][0]["binding_energy_ev"].as_f64().unwrap();
+    assert!((200.0..400.0).contains(&binding), "C 1s = {binding}");
+    assert!(value["bindings"][0]["localization"].as_f64().unwrap() > 0.9);
+
+    for args in [
+        vec!["xps", "[6]", "[0,0,0]", "--elements-filter", "[92]"],
+        vec!["xps", "[6]", "[0,0,0]", "--elements-filter", "[]"],
+        vec!["xps", "[6]", "[0,0,0]", "--elements-filter", "foo"],
+        vec!["xps", "[6]", "[0,0,0]", "--multiplicity", "0"],
+        vec!["xps", "[6]", "[0,0,0]", "--multiplicity", "2"],
+        vec!["xps", "[6]", "[0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn gcmc_empty_box_matches_the_ideal_gas_and_validates_payloads() {
+    let framework = "{\"cell\":{\"lattice\":[[10,0,0],[0,10,0],[0,0,10]]},\"atoms\":[]}";
+    let guest = "{\"epsilon_kcal_mol\":0.0,\"sigma_angstrom\":3.0,\"charge\":0.0}";
+    let config = "{\"temperature_k\":300,\"pressures_bar\":[1],\"equilibration_steps\":50000,\"production_steps\":200000,\"sample_interval\":20}";
+    let out = Command::new(bin())
+        .args(["gcmc", framework, guest, config])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    let point = &value["points"][0];
+    let ideal = 1.0e5 * 1.0e-27 / (1.380649e-23 * 300.0);
+    let loading = point["mean_loading"].as_f64().unwrap();
+    assert!(
+        (loading - ideal).abs() / ideal < 0.15,
+        "loading = {loading}, ideal = {ideal}"
+    );
+    assert_eq!(point["n_samples"], 10_000);
+    assert_eq!(point["pressure_bar"], 1.0);
+    assert!(point["fugacity_bar"].as_f64().unwrap() > 0.0);
+
+    let bad_guest = "{\"epsilon_kcal_mol\":0.0,\"sigma_angstrom\":0.0,\"charge\":0.0}";
+    let bad_config = "{\"temperature_k\":300,\"pressures_bar\":[],\"equilibration_steps\":100,\"production_steps\":100,\"sample_interval\":10}";
+    let zero_steps = "{\"temperature_k\":300,\"pressures_bar\":[1],\"equilibration_steps\":0,\"production_steps\":100,\"sample_interval\":10}";
+    let negative_pressure = "{\"temperature_k\":300,\"pressures_bar\":[-1],\"equilibration_steps\":100,\"production_steps\":100,\"sample_interval\":10}";
+    let zero_cell = "{\"cell\":{\"lattice\":[[0,0,0],[0,10,0],[0,0,10]]},\"atoms\":[]}";
+    for args in [
+        vec!["gcmc", "notjson", guest, config],
+        vec!["gcmc", framework, "notjson", config],
+        vec!["gcmc", framework, guest, "notjson"],
+        vec!["gcmc", framework, bad_guest, config],
+        vec!["gcmc", framework, guest, bad_config],
+        vec!["gcmc", framework, guest, zero_steps],
+        vec!["gcmc", framework, guest, negative_pressure],
+        vec!["gcmc", zero_cell, guest, config],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn network_discovery_validates_deserialized_rules() {
+    let config = "{\"initial_species\":[\"C\"],\"rules\":[{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[\"CC\"],\"barrier_ev\":0.05,\"prefactor_s_inv\":1e12}],\"max_depth\":2,\"max_species\":10}";
+    let out = Command::new(bin())
+        .args(["network", config])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["species"].as_array().unwrap().len(), 2);
+    assert_eq!(value["edges"].as_array().unwrap().len(), 1);
+    assert_eq!(value["edges"][0]["rule"], "C1");
+    assert_eq!(value["edges"][0]["barrier_ev"], 0.05);
+
+    let rule = "{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[\"CC\"],\"barrier_ev\":0.05}";
+    for config in [
+        "{\"initial_species\":[],\"rules\":[],\"max_depth\":1,\"max_species\":10}".to_string(),
+        format!(
+            "{{\"initial_species\":[\"C\"],\"rules\":[],\"max_depth\":1,\"max_species\":10}}"
+        ),
+        format!(
+            "{{\"initial_species\":[\"C\"],\"rules\":[{rule}],\"max_depth\":0,\"max_species\":10}}"
+        ),
+        format!(
+            "{{\"initial_species\":[\"C\"],\"rules\":[{rule}],\"max_depth\":1,\"max_species\":0}}"
+        ),
+        format!(
+            "{{\"initial_species\":[\"not_a_smiles\"],\"rules\":[{rule}],\"max_depth\":1,\"max_species\":10}}"
+        ),
+        "{\"initial_species\":[\"C\"],\"rules\":[{\"name\":\"C1\",\"reactants\":[],\"products\":[\"CC\"],\"barrier_ev\":0.05}],\"max_depth\":1,\"max_species\":10}".to_string(),
+        "{\"initial_species\":[\"C\"],\"rules\":[{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[],\"barrier_ev\":0.05}],\"max_depth\":1,\"max_species\":10}".to_string(),
+        "{\"initial_species\":[\"C\"],\"rules\":[{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[\"CC\"],\"barrier_ev\":-1.0}],\"max_depth\":1,\"max_species\":10}".to_string(),
+        "{\"initial_species\":[\"C\"],\"rules\":[{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[\"CC\"],\"barrier_ev\":0.05,\"prefactor_s_inv\":0}],\"max_depth\":1,\"max_species\":10}".to_string(),
+        "notjson".to_string(),
+    ] {
+        let out = Command::new(bin())
+            .args(["network", &config])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "config: {config}");
+    }
+}
+
+#[cfg(feature = "alpha-raman")]
+#[test]
+fn raman_vcd_and_roa_validate_settings_and_report_finite_modes() {
+    let water = "[0,0,0,0.9572,0,0,-0.239987,0.927297,0]";
+    let raman = Command::new(bin())
+        .args(["raman", "O", "[8,1,1]", water])
+        .output()
+        .unwrap();
+    assert_eq!(raman.status.code(), Some(0));
+    let raman_value: serde_json::Value = serde_json::from_slice(&raman.stdout).unwrap();
+    let modes = raman_value["modes"].as_array().unwrap();
+    assert_eq!(modes.len(), 3);
+    assert_eq!(modes[0]["mode_index"], 6);
+    assert!((modes[0]["frequency_cm1"].as_f64().unwrap() - 1757.4598999427346).abs() < 1e-9);
+    assert!((modes[0]["activity"].as_f64().unwrap() - 1.4748428641833797).abs() < 1e-9);
+    for mode in modes {
+        assert!(mode["activity"].as_f64().unwrap().is_finite());
+        let rho = mode["depolarization"].as_f64().unwrap();
+        assert!((0.0..=0.75).contains(&rho), "depolarization = {rho}");
+    }
+
+    let vcd = Command::new(bin())
+        .args(["vcd", "O", "[8,1,1]", water])
+        .output()
+        .unwrap();
+    assert_eq!(vcd.status.code(), Some(0));
+    let vcd_value: serde_json::Value = serde_json::from_slice(&vcd.stdout).unwrap();
+    assert_eq!(vcd_value["modes"].as_array().unwrap().len(), 3);
+    for mode in vcd_value["modes"].as_array().unwrap() {
+        assert!(mode["rotational_strength"].as_f64().unwrap().is_finite());
+    }
+
+    let roa = Command::new(bin())
+        .args(["roa", "O", "[8,1,1]", water])
+        .output()
+        .unwrap();
+    assert_eq!(roa.status.code(), Some(0));
+    let roa_value: serde_json::Value = serde_json::from_slice(&roa.stdout).unwrap();
+    let roa_modes = roa_value["modes"].as_array().unwrap();
+    assert_eq!(roa_modes.len(), 3);
+    for mode in roa_modes {
+        assert!(mode["circular_intensity"].as_f64().unwrap().is_finite());
+        assert!(mode["raman_activity"].as_f64().unwrap().is_finite());
+    }
+
+    for args in [
+        vec!["raman", "O", "[8,1,1]", water, "--step", "0"],
+        vec!["raman", "O", "[8,1,1]", water, "--step", "-0.01"],
+        vec!["raman", "O", "[8,1,1]", water, "--step", "nan"],
+        vec!["raman", "not_a_smiles", "[8,1,1]", water],
+        vec!["raman", "O", "[8,1,1]", "[0,0]"],
+        vec!["vcd", "O", "[8,1,1]", water, "--min-frequency", "-1"],
+        vec!["vcd", "O", "[8,1,1]", water, "--min-frequency", "nan"],
+        vec!["roa", "O", "[8,1,1]", water, "--min-frequency", "-1"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-qmmm")]
+#[test]
+fn qmmm_reports_the_energy_decomposition_and_rejects_singular_charges() {
+    let system = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[8],\"mm_positions\":[[0,0,5]],\"mm_charges\":[-0.5]}";
+    let out = Command::new(bin())
+        .args(["qmmm", system, "{}"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["qm_energy_kcal_mol"].as_f64().unwrap() + 47039.97870065027).abs() < 1e-9);
+    assert!((value["qm_mm_energy_kcal_mol"].as_f64().unwrap() - 0.21693176554652638).abs() < 1e-9);
+    assert_eq!(value["mm_mm_energy_kcal_mol"], 0.0);
+    assert_eq!(value["n_qm"], 3);
+    assert_eq!(value["n_mm"], 1);
+    let total = value["qm_energy_kcal_mol"].as_f64().unwrap()
+        + value["qm_mm_energy_kcal_mol"].as_f64().unwrap()
+        + value["mm_mm_energy_kcal_mol"].as_f64().unwrap();
+    assert!((value["total_energy_kcal_mol"].as_f64().unwrap() - total).abs() < 1e-9);
+
+    let no_mm = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[],\"mm_positions\":[],\"mm_charges\":[]}";
+    let out = Command::new(bin())
+        .args(["qmmm", no_mm, "{}"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["qm_mm_energy_kcal_mol"], 0.0);
+    assert_eq!(value["mm_mm_energy_kcal_mol"], 0.0);
+
+    let two_mm = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[8,8],\"mm_positions\":[[0,0,5],[0,0,7]],\"mm_charges\":[0.5,-0.5]}";
+    let with_mm_mm = Command::new(bin())
+        .args(["qmmm", two_mm, "{}"])
+        .output()
+        .unwrap();
+    let with_mm_mm_value: serde_json::Value = serde_json::from_slice(&with_mm_mm.stdout).unwrap();
+    assert!(with_mm_mm_value["mm_mm_energy_kcal_mol"].as_f64().unwrap() < 0.0);
+    let without_mm_mm = Command::new(bin())
+        .args(["qmmm", two_mm, "{\"include_mm_mm\":false}"])
+        .output()
+        .unwrap();
+    let without_mm_mm_value: serde_json::Value =
+        serde_json::from_slice(&without_mm_mm.stdout).unwrap();
+    assert_eq!(without_mm_mm_value["mm_mm_energy_kcal_mol"], 0.0);
+
+    let coincident_qm_mm = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[8],\"mm_positions\":[[0,0,0]],\"mm_charges\":[-0.5]}";
+    let coincident_mm = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[8,8],\"mm_positions\":[[0,0,5],[0,0,5]],\"mm_charges\":[0.5,-0.5]}";
+    let charged_xtb = "{\"qm_elements\":[8,1,1],\"qm_positions\":[[0,0,0],[0.9572,0,0],[-0.239987,0.927297,0]],\"mm_elements\":[],\"mm_positions\":[],\"mm_charges\":[]}";
+    for (system, config) in [
+        ("notjson", "{}"),
+        (system, "notjson"),
+        ("{\"qm_elements\":[],\"qm_positions\":[],\"mm_elements\":[],\"mm_positions\":[],\"mm_charges\":[]}", "{}"),
+        ("{\"qm_elements\":[8],\"qm_positions\":[],\"mm_elements\":[],\"mm_positions\":[],\"mm_charges\":[]}", "{}"),
+        ("{\"qm_elements\":[8],\"qm_positions\":[[0,0,0]],\"mm_elements\":[8],\"mm_positions\":[[0,0,5]],\"mm_charges\":[]}", "{}"),
+        (coincident_qm_mm, "{}"),
+        (coincident_mm, "{}"),
+        (charged_xtb, "{\"method\":\"xtb\",\"qm_charge\":-1}"),
+        (charged_xtb, "{\"qm_multiplicity\":0}"),
+    ] {
+        let out = Command::new(bin())
+            .args(["qmmm", system, config])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "system={system}, config={config}");
+    }
+}
+
+#[cfg(feature = "alpha-free-energy")]
+#[test]
+fn free_energy_estimators_recover_a_constant_offset_and_validate_samples() {
+    let samples = "[{\"origin_state\":0,\"reduced_potentials\":[0,1.5]},{\"origin_state\":1,\"reduced_potentials\":[0,1.5]}]";
+    for estimator in ["fep", "bar", "mbar"] {
+        let out = Command::new(bin())
+            .args(["free-energy", samples, "--estimator", estimator])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{estimator}");
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["estimator"], estimator);
+        assert_eq!(value["delta_f_kbt"], serde_json::json!([0.0, 1.5]));
+        assert!((value["delta_g_kcal_mol"][1].as_f64().unwrap() - 0.888727424570645).abs() < 1e-12);
+        assert_eq!(value["converged"], true);
+    }
+
+    let partial_config = Command::new(bin())
+        .args([
+            "free-energy",
+            samples,
+            "--estimator",
+            "mbar",
+            "--config",
+            "{\"tolerance\":1e-8}",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(partial_config.status.code(), Some(0));
+
+    for args in [
+        vec!["free-energy", "[]", "--estimator", "mbar"],
+        vec![
+            "free-energy",
+            "[{\"origin_state\":0,\"reduced_potentials\":[0,1.5]}]",
+            "--estimator",
+            "mbar",
+        ],
+        vec![
+            "free-energy",
+            "[{\"origin_state\":0,\"reduced_potentials\":[0]},{\"origin_state\":1,\"reduced_potentials\":[0]}]",
+            "--estimator",
+            "mbar",
+        ],
+        vec!["free-energy", samples, "--estimator", "foo"],
+        vec![
+            "free-energy",
+            samples,
+            "--estimator",
+            "mbar",
+            "--config",
+            "{\"n_states\":3}",
+        ],
+        vec![
+            "free-energy",
+            samples,
+            "--estimator",
+            "mbar",
+            "--config",
+            "{\"tolerance\":0}",
+        ],
+        vec![
+            "free-energy",
+            samples,
+            "--estimator",
+            "mbar",
+            "--config",
+            "{\"max_iterations\":0}",
+        ],
+        vec!["free-energy", "notjson", "--estimator", "mbar"],
+        vec!["free-energy", samples, "--estimator", "fep", "--config", "{\"n_states\":3}"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-enhanced-sampling")]
+#[test]
+fn metadynamics_and_opes_run_the_requested_steps_and_validate_configs() {
+    for (command, deposit_key, output_key) in [
+        ("metadynamics", "gaussians", "free_energy"),
+        ("opes", "kernels", "free_energy"),
+    ] {
+        let out = Command::new(bin())
+            .args([command, "CCO", "--steps", "200"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "{command}");
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["steps"], 200);
+        assert_eq!(value["cv_trace"].as_array().unwrap().len(), 201);
+        assert!(!value[deposit_key].as_array().unwrap().is_empty());
+        assert_eq!(value["final_coords"].as_array().unwrap().len(), 27);
+        assert!(value[output_key]["values"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|v| v.as_f64().unwrap().is_finite()));
+
+        let partial = Command::new(bin())
+            .args([
+                command,
+                "CCO",
+                "--steps",
+                "10",
+                "--config",
+                "{\"sigma\":0.2}",
+            ])
+            .output()
+            .unwrap();
+        assert_eq!(partial.status.code(), Some(0), "{command} partial config");
+
+        for args in [
+            vec![command, "CCO", "--steps", "0"],
+            vec![command, "CCO", "--steps", "10", "--config", "{\"sigma\":0}"],
+            vec![
+                command,
+                "CCO",
+                "--steps",
+                "10",
+                "--config",
+                "{\"bias_factor\":1}",
+            ],
+            vec![
+                command,
+                "CCO",
+                "--steps",
+                "10",
+                "--config",
+                "{\"pace_steps\":0}",
+            ],
+            vec![command, "not_a_smiles", "--steps", "10"],
+            vec![command, "CCO", "--steps", "10", "--coords", "[0,0,0]"],
+            vec![command, "CCO", "--steps", "10", "--config", "notjson"],
+        ] {
+            let out = Command::new(bin()).args(args).output().unwrap();
+            assert_eq!(out.status.code(), Some(1), "{command}");
+        }
+    }
+}
+
+#[test]
+fn conformal_calibration_reports_the_residual_quantile() {
+    let out = Command::new(bin())
+        .args(["conformal", "[1,2,3]", "[1.1,2.1,3.1]", "--coverage", "0.9"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!((value["radius"].as_f64().unwrap() - 0.1).abs() < 1e-12);
+    assert_eq!(value["coverage"], 0.9);
+    assert_eq!(value["n_calibration"], 3);
+
+    for args in [
+        vec!["conformal", "[1,2]", "[1]", "--coverage", "0.9"],
+        vec!["conformal", "[]", "[]", "--coverage", "0.9"],
+        vec!["conformal", "[1,2]", "[1,2]", "--coverage", "0"],
+        vec!["conformal", "[1,2]", "[1,2]", "--coverage", "1"],
+        vec!["conformal", "[1,2]", "[1,2]", "--coverage", "nan"],
+        vec!["conformal", "[1,\"x\"]", "[1,2]", "--coverage", "0.9"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-rism")]
+#[test]
+fn rism_ideal_gas_limit_and_validation() {
+    let beta_u = "[0,0,0,0,0,0,0,0]";
+    let susceptibility = "[0.03,0.03,0.03,0.03,0.03,0.03,0.03,0.03]";
+    let config = "{\"nx\":2,\"ny\":2,\"nz\":2,\"box_length_angstrom\":8,\"temperature_k\":300,\"bulk_density_angstrom3\":0.03,\"max_iterations\":20,\"mixing\":0.5,\"tolerance\":1e-6}";
+    let out = Command::new(bin())
+        .args(["rism", beta_u, susceptibility, config])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["converged"], true);
+    assert!((value["mean_g"].as_f64().unwrap() - 1.0).abs() < 1e-8);
+    assert!((value["max_g"].as_f64().unwrap() - 1.0).abs() < 1e-8);
+    assert_eq!(value["residual"], 0.0);
+    assert_eq!(value["shape"], serde_json::json!([2, 2, 2]));
+    assert_eq!(value["g"].as_array().unwrap().len(), 8);
+
+    for (beta_u, susceptibility, config) in [
+        (beta_u, susceptibility, "{\"nx\":1,\"ny\":2,\"nz\":2}"),
+        (
+            beta_u,
+            susceptibility,
+            "{\"nx\":2,\"ny\":2,\"nz\":2,\"mixing\":0}",
+        ),
+        (
+            beta_u,
+            susceptibility,
+            "{\"nx\":2,\"ny\":2,\"nz\":2,\"tolerance\":0}",
+        ),
+        (
+            beta_u,
+            susceptibility,
+            "{\"nx\":2,\"ny\":2,\"nz\":2,\"temperature_k\":0}",
+        ),
+        (
+            beta_u,
+            susceptibility,
+            "{\"nx\":18446744073709551615,\"ny\":2,\"nz\":2}",
+        ),
+        ("[]", "[]", "{\"nx\":2,\"ny\":2,\"nz\":2}"),
+        (
+            "[1,\"x\",0,0]",
+            susceptibility,
+            "{\"nx\":2,\"ny\":2,\"nz\":2}",
+        ),
+        (beta_u, susceptibility, "notjson"),
+    ] {
+        let out = Command::new(bin())
+            .args(["rism", beta_u, susceptibility, config])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn kmc_conserves_mass_and_validates_the_network() {
+    let config = "{\"species\":[{\"id\":\"A\",\"initial_count\":10},{\"id\":\"B\",\"initial_count\":0}],\"steps\":[{\"step\":{\"step_id\":\"A-to-B\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1,\"prefactor_s_inv\":1e12},\"reactants\":[[0,1]],\"products\":[[1,1]]}],\"state\":{\"temperature_k\":300,\"pressure_bar\":1},\"max_events\":20,\"max_time_s\":1.0,\"seed\":7,\"frame_stride\":5}";
+    let out = Command::new(bin()).args(["kmc", config]).output().unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["final_counts"], serde_json::json!([0, 10]));
+    assert_eq!(value["stopped_on_limit"], false);
+    assert!(!value["events"].as_array().unwrap().is_empty());
+    assert_eq!(value["frames"].as_array().unwrap().len(), 3);
+    for event in value["events"].as_array().unwrap() {
+        assert_eq!(
+            event["counts"][0].as_u64().unwrap() + event["counts"][1].as_u64().unwrap(),
+            10
+        );
+    }
+
+    let replay = Command::new(bin()).args(["kmc", config]).output().unwrap();
+    assert_eq!(replay.stdout, out.stdout);
+
+    let partial = "{\"species\":[{\"id\":\"A\",\"initial_count\":10},{\"id\":\"B\",\"initial_count\":0}],\"steps\":[{\"step\":{\"step_id\":\"A-to-B\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1,\"prefactor_s_inv\":1e12},\"reactants\":[[0,1]],\"products\":[[1,1]]}],\"state\":{\"temperature_k\":300,\"pressure_bar\":1},\"max_events\":5}";
+    let partial_out = Command::new(bin()).args(["kmc", partial]).output().unwrap();
+    assert_eq!(partial_out.status.code(), Some(0));
+
+    for config in [
+        "{\"species\":[],\"steps\":[]}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[]}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[{\"step\":{\"step_id\":\"x\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1},\"reactants\":[[0,1]],\"products\":[[1,1]]}]}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[{\"step\":{\"step_id\":\"x\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1},\"reactants\":[[0,1]],\"products\":[[0,0]]}]}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[{\"step\":{\"step_id\":\"x\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1},\"reactants\":[[0,1]],\"products\":[[0,1]]}],\"max_events\":0}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[{\"step\":{\"step_id\":\"x\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1},\"reactants\":[[0,1]],\"products\":[[0,1]]}],\"frame_stride\":0}".to_string(),
+        "{\"species\":[{\"id\":\"A\",\"initial_count\":1}],\"steps\":[{\"step\":{\"step_id\":\"x\",\"activation_free_energy_ev\":0.05,\"reaction_free_energy_ev\":-0.1},\"reactants\":[[0,1]],\"products\":[[0,1]]}],\"max_time_s\":0}".to_string(),
+        "notjson".to_string(),
+    ] {
+        let out = Command::new(bin()).args(["kmc", &config]).output().unwrap();
+        assert_eq!(out.status.code(), Some(1), "{config}");
+    }
+}
+
+#[cfg(feature = "alpha-dft-hybrid")]
+#[test]
+fn pbe0_reports_converged_water_and_fails_on_non_convergence() {
+    let water = "[0,0,0,0.9572,0,0,-0.239987,0.927297,0]";
+    let out = Command::new(bin())
+        .args(["pbe0", "[8,1,1]", water, "--max-iterations", "50"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value["converged"], true);
+    assert_eq!(value["method"], "Pbe0");
+    assert_eq!(value["n_electrons"], 10);
+    assert_eq!(value["n_basis"], 7);
+    assert!((value["total_energy"].as_f64().unwrap() + 75.2454830117255).abs() < 1e-9);
+    assert!((value["gap"].as_f64().unwrap() - 14.522742631047386).abs() < 1e-9);
+
+    for args in [
+        vec!["pbe0", "[8,1,1]", water, "--max-iterations", "0"],
+        vec!["pbe0", "[8,1,1]", water, "--max-iterations", "1"],
+        vec!["pbe0", "[8,1,1]", "[0,0]"],
+        vec!["pbe0", "[]", "[]"],
+        vec!["pbe0", "[1]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[cfg(feature = "alpha-nmr-all")]
+#[test]
+fn nmr_all_and_isotopes_report_the_registry_and_driver() {
+    let isotopes = Command::new(bin())
+        .args(["nmr-isotopes", "6"])
+        .output()
+        .unwrap();
+    assert_eq!(isotopes.status.code(), Some(0));
+    let isotopes_value: serde_json::Value = serde_json::from_slice(&isotopes.stdout).unwrap();
+    assert_eq!(isotopes_value.as_array().unwrap().len(), 1);
+    assert_eq!(isotopes_value[0]["label"], "13C");
+
+    let none = Command::new(bin())
+        .args(["nmr-isotopes", "0"])
+        .output()
+        .unwrap();
+    assert_eq!(none.status.code(), Some(0));
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&none.stdout).unwrap(),
+        serde_json::json!([])
+    );
+
+    let water = "[0,0,0,0.9572,0,0,-0.239987,0.927297,0]";
+    let all = Command::new(bin())
+        .args(["nmr-all", "[8,1,1]", water])
+        .output()
+        .unwrap();
+    assert_eq!(all.status.code(), Some(0));
+    let all_value: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
+    let nuclei = all_value["nuclei"].as_array().unwrap();
+    let labels: Vec<&str> = nuclei
+        .iter()
+        .map(|n| n["nucleus"].as_str().unwrap())
+        .collect();
+    assert_eq!(labels, ["1H", "17O"]);
+    assert!(nuclei.iter().all(|n| n["scf_converged"] == true));
+    assert_eq!(nuclei[0]["n_target_atoms"], 2);
+    assert_eq!(nuclei[1]["n_target_atoms"], 1);
+
+    for args in [
+        vec!["nmr-all", "[8,1,1]", "[0,0]"],
+        vec!["nmr-all", "[]", "[]"],
+        vec!["nmr-all", "[8,1,1]", water, "--max-scf-iterations", "0"],
+        vec!["nmr-all", "[8,1,1]", water, "--multiplicity", "0"],
+        vec!["nmr-all", "[119]", "[0,0,0]"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}
+
+#[test]
+fn active_learning_proposes_and_validates_the_request() {
+    let model = "{\"trees\":[],\"n_trees\":0,\"oob_score\":null}";
+    let request = format!(
+        "{{\"model\":{model},\"labeled\":[{{\"features\":[0.0],\"target\":0.0}},{{\"features\":[1.0],\"target\":0.0}}],\"candidates\":[[0.0],[0.25],[0.5],[0.75],[1.0]],\"acquisition\":{{\"kind\":\"distance\"}},\"n\":1}}"
+    );
+    let out = Command::new(bin())
+        .args(["active-learning", &request])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value, serde_json::json!([2]));
+
+    for request in [
+        format!("{{\"model\":{model},\"labeled\":[{{\"features\":[0.0],\"target\":0.0}}],\"candidates\":[],\"acquisition\":{{\"kind\":\"distance\"}},\"n\":1}}"),
+        format!("{{\"model\":{model},\"labeled\":[{{\"features\":[0.0],\"target\":0.0}}],\"candidates\":[[1.0]],\"acquisition\":{{\"kind\":\"distance\"}},\"n\":0}}"),
+        format!("{{\"model\":{model},\"labeled\":[{{\"features\":[0.0],\"target\":0.0}}],\"candidates\":[[1.0]],\"acquisition\":{{\"kind\":\"hybrid\",\"uncertainty_weight\":1.5}},\"n\":1}}"),
+        format!("{{\"model\":{model},\"labeled\":[{{\"features\":[0.0,1.0],\"target\":0.0}}],\"candidates\":[[1.0]],\"acquisition\":{{\"kind\":\"distance\"}},\"n\":1}}"),
+        format!("{{\"model\":{model},\"labeled\":[],\"candidates\":[[1.0]],\"acquisition\":{{\"kind\":\"distance\"}},\"n\":1}}"),
+        format!("{{\"model\":{model},\"labeled\":[{{\"features\":[0.0],\"target\":0.0}}],\"candidates\":[[1.0]],\"acquisition\":{{\"kind\":\"foo\"}},\"n\":1}}"),
+        "notjson".to_string(),
+    ] {
+        let out = Command::new(bin())
+            .args(["active-learning", &request])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(1), "{request}");
     }
 }

@@ -731,8 +731,16 @@ pub fn compute_gcmc_isotherm(
                     grid.as_ref(),
                     ewald_host.as_ref(),
                 );
+                // The three move classes must have state-independent proposal
+                // probabilities. In particular, the insert/delete coin is tossed
+                // even when the box is empty (a deletion is then a no-op) and
+                // insertion at `max_guests` is a no-op; otherwise the N=0 and
+                // N=max boundaries break detailed balance and bias the loading.
                 let translate = rng.gen::<f64>() < config.translation_probability;
-                if translate && !guests.is_empty() {
+                if translate {
+                    if guests.is_empty() {
+                        return Ok(());
+                    }
                     let index = rng.gen_range(0..guests.len());
                     let old = guests[index].clone();
                     let displacement = [
@@ -764,9 +772,11 @@ pub fn compute_gcmc_isotherm(
                     return Ok(());
                 }
 
-                let delete = !guests.is_empty()
-                    && (guests.len() >= config.max_guests || rng.gen::<f64>() < 0.5);
+                let delete = rng.gen::<f64>() < 0.5;
                 if delete {
+                    if guests.is_empty() {
+                        return Ok(());
+                    }
                     let index = rng.gen_range(0..guests.len());
                     let old = guests.remove(index);
                     let new_energy = total_energy(
@@ -1906,5 +1916,35 @@ mod tests {
             (cutoff - direct).abs() < 1e-12,
             "cutoff={cutoff}, direct={direct}"
         );
+    }
+
+    #[test]
+    fn empty_box_loading_matches_the_ideal_gas() {
+        // Empty framework with a zero-energy guest: the grand-canonical
+        // equilibrium is the ideal-gas mean z = pV/(kT). The insert/delete
+        // proposal must remain symmetric at N=0 and N=max_guests.
+        let framework = GcmcFramework::empty_cubic(10.0);
+        let guest = GuestModel::single_site(0.0, 3.0, 0.0);
+        let config = GcmcConfig {
+            temperature_k: 300.0,
+            pressures_bar: vec![1.0],
+            equilibration_steps: 50_000,
+            production_steps: 200_000,
+            sample_interval: 20,
+            seed: 42,
+            ..GcmcConfig::default()
+        };
+        let result = compute_gcmc_isotherm(&framework, &guest, &config).unwrap();
+        let point = &result.points[0];
+        let volume_m3 = 1000.0 * ANGSTROM3_TO_M3;
+        let ideal = 1.0e5 * volume_m3 / (1.380_649e-23 * 300.0);
+        let relative = (point.mean_loading - ideal).abs() / ideal;
+        assert!(
+            relative < 0.15,
+            "GCMC loading {} vs ideal {ideal} ({:.1}%)",
+            point.mean_loading,
+            relative * 100.0
+        );
+        assert!(point.n_samples >= 10_000);
     }
 }

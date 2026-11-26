@@ -5,8 +5,9 @@ energies from the UHF/STO-3G orbital energies. It is a Koopmans screening model:
 it does **not** perform a ΔSCF core-hole calculation and does **not** implement
 XANES.
 
-> **Status.** Implemented in `feat/wave-c` with Rust, Python, WASM and CLI
-> entry points. ΔSCF, XANES and the reference-edge benchmark are pending. See the [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. ΔSCF, XANES and the reference-edge benchmark are pending. See the
+> [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-core-spectroscopy` (included in `alpha-v2`).
 
@@ -78,7 +79,10 @@ reference and an experimental C/N/O 1s set are still required.
 | WASM | `compute_xps_binding_energies(elements, coords, filter_json, charge, multiplicity)` |
 | Python | `compute_xps_binding_energies(elements, coords, elements_filter=None, charge=0, multiplicity=1)` |
 
-The CLI prints the full JSON result.
+The CLI prints the full JSON result. `--elements-filter` takes a JSON array of
+atomic numbers; an empty filter, or one that selects no atom with a core-like
+s orbital, is an error. `--multiplicity` must be ≥ 1 and compatible with the
+electron count.
 
 ## Limitations
 
@@ -89,7 +93,6 @@ The CLI prints the full JSON result.
 - No XANES, transition potential or core excitation.
 - No relativistic corrections for heavy elements.
 - No spectrum broadening or peak assignment.
-- No Python, WASM or CLI wrapper.
 
 ## Next steps
 
@@ -98,4 +101,3 @@ The CLI prints the full JSON result.
 3. Add relativistic corrections and ECPs for heavy elements.
 4. Add C/N/O 1s experimental benchmarks.
 5. Add spectrum broadening.
-6. Add Python, WASM and CLI wrappers.

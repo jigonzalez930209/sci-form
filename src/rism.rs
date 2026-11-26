@@ -67,6 +67,7 @@ pub enum RismSolventModel {
 
 /// Solver configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RismConfig {
     /// Grid points along x.
     pub nx: usize,
@@ -109,13 +110,22 @@ impl Default for RismConfig {
 
 impl RismConfig {
     fn n_grid(&self) -> usize {
-        self.nx * self.ny * self.nz
+        self.nx
+            .checked_mul(self.ny)
+            .and_then(|value| value.checked_mul(self.nz))
+            .unwrap_or(usize::MAX)
     }
 
     fn validate(&self) -> Result<(), SciFormError> {
         if self.nx < 2 || self.ny < 2 || self.nz < 2 {
             return Err(SciFormError::validation(
                 "each RISM grid dimension must be >= 2",
+            ));
+        }
+        let n = self.n_grid();
+        if n == usize::MAX {
+            return Err(SciFormError::validation(
+                "nx*ny*nz overflows the addressable grid size",
             ));
         }
         if !self.box_length_angstrom.is_finite() || self.box_length_angstrom <= 0.0 {

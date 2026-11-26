@@ -4,9 +4,9 @@ The v2.3 wavefunction prototype adds a closed-shell MP2 correlation energy on
 top of the existing RHF/STO-3G orbitals. It is a conventional four-index MP2,
 not yet the RI/local variant.
 
-> **Status.** Implemented in `feat/wave-c`. The RI approximation, local PNO
-> correlation and a PySCF parity benchmark are pending. See the
-> [v2.x roadmap](/v2-roadmap).
+> **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
+> surfaces. The RI approximation, local PNO correlation and a PySCF parity
+> benchmark are pending. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-mp2` (included in `alpha-v2`).
 
@@ -78,7 +78,8 @@ println!("Total= {:.6} Ha", result.total_energy_hartree);
 | Invalid geometry | Length mismatch | rejected |
 
 A PySCF MP2 comparison and a basis-convergence study are still required before
-promotion.
+promotion. The CLI and bindings run neutral, closed-shell systems only; an odd
+electron count or a basis with no virtual orbital is rejected.
 
 ## Bindings
 
@@ -97,7 +98,7 @@ The CLI prints the full JSON result.
 - All occupied orbitals are correlated; no frozen core.
 - No RI, SCS/SOS or local correlation.
 - No analytical MP2 gradient or response properties.
-- No Python, WASM or CLI wrapper.
+- No RI/local approximation and no analytic gradient.
 - No benchmark against PySCF/ORCA yet.
 
 ## Next steps
@@ -107,4 +108,4 @@ The CLI prints the full JSON result.
 3. Add frozen-core handling.
 4. Add local PNO correlation.
 5. Add PySCF parity and basis-convergence gates.
-6. Add Python, WASM and CLI wrappers.
+6. Add an analytic MP2 gradient.

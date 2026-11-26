@@ -1352,7 +1352,7 @@ pub enum Commands {
         /// JSON array of flat xyz coords
         coords: String,
         /// Finite-difference step in Å
-        #[arg(long, default_value_t = 0.01)]
+        #[arg(long, default_value_t = 0.01, allow_hyphen_values = true)]
         step: f64,
     },
     #[cfg(feature = "alpha-raman")]
@@ -1365,7 +1365,7 @@ pub enum Commands {
         /// JSON array of flat xyz coords
         coords: String,
         /// Keep modes above this frequency in cm^-1
-        #[arg(long, default_value_t = 1.0)]
+        #[arg(long, default_value_t = 1.0, allow_hyphen_values = true)]
         min_frequency: f64,
     },
     #[cfg(feature = "alpha-raman")]
@@ -1378,7 +1378,7 @@ pub enum Commands {
         /// JSON array of flat xyz coords
         coords: String,
         /// Keep modes above this frequency in cm^-1
-        #[arg(long, default_value_t = 1.0)]
+        #[arg(long, default_value_t = 1.0, allow_hyphen_values = true)]
         min_frequency: f64,
     },
     #[cfg(feature = "alpha-qmmm")]

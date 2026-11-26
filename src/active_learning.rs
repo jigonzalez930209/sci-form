@@ -336,6 +336,60 @@ mod tests {
         assert!(ConformalCalibrator::fit(&[0.0], &[0.0], 0.0).is_err());
         assert!(ConformalCalibrator::fit(&[0.0], &[0.0], f64::NAN).is_err());
     }
+    #[test]
+    fn proposal_rejects_zero_n_bad_hybrid_and_ragged_features() {
+        let forest = RandomForest {
+            trees: Vec::new(),
+            n_trees: 0,
+            oob_score: None,
+        };
+        let labeled = vec![LabeledPoint {
+            features: vec![0.0, 1.0],
+            target: 0.0,
+        }];
+        assert!(propose_active_learning(
+            &forest,
+            &labeled,
+            &[vec![0.0, 1.0]],
+            &Acquisition::Distance,
+            0,
+        )
+        .is_err());
+        assert!(propose_active_learning(
+            &forest,
+            &labeled,
+            &[vec![0.0, 1.0]],
+            &Acquisition::Hybrid {
+                uncertainty_weight: 1.5,
+            },
+            1,
+        )
+        .is_err());
+        assert!(propose_active_learning(
+            &forest,
+            &[],
+            &[vec![0.0, 1.0]],
+            &Acquisition::Distance,
+            1,
+        )
+        .is_err());
+        assert!(propose_active_learning(
+            &forest,
+            &labeled,
+            &[vec![0.0]],
+            &Acquisition::Distance,
+            1,
+        )
+        .is_err());
+        assert!(propose_active_learning(
+            &forest,
+            &labeled,
+            &[vec![0.0, f64::NAN]],
+            &Acquisition::Distance,
+            1,
+        )
+        .is_err());
+    }
 }
 
 /// JSON request for the active-learning proposer.
@@ -366,6 +420,11 @@ pub fn propose_active_learning(
     acquisition: &Acquisition,
     n: usize,
 ) -> Result<Vec<usize>, SciFormError> {
+    if n == 0 {
+        return Err(SciFormError::validation(
+            "n must be at least 1 (number of labels to propose)",
+        ));
+    }
     if candidates.is_empty() {
         return Err(SciFormError::validation(
             "at least one candidate is required",
@@ -375,6 +434,73 @@ pub fn propose_active_learning(
         return Err(SciFormError::validation(
             "candidate feature vectors must not be empty",
         ));
+    }
+    if let Acquisition::Hybrid { uncertainty_weight } = acquisition {
+        if !uncertainty_weight.is_finite() || !(0.0..=1.0).contains(uncertainty_weight) {
+            return Err(SciFormError::validation(
+                "hybrid uncertainty_weight must be finite and in [0, 1]",
+            ));
+        }
+    }
+    if matches!(
+        acquisition,
+        Acquisition::Distance | Acquisition::Hybrid { .. }
+    ) && labeled.is_empty()
+    {
+        return Err(SciFormError::validation(
+            "distance and hybrid acquisition need at least one labelled point",
+        ));
+    }
+    let n_features = labeled
+        .first()
+        .map(|point| point.features.len())
+        .or_else(|| candidates.first().map(|features| features.len()))
+        .unwrap_or(0);
+    if let Some((index, point)) = labeled
+        .iter()
+        .enumerate()
+        .find(|(_, point)| point.features.len() != n_features)
+    {
+        return Err(SciFormError::validation(format!(
+            "labelled point {index} has {} features but the first has {n_features}",
+            point.features.len()
+        )));
+    }
+    if let Some((index, features)) = candidates
+        .iter()
+        .enumerate()
+        .find(|(_, features)| features.len() != n_features)
+    {
+        return Err(SciFormError::validation(format!(
+            "candidate {index} has {} features but the expected dimension is {n_features}",
+            features.len()
+        )));
+    }
+    if let Some((index, value)) = labeled
+        .iter()
+        .enumerate()
+        .flat_map(|(index, point)| {
+            point
+                .features
+                .iter()
+                .chain(std::iter::once(&point.target))
+                .map(move |value| (index, value))
+        })
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(SciFormError::validation(format!(
+            "labelled point {index} contains a non-finite value ({value})"
+        )));
+    }
+    if let Some((index, value)) = candidates
+        .iter()
+        .enumerate()
+        .flat_map(|(index, features)| features.iter().map(move |value| (index, value)))
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(SciFormError::validation(format!(
+            "candidate {index} contains a non-finite value ({value})"
+        )));
     }
     let mut session = ActiveLearningSession::new(model.clone(), acquisition.clone());
     for point in labeled {

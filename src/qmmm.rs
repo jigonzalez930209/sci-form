@@ -162,9 +162,12 @@ pub fn compute_qmmm_energy(
     for (qm_index, qm_charge) in qm_charges.iter().enumerate() {
         for (mm_index, mm_charge) in system.mm_charges.iter().enumerate() {
             let r = distance(system.qm_positions[qm_index], system.mm_positions[mm_index]);
-            if r > 1e-10 {
-                qm_mm += COULOMB_KCAL_ANGSTROM * qm_charge * mm_charge / r;
+            if r <= 1e-10 {
+                return Err(SciFormError::geometry(format!(
+                    "QM atom {qm_index} coincides with MM point charge {mm_index}; the Coulomb term is singular"
+                )));
             }
+            qm_mm += COULOMB_KCAL_ANGSTROM * qm_charge * mm_charge / r;
         }
     }
 
@@ -173,10 +176,12 @@ pub fn compute_qmmm_energy(
         for i in 0..system.mm_charges.len() {
             for j in (i + 1)..system.mm_charges.len() {
                 let r = distance(system.mm_positions[i], system.mm_positions[j]);
-                if r > 1e-10 {
-                    mm_mm +=
-                        COULOMB_KCAL_ANGSTROM * system.mm_charges[i] * system.mm_charges[j] / r;
+                if r <= 1e-10 {
+                    return Err(SciFormError::geometry(format!(
+                        "MM point charges {i} and {j} coincide; the Coulomb term is singular"
+                    )));
                 }
+                mm_mm += COULOMB_KCAL_ANGSTROM * system.mm_charges[i] * system.mm_charges[j] / r;
             }
         }
     }
@@ -251,6 +256,21 @@ mod tests {
             })
             .sum();
         assert!((result.qm_mm_energy_kcal_mol - manual).abs() < 1e-8);
+    }
+
+    #[test]
+    fn coincident_point_charges_are_rejected() {
+        let mut system = water_system();
+        system.mm_positions[0] = system.qm_positions[0];
+        let error = compute_qmmm_energy(&system, &QmMmConfig::default()).unwrap_err();
+        assert!(error.to_string().contains("coincides"), "{error}");
+
+        let mut system = water_system();
+        system.mm_positions = vec![[5.0, 0.0, 0.0], [5.0, 0.0, 0.0]];
+        system.mm_elements = vec![8, 8];
+        system.mm_charges = vec![0.5, -0.5];
+        let error = compute_qmmm_energy(&system, &QmMmConfig::default()).unwrap_err();
+        assert!(error.to_string().contains("coincide"), "{error}");
     }
 
     #[test]

@@ -264,6 +264,18 @@ fn solve_ks_dft_inner(
     density_mixing: f64,
 ) -> Result<DftResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
+    if config.max_iterations == 0 {
+        return Err("max_iterations must be >= 1".to_string());
+    }
+    if config.multiplicity == 0 {
+        return Err("multiplicity must be >= 1".to_string());
+    }
+    if !config.energy_threshold.is_finite() || config.energy_threshold <= 0.0 {
+        return Err("energy_threshold must be finite and > 0".to_string());
+    }
+    if !config.density_threshold.is_finite() || config.density_threshold <= 0.0 {
+        return Err("density_threshold must be finite and > 0".to_string());
+    }
     let system = MolecularSystem::from_angstrom(
         elements,
         positions,

@@ -670,6 +670,7 @@ pub struct GraphFeatureAnalysis {
 
 /// Configuration for the high-level GIAO NMR route.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct GiaoNmrConfig {
     /// Total molecular charge.
     pub charge: i32,
