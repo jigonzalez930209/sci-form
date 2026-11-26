@@ -398,8 +398,8 @@ fn run_uhf_loop(
         scf_iter = iteration + 1;
 
         // Build Fock matrices
-        let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, eris);
-        let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, eris);
+        let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
+        let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
 
         // Pulay SCF gradient from the freshly built Fock matrices. It must be
         // measured before DIIS extrapolation: an extrapolated Fock matrix need
@@ -473,8 +473,8 @@ fn run_uhf_loop(
     }
 
     // Report the energy and Fock matrices of the returned densities.
-    let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, eris);
-    let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, eris);
+    let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
+    let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
     e_total = uhf_electronic_energy(&p_alpha, &p_beta, h_core, &f_alpha, &f_beta) + e_nuc;
 
     UhfLoopState {
@@ -595,9 +595,9 @@ pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult
     let mut p_alpha = state.p_alpha;
     let mut p_beta = state.p_beta;
     let mut p_total = state.p_total;
-    let f_alpha = state.f_alpha;
-    let f_beta = state.f_beta;
-    let e_total = state.e_total;
+    let mut f_alpha = state.f_alpha;
+    let mut f_beta = state.f_beta;
+    let _e_total_uhf = state.e_total;
     let converged = state.converged;
     let scf_iter = state.iterations;
 
@@ -614,9 +614,15 @@ pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult
         c_beta = c_rohf;
         e_alpha = e_rohf.clone();
         e_beta = e_rohf;
+        // The projected densities differ from the UHF ones, so the Fock
+        // matrices and the energy must be rebuilt from the reported
+        // densities.
+        f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
+        f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
     }
 
     let e_elec = uhf_electronic_energy(&p_alpha, &p_beta, h_core, &f_alpha, &f_beta);
+    let e_total = e_elec + e_nuc;
 
     // HOMO/LUMO
     let homo_a = if n_alpha > 0 {

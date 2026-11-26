@@ -4325,4 +4325,23 @@ mod tests {
         let couplings = compute_ensemble_j_couplings("CCO", &[coords], &[0.0], 298.15).unwrap();
         assert!(!couplings.is_empty());
     }
+    #[test]
+    fn rohf_energy_is_recomputed_from_the_projected_density() {
+        let elements = [6u8, 1, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.09, 0.0, 0.0],
+            [-0.36, 1.03, 0.0],
+            [-0.36, -0.52, 0.89],
+        ];
+        let uhf = compute_uhf(&elements, &positions, 0, 2).unwrap();
+        let rohf = compute_rohf(&elements, &positions, 0, 2).unwrap();
+        assert!((uhf.total_energy - (uhf.electronic_energy + uhf.nuclear_repulsion)).abs() < 1e-10);
+        assert!(
+            (rohf.total_energy - (rohf.electronic_energy + rohf.nuclear_repulsion)).abs() < 1e-10
+        );
+        assert!((rohf.s2_expectation - 0.75).abs() < 1e-8);
+        assert!(rohf.total_energy >= uhf.total_energy - 1e-8);
+        assert!((rohf.total_energy - uhf.total_energy).abs() > 1e-6);
+    }
 }

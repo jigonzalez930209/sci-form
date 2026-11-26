@@ -1,6 +1,8 @@
 # HF-3c Quantum Engine
 
 The Hartree-Fock-3c (HF-3c) method is an extended semi-empirical minimal-basis quantum chemistry approach designed for extremely fast geometric evaluation and rapid electronic property predictions. Leveraging the MINIX (STO-3G) basis set, it runs natively in Rust via `sci-form`.
+The backend supports H, C, N, O, F, P, S and Cl; other elements are rejected
+with a validation error because no STO-3G contraction is defined for them.
 
 ## Architecture & Algorithm
 

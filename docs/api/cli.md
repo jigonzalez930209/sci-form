@@ -805,7 +805,7 @@ Semi-empirical and tight-binding single points.
 
 ```
 sci-form pm3  <ELEMENTS_JSON> <COORDS_JSON>   # PM3
-sci-form xtb  <ELEMENTS_JSON> <COORDS_JSON>   # GFN2-xTB (identical output to gfn2)
+sci-form xtb  <ELEMENTS_JSON> <COORDS_JSON>   # GFN2-xTB (same method/energy as gfn2)
 sci-form gfn1 <ELEMENTS_JSON> <COORDS_JSON>   # GFN1-xTB
 sci-form gfn2 <ELEMENTS_JSON> <COORDS_JSON>   # GFN2-xTB
 sci-form hf3c <ELEMENTS_JSON> <COORDS_JSON>   # HF-3c
@@ -833,7 +833,8 @@ $ sci-form pm3 "$EL" "$COORDS"
 }
 ```
 
-`xtb` (this runs GFN2-xTB; the output is identical to `gfn2`, all energies in **eV**):
+`xtb` (this runs GFN2-xTB and reports the same total energy as `gfn2`; all
+energies in **eV**):
 
 ```bash
 $ sci-form xtb "$EL" "$COORDS"
@@ -855,10 +856,11 @@ $ sci-form xtb "$EL" "$COORDS"
 ```
 
 GFN1-xTB adds `dispersion_energy`, `dispersion_e6`, `dispersion_e8`, `halogen_bond_energy` and
-`shell_charges`; GFN2-xTB adds `dispersion_2_body_energy`, `atomic_dipoles` (Debye) and
-`atomic_quadrupoles`.
+`shell_charges`; the full `gfn2` command also reports `dispersion_2_body_energy`,
+`atomic_dipoles` (Debye) and `atomic_quadrupoles`, which the compact `xtb` view omits.
 
-HF-3c (all energies in **Hartree**):
+HF-3c supports H, C, N, O, F, P, S and Cl; any other element is rejected with
+a clear error instead of a panic. All energies are in **Hartree**:
 
 ```bash
 $ sci-form hf3c "$EL" "$COORDS"
@@ -1157,11 +1159,28 @@ $ sci-form optimize-framework "CCO" "$COORDS"
 ### `uhf`, `rohf`
 
 Open-shell Hartree-Fock. The energies are in **Hartree**, the gap in **eV**.
+`uhf` uses separate α/β orbitals and reports `s2_expectation` and
+`spin_contamination`; `rohf` projects onto common spatial orbitals, giving an
+exact `S(S+1)` and a higher (restricted) energy.
 
 ```
 sci-form uhf  <ELEMENTS_JSON> <COORDS_JSON> --charge 0 --multiplicity 2
 sci-form rohf <ELEMENTS_JSON> <COORDS_JSON> --charge 0 --multiplicity 2
 ```
+
+```bash
+$ sci-form uhf "$CH3" --multiplicity 2
+{
+  "total_energy": -39.06969115534437,
+  "gap_ev": 18.89786868022439,
+  "s2_expectation": 0.7586289855325434,
+  "spin_contamination": 0.008628985532543432,
+  "converged": true
+}
+```
+
+See [open-shell HF](/algorithm/open-shell-hf) for the equations and the ROHF
+projection caveat.
 
 ### `pm3-gradient`, `xtb-gradient`
 

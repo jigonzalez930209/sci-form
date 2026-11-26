@@ -169,6 +169,13 @@ pub fn solve_hf3c(
     config: &HfConfig,
 ) -> Result<Hf3cResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
+    for &element in elements {
+        if !matches!(element, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17) {
+            return Err(format!(
+                "HF-3c supports H, C, N, O, F, P, S and Cl; element Z={element} has no STO-3G basis in this backend"
+            ));
+        }
+    }
 
     // Convert positions to Bohr
     let pos_bohr: Vec<[f64; 3]> = positions
@@ -391,5 +398,10 @@ mod tests {
         let result = solve_hf3c(&elements, &positions, &HfConfig::default()).unwrap();
         assert!(result.energy.is_finite());
         assert!(result.orbital_energies.len() == 7); // 7 basis functions
+    }
+    #[test]
+    fn hf3c_rejects_elements_without_a_basis() {
+        let error = solve_hf3c(&[119], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
+        assert!(error.contains("no STO-3G basis"), "{error}");
     }
 }

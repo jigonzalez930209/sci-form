@@ -14,8 +14,8 @@ diagrams and cross-surface parity. Each row is checked one by one.
 ## Inventory
 
 - CLI commands: 120
-- Audited: 18
-- Pending: 102
+- Audited: 26
+- Pending: 94
 
 ## CLI catalogue
 
@@ -39,14 +39,14 @@ diagrams and cross-surface parity. Each row is checked one by one.
 | CLI-016 | `filter-diverse` | Conformers | docs/algorithm/conformer-ensembles.md, docs/api/cli.md | FIXED | Aceptaba longitudes distintas y cutoff 0; ahora exige misma longitud multiplo de 3, no vacio y cutoff>0; indices Butina correctos a cutoff 0.5/0.2; 2 tests guide; docs actualizadas. |
 | CLI-017 | `ensemble` | Conformers | docs/algorithm/property-ensemble.md, docs/api/cli.md | FIXED | pKa_basico se asignaba a etanol (sin N) y la aromaticidad no llegaba a descriptores. Ahora exige N real y propaga flags aromaticos: etanol base null, metilamina 11.1, piridina 5.2, acido acetico 4.15; tests unitarios y guide; pagina property-ensemble y diagrama. |
 | CLI-018 | `ensemble-j-couplings` | Conformers | docs/api/cli.md, docs/guide/cli.md | FIXED | Aceptaba energias desacompasadas, coords no multiplas de 3 y T=0, cayendo al primer conformero o generando NaN. Ahora valida longitudes, coords, energias finitas y T>0; test unitario y guide; seccion Boltzmann con diagrama en nmr-spectroscopy. |
-| CLI-019 | `eht` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-020 | `pm3` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
-| CLI-021 | `xtb` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
-| CLI-022 | `gfn1` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-023 | `gfn2` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PENDING |  |
-| CLI-024 | `hf3c` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
-| CLI-025 | `uhf` | Quantum chemistry | docs/api/cli.md | PENDING |  |
-| CLI-026 | `rohf` | Quantum chemistry | docs/api/cli.md | PENDING |  |
+| CLI-019 | `eht` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PASS | Agua EHT: 6 orbitales, 8 electrones, HOMO -14.800, LUMO -8.437, gap 6.363 eV; casos vacio/longitud/Z=119/k<=0 rechazados; paridad CLI/Python/WASM; F86 vs oraculo numpy PASS; docs con SVG. |
+| CLI-020 | `pm3` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | PM3 agua: Hof -53.235 kcal/mol, gap 16.410 eV, 11 iteraciones, convergido; fallback legacy Z>17 anotado; Z=119 rechazado; paridad CLI/Python/WASM; F42 MOPAC PASS; docs con diagramas. |
+| CLI-021 | `xtb` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | xtb ejecuta GFN2: total -137.9718 eV, gap 14.6297, convergido; misma energia que gfn2; documentacion corregida (no es salida identica, gfn2 anade multipolos). |
+| CLI-022 | `gfn1` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PASS | GFN1 agua: total -156.9727 eV, gap 9.3271, convergido; campos dispersion/e6/e8/halogeno/shell_charges; Z=119 rechazado; F44 vs tblite PASS; paridad Python. |
+| CLI-023 | `gfn2` | Quantum chemistry | docs/algorithm/semiempirical-gradients.md, docs/api/cli.md | PASS | GFN2 agua: total -137.9718 eV, gap 14.6297, dispersion_2_body y multipolos; Z=119 rechazado; F45 vs tblite PASS; paridad Python/WASM. |
+| CLI-024 | `hf3c` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | FIXED | HF-3c con Z=119 hacia panic (slice fuera de rango, exit 101). Ahora valida H/C/N/O/F/P/S/Cl y devuelve error exit 1; test unitario + guide; docs indican el conjunto soportado. |
+| CLI-025 | `uhf` | Quantum chemistry | docs/algorithm/open-shell-hf.md, docs/api/cli.md | PASS | CH3 doblete: total -39.06969 Ha, S2 0.75863 (contaminacion 0.00863), gap 18.898 eV, 33 iteraciones; agua singlete -74.963023 Ha coincide con HF; multiplicidad 0/incompatible y coords mal rechazadas; Python/WASM paridad; pagina open-shell-hf. |
+| CLI-026 | `rohf` | Quantum chemistry | docs/algorithm/open-shell-hf.md, docs/api/cli.md | FIXED | ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion. |
 | CLI-027 | `cisd` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
 | CLI-028 | `ani` | Quantum chemistry | docs/api/cli.md | PENDING |  |
 | CLI-029 | `eeq` | Quantum chemistry | docs/api/cli.md, docs/guide/cli.md | PENDING |  |
@@ -287,6 +287,70 @@ diagrams and cross-surface parity. Each row is checked one by one.
 - Docs: docs/api/cli.md, docs/guide/cli.md
 - Status: **FIXED**
 - Notes: Aceptaba energias desacompasadas, coords no multiplas de 3 y T=0, cayendo al primer conformero o generando NaN. Ahora valida longitudes, coords, energias finitas y T>0; test unitario y guide; seccion Boltzmann con diagrama en nmr-spectroscopy.
+
+### CLI-019 `eht`
+
+- Category: Quantum chemistry
+- Example: `sci-form eht '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **PASS**
+- Notes: Agua EHT: 6 orbitales, 8 electrones, HOMO -14.800, LUMO -8.437, gap 6.363 eV; casos vacio/longitud/Z=119/k<=0 rechazados; paridad CLI/Python/WASM; F86 vs oraculo numpy PASS; docs con SVG.
+
+### CLI-020 `pm3`
+
+- Category: Quantum chemistry
+- Example: `sci-form pm3 '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: PM3 agua: Hof -53.235 kcal/mol, gap 16.410 eV, 11 iteraciones, convergido; fallback legacy Z>17 anotado; Z=119 rechazado; paridad CLI/Python/WASM; F42 MOPAC PASS; docs con diagramas.
+
+### CLI-021 `xtb`
+
+- Category: Quantum chemistry
+- Example: `sci-form xtb '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: xtb ejecuta GFN2: total -137.9718 eV, gap 14.6297, convergido; misma energia que gfn2; documentacion corregida (no es salida identica, gfn2 anade multipolos).
+
+### CLI-022 `gfn1`
+
+- Category: Quantum chemistry
+- Example: `sci-form gfn1 '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **PASS**
+- Notes: GFN1 agua: total -156.9727 eV, gap 9.3271, convergido; campos dispersion/e6/e8/halogeno/shell_charges; Z=119 rechazado; F44 vs tblite PASS; paridad Python.
+
+### CLI-023 `gfn2`
+
+- Category: Quantum chemistry
+- Example: `sci-form gfn2 '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/algorithm/semiempirical-gradients.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: GFN2 agua: total -137.9718 eV, gap 14.6297, dispersion_2_body y multipolos; Z=119 rechazado; F45 vs tblite PASS; paridad Python/WASM.
+
+### CLI-024 `hf3c`
+
+- Category: Quantum chemistry
+- Example: `sci-form hf3c '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'`
+- Docs: docs/api/cli.md, docs/guide/cli.md
+- Status: **FIXED**
+- Notes: HF-3c con Z=119 hacia panic (slice fuera de rango, exit 101). Ahora valida H/C/N/O/F/P/S/Cl y devuelve error exit 1; test unitario + guide; docs indican el conjunto soportado.
+
+### CLI-025 `uhf`
+
+- Category: Quantum chemistry
+- Example: `sci-form uhf '[6,1,1,1]' '[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]' --multiplicity 2`
+- Docs: docs/algorithm/open-shell-hf.md, docs/api/cli.md
+- Status: **PASS**
+- Notes: CH3 doblete: total -39.06969 Ha, S2 0.75863 (contaminacion 0.00863), gap 18.898 eV, 33 iteraciones; agua singlete -74.963023 Ha coincide con HF; multiplicidad 0/incompatible y coords mal rechazadas; Python/WASM paridad; pagina open-shell-hf.
+
+### CLI-026 `rohf`
+
+- Category: Quantum chemistry
+- Example: `sci-form rohf '[6,1,1,1]' '[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]' --multiplicity 2`
+- Docs: docs/algorithm/open-shell-hf.md, docs/api/cli.md
+- Status: **FIXED**
+- Notes: ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion.
 
 ## Queue
 

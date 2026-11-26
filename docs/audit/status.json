@@ -70,5 +70,37 @@
   "CLI-018": {
     "status": "FIXED",
     "notes": "Aceptaba energias desacompasadas, coords no multiplas de 3 y T=0, cayendo al primer conformero o generando NaN. Ahora valida longitudes, coords, energias finitas y T>0; test unitario y guide; seccion Boltzmann con diagrama en nmr-spectroscopy."
+  },
+  "CLI-019": {
+    "status": "PASS",
+    "notes": "Agua EHT: 6 orbitales, 8 electrones, HOMO -14.800, LUMO -8.437, gap 6.363 eV; casos vacio/longitud/Z=119/k<=0 rechazados; paridad CLI/Python/WASM; F86 vs oraculo numpy PASS; docs con SVG."
+  },
+  "CLI-020": {
+    "status": "PASS",
+    "notes": "PM3 agua: Hof -53.235 kcal/mol, gap 16.410 eV, 11 iteraciones, convergido; fallback legacy Z>17 anotado; Z=119 rechazado; paridad CLI/Python/WASM; F42 MOPAC PASS; docs con diagramas."
+  },
+  "CLI-021": {
+    "status": "PASS",
+    "notes": "xtb ejecuta GFN2: total -137.9718 eV, gap 14.6297, convergido; misma energia que gfn2; documentacion corregida (no es salida identica, gfn2 anade multipolos)."
+  },
+  "CLI-022": {
+    "status": "PASS",
+    "notes": "GFN1 agua: total -156.9727 eV, gap 9.3271, convergido; campos dispersion/e6/e8/halogeno/shell_charges; Z=119 rechazado; F44 vs tblite PASS; paridad Python."
+  },
+  "CLI-023": {
+    "status": "PASS",
+    "notes": "GFN2 agua: total -137.9718 eV, gap 14.6297, dispersion_2_body y multipolos; Z=119 rechazado; F45 vs tblite PASS; paridad Python/WASM."
+  },
+  "CLI-024": {
+    "status": "FIXED",
+    "notes": "HF-3c con Z=119 hacia panic (slice fuera de rango, exit 101). Ahora valida H/C/N/O/F/P/S/Cl y devuelve error exit 1; test unitario + guide; docs indican el conjunto soportado."
+  },
+  "CLI-025": {
+    "status": "PASS",
+    "notes": "CH3 doblete: total -39.06969 Ha, S2 0.75863 (contaminacion 0.00863), gap 18.898 eV, 33 iteraciones; agua singlete -74.963023 Ha coincide con HF; multiplicidad 0/incompatible y coords mal rechazadas; Python/WASM paridad; pagina open-shell-hf."
+  },
+  "CLI-026": {
+    "status": "FIXED",
+    "notes": "ROHF reportaba la energia UHF tras proyectar densidades (total identico a UHF). Ahora reconstruye Fock y energia desde la densidad proyectada: -39.066274 Ha (> UHF), S2=0.75 exacto, e_elec+e_nuc=total; test de regresion y pagina open-shell-hf con caveat de proyeccion."
   }
 }

@@ -211,3 +211,15 @@ fn ensemble_j_couplings_rejects_mismatched_energies() {
     let text = String::from_utf8_lossy(&out.stderr);
     assert!(text.contains("same length"), "{text}");
 }
+
+#[test]
+fn hf3c_rejects_an_unsupported_element_without_panicking() {
+    let out = Command::new(bin())
+        .args(["hf3c", "[119]", "[0,0,0]"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stderr);
+    assert!(text.contains("no STO-3G basis"), "{text}");
+    assert!(!text.contains("panicked"), "{text}");
+}
