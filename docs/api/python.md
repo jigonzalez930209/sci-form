@@ -794,7 +794,7 @@ ANI-TM atomic environment vectors over the extended element set (24 elements). D
 | `Gfn1Result` | as `XtbResult` plus `dispersion_energy` (eV), `shell_charges` (e) |
 | `Gfn2Result` | as `XtbResult` plus `dispersion_energy` (eV), `dispersion_2_body_energy` (eV), `halogen_bond_energy` (eV), `atomic_dipoles` (Debye), `atomic_quadrupoles` |
 | `Hf3cResult` | `energy`, `hf_energy`, `nuclear_repulsion`, `d3_energy`, `gcp_energy`, `srb_energy`, `orbital_energies` (Hartree), `scf_iterations`, `converged`, `n_basis`, `n_electrons`, `homo_energy`, `lumo_energy`, `gap` (Hartree), `mulliken_charges` (e) |
-| `AniResult` | `energy` (Hartree), `forces` (Hartree/Å), `species`, `atomic_energies` (Hartree), `aevs` |
+| `AniResult` | `energy` (Hartree), `forces` (Hartree/Å), `species`, `atomic_energies` (Hartree) |
 | `CisdResult` | `excitations`, `correlation_energy` (Hartree), `n_csfs`, `approximation`, `scf_energy` (Hartree), `scf_converged`, `n_basis`, `n_occupied` |
 | `CisdExcitation` | `energy` (Hartree), `energy_ev` (eV), `wavelength_nm`, `oscillator_strength`, `dominant_transition`, `character`, `singles_weight` |
 | `AniTmAevs` | `aev_length`, `aevs`, `n_atoms` |

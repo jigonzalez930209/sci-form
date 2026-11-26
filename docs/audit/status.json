@@ -106,5 +106,9 @@
   "CLI-027": {
     "status": "FIXED",
     "notes": "CISD aceptaba n_states=0, radicales de capa abierta y elementos sin base STO-3G (Z=119 panico, exit 101); dominant_transition devolvia (virtual, ocupado) al reves. Ahora comparte compute_cisd_from_geometry con CLI/Python/WASM, exige n_states>=1, capa cerrada y H/C/N/O/F/P/S/Cl, y devuelve (ocupado, virtual): agua HOMO 4 -> LUMO 5, E_corr -0.04885002 Ha (PySCF -0.04885003), 141 CSFs, aproximacion full; tests Rust/CLI y pagina configuration-interaction."
+  },
+  "CLI-028": {
+    "status": "FIXED",
+    "notes": "El CLI ani solo construia redes para H/C/N/O, aunque ANI_ELEMENTS y la documentacion incluyen F/S/Cl: esos tres elementos fallaban con 'No model weights'. Ahora usa ANI_ELEMENTS (7 elementos); agua 0.240398 Ha y fuerzas identicas en CLI/Python/WASM; 22 tests ANI (incluye fuerzas vs diferencias finitas); Python devuelve ValueError para elementos no soportados; docs con ejemplo real y unidades Hartree corregidas."
   }
 }

@@ -161,7 +161,7 @@ pub fn cmd_ani(elements: &str, coords: &str) {
     // call fail with an input-dimension mismatch.
     let aev_len = sci_form::ani::aev_params::default_ani2x_params().total_aev_length();
     let mut network_map = std::collections::HashMap::new();
-    for &element in &[1u8, 6, 7, 8] {
+    for &element in &sci_form::ani::aev_params::ANI_ELEMENTS {
         network_map.insert(element, sci_form::ani::weights::make_test_model(aev_len));
     }
     let config = sci_form::ani::api::AniConfig {

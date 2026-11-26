@@ -256,3 +256,23 @@ fn cisd_reports_full_ci_for_water_and_rejects_invalid_inputs() {
     assert_eq!(radical.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&radical.stderr).contains("closed-shell"));
 }
+
+#[test]
+fn ani_supports_every_documented_element() {
+    for element in ["[9]", "[16]", "[17]"] {
+        let out = Command::new(bin())
+            .args(["ani", element, "[0,0,0]"])
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(0), "element {element}");
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["aevs"][0].as_array().unwrap().len(), 4032);
+    }
+
+    let unsupported = Command::new(bin())
+        .args(["ani", "[2]", "[0,0,0]"])
+        .output()
+        .unwrap();
+    assert_eq!(unsupported.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&unsupported.stderr).contains("Unsupported element Z=2"));
+}

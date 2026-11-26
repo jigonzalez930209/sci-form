@@ -3603,7 +3603,7 @@ pub fn compute_mp2_energy(
 /// `elements`: atomic numbers (supported: H, C, N, O, F, S, Cl).
 /// `positions`: Cartesian coordinates in Å, one `[x,y,z]` per atom.
 ///
-/// The energy is in kcal/mol and the forces (when requested) in kcal/mol/Å.
+/// The energy is in Hartree and the forces (when requested) in Hartree/Å.
 ///
 /// # Errors
 ///

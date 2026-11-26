@@ -97,7 +97,7 @@ let positions = [
 // default parameters), otherwise the call fails with a dimension mismatch.
 let aev_len = default_ani2x_params().total_aev_length();
 let mut models: HashMap<u8, _> = HashMap::new();
-for &z in &[1u8, 6, 7, 8] {
+for &z in &sci_form::ani::aev_params::ANI_ELEMENTS {
     models.insert(z, make_test_model(aev_len));
 }
 
@@ -129,15 +129,23 @@ import sci_form
 elements = [8, 1, 1]
 coords = [0.0, 0.0, 0.117, 0.0, 0.757, -0.469, 0.0, -0.757, -0.469]
 
-plan = sci_form.system_method_plan(elements)
-print(plan.force_field_energy.methods)  # ANI details
-
-res = sci_form.compare_methods(
-    smiles="O",
-    elements=elements,
-    coords=coords
-)
+ani = sci_form.compute_ani(elements, coords)   # H, C, N, O, F, S, Cl
+print(ani.energy, ani.forces)                  # Hartree, Hartree/Å
 ```
+
+The same caveat applies: `compute_ani` uses the in-tree test networks, so the
+numbers exercise the inference path but are not ANI-2x energies. For method
+selection inside the larger workflow, `system_method_plan` and
+`compare_methods` report ANI as an available force-field/energy method.
+
+### CLI
+
+```bash
+sci-form ani "[8,1,1]" "$WATER"
+```
+
+The command writes the test-network warning to stderr and the JSON result
+(energy, forces, species, per-atom energies and AEVs) to stdout.
 
 ## Benchmarks & Validation
 

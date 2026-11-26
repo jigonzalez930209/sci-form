@@ -125,7 +125,7 @@ fn compute_ani(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniResultPy> {
             species: r.species,
             atomic_energies: r.atomic_energies,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::value_error)
 }
 
 /// Compute the ESP grid and return the full result.

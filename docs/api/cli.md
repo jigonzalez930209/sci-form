@@ -1071,19 +1071,22 @@ Run an ANI ML-potential calculation. Energy in **Hartree**, forces in **Hartree/
 sci-form ani <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
-The CLI builds a small internally generated network whose input dimension matches the real AEV
-length (4032 with the default parameters), so the reported energies are **not** physically
-meaningful ANI-2x energies — see
+Supported elements are H, C, N, O, F, S and Cl. The CLI builds a small
+internally generated network whose input dimension matches the real AEV length
+(4032 with the default parameters), so the reported energies are **not**
+physically meaningful ANI-2x energies — see
 [Machine Learning Potentials](../algorithm/machine-learning-potentials.md).
+The CLI prints a warning to **stderr** on every successful call.
 
 ```bash
-$ sci-form ani "$EL" "$COORDS"
+$ sci-form ani "[8,1,1]" "$WATER"
+note: using randomly-initialized test networks (4032 AEV inputs); energies are not physically meaningful.
 {
-  "energy": 4.403698521286101,
-  "forces": [[-1.5078480065994087, 0.29679825434186385, 0.29679355927487694], "..."],
-  "species": [6, 6, 8, "..."],
-  "atomic_energies": [0.5741402307662766, 0.4447433910543191, 0.698298154587427, "..."],
-  "aevs": [[0.40703985420692895, 0.7576920324602711, "..."], "..."]
+  "energy": 0.24039815639211026,
+  "forces": [[-0.0, -2.908800286085117e-16, 1.085656768540342], "..."],
+  "species": [8, 1, 1],
+  "atomic_energies": [0.15279084744382998, 0.043803654474140134, 0.043803654474140134],
+  "aevs": [[1.1250764966181825, 0.07290117844712722, "..."], "..."]
 }
 ```
 

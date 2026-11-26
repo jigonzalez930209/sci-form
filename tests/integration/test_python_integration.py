@@ -251,6 +251,11 @@ def test_getaway():
 def test_ani():
     result = sci_form.ani_calculate(E, C)
     assert len(result.forces) == 3
+    assert finite(result.energy)
+    for element in (9, 16, 17):
+        assert finite(sci_form.compute_ani([element], [0.0, 0.0, 0.0]).energy)
+    with pytest.raises(ValueError):
+        sci_form.compute_ani([2], [0.0, 0.0, 0.0])
 
 
 def test_aevs_tm():
