@@ -1327,11 +1327,21 @@ def test_reaction_network_discovery_validates_rules():
         {**config["rules"][0], "reactants": []},
         {**config["rules"][0], "products": []},
         {**config["rules"][0], "prefactor_s_inv": 0.0},
+        {**config["rules"][0], "reactants": ["Q"]},
+        {**config["rules"][0], "products": ["Q"]},
     ]:
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             sci_form.discover_reaction_network(
                 json.dumps({**config, "rules": [rule]})
             )
+    for patch in [
+        {"initial_species": []},
+        {"rules": []},
+        {"max_depth": 0},
+        {"max_species": 0},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.discover_reaction_network(json.dumps({**config, **patch}))
     with pytest.raises(ValueError):
         sci_form.discover_reaction_network("notjson")
 

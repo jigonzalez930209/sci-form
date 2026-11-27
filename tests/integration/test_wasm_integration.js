@@ -631,6 +631,35 @@ test('Reaction-network discovery validates deserialized rules', () => {
     );
     assert(result.error !== undefined, 'invalid rule must be an error');
   }
+  for (const trouble of [
+    { initial_species: [] },
+    { rules: [] },
+    { max_depth: 0 },
+    { max_species: 0 },
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.discover_reaction_network(JSON.stringify({ ...config, ...trouble })),
+      ).error !== undefined,
+      'invalid network config must be an error',
+    );
+  }
+  for (const badRule of [
+    { reactants: ['Q'] },
+    { products: ['Q'] },
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.discover_reaction_network(
+          JSON.stringify({
+            ...config,
+            rules: [{ ...config.rules[0], ...badRule }],
+          }),
+        ),
+      ).error !== undefined,
+      'invalid SMILES in a rule must be an error',
+    );
+  }
   assert(
     JSON.parse(wasm.discover_reaction_network('notjson')).error !== undefined,
     'invalid JSON must be an error',

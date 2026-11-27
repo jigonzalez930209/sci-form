@@ -261,7 +261,7 @@ fn compute_gcmc_isotherm(
 fn discover_reaction_network(config_json: &str) -> PyResult<String> {
     let config: sci_form_core::networks::TemplateNetworkConfig =
         parse_json(config_json, "reaction-network config")?;
-    let result = config.discover().map_err(engine_error)?;
+    let result = config.discover().map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 

@@ -525,13 +525,31 @@ pub struct TemplateNetworkConfig {
 
 impl TemplateNetworkConfig {
     /// Discover the network from the serialisable template rules.
+    ///
+    /// Deserialized rules are canonicalised before discovery, so a rule written
+    /// as `OCC` matches the canonical `CCO` species and an invalid SMILES
+    /// fragment is rejected instead of silently never matching.
     pub fn discover(&self) -> Result<ReactionNetwork, SciFormError> {
-        let rules: Vec<Box<dyn ReactionRule>> = self
-            .rules
-            .iter()
-            .cloned()
-            .map(|rule| Box::new(rule) as Box<dyn ReactionRule>)
-            .collect();
+        let mut rules: Vec<Box<dyn ReactionRule>> = Vec::with_capacity(self.rules.len());
+        for rule in &self.rules {
+            let reactants = rule
+                .reactants
+                .iter()
+                .map(|smiles| canonical(smiles))
+                .collect::<Result<Vec<_>, _>>()?;
+            let products = rule
+                .products
+                .iter()
+                .map(|smiles| canonical(smiles))
+                .collect::<Result<Vec<_>, _>>()?;
+            rules.push(Box::new(TemplateRule {
+                name: rule.name.clone(),
+                reactants,
+                products,
+                barrier_ev: rule.barrier_ev,
+                prefactor_s_inv: rule.prefactor_s_inv,
+            }) as Box<dyn ReactionRule>);
+        }
         discover_reaction_network(&NetworkDiscoveryConfig {
             initial_species: self.initial_species.clone(),
             rules,
@@ -786,6 +804,44 @@ mod tests {
             Box::new(TemplateRule::new("C1", &["C"], &["CC"], 0.05, Some(1.0e12)).unwrap()),
             Box::new(TemplateRule::new("C2", &["CC"], &["CCC"], 0.05, Some(1.0e12)).unwrap()),
         ]
+    }
+
+    #[test]
+    fn template_config_canonicalises_and_rejects_invalid_rule_smiles() {
+        let config = TemplateNetworkConfig {
+            initial_species: vec!["CCO".into()],
+            rules: vec![TemplateRule {
+                name: "iso".into(),
+                reactants: vec!["OCC".into()],
+                products: vec!["CC=O".into()],
+                barrier_ev: 0.1,
+                prefactor_s_inv: None,
+            }],
+            max_depth: 1,
+            max_species: 5,
+        };
+        let network = config.discover().unwrap();
+        assert!(network
+            .species
+            .iter()
+            .any(|species| species.smiles == "OCC"));
+        assert!(network.edges.iter().any(|edge| edge.barrier_ev == 0.1));
+
+        for (reactant, product) in [("Q", "CC"), ("CCO", "Q")] {
+            let broken = TemplateNetworkConfig {
+                initial_species: vec!["CCO".into()],
+                rules: vec![TemplateRule {
+                    name: "bad".into(),
+                    reactants: vec![reactant.into()],
+                    products: vec![product.into()],
+                    barrier_ev: 0.1,
+                    prefactor_s_inv: None,
+                }],
+                max_depth: 1,
+                max_species: 5,
+            };
+            assert!(broken.discover().is_err());
+        }
     }
 
     #[test]

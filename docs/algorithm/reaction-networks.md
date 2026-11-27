@@ -181,6 +181,13 @@ and prefactor come from the rule.
 | Seed determinism | Replay + depth/species caps | 0 violations (F128) |
 | Barrier accuracy | Experimental torsional/inversion barriers | MAE 0.575 kcal/mol (F133) |
 
+Malformed discovery input is an input error: Python raises `ValueError` for an
+empty initial-species list, no rules, zero depth/species caps, negative
+barriers, zero prefactors, empty reactants/products and invalid SMILES.
+WASM returns `{"error": "..."}`. Deserialized template rules are canonicalised
+before matching, so `OCC` matches the canonical `CCO` species and an invalid
+fragment is rejected instead of silently producing no match.
+
 ## Limitations
 
 - Template rules are explicit; the SMIRKS adapter supports only mapped
