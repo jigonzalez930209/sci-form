@@ -801,7 +801,7 @@ The table records the binding or CLI feature that still exposes each entry point
 | Riemannian | core (alias `experimental-riemannian`) | - | - | - | `/svg/experimental-riemannian.svg` |
 | KPM | core (alias `experimental-kpm`) | - | - | - | `/svg/experimental-kpm.svg` |
 | SDR | core (alias `experimental-sdr`) | - | - | - | `/svg/experimental-sdr.svg` |
-| MBH | `beta-mbh` (gated) | - | - | - | `/svg/experimental-mbh.svg` |
+| MBH | `beta-mbh` (gated) | `beta_compute_mbh_frequencies` (alias `mbh_frequencies`) | `beta_compute_mbh_frequencies` | - | `/svg/experimental-mbh.svg` |
 | GSM | core (alias `experimental-gsm`) | - | - | - | `/svg/experimental-gsm.svg` |
 
 Related theory docs:

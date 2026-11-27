@@ -195,9 +195,13 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### B2 — MBH (`beta-mbh`)
 
-- `beta::mbh::compute_mbh_frequencies(elements, positions, rings, energy_fn, config)` → MbhResult
-  - (frequencies_cm⁻¹, n_blocks, n_flexible, n_dof_reduced, speedup factor)
-  - Reduced-dimension Hessian for large molecules
+- `beta::mbh::compute_mbh_frequencies_checked(elements, positions, rings, energy_fn, config)` → `Result<MbhResult, String>`
+  - `energy_fn: Fn(&[f64]) -> Result<f64, String>`; validates 3N geometry, elements, `fd_step`, rings and finite energies
+  - Returns `frequencies_cm⁻¹`, `n_blocks`, `n_flexible`, `n_dof_reduced`, `n_dof_full`, `speedup`
+- `compute_mbh_frequencies` is the legacy non-fallible variant (empty result on invalid input)
+- Python: `beta_compute_mbh_frequencies(elements, coords, smiles, fd_step=0.005)`
+- WASM: `beta_compute_mbh_frequencies(elements_json, coords_json, smiles)` (fixed 0.005 Å step)
+- Fused rings merge into one block; rings >8 atoms and non-ring atoms stay flexible
 
 ### B3 — RandNLA (`beta-randnla`)
 

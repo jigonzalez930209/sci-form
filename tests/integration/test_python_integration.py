@@ -1576,6 +1576,66 @@ def test_beta_kpm_mulliken_aggregates_valence_charges():
         sci_form.beta.beta_compute_kpm_mulliken([8, 1, 1], [0.0, 0.0])
 
 
+CCO_UFF_OPT = [
+    -0.9138388263062978, 0.1659622778130684, -0.011561960402451719,
+    0.4702358374909511, -0.4712504165865102, -0.024641340010557483,
+    1.393391232064697, 0.35426466160339426, 0.6314939225924451,
+    -0.8934735945395321, 1.1340471859809178, -0.5554826269254093,
+    -1.6415841688179094, -0.5097096909833166, -0.5083681971024401,
+    -1.241489019262338, 0.341709735175816, 1.034994779195849,
+    0.7917249063721054, -0.6608383839339229, -1.0738937659471182,
+    0.4254716809142895, -1.4471741715927897, 0.5032422779428478,
+    1.6095619520840005, 1.0929888025233394, 0.004216910656836959,
+]
+
+
+def test_beta_mbh_frequencies_validation_and_spectrum():
+    beta = pytest.importorskip("sci_form.beta")
+    if not hasattr(beta, "beta_compute_mbh_frequencies"):
+        pytest.skip("the beta-mbh feature is not built into this wheel")
+
+    result = beta.beta_compute_mbh_frequencies(
+        [6, 6, 8, 1, 1, 1, 1, 1, 1], CCO_UFF_OPT, "CCO"
+    )
+    assert len(result.frequencies) == 27
+    assert result.n_blocks == 0
+    assert result.n_flexible == 9
+    assert result.n_dof_reduced == result.n_dof_full == 27
+    assert result.speedup == 1.0
+    assert all(math.isfinite(f) for f in result.frequencies)
+    assert result.frequencies == sorted(result.frequencies)
+    assert result.frequencies[0] == pytest.approx(-2.54, abs=0.1)
+    assert result.frequencies[-1] == pytest.approx(3741.52, abs=0.1)
+
+    benzene = sci_form.embed("c1ccccc1", seed=42)
+    ring = beta.beta_compute_mbh_frequencies(
+        list(benzene.elements), list(benzene.coords), "c1ccccc1"
+    )
+    assert ring.n_blocks == 1
+    assert ring.n_flexible == 6
+    assert ring.n_dof_reduced == 24
+    assert ring.n_dof_full == 36
+    assert ring.speedup == pytest.approx(1.5)
+    assert len(ring.frequencies) == 24
+
+    with pytest.raises(ValueError):
+        beta.beta_compute_mbh_frequencies(
+            [6, 6, 8, 1, 1, 1, 1, 1, 1], CCO_UFF_OPT, "notasmiles"
+        )
+    with pytest.raises(ValueError):
+        beta.beta_compute_mbh_frequencies(
+            [6, 6, 26, 1, 1, 1, 1, 1, 1], CCO_UFF_OPT, "CCO"
+        )
+    with pytest.raises(ValueError):
+        beta.beta_compute_mbh_frequencies(
+            [6, 6, 8, 1, 1, 1, 1, 1, 1], CCO_UFF_OPT, "CCO", fd_step=0.0
+        )
+    with pytest.raises(ValueError):
+        beta.beta_compute_mbh_frequencies(
+            [6, 6, 8, 1, 1, 1, 1, 1, 1], CCO_UFF_OPT[:-1], "CCO"
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

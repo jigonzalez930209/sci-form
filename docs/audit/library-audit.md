@@ -26,11 +26,13 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-012 | `beta_compute_kpm_mulliken` (Python/WASM) | FIXED | **Behaviour:** water at the default order 100 now gives O = −1.1709 e, H = +0.5856/+0.5855 e (sum 0.0001 e), 6 orbital populations summing to 7.9999 e, `n_electrons_target=8`; the exact EHT population differs by at most 0.0012 e. **Fix:** the binding used the atomic number (O = 8) instead of the EHT valence count (O = 6) and then summed one charge per **basis function** as if each were an atom, producing O = +24.83 e. Added `compute_kpm_mulliken_atoms` with explicit basis→atom mapping, valence charges and validation (`Result`; finite square matrices, positive valence charges, `n_electrons>0`, `order>=1`, non-negative temperature); Python/WASM now return per-atom charges and per-orbital populations. The legacy `compute_kpm_mulliken` is documented as one-basis-per-atom. **Docs:** corrected Rust/Python/WASM examples and schemas in [KPM](/experimental/kpm) and [beta](/experimental/beta), added a Mermaid density/charge flow and measured validation table. **Tests:** `test_kpm_mulliken_atoms_aggregates_per_atom`, updated `b2_kpm_mulliken_vs_eht_population` (now asserts <0.01 e vs EHT), Python `test_beta_kpm_mulliken_aggregates_valence_charges`, Node beta-subpath case. |
 
+| LIB-013 | `beta_compute_mbh_frequencies` (Python/WASM) | FIXED | **Behaviour:** UFF-optimized ethanol (9 atoms, `fd_step=0.005 Å`) returns 27 finite sorted modes, the first six near zero (−2.54, 3.83, 3.99, 4.83, 5.67, 6.64 cm⁻¹) and the highest 2945.84/2947.29/2955.21/3741.52 cm⁻¹; benzene gives 24/36 DOF (speedup 1.5) and naphthalene 30/54 (1.8) after fused-ring merging. **Fixes:** Python silently swallowed UFF and SSSR errors (`unwrap_or(0.0)`), so invalid SMILES returned 27 zero frequencies; `fd_step=0` returned NaNs and a 26-value coordinate array panicked. WASM also ignored SSSR/UFF failures. Added `compute_mbh_frequencies_checked` (finite 3N geometry, supported elements, `fd_step>0`, valid rings, finite energies/frequencies) and routed both bindings through it; both now require `elements` to match the SMILES atom order. **Scientific fixes:** overlapping/fused rings are merged by union-find instead of dropping later rings (the docs claimed merging); block translation/rotation columns are geometric and mass enters only through `M_red = LᵀML` (previously block columns carried `sqrt(m)` and were mass-weighted again). **Docs:** corrected the dedicated [Mobile Block Hessian](/experimental/mbh) page (real signatures/schemas, pipeline diagram, fused-ring/DOF limits, measured ethanol and DOF table) and replaced the stale duplicate in [beta](/experimental/beta) with a link. **Tests:** `f92_checked_mbh_validates_inputs_and_energy`, fused-ring/projection tests, Python and Node MBH cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`beta_compute_mbh_frequencies`, `beta_solve_eht_randnla`,
-`beta_compute_cpm_charges`, `alpha_compute_dft`, the remaining `beta_*`/`alpha_*`
-research exports, `compute_md_trajectory_npt` (if/when implemented), and the
-`evaluate_mlip` ONNX path. `compute_reaction_dynamics` remains BLOCKED on the
-atom-mapping defect recorded in LIB-010.
+`beta_solve_eht_randnla`, `beta_compute_cpm_charges`, `alpha_compute_dft`, the
+remaining `beta_*`/`alpha_*` research exports, `compute_md_trajectory_npt`
+(if/when implemented), and the `evaluate_mlip` ONNX path.
+`compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
+in LIB-010.

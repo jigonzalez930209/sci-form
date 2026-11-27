@@ -1147,6 +1147,62 @@ test('Beta KPM Mulliken aggregates per atom with valence charges', () => {
   );
 });
 
+test('Beta MBH validates topology and returns finite frequencies', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const coords = [
+    -0.9138388263062978, 0.1659622778130684, -0.011561960402451719,
+    0.4702358374909511, -0.4712504165865102, -0.024641340010557483,
+    1.393391232064697, 0.35426466160339426, 0.6314939225924451,
+    -0.8934735945395321, 1.1340471859809178, -0.5554826269254093,
+    -1.6415841688179094, -0.5097096909833166, -0.5083681971024401,
+    -1.241489019262338, 0.341709735175816, 1.034994779195849,
+    0.7917249063721054, -0.6608383839339229, -1.0738937659471182,
+    0.4254716809142895, -1.4471741715927897, 0.5032422779428478,
+    1.6095619520840005, 1.0929888025233394, 0.004216910656836959,
+  ];
+  const elements = [6, 6, 8, 1, 1, 1, 1, 1, 1];
+  const result = JSON.parse(
+    beta.beta_compute_mbh_frequencies(JSON.stringify(elements), JSON.stringify(coords), 'CCO'),
+  );
+  assert(!result.error, `MBH error: ${result.error}`);
+  assert(result.frequencies.length === 27, `frequencies = ${result.frequencies.length}`);
+  assert(result.n_blocks === 0 && result.n_flexible === 9, 'full flexible decomposition');
+  assert(result.n_dof_reduced === 27 && result.n_dof_full === 27, 'DOF');
+  assert(result.speedup === 1, 'speedup');
+  assert(result.frequencies.every(Number.isFinite), 'finite frequencies');
+  assert(
+    result.frequencies.every((f, i) => i === 0 || result.frequencies[i - 1] <= f),
+    'sorted frequencies',
+  );
+  assert(Math.abs(result.frequencies[0] + 2.54) < 0.1, `lowest = ${result.frequencies[0]}`);
+  assert(Math.abs(result.frequencies[26] - 3741.52) < 0.1, `highest = ${result.frequencies[26]}`);
+
+  const benzene = JSON.parse(wasm.embed('c1ccccc1', 42));
+  const ring = JSON.parse(
+    beta.beta_compute_mbh_frequencies(
+      JSON.stringify(benzene.elements), JSON.stringify(benzene.coords), 'c1ccccc1',
+    ),
+  );
+  assert(!ring.error, `benzene MBH error: ${ring.error}`);
+  assert(ring.n_blocks === 1 && ring.n_flexible === 6, 'ring block');
+  assert(ring.n_dof_reduced === 24 && ring.n_dof_full === 36, 'ring DOF');
+  assert(Math.abs(ring.speedup - 1.5) < 1e-12, 'ring speedup');
+  assert(ring.frequencies.length === 24, 'ring frequencies');
+
+  const errors = [
+    beta.beta_compute_mbh_frequencies(JSON.stringify(elements), JSON.stringify(coords), 'notasmiles'),
+    beta.beta_compute_mbh_frequencies(
+      JSON.stringify([6, 6, 26, 1, 1, 1, 1, 1, 1]), JSON.stringify(coords), 'CCO',
+    ),
+    beta.beta_compute_mbh_frequencies(
+      JSON.stringify(elements), JSON.stringify(coords.slice(0, -1)), 'CCO',
+    ),
+  ];
+  for (const raw of errors) {
+    assert(JSON.parse(raw).error !== undefined, `expected an error, got ${raw}`);
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

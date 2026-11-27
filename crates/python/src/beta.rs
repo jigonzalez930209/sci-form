@@ -168,7 +168,7 @@ mod kpm_py {
 #[cfg(feature = "beta-mbh")]
 mod mbh_py {
     use pyo3::prelude::*;
-    use sci_form_core::beta::mbh::hessian::{compute_mbh_frequencies, MbhConfig};
+    use sci_form_core::beta::mbh::hessian::{compute_mbh_frequencies_checked, MbhConfig};
 
     #[pyclass(name = "MbhResult")]
     #[derive(Clone)]
@@ -205,21 +205,42 @@ mod mbh_py {
         smiles: &str,
         fd_step: f64,
     ) -> PyResult<MbhResultPy> {
-        let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let rings: Vec<(Vec<usize>, bool)> = match sci_form_core::compute_sssr(smiles) {
-            Ok(s) => s
-                .rings
-                .iter()
-                .map(|r| (r.atoms.clone(), r.is_aromatic))
-                .collect(),
-            Err(_) => vec![],
-        };
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        let positions: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let mol = sci_form_core::graph::Molecule::from_smiles(smiles)
+            .map_err(|error| crate::errors::smiles_or_engine_error(error, smiles))?;
+        let smiles_elements: Vec<u8> = mol
+            .graph
+            .node_indices()
+            .map(|index| mol.graph[index].element)
+            .collect();
+        if smiles_elements != elements {
+            return Err(crate::errors::value_error(format!(
+                "Invalid 'elements': SMILES '{smiles}' has {} atoms {:?}, got {} atoms {:?}.",
+                smiles_elements.len(),
+                smiles_elements,
+                elements.len(),
+                elements
+            )));
+        }
+        let rings: Vec<(Vec<usize>, bool)> = sci_form_core::compute_sssr(smiles)
+            .map_err(|error| crate::errors::smiles_or_engine_error(error.to_string(), smiles))?
+            .rings
+            .iter()
+            .map(|r| (r.atoms.clone(), r.is_aromatic))
+            .collect();
         let config = MbhConfig { fd_step };
         let owned_smiles = smiles.to_string();
-        let energy_fn = move |c: &[f64]| -> f64 {
-            sci_form_core::compute_uff_energy(&owned_smiles, c).unwrap_or(0.0)
+        let energy_fn = move |c: &[f64]| -> Result<f64, String> {
+            sci_form_core::compute_uff_energy(&owned_smiles, c).map_err(|error| error.to_string())
         };
-        let r = compute_mbh_frequencies(&elements, &positions, &rings, &energy_fn, &config);
+        let r = compute_mbh_frequencies_checked(&elements, &positions, &rings, &energy_fn, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(MbhResultPy {
             frequencies: r.frequencies,
             n_blocks: r.n_blocks,

@@ -41,8 +41,11 @@ pub struct BlockDecomposition {
 }
 
 /// Atomic masses for vibrational analysis.
-fn atomic_mass(z: u8) -> f64 {
-    match z {
+///
+/// Returns `None` for elements without an MBH mass parameter so the checked
+/// frequency entry point can reject them instead of silently using carbon.
+pub(crate) fn atomic_mass(z: u8) -> Option<f64> {
+    Some(match z {
         1 => 1.008,
         5 => 10.81,
         6 => 12.011,
@@ -55,44 +58,106 @@ fn atomic_mass(z: u8) -> f64 {
         17 => 35.453,
         35 => 79.904,
         53 => 126.904,
-        _ => 12.011, // default carbon
-    }
+        _ => return None,
+    })
+}
+
+/// Mass for the unchecked projection helpers.
+///
+/// The checked frequency path validates every element before reaching here;
+/// the fallback only keeps the legacy public helpers total for unsupported
+/// input.
+fn atomic_mass_or_default(z: u8) -> f64 {
+    atomic_mass(z).unwrap_or(12.011)
 }
 
 /// Detect rigid blocks from ring information.
 ///
 /// Uses ring data (atom indices, aromaticity) to identify rigid groups.
-/// Atoms not in any ring are classified as flexible.
+/// Rings up to 8 atoms are considered rigid; overlapping rings (fused
+/// systems) are merged into one block. Atoms not in any retained ring are
+/// classified as flexible.
 pub fn detect_rigid_blocks(
     n_atoms: usize,
     elements: &[u8],
     positions: &[[f64; 3]],
     rings: &[(Vec<usize>, bool)], // (atom_indices, is_aromatic)
 ) -> BlockDecomposition {
-    let mut atom_in_block = vec![false; n_atoms];
+    // Union-find over rings so that fused/overlapping ring sets become a
+    // single rigid block instead of silently dropping the later ring.
+    fn find(parent: &mut [usize], mut index: usize) -> usize {
+        while parent[index] != index {
+            parent[index] = parent[parent[index]];
+            index = parent[index];
+        }
+        index
+    }
+    fn union(parent: &mut [usize], left: usize, right: usize) {
+        let left_root = find(parent, left);
+        let right_root = find(parent, right);
+        if left_root != right_root {
+            parent[right_root] = left_root;
+        }
+    }
+
+    let mut parent: Vec<usize> = (0..rings.len()).collect();
+    let mut atom_to_ring: Vec<Option<usize>> = vec![None; n_atoms];
+    let mut retained = vec![false; rings.len()];
+
+    for (ring_index, (ring_atoms, _)) in rings.iter().enumerate() {
+        if ring_atoms.is_empty() || ring_atoms.len() > 8 {
+            continue;
+        }
+        if ring_atoms.iter().any(|&atom| atom >= n_atoms) {
+            // The checked frequency entry point rejects this before we get
+            // here; keep the public helper panic-free for direct callers.
+            continue;
+        }
+        retained[ring_index] = true;
+        for &atom in ring_atoms {
+            if let Some(other) = atom_to_ring[atom] {
+                union(&mut parent, ring_index, other);
+            } else {
+                atom_to_ring[atom] = Some(ring_index);
+            }
+        }
+    }
+
+    // Group connected rings and merge their atom sets.
+    let mut groups: Vec<(usize, Vec<usize>)> = Vec::new();
+    for ring_index in 0..rings.len() {
+        if !retained[ring_index] {
+            continue;
+        }
+        let root = find(&mut parent, ring_index);
+        if let Some((_, members)) = groups
+            .iter_mut()
+            .find(|(group_root, _)| *group_root == root)
+        {
+            members.push(ring_index);
+        } else {
+            groups.push((root, vec![ring_index]));
+        }
+    }
+
     let mut blocks = Vec::new();
+    for (_, members) in groups {
+        let mut atom_indices: Vec<usize> = members
+            .iter()
+            .flat_map(|&ring_index| rings[ring_index].0.iter().copied())
+            .collect();
+        atom_indices.sort_unstable();
+        atom_indices.dedup();
 
-    for (ring_atoms, is_aromatic) in rings {
-        // Filter: only small rings (≤ 8 atoms) are considered rigid
-        if ring_atoms.len() > 8 {
-            continue;
-        }
-        let overlap = ring_atoms.iter().any(|&a| atom_in_block[a]);
-        if overlap {
-            // For fused rings, merge into existing block or skip
-            // Simple approach: skip if overlapping
-            continue;
-        }
-
-        // Compute center of mass
         let mut com = [0.0; 3];
         let mut total_mass = 0.0;
-        for &a in ring_atoms {
-            let m = atomic_mass(elements[a]);
+        for &atom in &atom_indices {
+            let mass = atomic_mass_or_default(elements.get(atom).copied().unwrap_or(6));
+            let position = positions.get(atom).copied().unwrap_or([0.0; 3]);
             for d in 0..3 {
-                com[d] += m * positions[a][d];
+                com[d] += mass * position[d];
             }
-            total_mass += m;
+            total_mass += mass;
         }
         if total_mass > 0.0 {
             for d in 0..3 {
@@ -100,18 +165,24 @@ pub fn detect_rigid_blocks(
             }
         }
 
-        for &a in ring_atoms {
-            atom_in_block[a] = true;
-        }
-
         blocks.push(RigidBlock {
-            atom_indices: ring_atoms.clone(),
+            atom_indices,
             center_of_mass: com,
-            is_aromatic: *is_aromatic,
-            ring_size: ring_atoms.len(),
+            is_aromatic: members.iter().any(|&ring_index| rings[ring_index].1),
+            ring_size: members
+                .iter()
+                .map(|&ring_index| rings[ring_index].0.len())
+                .max()
+                .unwrap_or(0),
         });
     }
 
+    let mut atom_in_block = vec![false; n_atoms];
+    for block in &blocks {
+        for &atom in &block.atom_indices {
+            atom_in_block[atom] = true;
+        }
+    }
     let flexible_atoms: Vec<usize> = (0..n_atoms).filter(|&i| !atom_in_block[i]).collect();
     let n_dof_reduced = 6 * blocks.len() + 3 * flexible_atoms.len();
     let n_dof_full = 3 * n_atoms;
@@ -134,7 +205,7 @@ pub fn detect_rigid_blocks(
 pub fn build_projection_matrix(
     decomposition: &BlockDecomposition,
     positions: &[[f64; 3]],
-    elements: &[u8],
+    _elements: &[u8],
 ) -> Vec<Vec<f64>> {
     let n_full = decomposition.n_dof_full;
     let n_reduced = decomposition.n_dof_reduced;
@@ -144,14 +215,14 @@ pub fn build_projection_matrix(
     for block in &decomposition.blocks {
         let com = block.center_of_mass;
 
-        // 3 translation vectors
+        // 3 translation vectors. These are geometric displacements; the
+        // atomic masses enter through M_red = L^T M L, not here.
         for d in 0..3 {
             let mut col = vec![0.0; n_full];
-            let mut norm_sq = 0.0;
+            let mut norm_sq = 0.0f64;
             for &a in &block.atom_indices {
-                let m = atomic_mass(elements[a]).sqrt();
-                col[a * 3 + d] = m;
-                norm_sq += m * m;
+                col[a * 3 + d] = 1.0;
+                norm_sq += 1.0;
             }
             // Normalize
             let norm = norm_sq.sqrt();
@@ -167,30 +238,28 @@ pub fn build_projection_matrix(
         // Rx: rotation around x-axis → displacement in y,z
         for rot_axis in 0..3 {
             let mut col = vec![0.0; n_full];
-            let mut norm_sq = 0.0;
+            let mut norm_sq = 0.0f64;
 
             for &a in &block.atom_indices {
-                let m = atomic_mass(elements[a]).sqrt();
                 let r = [
                     positions[a][0] - com[0],
                     positions[a][1] - com[1],
                     positions[a][2] - com[2],
                 ];
 
-                // Cross product of rotation axis unit vector with r
+                // Cross product of the rotation axis unit vector with r:
+                // e_x × r = (0, -rz, ry), e_y × r = (rz, 0, -rx),
+                // e_z × r = (-ry, rx, 0).
                 let disp = match rot_axis {
-                    0 => [0.0, -r[2], r[1]], // x-axis: (0,0,1)×r → (0,-rz,ry) wait, e_x × r = (0*rz - 1*ry, ...) = wrong
-                    // e_x × r = (0, r[2], -r[1]) NO...
-                    // Actually: e_x = (1,0,0), r = (rx,ry,rz)
-                    // e_x × r = |i  j  k | = (0·rz - 0·ry, 0·rx - 1·rz, 1·ry - 0·rx) = (0, -rz, ry)
-                    1 => [r[2], 0.0, -r[0]], // e_y × r = (rz, 0, -rx)
-                    2 => [-r[1], r[0], 0.0], // e_z × r = (-ry, rx, 0)
+                    0 => [0.0, -r[2], r[1]],
+                    1 => [r[2], 0.0, -r[0]],
+                    2 => [-r[1], r[0], 0.0],
                     _ => unreachable!(),
                 };
 
                 for d in 0..3 {
-                    col[a * 3 + d] = m * disp[d];
-                    norm_sq += (m * disp[d]) * (m * disp[d]);
+                    col[a * 3 + d] = disp[d];
+                    norm_sq += disp[d] * disp[d];
                 }
             }
 
@@ -284,6 +353,30 @@ mod tests {
         for col in &l {
             assert_eq!(col.len(), decomp.n_dof_full); // each column has 3*n_atoms entries
         }
+    }
+
+    #[test]
+    fn test_projection_translation_is_not_mass_weighted() {
+        // Mass weighting belongs to M_red = L^T M L. If L also carried
+        // sqrt(m), block modes would be weighted twice.
+        let decomp = BlockDecomposition {
+            blocks: vec![RigidBlock {
+                atom_indices: vec![0, 1],
+                center_of_mass: [0.5, 0.0, 0.0],
+                is_aromatic: false,
+                ring_size: 2,
+            }],
+            flexible_atoms: vec![],
+            n_atoms: 2,
+            n_dof_reduced: 6,
+            n_dof_full: 6,
+        };
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        let l = build_projection_matrix(&decomp, &positions, &[6, 1]);
+        let x_translation = &l[0];
+        assert!((x_translation[0] - x_translation[3]).abs() < 1e-12);
+        assert!((x_translation[1]).abs() < 1e-12);
+        assert!((x_translation[2]).abs() < 1e-12);
     }
 
     #[test]

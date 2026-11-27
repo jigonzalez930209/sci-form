@@ -27,4 +27,4 @@ pub mod blocks;
 pub mod hessian;
 
 pub use blocks::{build_projection_matrix, detect_rigid_blocks, BlockDecomposition, RigidBlock};
-pub use hessian::{compute_mbh_frequencies, MbhConfig, MbhResult};
+pub use hessian::{compute_mbh_frequencies, compute_mbh_frequencies_checked, MbhConfig, MbhResult};

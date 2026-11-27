@@ -50,6 +50,27 @@ mod mbh_tests {
     }
 
     #[test]
+    fn test_block_detection_fused_rings_merges() {
+        let n = 10;
+        let elements = vec![6u8; n];
+        let positions: Vec<[f64; 3]> = (0..n)
+            .map(|i| [i as f64 * 1.2, (i % 2) as f64 * 0.7, 0.0])
+            .collect();
+        // Naphthalene-like SSSR: two six-membered rings sharing atoms 4 and 5.
+        let rings = vec![
+            (vec![0, 1, 2, 3, 4, 5], true),
+            (vec![4, 5, 6, 7, 8, 9], true),
+        ];
+        let decomp = detect_rigid_blocks(n, &elements, &positions, &rings);
+        assert_eq!(decomp.blocks.len(), 1, "fused rings must merge");
+        assert_eq!(decomp.blocks[0].atom_indices.len(), n);
+        assert!(decomp.blocks[0].is_aromatic);
+        assert_eq!(decomp.flexible_atoms.len(), 0);
+        assert_eq!(decomp.n_dof_reduced, 6);
+        assert_eq!(decomp.n_dof_full, 30);
+    }
+
+    #[test]
     fn test_block_detection_no_rings() {
         let elements = vec![6, 1, 1, 1, 1];
         let pos = vec![

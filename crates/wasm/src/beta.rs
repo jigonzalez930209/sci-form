@@ -11,7 +11,9 @@
 //! matching feature flag are available in a given build.
 
 #[allow(unused_imports)]
-use crate::helpers::{bad_json, json_error, parse_elements_and_positions, parse_flat_coords};
+use crate::helpers::{
+    bad_json, json_error, parse_elements_and_positions, parse_flat_coords, smiles_error,
+};
 #[allow(unused_imports)]
 use wasm_bindgen::prelude::*;
 
@@ -175,12 +177,31 @@ pub fn beta_compute_mbh_frequencies(
     coords_flat_json: &str,
     smiles: &str,
 ) -> String {
-    use sci_form::beta::mbh::hessian::{compute_mbh_frequencies, MbhConfig};
+    use sci_form::beta::mbh::hessian::{compute_mbh_frequencies_checked, MbhConfig};
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
+
+    let mol = match sci_form::graph::Molecule::from_smiles(smiles) {
+        Ok(mol) => mol,
+        Err(error) => return json_error(&smiles_error(&error, smiles)),
+    };
+    let smiles_elements: Vec<u8> = mol
+        .graph
+        .node_indices()
+        .map(|index| mol.graph[index].element)
+        .collect();
+    if smiles_elements != elems {
+        return json_error(&format!(
+            "Invalid 'elements': SMILES '{smiles}' has {} atoms {:?}, got {} atoms {:?}.",
+            smiles_elements.len(),
+            smiles_elements,
+            elems.len(),
+            elems
+        ));
+    }
 
     // Get ring info from SMILES
     let rings: Vec<(Vec<usize>, bool)> = match sci_form::compute_sssr(smiles) {
@@ -189,16 +210,21 @@ pub fn beta_compute_mbh_frequencies(
             .iter()
             .map(|r| (r.atoms.clone(), r.is_aromatic))
             .collect(),
-        Err(_) => vec![],
+        Err(error) => return json_error(&smiles_error(&error.to_string(), smiles)),
     };
 
     let config = MbhConfig::default();
 
-    // UFF energy evaluator
-    let energy_fn =
-        |coords: &[f64]| -> f64 { sci_form::compute_uff_energy(smiles, coords).unwrap_or(0.0) };
+    // UFF energy evaluator; surface its error instead of pretending E = 0.
+    let energy_fn = |coords: &[f64]| -> Result<f64, String> {
+        sci_form::compute_uff_energy(smiles, coords).map_err(|error| error.to_string())
+    };
 
-    let result = compute_mbh_frequencies(&elems, &positions, &rings, &energy_fn, &config);
+    let result =
+        match compute_mbh_frequencies_checked(&elems, &positions, &rings, &energy_fn, &config) {
+            Ok(result) => result,
+            Err(error) => return json_error(&error),
+        };
 
     serde_json::json!({
         "frequencies": result.frequencies,

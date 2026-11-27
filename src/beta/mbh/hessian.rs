@@ -14,7 +14,7 @@
 //! force constants in **kcal/(mol·Å²)** and the reported vibrational
 //! frequencies in **cm⁻¹**.
 
-use super::blocks::{build_projection_matrix, detect_rigid_blocks};
+use super::blocks::{atomic_mass, build_projection_matrix, detect_rigid_blocks};
 
 /// MBH configuration.
 #[derive(Debug, Clone)]
@@ -56,28 +56,15 @@ const ANGSTROM2_TO_M2: f64 = 1e-20;
 /// 1 cm⁻¹ in hertz.
 const CM1_TO_HZ: f64 = 2.997_924_58e10;
 
-fn atomic_mass(z: u8) -> f64 {
-    match z {
-        1 => 1.008,
-        5 => 10.81,
-        6 => 12.011,
-        7 => 14.007,
-        8 => 15.999,
-        9 => 18.998,
-        14 => 28.086,
-        15 => 30.974,
-        16 => 32.065,
-        17 => 35.453,
-        35 => 79.904,
-        53 => 126.904,
-        _ => 12.011,
-    }
-}
-
 /// Compute MBH frequencies given an energy function.
 ///
 /// `energy_fn` takes positions (flat coords) and returns energy in kcal/mol.
 /// `rings` contains (atom_indices, is_aromatic) tuples from SSSR.
+///
+/// This legacy entry point returns an empty [`MbhResult`] when the inputs are
+/// invalid or the energy function returns a non-finite value. Use
+/// [`compute_mbh_frequencies_checked`] when the caller can handle a detailed
+/// error.
 pub fn compute_mbh_frequencies(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -85,6 +72,128 @@ pub fn compute_mbh_frequencies(
     energy_fn: &dyn Fn(&[f64]) -> f64,
     config: &MbhConfig,
 ) -> MbhResult {
+    let fallible = |coords: &[f64]| -> Result<f64, String> {
+        let energy = energy_fn(coords);
+        if energy.is_finite() {
+            Ok(energy)
+        } else {
+            Err(format!(
+                "energy function returned a non-finite value ({energy})"
+            ))
+        }
+    };
+    match compute_mbh_frequencies_inner(elements, positions, rings, &fallible, config) {
+        Ok(result) => result,
+        Err(_) => MbhResult {
+            frequencies: vec![],
+            n_blocks: 0,
+            n_flexible: elements.len(),
+            n_dof_reduced: 0,
+            n_dof_full: 3 * elements.len(),
+            speedup: 1.0,
+        },
+    }
+}
+
+/// Checked MBH frequency calculation for external surfaces.
+///
+/// `energy_fn` returns the energy in kcal/mol or an error. Every evaluation
+/// must be finite. The checked path validates the geometry, element coverage,
+/// finite-difference step, ring indices and energy evaluations before
+/// returning frequencies.
+///
+/// # Errors
+///
+/// Returns an error for empty/mismatched elements and positions, non-finite
+/// coordinates, an unsupported element, a non-finite or non-positive
+/// `fd_step`, an empty ring, an out-of-range or repeated ring atom, or an
+/// energy function that fails or returns a non-finite value.
+pub fn compute_mbh_frequencies_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    rings: &[(Vec<usize>, bool)],
+    energy_fn: &dyn Fn(&[f64]) -> Result<f64, String>,
+    config: &MbhConfig,
+) -> Result<MbhResult, String> {
+    compute_mbh_frequencies_inner(elements, positions, rings, energy_fn, config)
+}
+
+fn validate_mbh_inputs(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    rings: &[(Vec<usize>, bool)],
+    config: &MbhConfig,
+) -> Result<(), String> {
+    if elements.is_empty() {
+        return Err("MBH requires at least one atom".into());
+    }
+    if positions.len() != elements.len() {
+        return Err(format!(
+            "positions length {} != elements length {}",
+            positions.len(),
+            elements.len()
+        ));
+    }
+    if !config.fd_step.is_finite() || config.fd_step <= 0.0 {
+        return Err(format!(
+            "fd_step must be finite and > 0 (got {})",
+            config.fd_step
+        ));
+    }
+    for (atom, (&z, position)) in elements.iter().zip(positions).enumerate() {
+        if atomic_mass(z).is_none() {
+            return Err(format!(
+                "unsupported element Z={z} at atom {atom}; MBH supports H, B, C, N, O, F, Si, P, S, Cl, Br and I"
+            ));
+        }
+        if position.iter().any(|value| !value.is_finite()) {
+            return Err(format!("atom {atom} has a non-finite coordinate"));
+        }
+    }
+    for (ring_index, (atoms, _)) in rings.iter().enumerate() {
+        if atoms.is_empty() {
+            return Err(format!("ring {ring_index} is empty"));
+        }
+        let mut seen = vec![false; elements.len()];
+        for &atom in atoms {
+            if atom >= elements.len() {
+                return Err(format!(
+                    "ring {ring_index} atom index {atom} is out of range for {} atoms",
+                    elements.len()
+                ));
+            }
+            if seen[atom] {
+                return Err(format!("ring {ring_index} repeats atom {atom}"));
+            }
+            seen[atom] = true;
+        }
+    }
+    Ok(())
+}
+
+fn evaluate_energy(
+    energy_fn: &dyn Fn(&[f64]) -> Result<f64, String>,
+    coords: &[f64],
+) -> Result<f64, String> {
+    let energy = energy_fn(coords)?;
+    if energy.is_finite() {
+        Ok(energy)
+    } else {
+        Err(format!(
+            "energy function returned a non-finite value ({energy})"
+        ))
+    }
+}
+
+fn compute_mbh_frequencies_inner(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    rings: &[(Vec<usize>, bool)],
+    energy_fn: &dyn Fn(&[f64]) -> Result<f64, String>,
+    config: &MbhConfig,
+) -> Result<MbhResult, String> {
+    validate_mbh_inputs(elements, positions, rings, config)?;
+
     let n_atoms = elements.len();
 
     // 1. Detect rigid blocks
@@ -95,14 +204,14 @@ pub fn compute_mbh_frequencies(
     let n_reduced = l_cols.len();
 
     if n_reduced == 0 {
-        return MbhResult {
+        return Ok(MbhResult {
             frequencies: vec![],
             n_blocks: 0,
             n_flexible: 0,
             n_dof_reduced: 0,
             n_dof_full: 3 * n_atoms,
             speedup: 1.0,
-        };
+        });
     }
 
     // 3. Build reduced Hessian by finite differences in reduced coordinates
@@ -111,6 +220,7 @@ pub fn compute_mbh_frequencies(
 
     // Reference coordinates (flat)
     let ref_coords: Vec<f64> = positions.iter().flat_map(|p| p.iter().cloned()).collect();
+    let e_0 = evaluate_energy(energy_fn, &ref_coords)?;
 
     // Build H_MBH[i][j] = d²E / dq_i dq_j via central differences
     let mut h_mbh = vec![vec![0.0; n_reduced]; n_reduced];
@@ -124,9 +234,8 @@ pub fn compute_mbh_frequencies(
             coords_m[k] -= h * l_cols[i][k];
         }
 
-        let e_p = energy_fn(&coords_p);
-        let e_m = energy_fn(&coords_m);
-        let e_0 = energy_fn(&ref_coords);
+        let e_p = evaluate_energy(energy_fn, &coords_p)?;
+        let e_m = evaluate_energy(energy_fn, &coords_m)?;
 
         // Diagonal: (E+ - 2E0 + E-) / h²
         h_mbh[i][i] = (e_p - 2.0 * e_0 + e_m) / (h * h);
@@ -145,10 +254,10 @@ pub fn compute_mbh_frequencies(
                 cmm[k] -= h * l_cols[i][k] + h * l_cols[j][k];
             }
 
-            let epp = energy_fn(&cpp);
-            let epm = energy_fn(&cpm);
-            let emp = energy_fn(&cmp);
-            let emm = energy_fn(&cmm);
+            let epp = evaluate_energy(energy_fn, &cpp)?;
+            let epm = evaluate_energy(energy_fn, &cpm)?;
+            let emp = evaluate_energy(energy_fn, &cmp)?;
+            let emm = evaluate_energy(energy_fn, &cmm)?;
 
             h_mbh[i][j] = (epp - epm - emp + emm) / (4.0 * h * h);
             h_mbh[j][i] = h_mbh[i][j];
@@ -156,13 +265,10 @@ pub fn compute_mbh_frequencies(
     }
 
     // 4. Build mass-weighted Hessian
-    // M_MBH = L^T * M * L (but L already has mass-weighting in its columns for blocks)
-    // For simplicity in the MBH approach, we mass-weight the Hessian directly
-
     // Build mass vector
     let mut mass_diag = vec![0.0; n_full];
     for i in 0..n_atoms {
-        let m = atomic_mass(elements[i]);
+        let m = atomic_mass(elements[i]).unwrap_or(12.011);
         mass_diag[i * 3] = m;
         mass_diag[i * 3 + 1] = m;
         mass_diag[i * 3 + 2] = m;
@@ -233,20 +339,24 @@ pub fn compute_mbh_frequencies(
 
     frequencies.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
+    if frequencies.iter().any(|frequency| !frequency.is_finite()) {
+        return Err("MBH produced a non-finite frequency".into());
+    }
+
     let speedup = if decomp.n_dof_reduced > 0 {
         decomp.n_dof_full as f64 / decomp.n_dof_reduced as f64
     } else {
         1.0
     };
 
-    MbhResult {
+    Ok(MbhResult {
         frequencies,
         n_blocks: decomp.blocks.len(),
         n_flexible: decomp.flexible_atoms.len(),
         n_dof_reduced: decomp.n_dof_reduced,
         n_dof_full: decomp.n_dof_full,
         speedup,
-    }
+    })
 }
 
 #[cfg(test)]

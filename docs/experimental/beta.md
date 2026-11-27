@@ -133,46 +133,20 @@ The stochastic trace estimation (`ChebyshevExpansion::from_matrix`) generates al
 
 ## Mobile Block Hessian (`beta-mbh`, gated)
 
-**Module:** `sci_form::beta::mbh` (gated; F92 validated 2026-10-14: stretch 1.3e-5 SI; Ghysels gap)
+**Module:** `sci_form::beta::mbh` (gated; F92 validated 2026-10-14)
 
-Computes vibrational frequencies for large molecules by partitioning atoms into **mobile blocks** and computing a reduced-dimension Hessian. Dramatically reduces the cost of normal-mode analysis versus the full $3N \times 3N$ Hessian.
+The dedicated [Mobile Block Hessian](/experimental/mbh) page documents the
+rigid-block detection, projection, finite-difference Hessian, validation and
+measured examples. In short:
 
-### Rust
+- Rust: `compute_mbh_frequencies_checked(elements, positions, rings, energy_fn, config)`.
+- Python: `beta_compute_mbh_frequencies(elements, coords, smiles, fd_step=0.005)`.
+- WASM: `beta_compute_mbh_frequencies(elements_json, coords_json, smiles)`.
 
-```rust
-use sci_form::beta::mbh::{compute_mbh_frequencies, MbhConfig};
-
-// Blocks: each Vec<usize> is a set of atom indices treated as a rigid unit
-let blocks: Vec<Vec<usize>> = vec![
-    vec![0, 1, 2],    // block 0 — e.g. CH3
-    vec![3, 4, 5, 6], // block 1
-];
-
-let config = MbhConfig { max_blocks: 20, ..Default::default() };
-let result = compute_mbh_frequencies("CCO", &coords_flat, Some(blocks), &config)?;
-// result.frequencies_cm1, result.n_modes, result.zero_point_energy
-```
-
-### WASM / TypeScript
-
-```typescript
-import { beta_compute_mbh_frequencies } from 'sci-form-wasm/beta';
-
-const result = JSON.parse(beta_compute_mbh_frequencies(elements_json, coords_json, smiles));
-// { frequencies_cm1, n_modes, zero_point_energy_hartree, converged }
-```
-
-### Python
-
-```python
-from sci_form.beta import mbh_frequencies
-
-result = mbh_frequencies(elements, coords, smiles="CCO")
-print(f"lowest mode: {result.frequencies_cm1[0]:.1f} cm⁻¹")
-print(f"ZPE: {result.zero_point_energy:.4f} Ha")
-```
-
----
+All three use UFF energies and return `{ frequencies, n_blocks, n_flexible,
+n_dof_reduced, n_dof_full, speedup }` (Python exposes the same fields as
+attributes). The elements must match the SMILES atom order; malformed SMILES,
+non-finite energies, unsupported elements and `fd_step <= 0` are errors.
 
 ## Randomized eigensolver (core, `beta-randnla` alias)
 
