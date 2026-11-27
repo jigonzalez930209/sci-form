@@ -341,6 +341,9 @@ interface PopulationResult {
 function compute_dipole(elements: string, coords_flat: string): string
 ```
 
+`coords_flat` must contain exactly `3 × len(elements)` finite values; otherwise the result is
+`{"error": "..."}`.
+
 ```typescript
 interface DipoleResult {
   vector: [number, number, number];  // Debye

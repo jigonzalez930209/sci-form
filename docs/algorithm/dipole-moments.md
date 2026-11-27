@@ -87,6 +87,10 @@ sci-form dipole "[8,1,1]" "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]"
 
 ### Python
 
+`coords` must be exactly `3 × len(elements)` finite values; a short, long or
+non-finite array raises `ValueError` (extra values used to be silently
+dropped).
+
 ```python
 import sci_form
 result = sci_form.compute_dipole([8, 1, 1], coords)

@@ -234,6 +234,10 @@ fn compute_sasa(elements: Vec<u8>, coords: Vec<f64>, probe_radius: f64) -> PyRes
 /// Compute the molecular dipole moment.
 #[pyfunction]
 fn compute_dipole(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<DipoleResultPy> {
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = coords_to_positions(&coords);
     sci_form_core::compute_dipole(&elements, &positions)
         .map(|r| DipoleResultPy {

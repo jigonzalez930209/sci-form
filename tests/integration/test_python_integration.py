@@ -121,10 +121,30 @@ def test_population():
 
 
 def test_dipole_returns_finite_3_vector():
-    result = sci_form.dipole(E, C)
+    result = sci_form.compute_dipole(E, C)
     assert len(result.vector) == 3
     assert finite(*result.vector)
     assert finite(result.magnitude)
+    assert result.unit == "Debye"
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    h2o = sci_form.compute_dipole([8, 1, 1], water)
+    assert h2o.vector == pytest.approx(
+        (2.0190582283436167, 2.6101516953941104, 0.0), abs=1e-12
+    )
+    assert h2o.magnitude == pytest.approx(3.2999224236958686, abs=1e-12)
+    assert h2o.nuclear_dipole == pytest.approx(
+        (3.4449246537300007, 4.45400222337, 0.0), abs=1e-12
+    )
+    assert h2o.electronic_dipole == pytest.approx(
+        (-1.4258664253863833, -1.8438505279758899, 0.0), abs=1e-12
+    )
+
+    for coords in [water[:-1], water + [1.0], [], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
+        with pytest.raises(ValueError):
+            sci_form.compute_dipole([8, 1, 1], coords)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_dipole([0, 1, 1], water)
 
 
 def test_esp_grid_has_origin_dims_and_values():

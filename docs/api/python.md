@@ -351,6 +351,9 @@ print(pop.homo_energy, pop.lumo_energy, pop.gap)   # eV
 def compute_dipole(elements: list[int], coords: list[float]) -> DipoleResult
 ```
 
+`coords` must contain exactly `3 × len(elements)` finite values; otherwise `ValueError` is
+raised.
+
 Molecular dipole moment in **Debye**.
 
 ```python

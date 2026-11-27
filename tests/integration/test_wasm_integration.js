@@ -1021,6 +1021,38 @@ test('RMSD matrix, Butina clustering and diversity validate their inputs', () =>
   }
 });
 
+test('Dipole reports finite Debye components and validates coordinates', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const dipole = JSON.parse(wasm.compute_dipole('[8,1,1]', water));
+  assert(!dipole.error, `dipole error: ${dipole.error}`);
+  assert(dipole.unit === 'Debye', 'unit');
+  assert(Math.abs(dipole.magnitude - 3.2999224236958717) < 1e-12, 'magnitude');
+  assert(Math.abs(dipole.vector[0] - 2.0190582283436163) < 1e-12, 'x component');
+  assert(Math.abs(dipole.vector[1] - 2.610151695394115) < 1e-12, 'y component');
+  assert(Math.abs(dipole.nuclear_dipole[0] - 3.4449246537300007) < 1e-12, 'nuclear');
+  assert(Math.abs(dipole.electronic_dipole[0] + 1.4258664253863833) < 1e-12, 'electronic');
+  assert(
+    Math.abs(
+      dipole.nuclear_dipole[0] + dipole.electronic_dipole[0] - dipole.vector[0],
+    ) < 1e-12,
+    'decomposition sums to the total',
+  );
+  for (const coords of [
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]',
+    '[0,0,0,NaN,0,0,-0.24,0.93,0]',
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_dipole('[8,1,1]', coords)).error !== undefined,
+      'invalid dipole coordinates must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_dipole('[0,1,1]', water)).error !== undefined,
+    'unsupported element must be an error',
+  );
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(
