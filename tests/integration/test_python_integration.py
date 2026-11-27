@@ -2182,6 +2182,44 @@ def test_active_learning_proposes_and_validates_requests():
         "n": 1,
     }
     assert json.loads(sci_form.active_learning_propose(json.dumps(request))) == [2]
+    deep_model = {
+        "trees": [
+            {
+                "Split": {
+                    "feature": 1,
+                    "threshold": 0.5,
+                    "left": {"Leaf": {"value": 0.0}},
+                    "right": {"Leaf": {"value": 1.0}},
+                }
+            }
+        ],
+        "n_trees": 1,
+        "oob_score": None,
+    }
+    with pytest.raises(ValueError):
+        sci_form.active_learning_propose(
+            json.dumps(
+                {
+                    **request,
+                    "model": deep_model,
+                    "labeled": [{"features": [0.0, 0.0], "target": 0.0}],
+                    "candidates": [[0.0], [1.0]],
+                }
+            )
+        )
+    deep = json.loads(
+        sci_form.active_learning_propose(
+            json.dumps(
+                {
+                    **request,
+                    "model": deep_model,
+                    "labeled": [{"features": [0.0, 0.0], "target": 0.0}],
+                    "candidates": [[0.0, 0.0], [1.0, 1.0]],
+                }
+            )
+        )
+    )
+    assert deep == [1]
 
     for update in (
         {"n": 0},

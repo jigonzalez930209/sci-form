@@ -428,6 +428,35 @@ impl RandomForest {
         sum / self.trees.len().max(1) as f64
     }
 
+    /// Minimum feature-vector length required by any split in the forest.
+    ///
+    /// A leaf-only forest returns 0. Missing trailing features are treated as
+    /// zero by [`TreeNode::predict`], so callers must check this before feeding
+    /// a shorter vector.
+    pub fn required_feature_count(&self) -> usize {
+        fn max_index(node: &TreeNode) -> Option<usize> {
+            match node {
+                TreeNode::Leaf { .. } => None,
+                TreeNode::Split {
+                    feature,
+                    left,
+                    right,
+                    ..
+                } => Some(
+                    (*feature)
+                        .max(max_index(left).unwrap_or(0))
+                        .max(max_index(right).unwrap_or(0)),
+                ),
+            }
+        }
+        self.trees
+            .iter()
+            .filter_map(max_index)
+            .max()
+            .map(|index| index + 1)
+            .unwrap_or(0)
+    }
+
     /// Predict and return individual tree predictions (for uncertainty).
     pub fn predict_with_variance(&self, features: &[f64]) -> (f64, f64) {
         let preds: Vec<f64> = self.trees.iter().map(|t| t.predict(features)).collect();

@@ -337,6 +337,39 @@ mod tests {
         assert!(ConformalCalibrator::fit(&[0.0], &[0.0], f64::NAN).is_err());
     }
     #[test]
+    fn proposal_rejects_vectors_shorter_than_the_forest_requires() {
+        use crate::ml::advanced_models::TreeNode;
+        let model = RandomForest {
+            trees: vec![TreeNode::Split {
+                feature: 1,
+                threshold: 0.5,
+                left: Box::new(TreeNode::Leaf { value: 0.0 }),
+                right: Box::new(TreeNode::Leaf { value: 1.0 }),
+            }],
+            n_trees: 1,
+            oob_score: None,
+        };
+        let labeled = vec![LabeledPoint {
+            features: vec![0.0, 0.0],
+            target: 0.0,
+        }];
+        assert_eq!(model.required_feature_count(), 2);
+        assert!(
+            propose_active_learning(&model, &labeled, &[vec![0.0]], &Acquisition::Distance, 1,)
+                .is_err()
+        );
+        let proposal = propose_active_learning(
+            &model,
+            &labeled,
+            &[vec![0.0, 0.0], vec![1.0, 1.0]],
+            &Acquisition::Distance,
+            1,
+        )
+        .unwrap();
+        assert_eq!(proposal.len(), 1);
+    }
+
+    #[test]
     fn proposal_rejects_zero_n_bad_hybrid_and_ragged_features() {
         let forest = RandomForest {
             trees: Vec::new(),
@@ -474,6 +507,13 @@ pub fn propose_active_learning(
         return Err(SciFormError::validation(format!(
             "candidate {index} has {} features but the expected dimension is {n_features}",
             features.len()
+        )));
+    }
+    let required = model.required_feature_count();
+    if required > n_features {
+        return Err(SciFormError::validation(format!(
+            "the Random Forest splits on feature {} but the supplied vectors have only {n_features} features",
+            required - 1
         )));
     }
     if let Some((index, value)) = labeled

@@ -1213,6 +1213,37 @@ test('Active-learning proposal validates its request', () => {
     JSON.stringify(JSON.parse(wasm.active_learning_propose(JSON.stringify(request)))) === '[2]',
     'farthest candidate',
   );
+  const deepModel = {
+    trees: [{
+      Split: {
+        feature: 1,
+        threshold: 0.5,
+        left: { Leaf: { value: 0 } },
+        right: { Leaf: { value: 1 } },
+      },
+    }],
+    n_trees: 1,
+    oob_score: null,
+  };
+  const deepBase = {
+    ...request,
+    model: deepModel,
+    labeled: [{ features: [0, 0], target: 0 }],
+  };
+  assert(
+    JSON.parse(wasm.active_learning_propose(JSON.stringify({
+      ...deepBase,
+      candidates: [[0], [1]],
+    }))).error !== undefined,
+    'short feature vectors must be rejected',
+  );
+  assert(
+    JSON.stringify(JSON.parse(wasm.active_learning_propose(JSON.stringify({
+      ...deepBase,
+      candidates: [[0, 0], [1, 1]],
+    })))) === '[1]',
+    'deep model proposal',
+  );
   for (const update of [
     { n: 0 },
     { candidates: [] },

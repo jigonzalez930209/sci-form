@@ -86,7 +86,9 @@ println!("{:.3} ± {:.3} (in domain: {})",
 | `ActiveLearningSession` | Model, labelled points, calibrator and acquisition |
 
 Predictions, targets and the conformal radius share the target unit. Coverage
-is dimensionless. Predictions and targets must be non-empty, equal-length and
+is dimensionless. The candidate/labelled feature dimension must be at least the
+highest split-feature index used by any tree in the supplied forest; shorter
+vectors are rejected instead of padding missing features with zero. Predictions and targets must be non-empty, equal-length and
 finite, and coverage must be finite and strictly inside `(0, 1)`; Python raises
 `ValueError` and WASM returns `{"error": "..."}` for violations.
 

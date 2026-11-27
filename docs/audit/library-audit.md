@@ -166,6 +166,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-085 | `compute_all_nmr` / `active_nmr_isotopes` (Python/WASM) | FIXED | **Behaviour:** carbon returns exactly `13C`; water returns `1H` and `17O` with converged SCF, no failures, and 2 target H atoms. **Fix:** `max_scf_iterations=0`, `multiplicity=0` and non-finite coordinates surfaced as `RuntimeError`; Python now classifies those input errors as `ValueError`. `active_nmr_isotopes` intentionally returns `[]` for Z=0 and unknown elements, and unsupported GIAO elements remain explicit `failures`. **Docs:** documented the error/failure distinction in [all-nuclide NMR](/algorithm/nmr-all). **Tests:** expanded `test_all_nuclide_nmr_registry_and_driver`, Node all-NMR config/geometry cases. |
 
+| LIB-086 | `active_learning_propose` (Python/WASM) | FIXED | **Behaviour:** the 1-D distance example proposes candidate `[2]`; a forest with a split on feature 1 accepts 2-D vectors and proposes `[1]`. **Fixes:** candidate/labelled vectors shorter than the forest's highest split feature were silently padded with `0.0` by `TreeNode::predict`, producing plausible but wrong scores; `RandomForest::required_feature_count` now exposes the requirement and `propose_active_learning` rejects short vectors. Python maps proposal/config errors to `ValueError`. **Docs:** documented the model-feature contract in [active learning](/algorithm/active-learning). **Tests:** `proposal_rejects_vectors_shorter_than_the_forest_requires`, expanded `test_active_learning_proposes_and_validates_requests`, Node deep-model case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

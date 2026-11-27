@@ -478,7 +478,7 @@ fn active_learning_propose(request_json: &str) -> PyResult<String> {
         &request.acquisition,
         request.n,
     )
-    .map_err(engine_error)?;
+    .map_err(crate::errors::value_error)?;
     to_json(&indices)
 }
 
