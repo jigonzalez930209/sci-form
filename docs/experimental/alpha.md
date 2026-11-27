@@ -1045,6 +1045,12 @@ square, finite and symmetric; lattice translations must fit in `i32`. The
 previous parser silently wrapped out-of-range translations and passed
 non-symmetric matrices to the symmetric eigensolver.
 
+`compute_edl_chart` requires a finite surface potential and a finite positive
+ionic strength; `compute_capacitance_chart` additionally requires `n_points >= 2`
+and a finite potential range. Python raises `ValueError`; WASM returns
+`{"error": "..."}`. For 0.2 V and 0.1 M, the Gouy-Chapman chart has two series
+and starts at `[0.20000000000000007, 0.1889214584530636]` V.
+
 `compute_band_structure_chart` requires `Z=1..118`, finite coordinates and a
 non-collinear lattice with positive volume; `compute_kpoint_path_chart` requires
 `n_points_per_segment >= 1`. A three-segment standard path with 3 points per

@@ -1072,6 +1072,9 @@ def test_chart_builders_validate_and_report_series():
     assert edl_chart.series[0].series_id == "potential"
     assert edl_chart.series[0].y[0] < 0.0
 
+    for args in [(float("nan"), 0.1), (0.2, 0.0), (0.2, -1.0), (0.2, float("nan"))]:
+        with pytest.raises(ValueError):
+            sci_form.compute_edl_chart(*args)
     cap_chart = sci_form.compute_capacitance_chart(-0.1, 0.1, 5, 0.1, "gcs")
     charges = cap_chart.series[0].y
     assert math.isclose(charges[0], -0.014287717523357864, rel_tol=1e-12)

@@ -409,6 +409,12 @@ test('Chart builders validate inputs and return real series', () => {
   assert(edl.series.length === 2, `series = ${edl.series.length}`);
   assert(edl.series[0].y[0] < 0.0, 'negative potential must give a negative profile');
 
+  for (const args of [[Number.NaN, 0.1], [0.2, 0], [0.2, -1], [0.2, Number.NaN]]) {
+    assert(
+      JSON.parse(wasm.compute_edl_chart(...args)).error !== undefined,
+      'invalid EDL chart input must be an error',
+    );
+  }
   const cap = JSON.parse(wasm.compute_capacitance_chart(-0.1, 0.1, 5, 0.1, 'gcs'));
   const charges = cap.series[0].y;
   assert(Math.abs(charges[0] + 0.014287717523357864) < 1e-12, `Q(-0.1) = ${charges[0]}`);

@@ -1647,7 +1647,7 @@ mod alpha_edl_chart_py {
             ..Default::default()
         };
         let profile = compute_gouy_chapman_profile(surface_potential_v, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(to_py_chart(&edl_profile_chart(&profile)))
     }
 
@@ -1680,7 +1680,7 @@ mod alpha_edl_chart_py {
         let mut charges = Vec::with_capacity(scan.len());
         for (potential, capacitance) in &scan {
             let charge = surface_charge_from_potential(*potential, &config)
-                .map_err(crate::errors::engine_error)?;
+                .map_err(crate::errors::value_error)?;
             potentials.push(*potential);
             capacitances.push(*capacitance);
             charges.push(charge);

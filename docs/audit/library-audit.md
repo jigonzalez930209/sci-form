@@ -158,6 +158,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-081 | `compute_band_structure_chart` / `compute_kpoint_path_chart` (Python/WASM) | FIXED | **Behaviour:** a one-atom cell (`[6]`, lattice 3 Å) with 3 points/segment returns 4 bands of 10 finite points; the standard k-path returns 10 k-points and 3 series (`k_x`, `k_y`, `k_z`). **Fixes:** `Z=0`, non-finite coordinates and singular/non-finite lattices surfaced as `RuntimeError`; Python now validates `Z=1..118`, finite coordinates and maps lattice-collinearity errors to `ValueError`. `compute_kpoint_path_chart` already rejected zero points and preserves the `n>=1` path. **Docs:** documented both chart contracts in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node band-structure invalid-cell matrix. |
 
+| LIB-082 | `compute_edl_chart` / `compute_capacitance_chart` (Python) | FIXED | **Behaviour:** a 0.2 V, 0.1 M Gouy-Chapman chart returns `potential` and `charge_density` series starting at 0.20000000000000007 V and 0.1889214584530636; a −0.1…0.1 V GCS capacitance scan returns 5 symmetric points, Q(0)≈0 and C(−0.1)=C(0.1). **Fix:** invalid surface potential/ionic strength in `compute_edl_chart`, and charge-conversion failures inside `compute_capacitance_chart`, surfaced as `RuntimeError`; they are caller input and now raise `ValueError`. **Docs:** documented the EDL chart input contract in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node EDL-chart invalid cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
