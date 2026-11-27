@@ -157,12 +157,45 @@ print(len(grid.values)) # Nx * Ny * Nz
 
 ```typescript
 const grid = JSON.parse(compute_esp(elementsJson, coordsJson, 0.5, 3.0));
-// grid.values, grid.dims, grid.origin, grid.n_values
+// grid.values, grid.dims, grid.origin, grid.spacing
+
+const info = JSON.parse(compute_esp_grid_info(elementsJson, coordsJson, 0.5, 3.0));
+// {origin, spacing, dims} — same validated metadata, without values
+
+const values = compute_esp_grid_typed(elementsJson, coordsJson, 0.5, 3.0);
+// Float64Array; length 0 when the arguments are invalid
 ```
+
+`compute_esp`, `compute_esp_grid_info` and the Python wrappers reject the same
+invalid spacing, padding, geometry and oversized-grid configurations. The
+typed WASM entry point cannot return an error object: it returns an empty
+`Float64Array` on failure, so call `compute_esp_grid_info` first when the
+reason matters.
+
+## Measured example
+
+Water (`[8,1,1]`, `spacing=0.5 Å`, `padding=2.0 Å`) gives:
+
+```text
+dims = [12, 11, 9]  (1188 points)
+origin = [-2.239987, -2.0, -2.0] Å
+first value = -0.02307187804467846 Hartree/e
+minimum = -1.9910324013699727 Hartree/e
+maximum =  2.696800266810882 Hartree/e
+```
+
+The Python default padding (3.0 Å) gives `[16, 15, 13]` (3120 points) and
+origin `[-3.239987, -3.0, -3.0]`.
 
 ## Validation
 
-- **Consistency**: $N_x \times N_y \times N_z$ = `len(values)`.
+- **Consistency**: $N_x \times N_y \times N_z$ = `len(values)`; the WASM
+  metadata probe and the evaluator share `esp_grid_metadata`, so their
+  dimensions and origin cannot drift.
+- **Configuration**: non-finite/non-positive `spacing`, negative/non-finite
+  `padding` and non-finite coordinates are rejected rather than sanitized.
+- **Size**: grids above $2^{30}$ points are rejected before the EHT
+  population analysis runs.
 - **Finiteness**: all ESP values are finite (the `1/r` singularity is clamped).
 - **Point-charge formula**: grid values reproduce the analytic Mulliken
   point-charge sum to `1e-12` Hartree/e (F78).

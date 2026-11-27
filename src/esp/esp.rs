@@ -89,6 +89,19 @@ pub const DEFAULT_ESP_MIN_DISTANCE: f64 = 0.1;
 /// `dims` product would exhaust memory (e.g. a 0.001 Å spacing).
 const MAX_ESP_GRID_POINTS: usize = 1 << 30;
 
+/// Number of grid points along one axis, saturating instead of overflowing.
+///
+/// On 32-bit targets (including wasm32) a very small spacing can produce an
+/// `f64` quotient above `usize::MAX`; the historical `as usize + 1` wrapped to
+/// zero and let the point-count guard accept an empty grid.
+fn grid_axis_dim(extent: f64, spacing: f64) -> usize {
+    let steps = (extent / spacing).ceil();
+    if !steps.is_finite() || steps < 0.0 || steps >= usize::MAX as f64 {
+        return usize::MAX;
+    }
+    (steps as usize).saturating_add(1)
+}
+
 /// Grid origin and dimensions for a molecular bounding box.
 fn grid_bounds(positions: &[[f64; 3]], spacing: f64, padding: f64) -> ([f64; 3], [usize; 3]) {
     let mut min = [f64::MAX; 3];
@@ -101,11 +114,46 @@ fn grid_bounds(positions: &[[f64; 3]], spacing: f64, padding: f64) -> ([f64; 3],
     }
     let origin = [min[0] - padding, min[1] - padding, min[2] - padding];
     let dims = [
-        ((max[0] - min[0] + 2.0 * padding) / spacing).ceil() as usize + 1,
-        ((max[1] - min[1] + 2.0 * padding) / spacing).ceil() as usize + 1,
-        ((max[2] - min[2] + 2.0 * padding) / spacing).ceil() as usize + 1,
+        grid_axis_dim(max[0] - min[0] + 2.0 * padding, spacing),
+        grid_axis_dim(max[1] - min[1] + 2.0 * padding, spacing),
+        grid_axis_dim(max[2] - min[2] + 2.0 * padding, spacing),
     ];
     (origin, dims)
+}
+
+/// Grid origin and dimensions for a validated ESP configuration.
+///
+/// This is the single source of truth for the ESP bounding box: the serial and
+/// parallel evaluators and the WASM metadata probe all use it. It rejects an
+/// empty geometry, non-finite coordinates, invalid `spacing`/`padding` and
+/// grids larger than [`MAX_ESP_GRID_POINTS`].
+pub fn esp_grid_metadata(
+    positions: &[[f64; 3]],
+    config: EspGridConfig,
+) -> Result<([f64; 3], [usize; 3]), String> {
+    config.validate()?;
+    if positions.is_empty() {
+        return Err("ESP grid requires at least one atom".to_string());
+    }
+    if positions
+        .iter()
+        .any(|pos| pos.iter().any(|value| !value.is_finite()))
+    {
+        return Err("ESP grid positions must be finite".to_string());
+    }
+    let (origin, dims) = grid_bounds(positions, config.spacing, config.padding);
+    let total = dims[0]
+        .checked_mul(dims[1])
+        .and_then(|value| value.checked_mul(dims[2]))
+        .unwrap_or(usize::MAX);
+    if total > MAX_ESP_GRID_POINTS {
+        return Err(format!(
+            "ESP grid would need {} points (spacing {} Å, padding {} Å); \
+             increase the spacing or reduce the padding",
+            total, config.spacing, config.padding
+        ));
+    }
+    Ok((origin, dims))
 }
 
 /// Evaluate the ESP values on a grid, clamping the distance to each nucleus.
@@ -155,7 +203,6 @@ pub fn compute_esp_grid_with_config(
     mulliken_charges: &[f64],
     config: EspGridConfig,
 ) -> Result<EspGrid, String> {
-    config.validate()?;
     if positions.len() != mulliken_charges.len() {
         return Err(format!(
             "positions ({}) and charges ({}) length mismatch",
@@ -164,15 +211,7 @@ pub fn compute_esp_grid_with_config(
         ));
     }
     let _ = elements;
-    let (origin, dims) = grid_bounds(positions, config.spacing, config.padding);
-    let total = dims[0] * dims[1] * dims[2];
-    if total > MAX_ESP_GRID_POINTS {
-        return Err(format!(
-            "ESP grid would need {} points (spacing {} Å, padding {} Å); \
-             increase the spacing or reduce the padding",
-            total, config.spacing, config.padding
-        ));
-    }
+    let (origin, dims) = esp_grid_metadata(positions, config)?;
     let values = evaluate_esp_values(
         positions,
         mulliken_charges,
@@ -285,7 +324,6 @@ pub fn compute_esp_grid_parallel_with_config(
     mulliken_charges: &[f64],
     config: EspGridConfig,
 ) -> Result<EspGrid, String> {
-    config.validate()?;
     if positions.len() != mulliken_charges.len() {
         return Err(format!(
             "positions ({}) and charges ({}) length mismatch",
@@ -294,15 +332,7 @@ pub fn compute_esp_grid_parallel_with_config(
         ));
     }
     let _ = elements;
-    let (origin, dims) = grid_bounds(positions, config.spacing, config.padding);
-    let total = dims[0] * dims[1] * dims[2];
-    if total > MAX_ESP_GRID_POINTS {
-        return Err(format!(
-            "ESP grid would need {} points (spacing {} Å, padding {} Å); \
-             increase the spacing or reduce the padding",
-            total, config.spacing, config.padding
-        ));
-    }
+    let (origin, dims) = esp_grid_metadata(positions, config)?;
     let values = evaluate_esp_values_parallel(
         positions,
         mulliken_charges,
@@ -602,6 +632,45 @@ mod tests {
             vec![8, 1, 1],
             vec![[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]],
         )
+    }
+
+    #[test]
+    fn test_esp_grid_metadata_matches_the_evaluator() {
+        let (elems, pos) = water_molecule();
+        let config = EspGridConfig {
+            spacing: 0.5,
+            padding: 2.0,
+            min_distance: DEFAULT_ESP_MIN_DISTANCE,
+        };
+        let (origin, dims) = esp_grid_metadata(&pos, config).unwrap();
+        assert_eq!(dims, [13, 11, 9]);
+        assert_eq!(origin, [-2.757, -2.0, -2.0]);
+
+        let result = solve_eht(&elems, &pos, None).unwrap();
+        let pop = compute_population(&elems, &pos, &result.coefficients, result.n_electrons);
+        let grid =
+            compute_esp_grid_with_config(&elems, &pos, &pop.mulliken_charges, config).unwrap();
+        assert_eq!(grid.dims, dims);
+        assert_eq!(grid.origin, origin);
+
+        for config in [
+            EspGridConfig {
+                spacing: 0.0,
+                ..config
+            },
+            EspGridConfig {
+                padding: -1.0,
+                ..config
+            },
+            EspGridConfig {
+                spacing: 1.0e-9,
+                ..config
+            },
+        ] {
+            assert!(esp_grid_metadata(&pos, config).is_err());
+        }
+        assert!(esp_grid_metadata(&[], config).is_err());
+        assert!(esp_grid_metadata(&[[f64::NAN, 0.0, 0.0]], config).is_err());
     }
 
     #[test]

@@ -2372,6 +2372,55 @@ def test_assign_peaks_validation_and_matches():
             sci_form.assign_peaks([1640.0], [1.0], [8, 1, 1], modes)
 
 
+def test_esp_grid_metadata_values_and_buffer_contract():
+    from array import array
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    grid = sci_form.compute_esp_grid([8, 1, 1], water, spacing=0.5, padding=2.0)
+    assert grid.dims == (12, 11, 9)
+    assert grid.origin == pytest.approx((-2.239987, -2.0, -2.0))
+    assert grid.spacing == 0.5
+    assert len(grid.values) == 12 * 11 * 9
+    assert all(math.isfinite(value) for value in grid.values)
+    assert grid.values[0] == pytest.approx(-0.02307187804467846, abs=1e-12)
+    assert min(grid.values) == pytest.approx(-1.9910324013699727, abs=1e-12)
+    assert max(grid.values) == pytest.approx(2.696800266810882, abs=1e-12)
+
+    default = sci_form.compute_esp_grid([8, 1, 1], water)
+    assert default.dims == (16, 15, 13)
+    assert default.origin == pytest.approx((-3.239987, -3.0, -3.0))
+    assert len(default.values) == 16 * 15 * 13
+
+    buffer = array("d", [0.0]) * len(grid.values)
+    written = sci_form.compute_esp_grid_into([8, 1, 1], water, buffer, 0.5, 2.0)
+    assert written == len(grid.values)
+    assert list(buffer) == grid.values
+
+    for kwargs in [
+        {"spacing": 0.0},
+        {"spacing": -1.0},
+        {"spacing": float("nan")},
+        {"spacing": 1.0e-9},
+        {"padding": -1.0},
+        {"padding": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_esp_grid([8, 1, 1], water, **kwargs)
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([], []),
+        ([0, 1, 1], water),
+        ([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_esp_grid(elements, coords)
+    with pytest.raises(ValueError):
+        sci_form.compute_esp_grid_into(
+            [8, 1, 1], water, array("d", [0.0]) * (len(grid.values) - 1), 0.5, 2.0
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

@@ -2047,6 +2047,51 @@ test('assign_peaks validates inputs and returns group matches', () => {
   assert(JSON.parse(badModes).error !== undefined, 'mode displacement error is valid JSON');
 });
 
+test('ESP grid metadata, typed values and JSON values agree', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const grid = JSON.parse(wasm.compute_esp('[8,1,1]', water, 0.5, 2.0));
+  assert(!grid.error, `ESP error: ${grid.error}`);
+  assert(grid.dims.join(',') === '12,11,9', 'ESP dimensions');
+  assert(Math.abs(grid.origin[0] + 2.239987) < 1e-12, 'ESP origin');
+  assert(grid.values.length === 12 * 11 * 9, 'ESP value count');
+  assert(grid.values.every(Number.isFinite), 'ESP finite');
+  assert(Math.abs(grid.values[0] - -0.02307187804467846) < 1e-12, 'ESP first value');
+  assert(Math.abs(Math.max(...grid.values) - 2.696800266810882) < 1e-12, 'ESP maximum');
+
+  const info = JSON.parse(wasm.compute_esp_grid_info('[8,1,1]', water, 0.5, 2.0));
+  assert(!info.error, `ESP info error: ${info.error}`);
+  assert(info.dims.join(',') === grid.dims.join(','), 'metadata dimensions match');
+  assert(Math.abs(info.origin[0] - grid.origin[0]) < 1e-12, 'metadata origin matches');
+  assert(info.spacing === grid.spacing, 'metadata spacing matches');
+  assert(!('n_values' in info), 'metadata has no phantom n_values field');
+
+  const typed = wasm.compute_esp_grid_typed('[8,1,1]', water, 0.5, 2.0);
+  assert(typed.length === grid.values.length, 'typed length');
+  assert(typed[0] === grid.values[0] && typed[typed.length - 1] === grid.values[grid.values.length - 1], 'typed values');
+
+  for (const args of [
+    ['[8,1,1]', water, 0, 2],
+    ['[8,1,1]', water, -1, 2],
+    ['[8,1,1]', water, Number.NaN, 2],
+    ['[8,1,1]', water, 0.5, -1],
+    ['[8,1,1]', water, 0.5, Number.NaN],
+    ['[8,1,1]', water, 1e-9, 2],
+    ['[]', '[]', 0.5, 2],
+    ['[8,1,1]', '[0,0,0,1,0,0]', 0.5, 2],
+    ['[8,1,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]', 0.5, 2],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_esp(...args)).error !== undefined,
+      `compute_esp must reject ${args.slice(2)}`,
+    );
+    assert(
+      JSON.parse(wasm.compute_esp_grid_info(...args)).error !== undefined,
+      `compute_esp_grid_info must reject ${args.slice(2)}`,
+    );
+    assert(wasm.compute_esp_grid_typed(...args).length === 0, 'typed API returns empty on error');
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

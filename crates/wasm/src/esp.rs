@@ -19,26 +19,6 @@ use sci_form::gpu::context::{
 ))]
 use rayon::prelude::*;
 
-fn esp_grid_geometry(positions: &[[f64; 3]], spacing: f64, padding: f64) -> ([f64; 3], [usize; 3]) {
-    let mut min = [f64::MAX; 3];
-    let mut max = [f64::MIN; 3];
-    for pos in positions {
-        for axis in 0..3 {
-            min[axis] = min[axis].min(pos[axis]);
-            max[axis] = max[axis].max(pos[axis]);
-        }
-    }
-
-    let origin = [min[0] - padding, min[1] - padding, min[2] - padding];
-    let dims = [
-        ((max[0] - min[0] + 2.0 * padding) / spacing).ceil() as usize + 1,
-        ((max[1] - min[1] + 2.0 * padding) / spacing).ceil() as usize + 1,
-        ((max[2] - min[2] + 2.0 * padding) / spacing).ceil() as usize + 1,
-    ];
-
-    (origin, dims)
-}
-
 fn grid_info_json(origin: [f64; 3], spacing: f64, dims: [usize; 3]) -> String {
     serde_json::json!({
         "origin": origin,
@@ -95,8 +75,15 @@ pub fn compute_esp_grid_info(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let (origin, dims) = esp_grid_geometry(&positions, spacing, padding);
-    grid_info_json(origin, spacing, dims)
+    let config = sci_form::esp::EspGridConfig {
+        spacing,
+        padding,
+        min_distance: sci_form::esp::DEFAULT_ESP_MIN_DISTANCE,
+    };
+    match sci_form::esp::esp_grid_metadata(&positions, config) {
+        Ok((origin, dims)) => grid_info_json(origin, spacing, dims),
+        Err(e) => json_error(&e),
+    }
 }
 
 #[cfg(all(feature = "experimental-gpu", target_arch = "wasm32"))]

@@ -367,6 +367,21 @@ pub struct EspGrid {
 }
 ```
 
+**Validated metadata only (no EHT solve):**
+
+```rust
+use sci_form::esp::{esp_grid_metadata, EspGridConfig};
+
+let (origin, dims) = esp_grid_metadata(
+    &positions,
+    EspGridConfig { spacing: 0.5, padding: 2.0, ..Default::default() },
+)?;
+```
+
+This rejects empty/non-finite geometries, invalid spacing/padding and grids above
+`2^30` points, and is the shared source of truth for the evaluator and the WASM
+metadata probe.
+
 **Advanced (parallel, color mapping):**
 
 ```rust

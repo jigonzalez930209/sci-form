@@ -356,8 +356,8 @@ interface DipoleResult {
 function compute_esp_grid(elements: string, coords_flat: string, spacing: number, padding: number): string
 ```
 
-Electrostatic potential on a 3D grid, in **Hartree/e**. `compute_esp` is the
-historical alias of this function.
+Electrostatic potential on a 3D grid, in **Hartree/e**. `compute_esp_grid` is
+an alias of `compute_esp`.
 
 ### `compute_esp_grid_info`
 
@@ -366,7 +366,8 @@ function compute_esp_grid_info(elements: string, coords_flat: string, spacing: n
 ```
 
 Returns `{"dims": [...], "origin": [...], "spacing": ...}` — the grid metadata without the
-values.
+values. The same spacing/padding/geometry validation as `compute_esp_grid` applies; an invalid
+configuration returns `{"error": "..."}` instead of a degenerate `dims` array.
 
 ### `compute_esp_grid_typed`
 
@@ -375,7 +376,8 @@ function compute_esp_grid_typed(elements: string, coords_flat: string, spacing: 
 ```
 
 The grid values as a `Float64Array` of length `dims[0] * dims[1] * dims[2]` (Hartree/e). Pair
-with `compute_esp_grid_info` for the metadata.
+with `compute_esp_grid_info` for the metadata. On invalid arguments it returns an empty
+`Float64Array`, because the typed-array ABI cannot carry an error object.
 
 ---
 
