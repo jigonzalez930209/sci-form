@@ -503,7 +503,18 @@ fn compute_all_nmr(elements: Vec<u8>, coords: Vec<f64>, config_json: &str) -> Py
     let config: sci_form_core::GiaoNmrConfig = parse_json(config_json, "NMR config")?;
     let result =
         sci_form_core::nmr_all::compute_all_nmr(&elements, &coords_to_positions(&coords), &config)
-            .map_err(engine_error)?;
+            .map_err(|message| {
+                if message.contains("max_scf_iterations")
+                    || message.contains("multiplicity")
+                    || message.contains("non-finite")
+                    || message.contains("empty geometry")
+                    || message.contains("GIAO NMR requires")
+                {
+                    value_error(message)
+                } else {
+                    engine_error(message)
+                }
+            })?;
     to_json(&result)
 }
 

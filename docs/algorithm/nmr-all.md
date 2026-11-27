@@ -93,6 +93,11 @@ Both return JSON. `compute_all_nmr` reports unsupported elements in `failures`.
 | Water driver | H result or explicit failure | covered |
 | Invalid geometry | length mismatch | rejected |
 
+Malformed geometry, non-finite coordinates and invalid `max_scf_iterations`,
+`multiplicity` or charge are input errors: Python raises `ValueError`;
+WASM returns `{"error": "..."}`. Unsupported elements remain explicit entries
+in `failures`, not input errors.
+
 ## Next steps
 
 1. Reuse one SCF across every nucleus instead of one SCF per element.

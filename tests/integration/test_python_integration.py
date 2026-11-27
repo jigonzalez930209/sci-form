@@ -2153,10 +2153,16 @@ def test_all_nuclide_nmr_registry_and_driver():
     assert result["nuclei"][0]["n_target_atoms"] == 2
     assert result["nuclei"][1]["n_target_atoms"] == 1
 
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         sci_form.compute_all_nmr([8, 1, 1], water, json.dumps({"max_scf_iterations": 0}))
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         sci_form.compute_all_nmr([8, 1, 1], water, json.dumps({"multiplicity": 0}))
+    with pytest.raises(ValueError):
+        sci_form.compute_all_nmr(
+            [8, 1, 1],
+            [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0],
+            "{}",
+        )
     with pytest.raises(ValueError):
         sci_form.compute_all_nmr([8, 1, 1], [0.0, 0.0], "{}")
     with pytest.raises(ValueError):

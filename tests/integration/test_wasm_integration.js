@@ -1186,6 +1186,14 @@ test('All-nuclide NMR registry and driver', () => {
   );
   assert(
     JSON.parse(wasm.compute_all_nmr('[8,1,1]', water, '{"multiplicity":0}')).error !== undefined,
+    'zero multiplicity must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_all_nmr('[8,1,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]', '{}')).error !== undefined,
+    'non-finite coordinate must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_all_nmr('[8,1,1]', water, '{"multiplicity":0}')).error !== undefined,
     'multiplicity zero must be an error',
   );
 });
