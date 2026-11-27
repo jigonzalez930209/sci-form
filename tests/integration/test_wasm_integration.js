@@ -1621,6 +1621,109 @@ test('Alpha CGA rotation and torsion refinement hit the target', () => {
   }
 });
 
+test('Alpha GSM validates interpolation, config and TS contract', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_gsm_find_ts !== 'function') {
+    console.log('    alpha-gsm is not built; skipping');
+    return;
+  }
+  const interp = JSON.parse(alpha.alpha_gsm_interpolate('[0,0,0]', '[2,2,2]', 0.5));
+  assert(!interp.error && interp.coords.every((v) => v === 1), 'interpolation');
+  assert(Object.keys(interp).length === 1, 'interpolation payload is {coords}');
+  for (const args of [
+    ['[0,0,0]', '[1,1]', 0.5],
+    ['[]', '[]', 0.5],
+    ['[0,0,0]', '[1,0,0]', Number.NaN],
+    ['[0,0,0]', '[1,0,0]', 2],
+  ]) {
+    assert(JSON.parse(alpha.alpha_gsm_interpolate(...args)).error !== undefined, 'invalid interpolation');
+  }
+
+  const plan = JSON.parse(alpha.alpha_gsm_backend_plan('CCCC'));
+  assert(Array.isArray(plan) && plan.some((c) => c.backend === 'uff' && c.available), 'backend plan');
+
+  const embeddedR = JSON.parse(wasm.embed('CCCC', 42));
+  const embeddedP = JSON.parse(wasm.embed('CCCC', 3));
+  const r = JSON.stringify(embeddedR.coords);
+  const p = JSON.stringify(embeddedP.coords);
+  const evaluations = JSON.parse(alpha.alpha_gsm_compare_backends('CCCC', r, '["uff"]'));
+  assert(Array.isArray(evaluations) && evaluations[0].backend === 'uff', 'backend comparison');
+  assert(Number.isFinite(evaluations[0].energy_kcal_mol), 'finite comparison energy');
+
+  const result = JSON.parse(
+    alpha.alpha_gsm_find_ts('CCCC', r, p, '{"max_nodes":5}', 'uff'),
+  );
+  assert(!result.error, `GSM error: ${result.error}`);
+  assert(result.backend === 'uff' && result.n_nodes === 5, 'metadata');
+  assert(result.path_energies.length === 5 && result.path_coords.length === 5, 'path length');
+  assert(result.ts_coords.length === embeddedR.coords.length, 'TS coordinate length');
+  assert(result.ts_node_index >= 0 && result.ts_node_index < result.n_nodes, 'TS index');
+  assert(Math.abs(result.activation_energy - (result.ts_energy - result.path_energies[0])) < 1e-9, 'activation');
+  assert(
+    Math.abs(result.reverse_barrier - (result.ts_energy - result.path_energies[result.path_energies.length - 1])) < 1e-9,
+    'reverse barrier',
+  );
+
+  for (const [smiles, rc, pc, cfg] of [
+    ['CCCC', r, p, '{"max_nodes":2}'],
+    ['notasmiles', r, p, '{}'],
+    ['CCCC', JSON.stringify(embeddedR.coords.slice(0, -1)), p, '{}'],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_gsm_find_ts(smiles, rc, pc, cfg)).error !== undefined,
+      'invalid GSM input must be an error',
+    );
+  }
+  assert(
+    JSON.parse(alpha.alpha_gsm_find_ts_with_method('CCCC', r, p, '{}', 'foo')).error !== undefined,
+    'invalid GSM backend must be an error',
+  );
+});
+
+test('Alpha SDR embeds distance pairs and validates inputs', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_sdr_embed !== 'function') {
+    console.log('    alpha-sdr is not built; skipping');
+    return;
+  }
+  const pairs = '[[0,1,1.5],[0,2,1.5],[1,2,1.5]]';
+  const result = JSON.parse(alpha.alpha_sdr_embed(pairs, 3, '{}'));
+  assert(!result.error, `SDR error: ${result.error}`);
+  assert(result.num_atoms === 3 && result.coords.length === 9, 'embedding shape');
+  assert(result.coords.every(Number.isFinite), 'finite coordinates');
+  for (const [i, j, target] of [[0, 1, 1.5], [0, 2, 1.5], [1, 2, 1.5]]) {
+    const dx = result.coords[3 * i] - result.coords[3 * j];
+    const dy = result.coords[3 * i + 1] - result.coords[3 * j + 1];
+    const dz = result.coords[3 * i + 2] - result.coords[3 * j + 2];
+    assert(Math.abs(Math.hypot(dx, dy, dz) - target) < 1e-10, `distance ${i}-${j}`);
+  }
+  assert(result.convergence.converged === true, 'converged');
+  assert(result.convergence.iterations >= 1, 'iterations');
+  assert(result.convergence.final_residual < 1e-8, 'residual');
+  assert(result.max_distance_error < 1e-10, 'max error');
+  assert(result.retries_avoided === 0, 'retries');
+
+  const partial = JSON.parse(alpha.alpha_sdr_embed('[[0,1,1.5]]', 2, '{"max_iter":1}'));
+  assert(!partial.error, `partial config error: ${partial.error}`);
+
+  for (const [pairsJson, n, cfg] of [
+    ['[]', 0, '{}'],
+    ['[]', 3, '{}'],
+    ['[[0,3,1]]', 3, '{}'],
+    ['[[1,1,1]]', 3, '{}'],
+    ['[[-1,0,1]]', 3, '{}'],
+    ['[[0.5,1,1]]', 3, '{}'],
+    ['[[0,1,0]]', 3, '{}'],
+    ['[[0,1,1]]', 2, '{"max_iter":0}'],
+    ['[[0,1,1]]', 2, '{"tol":0}'],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_sdr_embed(pairsJson, n, cfg)).error !== undefined,
+      `invalid SDR input ${pairsJson}/${n}/${cfg} must be an error`,
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

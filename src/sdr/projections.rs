@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// SDR configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SdrConfig {
     /// Maximum number of alternating projection iterations.
     pub max_iter: usize,
@@ -16,6 +17,31 @@ pub struct SdrConfig {
     pub svt_tau: f64,
     /// SVT decay factor per improving iteration.
     pub svt_decay: f64,
+}
+
+impl SdrConfig {
+    /// Validate the alternating-projection controls.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.max_iter == 0 {
+            return Err("max_iter must be >= 1".into());
+        }
+        if !self.tol.is_finite() || self.tol <= 0.0 {
+            return Err(format!("tol must be finite and > 0 (got {})", self.tol));
+        }
+        if !self.svt_tau.is_finite() || self.svt_tau < 0.0 {
+            return Err(format!(
+                "svt_tau must be finite and >= 0 (got {})",
+                self.svt_tau
+            ));
+        }
+        if !self.svt_decay.is_finite() || self.svt_decay <= 0.0 || self.svt_decay > 1.0 {
+            return Err(format!(
+                "svt_decay must be finite in (0,1] (got {})",
+                self.svt_decay
+            ));
+        }
+        Ok(())
+    }
 }
 
 impl Default for SdrConfig {

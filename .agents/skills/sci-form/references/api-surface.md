@@ -168,16 +168,20 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A6 — GSM (`alpha-gsm`)
 
-- Rust: `alpha::gsm::interpolate_node(reactant, product, t)` and `alpha::gsm::find_transition_state(...)`
-- Python: `gsm_interpolate(...)`, `gsm_find_ts(smiles, reactant_coords, product_coords, n_nodes=9)`
-- WASM: `alpha_gsm_interpolate(...)`, `alpha_gsm_find_ts(...)`
+- Rust: `interpolate_node_checked`, `GsmConfig::validate`, `find_transition_state_with_backend`; unchecked `interpolate_node` remains
+- Python: `alpha_gsm_interpolate`, `alpha_gsm_backend_plan`, `alpha_gsm_compare_backends`, `alpha_gsm_find_ts(smiles, reactant, product, n_nodes=9, method="uff")`
+- WASM: `alpha_gsm_interpolate` → `{coords}`; `alpha_gsm_backend_plan`; `alpha_gsm_compare_backends`; `alpha_gsm_find_ts` (UFF) and `alpha_gsm_find_ts_with_method`
+- `GsmResult` fields: backend, ts_coords/energy, activation_energy, reverse_barrier, path_energies/coords, ts_node_index, n_nodes, energy_evaluations
+- Validation: endpoints 3N/matching/finite, `t ∈ [0,1]`, `max_nodes >= 3`, positive `step_size`/`fd_step`, non-negative `grad_tol`, `max_iter >= 1`
+- Endpoints must be minimized; raw ETKDG geometries can give non-physical barriers
 
 ### A7 — SDR (`alpha-sdr`)
 
-- `alpha::sdr::sdr_embed(distance_pairs, n_atoms, config)` → SdrResult (coordinates from SDP, convergence info)
-  - Python binding name: `sdr_embed_py(...)`
-  - WASM binding name: `alpha_sdr_embed(...)`
-  - Input: `Vec<(i, j, d_ij)>` distance constraint triples
+- Rust: `sdr_embed_checked(n_atoms, distance_pairs, config)` → `Result<SdrResult, String>`; unchecked `sdr_embed` remains
+- Python: `alpha_sdr_embed(distance_pairs, n_atoms, max_iterations=500, tolerance=1e-6)`; invalid input raises `ValueError`
+- WASM: `alpha_sdr_embed(distance_pairs_json, n_atoms, config_json)` → `{coords, num_atoms, convergence{...}, max_distance_error, retries_avoided}`; partial config uses defaults
+- Input: `(i, j, d_ij)` triples in Å; indices must be in range and distinct, distances finite and > 0
+- Validation: `max_iter >= 1`, `tol > 0`, `svt_tau >= 0`, `svt_decay ∈ (0,1]`
 
 ### A8 & A9 — Dynamics-Live & IMD (`alpha-dynamics-live`, `alpha-imd`)
 

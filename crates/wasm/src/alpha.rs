@@ -479,8 +479,10 @@ pub fn alpha_gsm_interpolate(reactant_json: &str, product_json: &str, t: f64) ->
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'product'", product_json, &e)),
     };
-    let node = sci_form::gsm::interpolate_node(&reactant, &product, t);
-    serde_json::json!({ "coords": node }).to_string()
+    match sci_form::gsm::interpolate_node_checked(&reactant, &product, t) {
+        Ok(node) => serde_json::json!({ "coords": node }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Plan which GSM backends are available for a molecule.
@@ -630,10 +632,21 @@ pub fn alpha_sdr_embed(distance_pairs_json: &str, n_atoms: usize, config_json: &
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'distance pairs'", distance_pairs_json, &e)),
     };
-    let distance_pairs: Vec<(usize, usize, f64)> = raw_pairs
-        .iter()
-        .map(|&[i, j, d]| (i as usize, j as usize, d))
-        .collect();
+    let mut distance_pairs = Vec::with_capacity(raw_pairs.len());
+    for &[i, j, distance] in &raw_pairs {
+        if !i.is_finite()
+            || !j.is_finite()
+            || i < 0.0
+            || j < 0.0
+            || i.fract() != 0.0
+            || j.fract() != 0.0
+        {
+            return json_error(&format!(
+                "distance pair indices must be non-negative integers (got {i}, {j})"
+            ));
+        }
+        distance_pairs.push((i as usize, j as usize, distance));
+    }
 
     let config: sci_form::alpha::sdr::SdrConfig =
         if config_json.trim().is_empty() || config_json == "null" || config_json == "{}" {
@@ -645,7 +658,10 @@ pub fn alpha_sdr_embed(distance_pairs_json: &str, n_atoms: usize, config_json: &
             }
         };
 
-    let result = sci_form::alpha::sdr::sdr_embed(n_atoms, &distance_pairs, &config);
+    let result = match sci_form::alpha::sdr::sdr_embed_checked(n_atoms, &distance_pairs, &config) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({
         "coords": result.coords,
         "num_atoms": result.num_atoms,

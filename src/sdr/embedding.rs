@@ -127,6 +127,49 @@ pub fn sdr_embed(
     }
 }
 
+/// Checked SDR embedding for external surfaces.
+///
+/// Requires at least one atom, at least one finite positive distance pair,
+/// in-range distinct atom indices and a valid [`crate::sdr::SdrConfig`].
+pub fn sdr_embed_checked(
+    n: usize,
+    distance_pairs: &[(usize, usize, f64)],
+    config: &crate::sdr::SdrConfig,
+) -> Result<SdrResult, String> {
+    if n == 0 {
+        return Err("n_atoms must be >= 1".into());
+    }
+    if distance_pairs.is_empty() {
+        return Err("at least one distance pair is required".into());
+    }
+    config.validate()?;
+    for &(i, j, distance) in distance_pairs {
+        if i >= n || j >= n {
+            return Err(format!(
+                "distance pair ({i}, {j}) is out of range for {n} atoms"
+            ));
+        }
+        if i == j {
+            return Err(format!(
+                "distance pair ({i}, {j}) must use two distinct atoms"
+            ));
+        }
+        if !distance.is_finite() || distance <= 0.0 {
+            return Err(format!(
+                "distance ({i}, {j}) must be finite and > 0 (got {distance})"
+            ));
+        }
+    }
+    let result = sdr_embed(n, distance_pairs, config);
+    if result.coords.len() != n * 3
+        || result.coords.iter().any(|value| !value.is_finite())
+        || !result.max_distance_error.is_finite()
+    {
+        return Err("SDR returned a non-finite or incomplete embedding".into());
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -167,6 +210,21 @@ mod tests {
             + (coords[2] - coords[5]).powi(2))
         .sqrt();
         assert!((d01 - 1.0).abs() < 0.1, "d01 should be ~1.0: {}", d01);
+    }
+
+    #[test]
+    fn checked_sdr_rejects_invalid_inputs() {
+        let cfg = crate::sdr::SdrConfig::default();
+        let good = vec![(0, 1, 1.5), (0, 2, 1.5), (1, 2, 1.5)];
+        assert!(sdr_embed_checked(3, &good, &cfg).is_ok());
+        assert!(sdr_embed_checked(0, &good, &cfg).is_err());
+        assert!(sdr_embed_checked(3, &[], &cfg).is_err());
+        assert!(sdr_embed_checked(3, &[(0, 3, 1.0)], &cfg).is_err());
+        assert!(sdr_embed_checked(3, &[(1, 1, 1.0)], &cfg).is_err());
+        assert!(sdr_embed_checked(3, &[(0, 1, 0.0)], &cfg).is_err());
+        assert!(sdr_embed_checked(3, &[(0, 1, f64::NAN)], &cfg).is_err());
+        let bad = crate::sdr::SdrConfig { max_iter: 0, ..cfg };
+        assert!(sdr_embed_checked(3, &good, &bad).is_err());
     }
 
     #[test]

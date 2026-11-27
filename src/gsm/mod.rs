@@ -33,4 +33,4 @@ pub use backend::{
     GsmBackendStatus, GsmEnergyBackend,
 };
 pub use saddle::{find_transition_state, refine_saddle, GsmResult};
-pub use string::{grow_string, interpolate_node, GsmConfig, GsmPath};
+pub use string::{grow_string, interpolate_node, interpolate_node_checked, GsmConfig, GsmPath};

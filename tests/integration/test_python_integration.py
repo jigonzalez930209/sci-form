@@ -2044,6 +2044,93 @@ def test_alpha_cga_rotation_and_torsion_validation():
             alpha.alpha_refine_torsion_cga(*args)
 
 
+def test_alpha_gsm_interpolation_plan_and_ts_contract():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_gsm_find_ts"):
+        pytest.skip("the alpha-gsm feature is not built into this wheel")
+
+    assert alpha.alpha_gsm_interpolate([0.0, 0.0, 0.0], [2.0, 2.0, 2.0], 0.5) == [1.0, 1.0, 1.0]
+    for args in [
+        ([0.0, 0.0, 0.0], [1.0, 1.0], 0.5),
+        ([], [], 0.5),
+        ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], float("nan")),
+        ([0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 2.0),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_gsm_interpolate(*args)
+
+    plan = alpha.alpha_gsm_backend_plan("CCCC")
+    assert plan
+    assert any(capability.backend == "uff" and capability.available for capability in plan)
+    evaluations = alpha.alpha_gsm_compare_backends("CCCC", sci_form.embed("CCCC", seed=42).coords, ["uff"])
+    assert len(evaluations) == 1
+    assert evaluations[0].backend == "uff"
+    assert evaluations[0].energy_kcal_mol is not None
+    assert math.isfinite(evaluations[0].energy_kcal_mol)
+
+    reactant = list(sci_form.embed("CCCC", seed=42).coords)
+    product = list(sci_form.embed("CCCC", seed=3).coords)
+    result = alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=5, method="uff")
+    assert result.backend == "uff"
+    assert result.n_nodes == 5
+    assert len(result.path_energies) == 5
+    assert len(result.path_coords) == 5
+    assert len(result.ts_coords) == len(reactant)
+    assert 0 <= result.ts_node_index < result.n_nodes
+    assert result.energy_evaluations > 0
+    assert math.isfinite(result.ts_energy)
+    assert result.activation_energy == pytest.approx(
+        result.ts_energy - result.path_energies[0], abs=1e-9
+    )
+    assert result.reverse_barrier == pytest.approx(
+        result.ts_energy - result.path_energies[-1], abs=1e-9
+    )
+
+    with pytest.raises(ValueError):
+        alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=2)
+    with pytest.raises(ValueError):
+        alpha.alpha_gsm_find_ts("notasmiles", reactant, product, n_nodes=5)
+    with pytest.raises(ValueError):
+        alpha.alpha_gsm_find_ts("CCCC", reactant[:-1], product, n_nodes=5)
+    with pytest.raises(ValueError):
+        alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=5, method="foo")
+
+
+def test_alpha_sdr_embedding_and_validation():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_sdr_embed"):
+        pytest.skip("the alpha-sdr feature is not built into this wheel")
+
+    pairs = [(0, 1, 1.5), (0, 2, 1.5), (1, 2, 1.5)]
+    result = alpha.alpha_sdr_embed(pairs, 3)
+    assert result.num_atoms == 3
+    assert len(result.coords) == 9
+    assert all(math.isfinite(value) for value in result.coords)
+    for i, j, target in pairs:
+        dx = result.coords[3 * i] - result.coords[3 * j]
+        dy = result.coords[3 * i + 1] - result.coords[3 * j + 1]
+        dz = result.coords[3 * i + 2] - result.coords[3 * j + 2]
+        assert math.sqrt(dx * dx + dy * dy + dz * dz) == pytest.approx(target, abs=1e-10)
+    assert result.convergence.converged is True
+    assert result.convergence.iterations >= 1
+    assert result.convergence.final_residual < 1e-8
+    assert result.max_distance_error < 1e-10
+    assert result.retries_avoided == 0
+
+    for args, kwargs in [
+        (([], 0), {}),
+        (([], 3), {}),
+        (([(0, 3, 1.0)], 3), {}),
+        (([(1, 1, 1.0)], 3), {}),
+        (([(0, 1, 0.0)], 3), {}),
+        (([(0, 1, float("nan"))], 3), {}),
+        (([(0, 1, 1.0)], 2), {"max_iterations": 0}),
+        (([(0, 1, 1.0)], 2), {"tolerance": 0.0}),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_sdr_embed(*args, **kwargs)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

@@ -583,70 +583,210 @@ For butane (`CCCC`, 14 atoms from the seed-42 embedding), torsion 0-1-2-3:
 
 ---
 
-## Growing String Method (core, `alpha-gsm` alias)## Growing String Method (core, `alpha-gsm` alias)
+## Growing String Method (core, `alpha-gsm` alias)
 
-**Module:** `sci_form::gsm` (core since 2026-11-08; F82 validated: MB barrier 1.6e-3 vs ASE; arc-length fix)
+**Module:** `sci_form::gsm` (core since 2026-11-08; F82 validated:
+MB barrier 1.6e-3 vs ASE; arc-length fix)
 
-Reaction path interpolation and transition-state search via the Growing String Method. Nodes are added from both reactant and product ends toward the transition state, using UFF/MMFF for node relaxation.
+Interpolates a reaction path and searches for the highest-energy node
+(transition-state candidate) by growing a string from both endpoints.
+
+```mermaid
+flowchart LR
+    A[reactant + product 3N Å] --> B[validate endpoints/config]
+    B --> C[3-node linear string]
+    C --> D[grow + perpendicular relaxation]
+    D --> E[arc-length reparametrization]
+    E --> F[highest interior node]
+    F --> G[saddle refinement]
+    G --> H[TS coords, energies, barriers]
+```
+
+**Units:** coordinates Å, energies kcal/mol (UFF/MMFF/ReaxFF) and
+kcal/(mol·Å) for gradients.
 
 ### Rust
 
 ```rust
-use sci_form::gsm::{find_transition_state, interpolate_node, GsmConfig};
+use sci_form::gsm::{
+    find_transition_state_with_backend, interpolate_node_checked, GsmConfig,
+    GsmEnergyBackend,
+};
 
-// Interpolate geometry at parameter t in [0,1]
-let interp = interpolate_node(&reactant_coords, &product_coords, 0.5);
-
-// Find transition state
-let config = GsmConfig { max_nodes: 11, ..Default::default() };
-let ts_result = find_transition_state(&reactant_coords, &product_coords, &mb_energy, &config);
-println!("TS energy: {:.4} kcal/mol", ts_result.ts_energy);
+let node = interpolate_node_checked(&reactant, &product, 0.5)?;
+let config = GsmConfig { max_nodes: 9, ..Default::default() };
+let result = find_transition_state_with_backend(
+    "CCCC", &reactant, &product, GsmEnergyBackend::Uff, &config,
+)?;
+// result.ts_coords, ts_energy, activation_energy, reverse_barrier,
+// path_energies, path_coords, ts_node_index, n_nodes, energy_evaluations
 ```
+
+`interpolate_node` remains the unchecked low-level function. `GsmConfig::validate`
+requires `max_nodes >= 3`, finite positive `step_size`/`fd_step`, finite
+non-negative `grad_tol` and `max_iter >= 1`.
 
 ### WASM / TypeScript
 
 ```typescript
-import { alpha_gsm_interpolate, alpha_gsm_find_ts } from 'sci-form-wasm/alpha';
+import {
+  alpha_gsm_interpolate, alpha_gsm_backend_plan,
+  alpha_gsm_compare_backends, alpha_gsm_find_ts,
+  alpha_gsm_find_ts_with_method,
+} from 'sci-form-wasm/alpha';
 
-const interp = JSON.parse(alpha_gsm_interpolate(reactant_json, product_json, 0.5));
-// { coords, n_atoms }
+const node = JSON.parse(alpha_gsm_interpolate(reactant_json, product_json, 0.5));
+// { coords: [...] }
 
-const ts = JSON.parse(alpha_gsm_find_ts(smiles, reactant_json, product_json, config_json));
-// { ts_coords, ts_energy, path_energies, converged }
+const plan = JSON.parse(alpha_gsm_backend_plan('CCCC'));
+// [{ backend, available, suitable_for_reaction_path, ... }]
+
+const comparison = JSON.parse(
+  alpha_gsm_compare_backends('CCCC', coords_json, '["uff"]'),
+);
+// [{ backend, status, energy_kcal_mol, converged, warnings, limitations, error }]
+
+const ts = JSON.parse(
+  alpha_gsm_find_ts('CCCC', reactant_json, product_json, config_json),
+);
+// { backend, ts_coords, ts_energy, activation_energy, reverse_barrier,
+//   path_energies, path_coords, ts_node_index, n_nodes, energy_evaluations }
 ```
+
+`alpha_gsm_find_ts` uses **UFF**; use `alpha_gsm_find_ts_with_method` to select
+`mmff94`, `eht`, `pm3`, `xtb`, `gfn1`, `gfn2`, `hf3c` or `reaxff`. There is
+no `converged` field in `GsmResult`; completion is reflected by the path and
+metadata.
+
+### Python
+
+```python
+from sci_form.alpha import (
+    alpha_gsm_interpolate, alpha_gsm_backend_plan,
+    alpha_gsm_compare_backends, alpha_gsm_find_ts,
+)
+
+node = alpha_gsm_interpolate(reactant, product, 0.5)
+plan = alpha_gsm_backend_plan("CCCC")
+comparison = alpha_gsm_compare_backends("CCCC", coords, ["uff"])
+result = alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=9, method="uff")
+print(result.activation_energy, result.reverse_barrier, result.ts_energy)
+```
+
+Python/WASM reject non-3N or mismatched coordinate arrays, non-finite
+coordinates, `t` outside `[0,1]`, `n_nodes < 3`, invalid backends and
+malformed configs.
+
+**Endpoint limitation.** GSM assumes both endpoints are relaxed minima.
+ETKDG/embedded coordinates that have not been force-field-minimized can leave
+large interpolation forces and even negative barriers. For butane (`CCCC`)
+with both endpoints minimized with UFF (seed 42 and seed 3, `n_nodes=9`):
+
+```text
+TS energy        = 13.3373 kcal/mol
+activation       = 10.4264 kcal/mol
+reverse barrier  = 11.5724 kcal/mol
+```
+
+The quantitative F82 gate uses an analytic double well and ASE CI-NEB; the
+UFF/MMFF path is exploratory and should be reported with the backend and
+endpoint preparation.
 
 ---
 
 ## Semidefinite relaxation embedding (core)
 
-**Module:** `sci_form::sdr` (core since 2026-10-14, F83: embeds 7e-15, beats CVXPY)
+**Module:** `sci_form::sdr` (core since 2026-10-14, F83: embeds 7e-15,
+beats CVXPY)
 
-Embeds atoms in 3D by solving a semidefinite program (SDP) relaxation of the distance geometry problem. Conceptually eliminates the retry loop of ETKDG for challenging ring systems by finding the global minimum of the distance bounds satisfaction.
+Embeds atoms in 3D from pairwise distances by alternating PSD and
+distance-constraint projections (semidefinite relaxation of distance
+geometry). The result is a flat `3N` coordinate array; the input is a set of
+distance triples, not a SMILES graph.
+
+```mermaid
+flowchart LR
+    A[distance pairs (i,j,d) Å] --> B[validate indices/distances/config]
+    B --> C[double-centered Gram warm start]
+    C --> D[project PSD ↔ distances]
+    D --> E[top-3 eigenvector extraction]
+    E --> F[coords + max distance error]
+```
 
 ### Rust
 
 ```rust
-use sci_form::sdr::{sdr_embed, SdrConfig};
+use sci_form::sdr::{sdr_embed_checked, SdrConfig};
 
-let pairs = vec![
-    (0, 1, 1.5),
-    (1, 2, 1.5),
-    // ...
-];
-
-let config = SdrConfig { max_iter: 500, tol: 1e-6, ..Default::default() };
-let result = sdr_embed(n_atoms, &pairs, &config);
-// result.coords — flat [x0,y0,z0,...]
+let pairs = vec![(0, 1, 1.5), (0, 2, 1.5), (1, 2, 1.5)];
+let config = SdrConfig {
+    max_iter: 500,
+    tol: 1e-6,
+    ..Default::default()
+};
+let result = sdr_embed_checked(3, &pairs, &config)?;
+// result.coords, num_atoms, convergence,
+// max_distance_error, retries_avoided
 ```
+
+`SdrConfig::validate` requires `max_iter >= 1`, finite positive `tol`,
+finite `svt_tau >= 0` and `svt_decay ∈ (0,1]`. The checked entry point also
+requires at least one atom/pair, distinct in-range indices and finite positive
+distances. The unchecked `sdr_embed` remains for internal callers.
 
 ### WASM / TypeScript
 
 ```typescript
 import { alpha_sdr_embed } from 'sci-form-wasm/alpha';
 
-const result = JSON.parse(alpha_sdr_embed(distance_pairs_json, n_atoms, config_json));
-// { coords, converged, iterations, final_violation }
+const result = JSON.parse(alpha_sdr_embed(distance_pairs_json, 3, config_json));
+// {
+//   coords: [x0,y0,z0,...],
+//   num_atoms: 3,
+//   convergence: { iterations, converged, final_residual,
+//                  neg_eigenvalues_removed },
+//   max_distance_error, retries_avoided
+// }
 ```
+
+`config_json` may be `{}` or partial (`{"max_iter":1}`); missing fields use
+`SdrConfig::default()`.
+
+### Python
+
+```python
+from sci_form.alpha import alpha_sdr_embed
+
+result = alpha_sdr_embed(
+    [(0, 1, 1.5), (0, 2, 1.5), (1, 2, 1.5)],
+    3,
+    max_iterations=500,
+    tolerance=1e-6,
+)
+print(result.coords, result.convergence.converged, result.max_distance_error)
+```
+
+### Validation and measured example
+
+The bindings reject zero atoms, empty pair lists, out-of-range or equal
+indices, non-finite/non-positive distances, `max_iterations=0` and
+`tolerance<=0`.
+
+For an equilateral triangle with target distance 1.5 Å:
+
+```text
+coords ≈ [0.866025, 0, 0,
+          -0.433013, -0.75, 0,
+          -0.433013,  0.75, 0]
+distances = 1.5000000000000007 / 1.5000000000000004 / 1.5 Å
+convergence = true after 1 iteration
+final_residual = 1.78e-16
+max_distance_error = 6.66e-16 Å
+retries_avoided = 0
+```
+
+F83 compares the projections and embedding against NumPy and CVXPY
+(`sdr_ref.json`).
 
 ---
 

@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 /// Controls the string growth: how many images the string may hold, how far
 /// a new image is inserted, and when the growth is considered converged.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
 pub struct GsmConfig {
     /// Maximum number of nodes in the string (including endpoints).
     pub max_nodes: usize,
@@ -58,6 +59,69 @@ pub struct GsmPath {
     pub joined: bool,
     /// Number of growth iterations performed.
     pub iterations: usize,
+}
+
+impl GsmConfig {
+    /// Validate the growth/relaxation controls.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.max_nodes < 3 {
+            return Err(format!("max_nodes must be >= 3 (got {})", self.max_nodes));
+        }
+        if !self.step_size.is_finite() || self.step_size <= 0.0 {
+            return Err(format!(
+                "step_size must be finite and > 0 (got {})",
+                self.step_size
+            ));
+        }
+        if !self.grad_tol.is_finite() || self.grad_tol < 0.0 {
+            return Err(format!(
+                "grad_tol must be finite and >= 0 (got {})",
+                self.grad_tol
+            ));
+        }
+        if self.max_iter == 0 {
+            return Err("max_iter must be >= 1".into());
+        }
+        if !self.fd_step.is_finite() || self.fd_step <= 0.0 {
+            return Err(format!(
+                "fd_step must be finite and > 0 (got {})",
+                self.fd_step
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Checked linear interpolation for external surfaces.
+///
+/// Requires equal non-empty coordinate arrays, finite coordinates and
+/// `t ∈ [0,1]`.
+pub fn interpolate_node_checked(
+    reactant: &[f64],
+    product: &[f64],
+    t: f64,
+) -> Result<Vec<f64>, String> {
+    if reactant.is_empty() {
+        return Err("reactant coordinates must not be empty".into());
+    }
+    if reactant.len() != product.len() {
+        return Err(format!(
+            "reactant/product coordinate lengths must match ({} vs {})",
+            reactant.len(),
+            product.len()
+        ));
+    }
+    if reactant
+        .iter()
+        .chain(product.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("coordinates must be finite".into());
+    }
+    if !t.is_finite() || !(0.0..=1.0).contains(&t) {
+        return Err(format!("t must be finite and in [0,1] (got {t})"));
+    }
+    Ok(interpolate_node(reactant, product, t))
 }
 
 /// Linearly interpolate between two coordinate sets.

@@ -736,6 +736,8 @@ mod gsm_py {
         #[pyo3(get)]
         pub ts_energy: f64,
         #[pyo3(get)]
+        pub activation_energy: f64,
+        #[pyo3(get)]
         pub path_energies: Vec<f64>,
         #[pyo3(get)]
         pub reverse_barrier: f64,
@@ -754,8 +756,12 @@ mod gsm_py {
     /// Returns:
     ///     list[float] — flat coordinates
     #[pyfunction]
-    pub fn alpha_gsm_interpolate(reactant: Vec<f64>, product: Vec<f64>, t: f64) -> Vec<f64> {
-        gsm::interpolate_node(&reactant, &product, t)
+    pub fn alpha_gsm_interpolate(
+        reactant: Vec<f64>,
+        product: Vec<f64>,
+        t: f64,
+    ) -> PyResult<Vec<f64>> {
+        gsm::interpolate_node_checked(&reactant, &product, t).map_err(crate::errors::value_error)
     }
 
     #[pyfunction]
@@ -791,6 +797,11 @@ mod gsm_py {
         n_nodes: usize,
         method: &str,
     ) -> PyResult<GsmResultPy> {
+        if n_nodes < 3 {
+            return Err(crate::errors::value_error(format!(
+                "n_nodes must be >= 3 (got {n_nodes})"
+            )));
+        }
         let config = GsmConfig {
             max_nodes: n_nodes,
             ..Default::default()
@@ -808,6 +819,7 @@ mod gsm_py {
             backend: backend.as_str().to_string(),
             ts_coords: r.ts_coords,
             ts_energy: r.ts_energy,
+            activation_energy: r.activation_energy,
             path_energies: r.path_energies,
             reverse_barrier: r.reverse_barrier,
             path_coords: r.path_coords,
@@ -877,7 +889,7 @@ mod gsm_py {
 #[cfg(feature = "alpha-sdr")]
 mod sdr_py {
     use pyo3::prelude::*;
-    use sci_form_core::alpha::sdr::{sdr_embed, SdrConfig};
+    use sci_form_core::alpha::sdr::{sdr_embed_checked, SdrConfig};
 
     #[pyclass(name = "SdrConvergence")]
     #[derive(Clone)]
@@ -924,14 +936,15 @@ mod sdr_py {
         n_atoms: usize,
         max_iterations: usize,
         tolerance: f64,
-    ) -> SdrResultPy {
+    ) -> PyResult<SdrResultPy> {
         let config = SdrConfig {
             max_iter: max_iterations,
             tol: tolerance,
             ..Default::default()
         };
-        let result = sdr_embed(n_atoms, &distance_pairs, &config);
-        SdrResultPy {
+        let result = sdr_embed_checked(n_atoms, &distance_pairs, &config)
+            .map_err(crate::errors::value_error)?;
+        Ok(SdrResultPy {
             coords: result.coords,
             num_atoms: result.num_atoms,
             convergence: SdrConvergencePy {
@@ -942,7 +955,7 @@ mod sdr_py {
             },
             max_distance_error: result.max_distance_error,
             retries_avoided: result.retries_avoided,
-        }
+        })
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

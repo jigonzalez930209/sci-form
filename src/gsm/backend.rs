@@ -332,6 +332,7 @@ pub fn find_transition_state_with_backend(
     backend: GsmEnergyBackend,
     config: &GsmConfig,
 ) -> Result<GsmResult, String> {
+    config.validate()?;
     let elements = elements_from_smiles(smiles)?;
     validate_flat_coords(reactant, elements.len())?;
     validate_flat_coords(product, elements.len())?;

@@ -135,4 +135,25 @@ mod gsm_tests {
             refined[0]
         );
     }
+
+    #[test]
+    fn checked_interpolation_and_config_validation() {
+        assert!(interpolate_node_checked(&[0.0, 0.0, 0.0], &[2.0, 2.0, 2.0], 0.5).is_ok());
+        assert!(interpolate_node_checked(&[0.0], &[1.0, 2.0], 0.5).is_err());
+        assert!(interpolate_node_checked(&[], &[], 0.5).is_err());
+        assert!(interpolate_node_checked(&[0.0], &[1.0], f64::NAN).is_err());
+        assert!(interpolate_node_checked(&[0.0], &[1.0], -0.1).is_err());
+        assert!(interpolate_node_checked(&[0.0], &[1.0], 1.1).is_err());
+
+        let mut config = GsmConfig::default();
+        assert!(config.validate().is_ok());
+        config.max_nodes = 2;
+        assert!(config.validate().is_err());
+        config = GsmConfig::default();
+        config.step_size = 0.0;
+        assert!(config.validate().is_err());
+        config = GsmConfig::default();
+        config.fd_step = f64::NAN;
+        assert!(config.validate().is_err());
+    }
 }

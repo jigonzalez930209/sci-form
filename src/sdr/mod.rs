@@ -8,7 +8,9 @@
 pub mod embedding;
 pub mod projections;
 
-pub use embedding::{extract_coordinates, sdr_embed, warm_start_gram, SdrResult};
+pub use embedding::{
+    extract_coordinates, sdr_embed, sdr_embed_checked, warm_start_gram, SdrResult,
+};
 pub use projections::{
     alternating_projections, project_distances, project_psd, svt_step, SdrConfig, SdrConvergence,
 };
