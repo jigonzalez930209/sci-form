@@ -1148,10 +1148,23 @@ def test_epr_mp2_and_xps_report_the_expected_scales():
     )
     assert len(epr["entries"]) == 1
     assert math.isclose(epr["entries"][0]["a_iso_mhz"], 1420.405751, abs_tol=1e-6)
-    with pytest.raises(RuntimeError):
-        sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], nucleus=6, multiplicity=2)
-    with pytest.raises(RuntimeError):
-        sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], multiplicity=1)
+    for kwargs in [
+        {"nucleus": 6},
+        {"nucleus": 0},
+        {"nucleus": 256},
+        {"nucleus": 999},
+        {"multiplicity": 1},
+        {"charge": 1},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_epr_hyperfine([1], [0.0, 0.0, 0.0], **kwargs)
+    for coords in [[], [0.0, 0.0], [0.0, None, 0.0]]:
+        with pytest.raises((ValueError, TypeError)):
+            sci_form.compute_epr_hyperfine([1], coords, nucleus=1)
+    with pytest.raises(ValueError):
+        sci_form.compute_epr_hyperfine(
+            [1], [float("nan"), 0.0, 0.0], nucleus=1
+        )
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     mp2 = json.loads(sci_form.compute_mp2_energy([8, 1, 1], water))

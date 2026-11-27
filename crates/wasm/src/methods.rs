@@ -13,7 +13,7 @@ use wasm_bindgen::prelude::*;
 pub fn compute_epr_hyperfine(
     elements: &str,
     coords_flat: &str,
-    nucleus: u8,
+    nucleus: u32,
     charge: i32,
     multiplicity: u32,
 ) -> String {
@@ -21,8 +21,17 @@ pub fn compute_epr_hyperfine(
         Ok(value) => value,
         Err(error) => return json_error(&error),
     };
+    if nucleus > 118 {
+        return json_error(&format!(
+            "nucleus must be an atomic number in 0..=118 (0 = all nuclei), got {nucleus}"
+        ));
+    }
     let config = sci_form::epr::EprConfig {
-        nucleus: if nucleus == 0 { None } else { Some(nucleus) },
+        nucleus: if nucleus == 0 {
+            None
+        } else {
+            Some(nucleus as u8)
+        },
         charge,
         multiplicity,
     };

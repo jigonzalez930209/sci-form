@@ -115,7 +115,14 @@ computed from the basis, so the result is not hard-coded.
 The CLI prints the full JSON result. Omitting `--nucleus` evaluates every atom
 with a tabulated g-factor; in WASM, `nucleus = 0` has the same meaning. An
 explicit selection with no tabulated nucleus is an error, and a multiplicity
-incompatible with the electron count is rejected by the UHF solver.
+or charge incompatible with the electron count is rejected by the UHF solver.
+
+The Python binding accepts `nucleus` as an atomic number in `1..=118` (or
+`None`); `0`, values above 118 and negative values raise `ValueError`. The
+WASM binding uses `u32` so a JavaScript value above 118 no longer wraps into a
+valid u8 and silently selects a different element; `0` remains the
+all-nuclei sentinel. Non-finite or malformed coordinate arrays are also
+`ValueError`/`{error}` rather than an engine failure.
 
 ## Limitations
 

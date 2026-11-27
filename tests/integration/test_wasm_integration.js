@@ -498,6 +498,17 @@ test('EPR, MP2 and XPS bindings report the expected scales', () => {
     JSON.parse(wasm.compute_epr_hyperfine('[1]', '[0,0,0]', 6, 0, 2)).error !== undefined,
     'unknown nucleus must be an error',
   );
+  for (const args of [
+    ['[1]', '[0,0,0]', 256, 0, 2],
+    ['[1]', '[0,0,0]', 999, 0, 2],
+    ['[1]', '[0,0,0]', 1, 1, 2],
+    ['[1]', '[0,0,0]', 1, 0, 0],
+    ['[1]', '[0,0,0]', 1, 0, 1],
+    ['[1]', '[0,0,0,1]', 1, 0, 2],
+    ['[1]', '[NaN,0,0]', 1, 0, 2],
+  ]) {
+    assert(JSON.parse(wasm.compute_epr_hyperfine(...args)).error !== undefined, 'invalid EPR input');
+  }
 
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const mp2 = JSON.parse(wasm.compute_mp2_energy('[8,1,1]', water));

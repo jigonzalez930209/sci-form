@@ -35,19 +35,42 @@ fn parse_json<T: serde::de::DeserializeOwned>(input: &str, what: &str) -> PyResu
 fn compute_epr_hyperfine(
     elements: Vec<u8>,
     coords: Vec<f64>,
-    nucleus: Option<u8>,
+    nucleus: Option<i64>,
     charge: i32,
     multiplicity: u32,
 ) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if let Some(z) = nucleus {
+        if !(1..=118).contains(&z) {
+            return Err(crate::errors::value_error(format!(
+                "nucleus must be an atomic number in 1..=118 or None (got {z})"
+            )));
+        }
+    }
+    if multiplicity == 0 {
+        return Err(crate::errors::value_error("multiplicity must be >= 1"));
+    }
     let config = sci_form_core::epr::EprConfig {
-        nucleus,
+        nucleus: nucleus.map(|z| z as u8),
         charge,
         multiplicity,
     };
     let result =
         sci_form_core::compute_epr_hyperfine(&elements, &coords_to_positions(&coords), &config)
-            .map_err(engine_error)?;
+            .map_err(|message| {
+                if message.starts_with("multiplicity")
+                    || message.starts_with("charge=")
+                    || message.contains("no selected nucleus")
+                    || message.contains("non-finite")
+                {
+                    crate::errors::value_error(message)
+                } else {
+                    engine_error(message)
+                }
+            })?;
     to_json(&result)
 }
 
