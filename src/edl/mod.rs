@@ -420,18 +420,9 @@ pub fn compute_gouy_chapman_profile(
     if !surface_potential_v.is_finite() {
         return Err("surface potential must be finite".into());
     }
-    if config.numerics.n_points < 2 {
-        return Err("EDL profile requires at least 2 grid points".into());
-    }
-    if config.numerics.extent_angstrom <= 0.0 {
-        return Err("EDL profile extent must be positive".into());
-    }
-    if config.ionic_strength_m <= 0.0 {
-        return Err("Gouy-Chapman requires positive ionic strength".into());
-    }
-    if config.temperature_k <= 0.0 {
-        return Err("temperature must be positive".into());
-    }
+    validate_numerics(config)?;
+    validate_thermal(config)?;
+    validate_diffuse(config)?;
 
     let n = config.numerics.n_points;
     let extent = config.numerics.extent_angstrom;
@@ -550,24 +541,10 @@ pub fn compute_gcs_profile(
     if !surface_charge_c_per_m2.is_finite() {
         return Err("surface charge must be finite".into());
     }
-    if config.numerics.n_points < 2 {
-        return Err("EDL profile requires at least 2 grid points".into());
-    }
-    if config.numerics.extent_angstrom <= 0.0 {
-        return Err("EDL profile extent must be positive".into());
-    }
-    if config.stern_thickness_angstrom <= 0.0 {
-        return Err("Stern thickness must be positive".into());
-    }
-    if config.compact_dielectric <= 0.0 {
-        return Err("compact dielectric must be positive".into());
-    }
-    if config.ionic_strength_m <= 0.0 {
-        return Err("GCS model requires positive ionic strength".into());
-    }
-    if config.temperature_k <= 0.0 {
-        return Err("temperature must be positive".into());
-    }
+    validate_numerics(config)?;
+    validate_thermal(config)?;
+    validate_compact(config)?;
+    validate_diffuse(config)?;
 
     let z = 1_i32; // symmetric 1:1 electrolyte
     let stern_m = config.stern_thickness_angstrom * ANGSTROM_TO_M;
@@ -713,6 +690,16 @@ fn validate_thermal(config: &EdlConfig) -> Result<(), String> {
     Ok(())
 }
 
+fn validate_numerics(config: &EdlConfig) -> Result<(), String> {
+    if config.numerics.n_points < 2 {
+        return Err("EDL profile requires at least 2 grid points".into());
+    }
+    if !config.numerics.extent_angstrom.is_finite() || config.numerics.extent_angstrom <= 0.0 {
+        return Err("EDL profile extent must be finite and positive".into());
+    }
+    Ok(())
+}
+
 fn validate_diffuse(config: &EdlConfig) -> Result<(), String> {
     if !config.ionic_strength_m.is_finite() || config.ionic_strength_m <= 0.0 {
         return Err("ionic strength must be finite and positive".into());
@@ -729,6 +716,9 @@ fn validate_compact(config: &EdlConfig) -> Result<(), String> {
     }
     if !config.compact_dielectric.is_finite() || config.compact_dielectric <= 0.0 {
         return Err("compact dielectric must be finite and positive".into());
+    }
+    if !config.bulk_dielectric.is_finite() || config.bulk_dielectric <= 0.0 {
+        return Err("bulk dielectric must be finite and positive".into());
     }
     Ok(())
 }
@@ -1182,18 +1172,8 @@ pub fn compute_helmholtz_profile(
     if !surface_charge_c_per_m2.is_finite() {
         return Err("surface charge must be finite".into());
     }
-    if config.numerics.n_points < 2 {
-        return Err("EDL profile requires at least 2 grid points".into());
-    }
-    if config.numerics.extent_angstrom <= 0.0 {
-        return Err("EDL profile extent must be positive".into());
-    }
-    if config.stern_thickness_angstrom <= 0.0 {
-        return Err("Stern thickness must be positive".into());
-    }
-    if config.compact_dielectric <= 0.0 {
-        return Err("Compact dielectric must be positive".into());
-    }
+    validate_numerics(config)?;
+    validate_compact(config)?;
 
     let n_points = config.numerics.n_points;
     let extent = config.numerics.extent_angstrom;
@@ -1330,6 +1310,44 @@ fn total_charge_to_surface_charge_density(total_charge_e: f64, area_angstrom2: f
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edl_profiles_reject_invalid_dielectrics_and_extents() {
+        for model in [
+            EdlModel::GouyChapman,
+            EdlModel::GouyChapmanStern,
+            EdlModel::Helmholtz,
+        ] {
+            let mut config = EdlConfig {
+                model,
+                ..EdlConfig::default()
+            };
+            for bad in [
+                EdlConfig {
+                    bulk_dielectric: 0.0,
+                    ..config.clone()
+                },
+                EdlConfig {
+                    bulk_dielectric: f64::NAN,
+                    ..config.clone()
+                },
+                EdlConfig {
+                    numerics: EdlNumerics {
+                        extent_angstrom: f64::NAN,
+                        ..config.numerics.clone()
+                    },
+                    ..config.clone()
+                },
+            ] {
+                assert!(
+                    compute_edl_profile(0.5, &bad).is_err(),
+                    "model {model:?} must reject invalid profile parameters"
+                );
+            }
+            config.numerics.extent_angstrom = 12.0;
+            assert!(compute_edl_profile(0.5, &config).is_ok());
+        }
+    }
 
     #[test]
     fn potential_charge_conversion_round_trips_for_every_model() {

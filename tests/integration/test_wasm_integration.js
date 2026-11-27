@@ -379,6 +379,26 @@ test('EDL profiles are potential-based for every model', () => {
   assert(Math.abs(scan[4][0] - 0.1) < 1e-12, `last = ${scan[4][0]}`);
   assert(Math.abs(scan[0][1] - scan[4][1]) < 1e-9, 'C(-V) = C(V)');
 
+  for (const args of [
+    [0.1, 'gcs', 0.1, 298.15, 1, 8],
+    [0.1, 'gcs', 0.1, 298.15, 128, 0],
+    [Number.NaN, 'gcs', 0.1, 298.15, 128, 8],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_edl_profile(...args)).error !== undefined,
+      'invalid EDL profile must be an error',
+    );
+  }
+  for (const args of [
+    [-0.1, 0.1, 1, 0.1, 'gcs'],
+    [-0.1, 0.1, 5, 0, 'gcs'],
+    [Number.NaN, 0.1, 5, 0.1, 'gcs'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_edl_capacitance_scan(...args)).error !== undefined,
+      'invalid EDL scan must be an error',
+    );
+  }
   const bad = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, 0.0));
   assert(bad.error !== undefined, 'zero Stern thickness must be an error');
 });

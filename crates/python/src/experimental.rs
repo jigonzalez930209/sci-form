@@ -517,7 +517,7 @@ mod alpha_edl_py {
             ..Default::default()
         };
         let result = compute_edl_profile(surface_potential_v, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,
             electrostatic_potential_v: result.electrostatic_potential_v,
@@ -549,7 +549,7 @@ mod alpha_edl_py {
             ionic_strength_m,
             ..Default::default()
         };
-        scan_edl_capacitance(v_min, v_max, n_points, &config).map_err(crate::errors::engine_error)
+        scan_edl_capacitance(v_min, v_max, n_points, &config).map_err(crate::errors::value_error)
     }
 
     /// Compute Helmholtz-only profile (linearcompact compact layer only, no diffuse response).
@@ -568,7 +568,7 @@ mod alpha_edl_py {
             ..Default::default()
         };
         let result = compute_edl_profile(surface_potential_v, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,
             electrostatic_potential_v: result.electrostatic_potential_v,
@@ -632,7 +632,7 @@ mod alpha_edl_py {
             ..Default::default()
         };
         let result = compute_edl_profile(surface_potential_v, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,
             electrostatic_potential_v: result.electrostatic_potential_v,
@@ -1648,7 +1648,7 @@ mod alpha_edl_chart_py {
             ..Default::default()
         };
         let scan = scan_edl_capacitance(v_min, v_max, n_points, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         let mut potentials = Vec::with_capacity(scan.len());
         let mut capacitances = Vec::with_capacity(scan.len());
         let mut charges = Vec::with_capacity(scan.len());

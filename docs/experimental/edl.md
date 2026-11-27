@@ -78,6 +78,12 @@ potentials/charges — profiles (φ, E, ρ), Stern split, all three
 capacitances, worst 2.0e-14 (tolerance 1e-9). Fixture
 `tests/fixtures/validation/edl_analytic.json`.
 
+Invalid profiles are input errors: `n_points < 2`, non-finite/non-positive
+`extent_angstrom`, temperature, ionic strength, Stern thickness, compact
+dielectric or bulk dielectric are rejected. Python raises `ValueError`; WASM
+returns `{"error": "..."}`. This also closes the previous NaN capacitance from
+`bulk_dielectric = 0` in the Gouy-Chapman and GCS solvers.
+
 ---
 
 ## Tests

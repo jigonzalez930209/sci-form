@@ -1026,8 +1026,24 @@ def test_edl_profiles_are_potential_based_for_every_model():
     assert math.isclose(scan[0][1], scan[4][1], rel_tol=1e-9)
     assert scan[2][1] < scan[0][1]
 
-    with pytest.raises((ValueError, RuntimeError)):
-        sci_form.compute_gcs_profile(0.1, 0.1, 298.15, 0.0)
+    for args in [
+        (0.1, "gcs", 0.1, 298.15, 3.0, 6.0, 0.0, 32, 8.0),
+        (0.1, "gcs", 0.1, 298.15, 3.0, 6.0, float("nan"), 32, 8.0),
+        (0.1, "gouy-chapman", 0.1, 298.15, 3.0, 6.0, 78.5, 32, float("nan")),
+        (float("nan"), "gcs", 0.1, 298.15, 3.0, 6.0, 78.5, 32, 8.0),
+        (0.1, "gcs", 0.1, 0.0, 3.0, 6.0, 78.5, 32, 8.0),
+        (0.1, "gcs", 0.0, 298.15, 3.0, 6.0, 78.5, 32, 8.0),
+        (0.1, "gcs", 0.1, 298.15, 3.0, 0.0, 78.5, 32, 8.0),
+        (0.1, "gcs", 0.1, 298.15, 3.0, 6.0, 78.5, 1, 8.0),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_edl_profile(*args)
+    for args in [(0.1, 0.1, 298.15, 0.0), (0.1, -0.1, 298.15, 3.0)]:
+        with pytest.raises(ValueError):
+            sci_form.compute_gcs_profile(*args)
+    for args in [(-0.1, 0.1, 1, 0.1, "gcs"), (-0.1, 0.1, 5, 0.0, "gcs")]:
+        with pytest.raises(ValueError):
+            sci_form.compute_edl_capacitance_scan(*args)
 
 
 def test_chart_builders_validate_and_report_series():
