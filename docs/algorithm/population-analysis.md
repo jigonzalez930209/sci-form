@@ -127,3 +127,50 @@ valence-electron model).
 - **Electronegativity ordering**: O charges < C charges < H charges (expected from EN)
 - **Equivalence**: Symmetry-equivalent atoms get equal charges (e.g., H atoms in CH₄)
 - **Boundedness**: Löwdin populations always in $[0, 2]$
+
+
+## Wiberg and Mayer bond orders
+
+`compute_bond_orders` builds the EHT density matrix and reports one entry for
+every atom pair (not only bonded pairs). For Löwdin-orthogonalized density
+$P^{\mathrm{L}} = S^{1/2} P S^{1/2}$ and the $PS$ matrix,
+
+$$
+W_{AB} = \sum_{\mu\in A}\sum_{\nu\in B} \left(P^{\mathrm{L}}_{\mu\nu}\right)^2,
+\qquad
+M_{AB} = \sum_{\mu\in A}\sum_{\nu\in B} (PS)_{\mu\nu}(PS)_{\nu\mu}.
+$$
+
+The reported `wiberg_valence` and `mayer_valence` are the sums of the
+corresponding indices over all partners of each atom. Distances are in Å;
+single-pair entries are not a bond perception list, so nonbonded pairs also
+appear with small indices.
+
+```mermaid
+flowchart LR
+    A[elements + positions] --> B[EHT: basis, S, occupied coefficients]
+    B --> C[Density matrix P]
+    C --> D[PS and Löwdin P]
+    D --> E[Pairwise Wiberg/Mayer sums]
+    E --> F[BondOrderResult + per-atom valences]
+```
+
+```rust
+let h2 = sci_form::compute_bond_orders(&[1, 1], &[[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]])?;
+assert_eq!(h2.bonds.len(), 1);
+assert!((h2.bonds[0].distance - 0.74).abs() < 1e-12);
+assert!((h2.bonds[0].wiberg - 1.0).abs() < 1e-6);
+assert!((h2.bonds[0].mayer - 1.0).abs() < 1e-6);
+```
+
+| Surface | Entry point |
+|---|---|
+| Rust | `compute_bond_orders(elements, positions)` |
+| Python | `compute_bond_orders(elements, coords)` (alias `bond_orders`) |
+| WASM | `compute_bond_orders(elements_json, coords_json)` |
+| CLI | not exposed |
+
+A single atom returns no pairs and zero valences. Mismatched coordinate
+lengths, empty geometries, non-finite coordinates or elements outside the EHT
+basis are rejected. The indices are EHT/STO-3G screening values, not a
+transition-density or correlated bond-order analysis.

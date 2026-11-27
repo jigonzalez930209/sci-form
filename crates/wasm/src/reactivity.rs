@@ -79,5 +79,8 @@ pub fn compute_topology(elements: &str, coords_flat: &str) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    serialize_or_error(&sci_form::compute_topology(&elems, &positions))
+    match sci_form::compute_topology_checked(&elems, &positions) {
+        Ok(result) => serialize_or_error(&result),
+        Err(e) => json_error(&e.to_string()),
+    }
 }

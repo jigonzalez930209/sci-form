@@ -1448,6 +1448,9 @@ Aromaticity and graph-level stereocentre analysis.
 def compute_topology(elements: list[int], coords: list[float]) -> TopologyAnalysisResult
 ```
 
+Mismatched lengths, empty geometry and non-finite coordinates raise
+`ValueError`. See [metal coordination topology](/algorithm/metal-topology).
+
 Metal coordination environments from 3D coordinates: ligand spheres, coordination numbers and a
 geometric guess of the coordination polyhedron.
 

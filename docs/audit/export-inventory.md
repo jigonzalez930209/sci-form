@@ -4,7 +4,7 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (114)
+## Rust root functions (115)
 
 ```text
 analyze_graph_features
@@ -73,6 +73,7 @@ compute_sssr
 compute_stda_uvvis
 compute_tanimoto
 compute_topology
+compute_topology_checked
 compute_tpsa
 compute_tpsa_from_smiles
 compute_uff_energy

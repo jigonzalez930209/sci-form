@@ -1283,6 +1283,9 @@ function compute_uv_vis_spectrum(elements: string, coords_flat: string, sigma: n
 function compute_topology(elements: string, coords_flat: string): string
 ```
 
+Invalid geometry or non-finite coordinates return `{"error": "..."}`. See
+[metal coordination topology](/algorithm/metal-topology).
+
 `{metal_centers, warnings}`.
 
 ### `analyze_graph_features`

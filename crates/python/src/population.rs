@@ -125,6 +125,13 @@ fn compute_population(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Populatio
 
 #[pyfunction]
 fn compute_bond_orders(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<BondOrderResultPy> {
+    if coords.len() != elements.len() * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            coords.len(),
+            elements.len() * 3
+        )));
+    }
     let positions = coords_to_positions(&coords);
     sci_form_core::compute_bond_orders(&elements, &positions)
         .map(|r| BondOrderResultPy {

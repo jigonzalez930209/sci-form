@@ -150,6 +150,7 @@ export default defineConfig({
             { text: 'Population Analysis', link: '/algorithm/population-analysis' },
             { text: 'Dipole Moments', link: '/algorithm/dipole-moments' },
             { text: 'Redox & pKa', link: '/algorithm/redox-pka' },
+            { text: 'Metal Coordination Topology', link: '/algorithm/metal-topology' },
             { text: '3D-RISM Solvation', link: '/algorithm/rism' },
             { text: 'Solvent-Accessible Surface', link: '/algorithm/surface-area' },
             { text: 'Implicit Solvation', link: '/algorithm/implicit-solvation' },

@@ -148,7 +148,8 @@ fn compute_topology(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<TopologyAna
         )));
     }
     let positions = coords_to_positions(&coords);
-    let result = sci_form_core::compute_topology(&elements, &positions);
+    let result = sci_form_core::compute_topology_checked(&elements, &positions)
+        .map_err(crate::errors::value_error)?;
     Ok(TopologyAnalysisResultPy {
         metal_centers: result
             .metal_centers

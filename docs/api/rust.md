@@ -1374,7 +1374,7 @@ scalar part of the result (the same payload the JSON bindings return).
 
 ## Root function index
 
-Every public root function in `sci_form` (115 entry points), with the first line of its Rust documentation. Module-level helpers are listed in the next section.
+Every public root function in `sci_form`, with the first line of its Rust documentation. Module-level helpers are listed in the next section.
 
 | Function | Purpose |
 |---|---|
@@ -1444,6 +1444,7 @@ Every public root function in `sci_form` (115 entry points), with the first line
 | `sci_form::compute_stda_uvvis` | Compute an sTDA UV-Vis spectrum with proper oscillator strengths. |
 | `sci_form::compute_tanimoto` | Compute Tanimoto similarity between two ECFP fingerprints. |
 | `sci_form::compute_topology` | Compute structured topology analysis for transition-metal coordination environments. |
+| `sci_form::compute_topology_checked` | Checked topology analysis that rejects invalid geometry before classification. |
 | `sci_form::compute_tpsa` | Compute Topological Polar Surface Area (TPSA) in Å². |
 | `sci_form::compute_tpsa_from_smiles` | Compute the Topological Polar Surface Area (TPSA) in Å², from a SMILES. |
 | `sci_form::compute_uff_energy` | Compute UFF force field energy for a molecule. |

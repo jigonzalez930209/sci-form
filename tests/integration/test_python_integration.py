@@ -1459,6 +1459,48 @@ def test_md_trajectory_and_uff_conformer_search():
             sci_form.search_conformers_with_uff("CCCC", 2, 42, threshold)
 
 
+def test_bond_orders_and_metal_topology():
+    h2 = sci_form.compute_bond_orders([1, 1], [0.0, 0.0, 0.0, 0.74, 0.0, 0.0])
+    assert h2.atom_pairs == [(0, 1)]
+    assert math.isclose(h2.distances[0], 0.74, abs_tol=1e-12)
+    assert math.isclose(h2.wiberg[0], 1.0, abs_tol=1e-6)
+    assert math.isclose(h2.mayer[0], 1.0, abs_tol=1e-6)
+    assert math.isclose(h2.wiberg_valence[0], h2.wiberg[0], abs_tol=1e-12)
+    single = sci_form.compute_bond_orders([8], [0.0, 0.0, 0.0])
+    assert single.atom_pairs == []
+    with pytest.raises(ValueError):
+        sci_form.compute_bond_orders([1, 1], [0.0, 0.0, 0.0])
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_bond_orders([1], [float("nan"), 0.0, 0.0])
+
+    cisplatin = [78, 17, 17, 7, 7, 1, 1, 1, 1, 1, 1]
+    positions = [
+        0.0, 0.0, 0.0,
+        2.32, 0.0, 0.0,
+        -2.32, 0.0, 0.0,
+        0.0, 2.05, 0.0,
+        0.0, -2.05, 0.0,
+        0.90, 2.65, 0.0,
+        -0.90, 2.65, 0.0,
+        0.00, 2.05, 0.95,
+        0.90, -2.65, 0.0,
+        -0.90, -2.65, 0.0,
+        0.00, -2.05, -0.95,
+    ]
+    topology = sci_form.compute_topology(cisplatin, positions)
+    assert len(topology.metal_centers) == 1
+    center = topology.metal_centers[0]
+    assert center.element == 78
+    assert center.coordination_number == 4
+    assert center.geometry == "squareplanar"
+    assert center.geometry_score > 0.8
+
+    with pytest.raises(ValueError):
+        sci_form.compute_topology([78], [0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_topology([78], [float("nan"), 0.0, 0.0])
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

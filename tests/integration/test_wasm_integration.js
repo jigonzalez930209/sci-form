@@ -917,6 +917,36 @@ test('MD trajectory and UFF conformer search', () => {
   );
 });
 
+test('Bond orders and metal coordination topology', () => {
+  const h2 = JSON.parse(
+    wasm.compute_bond_orders('[1,1]', '[0,0,0,0.74,0,0]'),
+  );
+  assert(h2.bonds.length === 1, `H2 pairs = ${h2.bonds.length}`);
+  assert(h2.bonds[0].atom_i === 0 && h2.bonds[0].atom_j === 1, 'H2 indices');
+  assert(Math.abs(h2.bonds[0].distance - 0.74) < 1e-12, 'H2 distance');
+  assert(Math.abs(h2.bonds[0].wiberg - 1) < 1e-6, `Wiberg = ${h2.bonds[0].wiberg}`);
+  assert(Math.abs(h2.bonds[0].mayer - 1) < 1e-6, `Mayer = ${h2.bonds[0].mayer}`);
+  assert(
+    JSON.parse(wasm.compute_bond_orders('[1,1]', '[0,0,0]')).error !== undefined,
+    'bond-order length mismatch must be an error',
+  );
+
+  const cisplatin = '[78,17,17,7,7,1,1,1,1,1,1]';
+  const positions = '[0,0,0,2.32,0,0,-2.32,0,0,0,2.05,0,0,-2.05,0,0.90,2.65,0,-0.90,2.65,0,0,2.05,0.95,0.90,-2.65,0,-0.90,-2.65,0,0,-2.05,-0.95]';
+  const topology = JSON.parse(wasm.compute_topology(cisplatin, positions));
+  assert(topology.metal_centers.length === 1, 'one Pt centre');
+  assert(topology.metal_centers[0].coordination_number === 4, 'Pt CN=4');
+  assert(topology.metal_centers[0].geometry === 'square_planar', `geometry = ${topology.metal_centers[0].geometry}`);
+  assert(
+    JSON.parse(wasm.compute_topology('[78]', '[0,0,0,1,0,0]')).error !== undefined,
+    'topology length mismatch must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_topology('[78]', '[NaN,0,0]')).error !== undefined,
+    'NaN topology coordinate must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

@@ -1593,6 +1593,18 @@ pub fn compute_topology(
     topology::analyze_topology(elements, positions)
 }
 
+/// Checked topology analysis for external surfaces.
+///
+/// Unlike [`compute_topology`], this rejects mismatched element/position
+/// lengths, empty geometries and non-finite coordinates before analysis.
+pub fn compute_topology_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<topology::TopologyAnalysisResult, SciFormError> {
+    validation::validate_geometry(elements, positions)?;
+    Ok(topology::analyze_topology(elements, positions))
+}
+
 /// Analyze aromaticity and graph-level stereocenters from a SMILES string.
 ///
 /// # Errors
@@ -4178,6 +4190,61 @@ mod tests {
             "breakdown {sum} vs total {total}: {breakdown:?}"
         );
         assert!(!breakdown.is_empty());
+    }
+
+    #[test]
+    fn test_compute_topology_checked_contract() {
+        let elements = [78u8, 17, 17, 7, 7, 1, 1, 1, 1, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [2.32, 0.0, 0.0],
+            [-2.32, 0.0, 0.0],
+            [0.0, 2.05, 0.0],
+            [0.0, -2.05, 0.0],
+            [0.90, 2.65, 0.0],
+            [-0.90, 2.65, 0.0],
+            [0.00, 2.05, 0.95],
+            [0.90, -2.65, 0.0],
+            [-0.90, -2.65, 0.0],
+            [0.00, -2.05, -0.95],
+        ];
+        let result = compute_topology_checked(&elements, &positions).unwrap();
+        assert_eq!(result.metal_centers.len(), 1);
+        assert_eq!(result.metal_centers[0].element, 78);
+        assert_eq!(result.metal_centers[0].coordination_number, 4);
+        assert_eq!(
+            result.metal_centers[0].geometry,
+            topology::CoordinationGeometryGuess::SquarePlanar
+        );
+
+        assert!(compute_topology_checked(&[78], &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]).is_err());
+        assert!(compute_topology_checked(&[78], &[[f64::NAN, 0.0, 0.0]]).is_err());
+        assert!(compute_topology_checked(&[], &[]).is_err());
+    }
+
+    #[test]
+    fn test_compute_bond_orders_contract_and_limits() {
+        let h2 = compute_bond_orders(&[1, 1], &[[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]]).unwrap();
+        assert_eq!(h2.num_atoms, 2);
+        assert_eq!(h2.bonds.len(), 1);
+        let bond = &h2.bonds[0];
+        eprintln!(
+            "H2: d={:.6} A, Wiberg={:.6}, Mayer={:.6}",
+            bond.distance, bond.wiberg, bond.mayer
+        );
+        assert!((bond.distance - 0.74).abs() < 1e-12);
+        assert!(bond.wiberg > 0.5 && bond.mayer > 0.5);
+        assert_eq!(h2.wiberg_valence.len(), 2);
+        assert!((h2.wiberg_valence[0] - bond.wiberg).abs() < 1e-12);
+        assert!((h2.wiberg_valence[1] - bond.wiberg).abs() < 1e-12);
+
+        let single = compute_bond_orders(&[8], &[[0.0, 0.0, 0.0]]).unwrap();
+        assert!(single.bonds.is_empty());
+        assert_eq!(single.wiberg_valence, vec![0.0]);
+
+        assert!(compute_bond_orders(&[1, 1], &[[0.0, 0.0, 0.0]]).is_err());
+        assert!(compute_bond_orders(&[1], &[[f64::NAN, 0.0, 0.0]]).is_err());
+        assert!(compute_bond_orders(&[119], &[[0.0, 0.0, 0.0]]).is_err());
     }
 
     #[test]
