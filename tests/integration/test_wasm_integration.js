@@ -1266,6 +1266,28 @@ test('CPM surface and GIAO NMR validate controls', () => {
   }
 });
 
+test('DOS reports the full-precision energy grid', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const dos = JSON.parse(wasm.compute_dos('[8,1,1]', water, 0.3, -30, 5, 500));
+  assert(!dos.error, `DOS error: ${dos.error}`);
+  assert(dos.energies.length === 500 && dos.total_dos.length === 500, 'DOS grid');
+  assert(dos.energies[0] === -30 && dos.energies[499] === 5, 'DOS window');
+  assert(Math.abs(dos.energies[1] + 29.929859719438877) < 1e-12, 'DOS grid precision');
+  assert(Math.abs(dos.total_dos[0] - 8.019326492574992e-19) < 1e-30, 'DOS first value');
+  assert(Math.abs(Math.max(...dos.total_dos) - 1.9053227261243049) < 1e-12, 'DOS maximum');
+  assert(dos.n_atoms_pdos === 3, 'PDOS count');
+  for (const args of [
+    ['[8,1,1]', water, 0, -30, 5, 500],
+    ['[8,1,1]', water, -1, -30, 5, 500],
+    ['[8,1,1]', water, 0.3, 5, -30, 500],
+    ['[8,1,1]', water, 0.3, Number.NaN, 5, 500],
+    ['[8,1,1]', water, 0.3, -30, 5, 1],
+    ['[8,1,1]', water.slice(0, -2), 0.3, -30, 5, 500],
+  ]) {
+    assert(JSON.parse(wasm.compute_dos(...args)).error !== undefined, 'invalid DOS input');
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

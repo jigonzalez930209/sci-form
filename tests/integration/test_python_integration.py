@@ -184,14 +184,28 @@ def test_esp_grid_has_origin_dims_and_values():
 
 
 def test_dos():
-    result = sci_form.dos(E, C)
-    assert len(result.energies) == len(result.total_dos)
-    assert result.energies[0] == pytest.approx(-30.0)
-    assert result.energies[-1] == pytest.approx(5.0)
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_dos([8, 1, 1], water)
+    assert len(result.energies) == len(result.total_dos) == 500
+    assert result.energies[0] == -30.0 and result.energies[-1] == 5.0
+    assert result.energies[1] == pytest.approx(-29.929859719438877, abs=1e-12)
+    assert result.sigma == 0.3
+    assert result.total_dos[0] == pytest.approx(8.019326492574992e-19, abs=1e-30)
+    assert max(result.total_dos) == pytest.approx(1.9053227261243049, abs=1e-12)
+    assert sci_form.dos(E, C).sigma == 0.3
+    for kwargs in [
+        {"sigma": 0.0},
+        {"sigma": -1.0},
+        {"sigma": float("nan")},
+        {"n_points": 1},
+        {"e_min": 5.0, "e_max": -30.0},
+        {"e_min": float("nan")},
+        {"e_max": float("inf")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_dos([8, 1, 1], water, **kwargs)
     with pytest.raises(ValueError):
-        sci_form.dos(E, C, e_min=1.0, e_max=1.0)
-    with pytest.raises(ValueError):
-        sci_form.dos([8, 1], [0.0, 0.0])
+        sci_form.compute_dos([8, 1, 1], water[:-1])
 
 
 def test_dos_multimethod():

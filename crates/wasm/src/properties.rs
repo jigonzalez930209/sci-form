@@ -86,25 +86,13 @@ pub fn compute_dos(
         Err(e) => return json_error(&e),
     };
     match sci_form::compute_dos(&elems, &positions, sigma, e_min, e_max, n_points) {
-        Ok(result) => {
-            let energies_json: Vec<String> = result
-                .energies
-                .iter()
-                .map(|v| format!("{:.4}", v))
-                .collect();
-            let dos_json: Vec<String> = result
-                .total_dos
-                .iter()
-                .map(|v| format!("{:.6}", v))
-                .collect();
-            format!(
-                "{{\"sigma\":{},\"energies\":[{}],\"total_dos\":[{}],\"n_atoms_pdos\":{}}}",
-                result.sigma,
-                energies_json.join(","),
-                dos_json.join(","),
-                result.pdos.len()
-            )
-        }
+        Ok(result) => serde_json::json!({
+            "sigma": result.sigma,
+            "energies": result.energies,
+            "total_dos": result.total_dos,
+            "n_atoms_pdos": result.pdos.len(),
+        })
+        .to_string(),
         Err(e) => json_error(&e),
     }
 }

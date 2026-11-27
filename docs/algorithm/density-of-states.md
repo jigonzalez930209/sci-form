@@ -137,6 +137,26 @@ const result = JSON.parse(
 // result.energies, result.total_dos, result.sigma, result.n_atoms_pdos
 ```
 
+The WASM serializer now emits the full `f64` energy/DOS arrays. It previously
+rounded energies to four decimals and DOS values to six, so the same call
+disagreed with Python and could turn small but physical DOS values into `0`.
+
+### Measured example
+
+Water (`[8,1,1]`, σ=0.3 eV, −30…5 eV, 500 points):
+
+```text
+energies[0] = -30.0 eV
+energies[1] = -29.929859719438877 eV
+total_dos[0] = 8.019326492574992e-19 states/eV
+max(total_dos) = 1.9053227261243049 states/eV
+n_atoms_pdos = 3
+```
+
+The root validates the window before running EHT, so `sigma <= 0/NaN`,
+`n_points < 2`, non-finite bounds and `e_max <= e_min` fail without a wasted
+SCF solve.
+
 ### Other electronic-structure methods
 
 `compute_dos_multimethod` / `dos-multimethod` build the same total DOS from the
