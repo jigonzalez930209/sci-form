@@ -422,7 +422,7 @@ fn estimate_free_energy(
         None => sci_form_core::free_energy::FreeEnergyConfig::default(),
     };
     let result = sci_form_core::free_energy::estimate_free_energy(&samples, estimator, &config)
-        .map_err(engine_error)?;
+        .map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 

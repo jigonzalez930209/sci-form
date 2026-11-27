@@ -128,6 +128,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-066 | `solve_3d_rism` (Python) | FIXED | **Behaviour:** a 2×2×2 ideal-gas grid returns `shape=[2,2,2]`, `mean_g=max_g=1.0` within 1e-8 at the default mixing and converges. **Fix:** grid/config/array validation errors surfaced as `RuntimeError`; they are caller input. Python now maps them to `ValueError` (invalid JSON was already `ValueError`). The core already rejected dimensions <2, non-positive box/temperature/max-iterations/tolerance, mixing outside `(0,1]`, negative density, non-finite arrays and `nx*ny*nz` mismatches. **Docs:** documented the input-error contract in [3D-RISM](/algorithm/rism). **Tests:** expanded `test_rism_ideal_gas_limit`, Node RISM invalid-config/array matrix. |
 
+| LIB-067 | `estimate_free_energy` (Python) | FIXED | **Behaviour:** FEP/BAR/MBAR recover the constant offset 1.5 `kBT`, `delta_g=0.888727424570645 kcal/mol` at 298.15 K, and report convergence. **Fix:** sample/config validation failures (empty samples, wrong state count, non-finite potentials, unknown state, missing temperature) surfaced as `RuntimeError`; they are input errors and now raise `ValueError`. Invalid estimator names and malformed JSON were already `ValueError`. **Docs:** documented the estimator/sample error contract in [free energy](/algorithm/free-energy). **Tests:** expanded `test_free_energy_estimators_recover_a_constant_offset`, Node estimator/config/sample matrix. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

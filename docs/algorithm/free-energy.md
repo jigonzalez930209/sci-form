@@ -114,6 +114,11 @@ println!("converged = {}", result.converged);
 - FEP requires exactly two states.
 - No non-finite reduced potentials.
 
+Violations are input errors: Python raises `ValueError`; WASM returns
+`{"error": "..."}`. This covers empty samples, wrong state counts, malformed
+sample arrays, unknown estimators and invalid `tolerance`, `max_iterations`,
+`n_states` or `temperature_k`.
+
 ## Validation
 
 | Gate | Observable | Result |

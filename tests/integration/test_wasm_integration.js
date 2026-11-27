@@ -734,6 +734,29 @@ test('Free-energy estimators recover a constant offset', () => {
     JSON.parse(wasm.estimate_free_energy(samples, 'mbar', '{"n_states":3}')).error !== undefined,
     'wrong state count must be an error',
   );
+  for (const config of [
+    { tolerance: 0 },
+    { max_iterations: 0 },
+    { n_states: 1 },
+    { temperature_k: 0 },
+  ]) {
+    assert(
+      JSON.parse(wasm.estimate_free_energy(samples, 'mbar', JSON.stringify(config))).error !== undefined,
+      'invalid free-energy config must be an error',
+    );
+  }
+  for (const bad of [
+    '[]',
+    '[{"origin_state":0,"reduced_potentials":[0,1.5]}]',
+    '[{"origin_state":0,"reduced_potentials":[0,null]}]',
+    '[{"origin_state":2,"reduced_potentials":[0,1.5]}]',
+    '[{"origin_state":0,"reduced_potentials":[0]}]',
+  ]) {
+    assert(
+      JSON.parse(wasm.estimate_free_energy(bad, 'mbar', '{}')).error !== undefined,
+      'invalid samples must be an error',
+    );
+  }
 });
 
 test('Metadynamics and OPES run the requested steps', () => {

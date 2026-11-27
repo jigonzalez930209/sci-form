@@ -1432,21 +1432,29 @@ def test_free_energy_estimators_recover_a_constant_offset():
     )
     assert partial["delta_f_kbt"][1] == 1.5
 
-    with pytest.raises(RuntimeError):
-        sci_form.estimate_free_energy("[]", "mbar")
-    with pytest.raises(RuntimeError):
-        sci_form.estimate_free_energy(
-            json.dumps([{"origin_state": 0, "reduced_potentials": [0.0, 1.5]}]),
-            "mbar",
-        )
+    for bad_samples in [
+        [],
+        [{"origin_state": 0, "reduced_potentials": [0.0, 1.5]}],
+        [{"origin_state": 0, "reduced_potentials": [0.0, float("nan")]}] * 4,
+        [{"origin_state": 2, "reduced_potentials": [0.0, 1.5]}] * 4,
+        [{"origin_state": 0, "reduced_potentials": [0.0]}] * 4,
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.estimate_free_energy(json.dumps(bad_samples), "mbar")
+    for config in [
+        {"tolerance": 0.0},
+        {"tolerance": float("nan")},
+        {"max_iterations": 0},
+        {"n_states": 1},
+        {"temperature_k": 0.0},
+        {"temperature_k": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.estimate_free_energy(json.dumps(samples), "mbar", json.dumps(config))
     with pytest.raises(ValueError):
         sci_form.estimate_free_energy(json.dumps(samples), "foo")
     with pytest.raises(ValueError):
         sci_form.estimate_free_energy("notjson", "mbar")
-    with pytest.raises(RuntimeError):
-        sci_form.estimate_free_energy(
-            json.dumps(samples), "mbar", json.dumps({"tolerance": 0.0})
-        )
 
 
 def test_metadynamics_and_opes_run_requested_steps():
