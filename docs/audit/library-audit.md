@@ -160,6 +160,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-082 | `compute_edl_chart` / `compute_capacitance_chart` (Python) | FIXED | **Behaviour:** a 0.2 V, 0.1 M Gouy-Chapman chart returns `potential` and `charge_density` series starting at 0.20000000000000007 V and 0.1889214584530636; a −0.1…0.1 V GCS capacitance scan returns 5 symmetric points, Q(0)≈0 and C(−0.1)=C(0.1). **Fix:** invalid surface potential/ionic strength in `compute_edl_chart`, and charge-conversion failures inside `compute_capacitance_chart`, surfaced as `RuntimeError`; they are caller input and now raise `ValueError`. **Docs:** documented the EDL chart input contract in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node EDL-chart invalid cases. |
 
+| LIB-083 | `compute_dos_chart` (Python/WASM) | PASS | **Behaviour:** `[-1,0,1] eV` with DOS `[0.1,0.5,0.1]` returns a `Periodic DOS` chart with one `dos` series, exact x/y arrays and `eV` / `a.u.` units. **Limits checked:** empty arrays, length mismatch, unsorted energies, negative DOS, NaN energy and infinite DOS are all rejected (`ValueError` in Python, `{error}` in WASM); the implementation already validated the same invariants. **Docs:** chart contract documented in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node DOS-chart cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

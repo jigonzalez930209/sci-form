@@ -1163,11 +1163,19 @@ def test_chart_builders_validate_and_report_series():
             sci_form.compute_band_structure_chart(elements, coords, cell, 3)
 
     dos_chart = sci_form.compute_dos_chart([-1.0, 0.0, 1.0], [0.1, 0.5, 0.1])
+    assert dos_chart.title == "Periodic DOS"
+    assert dos_chart.series[0].series_id == "dos"
     assert dos_chart.series[0].x == [-1.0, 0.0, 1.0]
+    assert dos_chart.series[0].y == [0.1, 0.5, 0.1]
+    assert dos_chart.series[0].x_unit == "eV"
+    assert dos_chart.series[0].y_unit == "a.u."
     for energies, values in [
+        ([], []),
         ([0.0, 1.0], [1.0]),
         ([1.0, 0.0], [1.0, 1.0]),
         ([0.0, 1.0], [-1.0, 1.0]),
+        ([0.0, float("nan")], [1.0, 1.0]),
+        ([0.0, 1.0], [1.0, float("inf")]),
     ]:
         with pytest.raises(ValueError):
             sci_form.compute_dos_chart(energies, values)

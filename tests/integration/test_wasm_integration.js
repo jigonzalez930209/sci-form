@@ -511,6 +511,18 @@ test('Chart builders validate inputs and return real series', () => {
     JSON.parse(wasm.compute_dos_chart('[1,0]', '[1,1]')).error !== undefined,
     'unsorted energies must be an error',
   );
+  assert(
+    JSON.parse(wasm.compute_dos_chart('[0,1]', '[-1,1]')).error !== undefined,
+    'negative DOS must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_dos_chart('[0,null]', '[1,1]')).error !== undefined,
+    'non-finite energy must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_dos_chart('[0,1]', '[1,null]')).error !== undefined,
+    'non-finite DOS must be an error',
+  );
 
   const path = JSON.parse(wasm.compute_kpoint_path_chart(5));
   assert(path.series[0].x.length === 16, `k-path points = ${path.series[0].x.length}`);
