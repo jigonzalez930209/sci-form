@@ -844,6 +844,38 @@ test('3D-RISM ideal-gas limit and validation', () => {
     JSON.parse(wasm.solve_3d_rism(betaU, chi, 'notjson')).error !== undefined,
     'invalid config must be an error',
   );
+  for (const patch of [
+    { nx: 1 },
+    { mixing: 0 },
+    { mixing: 1.5 },
+    { tolerance: 0 },
+    { max_iterations: 0 },
+    { box_length_angstrom: 0 },
+    { temperature_k: 0 },
+    { bulk_density_angstrom3: -1 },
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.solve_3d_rism(
+          betaU,
+          chi,
+          JSON.stringify({ ...JSON.parse(config), ...patch }),
+        ),
+      ).error !== undefined,
+      'invalid RISM config must be an error',
+    );
+  }
+  for (const [potential, response] of [
+    ['[]', '[]'],
+    ['[0,0,0,0,0,0,0]', JSON.stringify(new Array(8).fill(0.03))],
+    [JSON.stringify(new Array(8).fill(0)), '[0.03,0.03,0.03,0.03,0.03,0.03,0.03]'],
+    ['[0,0,0,0,0,0,0,null]', JSON.stringify(new Array(8).fill(0.03))],
+  ]) {
+    assert(
+      JSON.parse(wasm.solve_3d_rism(potential, response, config)).error !== undefined,
+      'invalid RISM arrays must be an error',
+    );
+  }
 });
 
 test('kMC conserves mass and is deterministic', () => {

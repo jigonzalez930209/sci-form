@@ -122,6 +122,11 @@ let chi = solvent_susceptibility_k(&config, RismSolventModel::Gaussian {
 | Interaction energy | Finite for a test potential | finite |
 | Wrong array length | Grid size mismatch | rejected |
 
+Invalid input is reported as an input error: Python raises `ValueError` for
+grid dimensions below 2, non-positive box/temperature/max iterations/tolerance,
+`mixing` outside `(0,1]`, negative density, non-finite arrays and
+`nx*ny*nz` size mismatches. WASM returns `{"error": "..."}`.
+
 These are solver-core tests. A solvent-model test and a hydration free-energy
 comparison are still required.
 

@@ -126,6 +126,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-065 | `conformal_calibrate` (Python) | FIXED | **Behaviour:** predictions `[1,2,3]`, targets `[1.1,2.1,3.1]` at 0.9 coverage give radius 0.10000000000000009, coverage 0.9 and 3 calibration points. **Fix:** mismatched/empty arrays, non-finite predictions/targets and coverage outside `(0,1)` surfaced as `RuntimeError`; they are input errors and now raise `ValueError`. **Docs:** documented the calibration contract in [active learning](/algorithm/active-learning). **Tests:** expanded `test_conformal_calibration_radius`, Node calibration error matrix. |
 
+| LIB-066 | `solve_3d_rism` (Python) | FIXED | **Behaviour:** a 2×2×2 ideal-gas grid returns `shape=[2,2,2]`, `mean_g=max_g=1.0` within 1e-8 at the default mixing and converges. **Fix:** grid/config/array validation errors surfaced as `RuntimeError`; they are caller input. Python now maps them to `ValueError` (invalid JSON was already `ValueError`). The core already rejected dimensions <2, non-positive box/temperature/max-iterations/tolerance, mixing outside `(0,1]`, negative density, non-finite arrays and `nx*ny*nz` mismatches. **Docs:** documented the input-error contract in [3D-RISM](/algorithm/rism). **Tests:** expanded `test_rism_ideal_gas_limit`, Node RISM invalid-config/array matrix. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

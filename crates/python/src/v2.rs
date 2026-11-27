@@ -385,8 +385,8 @@ fn solve_3d_rism(
     config_json: &str,
 ) -> PyResult<String> {
     let config: sci_form_core::rism::RismConfig = parse_json(config_json, "RISM config")?;
-    let result =
-        sci_form_core::solve_3d_rism(&beta_u, &susceptibility, &config).map_err(engine_error)?;
+    let result = sci_form_core::solve_3d_rism(&beta_u, &susceptibility, &config)
+        .map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 

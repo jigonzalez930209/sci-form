@@ -1548,12 +1548,31 @@ def test_rism_ideal_gas_limit():
     partial = json.loads(sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "tolerance": 1e-5})))
     assert partial["shape"] == [2, 2, 2]
 
-    with pytest.raises(RuntimeError):
-        sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "nx": 1}))
-    with pytest.raises(RuntimeError):
-        sci_form.solve_3d_rism(beta_u, susceptibility, json.dumps({**config, "mixing": 0.0}))
-    with pytest.raises(RuntimeError):
-        sci_form.solve_3d_rism([], [], json.dumps(config))
+    for patch in [
+        {"nx": 1},
+        {"ny": 1},
+        {"nz": 1},
+        {"mixing": 0.0},
+        {"mixing": 1.5},
+        {"tolerance": 0.0},
+        {"max_iterations": 0},
+        {"box_length_angstrom": 0.0},
+        {"temperature_k": 0.0},
+        {"bulk_density_angstrom3": -1.0},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.solve_3d_rism(
+                beta_u, susceptibility, json.dumps({**config, **patch})
+            )
+    for potential, response in [
+        ([], []),
+        (beta_u[:-1], susceptibility),
+        (beta_u, susceptibility[:-1]),
+        ([float("nan")] * 8, susceptibility),
+        (beta_u, [float("inf")] * 8),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.solve_3d_rism(potential, response, json.dumps(config))
     with pytest.raises(ValueError):
         sci_form.solve_3d_rism(beta_u, susceptibility, "notjson")
 
