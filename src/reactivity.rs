@@ -760,20 +760,86 @@ fn is_neutral_amine_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> b
     if !matches!(atom.hybridization, crate::graph::Hybridization::SP3) {
         return false;
     }
-    !mol.graph
+    !has_aromatic_bond(mol, atom_idx)
+}
+
+fn hydrogen_neighbor_count(mol: &crate::graph::Molecule, atom_idx: usize) -> usize {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    mol.graph
+        .neighbors(idx)
+        .filter(|n| mol.graph[*n].element == 1)
+        .count()
+}
+
+fn has_aromatic_bond(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    mol.graph
         .edges(idx)
         .any(|e| matches!(e.weight().order, crate::graph::BondOrder::Aromatic))
 }
 
-fn is_aromatic_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+/// A protonated nitrogen (`[NH4+]`, `[NH3+]R`, pyridinium) is an acid.
+/// Quaternary ammonium and nitro nitrogens have no N-H and are not acids.
+fn is_ammonium_like_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
     let idx = petgraph::graph::NodeIndex::new(atom_idx);
     let atom = &mol.graph[idx];
-    if atom.element != 7 {
+    atom.element == 7 && atom.formal_charge > 0 && hydrogen_neighbor_count(mol, atom_idx) > 0
+}
+
+/// Pyrrole/indole N-H: neutral aromatic nitrogen that still carries a proton.
+fn is_pyrrole_like_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    let atom = &mol.graph[idx];
+    atom.element == 7
+        && atom.formal_charge == 0
+        && hydrogen_neighbor_count(mol, atom_idx) > 0
+        && has_aromatic_bond(mol, atom_idx)
+}
+
+/// Pyridine/imidazole N: aromatic nitrogen with no N-H, so the lone pair is
+/// available for protonation.
+fn is_pyridine_like_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    let atom = &mol.graph[idx];
+    atom.element == 7
+        && atom.formal_charge <= 0
+        && hydrogen_neighbor_count(mol, atom_idx) == 0
+        && has_aromatic_bond(mol, atom_idx)
+}
+
+/// Primary/secondary aniline nitrogen: neutral N attached to an aromatic
+/// carbon but not part of the ring and not an amide.
+fn is_aniline_like_nitrogen(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    let atom = &mol.graph[idx];
+    if atom.element != 7 || atom.formal_charge != 0 || has_aromatic_bond(mol, atom_idx) {
+        return false;
+    }
+    let h_count = hydrogen_neighbor_count(mol, atom_idx);
+    if !(1..=2).contains(&h_count) {
+        return false;
+    }
+    if mol
+        .graph
+        .neighbors(idx)
+        .any(|n| is_carbonyl_carbon(mol, n.index()))
+    {
         return false;
     }
     mol.graph
-        .edges(idx)
-        .any(|e| matches!(e.weight().order, crate::graph::BondOrder::Aromatic))
+        .neighbors(idx)
+        .any(|n| mol.graph[n].element == 6 && has_aromatic_bond(mol, n.index()))
+}
+
+fn is_carbonyl_carbon(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
+    let idx = petgraph::graph::NodeIndex::new(atom_idx);
+    if mol.graph[idx].element != 6 {
+        return false;
+    }
+    mol.graph.neighbors(idx).any(|o| {
+        mol.graph[o].element == 8
+            && has_bond_order(mol, atom_idx, o.index(), crate::graph::BondOrder::Double)
+    })
 }
 
 /// Estimate acidic/basic pKa sites from graph environment and Gasteiger charges.
@@ -783,8 +849,6 @@ pub fn estimate_empirical_pka(mol: &crate::graph::Molecule, charges: &[f64]) -> 
     let mut basic_sites = Vec::new();
 
     for atom_idx in 0..n {
-        let idx = petgraph::graph::NodeIndex::new(atom_idx);
-        let atom = &mol.graph[idx];
         let q = charges[atom_idx];
 
         if is_carboxylic_acid_oxygen(mol, atom_idx) {
@@ -811,22 +875,31 @@ pub fn estimate_empirical_pka(mol: &crate::graph::Molecule, charges: &[f64]) -> 
                 estimated_pka: (10.5 - 1.2 * q).clamp(2.0, 16.0),
                 confidence: 0.64,
             });
-        } else if atom.element == 7 && atom.formal_charge > 0 {
+        } else if is_ammonium_like_nitrogen(mol, atom_idx) {
+            let (environment, base_pka, confidence) = if has_aromatic_bond(mol, atom_idx) {
+                ("pyridinium_like", 5.2, 0.60)
+            } else {
+                ("ammonium_like", 9.7, 0.62)
+            };
             acidic_sites.push(EmpiricalPkaSite {
                 atom_index: atom_idx,
                 site_type: "acidic".to_string(),
-                environment: "ammonium_like".to_string(),
-                estimated_pka: (9.7 - 1.0 * q).clamp(4.0, 14.0),
-                confidence: 0.62,
+                environment: environment.to_string(),
+                estimated_pka: (base_pka - 1.0 * q).clamp(4.0, 14.0),
+                confidence,
+            });
+        } else if is_pyrrole_like_nitrogen(mol, atom_idx) {
+            acidic_sites.push(EmpiricalPkaSite {
+                atom_index: atom_idx,
+                site_type: "acidic".to_string(),
+                environment: "pyrrole_like_nitrogen".to_string(),
+                estimated_pka: (16.0 - 1.2 * q).clamp(8.0, 16.5),
+                confidence: 0.55,
             });
         }
 
         if is_neutral_amine_nitrogen(mol, atom_idx) {
-            let h_count = mol
-                .graph
-                .neighbors(idx)
-                .filter(|n| mol.graph[*n].element == 1)
-                .count();
+            let h_count = hydrogen_neighbor_count(mol, atom_idx);
             let base_pka = if h_count >= 2 {
                 10.8
             } else if h_count == 1 {
@@ -841,13 +914,21 @@ pub fn estimate_empirical_pka(mol: &crate::graph::Molecule, charges: &[f64]) -> 
                 estimated_pka: (base_pka - 2.5 * q).clamp(2.0, 14.5),
                 confidence: 0.75,
             });
-        } else if is_aromatic_nitrogen(mol, atom_idx) && atom.formal_charge <= 0 {
+        } else if is_pyridine_like_nitrogen(mol, atom_idx) {
             basic_sites.push(EmpiricalPkaSite {
                 atom_index: atom_idx,
                 site_type: "basic".to_string(),
                 environment: "aromatic_nitrogen".to_string(),
                 estimated_pka: (5.2 - 1.8 * q).clamp(-1.0, 10.0),
                 confidence: 0.6,
+            });
+        } else if is_aniline_like_nitrogen(mol, atom_idx) {
+            basic_sites.push(EmpiricalPkaSite {
+                atom_index: atom_idx,
+                site_type: "basic".to_string(),
+                environment: "aniline_like".to_string(),
+                estimated_pka: (4.6 - 2.0 * q).clamp(0.0, 8.0),
+                confidence: 0.55,
             });
         }
     }
@@ -1045,6 +1126,58 @@ mod tests {
             .acidic_sites
             .iter()
             .any(|site| site.environment == "carboxylic_acid_oxygen"));
+    }
+
+    #[test]
+    fn test_empirical_pka_rejects_false_sites_and_covers_aromatic_nitrogen() {
+        fn result_for(smiles: &str) -> EmpiricalPkaResult {
+            let mol = crate::graph::Molecule::from_smiles(smiles).unwrap();
+            let charges = crate::compute_charges(smiles).unwrap().charges;
+            estimate_empirical_pka(&mol, &charges)
+        }
+
+        for smiles in ["C[N+](C)(C)C", "O=[N+]([O-])c1ccccc1"] {
+            let result = result_for(smiles);
+            assert!(
+                result.acidic_sites.is_empty(),
+                "{smiles}: false acidic site"
+            );
+            assert!(result.basic_sites.is_empty(), "{smiles}: false basic site");
+        }
+
+        let pyrrole = result_for("c1cc[nH]c1");
+        assert!(pyrrole.basic_sites.is_empty(), "pyrrole N-H is not basic");
+        assert_eq!(pyrrole.acidic_sites.len(), 1);
+        assert_eq!(pyrrole.acidic_sites[0].environment, "pyrrole_like_nitrogen");
+        assert!((14.0..=16.5).contains(&pyrrole.acidic_sites[0].estimated_pka));
+
+        let imidazole = result_for("c1cnc[nH]1");
+        assert_eq!(imidazole.acidic_sites.len(), 1);
+        assert_eq!(imidazole.basic_sites.len(), 1);
+        assert_eq!(imidazole.basic_sites[0].environment, "aromatic_nitrogen");
+
+        let aniline = result_for("Nc1ccccc1");
+        assert!(aniline.acidic_sites.is_empty());
+        assert_eq!(aniline.basic_sites.len(), 1);
+        assert_eq!(aniline.basic_sites[0].environment, "aniline_like");
+        assert!((3.0..=7.0).contains(&aniline.basic_sites[0].estimated_pka));
+
+        let pyridinium = result_for("c1cc[nH+]cc1");
+        assert_eq!(pyridinium.acidic_sites.len(), 1);
+        assert_eq!(pyridinium.acidic_sites[0].environment, "pyridinium_like");
+        assert!((4.0..=7.0).contains(&pyridinium.acidic_sites[0].estimated_pka));
+
+        let ammonium = result_for("[NH4+]");
+        assert_eq!(ammonium.acidic_sites.len(), 1);
+        assert_eq!(ammonium.acidic_sites[0].environment, "ammonium_like");
+
+        let acetamide = result_for("CC(=O)N");
+        assert!(acetamide.basic_sites.is_empty(), "amide N is not basic");
+        let acetanilide = result_for("CC(=O)Nc1ccccc1");
+        assert!(
+            acetanilide.basic_sites.is_empty(),
+            "aryl amide N is not basic"
+        );
     }
 
     #[test]

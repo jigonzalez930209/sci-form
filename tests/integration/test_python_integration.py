@@ -951,8 +951,62 @@ def test_reactivity_ranking():
 
 def test_uvvis_and_empirical_pka():
     assert len(sci_form.uvvis_spectrum(E, C).peaks) > 0
-    pka = sci_form.empirical_pka("CC(=O)O")
-    assert len(pka.acidic_sites) + len(pka.basic_sites) > 0
+
+    acetic = sci_form.compute_empirical_pka("CC(=O)O")
+    assert [site.environment for site in acetic.acidic_sites] == [
+        "carboxylic_acid_oxygen"
+    ]
+    assert acetic.acidic_sites[0].estimated_pka == pytest.approx(5.463, abs=1e-3)
+    assert acetic.basic_sites == []
+    assert sci_form.empirical_pka("CC(=O)O").acidic_sites[0].environment == (
+        "carboxylic_acid_oxygen"
+    )
+
+    pyrrole = sci_form.compute_empirical_pka("c1cc[nH]c1")
+    assert [site.environment for site in pyrrole.acidic_sites] == [
+        "pyrrole_like_nitrogen"
+    ]
+    assert pyrrole.basic_sites == []
+    assert pyrrole.acidic_sites[0].estimated_pka == pytest.approx(16.441, abs=1e-3)
+
+    imidazole = sci_form.compute_empirical_pka("c1cnc[nH]1")
+    assert [site.environment for site in imidazole.acidic_sites] == [
+        "pyrrole_like_nitrogen"
+    ]
+    assert [site.environment for site in imidazole.basic_sites] == [
+        "aromatic_nitrogen"
+    ]
+
+    aniline = sci_form.compute_empirical_pka("Nc1ccccc1")
+    assert aniline.acidic_sites == []
+    assert [site.environment for site in aniline.basic_sites] == ["aniline_like"]
+    assert aniline.basic_sites[0].estimated_pka == pytest.approx(5.397, abs=1e-3)
+
+    pyridinium = sci_form.compute_empirical_pka("c1cc[nH+]cc1")
+    assert [site.environment for site in pyridinium.acidic_sites] == [
+        "pyridinium_like"
+    ]
+    assert pyridinium.basic_sites == []
+    assert pyridinium.acidic_sites[0].estimated_pka == pytest.approx(5.418, abs=1e-3)
+
+    ammonium = sci_form.compute_empirical_pka("[NH4+]")
+    assert [site.environment for site in ammonium.acidic_sites] == ["ammonium_like"]
+    assert ammonium.acidic_sites[0].estimated_pka == pytest.approx(10.069, abs=1e-3)
+
+    for smiles in [
+        "C[N+](C)(C)C",
+        "O=[N+]([O-])c1ccccc1",
+        "CC(=O)N",
+        "CC(=O)Nc1ccccc1",
+        "C",
+    ]:
+        result = sci_form.compute_empirical_pka(smiles)
+        assert result.acidic_sites == [], f"{smiles} has a false acidic site"
+        assert result.basic_sites == [], f"{smiles} has a false basic site"
+
+    for smiles in ["Q", "", "   ", "C1CC"]:
+        with pytest.raises(ValueError):
+            sci_form.compute_empirical_pka(smiles)
 
 
 def test_bond_orders_wiberg():

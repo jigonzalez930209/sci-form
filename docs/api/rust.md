@@ -1412,7 +1412,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_ecfp` | Compute Extended-Connectivity Fingerprint (ECFP/Morgan). |
 | `sci_form::compute_ecfp_batch` | Compute ECFP fingerprints for a batch of SMILES (parallelized with rayon when enabled). |
 | `sci_form::compute_eht_or_uff_fallback` | Compute electronic properties with automatic fallback to UFF energy. |
-| `sci_form::compute_empirical_pka` | Estimate acidic/basic pKa sites from graph environments and Gasteiger-charge heuristics. |
+| `sci_form::compute_empirical_pka` | Estimate acidic/basic pKa sites from graph environments and Gasteiger-charge heuristics. See [empirical pKa sites](/algorithm/empirical-pka). |
 | `sci_form::compute_ensemble_j_couplings` | Predict J-couplings averaged over a conformer ensemble using Boltzmann weighting. |
 | `sci_form::compute_epr_hyperfine` | Compute isotropic EPR hyperfine coupling from the UHF spin density. |
 | `sci_form::compute_esp` | Compute ESP grid from atomic elements, positions and Mulliken charges. |

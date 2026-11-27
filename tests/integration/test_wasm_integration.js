@@ -626,6 +626,66 @@ test('Chart JSON round-trip and schema validation', () => {
   );
 });
 
+test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
+  const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
+  assert(!acetic.error, `empirical pKa error: ${acetic.error}`);
+  assert(acetic.acidic_sites.length === 1, 'one carboxylic acid site');
+  assert(acetic.acidic_sites[0].environment === 'carboxylic_acid_oxygen', 'carboxylic environment');
+  assert(Math.abs(acetic.acidic_sites[0].estimated_pka - 5.463) < 1e-3, 'acetic pKa');
+  assert(acetic.basic_sites.length === 0, 'no basic site in acetic acid');
+
+  const pyrrole = JSON.parse(wasm.compute_empirical_pka('c1cc[nH]c1'));
+  assert(
+    pyrrole.acidic_sites.length === 1 &&
+      pyrrole.acidic_sites[0].environment === 'pyrrole_like_nitrogen',
+    'pyrrole N-H is acidic',
+  );
+  assert(pyrrole.basic_sites.length === 0, 'pyrrole N-H is not basic');
+  assert(Math.abs(pyrrole.acidic_sites[0].estimated_pka - 16.441) < 1e-3, 'pyrrole pKa');
+
+  const imidazole = JSON.parse(wasm.compute_empirical_pka('c1cnc[nH]1'));
+  assert(
+    imidazole.acidic_sites.length === 1 && imidazole.basic_sites.length === 1,
+    'imidazole has one acid and one base',
+  );
+  assert(imidazole.basic_sites[0].environment === 'aromatic_nitrogen', 'imidazole basic N');
+
+  const aniline = JSON.parse(wasm.compute_empirical_pka('Nc1ccccc1'));
+  assert(
+    aniline.acidic_sites.length === 0 &&
+      aniline.basic_sites.length === 1 &&
+      aniline.basic_sites[0].environment === 'aniline_like',
+    'aniline is a weak base',
+  );
+
+  const pyridinium = JSON.parse(wasm.compute_empirical_pka('c1cc[nH+]cc1'));
+  assert(
+    pyridinium.acidic_sites.length === 1 &&
+      pyridinium.acidic_sites[0].environment === 'pyridinium_like',
+    'pyridinium is an acid',
+  );
+  assert(pyridinium.basic_sites.length === 0, 'pyridinium is not a base');
+
+  for (const smiles of [
+    'C[N+](C)(C)C',
+    'O=[N+]([O-])c1ccccc1',
+    'CC(=O)N',
+    'CC(=O)Nc1ccccc1',
+    'C',
+  ]) {
+    const result = JSON.parse(wasm.compute_empirical_pka(smiles));
+    assert(result.acidic_sites.length === 0, `${smiles} has a false acidic site`);
+    assert(result.basic_sites.length === 0, `${smiles} has a false basic site`);
+  }
+
+  for (const smiles of ['Q', '', '   ', 'C1CC']) {
+    assert(
+      JSON.parse(wasm.compute_empirical_pka(smiles)).error !== undefined,
+      `invalid SMILES '${smiles}' must be an error`,
+    );
+  }
+});
+
 test('pKa and redox bindings expose relative and absolute cycles', () => {
   const acid = 'CC(=O)O';
   const base = 'CC(=O)[O-]';

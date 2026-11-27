@@ -727,7 +727,8 @@ function compute_empirical_pka(smiles: string): string
 ```
 
 `{"acidic_sites": [...], "basic_sites": [...], "notes": [...]}` — coarse screening hints, not
-publication-grade predictions.
+publication-grade predictions. See [empirical pKa sites](/algorithm/empirical-pka)
+for the rule table, measured examples and limits.
 
 ---
 

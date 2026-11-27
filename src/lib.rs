@@ -3396,6 +3396,11 @@ pub fn compute_uff_energy_with_aromatic_heuristics(
 /// Returns `Err` when the SMILES string cannot be parsed or when the
 /// Gasteiger charge calculation fails.
 pub fn compute_empirical_pka(smiles: &str) -> Result<reactivity::EmpiricalPkaResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let charges = compute_charges(smiles)?;
     Ok(reactivity::estimate_empirical_pka(&mol, &charges.charges))
@@ -4201,6 +4206,7 @@ mod tests {
     fn test_compute_empirical_pka_finds_acidic_site_for_acetic_acid() {
         let result = compute_empirical_pka("CC(=O)O").unwrap();
         assert!(!result.acidic_sites.is_empty());
+        assert!(compute_empirical_pka("   ").is_err());
     }
 
     #[test]

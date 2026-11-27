@@ -885,7 +885,8 @@ def compute_empirical_pka(smiles: str) -> EmpiricalPkaResult
 ```
 
 Graph-heuristic pKa estimation. The pKa values are coarse screening hints, not
-publication-grade predictions.
+publication-grade predictions. See [empirical pKa sites](/algorithm/empirical-pka)
+for the rule table, measured examples and limits.
 
 > **Deprecated alias:** `empirical_pka` → `compute_empirical_pka`.
 
