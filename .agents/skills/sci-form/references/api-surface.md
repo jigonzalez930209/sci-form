@@ -224,9 +224,11 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### B4 — Riemannian (`beta-riemannian`)
 
-- `beta::riemannian::psd_distance(A, B)` → f64 (affine-invariant geodesic metric)
-- `beta::riemannian::psd_projection(M)` → Matrix (project symmetric M onto PSD cone)
-- `beta::riemannian::riemannian_gradient(G, X)` → Matrix (map Euclidean gradient to Riemannian)
+- `psd_distance_checked(A, B)` → `Result<f64, String>`; **Frobenius proxy**, not the affine-invariant geodesic
+- `psd_projection_checked(M)` → `Result<Matrix, String>`; requires a non-empty square finite symmetric matrix
+- Unchecked `psd_distance`/`psd_projection` remain for internal callers
+- WASM: `beta_psd_distance(a_json, b_json, dim)`, `beta_psd_projection(matrix_json, dim)`; `dim=0`, non-finite/mismatched/asymmetric inputs are errors
+- No Python binding for these two functions
 
 ### B5 — CPM (`beta-cpm`)
 

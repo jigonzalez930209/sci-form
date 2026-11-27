@@ -157,6 +157,54 @@ pub fn psd_distance(a: &DMatrix<f64>, b: &DMatrix<f64>) -> f64 {
     sum.sqrt()
 }
 
+/// Checked PSD distance (Frobenius proxy) for external surfaces.
+///
+/// This is **not** the affine-invariant geodesic despite the historical name:
+/// it is the Frobenius norm of `A - B`. Both matrices must be non-empty,
+/// square, the same size and finite.
+pub fn psd_distance_checked(a: &DMatrix<f64>, b: &DMatrix<f64>) -> Result<f64, String> {
+    for (label, matrix) in [("a", a), ("b", b)] {
+        if matrix.nrows() == 0 || matrix.ncols() != matrix.nrows() {
+            return Err(format!("matrix {label} must be non-empty and square"));
+        }
+        if matrix.iter().any(|value| !value.is_finite()) {
+            return Err(format!("matrix {label} must be finite"));
+        }
+    }
+    if a.shape() != b.shape() {
+        return Err(format!(
+            "matrices must have the same shape ({}x{} vs {}x{})",
+            a.nrows(),
+            a.ncols(),
+            b.nrows(),
+            b.ncols()
+        ));
+    }
+    Ok(psd_distance(a, b))
+}
+
+/// Checked PSD projection for external surfaces.
+///
+/// Requires a non-empty square finite symmetric matrix. The result is finite
+/// and positive semidefinite up to numerical round-off.
+pub fn psd_projection_checked(x: &DMatrix<f64>) -> Result<DMatrix<f64>, String> {
+    if x.nrows() == 0 || x.ncols() != x.nrows() {
+        return Err("matrix must be non-empty and square".into());
+    }
+    if x.iter().any(|value| !value.is_finite()) {
+        return Err("matrix must be finite".into());
+    }
+    let scale = x.iter().fold(1.0f64, |m, &v| m.max(v.abs()));
+    if (x - x.transpose()).norm() > 1e-10 * scale {
+        return Err("matrix must be symmetric".into());
+    }
+    let projected = psd_projection(x);
+    if projected.iter().any(|value| !value.is_finite()) {
+        return Err("PSD projection returned a non-finite matrix".into());
+    }
+    Ok(projected)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -180,6 +228,38 @@ mod tests {
     fn make_psd(n: usize, seed: u64) -> DMatrix<f64> {
         let m = make_random_symmetric(n, seed);
         psd_projection(&m)
+    }
+
+    #[test]
+    fn checked_psd_distance_and_projection_validate() {
+        let a = DMatrix::from_row_slice(2, 2, &[1.0, 0.0, 0.0, 1.0]);
+        let b = DMatrix::from_row_slice(2, 2, &[2.0, 0.0, 0.0, 3.0]);
+        let distance = psd_distance_checked(&a, &b).unwrap();
+        assert!((distance - 5.0f64.sqrt()).abs() < 1e-12);
+        assert!(psd_distance_checked(&DMatrix::zeros(0, 0), &DMatrix::zeros(0, 0)).is_err());
+        assert!(psd_distance_checked(&a, &DMatrix::identity(3, 3)).is_err());
+        assert!(psd_distance_checked(
+            &a,
+            &DMatrix::from_row_slice(2, 2, &[f64::NAN, 0.0, 0.0, 1.0])
+        )
+        .is_err());
+
+        let indefinite = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 2.0, -1.0]);
+        let projected = psd_projection_checked(&indefinite).unwrap();
+        let ev = SymmetricEigen::new(projected.clone());
+        assert!(ev.eigenvalues.iter().all(|value| *value >= -1e-10));
+        assert!((projected[(0, 0)] - (1.0 + 5.0f64.sqrt()) / 2.0).abs() < 1e-12);
+        assert!((projected[(1, 1)] - (-1.0 + 5.0f64.sqrt()) / 2.0).abs() < 1e-12);
+        assert!(psd_projection_checked(&DMatrix::zeros(0, 0)).is_err());
+        assert!(
+            psd_projection_checked(&DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 3.0, 4.0])).is_err()
+        );
+        assert!(psd_projection_checked(&DMatrix::from_row_slice(
+            2,
+            2,
+            &[1.0, f64::NAN, f64::NAN, 1.0]
+        ))
+        .is_err());
     }
 
     #[test]

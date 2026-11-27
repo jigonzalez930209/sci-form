@@ -1777,6 +1777,44 @@ test('Module metadata reflects compiled feature sets', () => {
   assert(new Set(b.beta_modules).size === b.beta_modules.length, 'no duplicate beta modules');
 });
 
+test('Beta PSD distance and projection validate matrices', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const identity = '[1,0,0,1]';
+  const diag = '[2,0,0,3]';
+  const distance = JSON.parse(beta.beta_psd_distance(identity, diag, 2));
+  assert(!distance.error, `PSD distance error: ${distance.error}`);
+  assert(Math.abs(distance.distance - Math.sqrt(5)) < 1e-12, 'Frobenius distance');
+
+  const indefinite = JSON.parse(beta.beta_psd_projection('[1,2,2,-1]', 2));
+  assert(!indefinite.error, `PSD projection error: ${indefinite.error}`);
+  assert(indefinite.was_psd === false, 'indefinite matrix is not PSD');
+  const phi = (1 + Math.sqrt(5)) / 2;
+  assert(Math.abs(indefinite.matrix[0] - phi) < 1e-12, 'projection 00');
+  assert(Math.abs(indefinite.matrix[1] - 1) < 1e-12, 'projection 01');
+  assert(Math.abs(indefinite.matrix[2] - 1) < 1e-12, 'projection 10');
+  assert(Math.abs(indefinite.matrix[3] - (phi - 1)) < 1e-12, 'projection 11');
+
+  const psd = JSON.parse(beta.beta_psd_projection(diag, 2));
+  assert(!psd.error && psd.was_psd === true, 'PSD matrix unchanged');
+  assert(Math.max(...psd.matrix.map((v, i) => Math.abs(v - [2, 0, 0, 3][i]))) < 1e-12, 'PSD values');
+
+  for (const args of [
+    [identity, diag, 0],
+    [identity, '[1,0,0]', 2],
+    ['[1,NaN,0,1]', diag, 2],
+  ]) {
+    assert(JSON.parse(beta.beta_psd_distance(...args)).error !== undefined, 'invalid distance input');
+  }
+  for (const [matrix, dim] of [
+    ['[]', 0],
+    ['[1,0,0]', 2],
+    ['[1,2,3,4]', 2],
+    ['[1,NaN,NaN,1]', 2],
+  ]) {
+    assert(JSON.parse(beta.beta_psd_projection(matrix, dim)).error !== undefined, 'invalid projection input');
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

@@ -224,56 +224,83 @@ randomized residual exceeds `max_error` and the exact solver is used.
 
 ## Riemannian positive-semidefinite geometry (core)
 
-**Module:** `sci_form::riemannian` (core since 2026-10-14, F94: projection 8.2e-12, optimizer like scipy; Frobenius proxy)
+**Module:** `sci_form::riemannian` (core since 2026-10-14, F94: projection
+8.2e-12, optimizer like SciPy)
 
-Operations on the **manifold of positive semidefinite (PSD) matrices**, used by the SDR embedding (`alpha-sdr`) and Riemannian L-BFGS optimizer. Provides geodesic distance, projections onto the PSD cone, and Riemannian gradient maps.
+Operations on positive-semidefinite (PSD) matrices used by SDR embedding and
+the Riemannian L-BFGS optimizer.
+
+```mermaid
+flowchart LR
+    A[symmetric matrix] --> B[validation: square, finite, symmetric]
+    B --> C[eigendecomposition]
+    C --> D[clamp negative eigenvalues]
+    D --> E[PSD matrix]
+    A --> F[Frobenius distance to B]
+```
 
 ### Key operations
 
 | Function | Description |
-|----------|-------------|
-| `psd_distance(A, B)` | Affine-invariant Riemannian distance $d(A,B) = \|\log(A^{-1/2}B A^{-1/2})\|_F$ |
-| `psd_projection(M)` | Project a symmetric matrix onto the PSD cone (clamp negative eigenvalues) |
-| `riemannian_gradient(G, X)` | Map Euclidean gradient G at point X to the Riemannian gradient |
+|---|---|
+| `psd_projection(M)` | Clamp negative eigenvalues of a symmetric matrix |
+| `psd_distance(A, B)` | **Frobenius proxy** `‖A−B‖_F`; historical name, not the affine-invariant geodesic |
+| `riemannian_gradient(G, X)` | Map a Euclidean gradient to the Riemannian gradient |
 
 ### Rust
 
 ```rust
-use sci_form::riemannian::{psd_distance, psd_projection};
+use sci_form::riemannian::{
+    psd_distance_checked, psd_projection_checked,
+};
 use nalgebra::DMatrix;
 
-let a = DMatrix::identity(4, 4);
-let b = DMatrix::from_fn(4, 4, |i, j| if i == j { 2.0 } else { 0.1 });
+let a = DMatrix::identity(2, 2);
+let b = DMatrix::from_row_slice(2, 2, &[2.0, 0.0, 0.0, 3.0]);
+let distance = psd_distance_checked(&a, &b)?; // sqrt(5)
 
-let dist = psd_distance(&a, &b, 4)?;
-println!("geodesic distance: {dist:.6}");
-
-let m = DMatrix::from_fn(3, 3, |i, j| if i == j { -0.5 } else { 0.1 });
-let proj = psd_projection(&m, 3);
-// All eigenvalues of proj are ≥ 0
+let indefinite = DMatrix::from_row_slice(2, 2, &[1.0, 2.0, 2.0, -1.0]);
+let projected = psd_projection_checked(&indefinite)?;
+// [[φ, 1], [1, φ−1]], φ = (1+√5)/2
 ```
+
+Checked functions require non-empty square finite matrices; projection also
+requires symmetry. The unchecked `psd_distance`/`psd_projection` remain for
+internal callers.
 
 ### WASM / TypeScript
 
 ```typescript
 import { beta_psd_distance, beta_psd_projection } from 'sci-form-wasm/beta';
 
-const dist = JSON.parse(beta_psd_distance(matrix_a_row_major_json, matrix_b_row_major_json, dim)).distance;
-const proj = JSON.parse(beta_psd_projection(matrix_row_major_json, dim)).matrix;
+const dist = JSON.parse(
+  beta_psd_distance(matrix_a_row_major_json, matrix_b_row_major_json, dim),
+);
+// { distance }
+
+const proj = JSON.parse(beta_psd_projection(matrix_row_major_json, dim));
+// { matrix: [...row-major...], was_psd }
 ```
 
-### Python
+The bindings reject `dim=0`, non-finite entries, length mismatches,
+non-square matrices and (for projection) asymmetric matrices. There is no
+Python binding for these two functions; the Python Riemannian surface exposes
+the optimizer/retraction API instead.
 
-```python
-from sci_form.beta import beta_psd_distance, beta_psd_projection
+### Measured values
 
-dist = beta_psd_distance(a_flat, b_flat, dim=4)
-proj = beta_psd_projection(m_flat, dim=3)
+```text
+distance(I₂, diag(2,3)) = 2.23606797749979  (√5)
+projection([[1,2],[2,-1]]) =
+  [[1.618033988749895, 1.0],
+   [1.0, 0.6180339887498949]]
+was_psd = false
+projection(diag(2,3)) unchanged, was_psd = true
 ```
 
 ---
 
-## Constant Potential Method (core, `beta-cpm` alias)
+## Constant Potential Method (core, `beta-cpm` alias)## Constant Potential Method (core, `beta-cpm` alias)
 
 **Module:** `sci_form::cpm` (core since 2026-10-13, F95 vs LAMMPS electrode/conp)
 

@@ -312,13 +312,18 @@ pub fn beta_psd_distance(matrix_a_json: &str, matrix_b_json: &str, dim: usize) -
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'matrix b'", matrix_b_json, &e)),
     };
+    if dim == 0 {
+        return json_error("dim must be >= 1");
+    }
     if flat_a.len() != dim * dim || flat_b.len() != dim * dim {
         return json_error("matrix flat length must equal dim*dim");
     }
     let a = nalgebra::DMatrix::from_row_slice(dim, dim, &flat_a);
     let b = nalgebra::DMatrix::from_row_slice(dim, dim, &flat_b);
-    let d = sci_form::beta::riemannian::psd_distance(&a, &b);
-    serde_json::json!({ "distance": d }).to_string()
+    match sci_form::riemannian::psd_distance_checked(&a, &b) {
+        Ok(distance) => serde_json::json!({ "distance": distance }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Project a symmetric matrix onto the PSD (positive semidefinite) cone.
@@ -333,11 +338,17 @@ pub fn beta_psd_projection(matrix_json: &str, dim: usize) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'matrix'", matrix_json, &e)),
     };
+    if dim == 0 {
+        return json_error("dim must be >= 1");
+    }
     if flat.len() != dim * dim {
         return json_error("matrix flat length must equal dim*dim");
     }
     let m = nalgebra::DMatrix::from_row_slice(dim, dim, &flat);
-    let projected = sci_form::beta::riemannian::psd_projection(&m);
+    let projected = match sci_form::riemannian::psd_projection_checked(&m) {
+        Ok(projected) => projected,
+        Err(error) => return json_error(&error),
+    };
     let was_psd = (&m - &projected).norm() < 1e-10;
     serde_json::json!({
         "matrix": projected.as_slice().to_vec(),
