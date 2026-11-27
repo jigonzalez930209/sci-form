@@ -368,12 +368,43 @@ def test_cisd():
     assert result.n_occupied > 0
     assert finite(result.scf_energy)
 
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    cisd = sci_form.compute_cisd([8, 1, 1], water, n_states=2)
+    assert cisd.approximation == "full"
+    assert cisd.n_csfs == 141
+    assert cisd.correlation_energy == pytest.approx(-0.04885002271124961, abs=1e-12)
+    assert cisd.scf_energy == pytest.approx(-74.96302312869669, abs=1e-9)
+    assert cisd.scf_converged is True
+    assert (cisd.n_basis, cisd.n_occupied) == (7, 5)
+    assert len(cisd.excitations) == 2
+    first = cisd.excitations[0]
+    assert first.energy == pytest.approx(0.4191404324575245, abs=1e-12)
+    assert first.energy_ev == pytest.approx(11.405392104191437, abs=1e-9)
+    assert first.wavelength_nm == pytest.approx(108.70664670479528, abs=1e-9)
+    assert first.oscillator_strength == pytest.approx(0.2694557295780764, abs=1e-12)
+    assert first.dominant_transition == [[4, 5]]
+    assert first.character == "singles"
+    assert first.singles_weight == pytest.approx(0.9643154491140016, abs=1e-12)
+
+    many = sci_form.compute_cisd([1, 1], [0.0, 0.0, 0.0, 0.0, 0.0, 0.74], n_states=999)
+    assert many.n_csfs == 4
+    assert len(many.excitations) == 3
+
 
 def test_cisd_rejects_invalid_inputs():
-    with pytest.raises(ValueError):
-        sci_form.compute_cisd(E, C, n_states=0)
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    for n_states in [0, -1]:
+        with pytest.raises(ValueError):
+            sci_form.compute_cisd(E, C, n_states=n_states)
     with pytest.raises(ValueError):
         sci_form.compute_cisd([2], [0.0, 0.0, 0.0], 1)
+    for elements, coords in [([], []), ([8, 1, 1], water[:-1])]:
+        with pytest.raises(ValueError):
+            sci_form.compute_cisd(elements, coords, 1)
+    broken = water.copy()
+    broken[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_cisd([8, 1, 1], broken, 1)
 
 
 def test_eht():

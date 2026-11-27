@@ -644,6 +644,10 @@ interface AniResult {
 function compute_cisd(elements_json: string, coords_flat_json: string, n_states: number): string
 ```
 
+`n_states` must be an integer at least 1; zero, negative, fractional, `NaN` and
+infinite values return `{"error": ...}`. This payload contains the CISD result;
+Python additionally exposes the SCF reference metadata.
+
 ```typescript
 interface CisdResult {
   excitations: CisdExcitation[];

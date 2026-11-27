@@ -116,7 +116,11 @@ pub fn compute_ani(elements_json: &str, coords_flat_json: &str) -> String {
 /// Runs the shared SCF engine and the validated two-electron integral engine
 /// internally, then feeds the canonical orbitals and ERIs to the CISD driver.
 #[wasm_bindgen]
-pub fn compute_cisd(elements_json: &str, coords_flat_json: &str, n_states: usize) -> String {
+pub fn compute_cisd(elements_json: &str, coords_flat_json: &str, n_states: f64) -> String {
+    if !n_states.is_finite() || n_states < 1.0 || n_states.fract() != 0.0 {
+        return json_error("n_states must be an integer >= 1");
+    }
+    let n_states = n_states as usize;
     let (elements, positions) = match parse_elements_and_positions(elements_json, coords_flat_json)
     {
         Ok(v) => v,

@@ -692,6 +692,45 @@ test('MMFF94 total and breakdown share the geometry contract', () => {
   }
 });
 
+test('CISD water spectrum and n_states validation', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const cisd = JSON.parse(wasm.compute_cisd('[8,1,1]', water, 2));
+  assert(!cisd.error, `CISD error: ${cisd.error}`);
+  assert(cisd.approximation === 'full', 'full CISD path');
+  assert(cisd.n_csfs === 141, `CISD determinants = ${cisd.n_csfs}`);
+  assert(Math.abs(cisd.correlation_energy + 0.04885002271124961) < 1e-9, 'CISD correlation');
+  assert(cisd.excitations.length === 2, 'two excited states');
+  const first = cisd.excitations[0];
+  assert(Math.abs(first.energy - 0.4191404324575245) < 1e-9, 'first excitation energy');
+  assert(Math.abs(first.energy_ev - 11.405392104191437) < 1e-9, 'first excitation eV');
+  assert(Math.abs(first.wavelength_nm - 108.70664670479528) < 1e-9, 'first wavelength');
+  assert(Math.abs(first.oscillator_strength - 0.2694557295780764) < 1e-9, 'first oscillator');
+  assert(first.dominant_transition.length === 1 && first.dominant_transition[0][0] === 4, 'transition');
+  assert(first.character === 'singles' && Math.abs(first.singles_weight - 0.9643154491140016) < 1e-9, 'character');
+
+  const many = JSON.parse(wasm.compute_cisd('[1,1]', '[0,0,0,0,0,0.74]', 999));
+  assert(many.n_csfs === 4 && many.excitations.length === 3, 'n_states larger than the space returns the available states');
+
+  for (const n of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.compute_cisd('[8,1,1]', water, n)).error !== undefined,
+      `invalid n_states ${n} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_cisd('[2]', '[0,0,0]', 1)).error !== undefined,
+    'unsupported element must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_cisd('[8,1,1]', '[0,0,0]', 1)).error !== undefined,
+    'coordinate length mismatch must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_cisd('[]', '[]', 1)).error !== undefined,
+    'empty geometry must be an error',
+  );
+});
+
 test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
   const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);

@@ -76,6 +76,7 @@ absorption cross-section. Use it for qualitative state ordering only.
 ## Example
 
 ```bash
+$ WATER='[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
 $ sci-form cisd "[8,1,1]" "$WATER" --n-states 2
 {
   "excitations": [
@@ -106,12 +107,15 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 2
 
 ## Input validation
 
-- `--n-states` must be at least 1; values larger than the CI space report
+- `--n-states` must be a positive integer. Python rejects zero and negative
+  values with `ValueError`; WASM rejects zero, negative, fractional, `NaN` and
+  infinite values with `{"error": ...}`. Values larger than the CI space report
   only the states that exist.
 - every element must have an STO-3G contraction in the HF backend
   (H, C, N, O, F, P, S, Cl).
 - the electron count must be even (closed-shell reference).
-- coordinates must contain three values per atom.
+- coordinates must contain three finite values per atom and the molecule must
+  be non-empty.
 - a non-converged RHF reference is rejected instead of being used silently.
 
 ## Validation
@@ -132,3 +136,8 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 2
 | Rust (low level) | `sci_form::hf::cisd::compute_cisd` |
 | Python | `sci_form.compute_cisd(elements, coords, n_states)` |
 | WASM | `compute_cisd(elements_json, coords_flat_json, n_states)` |
+
+The Python binding exposes the reference metadata as well
+(`scf_energy`, `scf_converged`, `n_basis`, `n_occupied`). The CLI and WASM
+payloads contain the CISD result (`excitations`, `correlation_energy`,
+`n_csfs`, `approximation`).

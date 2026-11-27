@@ -731,11 +731,12 @@ def compute_cisd(elements: list[int], coords: list[float], n_states: int = 5) ->
 
 CISD excited states from an internal STO-3G RHF calculation. The reference must
 be closed-shell (even electron count) and use an element with an STO-3G
-contraction (H, C, N, O, F, P, S, Cl); `n_states` must be at least 1.
-`correlation_energy` and each excitation's `energy` are in **Hartree**;
-`energy_ev` is the same excitation in **eV**. The geometry entry point returns
-the reference values as well, so `scf_energy`, `scf_converged`, `n_basis` and
-`n_occupied` are available on the result.
+contraction (H, C, N, O, F, P, S, Cl); `n_states` must be an integer at least
+1, and zero/negative values raise `ValueError`. `correlation_energy` and each
+excitation's `energy` are in **Hartree**; `energy_ev` is the same excitation in
+**eV**. The geometry entry point returns the reference values as well, so
+`scf_energy`, `scf_converged`, `n_basis` and `n_occupied` are available on the
+result.
 
 ```python
 cisd = sci_form.compute_cisd(conf.elements, conf.coords, n_states=2)

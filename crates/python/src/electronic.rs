@@ -481,7 +481,11 @@ fn compute_gfn2(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> {
 /// approximation automatically, reported in `approximation`.
 #[pyfunction]
 #[pyo3(signature = (elements, coords, n_states=5))]
-fn compute_cisd(elements: Vec<u8>, coords: Vec<f64>, n_states: usize) -> PyResult<CisdResultPy> {
+fn compute_cisd(elements: Vec<u8>, coords: Vec<f64>, n_states: i64) -> PyResult<CisdResultPy> {
+    if n_states < 1 {
+        return Err(crate::errors::value_error("n_states must be >= 1"));
+    }
+    let n_states = n_states as usize;
     let positions = validate_coords(&elements, &coords)?;
     let result = sci_form_core::hf::compute_cisd_from_geometry(&elements, &positions, n_states)
         .map_err(|error| {
