@@ -1050,7 +1050,40 @@ def test_periodic_kpm_and_randnla_adapters():
     )
     assert result["n_kpoints"] == 2
     assert len(result["kpoint_results"]) == 2
+    assert result["sketch_size"] == 1
+    assert result["homo_energy_ev"] == pytest.approx(-0.9999999999999997, abs=1e-12)
+    assert result["lumo_energy_ev"] == pytest.approx(1.0, abs=1e-12)
+    assert result["band_gap_ev"] == pytest.approx(2.0, abs=1e-12)
+    assert result["max_residual"] < 1e-12
+    assert result["used_fallback"] is False
     assert finite(result["band_gap_ev"])
+
+    for grid in [[0, 1, 1], [-1, 1, 1]]:
+        with pytest.raises(ValueError):
+            sci_form.solve_periodic_randnla(
+                json.dumps(h_blocks), json.dumps(s_blocks), 2, grid, "monkhorst-pack", 1
+            )
+    with pytest.raises(ValueError):
+        sci_form.solve_periodic_randnla(
+            json.dumps(h_blocks), json.dumps(s_blocks), 2, [2, 1, 1], "monkhorst-pack", 0
+        )
+    with pytest.raises(ValueError):
+        sci_form.solve_periodic_randnla(
+            json.dumps(h_blocks), json.dumps(s_blocks), 0, [2, 1, 1], "monkhorst-pack", 1
+        )
+    with pytest.raises(ValueError):
+        sci_form.solve_periodic_randnla(
+            json.dumps(h_blocks), json.dumps(s_blocks), 99, [2, 1, 1], "monkhorst-pack", 1
+        )
+    with pytest.raises(ValueError):
+        sci_form.solve_periodic_randnla(
+            json.dumps(h_blocks[:-1]), json.dumps(s_blocks), 2, [2, 1, 1], "monkhorst-pack", 1
+        )
+    bad_overlap = [dict(block, matrix=[[1.0]]) for block in s_blocks]
+    with pytest.raises(ValueError):
+        sci_form.solve_periodic_randnla(
+            json.dumps(h_blocks), json.dumps(bad_overlap), 2, [2, 1, 1], "monkhorst-pack", 1
+        )
 
 
 def test_periodic_kmesh_bloch_and_electron_validation():

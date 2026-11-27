@@ -1045,6 +1045,15 @@ square, finite and symmetric; lattice translations must fit in `i32`. The
 previous parser silently wrapped out-of-range translations and passed
 non-symmetric matrices to the symmetric eigensolver.
 
+`solve_periodic_randnla` requires a positive k-mesh, exactly one
+Hamiltonian/overlap per k-point with matching matrix dimensions, `sketch_size
+>= 1` (or omitted) and an `n_electrons` that leaves at least one occupied and
+one unoccupied state.
+Python raises `ValueError`; WASM returns `{"error": "..."}`. For the two-orbital
+chain on a `[2,1,1]` mesh with `n_electrons=2`, the measured result is
+`homo=-0.9999999999999997`, `lumo=1.0`, gap `2.0` eV, residual `2.2e-16` and
+no fallback.
+
 `bloch_phase`, `build_bloch_hamiltonian` and the BZ integrators require finite
 k-points, values and vectors; BZ weights must be finite and non-negative.
 `validate_kmesh_weights` returns `false` for negative/non-finite weights or an

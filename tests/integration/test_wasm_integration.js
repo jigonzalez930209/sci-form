@@ -307,6 +307,27 @@ test('Periodic KPM DOS and RandNLA adapters', () => {
   assert(result.n_kpoints === 2, `n_kpoints = ${result.n_kpoints}`);
   assert(result.kpoint_results.length === 2, 'one result per k-point');
   assert(Number.isFinite(result.band_gap_ev), `gap = ${result.band_gap_ev}`);
+  assert(Math.abs(result.band_gap_ev - 2.0) < 1e-12, 'periodic gap');
+  assert(Math.abs(result.max_residual) < 1e-12 && result.used_fallback === false, 'periodic residual');
+  const badOverlap = JSON.stringify(sBlocks.map((b) => ({ ...b, matrix: [[1]] })));
+  assert(
+    JSON.parse(
+      wasm.solve_periodic_randnla(
+        JSON.stringify(hBlocks), badOverlap, 2, '[2,1,1]', 'monkhorst-pack', 1,
+      ),
+    ).error !== undefined,
+    'overlap/Hamiltonian dimension mismatch must be an error',
+  );
+  for (const [ne, g, sketch] of [[2, '[0,1,1]', 1], [2, '[-1,1,1]', 1], [2, '[2,1,1]', 0], [0, '[2,1,1]', 1], [99, '[2,1,1]', 1]]) {
+    assert(
+      JSON.parse(
+        wasm.solve_periodic_randnla(
+          JSON.stringify(hBlocks), JSON.stringify(sBlocks), ne, g, 'monkhorst-pack', sketch,
+        ),
+      ).error !== undefined,
+      'invalid periodic RandNLA input must be an error',
+    );
+  }
 });
 
 test('Periodic assembly, Bloch phase, and electron capacity', () => {

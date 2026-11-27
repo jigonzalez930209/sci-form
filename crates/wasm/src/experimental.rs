@@ -2254,6 +2254,24 @@ pub fn solve_periodic_randnla_wasm(
         Ok(blocks) => blocks,
         Err(e) => return json_error(&e),
     };
+    if hamiltonian_blocks.len() != overlap_blocks.len() {
+        return json_error(&format!(
+            "Hamiltonian and overlap lists must have the same length ({} vs {})",
+            hamiltonian_blocks.len(),
+            overlap_blocks.len()
+        ));
+    }
+    let n_basis = hamiltonian_blocks[0].0.nrows();
+    if let Some((index, (matrix, _))) = overlap_blocks
+        .iter()
+        .enumerate()
+        .find(|(_, (matrix, _))| matrix.nrows() != n_basis)
+    {
+        return json_error(&format!(
+            "overlap block {index} has dimension {} but the Hamiltonian has {n_basis}",
+            matrix.nrows()
+        ));
+    }
     let grid: [usize; 3] = match serde_json::from_str(grid_json) {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'grid'", grid_json, &e)),

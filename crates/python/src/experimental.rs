@@ -920,18 +920,42 @@ mod alpha_periodic_py {
         hamiltonian_blocks_json: &str,
         overlap_blocks_json: &str,
         n_electrons: usize,
-        grid: [usize; 3],
+        grid: [i64; 3],
         centering: &str,
         sketch_size: Option<usize>,
     ) -> PyResult<String> {
         use sci_form_core::periodic_linear::*;
+        if let Some(value) = grid.iter().find(|value| **value <= 0) {
+            return Err(crate::errors::value_error(format!(
+                "k-mesh grid dimensions must be positive (got {value})"
+            )));
+        }
+        let grid = [grid[0] as usize, grid[1] as usize, grid[2] as usize];
         let hamiltonian_blocks =
             parse_blocks(hamiltonian_blocks_json).map_err(crate::errors::value_error)?;
         let overlap_blocks =
             parse_blocks(overlap_blocks_json).map_err(crate::errors::value_error)?;
+        if hamiltonian_blocks.len() != overlap_blocks.len() {
+            return Err(crate::errors::value_error(format!(
+                "Hamiltonian and overlap lists must have the same length ({} vs {})",
+                hamiltonian_blocks.len(),
+                overlap_blocks.len()
+            )));
+        }
+        let n_basis = hamiltonian_blocks[0].0.nrows();
+        if let Some((index, (matrix, _))) = overlap_blocks
+            .iter()
+            .enumerate()
+            .find(|(_, (matrix, _))| matrix.nrows() != n_basis)
+        {
+            return Err(crate::errors::value_error(format!(
+                "overlap block {index} has dimension {} but the Hamiltonian has {n_basis}",
+                matrix.nrows()
+            )));
+        }
         let centering = parse_centering(centering).map_err(crate::errors::value_error)?;
         let kmesh_config = KMeshConfig { grid, centering };
-        let mesh = monkhorst_pack_mesh(&kmesh_config).map_err(crate::errors::engine_error)?;
+        let mesh = monkhorst_pack_mesh(&kmesh_config).map_err(crate::errors::value_error)?;
         let hamiltonian_refs = as_core_refs(&hamiltonian_blocks);
         let overlap_refs = as_core_refs(&overlap_blocks);
         let (hamiltonians, overlaps) = sci_form_core::kmesh::assemble_periodic_operators(
@@ -950,7 +974,17 @@ mod alpha_periodic_py {
             n_electrons,
             &config,
         )
-        .map_err(crate::errors::engine_error)?;
+        .map_err(|message| {
+            if message.contains("sketch_size")
+                || message.contains("n_electrons")
+                || message.contains("number of Hamiltonians")
+                || message.contains("Hamiltonian and overlap")
+            {
+                crate::errors::value_error(message)
+            } else {
+                crate::errors::engine_error(message)
+            }
+        })?;
         Ok(serde_json::json!({
             "n_kpoints": result.diagnostics.n_kpoints,
             "sketch_size": sketch_size,
