@@ -40,11 +40,15 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-019 | `alpha_compute_eem_charges` (Python/WASM) | FIXED | **Behaviour:** water gives +0.762800/−0.384185/−0.378615 e (sum −2.2e-16), H₂ gives two zeros, CO gives −0.414192/+0.414192 e, and FeH uses the documented generic parameters (+0.840952/−0.840952). **Fixes:** Python sliced `chunks(3)` and panicked on an 8-value array, silently ignored a 10th value, returned `[]` for an empty molecule, and used `unwrap_or_default` so singular/NaN cases became zeros or NaNs. Added core validation in `solve_eem_with_inverse` (non-empty geometry, exactly 3N finite coordinates, finite total charge/parameters) and Python/WASM checks for 3N, finite coordinates, `Z=1..=118`, empty geometry and error propagation. **Docs:** added the EEM section to [alpha](/experimental/alpha) with the energy functional, augmented-system Mermaid diagram, Rust/Python/WASM APIs, generic-parameter caveat and measured charges. **Tests:** `eem_rejects_invalid_geometry_and_charge`, Python `test_alpha_eem_charges_validation_and_parity`, Node EEM case. |
 
+| LIB-020 | `alpha_compute_aevs` (Python/WASM) | FIXED | **Behaviour:** water returns 3 AEVs of 320 values each (default 5.2 Å/3.5 Å), all finite, first radial value 1.7425422017858958. **Fixes:** Python sliced `chunks(3)` and panicked on short/long arrays, returned an empty descriptor for an empty molecule, and passed cutoffs 0/negative/NaN into the kernel. Added `SymmetryFunctionParams::validate` and `compute_aevs_checked` (non-empty geometry, 3N finite positions, positive finite cutoffs, non-empty finite grids, complete finite AEVs), routed both bindings through it, aligned the Python default radial cutoff to the core 5.2 Å, and made `SymmetryFunctionParams` accept partial WASM JSON via `serde(default)`. **Docs:** corrected the AEV length (320, not 384), payload schema and defaults in [alpha](/experimental/alpha). **Tests:** `aev_checked_rejects_invalid_geometry_and_params`, Python/Node AEV cases. |
+
+| LIB-021 | `alpha_compute_mlff` (Python/WASM) | FIXED | **Behaviour:** a zero network for water returns energy 0, three zero atomic energies and zero forces (flat 3N in Python, nested n×3 in WASM); the F79 fixture returns 0.5329488298066036 eV with forces matching the NumPy reference to 6.4e-6. **Fixes:** `compute_mlff` did not validate network architecture; a bad input dimension panicked inside the weight loop and an empty network silently used the first AEV component as energy. Added `InferenceNet::validate(aev_len)` (non-empty layers, matching dimensions, weight/bias lengths, finite parameters, scalar output), AEV validation, finite-position/energy/force checks and missing-network errors. **Docs:** full config schema, activation names, force layouts, validation and measured values in [alpha](/experimental/alpha). **Tests:** `mlff_validates_network_shape_and_finiteness`, Python and Node MLFF cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`alpha_compute_mlff`, `alpha_compute_aevs`, the remaining `beta_*`/`alpha_*`
-research exports, `compute_md_trajectory_npt` (if/when implemented), and the
-`evaluate_mlip` ONNX path.
+`alpha_boys_function`, `alpha_eri_ssss`, `alpha_schwarz_bound`, the remaining
+`beta_*`/`alpha_*` research exports, `compute_md_trajectory_npt` (if/when
+implemented), and the `evaluate_mlip` ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

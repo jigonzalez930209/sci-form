@@ -197,7 +197,15 @@ pub fn alpha_compute_aevs(
                 Err(e) => return json_error(&bad_json("'params'", params_json, &e)),
             }
         };
-    let aevs = sci_form::mlff::compute_aevs(&elems, &positions, &params);
+    if let Some(&element) = elems.iter().find(|&&z| z == 0 || z > 118) {
+        return json_error(&format!(
+            "invalid atomic number Z={element}; expected 1..=118"
+        ));
+    }
+    let aevs = match sci_form::mlff::compute_aevs_checked(&elems, &positions, &params) {
+        Ok(aevs) => aevs,
+        Err(error) => return json_error(&error),
+    };
     let aev_length = aevs.first().map(|v| v.len()).unwrap_or(0);
     let aev_arrays: Vec<Vec<f64>> = aevs.iter().map(|v| v.to_vec()).collect();
     serde_json::json!({

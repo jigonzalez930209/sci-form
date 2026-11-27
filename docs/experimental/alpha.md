@@ -302,56 +302,109 @@ symmetric and neutral.
 
 ## Machine-learned force field (`alpha-mlff`, gated)
 
-**Module:** `sci_form::mlff` (feature `alpha-mlff`; F79: AEV exact, E 5.1e-14, F 6.4e-6; TorchANI/MD17 gaps)
+**Module:** `sci_form::mlff` (feature `alpha-mlff`; F79: AEV exact,
+E 5.1e-14, F 6.4e-6; TorchANI/MD17 gaps)
 
-Machine-learned force field using Atomic Environment Vectors (AEVs) / Behler-Parrinello symmetry functions as descriptors. The AEV computation (`compute_aevs`) is parallelized with the `parallel` feature.
+Machine-learned force field using Behler–Parrinello symmetry functions (AEVs)
+and element-specific dense networks.
+
+```mermaid
+flowchart LR
+    A[elements + 3N coords] --> B[validate geometry/Z]
+    B --> C[AEVs: radial G2 + angular G4]
+    C --> D[element network forward]
+    D --> E[atomic energies → total]
+    E --> F[central-difference forces]
+```
 
 ### Rust
 
 ```rust
-use sci_form::mlff::{compute_aevs, compute_mlff, MlffConfig, SymmetryFunctionParams};
+use sci_form::mlff::{compute_aevs_checked, compute_mlff, MlffConfig, SymmetryFunctionParams};
 
-let pos: Vec<[f64;3]> = conf.coords.chunks(3).map(|c| [c[0],c[1],c[2]]).collect();
+let params = SymmetryFunctionParams::default(); // 5.2 Å / 3.5 Å, 320 values
+let aevs = compute_aevs_checked(&elements, &positions, &params)?;
 
-// Compute AEV descriptors (parallelized with `parallel` feature)
-let params = SymmetryFunctionParams::default();
-let aevs = compute_aevs(&conf.elements, &pos, &params);
-
-// MLFF energy + forces
-let config = MlffConfig::default();
-let result = compute_mlff(&conf.elements, &pos, &config)?;
-println!("MLFF energy: {:.4} eV", result.energy);
+let config = MlffConfig {
+    aev_params: params,
+    element_nets, // HashMap<u8, InferenceNet>
+};
+let result = compute_mlff(&elements, &positions, &config)?;
+// result.energy (eV), atomic_energies, forces: Vec<[f64; 3]>
 ```
+
+`MlffConfig` has no `Default`; the element networks are required. The
+`InferenceNet::validate(aev_len)` check enforces non-empty layers, matching
+input/output dimensions, weight/bias lengths, finite parameters and a single
+scalar output.
 
 ### WASM / TypeScript
 
 ```typescript
-import { alpha_compute_mlff, alpha_compute_aevs } from 'sci-form-wasm/alpha';
+import { alpha_compute_aevs, alpha_compute_mlff } from 'sci-form-wasm/alpha';
 
-const aevResult = JSON.parse(alpha_compute_aevs(elements_json, coords_json, params_json));
-// { aevs: [[...], ...], n_atoms, n_radial, n_angular }
+const aev = JSON.parse(alpha_compute_aevs(elements_json, coords_json, params_json));
+// { n_atoms, aev_length, aevs: [[...], ...] }
 
-const mlffResult = JSON.parse(alpha_compute_mlff(elements_json, coords_json, config_json));
-// { energy, forces, atomic_energies }
+const mlff = JSON.parse(alpha_compute_mlff(elements_json, coords_json, config_json));
+// { energy, atomic_energies, forces: [[fx,fy,fz], ...] }
 ```
+
+`params_json` may be `""`, `{}` or a partial object; missing fields use
+`SymmetryFunctionParams::default()`. The MLFF config is:
+
+```json
+{
+  "aev_params": {},
+  "element_nets": {
+    "8": { "layers": [
+      { "in_features": 320, "out_features": 1,
+        "weights": [ ... ], "bias": [0.0], "activation": "Linear" }
+    ] }
+  }
+}
+```
+
+Activation names are `Gelu`, `Relu`, `Celu` and `Linear`.
 
 ### Python
 
 ```python
 from sci_form.alpha import alpha_compute_aevs, alpha_compute_mlff
 
-aev_result = alpha_compute_aevs(elements, coords)
-mlff_result = alpha_compute_mlff(elements, coords)
-print(f"MLFF energy: {mlff_result.energy:.4f} eV")
+aev = alpha_compute_aevs(elements, coords)  # radial_cutoff=5.2, angular_cutoff=3.5
+print(aev.n_atoms, aev.aev_length, len(aev.aevs[0]))
+
+mlff = alpha_compute_mlff(elements, coords, config_dict)
+print(mlff.energy, mlff.atomic_energies, len(mlff.forces))  # forces are flat 3N
 ```
+
+### Validation, defaults and measured values
+
+The AEV binding rejects non-3N coordinates, non-finite coordinates, empty
+geometries, `Z=0`/`Z>118`, non-positive or NaN cutoffs, empty parameter grids
+and non-finite descriptors. The default grid is ANI-2x-like: radial
+16 shifts × 16 etas = 256, angular 4 shifts × 4 etas × 4 zetas = 64, for
+**320 values per atom** (not 384). For water at the default 5.2 Å cutoff the
+first radial value is `1.7425422017858958`.
+
+MLFF additionally rejects missing element networks, empty layers, dimension
+mismatches, non-finite weights/biases and non-finite energies/forces.
+
+The F79 fixture (water, tiny networks, default parameters) gives
+`energy = 0.5329488298066036 eV` with force components matching the NumPy
+reference to `6.4e-6`. A zero network returns `energy = 0`, three zero atomic
+energies and zero forces, which is used as the binding smoke test.
 
 ### Parallelization
 
-`compute_aevs` outer atom loop: each atom's AEV is fully independent → `rayon::par_iter` activated by `features = ["parallel"]`. Scales O(1) per atom with thread count.
+`compute_aevs` outer atom loop: each atom's AEV is fully independent →
+`rayon::par_iter` activated by `features = ["parallel"]`. Scales O(1) per atom
+with thread count.
 
 ---
 
-## Electron-repulsion integrals and Boys function (core)
+## Electron-repulsion integrals and Boys function (core)## Electron-repulsion integrals and Boys function (core)
 
 **Module:** `sci_form::scf::obara_saika` (core since 2026-10-14, F80: Boys 5.6e-14, ERI 3.1e-14)
 

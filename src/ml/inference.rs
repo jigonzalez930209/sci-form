@@ -128,6 +128,59 @@ impl InferenceNet {
         Self { layers }
     }
 
+    /// Validate the layer chain against an input dimension.
+    ///
+    /// Checks non-empty layers, matching input/output dimensions, weights and
+    /// bias lengths, finite parameters, and a single scalar output.
+    pub fn validate(&self, input_dim: usize) -> Result<(), String> {
+        if self.layers.is_empty() {
+            return Err("inference network has no layers".into());
+        }
+        let mut expected = input_dim;
+        for (index, layer) in self.layers.iter().enumerate() {
+            if layer.in_features == 0 || layer.out_features == 0 {
+                return Err(format!("layer {index} has zero input or output features"));
+            }
+            if layer.in_features != expected {
+                return Err(format!(
+                    "layer {index} expects {} inputs but the previous output is {expected}",
+                    layer.in_features
+                ));
+            }
+            if layer.weights.len() != layer.in_features * layer.out_features {
+                return Err(format!(
+                    "layer {index} has {} weights, expected {} × {} = {}",
+                    layer.weights.len(),
+                    layer.out_features,
+                    layer.in_features,
+                    layer.in_features * layer.out_features
+                ));
+            }
+            if layer.bias.len() != layer.out_features {
+                return Err(format!(
+                    "layer {index} has {} biases, expected {}",
+                    layer.bias.len(),
+                    layer.out_features
+                ));
+            }
+            if layer
+                .weights
+                .iter()
+                .chain(layer.bias.iter())
+                .any(|value| !value.is_finite())
+            {
+                return Err(format!("layer {index} contains non-finite parameters"));
+            }
+            expected = layer.out_features;
+        }
+        if expected != 1 {
+            return Err(format!(
+                "inference network must end with one output, got {expected}"
+            ));
+        }
+        Ok(())
+    }
+
     /// Forward pass: input → final output.
     pub fn forward(&self, input: &[f64]) -> Vec<f64> {
         let mut x = input.to_vec();

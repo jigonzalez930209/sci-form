@@ -1850,6 +1850,76 @@ def test_alpha_eem_charges_validation_and_parity():
         )
 
 
+def test_alpha_mlff_aevs_and_validation():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_compute_aevs"):
+        pytest.skip("the alpha-mlff feature is not built into this wheel")
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    aev = alpha.alpha_compute_aevs([8, 1, 1], water)
+    assert aev.n_atoms == 3
+    assert aev.aev_length == 320
+    assert [len(v) for v in aev.aevs] == [320, 320, 320]
+    assert all(math.isfinite(x) for v in aev.aevs for x in v)
+    assert aev.aevs[0][0] == pytest.approx(1.7425422017858958, abs=1e-10)
+
+    for elements, coords, rc, ac in [
+        ([8, 1, 1], water[:-1], 6.0, 3.5),
+        ([8, 1, 1], water + [1.0], 6.0, 3.5),
+        ([], [], 6.0, 3.5),
+        ([8, 1, 1], water, 0.0, 3.5),
+        ([8, 1, 1], water, float("nan"), 3.5),
+        ([0, 1, 1], water, 6.0, 3.5),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_compute_aevs(elements, coords, rc, ac)
+
+    zero_layer = {
+        "layers": [
+            {
+                "in_features": 320,
+                "out_features": 1,
+                "weights": [0.0] * 320,
+                "bias": [0.0],
+                "activation": "Linear",
+            }
+        ]
+    }
+    net = {"1": zero_layer, "8": zero_layer}
+    config = {"aev_params": {}, "element_nets": net}
+    mlff = alpha.alpha_compute_mlff([8, 1, 1], water, config)
+    assert mlff.energy == 0.0
+    assert mlff.atomic_energies == [0.0, 0.0, 0.0]
+    assert len(mlff.forces) == 9
+    assert all(value == 0.0 for value in mlff.forces)
+
+    with pytest.raises(RuntimeError):
+        alpha.alpha_compute_mlff([8, 1, 1], water, {"aev_params": {}, "element_nets": {"8": zero_layer}})
+    bad_layer = {
+        "layers": [
+            {
+                "in_features": 10,
+                "out_features": 1,
+                "weights": [0.0] * 10,
+                "bias": [0.0],
+                "activation": "Linear",
+            }
+        ]
+    }
+    with pytest.raises(RuntimeError):
+        alpha.alpha_compute_mlff(
+            [8, 1, 1],
+            water,
+            {"aev_params": {}, "element_nets": {"1": bad_layer, "8": zero_layer}},
+        )
+    with pytest.raises(RuntimeError):
+        alpha.alpha_compute_mlff(
+            [8, 1, 1],
+            water,
+            {"aev_params": {}, "element_nets": {"1": {"layers": []}, "8": {"layers": []}}},
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

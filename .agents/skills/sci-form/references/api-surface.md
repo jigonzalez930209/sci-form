@@ -142,12 +142,13 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A3 — MLFF (`alpha-mlff`)
 
-- Rust: `mlff::compute_aevs(elements, positions, params)` → `Vec<Aev>`
-- Rust: `mlff::compute_mlff(elements, positions, config)` → `MlffResult`
-- Python: `alpha_compute_aevs(elements, coords, radial_cutoff=6.0, angular_cutoff=3.5)` and `alpha_compute_mlff(...)`
-- WASM: `alpha_compute_aevs(elements_json, coords_json, params_json)`, `alpha_compute_mlff(...)`
+- Rust: `mlff::compute_aevs_checked(elements, positions, params)` → `Result<Vec<Aev>, String>`; unchecked `compute_aevs` remains for internal callers
+- Rust: `mlff::compute_mlff(elements, positions, config)` → `MlffResult`; validates AEV params, element coverage, network dimensions/finiteness and outputs
+- Python: `alpha_compute_aevs(elements, coords, radial_cutoff=5.2, angular_cutoff=3.5)` and `alpha_compute_mlff(elements, coords, config_dict)`
+- WASM: `alpha_compute_aevs(elements_json, coords_json, params_json)`, `alpha_compute_mlff(elements_json, coords_json, config_json)`
+  - AEV payload `{n_atoms, aev_length, aevs}`; default is 320 values/atom
+  - MLFF forces are nested `[n_atoms][3]` in WASM and flat `3N` in Python
   - **Parallelized** (with `features = ["parallel"]`): outer atom loop via rayon
-  - Rust `Aev` stores `radial` and `angular`; Python/WASM flatten to arrays plus metadata
 
 ### A4 — Obara-Saika (`alpha-obara-saika`)
 

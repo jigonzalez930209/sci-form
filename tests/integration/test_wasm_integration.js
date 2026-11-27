@@ -1436,6 +1436,72 @@ test('Alpha EEM charges validate geometry and preserve neutrality', () => {
   }
 });
 
+test('Alpha MLFF validates AEVs and network dimensions', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_compute_aevs !== 'function') {
+    console.log('    alpha-mlff is not built; skipping');
+    return;
+  }
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const aev = JSON.parse(alpha.alpha_compute_aevs('[8,1,1]', water, '{}'));
+  assert(!aev.error, `AEV error: ${aev.error}`);
+  assert(aev.n_atoms === 3 && aev.aev_length === 320, 'AEV metadata');
+  assert(aev.aevs.length === 3 && aev.aevs.every((v) => v.length === 320), 'AEV shape');
+  assert(aev.aevs.every((v) => v.every(Number.isFinite)), 'finite AEVs');
+  assert(Math.abs(aev.aevs[0][0] - 1.7425422017858958) < 1e-10, 'AEV reference value');
+
+  for (const [elements, coords, params] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]', '{}'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]', '{}'],
+    ['[]', '[]', '{}'],
+    ['[8,1,1]', water, '{"radial_cutoff":0}'],
+    ['[0,1,1]', water, '{}'],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_compute_aevs(elements, coords, params)).error !== undefined,
+      `invalid AEV input ${elements}/${coords}/${params} must be an error`,
+    );
+  }
+
+  const zeroLayer = {
+    layers: [
+      {
+        in_features: 320,
+        out_features: 1,
+        weights: new Array(320).fill(0),
+        bias: [0],
+        activation: 'Linear',
+      },
+    ],
+  };
+  const config = JSON.stringify({
+    aev_params: {},
+    element_nets: { 1: zeroLayer, 8: zeroLayer },
+  });
+  const mlff = JSON.parse(alpha.alpha_compute_mlff('[8,1,1]', water, config));
+  assert(!mlff.error, `MLFF error: ${mlff.error}`);
+  assert(mlff.energy === 0, 'zero-net energy');
+  assert(mlff.atomic_energies.length === 3 && mlff.atomic_energies.every((e) => e === 0), 'atomic energies');
+  assert(mlff.forces.length === 3 && mlff.forces.flat().every((f) => f === 0), 'nested zero forces');
+
+  for (const bad of [
+    JSON.stringify({ aev_params: {}, element_nets: { 8: zeroLayer } }),
+    JSON.stringify({
+      aev_params: {},
+      element_nets: {
+        1: { layers: [{ in_features: 10, out_features: 1, weights: new Array(10).fill(0), bias: [0], activation: 'Linear' }] },
+        8: zeroLayer,
+      },
+    }),
+    JSON.stringify({ aev_params: {}, element_nets: { 1: { layers: [] }, 8: { layers: [] } } }),
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_compute_mlff('[8,1,1]', water, bad)).error !== undefined,
+      'invalid MLFF config must be an error',
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

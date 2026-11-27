@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::inference::{InferenceNet, MlffResult};
-use super::symmetry_functions::{compute_aevs, SymmetryFunctionParams};
+use super::symmetry_functions::{compute_aevs, compute_aevs_checked, SymmetryFunctionParams};
 
 /// Configuration for MLFF potential evaluation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -42,8 +42,16 @@ pub fn compute_mlff(
             positions.len()
         ));
     }
+    if positions
+        .iter()
+        .flat_map(|position| position.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("positions must be finite".into());
+    }
+    config.aev_params.validate()?;
 
-    // Verify all elements have networks
+    // Verify all elements have networks and their dimensions match the AEVs.
     for &z in elements {
         if !config.element_nets.contains_key(&z) {
             return Err(format!("No neural network parameters for element Z={}", z));
@@ -51,7 +59,13 @@ pub fn compute_mlff(
     }
 
     // 1. Compute AEVs
-    let aevs = compute_aevs(elements, positions, &config.aev_params);
+    let aevs = compute_aevs_checked(elements, positions, &config.aev_params)?;
+    let aev_len = aevs[0].len();
+    for &z in elements {
+        config.element_nets[&z]
+            .validate(aev_len)
+            .map_err(|error| format!("network for Z={z}: {error}"))?;
+    }
 
     // 2. Forward pass → atomic energies
     let mut atomic_energies = Vec::with_capacity(n);
@@ -62,14 +76,23 @@ pub fn compute_mlff(
         let aev_vec = aevs[i].to_vec();
         let output = net.forward(&aev_vec);
         let e_atom = output[0]; // scalar energy
+        if !e_atom.is_finite() {
+            return Err(format!("non-finite atomic energy for atom {i}"));
+        }
         atomic_energies.push(e_atom);
         total_energy += e_atom;
+    }
+    if !total_energy.is_finite() {
+        return Err("non-finite total MLFF energy".into());
     }
 
     // 3. Compute forces via numerical differentiation of AEVs
     //    dE/dR = Σ_j (dE/dAEV_j) · (dAEV_j/dR)
     //    For each atom, we use backprop to get dE/dAEV, then finite-diff AEVs w.r.t. positions.
     let forces = compute_mlff_forces(elements, positions, config, &aevs)?;
+    if forces.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("non-finite MLFF force".into());
+    }
 
     Ok(MlffResult {
         energy: total_energy,

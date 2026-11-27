@@ -12,7 +12,9 @@
 use std::collections::HashMap;
 
 use sci_form::ml::inference::{Activation, DenseLayer, InferenceNet};
-use sci_form::ml::symmetry_functions::{compute_aevs, SymmetryFunctionParams};
+use sci_form::ml::symmetry_functions::{
+    compute_aevs, compute_aevs_checked, SymmetryFunctionParams,
+};
 use sci_form::mlff::{compute_mlff, compute_mlff_energy_and_gradient, MlffConfig};
 
 /// Build a minimal test network: 1 hidden layer [aev_dim → 16 → 1].
@@ -234,4 +236,48 @@ fn network_backward_correct_length() {
         aev_dim,
         "Backward gradient should have same dim as input"
     );
+}
+
+#[test]
+fn aev_checked_rejects_invalid_geometry_and_params() {
+    let positions = [[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]];
+    let params = SymmetryFunctionParams::default();
+    assert!(compute_aevs_checked(&[1, 1], &positions[..1], &params).is_err());
+    assert!(compute_aevs_checked(&[], &[], &params).is_err());
+    assert!(
+        compute_aevs_checked(&[1, 1], &[[0.0, 0.0, 0.0], [f64::NAN, 0.0, 0.0]], &params).is_err()
+    );
+    for cutoff in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+        let mut bad = params.clone();
+        bad.radial_cutoff = cutoff;
+        assert!(
+            compute_aevs_checked(&[1, 1], &positions, &bad).is_err(),
+            "radial_cutoff {cutoff}"
+        );
+    }
+    let mut empty_grid = params;
+    empty_grid.radial_shifts.clear();
+    assert!(compute_aevs_checked(&[1, 1], &positions, &empty_grid).is_err());
+}
+
+#[test]
+fn mlff_validates_network_shape_and_finiteness() {
+    let positions = [[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]];
+    let mut bad = h2_config(10); // wrong AEV input dimension
+    assert!(compute_mlff(&[1, 1], &positions, &bad).is_err());
+
+    let mut empty_layers = HashMap::new();
+    empty_layers.insert(1u8, InferenceNet::new(vec![]));
+    bad = MlffConfig {
+        aev_params: SymmetryFunctionParams::default(),
+        element_nets: empty_layers,
+    };
+    assert!(compute_mlff(&[1, 1], &positions, &bad).is_err());
+
+    let mut non_finite = h2_config(320);
+    non_finite.element_nets.get_mut(&1).unwrap().layers[0].weights[0] = f64::NAN;
+    assert!(compute_mlff(&[1, 1], &positions, &non_finite).is_err());
+
+    let config = h2_config(320);
+    assert!(compute_mlff(&[1, 1], &[[0.0, 0.0, 0.0], [f64::NAN, 0.0, 0.0]], &config).is_err());
 }

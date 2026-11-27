@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 /// Symmetry function parameter set.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SymmetryFunctionParams {
     /// Radial cutoff (Å).
     pub radial_cutoff: f64,
@@ -78,6 +79,82 @@ fn cutoff_fn(r: f64, rc: f64) -> f64 {
     } else {
         0.5 * (1.0 + (std::f64::consts::PI * r / rc).cos())
     }
+}
+
+impl SymmetryFunctionParams {
+    /// Validate finite, positive cutoffs and non-empty finite parameter grids.
+    pub fn validate(&self) -> Result<(), String> {
+        if !self.radial_cutoff.is_finite() || self.radial_cutoff <= 0.0 {
+            return Err(format!(
+                "radial_cutoff must be finite and > 0 (got {})",
+                self.radial_cutoff
+            ));
+        }
+        if !self.angular_cutoff.is_finite() || self.angular_cutoff <= 0.0 {
+            return Err(format!(
+                "angular_cutoff must be finite and > 0 (got {})",
+                self.angular_cutoff
+            ));
+        }
+        for (name, values) in [
+            ("radial_shifts", &self.radial_shifts),
+            ("radial_etas", &self.radial_etas),
+            ("angular_shifts", &self.angular_shifts),
+            ("angular_etas", &self.angular_etas),
+            ("angular_zetas", &self.angular_zetas),
+        ] {
+            if values.is_empty() {
+                return Err(format!("{name} must not be empty"));
+            }
+            if values.iter().any(|value| !value.is_finite()) {
+                return Err(format!("{name} must contain only finite values"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Compute AEVs with geometry and parameter validation.
+///
+/// # Errors
+///
+/// Rejects empty molecules, a positions/elements length mismatch, non-finite
+/// coordinates, invalid symmetry-function parameters and non-finite AEVs.
+pub fn compute_aevs_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    params: &SymmetryFunctionParams,
+) -> Result<Vec<Aev>, String> {
+    let n = elements.len();
+    if n == 0 {
+        return Err("AEV computation requires at least one atom".into());
+    }
+    if positions.len() != n {
+        return Err(format!(
+            "positions length {} != elements length {n}",
+            positions.len()
+        ));
+    }
+    if positions
+        .iter()
+        .flat_map(|position| position.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("positions must be finite".into());
+    }
+    params.validate()?;
+    let aevs = compute_aevs(elements, positions, params);
+    if aevs.len() != n || aevs.iter().any(|aev| aev.len() == 0) {
+        return Err("AEV computation returned an incomplete descriptor".into());
+    }
+    if aevs
+        .iter()
+        .flat_map(|aev| aev.radial.iter().chain(aev.angular.iter()))
+        .any(|value| !value.is_finite())
+    {
+        return Err("AEV computation returned a non-finite descriptor".into());
+    }
+    Ok(aevs)
 }
 
 /// Compute AEVs for all atoms.

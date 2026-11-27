@@ -316,7 +316,9 @@ mod reaxff_py {
 #[cfg(feature = "alpha-mlff")]
 mod mlff_py {
     use pyo3::prelude::*;
-    use sci_form_core::mlff::{compute_aevs, compute_mlff, MlffConfig, SymmetryFunctionParams};
+    use sci_form_core::mlff::{
+        compute_aevs_checked, compute_mlff, MlffConfig, SymmetryFunctionParams,
+    };
 
     #[pyclass(name = "MlffResult")]
     #[derive(Clone)]
@@ -388,27 +390,47 @@ mod mlff_py {
     /// Returns:
     ///     AevResultPy: n_atoms, aev_length, aevs
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, radial_cutoff = 6.0, angular_cutoff = 3.5))]
+    #[pyo3(signature = (elements, coords, radial_cutoff = 5.2, angular_cutoff = 3.5))]
     pub fn alpha_compute_aevs(
         elements: Vec<u8>,
         coords: Vec<f64>,
         radial_cutoff: f64,
         angular_cutoff: f64,
-    ) -> AevResultPy {
-        let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    ) -> PyResult<AevResultPy> {
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error(
+                "AEV computation requires at least one atom",
+            ));
+        }
+        if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+            return Err(crate::errors::value_error(format!(
+                "invalid atomic number Z={element}; expected 1..=118"
+            )));
+        }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
+        let positions: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
         let params = SymmetryFunctionParams {
             radial_cutoff,
             angular_cutoff,
             ..Default::default()
         };
-        let aevs = compute_aevs(&elements, &positions, &params);
+        let aevs = compute_aevs_checked(&elements, &positions, &params)
+            .map_err(crate::errors::value_error)?;
         let aev_length = aevs.first().map(|v| v.len()).unwrap_or(0);
         let aev_arrays: Vec<Vec<f64>> = aevs.iter().map(|v| v.to_vec()).collect();
-        AevResultPy {
+        Ok(AevResultPy {
             n_atoms: elements.len(),
             aev_length,
             aevs: aev_arrays,
-        }
+        })
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
