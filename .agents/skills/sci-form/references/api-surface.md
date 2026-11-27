@@ -134,8 +134,9 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 - Rust: `forcefield::reaxff::compute_reaxff_gradient(positions_flat, elements, params)` → `(energy_kcal_mol, gradient_flat)`; validates 3N/finite geometry and element coverage
 - Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns components whose total matches the gradient energy
-- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total}`; `alpha_compute_eem_charges`
-- Default parameters cover H, C, N and O only; unsupported elements are errors
+- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total}`; `alpha_compute_eem_charges` returns `{charges, total_charge}`.
+- Gradient/energy reject elements outside H/C/N/O; EEM has specific H/C/N/O parameters and a generic fallback for other valid Z.
+- EEM validates 3N finite coordinates, non-empty geometry, `Z=1..=118`, and finite parameters; the binding fixes total charge at 0.
   - **Parallelized** (with `features = ["parallel"]`): each coordinate displacement independent
   - Binding helpers expose energy breakdown `{ bonded, coulomb, van_der_waals, total }` and EEM charges
 

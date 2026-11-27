@@ -1813,6 +1813,43 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         alpha.alpha_compute_reaxff_gradient([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0])
 
 
+def test_alpha_eem_charges_validation_and_parity():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_compute_eem_charges"):
+        pytest.skip("the alpha-reaxff feature is not built into this wheel")
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = alpha.alpha_compute_eem_charges([8, 1, 1], water)
+    assert result.charges == pytest.approx(
+        [0.7627999533135112, -0.384184910409032, -0.37861504290447945], abs=1e-10
+    )
+    assert result.total_charge == pytest.approx(0.0, abs=1e-12)
+    assert len(result.charges) == 3
+    assert all(math.isfinite(q) for q in result.charges)
+
+    h2 = alpha.alpha_compute_eem_charges([1, 1], [0.0, 0.0, 0.0, 0.74, 0.0, 0.0])
+    assert h2.charges == pytest.approx([0.0, 0.0], abs=1e-12)
+    assert h2.total_charge == pytest.approx(0.0, abs=1e-12)
+
+    co = alpha.alpha_compute_eem_charges([6, 8], [0.0, 0.0, 0.0, 1.13, 0.0, 0.0])
+    assert co.charges[0] < 0.0 < co.charges[1]
+    assert co.charges[0] == pytest.approx(-co.charges[1], abs=1e-10)
+
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([], []),
+        ([0, 1, 1], water),
+        ([119, 1, 1], water),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_compute_eem_charges(elements, coords)
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_eem_charges(
+            [8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

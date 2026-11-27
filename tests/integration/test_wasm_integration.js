@@ -1398,6 +1398,44 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
   }
 });
 
+test('Alpha EEM charges validate geometry and preserve neutrality', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_compute_eem_charges !== 'function') {
+    console.log('    alpha-reaxff is not built; skipping');
+    return;
+  }
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(alpha.alpha_compute_eem_charges('[8,1,1]', water));
+  assert(!result.error, `EEM error: ${result.error}`);
+  assert(result.charges.length === 3, 'one charge per atom');
+  assert(result.charges.every(Number.isFinite), 'finite charges');
+  const expected = [0.7627999533135112, -0.384184910409032, -0.37861504290447945];
+  assert(
+    Math.max(...result.charges.map((q, i) => Math.abs(q - expected[i]))) < 1e-10,
+    'water charges match Python',
+  );
+  assert(Math.abs(result.total_charge) < 1e-12, 'neutral total');
+
+  const h2 = JSON.parse(alpha.alpha_compute_eem_charges('[1,1]', '[0,0,0,0.74,0,0]'));
+  assert(Math.abs(h2.charges[0]) < 1e-12 && Math.abs(h2.charges[1]) < 1e-12, 'symmetric H2');
+  const co = JSON.parse(alpha.alpha_compute_eem_charges('[6,8]', '[0,0,0,1.13,0,0]'));
+  assert(co.charges[0] < 0 && co.charges[1] > 0, 'CO polarity');
+  assert(Math.abs(co.charges[0] + co.charges[1]) < 1e-10, 'CO neutrality');
+
+  for (const [elements, coords] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+    ['[]', '[]'],
+    ['[0,1,1]', water],
+    ['[119,1,1]', water],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_compute_eem_charges(elements, coords)).error !== undefined,
+      `invalid input ${elements}/${coords} must be an error`,
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

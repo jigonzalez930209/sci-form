@@ -272,17 +272,32 @@ mod reaxff_py {
     /// Returns:
     ///     EemChargesResultPy: charges, total_charge
     #[pyfunction]
-    pub fn alpha_compute_eem_charges(elements: Vec<u8>, coords: Vec<f64>) -> EemChargesResultPy {
+    pub fn alpha_compute_eem_charges(
+        elements: Vec<u8>,
+        coords: Vec<f64>,
+    ) -> PyResult<EemChargesResultPy> {
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error("EEM requires at least one atom"));
+        }
+        if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+            return Err(crate::errors::value_error(format!(
+                "invalid atomic number Z={element}; expected 1..=118"
+            )));
+        }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
         let eem_params: Vec<_> = elements
             .iter()
             .map(|&z| sci_form_core::forcefield::reaxff::eem::default_eem_params(z))
             .collect();
-        let charges = solve_eem(&coords, &eem_params, 0.0).unwrap_or_default();
+        let charges = solve_eem(&coords, &eem_params, 0.0).map_err(crate::errors::engine_error)?;
         let total: f64 = charges.iter().sum();
-        EemChargesResultPy {
+        Ok(EemChargesResultPy {
             charges,
             total_charge: total,
-        }
+        })
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

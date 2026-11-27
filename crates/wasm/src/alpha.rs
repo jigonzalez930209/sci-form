@@ -113,6 +113,11 @@ pub fn alpha_compute_eem_charges(elements_json: &str, coords_flat_json: &str) ->
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
+    if let Some(&element) = elems.iter().find(|&&z| z == 0 || z > 118) {
+        return json_error(&format!(
+            "invalid atomic number Z={element}; expected 1..=118"
+        ));
+    }
     let flat: Vec<f64> = positions.iter().flat_map(|p| p.iter().copied()).collect();
     let eem_params: Vec<_> = elems
         .iter()

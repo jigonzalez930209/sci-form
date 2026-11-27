@@ -225,6 +225,81 @@ differences and uses the cached EEM inverse for the charge response.
 
 ---
 
+## EEM partial charges (`alpha-reaxff` surface)
+
+**Module:** `sci_form::forcefield::reaxff::eem` (core; the
+`alpha_compute_eem_charges` binding is built with `alpha-reaxff`)
+
+Electronegativity-equalization charges minimize
+
+$$E_q = \sum_i \left(\chi_i q_i + \frac12 \eta_i q_i^2\right)
++ \sum_{i<j} \frac{q_i q_j}{(r_{ij}^3+\gamma_{ij}^3)^{1/3}}$$
+
+subject to $\sum_i q_i = Q_\text{total}$ (the bindings use $Q=0$). The
+Lagrange-multiplier system is solved by LU factorization.
+
+```mermaid
+flowchart LR
+    A[elements + 3N coords] --> B[validate geometry/Z]
+    B --> C[χ, η, γ per atom]
+    C --> D[build shielded Coulomb matrix]
+    D --> E[augmented system with Σq = 0]
+    E --> F[LU solve]
+    F --> G[charges + total]
+```
+
+### Rust
+
+```rust
+use sci_form::forcefield::reaxff::eem::{default_eem_params, solve_eem};
+
+let params: Vec<_> = elements.iter().map(|&z| default_eem_params(z)).collect();
+let charges = solve_eem(&coords_flat, &params, 0.0)?;
+let total: f64 = charges.iter().sum();
+```
+
+`solve_eem` validates `3N` finite coordinates, at least one atom, finite
+parameters and a finite total charge; a singular system is an error. The
+Rust API accepts a nonzero `total_charge`; the Python/WASM binding fixes it at
+zero.
+
+### WASM / TypeScript
+
+```typescript
+import { alpha_compute_eem_charges } from 'sci-form-wasm/alpha';
+
+const result = JSON.parse(alpha_compute_eem_charges(elements_json, coords_json));
+// { charges: [...], total_charge: 0.0 }
+```
+
+### Python
+
+```python
+from sci_form.alpha import alpha_compute_eem_charges
+
+result = alpha_compute_eem_charges(elements, coords)
+print(result.charges, result.total_charge)
+```
+
+### Validation and measured values
+
+The binding rejects non-3N coordinates, non-finite coordinates, empty
+geometries and invalid atomic numbers (`Z=0` or `Z>118`). H, C, N and O have
+element-specific parameters; other valid elements use the generic
+`chi=5.0, eta=7.0, gamma=0.9` set, so their charges are qualitative.
+
+| System | Charges (e) | Total |
+|---|---|---:|
+| Water | +0.762800, −0.384185, −0.378615 | −2.2e-16 |
+| H₂ (0.74 Å) | 0.0, 0.0 | 0.0 |
+| CO (1.13 Å) | −0.414192, +0.414192 | 0.0 |
+| FeH (1.5 Å, generic Fe) | +0.840952, −0.840952 | 0.0 |
+
+Water's oxygen is negative and the hydrogens positive, as expected; H₂ is
+symmetric and neutral.
+
+---
+
 ## Machine-learned force field (`alpha-mlff`, gated)
 
 **Module:** `sci_form::mlff` (feature `alpha-mlff`; F79: AEV exact, E 5.1e-14, F 6.4e-6; TorchANI/MD17 gaps)

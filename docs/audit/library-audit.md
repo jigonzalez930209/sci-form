@@ -38,11 +38,13 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-018 | `alpha_compute_reaxff_energy` (Python/WASM) | FIXED | **Behaviour:** water ch4/H₂ now return finite components and `total` exactly equal to `alpha_compute_reaxff_gradient().energy_kcal_mol` (water −317.737239, H₂ −145.703488, methane −454.554071 kcal/mol). Water components: bonded −293.214501, Coulomb −161.453765, vdW +136.931027. **Fixes:** the panic came from passing 4 element-parameter rows to a 3- or 5-atom `compute_bonded_energy`. Added per-atom `ReaxffParams::for_elements`, 3N/finite/element validation, switched to `compute_bond_orders_pairs` (over-coordination correction) and `compute_nonbonded_energy_excluding` (bonded-pair LJ exclusion). **Docs:** updated the measured table and removed the BLOCKED limitation from [alpha](/experimental/alpha). **Tests:** Python/Node energy-vs-gradient equality and component-sum checks. |
 
+| LIB-019 | `alpha_compute_eem_charges` (Python/WASM) | FIXED | **Behaviour:** water gives +0.762800/−0.384185/−0.378615 e (sum −2.2e-16), H₂ gives two zeros, CO gives −0.414192/+0.414192 e, and FeH uses the documented generic parameters (+0.840952/−0.840952). **Fixes:** Python sliced `chunks(3)` and panicked on an 8-value array, silently ignored a 10th value, returned `[]` for an empty molecule, and used `unwrap_or_default` so singular/NaN cases became zeros or NaNs. Added core validation in `solve_eem_with_inverse` (non-empty geometry, exactly 3N finite coordinates, finite total charge/parameters) and Python/WASM checks for 3N, finite coordinates, `Z=1..=118`, empty geometry and error propagation. **Docs:** added the EEM section to [alpha](/experimental/alpha) with the energy functional, augmented-system Mermaid diagram, Rust/Python/WASM APIs, generic-parameter caveat and measured charges. **Tests:** `eem_rejects_invalid_geometry_and_charge`, Python `test_alpha_eem_charges_validation_and_parity`, Node EEM case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`alpha_compute_eem_charges`, the remaining `beta_*`/`alpha_*` research exports,
-`compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
-ONNX path.
+`alpha_compute_mlff`, `alpha_compute_aevs`, the remaining `beta_*`/`alpha_*`
+research exports, `compute_md_trajectory_npt` (if/when implemented), and the
+`evaluate_mlip` ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

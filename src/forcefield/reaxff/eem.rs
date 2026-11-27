@@ -52,11 +52,24 @@ pub fn solve_eem_with_inverse(
 ) -> Result<EemSolution, String> {
     let n = atom_params.len();
     if n == 0 {
-        return Ok(EemSolution {
-            charges: vec![],
-            inverse: DMatrix::zeros(0, 0),
-            augmented: DVector::zeros(0),
-        });
+        return Err("EEM requires at least one atom".into());
+    }
+    if positions_flat.len() != 3 * n {
+        return Err(format!(
+            "positions length {} != 3 * atoms {n}",
+            positions_flat.len()
+        ));
+    }
+    if positions_flat.iter().any(|value| !value.is_finite()) {
+        return Err("positions must be finite".into());
+    }
+    if !total_charge.is_finite() {
+        return Err("total_charge must be finite".into());
+    }
+    for (i, params) in atom_params.iter().enumerate() {
+        if !params.chi.is_finite() || !params.eta.is_finite() || !params.gamma.is_finite() {
+            return Err(format!("EEM parameters for atom {i} must be finite"));
+        }
     }
 
     // Build the (n+1) × (n+1) system: [J λ; 1 0] [q; μ] = [-χ; Q]
@@ -181,6 +194,16 @@ mod tests {
             (sum - 1.0).abs() < 1e-8,
             "charges should sum to total charge (+1), got {sum}"
         );
+    }
+
+    #[test]
+    fn eem_rejects_invalid_geometry_and_charge() {
+        let params = vec![default_eem_params(1), default_eem_params(1)];
+        assert!(solve_eem(&[], &[], 0.0).is_err());
+        assert!(solve_eem(&[0.0, 0.0, 0.0, 0.74, 0.0], &params, 0.0).is_err());
+        assert!(solve_eem(&[0.0, 0.0, 0.0, 0.74, 0.0, 0.0, 1.0], &params, 0.0).is_err());
+        assert!(solve_eem(&[0.0, 0.0, 0.0, f64::NAN, 0.0, 0.0], &params, 0.0).is_err());
+        assert!(solve_eem(&[0.0, 0.0, 0.0, 0.74, 0.0, 0.0], &params, f64::NAN).is_err());
     }
 
     #[test]
