@@ -1603,6 +1603,32 @@ test('k-mesh validates dimensions, centering and size', () => {
   assert(JSON.parse(wasm.compute_kmesh('[2,2,2]', 'unknown')).error !== undefined, 'invalid centering');
 });
 
+test('Ensemble J-couplings validate conformer size and finiteness', () => {
+  const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const couplings = JSON.parse(
+    wasm.compute_ensemble_j_couplings('CCO', `[${coords}]`, '[0]', 298.15),
+  );
+  assert(!couplings.error && couplings.length > 0, 'ensemble couplings');
+  assert(couplings.every((c) => Number.isFinite(c.j_hz)), 'finite couplings');
+  const short = JSON.stringify(JSON.parse(coords).slice(0, -3));
+  const long = JSON.stringify([...JSON.parse(coords), 1, 2, 3]);
+  for (const [conformers, energies, temperature] of [
+    ['[]', '[0]', 298.15],
+    [`[${short}]`, '[0]', 298.15],
+    [`[${long}]`, '[0]', 298.15],
+    [`[${coords},${short}]`, '[0,1]', 298.15],
+    [`[${coords}]`, '[0]', 0],
+    [`[${coords}]`, '[null]', 298.15],
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.compute_ensemble_j_couplings('CCO', conformers, energies, temperature),
+      ).error !== undefined,
+      'invalid ensemble J input must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

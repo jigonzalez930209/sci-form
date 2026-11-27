@@ -476,7 +476,26 @@ def test_nmr_couplings():
 
 
 def test_ensemble_j_couplings():
-    assert len(sci_form.compute_ensemble_j_couplings("CCO", [C], [0.0])) > 0
+    coords = sci_form.embed("CCO", 42).coords
+    couplings = sci_form.compute_ensemble_j_couplings("CCO", [coords], [0.0], 298.15)
+    assert len(couplings) == 15
+    assert all(math.isfinite(coupling.j_hz) for coupling in couplings)
+    assert couplings[0].j_hz == pytest.approx(12.0, abs=1e-12)
+    assert couplings[2].j_hz == pytest.approx(2.286988681, abs=1e-9)
+    assert couplings[3].j_hz == pytest.approx(10.259108668, abs=1e-9)
+    for conformers, energies, temperature in [
+        ([], [0.0], 298.15),
+        ([coords[:-3]], [0.0], 298.15),
+        ([coords + [1.0, 2.0, 3.0]], [0.0], 298.15),
+        ([coords, coords[:-3]], [0.0, 1.0], 298.15),
+        ([coords], [0.0], 0.0),
+        ([coords], [float("nan")], 298.15),
+        ([[0.0, 0.0, 0.0, float("nan"), 0.0, 0.0] + coords[6:]], [0.0], 298.15),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_ensemble_j_couplings(
+                "CCO", conformers, energies, temperature
+            )
 
 
 def test_nmr_spectrum():

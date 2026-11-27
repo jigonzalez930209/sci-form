@@ -3980,15 +3980,22 @@ pub fn compute_ensemble_j_couplings(
             "conformer energies must be finite",
         ));
     }
-    if conformer_coords
-        .iter()
-        .any(|coords| coords.is_empty() || !coords.len().is_multiple_of(3))
-    {
-        return Err(SciFormError::validation(
-            "each conformer must be a non-empty flat xyz array (length multiple of 3)",
-        ));
-    }
     let mol = graph::Molecule::from_smiles(smiles)?;
+    let expected = mol.graph.node_count() * 3;
+    for (index, coords) in conformer_coords.iter().enumerate() {
+        if coords.len() != expected {
+            return Err(SciFormError::validation(format!(
+                "conformer {index} has {} coordinates; expected {expected} for {} atoms",
+                coords.len(),
+                mol.graph.node_count()
+            )));
+        }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(SciFormError::validation(format!(
+                "conformer {index} contains non-finite coordinates"
+            )));
+        }
+    }
     let positions: Vec<Vec<[f64; 3]>> = conformer_coords
         .iter()
         .map(|c| c.chunks(3).map(|p| [p[0], p[1], p[2]]).collect())
@@ -4757,6 +4764,20 @@ mod tests {
         assert!(
             compute_ensemble_j_couplings("CCO", &[coords.clone()], &[f64::NAN], 298.15).is_err()
         );
+        for broken in [
+            coords[..coords.len() - 3].to_vec(),
+            [coords.clone(), vec![1.0, 2.0, 3.0]].concat(),
+            {
+                let mut value = coords.clone();
+                value[1] = f64::NAN;
+                value
+            },
+        ] {
+            assert!(
+                compute_ensemble_j_couplings("CCO", &[broken], &[0.0], 298.15).is_err(),
+                "mismatched or non-finite conformer must be rejected"
+            );
+        }
         let couplings = compute_ensemble_j_couplings("CCO", &[coords], &[0.0], 298.15).unwrap();
         assert!(!couplings.is_empty());
     }

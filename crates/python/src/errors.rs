@@ -204,6 +204,8 @@ pub(crate) fn smiles_or_engine_error(message: impl Into<String>, smiles: &str) -
         value_error(smiles_error(&message, smiles))
     } else if message.contains("coords length")
         || message.contains("positions has")
+        || message.contains("conformer")
+        || message.contains("temperature_k")
         || message.starts_with("Unknown nucleus")
     {
         value_error(message)

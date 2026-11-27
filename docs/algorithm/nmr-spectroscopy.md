@@ -98,9 +98,11 @@ J = \sum_i w_i J_i.
 $$
 
 The lowest-energy conformer dominates at low temperature; all conformers
-contribute as `T` grows. The public API rejects empty ensembles, mismatched
-coordinate/energy lengths, non-finite energies and non-positive temperatures
-instead of silently falling back to the first conformer.
+contribute as `T` grows. The public API rejects empty ensembles, mismatched coordinate/energy lengths,
+non-finite energies **and coordinates**, non-positive temperatures, and every
+conformer whose flat coordinate array is not exactly `3N` for the SMILES
+molecule. A short or ragged conformer previously produced plausible but wrong
+couplings because missing atoms looked like the Karplus fallback.
 
 ```mermaid
 flowchart LR
