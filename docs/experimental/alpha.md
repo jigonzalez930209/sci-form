@@ -1021,6 +1021,47 @@ const kpath = JSON.parse(alpha_periodic_kpath_standard(20));
 console.log(kpath.vertices);
 ```
 
+### EHT band structure (WASM)
+
+`alpha_periodic_band_structure_eht` builds the Bloch Hamiltonian/overlap from
+EHT and solves the generalized eigenproblem along a k-path. Positions are
+Cartesian **Å**, lattice vectors are **Å**, bands/fermi/gaps are **eV**, and
+`n_electrons` is the electron count of the periodic cell.
+
+```typescript
+import { alpha_periodic_band_structure_eht } from 'sci-form-wasm/alpha';
+
+const bs = JSON.parse(alpha_periodic_band_structure_eht(
+  '[6,6]', '[0,0,0,1.42,0,0]',
+  '[[2.46,0,0],[-1.23,2.13,0],[0,0,10]]',
+  '{"n_kpoints_per_segment":10}',
+  8,
+));
+// { kpoints, bands, n_bands, n_kpoints, fermi_energy,
+//   direct_gap, indirect_gap, high_symmetry_points }
+```
+
+`config_json` may be `{}` or partial; missing fields use
+`BandStructureConfig::default()` (Γ→X→M→Γ, 50 points/segment). The binding and
+core reject finite/invalid lattice vectors (zero cell volume), non-finite
+k-points, empty paths/short paths, zero k-points per segment, `n_electrons=0`,
+an electron count above `2 × n_basis`, and malformed JSON. Parser errors are
+returned as valid `{error}` JSON (a previous path returned a raw string).
+
+Graphene example (`[6,6]`, two atoms, the lattice above, 8 electrons,
+10 points/segment):
+
+```text
+n_kpoints = 31, n_bands = 8
+fermi_energy = -11.476374077112979 eV
+high_symmetry_points = [G:0, X:10, M:20, G:30]
+direct_gap ≈ 0 eV (Dirac point), indirect_gap = null
+```
+
+This is the WASM EHT band-structure adapter; it is not the Rust
+`periodic_linear::compute_band_structure_adapter` (which returns band edges)
+and has no Python binding.
+
 ### CLI
 
 ```bash

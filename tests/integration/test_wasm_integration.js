@@ -1815,6 +1815,60 @@ test('Beta PSD distance and projection validate matrices', () => {
   }
 });
 
+test('Alpha periodic EHT band structure validates lattice and config', () => {
+  const elements = '[6,6]';
+  const coords = '[0,0,0,1.42,0,0]';
+  const lattice = '[[2.46,0,0],[-1.23,2.13,0],[0,0,10]]';
+  const config = JSON.stringify({
+    n_kpoints_per_segment: 10,
+    path: [[[0,0,0], 'G'], [[0.5,0,0], 'X'], [[0.5,0.5,0], 'M'], [[0,0,0], 'G']],
+  });
+  const result = JSON.parse(
+    wasm.alpha_periodic_band_structure_eht(elements, coords, lattice, config, 8),
+  );
+  assert(!result.error, `band structure error: ${result.error}`);
+  assert(result.n_kpoints === 31 && result.n_bands === 8, 'grid/bands');
+  assert(result.bands.length === 31 && result.bands.every((b) => b.length === 8), 'band shape');
+  assert(result.bands.flat().every(Number.isFinite), 'finite bands');
+  assert(result.high_symmetry_points.length === 4, 'high-symmetry points');
+  assert(Math.abs(result.fermi_energy + 11.476374077112979) < 1e-9, 'Fermi energy');
+  assert(result.direct_gap !== null && result.direct_gap >= 0, 'direct gap');
+  assert(result.indirect_gap === null, 'no indirect gap');
+
+  const partial = JSON.parse(
+    wasm.alpha_periodic_band_structure_eht(elements, coords, lattice, '{"n_kpoints_per_segment":5}', 8),
+  );
+  assert(!partial.error && partial.n_kpoints === 16, 'partial config uses default path');
+
+  for (const [ec, lat, cfg, ne] of [
+    ['[6,6]', '[0,0,0]', config, 8],
+    [elements, '[[1,0,0],[2,0,0],[0,0,1]]', config, 8],
+    [elements, '[[NaN,0,0],[0,1,0],[0,0,1]]', config, 8],
+    [elements, lattice, config, 0],
+    [elements, lattice, config, 999],
+    [elements, lattice, JSON.stringify({ n_kpoints_per_segment: 10, path: [] }), 8],
+    [elements, lattice, JSON.stringify({ n_kpoints_per_segment: 0 }), 8],
+    [elements, lattice, 'notjson', 8],
+  ]) {
+    const bad = JSON.parse(
+      wasm.alpha_periodic_band_structure_eht(elements, ec === elements ? coords : ec, lat, cfg, ne),
+    );
+    assert(bad.error !== undefined, `invalid band input ${ec}/${lat}/${ne} must be an error`);
+  }
+  const isJson = (parsed) => {
+    try {
+      JSON.parse(parsed);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  assert(
+    isJson(wasm.alpha_periodic_band_structure_eht('[6,6]', '[0,0,0]', lattice, config, 8)),
+    'parser errors must be valid JSON',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

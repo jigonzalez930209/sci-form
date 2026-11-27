@@ -998,7 +998,7 @@ pub fn alpha_periodic_band_structure_eht(
     let (elements, positions) = match parse_elements_and_positions(elements_json, coords_flat_json)
     {
         Ok(v) => v,
-        Err(e) => return e,
+        Err(e) => return json_error(&e),
     };
     let lattice: [[f64; 3]; 3] = match serde_json::from_str(lattice_json) {
         Ok(v) => v,

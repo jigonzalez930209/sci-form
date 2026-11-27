@@ -45,6 +45,7 @@ pub struct BandStructure {
 
 /// Configuration for band structure calculation.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct BandStructureConfig {
     /// Number of k-points between high-symmetry points.
     pub n_kpoints_per_segment: usize,
@@ -65,6 +66,50 @@ impl Default for BandStructureConfig {
             ],
         }
     }
+}
+
+impl BandStructureConfig {
+    /// Validate the k-path controls.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.n_kpoints_per_segment == 0 {
+            return Err("n_kpoints_per_segment must be >= 1".into());
+        }
+        if self.path.len() < 2 {
+            return Err("path must contain at least two high-symmetry points".into());
+        }
+        for (index, (point, label)) in self.path.iter().enumerate() {
+            if point.iter().any(|value| !value.is_finite()) {
+                return Err(format!("k-point {index} must be finite"));
+            }
+            if label.trim().is_empty() {
+                return Err(format!("k-point {index} must have a non-empty label"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn validate_lattice(lattice: &[[f64; 3]; 3]) -> Result<(), String> {
+    if lattice
+        .iter()
+        .flat_map(|row| row.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("lattice vectors must be finite".into());
+    }
+    let cross = [
+        lattice[1][1] * lattice[2][2] - lattice[1][2] * lattice[2][1],
+        lattice[1][2] * lattice[2][0] - lattice[1][0] * lattice[2][2],
+        lattice[1][0] * lattice[2][1] - lattice[1][1] * lattice[2][0],
+    ];
+    let volume =
+        (lattice[0][0] * cross[0] + lattice[0][1] * cross[1] + lattice[0][2] * cross[2]).abs();
+    if volume <= 1e-8 {
+        return Err(format!(
+            "lattice vectors must be non-collinear (cell volume {volume})"
+        ));
+    }
+    Ok(())
 }
 
 /// Compute electronic band structure using EHT with Bloch's theorem.
@@ -94,6 +139,11 @@ pub fn compute_band_structure(
     if elements.is_empty() {
         return Err("No atoms provided".to_string());
     }
+    config.validate()?;
+    validate_lattice(lattice)?;
+    if n_electrons == 0 {
+        return Err("n_electrons must be > 0".into());
+    }
 
     // Generate k-point path
     let kpoints = generate_kpath(&config.path, config.n_kpoints_per_segment);
@@ -102,6 +152,12 @@ pub fn compute_band_structure(
     // Build real-space EHT matrices for the unit cell and nearest neighbors
     let eht_result = crate::eht::solve_eht(elements, positions, None)?;
     let n_basis = eht_result.energies.len();
+    if n_electrons > 2 * n_basis {
+        return Err(format!(
+            "n_electrons ({n_electrons}) exceeds the 2 × n_basis capacity ({} electrons)",
+            2 * n_basis
+        ));
+    }
 
     // At each k-point, solve the generalized eigenvalue problem
     let mut bands = Vec::with_capacity(n_kpts);
@@ -403,6 +459,64 @@ mod tests {
         assert!(!kpoints.is_empty());
         // First point should be Γ
         assert_eq!(kpoints[0].label.as_deref(), Some("Γ"));
+    }
+
+    #[test]
+    fn test_band_structure_validation_and_graphene_path() {
+        let elements = [6u8, 6];
+        let positions = [[0.0, 0.0, 0.0], [1.42, 0.0, 0.0]];
+        let lattice = [[2.46, 0.0, 0.0], [-1.23, 2.13, 0.0], [0.0, 0.0, 10.0]];
+        let config = BandStructureConfig {
+            n_kpoints_per_segment: 10,
+            ..Default::default()
+        };
+        let result = compute_band_structure(&elements, &positions, &lattice, &config, 8).unwrap();
+        assert_eq!(result.n_kpoints, 31);
+        assert_eq!(result.n_bands, 8);
+        assert_eq!(result.bands.len(), 31);
+        assert_eq!(result.high_symmetry_points.len(), 4);
+        assert!(result.fermi_energy.is_finite());
+        assert!(result
+            .kpoints
+            .iter()
+            .all(|k| k.frac.iter().all(|v| v.is_finite())));
+        assert!(result.bands.iter().flatten().all(|v| v.is_finite()));
+
+        let mut bad = config.clone();
+        bad.n_kpoints_per_segment = 0;
+        assert!(compute_band_structure(&elements, &positions, &lattice, &bad, 8).is_err());
+        let mut bad = config.clone();
+        bad.path.clear();
+        assert!(compute_band_structure(&elements, &positions, &lattice, &bad, 8).is_err());
+        let mut bad = config;
+        bad.path[0].0[0] = f64::NAN;
+        assert!(compute_band_structure(&elements, &positions, &lattice, &bad, 8).is_err());
+
+        let collinear = [[1.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        assert!(compute_band_structure(
+            &elements,
+            &positions,
+            &collinear,
+            &BandStructureConfig::default(),
+            8
+        )
+        .is_err());
+        assert!(compute_band_structure(
+            &elements,
+            &positions,
+            &lattice,
+            &BandStructureConfig::default(),
+            0
+        )
+        .is_err());
+        assert!(compute_band_structure(
+            &elements,
+            &positions,
+            &lattice,
+            &BandStructureConfig::default(),
+            999
+        )
+        .is_err());
     }
 
     #[test]
