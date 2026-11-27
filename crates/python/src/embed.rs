@@ -195,11 +195,10 @@ fn embed_diverse(
     n_conformers: usize,
     rmsd_cutoff: f64,
     base_seed: u64,
-) -> Vec<ConformerResult> {
-    sci_form_core::embed_diverse(smiles, n_conformers, rmsd_cutoff, base_seed)
-        .into_iter()
-        .map(|r| r.into())
-        .collect()
+) -> PyResult<Vec<ConformerResult>> {
+    sci_form_core::embed_diverse_checked(smiles, n_conformers, rmsd_cutoff, base_seed)
+        .map(|results| results.into_iter().map(|r| r.into()).collect())
+        .map_err(value_error)
 }
 
 /// Return the canonical SMILES representation of a molecule.

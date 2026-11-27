@@ -71,6 +71,11 @@ def test_embed_batch():
 def test_embed_diverse():
     conformers = sci_form.embed_diverse("CCO", 3, 1.0, 42)
     assert 1 <= len(conformers) <= 3
+    assert all(conformer.error is None for conformer in conformers)
+    assert all(conformer.coords for conformer in conformers)
+    for cutoff in [0.0, -1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.embed_diverse("CCO", 3, cutoff, 42)
 
 
 def test_parse():
@@ -156,9 +161,21 @@ def test_rmsd():
 
 
 def test_rmsd_matrix():
-    matrix = sci_form.rmsd_matrix([[0, 0, 0, 1, 0, 0], [0, 0, 0, 1.01, 0, 0]])
-    assert len(matrix) == 2
-    assert matrix[0][0] == pytest.approx(0.0)
+    a = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    b = [0.0, 0.0, 0.0, 1.1, 0.0, 0.0, 0.0, 1.0, 0.0]
+    matrix = sci_form.compute_rmsd_matrix([a, b])
+    assert matrix[0][0] == 0.0 and matrix[1][1] == 0.0
+    assert matrix[0][1] == pytest.approx(0.04424601044161834, abs=1e-12)
+    assert matrix[1][0] == matrix[0][1]
+    assert sci_form.compute_rmsd_matrix([]) == []
+    assert sci_form.compute_rmsd_matrix([a]) == [[0.0]]
+    for broken in [
+        [a, b[:-1]],
+        [a, []],
+        [[0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, 0.0, 1.0, 0.0]],
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_rmsd_matrix(broken)
 
 
 # ─── Force fields and electronic structure ───────────────────────────────────
@@ -609,9 +626,30 @@ def test_ecfp_batch():
 
 
 def test_butina_cluster_and_filter_diverse():
-    conformers = [[0, 0, 0, 1, 0, 0], [0, 0, 0, 1.01, 0, 0]]
-    assert len(sci_form.butina_cluster(conformers, 1.0).centroid_indices) >= 1
-    assert len(sci_form.filter_diverse(conformers, 0.5)) >= 1
+    a = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]
+    b = [0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 2.0, 0.0]
+    near = sci_form.butina_cluster([a, b], 1.0)
+    assert near.n_clusters == 1
+    assert near.assignments == [0, 0]
+    assert near.centroid_indices == [1]
+    assert near.cluster_sizes == [2]
+    assert near.rmsd_cutoff == 1.0
+    far = sci_form.butina_cluster([a, b], 0.5)
+    assert far.n_clusters == 2
+    assert far.assignments == [1, 0]
+    assert far.centroid_indices == [1, 0]
+    assert far.cluster_sizes == [1, 1]
+    assert sci_form.filter_diverse([a, b], 1.0) == [1]
+    assert sci_form.filter_diverse([a, b], 0.5) == [1, 0]
+    for cutoff in [0.0, -1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.butina_cluster([a, b], cutoff)
+        with pytest.raises(ValueError):
+            sci_form.filter_diverse([a, b], cutoff)
+    with pytest.raises(ValueError):
+        sci_form.butina_cluster([a, b[:-1]], 1.0)
+    assert sci_form.butina_cluster([a], 1.0).n_clusters == 1
+    assert sci_form.butina_cluster([], 1.0).n_clusters == 0
 
 
 # ─── Stereochemistry, graph features, reactivity ─────────────────────────────

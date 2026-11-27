@@ -1135,7 +1135,9 @@ pub struct ClusterResult {
 pub fn compute_rmsd_matrix(conformers: &[Vec<f64>]) -> Vec<Vec<f64>>
 ```
 
-O(N²) pairwise RMSD matrix with Kabsch alignment.
+O(N²) pairwise RMSD matrix with Kabsch alignment. The bare function keeps its historical
+tolerant behaviour; use `clustering::compute_rmsd_matrix_checked` to reject ragged, empty or
+non-finite conformers explicitly.
 
 ### `filter_diverse_conformers`
 
@@ -1557,7 +1559,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::solvation` | `compute_nonpolar_solvation()`, `compute_gb_solvation()`, `compute_born_radii()`, `NonPolarSolvation`, `GbSolvation` |
 | `sci_form::rings::sssr` | `compute_sssr()`, `SssrResult`, `RingInfo` |
 | `sci_form::rings::ecfp` | `compute_ecfp()`, `compute_tanimoto()`, `ECFPFingerprint` |
-| `sci_form::clustering` | `butina_cluster()`, `compute_rmsd_matrix()`, `filter_diverse_conformers()`, `ClusterResult` |
+| `sci_form::clustering` | `butina_cluster()`, `butina_cluster_checked()`, `compute_rmsd_matrix()`, `compute_rmsd_matrix_checked()`, `filter_diverse_conformers()`, `filter_diverse_conformers_checked()`, `ClusterResult` |
 | `sci_form::ml` | `compute_ml_descriptors()`, `predict_ml_properties()`, `MolecularDescriptors`, `MlPropertyResult` |
 | `sci_form::ml::whim` | `compute_whim()`, `WhimDescriptors`, `WhimWeighting` (5 weighting schemes) |
 | `sci_form::ml::rdf_descriptors` | `compute_rdf()`, `RdfDescriptors` (4 weighting types) |

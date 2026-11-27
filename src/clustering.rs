@@ -20,6 +20,76 @@ pub struct ClusterResult {
     pub rmsd_cutoff: f64,
 }
 
+/// Validate a conformer ensemble before RMSD/clustering work.
+///
+/// Every conformer must be a non-empty, finite, flat `3N` coordinate array and
+/// all conformers must describe the same number of atoms. An empty ensemble is
+/// valid (it yields an empty matrix/cluster result).
+pub fn validate_conformers(conformers: &[Vec<f64>]) -> Result<(), String> {
+    let Some(first) = conformers.first() else {
+        return Ok(());
+    };
+    if first.is_empty() {
+        return Err("conformer 0 is empty (at least one atom is required)".to_string());
+    }
+    if !first.len().is_multiple_of(3) {
+        return Err(format!(
+            "conformer 0 length {} is not a multiple of 3 (x, y, z triplets)",
+            first.len()
+        ));
+    }
+    let expected = first.len();
+    for (index, conformer) in conformers.iter().enumerate() {
+        if conformer.len() != expected {
+            return Err(format!(
+                "conformer {index} has {} coordinates; expected {expected} (all conformers must have the same atom count)",
+                conformer.len()
+            ));
+        }
+        if conformer.iter().any(|value| !value.is_finite()) {
+            return Err(format!("conformer {index} contains non-finite coordinates"));
+        }
+    }
+    Ok(())
+}
+
+/// Validate a Butina RMSD cutoff (Å): finite and strictly positive.
+pub fn validate_rmsd_cutoff(rmsd_cutoff: f64) -> Result<(), String> {
+    if !rmsd_cutoff.is_finite() || rmsd_cutoff <= 0.0 {
+        return Err(format!(
+            "rmsd_cutoff must be finite and > 0 Å (got {rmsd_cutoff})"
+        ));
+    }
+    Ok(())
+}
+
+/// Checked all-pairs RMSD matrix; see [`validate_conformers`].
+pub fn compute_rmsd_matrix_checked(conformers: &[Vec<f64>]) -> Result<Vec<Vec<f64>>, String> {
+    validate_conformers(conformers)?;
+    Ok(compute_rmsd_matrix(conformers))
+}
+
+/// Checked Butina clustering; see [`validate_conformers`] and
+/// [`validate_rmsd_cutoff`].
+pub fn butina_cluster_checked(
+    conformers: &[Vec<f64>],
+    rmsd_cutoff: f64,
+) -> Result<ClusterResult, String> {
+    validate_conformers(conformers)?;
+    validate_rmsd_cutoff(rmsd_cutoff)?;
+    Ok(butina_cluster(conformers, rmsd_cutoff))
+}
+
+/// Checked diversity filter; see [`validate_conformers`] and
+/// [`validate_rmsd_cutoff`].
+pub fn filter_diverse_conformers_checked(
+    conformers: &[Vec<f64>],
+    rmsd_cutoff: f64,
+) -> Result<Vec<usize>, String> {
+    let result = butina_cluster_checked(conformers, rmsd_cutoff)?;
+    Ok(result.centroid_indices)
+}
+
 /// Compute the all-pairs RMSD matrix for a set of conformers.
 ///
 /// `conformers`: slice of flat coordinate arrays `[x0,y0,z0, x1,y1,z1, ...]`.
@@ -215,6 +285,33 @@ pub fn filter_diverse_conformers(conformers: &[Vec<f64>], rmsd_cutoff: f64) -> V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_checked_rmsd_contract_rejects_ragged_and_bad_cutoffs() {
+        let a = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        let b = vec![0.0, 0.0, 0.0, 0.0, 1.0, 0.0];
+        let matrix = compute_rmsd_matrix_checked(&[a.clone(), b]).unwrap();
+        assert_eq!(matrix.len(), 2);
+        assert!(matrix[0][1].abs() < 1e-12);
+        assert!(matrix[1][0].abs() < 1e-12);
+
+        for broken in [
+            vec![vec![0.0, 0.0, 0.0, 1.0, 0.0]],
+            vec![a.clone(), vec![0.0, 0.0, 0.0]],
+            vec![a.clone(), vec![]],
+            vec![vec![0.0, 0.0, 0.0, f64::NAN, 0.0, 0.0]],
+        ] {
+            assert!(compute_rmsd_matrix_checked(&broken).is_err());
+            assert!(butina_cluster_checked(&broken, 1.0).is_err());
+        }
+        assert!(compute_rmsd_matrix_checked(&[]).unwrap().is_empty());
+        assert_eq!(butina_cluster_checked(&[], 1.0).unwrap().n_clusters, 0);
+
+        for cutoff in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(butina_cluster_checked(&[a.clone()], cutoff).is_err());
+            assert!(filter_diverse_conformers_checked(&[a.clone()], cutoff).is_err());
+        }
+    }
 
     #[test]
     fn test_single_conformer() {

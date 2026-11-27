@@ -37,7 +37,9 @@ result into exit code 1.
 4. Return the centroid coordinates in cluster order.
 
 The cutoff is a real distance in Å and must be finite and positive. `0` would
-make every conformer its own singleton cluster and is rejected by the CLI.
+make every conformer its own singleton cluster; it is rejected by the CLI and
+by the checked Python/WASM clustering wrappers. Every conformer must be a
+non-empty finite `3N` array with the same atom count for all members.
 
 ## UFF conformer search
 

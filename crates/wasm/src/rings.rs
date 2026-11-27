@@ -70,8 +70,10 @@ pub fn butina_cluster(conformers_json: &str, rmsd_cutoff: f64) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'conformers'", conformers_json, &e)),
     };
-    let r = sci_form::butina_cluster(&conformers, rmsd_cutoff);
-    serialize_or_error(&r)
+    match sci_form::clustering::butina_cluster_checked(&conformers, rmsd_cutoff) {
+        Ok(r) => serialize_or_error(&r),
+        Err(e) => json_error(&e),
+    }
 }
 
 /// Compute all-pairs RMSD matrix for conformers.
@@ -83,8 +85,10 @@ pub fn compute_rmsd_matrix(conformers_json: &str) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'conformers'", conformers_json, &e)),
     };
-    let m = sci_form::compute_rmsd_matrix(&conformers);
-    serialize_or_error(&m)
+    match sci_form::clustering::compute_rmsd_matrix_checked(&conformers) {
+        Ok(m) => serialize_or_error(&m),
+        Err(e) => json_error(&e),
+    }
 }
 
 /// Filter a conformer ensemble to keep only the diverse cluster centroids.
@@ -96,6 +100,8 @@ pub fn filter_diverse(conformers_json: &str, rmsd_cutoff: f64) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'conformers'", conformers_json, &e)),
     };
-    let indices = sci_form::clustering::filter_diverse_conformers(&conformers, rmsd_cutoff);
-    serialize_or_error(&indices)
+    match sci_form::clustering::filter_diverse_conformers_checked(&conformers, rmsd_cutoff) {
+        Ok(indices) => serialize_or_error(&indices),
+        Err(e) => json_error(&e),
+    }
 }

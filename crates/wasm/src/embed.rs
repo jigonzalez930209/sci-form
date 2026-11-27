@@ -199,8 +199,12 @@ pub fn embed_diverse(
     rmsd_cutoff: f64,
     base_seed: u64,
 ) -> String {
-    let results = sci_form::embed_diverse(smiles, n_conformers, rmsd_cutoff, base_seed);
-    serde_json::to_string(&results).unwrap_or_else(|e| json_error(&e.to_string()))
+    match sci_form::embed_diverse_checked(smiles, n_conformers, rmsd_cutoff, base_seed) {
+        Ok(results) => {
+            serde_json::to_string(&results).unwrap_or_else(|e| json_error(&e.to_string()))
+        }
+        Err(e) => json_error(&e),
+    }
 }
 
 /// Return the canonical SMILES representation of a molecule.

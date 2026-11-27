@@ -153,23 +153,25 @@ pub(crate) struct ClusterResultPy {
 /// conformers: list of flat coordinate arrays. rmsd_cutoff in Å.
 #[pyfunction]
 #[pyo3(signature = (conformers, rmsd_cutoff=1.0))]
-fn butina_cluster(conformers: Vec<Vec<f64>>, rmsd_cutoff: f64) -> ClusterResultPy {
-    let r = sci_form_core::butina_cluster(&conformers, rmsd_cutoff);
-    ClusterResultPy {
+fn butina_cluster(conformers: Vec<Vec<f64>>, rmsd_cutoff: f64) -> PyResult<ClusterResultPy> {
+    let r = sci_form_core::clustering::butina_cluster_checked(&conformers, rmsd_cutoff)
+        .map_err(crate::errors::value_error)?;
+    Ok(ClusterResultPy {
         n_clusters: r.n_clusters,
         assignments: r.assignments,
         centroid_indices: r.centroid_indices,
         cluster_sizes: r.cluster_sizes,
         rmsd_cutoff: r.rmsd_cutoff,
-    }
+    })
 }
 
 /// Compute the all-pairs RMSD matrix for a set of conformers.
 ///
 /// Returns a list-of-lists of RMSD values.
 #[pyfunction]
-fn compute_rmsd_matrix(conformers: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
-    sci_form_core::compute_rmsd_matrix(&conformers)
+fn compute_rmsd_matrix(conformers: Vec<Vec<f64>>) -> PyResult<Vec<Vec<f64>>> {
+    sci_form_core::clustering::compute_rmsd_matrix_checked(&conformers)
+        .map_err(crate::errors::value_error)
 }
 
 /// Filter conformer ensemble to keep only diverse cluster centroids.
@@ -177,8 +179,9 @@ fn compute_rmsd_matrix(conformers: Vec<Vec<f64>>) -> Vec<Vec<f64>> {
 /// Returns indices of representative conformers.
 #[pyfunction]
 #[pyo3(signature = (conformers, rmsd_cutoff=1.0))]
-fn filter_diverse(conformers: Vec<Vec<f64>>, rmsd_cutoff: f64) -> Vec<usize> {
-    sci_form_core::clustering::filter_diverse_conformers(&conformers, rmsd_cutoff)
+fn filter_diverse(conformers: Vec<Vec<f64>>, rmsd_cutoff: f64) -> PyResult<Vec<usize>> {
+    sci_form_core::clustering::filter_diverse_conformers_checked(&conformers, rmsd_cutoff)
+        .map_err(crate::errors::value_error)
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

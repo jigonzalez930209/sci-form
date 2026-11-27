@@ -175,17 +175,18 @@ def embed_diverse(
     n_conformers: int = 10,
     rmsd_cutoff: float = 1.0,
     base_seed: int = 42,
-) -> ConformerSearchResult
+) -> list[ConformerResult]
 ```
 
-Embed `n_conformers` times with consecutive seeds, keep only the Butina RMSD cluster centroids
-(cutoff in **Å**) and report the UFF energy of every member (**kcal/mol**).
+Embed `n_conformers` times with consecutive seeds and keep only the Butina RMSD cluster
+centroids (cutoff in **Å**). The cutoff must be finite and > 0; otherwise `ValueError` is
+raised. This is the cheap diversity ensemble, not the UFF-ranked search
+(`search_conformers_with_uff`).
 
 ```python
-result = embed_diverse("CCCC", n_conformers=10, rmsd_cutoff=1.0)
-print(result.generated, result.unique, len(result.clusters))
-for member in result.conformers:
-    print(member.seed, member.cluster_id, member.energy_kcal_mol)
+conformers = sci_form.embed_diverse("CCCC", n_conformers=10, rmsd_cutoff=1.0)
+for member in conformers:
+    print(member.smiles, member.num_atoms, member.error)
 ```
 
 ### `embed_coords_into` — zero copy
@@ -477,7 +478,9 @@ print(result.rotation, result.translation)
 def compute_rmsd_matrix(conformers: list[list[float]]) -> list[list[float]]
 ```
 
-All-pairs RMSD matrix (Å) with Kabsch alignment.
+All-pairs RMSD matrix (Å) with Kabsch alignment. Every conformer must be a non-empty finite
+`3N` array with the same atom count; ragged, empty or non-finite conformers raise
+`ValueError` instead of producing the legacy `-1.0` sentinel.
 
 > **Deprecated alias:** `rmsd_matrix` → `compute_rmsd_matrix`.
 
@@ -1401,7 +1404,8 @@ Jaccard-Tanimoto similarity `T = |A ∩ B| / |A ∪ B|`, dimensionless in `[0, 1
 def butina_cluster(conformers: list[list[float]], rmsd_cutoff: float = 1.0) -> ClusterResult
 ```
 
-Taylor-Butina single-linkage RMSD clustering. Cutoff in **Å**.
+Taylor-Butina single-linkage RMSD clustering. Cutoff in **Å**, finite and > 0; ragged,
+empty or non-finite conformers and invalid cutoffs raise `ValueError`.
 
 ### `filter_diverse`
 
@@ -1409,7 +1413,8 @@ Taylor-Butina single-linkage RMSD clustering. Cutoff in **Å**.
 def filter_diverse(conformers: list[list[float]], rmsd_cutoff: float = 1.0) -> list[int]
 ```
 
-Indices of the cluster centroid (diverse representative) conformers.
+Indices of the cluster centroid (diverse representative) conformers. It applies the same
+conformer and cutoff validation as `butina_cluster`.
 
 ### Return types
 

@@ -1273,6 +1273,21 @@ pub fn embed_diverse(
         .collect()
 }
 
+/// Checked variant of [`embed_diverse`] that validates the Butina cutoff.
+///
+/// # Errors
+///
+/// Returns `Err` when `rmsd_cutoff` is not finite and strictly positive.
+pub fn embed_diverse_checked(
+    smiles: &str,
+    n_conformers: usize,
+    rmsd_cutoff: f64,
+    base_seed: u64,
+) -> Result<Vec<ConformerResult>, SciFormError> {
+    clustering::validate_rmsd_cutoff(rmsd_cutoff).map_err(SciFormError::validation)?;
+    Ok(embed_diverse(smiles, n_conformers, rmsd_cutoff, base_seed))
+}
+
 /// Parse a SMILES string and return molecular structure (no 3D generation).
 ///
 /// # Errors

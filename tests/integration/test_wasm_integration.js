@@ -980,6 +980,47 @@ test('ECFP batch preserves order and validates bit width', () => {
   );
 });
 
+test('RMSD matrix, Butina clustering and diversity validate their inputs', () => {
+  const a = '[0,0,0,1,0,0,0,1,0]';
+  const b = '[0,0,0,1.1,0,0,0,1,0]';
+  const distinct = '[0,0,0,2,0,0,0,2,0]';
+  const matrix = JSON.parse(wasm.compute_rmsd_matrix(`[${a},${b}]`));
+  assert(!matrix.error, `RMSD matrix error: ${matrix.error}`);
+  assert(matrix.length === 2 && matrix[0].length === 2, 'matrix shape');
+  assert(matrix[0][0] === 0 && matrix[1][1] === 0, 'zero diagonal');
+  assert(Math.abs(matrix[0][1] - 0.04424601044161834) < 1e-12, 'RMSD value');
+  assert(matrix[0][1] === matrix[1][0], 'symmetry');
+  assert(JSON.parse(wasm.compute_rmsd_matrix('[]')).length === 0, 'empty ensemble');
+
+  const diverse = JSON.parse(wasm.embed_diverse('CCO', 3, 1.0, BigInt(42)));
+  assert(Array.isArray(diverse) && diverse.length >= 1, 'valid diverse ensemble');
+  assert(diverse.every((conformer) => !conformer.error), 'diverse conformers succeeded');
+
+  const near = JSON.parse(wasm.butina_cluster(`[${a},${distinct}]`, 1.0));
+  assert(!near.error, `Butina error: ${near.error}`);
+  assert(near.n_clusters === 1 && near.assignments.join(',') === '0,0', 'one cluster');
+  assert(near.centroid_indices.join(',') === '1' && near.cluster_sizes.join(',') === '2', 'centroid');
+  const far = JSON.parse(wasm.butina_cluster(`[${a},${distinct}]`, 0.5));
+  assert(far.n_clusters === 2 && far.assignments.join(',') === '1,0', 'two clusters');
+  assert(JSON.parse(wasm.filter_diverse(`[${a},${distinct}]`, 1.0)).join(',') === '1', 'filtered centroid');
+  assert(JSON.parse(wasm.filter_diverse(`[${a},${distinct}]`, 0.5)).join(',') === '1,0', 'two centroids');
+
+  for (const broken of [
+    `[${a},[0,0,0,1,0,0,0,1]]`,
+    `[${a},[]]`,
+    '[[0,0,0,1,0,0,0,NaN,0]]',
+  ]) {
+    assert(JSON.parse(wasm.compute_rmsd_matrix(broken)).error !== undefined, 'ragged matrix');
+    assert(JSON.parse(wasm.butina_cluster(broken, 1.0)).error !== undefined, 'ragged cluster');
+    assert(JSON.parse(wasm.filter_diverse(broken, 1.0)).error !== undefined, 'ragged filter');
+  }
+  for (const cutoff of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(JSON.parse(wasm.butina_cluster(`[${a},${distinct}]`, cutoff)).error !== undefined, 'bad cutoff');
+    assert(JSON.parse(wasm.filter_diverse(`[${a},${distinct}]`, cutoff)).error !== undefined, 'bad filter cutoff');
+    assert(JSON.parse(wasm.embed_diverse('CCO', 3, cutoff, BigInt(42))).error !== undefined, 'bad embed cutoff');
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

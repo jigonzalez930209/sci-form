@@ -236,8 +236,9 @@ function embed_diverse(smiles: string, n_conformers: number, rmsd_cutoff: number
 ```
 
 Embeds `n_conformers` times with consecutive seeds and keeps the Butina RMSD cluster centroids
-(cutoff in Å). Returns a JSON array of conformer records (`seed`, `cluster_id`, `coords`,
-`energy_kcal_mol`).
+(cutoff in Å, finite and > 0). Returns a JSON array of `ConformerResult` records (`smiles`,
+`num_atoms`, `coords`, `elements`, `bonds`, `error`, `time_ms`); an invalid cutoff returns
+`{"error": "..."}`.
 
 ### `parse_smiles`
 
@@ -433,7 +434,8 @@ Returns `{"rmsd": 0.034281}` (Å). A NaN RMSD is never emitted.
 function compute_rmsd_matrix(conformers_json: string): string
 ```
 
-Returns a JSON 2-D array of pairwise RMSD values (Å).
+Returns a JSON 2-D array of pairwise RMSD values (Å). Ragged, empty or non-finite
+conformers return `{"error": "..."}` instead of the legacy `-1.0` sentinel.
 
 ---
 
@@ -1108,6 +1110,9 @@ Returns `{"tanimoto": 0.333333}`.
 function butina_cluster(conformers_json: string, rmsd_cutoff: number): string
 ```
 
+Every conformer must be a non-empty finite `3N` array with the same atom count, and
+`rmsd_cutoff` must be finite and > 0; otherwise the result is `{"error": "..."}`.
+
 ```typescript
 interface ClusterResult {
   n_clusters: number;
@@ -1124,7 +1129,8 @@ interface ClusterResult {
 function filter_diverse(conformers_json: string, rmsd_cutoff: number): string
 ```
 
-Returns a JSON array of the retained (cluster centroid) conformer indices.
+Returns a JSON array of the retained (cluster centroid) conformer indices. The same
+conformer/cutoff validation as `butina_cluster` applies.
 
 ---
 
