@@ -537,6 +537,19 @@ test('EPR, MP2 and XPS bindings report the expected scales', () => {
     ).error !== undefined,
     'empty selection must be an error',
   );
+  for (const args of [
+    ['[6,1,1,1,1]', methane, '[]', 0, 1],
+    ['[6,1,1,1,1]', methane, '[6]', 0, 0],
+    ['[6,1,1,1,1]', methane, '[6]', 1, 1],
+    ['[]', '[]', '', 0, 1],
+    ['[6,1,1,1,1]', methane.slice(0, -2), '[6]', 0, 1],
+    ['[6,1,1,1,1]', methane.replace('0,0,0', 'NaN,0,0'), '[6]', 0, 1],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_xps_binding_energies(...args)).error !== undefined,
+      'invalid XPS input must be an error',
+    );
+  }
 });
 
 test('GCMC empty box matches the ideal gas', () => {

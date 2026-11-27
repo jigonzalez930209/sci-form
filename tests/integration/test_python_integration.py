@@ -1192,14 +1192,30 @@ def test_epr_mp2_and_xps_report_the_expected_scales():
     )
     assert len(xps["bindings"]) == 1
     assert 200.0 < xps["bindings"][0]["binding_energy_ev"] < 400.0
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
         sci_form.compute_xps_binding_energies(
             [6, 1, 1, 1, 1], methane, elements_filter=[92]
         )
-    with pytest.raises(RuntimeError):
-        sci_form.compute_xps_binding_energies(
-            [6, 1, 1, 1, 1], methane, elements_filter=[6], multiplicity=0
-        )
+    for kwargs in [
+        {"elements_filter": []},
+        {"elements_filter": [6], "multiplicity": 0},
+        {"elements_filter": [6], "charge": 1},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_xps_binding_energies(
+                [6, 1, 1, 1, 1], methane, **kwargs
+            )
+    for elements, coords in [
+        ([], []),
+        ([6, 1, 1, 1, 1], methane[:-1]),
+        ([6, 1, 1, 1, 1], methane + [1.0]),
+        (
+            [6, 1, 1, 1, 1],
+            [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        ),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_xps_binding_energies(elements, coords)
 
 
 def test_gcmc_empty_box_matches_the_ideal_gas():

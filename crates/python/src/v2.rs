@@ -102,6 +102,21 @@ fn compute_xps_binding_energies(
     multiplicity: u32,
 ) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
+    if elements.is_empty() {
+        return Err(crate::errors::value_error(
+            "empty geometry: at least one atom is required",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if let Some(filter) = &elements_filter {
+        if filter.is_empty() {
+            return Err(crate::errors::value_error(
+                "elements_filter must not be empty (omit it to select every element)",
+            ));
+        }
+    }
     let config = sci_form_core::xps::XpsConfig {
         charge,
         multiplicity,
@@ -112,7 +127,18 @@ fn compute_xps_binding_energies(
         &coords_to_positions(&coords),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(|message| {
+        if message.starts_with("multiplicity")
+            || message.starts_with("charge=")
+            || message.contains("empty geometry")
+            || message.contains("non-finite")
+            || message.contains("no selected atom")
+        {
+            crate::errors::value_error(message)
+        } else {
+            engine_error(message)
+        }
+    })?;
     to_json(&result)
 }
 

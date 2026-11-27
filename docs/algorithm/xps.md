@@ -82,7 +82,10 @@ reference and an experimental C/N/O 1s set are still required.
 The CLI prints the full JSON result. `--elements-filter` takes a JSON array of
 atomic numbers; an empty filter, or one that selects no atom with a core-like
 s orbital, is an error. `--multiplicity` must be ≥ 1 and compatible with the
-electron count.
+electron count. Python reports empty filters, empty/non-finite geometries,
+incompatible charge/multiplicity and empty selections as `ValueError`;
+non-convergence remains `NotConvergedError` (`RuntimeError`). WASM returns
+`{"error": "..."}`
 
 ## Limitations
 
