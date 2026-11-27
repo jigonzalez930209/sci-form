@@ -360,7 +360,7 @@ pub fn beta_compute_cpm_charges(
     coords_flat_json: &str,
     potential: f64,
 ) -> String {
-    use sci_form::beta::cpm::grand_potential::{compute_cpm_charges, CpmConfig};
+    use sci_form::beta::cpm::grand_potential::{compute_cpm_charges_checked, CpmConfig};
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
@@ -370,11 +370,19 @@ pub fn beta_compute_cpm_charges(
         mu_ev: potential,
         ..Default::default()
     };
-    let r = compute_cpm_charges(&elems, &positions, &config);
+    let r = match compute_cpm_charges_checked(&elems, &positions, &config) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({
         "charges": r.charges,
         "total_charge": r.total_charge,
-        "energy": r.grand_potential
+        "energy": r.grand_potential,
+        "grand_potential": r.grand_potential,
+        "electrostatic_energy": r.electrostatic_energy,
+        "mu_ev": r.mu_ev,
+        "iterations": r.iterations,
+        "converged": r.converged
     })
     .to_string()
 }

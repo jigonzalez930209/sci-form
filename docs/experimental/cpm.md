@@ -25,6 +25,16 @@ Extends charge and electronic property calculations by coupling the molecule to 
 
 <SvgDiagram src="/svg/experimental-cpm.svg" alt="Constant-potential toy cell: plate charges from one linear solve, linear Q(V), and why the damped fixed point diverges." />
 
+```mermaid
+flowchart LR
+    A[elements + positions + μ] --> B[validate geometry and CPM elements]
+    B --> C[Screened Coulomb matrix J]
+    C --> D[Build M: η on diagonal, J off-diagonal]
+    D --> E[LU solve M q = μ − χ]
+    E --> F[charges and total Q]
+    F --> G[Ω = E_elec − Σ μ q]
+```
+
 ---
 
 ## Theory
@@ -93,6 +103,8 @@ let result = compute_cpm_charges_checked(&elements, &positions, &config)?;
 // result.charges: Vec<f64>
 // result.total_charge: f64
 // result.grand_potential: f64
+// result.electrostatic_energy: f64
+// result.mu_ev: f64
 // result.converged: bool
 // result.iterations: usize
 
@@ -117,6 +129,31 @@ The LAMMPS comparison is on a graphene bilayer (3×3 cells, V = ±0.5/1/2 V,
 η = 1.979): plate charge scale 1.76× and per-atom cosine similarity 0.44. The
 point-charge hardness (5 eV) is much smaller than the ~22 eV Gaussian
 self-energy, so dense conductors are over-polarized.
+
+### Python and WASM bindings
+
+```python
+from sci_form.beta import beta_compute_cpm_charges
+
+result = beta_compute_cpm_charges(elements, coords, potential=-4.44)
+# result.charges, total_charge, grand_potential, electrostatic_energy,
+# mu_ev, iterations, converged
+```
+
+```typescript
+import { beta_compute_cpm_charges } from 'sci-form-wasm/beta';
+const result = JSON.parse(
+  beta_compute_cpm_charges(elements_json, coords_json, -4.44),
+);
+// { charges, total_charge, energy, grand_potential,
+//   electrostatic_energy, mu_ev, iterations, converged }
+```
+
+`energy` is a legacy alias of `grand_potential`. The beta wrapper uses the
+water dielectric (78.5); the canonical Python/WASM surface
+`compute_cpm_charges(..., mu_ev, dielectric)` exposes the dielectric.
+Both wrappers use the checked solver and reject non-3N coordinates,
+non-finite potentials, unsupported elements and empty geometries.
 
 ## Potential Scale
 

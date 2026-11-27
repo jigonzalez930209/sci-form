@@ -277,41 +277,62 @@ proj = beta_psd_projection(m_flat, dim=3)
 
 **Module:** `sci_form::cpm` (core since 2026-10-13, F95 vs LAMMPS electrode/conp)
 
-Electrochemical charge equilibration at a **fixed external electrostatic potential** $V_0$. Models electrodes and surfaces by constraining the total charge to match the applied potential, relevant for electrolyte-electrode simulations.
+Electrochemical charge equilibration at a **fixed electrochemical potential**
+$\mu$. Charges fluctuate to minimize the grand potential; the total charge is
+**not constrained to zero**. This is the constant-potential method, not a
+fixed-total-charge calculation.
 
-$$Q_{\text{total}} = \arg\min_q \left[ E_{\text{electrostatic}}(q) - V_0 \sum_i q_i \right]$$
+$$\Omega(\{q_i\}, \mu) = E_\text{elec}(\{q_i\}) - \mu \sum_i q_i$$
 
 ### Rust
 
 ```rust
-use sci_form::cpm::{compute_cpm_charges, CpmConfig};
+use sci_form::cpm::{compute_cpm_charges_checked, CpmConfig};
 
-let config = CpmConfig { potential: -0.5, ..Default::default() }; // V vs vacuum
-let result = compute_cpm_charges(&elements, &positions, &config)?;
-// result.charges, result.total_charge, result.energy
-println!("total charge: {:.4} e  (target potential: {} V)", result.total_charge, config.potential);
+let config = CpmConfig {
+    mu_ev: -4.44,      // SHE reference (vs vacuum)
+    dielectric: 78.5,  // water
+    ..Default::default()
+};
+let result = compute_cpm_charges_checked(&elements, &positions, &config)?;
+// result.charges, total_charge, grand_potential,
+// electrostatic_energy, mu_ev, iterations, converged
 ```
+
+The unchecked `compute_cpm_charges` keeps the historical tolerant behavior;
+external surfaces use the checked path.
 
 ### WASM / TypeScript
 
 ```typescript
 import { beta_compute_cpm_charges } from 'sci-form-wasm/beta';
 
-const result = JSON.parse(beta_compute_cpm_charges(elements_json, coords_json, -0.5));
-// { charges, total_charge, energy, converged }
+const result = JSON.parse(beta_compute_cpm_charges(elements_json, coords_json, -4.44));
+// { charges, total_charge, energy, grand_potential,
+//   electrostatic_energy, mu_ev, iterations, converged }
 ```
+
+`energy` is a legacy alias of `grand_potential`.
 
 ### Python
 
 ```python
-from sci_form.beta import cpm_charges
+from sci_form.beta import beta_compute_cpm_charges
 
-result = cpm_charges(elements, coords, potential=-0.5)
-print(f"CPM charges: {result.charges}")
-print(f"total charge: {result.total_charge:.4f} e")
+result = beta_compute_cpm_charges(elements, coords, potential=-4.44)
+print(result.charges, result.total_charge)
+print(result.grand_potential, result.electrostatic_energy)
+print(result.converged, result.iterations)
 ```
 
----
+The canonical dielectric-aware entry point is
+`sci_form.compute_cpm_charges(elements, coords, mu_ev=-4.44, dielectric=78.5)`.
+The beta wrapper uses the water dielectric (78.5) and the same checked solver.
+
+Both beta bindings reject non-3N coordinates, non-finite potentials,
+unsupported elements, empty geometries and malformed configs. See the
+[Constant Potential Method](/experimental/cpm) page for theory, validation and
+the LAMMPS comparison.
 
 ## Enabling beta features
 

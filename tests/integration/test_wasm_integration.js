@@ -1241,6 +1241,57 @@ test('Beta RandNLA validates config and matches exact EHT', () => {
   );
 });
 
+test('Beta CPM validates potential and matches canonical CPM', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const canonical =
+    typeof wasm.compute_cpm_charges === 'function'
+      ? JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, -4.44, 78.5))
+      : null;
+  const result = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, -4.44));
+  assert(!result.error, `CPM error: ${result.error}`);
+  assert(result.charges.length === 3, 'one charge per atom');
+  assert(result.charges.every(Number.isFinite), 'finite charges');
+  assert(result.converged === true && result.iterations === 1, 'convergence metadata');
+  assert(Math.abs(result.mu_ev + 4.44) < 1e-12, 'potential echoed');
+  assert(Math.abs(result.energy - result.grand_potential) < 1e-12, 'energy alias');
+  assert(Math.abs(result.total_charge + 5.41557033967648) < 1e-9, 'total charge');
+  assert(Math.abs(result.grand_potential + 32.56025415725588) < 1e-9, 'grand potential');
+  assert(Math.abs(result.electrostatic_energy + 8.515122) < 1e-5, 'electrostatic energy');
+  if (canonical) {
+    assert(
+      Math.max(...result.charges.map((q, i) => Math.abs(q - canonical.charges[i]))) < 1e-12,
+      'beta/canonical parity',
+    );
+  }
+
+  const lessNegative = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, -3.44));
+  assert(lessNegative.total_charge > result.total_charge, 'charge response direction');
+
+  for (const potential of [Number.NaN, Infinity, -Infinity]) {
+    assert(
+      JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, potential)).error !== undefined,
+      `invalid potential ${potential} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(
+      beta.beta_compute_cpm_charges(
+        '[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]', -4.44,
+      ),
+    ).error !== undefined,
+    'short coords must be an error',
+  );
+  assert(
+    JSON.parse(beta.beta_compute_cpm_charges('[0,1,1]', water, -4.44)).error !== undefined,
+    'unsupported element must be an error',
+  );
+  assert(
+    JSON.parse(beta.beta_compute_cpm_charges('[]', '[]', -4.44)).error !== undefined,
+    'empty geometry must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

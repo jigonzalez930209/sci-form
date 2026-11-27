@@ -30,11 +30,13 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-014 | `beta_solve_eht_randnla` (Python/WASM) | FIXED | **Behaviour:** water (6 EHT orbitals) with the default config returns `k=6`, HOMO −14.8 eV, LUMO −8.431381 eV, gap 6.368619 eV and `used_fallback=false`; `sketch_size=4` gives residual 0.1038, `used_fallback=true`, and the same HOMO/LUMO/gap. **Fixes:** `sketch_size=0` panicked inside the empty symmetric tridiagonal decomposition; Python accepted a short coordinate array (panic) and silently fell back to `n_electrons = elements.len()*2` while building matrices for unsupported elements; negative/NaN `max_error` was accepted. Added `solve_eht_randnla_checked` (non-empty finite square matrices, matching overlap, `sketch_size>=1`, finite `max_error>=0`, finite complete output) and routed the high-level EHT backend and both bindings through it. Python now uses the validated `eht::solve_eht_randnla` result for odd/even HOMO/LUMO and rejects non-3N coordinates; WASM now accepts partial config JSON (`#[serde(default)]`). **Docs:** corrected the false O(N k²) claim for the full-spectrum path, the nonexistent `rand_nla_error` field, and added binding validation, fallback semantics and measured parity to [RandNLA](/experimental/randnla) and [beta](/experimental/beta). **Tests:** `test_checked_randnla_rejects_bad_matrices_and_config`, `test_partial_config_deserializes_defaults`, Python `test_beta_solve_eht_randnla_validation_and_exact_parity`, Node beta-RandNLA case. |
 
+| LIB-015 | `beta_compute_cpm_charges` (Python/WASM) | FIXED | **Behaviour:** water at −4.44 eV returns charges −1.987378/−1.714076/−1.714117 e, total −5.415570 e, grand potential −32.560254 eV, electrostatic energy −8.515122 eV, `iterations=1`, `converged=true`; at −3.44 eV the total is −4.964213 e (correct direction). Python default is now −4.44 eV and matches the canonical `compute_cpm_charges` exactly. **Fixes:** the beta wrappers called the unchecked core solver, so a short coordinate array and an empty geometry panicked, NaN/Inf potentials returned all-NaN charges, and unsupported elements silently used carbon parameters. Routed Python/WASM through `compute_cpm_charges_checked`, added 3N validation, and exposed `grand_potential`, `electrostatic_energy`, `mu_ev`, `iterations` and `converged` (keeping `energy` as a legacy alias). **Docs:** corrected [beta](/experimental/beta) (nonexistent `CpmConfig::potential`, `?` on a non-Result, `result.energy`, and the false “constrains total charge” claim), and added the checked API, binding schema, Mermaid solve pipeline and validation to [CPM](/experimental/cpm). **Tests:** Python `test_beta_cpm_charges_validation_and_canonical_parity`, Node beta-CPM case with canonical parity, direction and error checks. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`beta_compute_cpm_charges`, `alpha_compute_dft`, the remaining
-`beta_*`/`alpha_*` research exports, `compute_md_trajectory_npt` (if/when
-implemented), and the `evaluate_mlip` ONNX path.
+`alpha_compute_dft`, the remaining `beta_*`/`alpha_*` research exports,
+`compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
+ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

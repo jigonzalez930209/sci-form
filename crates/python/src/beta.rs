@@ -410,7 +410,7 @@ mod riemannian_py {
 #[cfg(feature = "beta-cpm")]
 mod cpm_py {
     use pyo3::prelude::*;
-    use sci_form_core::beta::cpm::grand_potential::{compute_cpm_charges, CpmConfig};
+    use sci_form_core::beta::cpm::grand_potential::{compute_cpm_charges_checked, CpmConfig};
 
     #[pyclass(name = "CpmResult")]
     #[derive(Clone)]
@@ -419,8 +419,19 @@ mod cpm_py {
         pub charges: Vec<f64>,
         #[pyo3(get)]
         pub total_charge: f64,
+        /// Legacy alias of `grand_potential`.
         #[pyo3(get)]
         pub energy: f64,
+        #[pyo3(get)]
+        pub grand_potential: f64,
+        #[pyo3(get)]
+        pub electrostatic_energy: f64,
+        #[pyo3(get)]
+        pub mu_ev: f64,
+        #[pyo3(get)]
+        pub iterations: usize,
+        #[pyo3(get)]
+        pub converged: bool,
     }
 
     /// Compute constant-potential CPM charges.
@@ -438,23 +449,35 @@ mod cpm_py {
     /// Returns:
     ///     CpmResult
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, potential = 0.0))]
+    #[pyo3(signature = (elements, coords, potential = -4.44))]
     pub fn beta_compute_cpm_charges(
         elements: Vec<u8>,
         coords: Vec<f64>,
         potential: f64,
     ) -> PyResult<CpmResultPy> {
+        crate::errors::check_coords_len(&coords, elements.len())?;
         let config = CpmConfig {
             mu_ev: potential,
             mu_per_atom: None,
             ..Default::default()
         };
-        let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let r = compute_cpm_charges(&elements, &positions, &config);
+        let positions: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let r = compute_cpm_charges_checked(&elements, &positions, &config)
+            .map_err(crate::errors::value_error)?;
         Ok(CpmResultPy {
             charges: r.charges,
             total_charge: r.total_charge,
             energy: r.grand_potential,
+            grand_potential: r.grand_potential,
+            electrostatic_energy: r.electrostatic_energy,
+            mu_ev: r.mu_ev,
+            iterations: r.iterations,
+            converged: r.converged,
         })
     }
 

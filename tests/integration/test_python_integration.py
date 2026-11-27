@@ -1670,6 +1670,47 @@ def test_beta_solve_eht_randnla_validation_and_exact_parity():
         beta.beta_solve_eht_randnla([0, 1, 1], water)
 
 
+def test_beta_cpm_charges_validation_and_canonical_parity():
+    beta = pytest.importorskip("sci_form.beta")
+    if not hasattr(beta, "beta_compute_cpm_charges"):
+        pytest.skip("the beta-cpm surface is not built into this wheel")
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    canonical = sci_form.compute_cpm_charges([8, 1, 1], water, -4.44)
+    result = beta.beta_compute_cpm_charges([8, 1, 1], water, potential=-4.44)
+
+    assert result.mu_ev == pytest.approx(-4.44)
+    assert result.converged is True
+    assert result.iterations == 1
+    assert result.energy == pytest.approx(result.grand_potential)
+    assert len(result.charges) == 3
+    assert all(math.isfinite(q) for q in result.charges)
+    assert math.isfinite(result.grand_potential)
+    assert math.isfinite(result.electrostatic_energy)
+    assert max(
+        abs(a - b) for a, b in zip(result.charges, canonical.charges)
+    ) < 1e-12
+    assert result.total_charge == pytest.approx(canonical.total_charge, abs=1e-12)
+    assert result.grand_potential == pytest.approx(canonical.grand_potential, abs=1e-12)
+
+    default = beta.beta_compute_cpm_charges([8, 1, 1], water)
+    assert default.mu_ev == pytest.approx(-4.44)
+    less_negative = beta.beta_compute_cpm_charges(
+        [8, 1, 1], water, potential=-3.44
+    )
+    assert less_negative.total_charge > result.total_charge
+
+    for potential in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError):
+            beta.beta_compute_cpm_charges([8, 1, 1], water, potential=potential)
+    with pytest.raises(ValueError):
+        beta.beta_compute_cpm_charges([8, 1, 1], water[:-1])
+    with pytest.raises(ValueError):
+        beta.beta_compute_cpm_charges([0, 1, 1], water)
+    with pytest.raises(ValueError):
+        beta.beta_compute_cpm_charges([], [])
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 
