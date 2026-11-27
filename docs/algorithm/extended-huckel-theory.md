@@ -95,6 +95,11 @@ This allows exact analytical evaluation of all $\langle s|s \rangle$, $\langle s
 
 ### Hamiltonian Matrix $H$
 
+The explicit constant must be finite and strictly positive; `None` (or `0.0`
+in the WASM ABI) selects the default 1.75. A non-positive or non-finite
+constant used to propagate into every off-diagonal element (or be silently
+replaced on one surface), so it is now rejected.
+
 **Diagonal elements** (Hückel approximation):
 
 $$

@@ -450,7 +450,9 @@ conformers return `{"error": "..."}` instead of the legacy `-1.0` sentinel.
 function eht_calculate(elements: string, coords_flat: string, k: number): string
 ```
 
-`k` is the Wolfsberg-Helmholtz constant; `0.0` selects the default 1.75.
+`k` is the Wolfsberg-Helmholtz constant; `0.0` selects the default 1.75. Negative,
+non-finite or otherwise non-positive constants are rejected with `{"error": "..."}` instead of
+being replaced by the default.
 
 ```typescript
 interface EhtResult {

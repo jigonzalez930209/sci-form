@@ -147,6 +147,23 @@ fn count_valence_electrons(elements: &[u8]) -> usize {
 /// Extended Hückel parameter set (the support warnings are joined into the
 /// error message), if no valence orbital could be built for the element
 /// set, or if the basis is empty.
+/// Validate the Wolfsberg-Helmholtz constant.
+///
+/// `None` selects the default 1.75. An explicit constant must be finite and
+/// strictly positive: `NaN`/`Inf` propagate into every matrix element, and a
+/// non-positive constant is unphysical and used to be silently accepted by the
+/// Python binding while the WASM binding replaced it with the default.
+fn validate_k(k: Option<f64>) -> Result<(), String> {
+    if let Some(value) = k {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(format!(
+                "Wolfsberg-Helmholtz k must be finite and > 0 (got {value})"
+            ));
+        }
+    }
+    Ok(())
+}
+
 pub fn solve_eht(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -156,6 +173,7 @@ pub fn solve_eht(
     use super::hamiltonian::build_hamiltonian;
     use super::overlap::build_overlap_matrix;
 
+    validate_k(k)?;
     crate::validation::validate_geometry(elements, positions)?;
 
     let support = analyze_eht_support(elements);
@@ -238,6 +256,7 @@ pub fn solve_eht_randnla(
     use super::overlap::build_overlap_matrix;
     use crate::rand_nla::solve_eht_randnla_checked as solve_randnla;
 
+    validate_k(k)?;
     crate::validation::validate_geometry(elements, positions)?;
 
     let support = analyze_eht_support(elements);
@@ -294,6 +313,20 @@ pub fn solve_eht_randnla(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_wolfsberg_helmholtz_constant_is_validated() {
+        let elements = [1u8, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]];
+        for k in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            let err =
+                solve_eht(&elements, &positions, Some(k)).expect_err("invalid k must be rejected");
+            assert!(err.contains("Wolfsberg-Helmholtz"), "got {err}");
+        }
+        let default = solve_eht(&elements, &positions, None).unwrap();
+        let explicit = solve_eht(&elements, &positions, Some(1.75)).unwrap();
+        assert_eq!(default.gap, explicit.gap);
+    }
 
     #[test]
     fn test_h2_two_eigenvalues() {

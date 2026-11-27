@@ -1107,6 +1107,39 @@ test('Reactivity and ML descriptors agree and validate geometry', () => {
   }
 });
 
+test('EHT validates the Wolfsberg-Helmholtz constant and coordinates', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.eht_calculate('[8,1,1]', water, 1.75));
+  assert(!result.error, `EHT error: ${result.error}`);
+  assert(result.n_electrons === 8, 'electrons');
+  assert(Math.abs(result.homo_energy + 14.800000000000008) < 1e-12, 'HOMO');
+  assert(Math.abs(result.lumo_energy + 8.431381200943433) < 1e-12, 'LUMO');
+  assert(Math.abs(result.gap - 6.368618799056575) < 1e-12, 'gap');
+  assert(result.homo_index === 3 && result.lumo_index === 4, 'indices');
+
+  const defaultK = JSON.parse(wasm.eht_calculate('[8,1,1]', water, 0));
+  assert(!defaultK.error && Math.abs(defaultK.gap - result.gap) < 1e-12, '0 selects default');
+  const alias = JSON.parse(wasm.solve_eht('[8,1,1]', water, 1.75));
+  assert(!alias.error && Math.abs(alias.gap - result.gap) < 1e-12, 'solve_eht alias');
+
+  for (const k of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.eht_calculate('[8,1,1]', water, k)).error !== undefined,
+      `invalid k ${k} must be an error`,
+    );
+  }
+  for (const coords of [
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]',
+    '[0,0,0,NaN,0,0,-0.24,0.93,0]',
+  ]) {
+    assert(
+      JSON.parse(wasm.eht_calculate('[8,1,1]', coords, 1.75)).error !== undefined,
+      'invalid EHT coordinates must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

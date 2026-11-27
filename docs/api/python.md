@@ -510,8 +510,9 @@ All-pairs RMSD matrix (Å) with Kabsch alignment. Every conformer must be a non-
 def solve_eht(elements: list[int], coords: list[float], k: float = 1.75) -> EhtResult
 ```
 
-Extended-Hückel calculation. `k` is the Wolfsberg-Helmholtz constant. Orbital energies and the
-HOMO-LUMO gap are in **eV**.
+Extended-Hückel calculation. `k` is the Wolfsberg-Helmholtz constant; it must be finite and
+> 0, and `0.0` selects the default 1.75. Orbital energies and the HOMO-LUMO gap are in
+**eV**. Coordinates must be exactly `3N` finite values.
 
 ```python
 eht = sci_form.solve_eht(conf.elements, conf.coords)

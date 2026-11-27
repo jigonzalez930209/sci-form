@@ -200,12 +200,16 @@ fn eht_calculate(elements: Vec<u8>, coords: Vec<f64>, k: f64) -> PyResult<EhtRes
             "coords length must be 3 * len(elements)",
         ));
     }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if !k.is_finite() || k < 0.0 {
+        return Err(crate::errors::value_error(format!(
+            "Wolfsberg-Helmholtz k must be finite and >= 0 (got {k})"
+        )));
+    }
     let positions = coords_to_positions(&coords);
-    let k_opt = if (k - 1.75).abs() < 1e-10 {
-        None
-    } else {
-        Some(k)
-    };
+    let k_opt = if k == 0.0 { None } else { Some(k) };
     match sci_form_core::eht::solve_eht(&elements, &positions, k_opt) {
         Ok(r) => Ok(EhtResultPy {
             energies: r.energies,

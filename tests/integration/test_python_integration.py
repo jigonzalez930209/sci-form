@@ -247,9 +247,34 @@ def test_cisd_rejects_invalid_inputs():
 
 
 def test_eht():
-    result = sci_form.eht_calculate(E, C)
-    assert result.homo_energy < result.lumo_energy
-    assert finite(result.homo_energy, result.lumo_energy, result.gap)
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.solve_eht([8, 1, 1], water)
+    assert result.n_electrons == 8
+    assert result.homo_energy == pytest.approx(-14.800000000000008, abs=1e-12)
+    assert result.lumo_energy == pytest.approx(-8.431381200943433, abs=1e-12)
+    assert result.gap == pytest.approx(6.368618799056575, abs=1e-12)
+    assert result.homo_index == 3 and result.lumo_index == 4
+    assert len(result.energies) == 6
+    assert sci_form.eht_calculate([8, 1, 1], water).gap == pytest.approx(
+        result.gap, abs=1e-12
+    )
+    # 0.0 means "use the default" on every surface; explicit 1.75 matches it.
+    assert sci_form.solve_eht([8, 1, 1], water, k=0.0).gap == pytest.approx(
+        result.gap, abs=1e-12
+    )
+    assert sci_form.solve_eht([8, 1, 1], water, k=1.75).gap == pytest.approx(
+        result.gap, abs=1e-12
+    )
+    for k in [-1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.solve_eht([8, 1, 1], water, k=k)
+    for coords in [
+        water[:-1],
+        water + [1.0],
+        [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0],
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.solve_eht([8, 1, 1], coords)
 
 
 def test_eht_support():

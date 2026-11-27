@@ -113,7 +113,7 @@ pub fn eht_calculate(elements: &str, coords_flat: &str, k: f64) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let k_opt = if k <= 0.0 { None } else { Some(k) };
+    let k_opt = if k == 0.0 { None } else { Some(k) };
     match sci_form::eht::solve_eht(&elems, &positions, k_opt) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
