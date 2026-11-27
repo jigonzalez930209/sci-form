@@ -70,7 +70,17 @@ $ sci-form assign-peaks "[1000.0,3000.0]" "[10.0,20.0]" "[6,6,8,1,1,1,1,1,1]"
   per frequency, each mode must contain one `[x, y, z]` triple per element,
   and all values must be finite.
 - Empty or mismatched arrays are rejected by `assign_peaks_checked` with exit
-  code 1 in the CLI and `ValueError` in Python.
+  code 1 in the CLI, `ValueError` in Python and `{error}` in WASM.
+- WASM mode-displacement JSON parse errors identify the offending
+  `mode displacements` payload (the previous wrapper quoted `elements` by
+  mistake).
+
+### Measured example
+
+Water peaks `[1640, 3000, 3600] cm⁻¹` with elements `[8,1,1]` and intensities
+`[12,20,25]` produce `["H-O-H bend", "O-H (free)"]`; the 1640 cm⁻¹ confidence
+is 0.6753246753246753, the 3000 cm⁻¹ peak has no table match, and the 3600 cm⁻¹
+confidence is 0.12790697674418605.
 
 ## Limits
 

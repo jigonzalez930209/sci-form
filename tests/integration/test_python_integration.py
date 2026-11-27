@@ -2096,6 +2096,18 @@ def test_alpha_gsm_interpolation_plan_and_ts_contract():
     with pytest.raises(RuntimeError):
         alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=5, method="eht")
 
+    h2 = alpha.alpha_gsm_find_ts(
+        "[H][H]",
+        [0.0, 0.0, 0.0, 0.74, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.20, 0.0, 0.0],
+        n_nodes=3,
+        method="pm3",
+    )
+    assert h2.backend == "pm3"
+    assert len(h2.path_energies) == 3
+    assert math.isfinite(h2.ts_energy)
+    assert h2.energy_evaluations > 0
+
     with pytest.raises(ValueError):
         alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=2)
     with pytest.raises(ValueError):
@@ -2331,6 +2343,33 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
         sci_form.compute_ir_spectrum(
             [8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]
         )
+
+
+def test_assign_peaks_validation_and_matches():
+    result = sci_form.assign_peaks([1640.0, 3000.0, 3600.0], [12.0, 20.0, 25.0], [8, 1, 1])
+    assert result.functional_groups == ["H-O-H bend", "O-H (free)"]
+    assert len(result.assignments) == 3
+    assert result.assignments[0].frequency == 1640.0
+    assert result.assignments[0].intensity == 12.0
+    assert result.assignments[0].confidence == pytest.approx(0.6753246753246753)
+    assert result.assignments[0].assignments[0].group == "H-O-H bend"
+    assert result.assignments[1].assignments == []
+
+    for args in [
+        ([], [], [8, 1, 1]),
+        ([1640.0, 3000.0], [12.0], [8, 1, 1]),
+        ([float("nan")], [1.0], [8, 1, 1]),
+        ([1640.0], [1.0], []),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.assign_peaks(*args)
+    for modes in [
+        [[[0.0, 0.0, 0.0]]],
+        [[[0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],
+        [[[float("nan"), 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0]]],
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.assign_peaks([1640.0], [1.0], [8, 1, 1], modes)
 
 
 def test_optimize_framework():

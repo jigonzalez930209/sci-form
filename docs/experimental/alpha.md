@@ -696,6 +696,19 @@ activation       = 3.0381823549 kcal/mol
 reverse barrier  = 4.9663380950 kcal/mol
 ```
 
+PM3 backend smoke test (H₂ `[H][H]`, endpoints 0.74 → 1.20 Å, `n_nodes=3`):
+
+```text
+backend = pm3
+TS energy = -718.5825715282076 eV
+activation = 1.2884430263351305 eV
+path energies = [-719.8710, -698.2734, -664.5521] eV
+energy evaluations = 276, runtime ≈ 0.02 s
+```
+
+The negative reverse barrier is expected because the stretched endpoint is
+not a minimum; this is a backend smoke test, not a quantitative barrier.
+
 EHT is reported as available but **not suitable for reaction-path barriers**;
 `alpha_gsm_find_ts_with_method(..., 'eht')` returns an explicit error. PM3,
 xTB, GFN1/2, HF-3c and ReaxFF are available but numerically expensive; the

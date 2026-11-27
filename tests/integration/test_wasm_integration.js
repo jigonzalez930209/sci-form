@@ -1676,6 +1676,14 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
     JSON.parse(alpha.alpha_gsm_find_ts_with_method('CCCC', r, p, '{}', 'eht')).error !== undefined,
     'EHT must be rejected as a barrier backend',
   );
+  const pm3 = JSON.parse(
+    alpha.alpha_gsm_find_ts_with_method(
+      '[H][H]', '[0,0,0,0.74,0,0]', '[0,0,0,1.20,0,0]', '{"max_nodes":3}', 'pm3',
+    ),
+  );
+  assert(!pm3.error, `PM3 GSM error: ${pm3.error}`);
+  assert(pm3.backend === 'pm3' && pm3.path_energies.length === 3, 'PM3 path');
+  assert(Number.isFinite(pm3.ts_energy) && pm3.energy_evaluations > 0, 'PM3 finite result');
 
   for (const [smiles, rc, pc, cfg] of [
     ['CCCC', r, p, '{"max_nodes":2}'],
@@ -2013,6 +2021,30 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   ]) {
     assert(JSON.parse(wasm.compute_ir_spectrum(JSON.stringify(args[0]), args[1], args[2], args[3], args[4])).error !== undefined, 'invalid IR parameters');
   }
+});
+
+test('assign_peaks validates inputs and returns group matches', () => {
+  const result = JSON.parse(wasm.assign_peaks('[1640,3000,3600]', '[12,20,25]', '[8,1,1]', ''));
+  assert(!result.error, `assign_peaks error: ${result.error}`);
+  assert(result.functional_groups.length === 2, 'functional groups');
+  assert(result.functional_groups.includes('H-O-H bend'), 'bend group');
+  assert(result.functional_groups.includes('O-H (free)'), 'OH group');
+  assert(result.assignments.length === 3, 'assignments');
+  assert(Math.abs(result.assignments[0].confidence - 0.6753246753246753) < 1e-12, 'confidence');
+
+  for (const args of [
+    ['[]', '[]', '[8,1,1]', ''],
+    ['[1640,3000]', '[12]', '[8,1,1]', ''],
+    ['[1640]', '[1]', '[]', ''],
+    ['[1640]', '[1]', '[8,1,1]', '[[[0,0,0]]]'],
+    ['[1640]', '[1]', '[8,1,1]', '[[[0,0]]]'],
+    ['[1640]', '[1]', '[8,1,1]', 'notjson'],
+  ]) {
+    const bad = JSON.parse(wasm.assign_peaks(...args));
+    assert(bad.error !== undefined, 'invalid assign_peaks input must be an error');
+  }
+  const badModes = wasm.assign_peaks('[1640]', '[1]', '[8,1,1]', 'notjson');
+  assert(JSON.parse(badModes).error !== undefined, 'mode displacement error is valid JSON');
 });
 
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {

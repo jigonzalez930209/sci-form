@@ -219,7 +219,13 @@ pub fn assign_peaks(
     } else {
         match serde_json::from_str::<Vec<Vec<[f64; 3]>>>(mode_displacements_json) {
             Ok(v) => Some(v),
-            Err(e) => return json_error(&bad_json("'mode displacements'", elements_json, &e)),
+            Err(e) => {
+                return json_error(&bad_json(
+                    "'mode displacements'",
+                    mode_displacements_json,
+                    &e,
+                ))
+            }
         }
     };
     let result = match sci_form::ir::peak_assignment::assign_peaks_checked(
