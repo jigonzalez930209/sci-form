@@ -1555,6 +1555,18 @@ test('Microkinetic network and steady-state solvers validate frames and toleranc
   assert(JSON.parse(wasm.solve_microkinetic_steady_state('not-json', 20, 1e-10)).error !== undefined, 'bad steady JSON');
 });
 
+test('k-mesh validates dimensions, centering and size', () => {
+  const mesh = JSON.parse(wasm.compute_kmesh('[3,3,1]', 'gamma'));
+  assert(!mesh.error, `k-mesh error: ${mesh.error}`);
+  assert(mesh.n_points === 9 && mesh.weights.length === 9, 'gamma mesh size');
+  assert(Math.abs(mesh.weights.reduce((a, b) => a + b, 0) - 1) < 1e-12, 'mesh weights');
+  assert(mesh.fractional_coords.some((p) => Math.abs(p[0]) < 1e-15 && Math.abs(p[1]) < 1e-15), 'gamma point');
+  for (const grid of ['[0,2,2]', '[-1,2,2]', '[1048577,1,1]']) {
+    assert(JSON.parse(wasm.compute_kmesh(grid, 'monkhorst-pack')).error !== undefined, 'invalid grid');
+  }
+  assert(JSON.parse(wasm.compute_kmesh('[2,2,2]', 'unknown')).error !== undefined, 'invalid centering');
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

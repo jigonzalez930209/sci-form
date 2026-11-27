@@ -778,8 +778,14 @@ mod alpha_periodic_py {
     /// Generate a Monkhorst-Pack or Gamma-centered k-mesh.
     #[pyfunction]
     #[pyo3(signature = (grid, centering = "monkhorst-pack"))]
-    pub fn compute_kmesh(grid: [usize; 3], centering: &str) -> PyResult<KMeshResultPy> {
+    pub fn compute_kmesh(grid: [i64; 3], centering: &str) -> PyResult<KMeshResultPy> {
         use sci_form_core::periodic_linear::*;
+        if let Some(value) = grid.iter().find(|value| **value <= 0) {
+            return Err(crate::errors::value_error(format!(
+                "k-mesh grid dimensions must be positive (got {value})"
+            )));
+        }
+        let grid = [grid[0] as usize, grid[1] as usize, grid[2] as usize];
         let c: KMeshCentering = centering.parse().map_err(crate::errors::value_error)?;
         let mesh = monkhorst_pack_mesh(&KMeshConfig { grid, centering: c })
             .map_err(crate::errors::value_error)?;

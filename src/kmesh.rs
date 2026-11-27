@@ -9,6 +9,13 @@
 use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
 
+/// Upper bound on the number of k-points in a mesh.
+///
+/// A dense mesh is O(nx·ny·nz) memory; this cap rejects accidental
+/// `[1000,1000,1000]` requests before allocation. Typical production meshes
+/// are far below it.
+pub const MAX_KMESH_POINTS: usize = 1 << 20;
+
 /// k-mesh centering convention.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
 // The variant set may grow in a future release; downstream crates must
@@ -244,7 +251,17 @@ pub fn monkhorst_pack_mesh(config: &KMeshConfig) -> Result<KMesh, String> {
         return Err("k-mesh grid dimensions must be positive".into());
     }
 
-    let n_points = config.grid.iter().product::<usize>();
+    let mut n_points = 1usize;
+    for &dimension in &config.grid {
+        n_points = n_points
+            .checked_mul(dimension)
+            .ok_or_else(|| "k-mesh grid size overflows usize".to_string())?;
+    }
+    if n_points > MAX_KMESH_POINTS {
+        return Err(format!(
+            "k-mesh would contain {n_points} points; the limit is {MAX_KMESH_POINTS}"
+        ));
+    }
     let weight = 1.0 / n_points as f64;
     let mut points = Vec::with_capacity(n_points);
 
@@ -801,6 +818,27 @@ pub fn validate_kmesh_weights(kmesh: &KMesh, tol: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn monkey_mesh_rejects_overflow_and_oversized_grids() {
+        for grid in [[0, 2, 2], [usize::MAX, 2, 2], [MAX_KMESH_POINTS + 1, 1, 1]] {
+            assert!(
+                monkhorst_pack_mesh(&KMeshConfig {
+                    grid,
+                    centering: KMeshCentering::MonkhorstPack,
+                })
+                .is_err(),
+                "grid {grid:?} must be rejected"
+            );
+        }
+        let mesh = monkhorst_pack_mesh(&KMeshConfig {
+            grid: [4, 4, 4],
+            centering: KMeshCentering::MonkhorstPack,
+        })
+        .unwrap();
+        assert_eq!(mesh.points.len(), 64);
+        assert!((mesh.points.iter().map(|p| p.weight).sum::<f64>() - 1.0).abs() < 1e-12);
+    }
 
     #[test]
     fn monkhorst_pack_weights_sum_to_one() {

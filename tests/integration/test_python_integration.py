@@ -926,6 +926,19 @@ def test_periodic_kmesh_bloch_and_electron_validation():
     assert mesh.n_points == 2
     assert math.isclose(sum(mesh.weights), 1.0, abs_tol=1e-12)
     assert len(mesh.fractional_coords) == 2
+    assert mesh.fractional_coords[0] == pytest.approx([-0.25, 0.0, 0.0])
+    gamma = sci_form.compute_kmesh([3, 3, 1], "gamma")
+    assert gamma.n_points == 9
+    assert gamma.centering == "gamma"
+    assert any(
+        (abs(coord[0]) < 1e-15 and abs(coord[1]) < 1e-15)
+        for coord in gamma.fractional_coords
+    )
+    for grid in [[0, 2, 2], [-1, 2, 2], [1025 * 1024, 1, 1]]:
+        with pytest.raises(ValueError):
+            sci_form.compute_kmesh(grid, "monkhorst-pack")
+    with pytest.raises(ValueError):
+        sci_form.compute_kmesh([2, 2, 2], "unknown")
 
     cos_theta, sin_theta = sci_form.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0)
     assert math.isclose(cos_theta, -1.0, abs_tol=1e-12)

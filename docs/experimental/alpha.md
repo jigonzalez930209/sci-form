@@ -1017,6 +1017,13 @@ println!("k-path vertices: {:?}", path.vertices);
 // `fermi_surface_from_bands(&blocks, None, 40, 40)` traces the kz = 0 contour.
 ```
 
+A mesh must have positive dimensions; the total point count is computed with
+checked multiplication and capped at `2^20` points, so `[0,·,·]`, negative
+Python grids and accidental `[1000,1000,1000]` requests are rejected instead
+of overflowing or allocating unbounded memory. Python raises `ValueError`;
+WASM returns `{"error": "..."}`. A `[2,1,1]` Monkhorst-Pack mesh has
+`fractional_coords = [[-0.25,0,0], [0.25,0,0]]` and weights summing to 1.
+
 ### Python
 
 The periodic helpers live at the package root (they are not in
