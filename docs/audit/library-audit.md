@@ -50,10 +50,14 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-024 | `alpha_schwarz_bound` (Python/WASM) | FIXED | **Behaviour:** pair 0↔1 Bohr gives 1.2684113053880532 √Ha and its square equals the self ERI 1.608867239636225 Ha; libcint gate 1e-10. **Fixes:** no validation of exponents/centers; added `schwarz_bound_checked` with the same shell-pair checks and finite non-negative output, routed both bindings. **Docs:** unit note and validation in [alpha](/experimental/alpha). **Tests:** Python/Node Schwarz cases including `Q² = (ab|ab)`. |
 
+| LIB-025 | `alpha_rotate_dihedral_cga` (Python/WASM) | FIXED | **Behaviour:** butane (`CCCC`, 14 atoms), subtree 3–13 about axis 1→2, +0.5 rad changes the dihedral by exactly −0.5 rad (mirror convention). **Fixes:** empty coordinates returned `[]`, out-of-range indices panicked, and NaN axis/angle propagated to NaN coordinates. Added `dihedral_motor_checked` (finite axis/angle, distinct points) and `apply_motor_to_subtree_checked` (non-empty multiple-of-3 finite coords, in-range indices, finite motor), routed both bindings, and exposed the corrected unit/convention docs. **Tests:** `checked_motor_and_subtree_reject_invalid_inputs`, Python/Node rotation cases. |
+
+| LIB-026 | `alpha_refine_torsion_cga` (Python/WASM) | FIXED | **Behaviour:** butane torsion 0-1-2-3 starts at 1.0474799129650227 rad and reaches targets 0.0, 1.0 and 3.0 rad to <1e-15. **Fixes:** the implementation rotated by `target - current`, opposite to the mirror dihedral convention, so target 1.0 produced 1.09496 rad; out-of-range torsion/bond indices panicked; NaN targets returned unchanged coordinates; WASM did not even compile with `alpha-cga` because helper functions were missing. Changed the rotation to `current - target`, added full index/finite/SMILES-count validation, and routed WASM through the core `dihedral_angle`/`find_rotation_subtree` helpers. **Docs:** distinguish the Rust 2π scan from the Python/WASM target refinement and document the mirror convention and measured example. **Tests:** `checked_motor_and_subtree_reject_invalid_inputs`, Python/Node refinement targets and error cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-the remaining `beta_*`/`alpha_*` research exports, the CGA/GSM/SDR surfaces,
+the GSM and SDR surfaces, the remaining `beta_*`/`alpha_*` research exports,
 `compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
 ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded

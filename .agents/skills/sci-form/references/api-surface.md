@@ -160,9 +160,11 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A5 — CGA (`alpha-cga`)
 
-- Rust: `alpha::cga::dihedral_motor`, `alpha::cga::apply_motor_to_subtree`, `alpha::cga::refine_torsion_cga`
-- Python: `rotate_dihedral_cga(...)`, `refine_torsion_cga(...)`
-- WASM: `alpha_rotate_dihedral_cga(...)`, `alpha_refine_torsion_cga(...)`
+- Rust: `dihedral_motor_checked`, `apply_motor_to_subtree_checked`; `refine_torsion_cga` is a 2π scan returning snapshots
+- Python: `alpha_rotate_dihedral_cga(coords, subtree, axis_a, axis_b, angle_rad)` → flat coords; `alpha_refine_torsion_cga(elements, coords, bonds, torsion, target_rad)` → flat coords targeting the dihedral
+- WASM: `alpha_rotate_dihedral_cga(...)` and `alpha_refine_torsion_cga(...)` → `{coords}`; invalid inputs return `{error}`
+- Coordinates Å, angles radians; mirror dihedral convention: positive motor angle decreases the dihedral
+- Validation: finite coordinates/axes/angles, distinct axis points, in-range subtree/torsion/bond indices, SMILES/element count match
 
 ### A6 — GSM (`alpha-gsm`)
 

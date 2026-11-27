@@ -493,22 +493,43 @@ random exponent/center quartets (seed 42).
 
 ## Conformal geometric algebra (core)
 
-**Module:** `sci_form::cga` (core since 2026-10-14, F81: motors 3.4e-15 vs Rodrigues+clifford)
+**Module:** `sci_form::cga` (core since 2026-10-14, F81: motors 3.4e-15 vs
+Rodrigues+clifford)
 
-Conformal Geometric Algebra (CGA) motor rotation for dihedral angle refinement. Provides numerically exact rigid-body rotation of atom subtrees around arbitrary bond axes — avoids the small-angle approximation errors of Cartesian torsion updates.
+CGA motors rotate a molecular subtree about an arbitrary bond axis exactly
+(rotation + translation in one multivector), avoiding small-angle Cartesian
+torsion updates.
+
+```mermaid
+flowchart LR
+    A[coords + subtree + axis A→B] --> B[dihedral_motor]
+    B --> C[apply motor to subtree]
+    C --> D[new coords]
+    D --> E[optional target-dihedral refinement]
+```
+
+Coordinates are in **Å** and angles in **radians**. The dihedral convention is
+the mirror convention ($\equiv -\text{NumPy} \bmod 2\pi$): a **positive motor
+angle decreases** the dihedral by the same amount.
 
 ### Rust
 
 ```rust
-use sci_form::cga::{apply_motor_to_subtree, dihedral_motor, refine_torsion_cga};
+use sci_form::cga::{
+    apply_motor_to_subtree_checked, dihedral_motor_checked, refine_torsion_cga,
+};
 
-// Rotate atom subtree around the axis_a→axis_b bond by angle_rad
-let motor = dihedral_motor(axis_a, axis_b, angle_rad);
-let new_coords = apply_motor_to_subtree(&coords_flat, &subtree_indices, &motor);
+let motor = dihedral_motor_checked(axis_a, axis_b, angle_rad)?;
+let new_coords = apply_motor_to_subtree_checked(&coords_flat, &subtree, &motor)?;
 
-// Iterative torsion refinement toward target dihedral
-let refined = refine_torsion_cga(&coords_flat, bond_a, bond_b, &subtree_indices, 50);
+// Scan: snapshots at 2π·step/n_steps (not a target-seeking solver).
+let snapshots = refine_torsion_cga(&coords_flat, bond_a, bond_b, &subtree, 50);
+// snapshots: Vec<Vec<f64>>
 ```
+
+The checked builder rejects non-finite axis points/angle and a zero-length
+axis; the checked subtree application rejects empty/partial/non-finite
+coordinates and out-of-range atom indices.
 
 ### WASM / TypeScript
 
@@ -516,14 +537,53 @@ let refined = refine_torsion_cga(&coords_flat, bond_a, bond_b, &subtree_indices,
 import { alpha_rotate_dihedral_cga, alpha_refine_torsion_cga } from 'sci-form-wasm/alpha';
 
 const rotated = JSON.parse(alpha_rotate_dihedral_cga(
-    coords_json, subtree_json, axis_a_json, axis_b_json, angle_rad
+  coords_json, subtree_json, axis_a_json, axis_b_json, angle_rad,
 ));
-// { coords: [...], n_rotated }
+// { coords: [...] }
+
+const refined = JSON.parse(alpha_refine_torsion_cga(
+  elements_json, coords_json, smiles, torsion_json, target_angle_rad,
+));
+// { coords: [...] }
 ```
+
+### Python
+
+```python
+from sci_form.alpha import alpha_rotate_dihedral_cga, alpha_refine_torsion_cga
+
+rotated = alpha_rotate_dihedral_cga(coords, subtree, axis_a, axis_b, angle_rad)
+refined = alpha_refine_torsion_cga(
+    elements, coords, bonds, [i, j, k, l], target_angle_rad
+)
+# both return flat coordinate lists
+```
+
+`alpha_refine_torsion_cga` in Python/WASM **does** seek a target dihedral; it
+computes the current angle, rotates by `current - target` (shortest wrapped
+difference), and returns the new coordinates. The Rust `refine_torsion_cga`
+function is the lower-level scan.
+
+### Validation and measured example
+
+The bindings reject empty/partial/non-finite coordinates, out-of-range subtree
+or torsion indices, out-of-range bonds, non-finite axis points/angles/targets,
+and a zero-length axis. Refinement additionally requires the SMILES atom count
+to match `elements`.
+
+For butane (`CCCC`, 14 atoms from the seed-42 embedding), torsion 0-1-2-3:
+
+| Operation | Result |
+|---|---|
+| Initial dihedral | 1.0474799129650227 rad |
+| Rotate subtree by +0.5 rad | dihedral change −0.5 rad |
+| Refine target 0.0 | 0.0 rad |
+| Refine target 1.0 | 1.0000000000000004 rad |
+| Refine target 3.0 | 3.0000000000000004 rad |
 
 ---
 
-## Growing String Method (core, `alpha-gsm` alias)
+## Growing String Method (core, `alpha-gsm` alias)## Growing String Method (core, `alpha-gsm` alias)
 
 **Module:** `sci_form::gsm` (core since 2026-11-08; F82 validated: MB barrier 1.6e-3 vs ASE; arc-length fix)
 

@@ -17,6 +17,14 @@ use crate::helpers::{
 #[allow(unused_imports)]
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "alpha-cga")]
+fn flat_not_finite(positions: &[[f64; 3]]) -> bool {
+    positions
+        .iter()
+        .flat_map(|position| position.iter())
+        .any(|value| !value.is_finite())
+}
+
 /// Compute ReaxFF energy and gradient for a molecule.
 ///
 /// Returns JSON:
@@ -342,8 +350,14 @@ pub fn alpha_rotate_dihedral_cga(
         Err(e) => return json_error(&bad_json("'axis b'", axis_b_json, &e)),
     };
 
-    let motor = sci_form::alpha::cga::dihedral_motor(a, b, angle_rad);
-    let coords = sci_form::alpha::cga::apply_motor_to_subtree(&flat, &indices, &motor);
+    let motor = match sci_form::cga::dihedral_motor_checked(a, b, angle_rad) {
+        Ok(motor) => motor,
+        Err(error) => return json_error(&error),
+    };
+    let coords = match sci_form::cga::apply_motor_to_subtree_checked(&flat, &indices, &motor) {
+        Ok(coords) => coords,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({ "coords": coords }).to_string()
 }
 
@@ -374,10 +388,29 @@ pub fn alpha_refine_torsion_cga(
     if torsion.len() != 4 {
         return json_error("torsion_indices must have exactly 4 elements");
     }
+    if !target_angle_rad.is_finite() {
+        return json_error("target_angle_rad must be finite");
+    }
+    if flat_not_finite(&positions) {
+        return json_error("coordinates must be finite");
+    }
+    if let Some(&index) = torsion.iter().find(|&&index| index >= elems.len()) {
+        return json_error(&format!(
+            "torsion index {index} is out of range for {} atoms",
+            elems.len()
+        ));
+    }
     let mol = match sci_form::parse(smiles) {
         Ok(m) => m,
         Err(e) => return json_error(&smiles_error(&e, smiles)),
     };
+    if mol.graph.node_count() != elems.len() {
+        return json_error(&format!(
+            "SMILES has {} atoms but elements has {}",
+            mol.graph.node_count(),
+            elems.len()
+        ));
+    }
     let bonds: Vec<(usize, usize)> = mol
         .graph
         .edge_indices()
@@ -391,26 +424,40 @@ pub fn alpha_refine_torsion_cga(
     let j = torsion[1];
     let k = torsion[2];
     let l = torsion[3];
-    let current = dihedral_angle(
+    let current = sci_form::cga::dihedral_angle(
         [flat[i * 3], flat[i * 3 + 1], flat[i * 3 + 2]],
         [flat[j * 3], flat[j * 3 + 1], flat[j * 3 + 2]],
         [flat[k * 3], flat[k * 3 + 1], flat[k * 3 + 2]],
         [flat[l * 3], flat[l * 3 + 1], flat[l * 3 + 2]],
     );
-    let mut delta = target_angle_rad - current;
+    // Positive motor angles decrease the mirror-convention dihedral.
+    let mut delta = current - target_angle_rad;
     while delta <= -std::f64::consts::PI {
         delta += 2.0 * std::f64::consts::PI;
     }
     while delta > std::f64::consts::PI {
         delta -= 2.0 * std::f64::consts::PI;
     }
-    let subtree = rotation_subtree(j, k, &bonds, elems.len());
-    let motor = sci_form::alpha::cga::dihedral_motor(
+    let mut adjacency = vec![Vec::new(); elems.len()];
+    for &(u, v) in &bonds {
+        if u < elems.len() && v < elems.len() {
+            adjacency[u].push(v);
+            adjacency[v].push(u);
+        }
+    }
+    let subtree = sci_form::cga::find_rotation_subtree(j, k, &adjacency);
+    let motor = match sci_form::cga::dihedral_motor_checked(
         [flat[j * 3], flat[j * 3 + 1], flat[j * 3 + 2]],
         [flat[k * 3], flat[k * 3 + 1], flat[k * 3 + 2]],
         delta,
-    );
-    let new_coords = sci_form::alpha::cga::apply_motor_to_subtree(&flat, &subtree, &motor);
+    ) {
+        Ok(motor) => motor,
+        Err(error) => return json_error(&error),
+    };
+    let new_coords = match sci_form::cga::apply_motor_to_subtree_checked(&flat, &subtree, &motor) {
+        Ok(coords) => coords,
+        Err(error) => return json_error(&error),
+    };
     serde_json::json!({ "coords": new_coords }).to_string()
 }
 

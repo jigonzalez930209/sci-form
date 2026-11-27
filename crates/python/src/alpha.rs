@@ -516,38 +516,6 @@ mod cga_py {
     use pyo3::prelude::*;
     use sci_form_core::alpha::cga;
 
-    fn dihedral_angle(p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], p4: [f64; 3]) -> f64 {
-        let b1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
-        let b2 = [p3[0] - p2[0], p3[1] - p2[1], p3[2] - p2[2]];
-        let b3 = [p4[0] - p3[0], p4[1] - p3[1], p4[2] - p3[2]];
-
-        let n1 = [
-            b1[1] * b2[2] - b1[2] * b2[1],
-            b1[2] * b2[0] - b1[0] * b2[2],
-            b1[0] * b2[1] - b1[1] * b2[0],
-        ];
-        let n2 = [
-            b2[1] * b3[2] - b2[2] * b3[1],
-            b2[2] * b3[0] - b2[0] * b3[2],
-            b2[0] * b3[1] - b2[1] * b3[0],
-        ];
-        let b2_norm = (b2[0] * b2[0] + b2[1] * b2[1] + b2[2] * b2[2]).sqrt();
-        let b2_unit = if b2_norm > 1e-15 {
-            [b2[0] / b2_norm, b2[1] / b2_norm, b2[2] / b2_norm]
-        } else {
-            [0.0, 0.0, 0.0]
-        };
-        let m1 = [
-            n1[1] * b2_unit[2] - n1[2] * b2_unit[1],
-            n1[2] * b2_unit[0] - n1[0] * b2_unit[2],
-            n1[0] * b2_unit[1] - n1[1] * b2_unit[0],
-        ];
-
-        let x = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
-        let y = m1[0] * n2[0] + m1[1] * n2[1] + m1[2] * n2[2];
-        (-y).atan2(-x) + std::f64::consts::PI
-    }
-
     fn rotation_subtree(
         bond_a: usize,
         bond_b: usize,
@@ -599,9 +567,11 @@ mod cga_py {
         axis_a: [f64; 3],
         axis_b: [f64; 3],
         angle_rad: f64,
-    ) -> Vec<f64> {
-        let motor = cga::dihedral_motor(axis_a, axis_b, angle_rad);
-        cga::apply_motor_to_subtree(&coords, &subtree_indices, &motor)
+    ) -> PyResult<Vec<f64>> {
+        let motor = cga::dihedral_motor_checked(axis_a, axis_b, angle_rad)
+            .map_err(crate::errors::value_error)?;
+        cga::apply_motor_to_subtree_checked(&coords, &subtree_indices, &motor)
+            .map_err(crate::errors::value_error)
     }
 
     /// Refine a torsion angle to a target value using CGA.
@@ -633,19 +603,47 @@ mod cga_py {
                 "coords length must equal 3 × number of elements",
             ));
         }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
+        if !target_angle_rad.is_finite() {
+            return Err(crate::errors::value_error(format!(
+                "target_angle_rad must be finite (got {target_angle_rad})"
+            )));
+        }
+        if let Some(&index) = torsion_indices
+            .iter()
+            .find(|&&index| index >= elements.len())
+        {
+            return Err(crate::errors::value_error(format!(
+                "torsion index {index} is out of range for {} atoms",
+                elements.len()
+            )));
+        }
+        if let Some(&(u, v)) = bonds
+            .iter()
+            .find(|&&(u, v)| u >= elements.len() || v >= elements.len())
+        {
+            return Err(crate::errors::value_error(format!(
+                "bond ({u}, {v}) is out of range for {} atoms",
+                elements.len()
+            )));
+        }
 
         let i = torsion_indices[0];
         let j = torsion_indices[1];
         let k = torsion_indices[2];
         let l = torsion_indices[3];
-        let current_angle = dihedral_angle(
+        let current_angle = cga::dihedral_angle(
             [coords[i * 3], coords[i * 3 + 1], coords[i * 3 + 2]],
             [coords[j * 3], coords[j * 3 + 1], coords[j * 3 + 2]],
             [coords[k * 3], coords[k * 3 + 1], coords[k * 3 + 2]],
             [coords[l * 3], coords[l * 3 + 1], coords[l * 3 + 2]],
         );
 
-        let mut delta = target_angle_rad - current_angle;
+        // A positive motor angle decreases the mirror-convention dihedral,
+        // so rotate by (current - target), not (target - current).
+        let mut delta = current_angle - target_angle_rad;
         while delta <= -std::f64::consts::PI {
             delta += 2.0 * std::f64::consts::PI;
         }
@@ -654,12 +652,14 @@ mod cga_py {
         }
 
         let subtree = rotation_subtree(j, k, &bonds, elements.len());
-        let motor = cga::dihedral_motor(
+        let motor = cga::dihedral_motor_checked(
             [coords[j * 3], coords[j * 3 + 1], coords[j * 3 + 2]],
             [coords[k * 3], coords[k * 3 + 1], coords[k * 3 + 2]],
             delta,
-        );
-        Ok(cga::apply_motor_to_subtree(&coords, &subtree, &motor))
+        )
+        .map_err(crate::errors::value_error)?;
+        cga::apply_motor_to_subtree_checked(&coords, &subtree, &motor)
+            .map_err(crate::errors::value_error)
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

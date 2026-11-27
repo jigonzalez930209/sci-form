@@ -12,8 +12,8 @@ mod motor;
 mod multivector;
 
 pub use conformer::{
-    apply_motor_to_subtree, dihedral_angle, dihedral_motor, embed_point, extract_point,
-    refine_torsion_cga,
+    apply_motor_to_subtree, apply_motor_to_subtree_checked, dihedral_angle, dihedral_motor,
+    dihedral_motor_checked, embed_point, extract_point, find_rotation_subtree, refine_torsion_cga,
 };
 pub use materials::{assemble_framework_cga, place_sbu_cga, CgaFrame};
 pub use motor::{conformal_point, extract_euclidean, Motor};

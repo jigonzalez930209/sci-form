@@ -1557,6 +1557,70 @@ test('Alpha Obara-Saika validates Boys, ERI and Schwarz inputs', () => {
   }
 });
 
+test('Alpha CGA rotation and torsion refinement hit the target', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_rotate_dihedral_cga !== 'function') {
+    console.log('    alpha-cga is not built; skipping');
+    return;
+  }
+  const embedded = JSON.parse(wasm.embed('CCCC', 42));
+  const coords = embedded.coords;
+  const elements = embedded.elements;
+  const point = (values, i) => values.slice(3 * i, 3 * i + 3);
+  const sub = (a, b) => a.map((v, i) => v - b[i]);
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const cross = (a, b) => [
+    a[1] * b[2] - a[2] * b[1],
+    a[2] * b[0] - a[0] * b[2],
+    a[0] * b[1] - a[1] * b[0],
+  ];
+  const dihedral = (values) => {
+    const [p1, p2, p3, p4] = [0, 1, 2, 3].map((i) => point(values, i));
+    const [b1, b2, b3] = [sub(p2, p1), sub(p3, p2), sub(p4, p3)];
+    const n1 = cross(b1, b2);
+    const n2 = cross(b2, b3);
+    const norm = Math.hypot(...b2);
+    const m1 = cross(n1, b2.map((x) => x / norm));
+    return Math.atan2(-dot(m1, n2), -dot(n1, n2)) + Math.PI;
+  };
+  const initial = dihedral(coords);
+  const subtree = Array.from({ length: elements.length - 3 }, (_, i) => i + 3);
+  const rotated = JSON.parse(
+    alpha.alpha_rotate_dihedral_cga(
+      JSON.stringify(coords), JSON.stringify(subtree),
+      JSON.stringify(point(coords, 1)), JSON.stringify(point(coords, 2)), 0.5,
+    ),
+  );
+  assert(!rotated.error, `rotate error: ${rotated.error}`);
+  assert(Math.abs(dihedral(rotated.coords) - (initial - 0.5)) < 1e-10, 'rotation direction');
+
+  for (const target of [0, 1, 3]) {
+    const refined = JSON.parse(
+      alpha.alpha_refine_torsion_cga(
+        JSON.stringify(elements), JSON.stringify(coords), 'CCCC',
+        '[0,1,2,3]', target,
+      ),
+    );
+    assert(!refined.error, `refine error: ${refined.error}`);
+    assert(Math.abs(dihedral(refined.coords) - target) < 1e-10, `target ${target}`);
+  }
+
+  for (const args of [
+    ['[]', '[]', '[0,0,0]', '[1,0,0]', 1],
+    [JSON.stringify(coords), '[99]', '[0,0,0]', '[1,0,0]', 1],
+    [JSON.stringify(coords), '[3]', '[0,0,0]', '[1,0,0]', Number.NaN],
+  ]) {
+    assert(JSON.parse(alpha.alpha_rotate_dihedral_cga(...args)).error !== undefined, 'invalid rotate');
+  }
+  for (const args of [
+    [JSON.stringify(elements), JSON.stringify(coords), 'CCCC', '[0,1,2,99]', 1],
+    [JSON.stringify(elements), JSON.stringify(coords), 'CCCC', '[0,1,2,3]', Number.NaN],
+    [JSON.stringify(elements), JSON.stringify(coords), 'CC', '[0,1,2,3]', 1],
+  ]) {
+    assert(JSON.parse(alpha.alpha_refine_torsion_cga(...args)).error !== undefined, 'invalid refine');
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

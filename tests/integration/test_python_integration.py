@@ -1969,6 +1969,81 @@ def test_alpha_obara_saika_boys_eri_schwarz_validation():
             alpha.alpha_schwarz_bound(*args)
 
 
+def test_alpha_cga_rotation_and_torsion_validation():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_rotate_dihedral_cga"):
+        pytest.skip("the alpha-cga feature is not built into this wheel")
+
+    embedded = sci_form.embed("CCCC", seed=42)
+    coords = list(embedded.coords)
+    elements = list(embedded.elements)
+
+    def dihedral(values):
+        def point(index):
+            return values[3 * index : 3 * index + 3]
+
+        def sub(a, b):
+            return [a[i] - b[i] for i in range(3)]
+
+        def dot(a, b):
+            return sum(a[i] * b[i] for i in range(3))
+
+        def cross(a, b):
+            return [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+
+        p1, p2, p3, p4 = (point(i) for i in range(4))
+        b1, b2, b3 = sub(p2, p1), sub(p3, p2), sub(p4, p3)
+        n1, n2 = cross(b1, b2), cross(b2, b3)
+        b2_norm = math.sqrt(dot(b2, b2))
+        m1 = cross(n1, [x / b2_norm for x in b2])
+        return math.atan2(-dot(m1, n2), -dot(n1, n2)) + math.pi
+
+    initial = dihedral(coords)
+    subtree = list(range(3, embedded.num_atoms))
+    rotated = alpha.alpha_rotate_dihedral_cga(
+        coords,
+        subtree,
+        coords[3:6],
+        coords[6:9],
+        0.5,
+    )
+    assert len(rotated) == len(coords)
+    assert dihedral(rotated) == pytest.approx(initial - 0.5, abs=1e-10)
+
+    for target in [0.0, 1.0, 3.0]:
+        refined = alpha.alpha_refine_torsion_cga(
+            elements,
+            coords,
+            [(0, 1), (1, 2), (2, 3)],
+            [0, 1, 2, 3],
+            target,
+        )
+        assert dihedral(refined) == pytest.approx(target, abs=1e-10)
+
+    for args in [
+        ([], [], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0),
+        (coords, [99], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0),
+        (coords, [3], [float("nan"), 0.0, 0.0], [1.0, 0.0, 0.0], 1.0),
+        (coords, [3], [0.0, 0.0, 0.0], [1.0, 0.0, 0.0], float("nan")),
+        (coords, [3], [0.0, 0.0, 0.0], [0.0, 0.0, 0.0], 1.0),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_rotate_dihedral_cga(*args)
+
+    for args in [
+        (elements, coords, [(0, 1), (1, 2), (2, 3)], [0, 1, 2, 99], 1.0),
+        (elements, coords, [(0, 1), (1, 2), (2, 3)], [0, 1, 2, 3], float("nan")),
+        (elements, coords, [(0, 99)], [0, 1, 2, 3], 1.0),
+        (elements, [float("nan")] + coords[1:], [(0, 1), (1, 2), (2, 3)], [0, 1, 2, 3], 1.0),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_refine_torsion_cga(*args)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

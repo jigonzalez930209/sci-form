@@ -42,6 +42,26 @@ pub fn dihedral_motor(a: [f64; 3], b: [f64; 3], angle: f64) -> Motor {
     t_pos.compose(&r.compose(&t_neg))
 }
 
+/// Checked dihedral motor for external surfaces.
+///
+/// Rejects non-finite axis points/angle and a zero-length axis (the unchecked
+/// builder returns the identity motor in that case).
+pub fn dihedral_motor_checked(a: [f64; 3], b: [f64; 3], angle: f64) -> Result<Motor, String> {
+    if a.iter().chain(b.iter()).any(|value| !value.is_finite()) {
+        return Err("axis points must be finite".into());
+    }
+    if !angle.is_finite() {
+        return Err(format!("angle must be finite (got {angle})"));
+    }
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let dz = b[2] - a[2];
+    if (dx * dx + dy * dy + dz * dz).sqrt() < 1e-12 {
+        return Err("axis points must be distinct".into());
+    }
+    Ok(dihedral_motor(a, b, angle))
+}
+
 /// Apply a Motor to a subset of atoms in a coordinate array.
 ///
 /// `coords`: flat coordinate array `[x0,y0,z0, x1,y1,z1, ...]`
@@ -60,6 +80,36 @@ pub fn apply_motor_to_subtree(coords: &[f64], indices: &[usize], motor: &Motor) 
         result[base + 2] = tp[2];
     }
     result
+}
+
+/// Checked subtree rotation for external surfaces.
+///
+/// Rejects an empty/partial coordinate array, non-finite coordinates and
+/// atom indices outside the coordinate array.
+pub fn apply_motor_to_subtree_checked(
+    coords: &[f64],
+    indices: &[usize],
+    motor: &Motor,
+) -> Result<Vec<f64>, String> {
+    if coords.is_empty() || coords.len() % 3 != 0 {
+        return Err(format!(
+            "coords length must be a non-zero multiple of 3 (got {})",
+            coords.len()
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err("coordinates must be finite".into());
+    }
+    let n_atoms = coords.len() / 3;
+    if let Some(&index) = indices.iter().find(|&&index| index >= n_atoms) {
+        return Err(format!(
+            "subtree index {index} is out of range for {n_atoms} atoms"
+        ));
+    }
+    if motor.mv.data.iter().any(|value| !value.is_finite()) {
+        return Err("motor contains a non-finite component".into());
+    }
+    Ok(apply_motor_to_subtree(coords, indices, motor))
 }
 
 /// Find the subtree of atoms to rotate about a rotatable bond.
@@ -192,6 +242,25 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn checked_motor_and_subtree_reject_invalid_inputs() {
+        assert!(dihedral_motor_checked([0.0; 3], [1.0, 0.0, 0.0], 1.0).is_ok());
+        assert!(dihedral_motor_checked([0.0; 3], [0.0; 3], 1.0).is_err());
+        assert!(dihedral_motor_checked([0.0; 3], [1.0, 0.0, 0.0], f64::NAN).is_err());
+        assert!(dihedral_motor_checked([f64::NAN, 0.0, 0.0], [1.0, 0.0, 0.0], 1.0).is_err());
+
+        let motor = dihedral_motor_checked([0.0; 3], [1.0, 0.0, 0.0], 0.5).unwrap();
+        let coords = [0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        assert!(apply_motor_to_subtree_checked(&coords, &[1], &motor).is_ok());
+        assert!(apply_motor_to_subtree_checked(&[], &[], &motor).is_err());
+        assert!(apply_motor_to_subtree_checked(&[0.0, 0.0], &[0], &motor).is_err());
+        assert!(apply_motor_to_subtree_checked(&coords, &[2], &motor).is_err());
+        assert!(
+            apply_motor_to_subtree_checked(&[0.0, 0.0, f64::NAN, 1.0, 0.0, 0.0], &[1], &motor)
+                .is_err()
+        );
     }
 
     #[test]
