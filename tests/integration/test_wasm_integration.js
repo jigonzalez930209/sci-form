@@ -433,6 +433,19 @@ test('Chart builders validate inputs and return real series', () => {
     JSON.parse(wasm.compute_phase_portrait_chart('', 1)).error !== undefined,
     'n_steps < 2 must be an error',
   );
+  const duplicateNetwork = JSON.stringify({
+    species: ['A', 'A'],
+    steps: [{ step_id: 'A->A', activation_free_energy_ev: 0.5, reaction_free_energy_ev: 0, prefactor_s_inv: null }],
+    stoichiometry: [[[0, -1], [1, 1]]],
+    initial_populations: [1, 0],
+    total_time_s: 0.001,
+    n_frames: 5,
+    state: { temperature_k: 298.15, pressure_bar: 1 },
+  });
+  assert(
+    JSON.parse(wasm.compute_phase_portrait_chart(duplicateNetwork, 5)).error !== undefined,
+    'duplicate species names must be rejected',
+  );
 
   const band = JSON.parse(
     wasm.compute_band_structure_chart('[6]', '[0,0,0]', '[3,0,0,0,3,0,0,0,3]', 3),

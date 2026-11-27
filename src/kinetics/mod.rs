@@ -388,6 +388,15 @@ pub fn solve_microkinetic_network(
     if config.species.is_empty() {
         return Err("at least one species is required".into());
     }
+    let mut seen_species = std::collections::HashSet::with_capacity(config.species.len());
+    for name in &config.species {
+        if name.trim().is_empty() {
+            return Err("species names must not be empty".into());
+        }
+        if !seen_species.insert(name.as_str()) {
+            return Err(format!("duplicate species name '{name}'"));
+        }
+    }
     if config.initial_populations.len() != config.species.len() {
         return Err("initial_populations length must match species count".into());
     }
@@ -862,6 +871,30 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn microkinetic_network_rejects_duplicate_species_names() {
+        let mut config = MicrokineticNetworkConfig {
+            species: vec!["A".into(), "A".into()],
+            steps: vec![ElementaryStep {
+                step_id: "A->A".into(),
+                activation_free_energy_ev: 0.5,
+                reaction_free_energy_ev: 0.0,
+                prefactor_s_inv: None,
+            }],
+            stoichiometry: vec![vec![(0, -1.0), (1, 1.0)]],
+            initial_populations: vec![1.0, 0.0],
+            total_time_s: 1e-3,
+            n_frames: 5,
+            state: ThermodynamicState {
+                temperature_k: 298.15,
+                pressure_bar: 1.0,
+            },
+        };
+        assert!(solve_microkinetic_network(&config).is_err());
+        config.species = vec!["A".into(), "B".into()];
+        assert!(solve_microkinetic_network(&config).is_ok());
+    }
 
     #[test]
     fn microkinetic_steady_state_rejects_bad_tolerance_and_frames() {

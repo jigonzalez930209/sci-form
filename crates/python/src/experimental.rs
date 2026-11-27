@@ -1255,7 +1255,13 @@ mod alpha_kinetics_py {
         let mut config =
             network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
         config.n_frames = n_steps;
-        let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
+        let trace = solve_microkinetic_network(&config).map_err(|message| {
+            if message.contains("stiff") || message.contains("step limit") {
+                crate::errors::engine_error(message)
+            } else {
+                crate::errors::value_error(message)
+            }
+        })?;
         let diagnostics = extract_kinetics_diagnostics(&trace);
         Ok(serde_json::json!({
             "max_population": diagnostics.max_population,
@@ -1281,7 +1287,13 @@ mod alpha_kinetics_py {
         let mut config =
             network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
         config.n_frames = n_steps;
-        let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
+        let trace = solve_microkinetic_network(&config).map_err(|message| {
+            if message.contains("stiff") || message.contains("step limit") {
+                crate::errors::engine_error(message)
+            } else {
+                crate::errors::value_error(message)
+            }
+        })?;
         let diagnostics = extract_kinetics_diagnostics(&trace);
         let last = trace.frames.last();
         Ok(serde_json::json!({
@@ -1843,7 +1855,13 @@ mod alpha_kinetics_chart_py {
         let mut config =
             network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
         config.n_frames = n_steps;
-        let trace = solve_microkinetic_network(&config).map_err(crate::errors::engine_error)?;
+        let trace = solve_microkinetic_network(&config).map_err(|message| {
+            if message.contains("stiff") || message.contains("step limit") {
+                crate::errors::engine_error(message)
+            } else {
+                crate::errors::value_error(message)
+            }
+        })?;
         if config.species.len() < 2 {
             return Err(crate::errors::value_error(
                 "a phase portrait needs a network with at least two species",

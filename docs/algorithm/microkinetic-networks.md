@@ -40,7 +40,8 @@ The `--network` option accepts inline JSON or a file path:
 Stoichiometry is one list of `(species_index, coefficient)` pairs per step:
 negative for reactants, positive for products. Populations are normalized
 units; times are in seconds. When `--network` is omitted, the built-in demo
-`A ⇌ B` network is used.
+`A ⇌ B` network is used. Species names must be non-empty and unique; the
+phase-portrait chart and diagnostics resolve species by ID.
 
 ## Integration
 

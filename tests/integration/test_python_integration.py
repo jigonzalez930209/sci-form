@@ -1089,7 +1089,29 @@ def test_chart_builders_validate_and_report_series():
         sci_form.compute_arrhenius_chart([300.0], [0.0])
 
     portrait = sci_form.compute_phase_portrait_chart(n_steps=5)
+    assert portrait.title == "Phase Portrait"
     assert len(portrait.series[0].x) == 5
+    assert len(portrait.series[0].x) == len(portrait.series[0].y)
+    duplicate_network = {
+        "species": ["A", "A"],
+        "steps": [
+            {
+                "step_id": "A->A",
+                "activation_free_energy_ev": 0.5,
+                "reaction_free_energy_ev": 0.0,
+                "prefactor_s_inv": None,
+            }
+        ],
+        "stoichiometry": [[[0, -1.0], [1, 1.0]]],
+        "initial_populations": [1.0, 0.0],
+        "total_time_s": 0.001,
+        "n_frames": 5,
+        "state": {"temperature_k": 298.15, "pressure_bar": 1.0},
+    }
+    with pytest.raises(ValueError):
+        sci_form.compute_phase_portrait_chart(json.dumps(duplicate_network), 5)
+    with pytest.raises(ValueError):
+        sci_form.solve_microkinetic_network(json.dumps(duplicate_network), 5)
     with pytest.raises(ValueError):
         sci_form.compute_phase_portrait_chart(n_steps=1)
 

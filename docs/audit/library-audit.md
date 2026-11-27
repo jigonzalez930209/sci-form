@@ -148,6 +148,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-076 | `compute_thermal_prop_chart` (Python/WASM) | FIXED | **Behaviour:** ΔG‡=0.2 eV, ΔG_rxn=10 eV at 300/400 K returns two finite series (`arrhenius`, `equilibrium_constant`), with `ln(K_eq)[0] = -386.81727071834405`. **Fixes:** extreme reaction free energies made `K_eq` underflow/overflow and the chart contained `-inf`/`inf`; both bindings now validate every `ln(K_eq)` and return an input error. Empty temperature grids were already rejected. **Docs:** documented the finite-`ln(K)` contract in [HTST](/algorithm/transition-state-theory). **Tests:** Python `test_thermal_property_chart_rejects_non_finite_ln_k`, Node thermal-chart cases. |
 
+| LIB-077 | `compute_phase_portrait_chart` / `solve_microkinetic_network` | FIXED | **Behaviour:** the built-in A⇌B demo returns a 5-frame phase portrait with equal x/y lengths and a finite trajectory. **Fix:** the core accepted duplicate or empty species names, so the phase-portrait chart resolved both axes to the first duplicate ID and plotted a diagonal; the network solver now rejects empty/duplicate species names. **Docs:** documented the unique-ID contract in [microkinetic networks](/algorithm/microkinetic-networks). **Tests:** `microkinetic_network_rejects_duplicate_species_names`, expanded `test_chart_builders_validate_and_report_series`, Node duplicate-network phase-portrait case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
