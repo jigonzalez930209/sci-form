@@ -1470,8 +1470,9 @@ def compute_uv_vis_spectrum(
 ) -> UvVisSpectrum
 ```
 
-Exploratory UV-Vis-like spectrum from EHT MO energy differences. `energies_ev` in **eV**,
-`wavelengths_nm` in **nm**.
+Exploratory UV-Vis-like spectrum from EHT MO energy differences. `energies_ev` in **eV**;
+each peak has `energy_ev` (eV) and `wavelength_nm` (nm). `sigma` is in eV. There is no
+top-level `wavelengths_nm` field.
 
 > **Deprecated alias:** `uvvis_spectrum` → `compute_uv_vis_spectrum`.
 

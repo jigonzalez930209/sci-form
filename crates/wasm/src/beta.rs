@@ -394,14 +394,17 @@ pub fn beta_compute_cpm_charges(
 /// Returns JSON: `{ "beta_modules": ["kpm", "mbh", "randnla", "riemannian", "cpm"] }`
 #[wasm_bindgen]
 pub fn beta_modules_info() -> String {
+    // KPM, RandNLA and CPM are re-exported from core and always present in
+    // the beta subpath; MBH and Riemannian remain feature-gated.
+    let mut modules = vec!["kpm", "randnla", "cpm"];
+    if cfg!(feature = "beta-mbh") {
+        modules.push("mbh");
+    }
+    if cfg!(feature = "beta-riemannian") {
+        modules.push("riemannian");
+    }
     serde_json::json!({
-        "beta_modules": [
-            "kpm",
-            "mbh",
-            "randnla",
-            "riemannian",
-            "cpm"
-        ],
+        "beta_modules": modules,
         "stability": "beta — validated, approaching stable",
         "version": env!("CARGO_PKG_VERSION"),
     })

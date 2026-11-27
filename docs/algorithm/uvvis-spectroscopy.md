@@ -5,6 +5,28 @@ sci-form implements a simplified Tamm-Dancoff approximation (sTDA) for UV-Vis ab
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
 
+## Two related entry points
+
+This page documents the sTDA-style workflow (`compute_stda_uvvis`). The root
+function `compute_uv_vis_spectrum` is a lower-cost **exploratory EHT-like**
+spectrum, not the same method:
+
+| | `compute_stda_uvvis` | `compute_uv_vis_spectrum` |
+|---|---|---|
+| Transition model | sTDA-style enumeration | EHT MO energy differences |
+| Intensity | oscillator strengths | coefficient-overlap proxy |
+| Default window | 0.5–12 eV | 0.5–8 eV |
+| Default σ | 0.3 eV | 0.25 eV |
+| Default points | 500 | 600 |
+| Returned peaks | all excitations | dominant 24 at most |
+
+`compute_uv_vis_spectrum` validates `sigma > 0`, finite `e_min < e_max` and
+`n_points >= 2`. It returns `energies_ev`, `intensities`, `peaks`, `sigma`
+and `notes`; each peak carries `energy_ev`, `wavelength_nm`, `intensity`,
+`from_mo` and `to_mo`. It is a qualitative visualization aid (no CI/TDDFT).
+For water at the defaults it returns 600 points and 6 peaks, with maximum
+intensity 1.973627074110215.
+
 ## Overview
 
 <SvgDiagram src="/svg/spectroscopy-overview.svg" alt="One embedded geometry feeding UV-Vis, IR and 1H NMR tracks, each with real sci-form output." />

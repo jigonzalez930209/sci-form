@@ -1542,6 +1542,26 @@ pub fn compute_uv_vis_spectrum(
     n_points: usize,
 ) -> Result<reactivity::UvVisSpectrum, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(SciFormError::validation(format!(
+            "sigma must be finite and > 0 (got {sigma})"
+        )));
+    }
+    if !e_min.is_finite() || !e_max.is_finite() {
+        return Err(SciFormError::validation(format!(
+            "e_min/e_max must be finite (got {e_min}, {e_max})"
+        )));
+    }
+    if e_max <= e_min {
+        return Err(SciFormError::validation(format!(
+            "e_max must be greater than e_min (got {e_min}..{e_max})"
+        )));
+    }
+    if n_points < 2 {
+        return Err(SciFormError::validation(
+            "n_points must be >= 2".to_string(),
+        ));
+    }
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(reactivity::compute_uv_vis_like_spectrum(
         &eht_result,
@@ -4389,6 +4409,40 @@ mod tests {
             compute_md_trajectory_nvt("CCO", &conf.coords, 12, 0.25, 17, 300.0, 10.0).unwrap();
         assert_eq!(trj.frames.len(), 13);
         assert!(trj.frames.iter().all(|f| f.temperature_k.is_finite()));
+    }
+
+    #[test]
+    fn test_uv_vis_spectrum_validates_parameters_and_grid() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [0.9572, 0.0, 0.0],
+            [-0.239987, 0.927297, 0.0],
+        ];
+        let ok = compute_uv_vis_spectrum(&elements, &positions, 0.25, 0.5, 8.0, 600).unwrap();
+        assert_eq!(ok.energies_ev.len(), 600);
+        assert_eq!(ok.intensities.len(), 600);
+        assert!((ok.energies_ev[0] - 0.5).abs() < 1e-12);
+        assert!((ok.energies_ev[599] - 8.0).abs() < 1e-12);
+        assert!((ok.sigma - 0.25).abs() < 1e-15);
+        assert!(ok.intensities.iter().all(|value| value.is_finite()));
+        assert!(!ok.peaks.is_empty() && ok.peaks.len() <= 24);
+
+        for (sigma, e_min, e_max, n_points) in [
+            (0.0, 0.5, 8.0, 600),
+            (-0.25, 0.5, 8.0, 600),
+            (f64::NAN, 0.5, 8.0, 600),
+            (0.25, 2.0, 1.0, 600),
+            (0.25, f64::NAN, 8.0, 600),
+            (0.25, 0.5, f64::NAN, 600),
+            (0.25, 0.5, 8.0, 1),
+        ] {
+            assert!(
+                compute_uv_vis_spectrum(&elements, &positions, sigma, e_min, e_max, n_points)
+                    .is_err(),
+                "sigma={sigma}, window={e_min}..{e_max}, n_points={n_points}"
+            );
+        }
     }
 
     #[test]

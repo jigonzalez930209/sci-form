@@ -1724,6 +1724,59 @@ test('Alpha SDR embeds distance pairs and validates inputs', () => {
   }
 });
 
+test('UV-Vis spectrum validates parameters and returns finite output', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.compute_uv_vis_spectrum('[8,1,1]', water, 0.25, 0.5, 8.0, 600));
+  assert(!result.error, `UV-Vis error: ${result.error}`);
+  assert(result.energies_ev.length === 600 && result.intensities.length === 600, 'grid');
+  assert(Math.abs(result.energies_ev[0] - 0.5) < 1e-12, 'grid start');
+  assert(Math.abs(result.energies_ev[599] - 8.0) < 1e-12, 'grid end');
+  assert(result.sigma === 0.25, 'sigma echoed');
+  assert(result.peaks.length > 0 && result.peaks.length <= 24, 'peak limit');
+  assert(result.energies_ev.every(Number.isFinite), 'finite grid');
+  assert(result.intensities.every(Number.isFinite), 'finite intensity');
+  assert(Math.abs(Math.max(...result.intensities) - 1.973627074110215) < 1e-12, 'reference maximum');
+
+  for (const args of [
+    ['[8,1,1]', water, 0, 0.5, 8.0, 600],
+    ['[8,1,1]', water, -0.25, 0.5, 8.0, 600],
+    ['[8,1,1]', water, Number.NaN, 0.5, 8.0, 600],
+    ['[8,1,1]', water, 0.25, 2.0, 1.0, 600],
+    ['[8,1,1]', water, 0.25, Number.NaN, 8.0, 600],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 1],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_uv_vis_spectrum(...args)).error !== undefined,
+      'invalid UV-Vis parameters must be an error',
+    );
+  }
+  for (const [elements, coords] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+    ['[]', '[]'],
+    ['[0,1,1]', water],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_uv_vis_spectrum(elements, coords, 0.25, 0.5, 8.0, 600)).error !== undefined,
+      'invalid geometry must be an error',
+    );
+  }
+});
+
+test('Module metadata reflects compiled feature sets', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const a = JSON.parse(alpha.alpha_modules_info());
+  const b = JSON.parse(beta.beta_modules_info());
+  assert(Array.isArray(a.alpha_modules) && a.alpha_modules.length > 0, 'alpha modules');
+  assert(a.version.startsWith('2.'), 'alpha version');
+  assert(typeof a.stability === 'string' && a.stability.length > 0, 'alpha stability');
+  assert(Array.isArray(b.beta_modules), 'beta modules');
+  assert(b.beta_modules.includes('kpm') && b.beta_modules.includes('randnla') && b.beta_modules.includes('cpm'), 'core beta modules');
+  assert(b.version === a.version, 'shared version');
+  assert(new Set(b.beta_modules).size === b.beta_modules.length, 'no duplicate beta modules');
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

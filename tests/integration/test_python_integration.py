@@ -2131,6 +2131,43 @@ def test_alpha_sdr_embedding_and_validation():
             alpha.alpha_sdr_embed(*args, **kwargs)
 
 
+def test_compute_uv_vis_spectrum_limits_and_values():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_uv_vis_spectrum([8, 1, 1], water)
+    assert len(result.energies_ev) == len(result.intensities) == 600
+    assert result.energies_ev[0] == pytest.approx(0.5)
+    assert result.energies_ev[-1] == pytest.approx(8.0)
+    assert result.sigma == pytest.approx(0.25)
+    assert result.peaks
+    assert len(result.peaks) <= 24
+    assert all(math.isfinite(value) for value in result.energies_ev + result.intensities)
+    assert max(result.intensities) == pytest.approx(1.973627074110215, abs=1e-12)
+    assert all(0.0 <= peak.from_mo < peak.to_mo for peak in result.peaks)
+    assert all(peak.energy_ev > 0.0 and peak.wavelength_nm > 0.0 for peak in result.peaks)
+
+    for kwargs in [
+        {"sigma": 0.0},
+        {"sigma": -0.25},
+        {"sigma": float("nan")},
+        {"n_points": 0},
+        {"n_points": 1},
+        {"e_min": 2.0, "e_max": 1.0},
+        {"e_min": float("nan")},
+        {"e_max": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_uv_vis_spectrum([8, 1, 1], water, **kwargs)
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([], []),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_uv_vis_spectrum(elements, coords)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_uv_vis_spectrum([0, 1, 1], water)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

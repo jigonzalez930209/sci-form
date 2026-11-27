@@ -139,7 +139,9 @@ function beta_modules_info(): string
 ```
 
 Returns JSON `{"alpha_modules": [...], "stability": "...", "version": "..."}` and the `beta_`
-equivalent.
+equivalent. The lists are derived from the active Cargo features (MBH/Riemannian are omitted
+from `beta_modules` when their features are not built), so they describe the binary rather
+than a fixed catalogue.
 
 ---
 

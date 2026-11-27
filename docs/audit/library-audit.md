@@ -62,10 +62,17 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-030 | `alpha_sdr_embed` (Python/WASM) | FIXED | **Behaviour:** an equilateral triangle (all target distances 1.5 Å) embeds to coordinates with measured distances 1.5000000000000007/1.5000000000000004/1.5 Å, `converged=true` after 1 iteration, residual 1.78e-16, max distance error 6.66e-16 Å and `retries_avoided=0`. **Fixes:** the wrappers passed unvalidated triples into `sdr_embed`; zero atoms divided by zero, out-of-range indices panicked in the Gram matrix, and zero/NaN distances or invalid configs propagated. Added `SdrConfig::validate` and `sdr_embed_checked` (non-empty atom/pair sets, distinct in-range indices, finite positive distances, valid iteration/tolerance/SVT settings, finite result), routed Python/WASM through it, and made `SdrConfig` accept partial WASM JSON via `serde(default)`. **Docs:** corrected the duplicate heading and the false `{converged, iterations, final_violation}` schema; documented the nested convergence object, units, validation and measured example in [alpha](/experimental/alpha). **Tests:** `checked_sdr_rejects_invalid_inputs`, Python/Node SDR cases. |
 
+| LIB-031 | `alpha_modules_info` (WASM) | FIXED | **Behaviour:** returns `{alpha_modules, stability, version}`; the module list is derived from `cfg!(feature = "alpha-*")` and therefore reflects the compiled binary. **Fix:** none needed beyond documenting the feature-derived contract and adding a regression test; invalid input is impossible (no arguments). **Docs:** clarified in the TypeScript API that the list reflects active features. **Tests:** Node `Module metadata reflects compiled feature sets`. |
+
+| LIB-032 | `beta_modules_info` (WASM) | FIXED | **Behaviour:** returns `{beta_modules, stability, version}` with `kpm`, `randnla` and `cpm` always present (core re-exports), `mbh` only with `beta-mbh` and `riemannian` only with `beta-riemannian`. **Fix:** the old implementation returned all five names unconditionally, claiming MBH/Riemannian in builds that did not contain them. Replaced the hardcoded list with `cfg!` checks. **Docs:** feature-dependent behaviour documented. **Tests:** Node metadata case checks key presence, shared version and no duplicates. |
+
+| LIB-033 | `compute_uv_vis_spectrum` (Python/WASM) | FIXED | **Behaviour:** water at the defaults returns 600 finite points over 0.5–8 eV, σ=0.25, 6 dominant peaks and maximum intensity 1.973627074110215; peaks are sorted and capped at 24. **Fixes:** `sigma=0/negative/NaN` silently produced zero/NaN intensity, `n_points=0/1` was clamped to 2, reversed windows were clamped to 1e-6, NaN bounds produced NaN grids, and Python truncated extra coordinates. Added root validation (`sigma>0`, finite `e_min<e_max`, `n_points>=2`), Python 3N/empty/parameter checks with `ValueError`, and documented the exploratory method separately from sTDA. **Docs:** corrected the nonexistent top-level `wavelengths_nm` field and added the two-entry-point comparison and measured example to [UV-Vis](/algorithm/uvvis-spectroscopy). **Tests:** Python `test_compute_uv_vis_spectrum_limits_and_values`, Node UV-Vis case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-the remaining `beta_*`/`alpha_*` research exports, `compute_md_trajectory_npt`
-(if/when implemented), and the `evaluate_mlip` ONNX path.
+the remaining `beta_*`/`alpha_*` research exports and the remaining
+documentation/reference pages. `compute_reaction_dynamics` remains BLOCKED
+(LIB-010).
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.
