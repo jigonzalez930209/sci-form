@@ -133,7 +133,7 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 ### A2 — ReaxFF (`alpha-reaxff`)
 
 - Rust: `forcefield::reaxff::compute_reaxff_gradient(positions_flat, elements, params)` → `(energy_kcal_mol, gradient_flat)`; validates 3N/finite geometry and element coverage
-- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns components (LIB-018 under audit)
+- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns components whose total matches the gradient energy
 - WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total}`; `alpha_compute_eem_charges`
 - Default parameters cover H, C, N and O only; unsupported elements are errors
   - **Parallelized** (with `features = ["parallel"]`): each coordinate displacement independent

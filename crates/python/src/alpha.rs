@@ -148,7 +148,7 @@ mod dft_py {
 mod reaxff_py {
     use pyo3::prelude::*;
     use sci_form_core::forcefield::reaxff::{
-        bond_order::compute_bond_orders, eem::solve_eem, energy::compute_bonded_energy,
+        bond_order::compute_bond_orders_pairs, eem::solve_eem, energy::compute_bonded_energy,
         gradients::compute_reaxff_gradient, nonbonded::compute_nonbonded_energy_excluding,
         params::ReaxffParams,
     };
@@ -245,7 +245,7 @@ mod reaxff_py {
             .map(|&z| sci_form_core::forcefield::reaxff::eem::default_eem_params(z))
             .collect();
         let charges = solve_eem(&coords, &eem_params, 0.0).map_err(crate::errors::engine_error)?;
-        let bo = compute_bond_orders(&coords, &params.atom_params, params.cutoff);
+        let bo = compute_bond_orders_pairs(&coords, &params.atom_params, &params, params.cutoff);
         let bo_sigma: Vec<Vec<f64>> = bo
             .iter()
             .map(|row| row.iter().map(|bond| bond.sigma).collect())

@@ -1375,6 +1375,10 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
     'component sum',
   );
   assert(
+    Math.abs(breakdown.total - gradient.energy_kcal_mol) < 1e-9,
+    'energy breakdown matches the gradient energy',
+  );
+  assert(
     [breakdown.bonded, breakdown.coulomb, breakdown.van_der_waals, breakdown.total].every(
       Number.isFinite,
     ),

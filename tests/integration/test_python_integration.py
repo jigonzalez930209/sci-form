@@ -1799,6 +1799,7 @@ def test_alpha_reaxff_gradient_validation_and_parity():
     assert breakdown.total == pytest.approx(
         breakdown.bonded + breakdown.coulomb + breakdown.van_der_waals, abs=1e-9
     )
+    assert breakdown.total == pytest.approx(gradient.energy_kcal_mol, abs=1e-9)
 
     for elements, coords in [
         ([8, 1, 1], water[:-1]),

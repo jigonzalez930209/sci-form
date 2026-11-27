@@ -163,6 +163,54 @@ fn nonbonded_zero_coulomb_for_neutral_atoms() {
 
 // ─── ReaxFF gradient (full pipeline) ─────────────────────────────────────────
 
+/// The component breakdown must equal the analytical gradient energy.
+#[test]
+fn reaxff_energy_components_match_analytic_total() {
+    use sci_form::forcefield::reaxff::bond_order::compute_bond_orders_pairs;
+    use sci_form::forcefield::reaxff::nonbonded::compute_nonbonded_energy_excluding;
+
+    let systems: &[(&[u8], &[f64])] = &[
+        (&[1, 1], &[0.0, 0.0, 0.0, 0.74, 0.0, 0.0]),
+        (
+            &[8, 1, 1],
+            &[0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0],
+        ),
+        (
+            &[6, 1, 1, 1, 1],
+            &[
+                0.0, 0.0, 0.0, 0.629, 0.629, 0.629, -0.629, -0.629, 0.629, -0.629, 0.629, -0.629,
+                0.629, -0.629, -0.629,
+            ],
+        ),
+    ];
+    let base = ReaxffParams::default_chon();
+    for (elements, positions) in systems {
+        let params = base.for_elements(elements).unwrap();
+        let (e_analytic, _) = compute_reaxff_gradient(positions, elements, &params).unwrap();
+        let eem_params: Vec<_> = elements.iter().map(|&z| default_eem_params(z)).collect();
+        let charges = solve_eem(positions, &eem_params, 0.0).unwrap();
+        let bo = compute_bond_orders_pairs(positions, &params.atom_params, &params, params.cutoff);
+        let bo_sigma: Vec<Vec<f64>> = bo
+            .iter()
+            .map(|row| row.iter().map(|bond| bond.sigma).collect())
+            .collect();
+        let bonded = compute_bonded_energy(positions, &bo, &params);
+        let (vdw, coulomb) = compute_nonbonded_energy_excluding(
+            positions,
+            &charges,
+            elements,
+            params.cutoff,
+            &bo_sigma,
+            0.3,
+        );
+        let total = bonded.total + coulomb + vdw;
+        assert!(
+            (total - e_analytic).abs() < 1e-9,
+            "{elements:?}: components {total} vs analytic {e_analytic}"
+        );
+    }
+}
+
 /// Invalid geometry, unsupported elements and non-finite coordinates must be
 /// rejected instead of falling back to the last available element parameters.
 #[test]

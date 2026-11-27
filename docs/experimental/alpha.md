@@ -209,10 +209,14 @@ The deprecated alias is `reaxff_gradient`.
 | Water | 3 | −317.737 | 9 | −8.5e-14 |
 | Methane | 5 | −454.554 | 15 | −4.3e-14 |
 
-The near-zero sum is Newton's third law for an isolated molecule. The energy
-breakdown wrapper `alpha_compute_reaxff_energy` is a separate entry point; its
-component sum does not yet match the analytical gradient energy (recorded as
-LIB-018), so do not use it as a consistency check for the gradient.
+The near-zero sum is Newton's third law for an isolated molecule.
+
+The companion `alpha_compute_reaxff_energy` returns the component breakdown
+`{bonded, coulomb, van_der_waals, total}`. Its `total` matches the analytical
+gradient energy exactly (water −317.737239, H₂ −145.703488, methane
+−454.554071 kcal/mol) because both use the over-coordinated pair bond orders
+and the same shielded non-bonded terms. The components for water are
+`bonded=-293.214501`, `coulomb=-161.453765`, `van_der_waals=136.931027`.
 
 ### Parallelization
 

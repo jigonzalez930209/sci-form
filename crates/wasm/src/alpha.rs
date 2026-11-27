@@ -74,9 +74,10 @@ pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) 
         Ok(charges) => charges,
         Err(e) => return json_error(&e),
     };
-    let bo = sci_form::forcefield::reaxff::bond_order::compute_bond_orders(
+    let bo = sci_form::forcefield::reaxff::bond_order::compute_bond_orders_pairs(
         &flat,
         &params.atom_params,
+        &params,
         params.cutoff,
     );
     let bo_sigma: Vec<Vec<f64>> = bo
