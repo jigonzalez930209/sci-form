@@ -1629,6 +1629,33 @@ test('Ensemble J-couplings validate conformer size and finiteness', () => {
   }
 });
 
+test('GSM+MBH+HTST adapter reports a measured ethane barrier', () => {
+  const reactant = JSON.stringify(JSON.parse(wasm.embed('CC', 1)).coords);
+  const product = JSON.stringify(JSON.parse(wasm.embed('CC', 2)).coords);
+  const result = JSON.parse(
+    wasm.analyze_gsm_mbh_htst_step(
+      'CC', reactant, product, 'uff', 298.15, 1.0,
+    ),
+  );
+  assert(!result.error, `GSM+MBH+HTST error: ${result.error}`);
+  assert(result.method === 'uff' && result.converged === true, 'adapter metadata');
+  assert(Math.abs(result.barrier_kcal_mol - 2.3296949072539617) < 1e-9, 'barrier');
+  assert(Math.abs(result.imaginary_frequency_cm1 + 123.05798463964997) < 1e-6, 'imaginary mode');
+  assert(result.n_nodes === 11 && result.energy_evaluations === 3600, 'path metadata');
+  for (const args of [
+    ['CC', reactant.slice(0, -2), product, 'uff', 298.15, 1.0],
+    ['CC', reactant, product.slice(0, -2), 'uff', 298.15, 1.0],
+    ['CC', reactant, reactant, 'uff', 298.15, 1.0],
+    ['CC', reactant, product, 'uff', 0, 1.0],
+    ['CC', reactant, product, 'uff', 298.15, 0],
+  ]) {
+    assert(
+      JSON.parse(wasm.analyze_gsm_mbh_htst_step(...args)).error !== undefined,
+      'invalid GSM+MBH+HTST input must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

@@ -54,6 +54,19 @@ $\Delta G_\mathrm{rxn} = 0.1$ eV, $T = 298.15$ K):
 - The thermodynamic-state pressure must be finite and positive. The CLI fixes
   it at 1 bar; it does not enter the Eyring expression.
 
+## GSM + MBH -> HTST adapter
+
+`analyze_gsm_mbh_htst_step` chains a GSM transition-state search, MBH
+frequencies at the found TS and the HTST rate evaluation. Both endpoints must
+be finite, distinct, flat `3N` arrays with exactly the molecule's atom count;
+temperature and pressure must be finite and positive. Invalid input raises
+`ValueError` in Python and returns `{"error": "..."}` in WASM.
+
+Measured ethane torsion (`CC`, UFF, endpoints from seeds 1/2, 298.15 K):
+barrier 2.3296949072539617 kcal/mol, reverse 2.5448965043172294 kcal/mol, TS
+energy 4.077237307738234 kcal/mol, imaginary mode −123.05798463964997 cm⁻¹,
+11 nodes, 3600 energy evaluations, `k_f = 7.231890603820995e10 s⁻¹`.
+
 ## Validation and limits
 
 - **F87a**: Eyring rates and the equilibrium constant match a CODATA closed

@@ -1895,6 +1895,64 @@ def test_qmmm_mechanical_embedding_and_xtb_spin_gate():
         sci_form.compute_qmmm_energy(json.dumps(system), "not-json")
 
 
+def test_gsm_mbh_htst_step_contract_and_measured_barrier():
+    reactant = list(sci_form.embed("CC", 1).coords)
+    product = list(sci_form.embed("CC", 2).coords)
+    result = json.loads(
+        sci_form.analyze_gsm_mbh_htst_step(
+            "CC",
+            reactant,
+            product,
+            method="uff",
+            step_id="ethane-torsion",
+            temperature_k=298.15,
+            pressure_bar=1.0,
+        )
+    )
+    assert result["method"] == "uff"
+    assert result["step_id"] == "ethane-torsion"
+    assert result["converged"] is True
+    assert result["barrier_kcal_mol"] == pytest.approx(2.3296949072539617, abs=1e-9)
+    assert result["reverse_barrier_kcal_mol"] == pytest.approx(
+        2.5448965043172294, abs=1e-9
+    )
+    assert result["ts_energy_kcal_mol"] == pytest.approx(4.077237307738234, abs=1e-9)
+    assert result["imaginary_frequency_cm1"] == pytest.approx(-123.05798463964997, abs=1e-9)
+    assert result["n_blocks"] == 0 and result["n_flexible"] == 8
+    assert result["n_nodes"] == 11 and result["energy_evaluations"] == 3600
+    assert result["forward_rate_s_inv"] == pytest.approx(72318906038.20995, rel=1e-9)
+    assert result["reverse_rate_s_inv"] == pytest.approx(50293046341.01373, rel=1e-9)
+    assert result["equilibrium_constant"] == pytest.approx(1.4379503987061972, abs=1e-12)
+
+    for args in [
+        ("CC", reactant[:-1], product, "uff"),
+        ("CC", reactant, product[:-1], "uff"),
+        ("CC", reactant, reactant, "uff"),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.analyze_gsm_mbh_htst_step(
+                *args, temperature_k=298.15, pressure_bar=1.0
+            )
+    with pytest.raises(ValueError):
+        sci_form.analyze_gsm_mbh_htst_step(
+            "CC", reactant, product, method="foo"
+        )
+    for kwargs in [
+        {"temperature_k": 0.0},
+        {"temperature_k": float("nan")},
+        {"pressure_bar": 0.0},
+        {"pressure_bar": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.analyze_gsm_mbh_htst_step(
+                "CC", reactant, product, method="uff", **kwargs
+            )
+    with pytest.raises(ValueError):
+        sci_form.analyze_gsm_mbh_htst_step(
+            "not_a_smiles", reactant, product, method="uff"
+        )
+
+
 def test_microkinetic_network_and_steady_state_validation():
     network = json.loads(sci_form.solve_microkinetic_network(n_steps=20))
     assert network["n_steps"] == 20
