@@ -2003,7 +2003,7 @@ pub fn compute_rmsd(coords: &[f64], reference: &[f64]) -> f64 {
 /// ```
 pub fn compute_uff_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    validate_uff_geometry(&mol, coords)?;
+    validate_force_field_geometry(&mol, coords)?;
     let n = mol.graph.node_count();
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let mut gradient = vec![0.0f64; n * 3];
@@ -2014,7 +2014,10 @@ pub fn compute_uff_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormEr
     Ok(energy)
 }
 
-fn validate_uff_geometry(mol: &graph::Molecule, coords: &[f64]) -> Result<(), SciFormError> {
+fn validate_force_field_geometry(
+    mol: &graph::Molecule,
+    coords: &[f64],
+) -> Result<(), SciFormError> {
     let elements: Vec<u8> = mol.graph.node_weights().map(|atom| atom.element).collect();
     crate::validation::validate_flat_geometry(&elements, coords).map_err(SciFormError::geometry)
 }
@@ -2035,8 +2038,9 @@ fn validate_uff_geometry(mol: &graph::Molecule, coords: &[f64]) -> Result<(), Sc
 ///
 /// # Errors
 ///
-/// Returns `Err` when the SMILES string cannot be parsed, or when `coords`
-/// does not have exactly `3 × n_atoms` entries.
+/// Returns `Err` when the SMILES string cannot be parsed, when the molecule is
+/// empty, when `coords` does not have exactly `3 × n_atoms` finite entries, or
+/// when the evaluated energy is not finite.
 ///
 /// # Examples
 ///
@@ -2047,19 +2051,15 @@ fn validate_uff_geometry(mol: &graph::Molecule, coords: &[f64]) -> Result<(), Sc
 /// ```
 pub fn compute_mmff94_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    let n = mol.graph.node_count();
-    if coords.len() != n * 3 {
-        return Err(SciFormError::geometry(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n
-        )));
-    }
+    validate_force_field_geometry(&mol, coords)?;
     let terms = forcefield::mmff94::Mmff94Builder::build_typed(
         &mol,
         forcefield::mmff94::Mmff94Variant::Mmff94,
     );
     let (energy, _grad) = forcefield::mmff94::Mmff94Builder::total_energy(&terms, coords);
+    if !energy.is_finite() {
+        return Err(SciFormError::numerical("MMFF94 energy is not finite"));
+    }
     Ok(energy)
 }
 
@@ -2073,7 +2073,7 @@ pub fn compute_uff_energy_breakdown(
     coords: &[f64],
 ) -> Result<Vec<(String, f64)>, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    validate_uff_geometry(&mol, coords)?;
+    validate_force_field_geometry(&mol, coords)?;
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let terms: Vec<(String, f64)> = ff
         .energy_breakdown_aggregated(coords)
@@ -2096,22 +2096,21 @@ pub fn compute_mmff94_energy_breakdown(
     coords: &[f64],
 ) -> Result<Vec<(String, f64)>, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    let n = mol.graph.node_count();
-    if coords.len() != n * 3 {
-        return Err(SciFormError::geometry(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n
-        )));
-    }
+    validate_force_field_geometry(&mol, coords)?;
     let terms = forcefield::mmff94::Mmff94Builder::build_typed(
         &mol,
         forcefield::mmff94::Mmff94Variant::Mmff94,
     );
-    Ok(forcefield::traits::aggregate_breakdown(&terms, coords)
+    let breakdown: Vec<(String, f64)> = forcefield::traits::aggregate_breakdown(&terms, coords)
         .into_iter()
         .map(|(kind, energy)| (kind.to_string(), energy))
-        .collect())
+        .collect();
+    if breakdown.iter().any(|(_, energy)| !energy.is_finite()) {
+        return Err(SciFormError::numerical(
+            "MMFF94 energy breakdown is not finite",
+        ));
+    }
+    Ok(breakdown)
 }
 
 /// Compute PM3 semi-empirical energy and orbital information.
@@ -3371,7 +3370,7 @@ pub fn compute_uff_energy_with_aromatic_heuristics(
     coords: &[f64],
 ) -> Result<reactivity::UffHeuristicEnergy, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    validate_uff_geometry(&mol, coords)?;
+    validate_force_field_geometry(&mol, coords)?;
     let n = mol.graph.node_count();
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let mut gradient = vec![0.0f64; n * 3];
@@ -4254,6 +4253,17 @@ mod tests {
             "breakdown {sum} vs total {total}: {breakdown:?}"
         );
         assert!(!breakdown.is_empty());
+        assert!(
+            (total - 2.3253890756250906).abs() < 1e-9,
+            "unexpected MMFF94 total: {total}"
+        );
+
+        let mut bad = conf.coords.clone();
+        bad[0] = f64::NAN;
+        assert!(compute_mmff94_energy("CCO", &bad).is_err());
+        assert!(compute_mmff94_energy_breakdown("CCO", &bad).is_err());
+        assert!(compute_mmff94_energy("", &[]).is_err());
+        assert!(compute_mmff94_energy_breakdown("", &[]).is_err());
     }
 
     #[test]

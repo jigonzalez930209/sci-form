@@ -1434,8 +1434,8 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_md_trajectory` | Run short exploratory molecular dynamics with Velocity Verlet (NVE-like). |
 | `sci_form::compute_md_trajectory_nvt` | Run short exploratory molecular dynamics with Velocity Verlet + Berendsen NVT thermostat. |
 | `sci_form::compute_ml_descriptors` | Compute molecular descriptors for ML property prediction. |
-| `sci_form::compute_mmff94_energy` | Compute MMFF94 force field energy for a molecule. |
-| `sci_form::compute_mmff94_energy_breakdown` | Per-term-type MMFF94 energy breakdown (kcal/mol) for a molecule. |
+| `sci_form::compute_mmff94_energy` | Compute MMFF94 force field energy for a molecule. See [MMFF94](/algorithm/force-fields#3-mmff94-force-field). |
+| `sci_form::compute_mmff94_energy_breakdown` | Per-term-type MMFF94 energy breakdown (kcal/mol) for a molecule. See [MMFF94](/algorithm/force-fields#3-mmff94-force-field). |
 | `sci_form::compute_mp2_energy` | Compute the conventional closed-shell MP2 correlation energy. |
 | `sci_form::compute_nmr_spectrum` | Generate a complete NMR spectrum from SMILES. |
 | `sci_form::compute_nmr_spectrum_with_coords` | Generate a complete NMR spectrum from SMILES and optional 3D coordinates. |

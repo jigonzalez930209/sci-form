@@ -720,7 +720,8 @@ for the formula, measured benzene values and validation contract.
 function compute_mmff94_energy(smiles: string, coords: string): string
 ```
 
-`{"energy": 3.058318, "unit": "kcal/mol"}` — complete MMFF94 energy (bond, angle, stretch-bend, out-of-plane, torsion, vdW, electrostatics).
+`{"energy": 3.058318, "unit": "kcal/mol"}` — complete MMFF94 energy (bond, angle, stretch-bend, out-of-plane, torsion, vdW, electrostatics). See [MMFF94](/algorithm/force-fields#3-mmff94-force-field)
+for the measured ethanol total and validation contract.
 
 ### `compute_empirical_pka`
 

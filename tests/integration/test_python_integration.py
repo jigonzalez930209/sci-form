@@ -325,6 +325,22 @@ def test_uff_aromatic_heuristic_and_geometry_validation():
 
 def test_mmff94_energy():
     assert finite(sci_form.mmff94_energy("CCO", CCO))
+    coords = list(sci_form.embed("CCO", 42).coords)
+    energy = sci_form.compute_mmff94_energy("CCO", coords)
+    assert energy == pytest.approx(2.3253890756250906, abs=1e-9)
+
+    bad = coords.copy()
+    bad[0] = float("nan")
+    for fn in (
+        sci_form.compute_mmff94_energy,
+        sci_form.compute_mmff94_energy_breakdown,
+    ):
+        with pytest.raises(ValueError):
+            fn("CCO", bad)
+        with pytest.raises(ValueError):
+            fn("", [])
+        with pytest.raises(ValueError):
+            fn("CCO", coords[:-1])
 
 
 def test_pm3():
@@ -787,6 +803,29 @@ def test_mmff94_energy_breakdown():
     assert terms
     total = sum(value for _, value in terms)
     assert abs(total - sci_form.compute_mmff94_energy("CCO", CCO)) < 1e-6
+
+    embedded = sci_form.compute_mmff94_energy_breakdown(
+        "CCO", list(sci_form.embed("CCO", 42).coords)
+    )
+    assert [name for name, _ in embedded] == [
+        "bond",
+        "angle",
+        "stretch_bend",
+        "torsion",
+        "vdw",
+    ]
+    expected = [
+        1.3913486280932996,
+        3.1273972497932854,
+        -0.7329293668360718,
+        -2.21633624454027,
+        0.7559088091148465,
+    ]
+    for (_, value), target in zip(embedded, expected):
+        assert value == pytest.approx(target, abs=1e-9)
+    assert sum(value for _, value in embedded) == pytest.approx(
+        2.3253890756250906, abs=1e-9
+    )
 
 
 def test_tpsa():

@@ -856,7 +856,8 @@ for the formula, measured benzene values and validation contract.
 def compute_mmff94_energy(smiles: str, coords: list[float]) -> float
 ```
 
-Complete MMFF94 force-field energy in **kcal/mol**: bond, angle, stretch-bend, out-of-plane, torsion, buffered 14-7 van der Waals and buffered Coulomb electrostatics with PBCI/BCI partial charges.
+Complete MMFF94 force-field energy in **kcal/mol**: bond, angle, stretch-bend, out-of-plane, torsion, buffered 14-7 van der Waals and buffered Coulomb electrostatics with PBCI/BCI partial charges. See [MMFF94](/algorithm/force-fields#3-mmff94-force-field)
+for the measured ethanol total and validation contract.
 
 > **Deprecated alias:** `mmff94_energy` → `compute_mmff94_energy`.
 

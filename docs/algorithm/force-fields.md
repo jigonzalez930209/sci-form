@@ -229,6 +229,24 @@ result. Python raises `ValueError`; WASM returns `{"error": ...}`.
 
 The **Merck Molecular Force Field 94 (MMFF94)** is used for post-embedding energy refinement and geometry optimization of organic drug-like molecules. sci-form implements the **complete** MMFF94 energy expression with analytical gradients: quartic bond stretching, cubic angle bending, stretch-bend coupling, out-of-plane bending, three-term Fourier torsion, Halgren buffered 14-7 van der Waals and buffered Coulomb electrostatics with MMFF94 partial charges. `compute_mmff94_energy` reproduces RDKit's `MMFFGetMoleculeForceField().CalcEnergy()` to **2.8e-11 kcal/mol** on the seven-molecule F100 corpus; the partial charges match exactly and the atom types agree case by case. The published parameter tables, the atom typing and the partial-charge tables are all real (validated against RDKit's `Params.cpp`).
 
+At the embedded ethanol geometry (seed 42):
+
+```text
+total MMFF94 energy = 2.3253890756250906 kcal/mol
+
+bond          1.3913486280932996
+angle         3.1273972497932854
+stretch_bend -0.7329293668360718
+torsion      -2.21633624454027
+vdw           0.7559088091148465
+```
+
+`compute_mmff94_energy` and `compute_mmff94_energy_breakdown` share the same
+geometry contract as the UFF roots: exactly `3N` finite coordinates and a
+non-empty molecule. Non-finite coordinates or a non-finite total/term energy
+are errors, not `NaN` values. Python raises `ValueError`; WASM returns
+`{"error": ...}`.
+
 ### Atom Types
 
 MMFF94 assigns each heavy atom a chemical context type used to look up force constants:

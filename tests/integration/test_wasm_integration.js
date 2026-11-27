@@ -662,6 +662,36 @@ test('UFF aromatic heuristic reports raw, correction and corrected energy', () =
   );
 });
 
+test('MMFF94 total and breakdown share the geometry contract', () => {
+  const ethanol = JSON.parse(wasm.embed('CCO', 42));
+  assert(!ethanol.error, `ethanol embed error: ${ethanol.error}`);
+  const coords = JSON.stringify(ethanol.coords);
+  const total = JSON.parse(wasm.compute_mmff94_energy('CCO', coords));
+  assert(!total.error, `MMFF94 error: ${total.error}`);
+  assert(Math.abs(total.energy - 2.3253890756250906) < 1e-6, 'MMFF94 total');
+
+  const breakdown = JSON.parse(wasm.compute_mmff94_energy_breakdown('CCO', coords));
+  assert(!breakdown.error, `MMFF94 breakdown error: ${breakdown.error}`);
+  assert(breakdown.terms.length === 5, 'five MMFF94 terms');
+  const sum = breakdown.terms.reduce((acc, term) => acc + term.energy, 0);
+  assert(Math.abs(sum - total.energy) < 1e-6, 'MMFF94 terms sum to total');
+
+  for (const fn of ['compute_mmff94_energy', 'compute_mmff94_energy_breakdown']) {
+    assert(
+      JSON.parse(wasm[fn]('CCO', '[0,0,0]')).error !== undefined,
+      `${fn} must reject a coordinate length mismatch`,
+    );
+    assert(
+      JSON.parse(wasm[fn]('', '[]')).error !== undefined,
+      `${fn} must reject an empty molecule`,
+    );
+    assert(
+      JSON.parse(wasm[fn]('CCO', '[0,0,0,1e999]')).error !== undefined,
+      `${fn} must reject non-finite coordinate JSON`,
+    );
+  }
+});
+
 test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
   const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);
