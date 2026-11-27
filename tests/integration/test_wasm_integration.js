@@ -1160,6 +1160,51 @@ test('Gasteiger charges validate SMILES and configuration', () => {
   }
 });
 
+test('NMR spectrum validates triplets, window and nucleus', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const spectrum = JSON.parse(
+    wasm.compute_nmr_spectrum_with_coords('O', water, '1H', 0.02, 0, 12, 1000),
+  );
+  assert(!spectrum.error, `NMR error: ${spectrum.error}`);
+  assert(spectrum.ppm_axis.length === 1000, 'NMR grid');
+  assert(spectrum.ppm_axis[0] === 12 && spectrum.ppm_axis[999] === 0, 'NMR window');
+  assert(spectrum.peaks.length === 1, 'NMR peaks');
+  assert(Math.abs(spectrum.peaks[0].shift_ppm - 2.5) < 1e-12, 'NMR shift');
+  assert(spectrum.peaks[0].environment === 'alcohol_O-H', 'NMR environment');
+
+  const graph = JSON.parse(wasm.compute_nmr_spectrum('O', '1H', 0.02, 0, 12, 1000));
+  assert(!graph.error && graph.peaks.length === 1, 'graph-only NMR');
+  const couplings = JSON.parse(wasm.predict_nmr_couplings('O', water));
+  assert(!couplings.error && couplings.length === 1, 'NMR couplings');
+
+  for (const coords of [
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]',
+    '[0,0,0,NaN,0,0,-0.24,0.93,0]',
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_nmr_spectrum_with_coords('O', coords, '1H', 0.02, 0, 12, 1000)).error !== undefined,
+      'invalid NMR triplets must be an error',
+    );
+    assert(
+      JSON.parse(wasm.predict_nmr_couplings('O', coords)).error !== undefined,
+      'invalid coupling triplets must be an error',
+    );
+  }
+  for (const args of [
+    ['O', water, '1H', -0.01, 0, 12, 1000],
+    ['O', water, '1H', Number.NaN, 0, 12, 1000],
+    ['O', water, '1H', 0.02, 10, 0, 1000],
+    ['O', water, '1H', 0.02, 0, 12, 1],
+    ['O', water, 'foo', 0.02, 0, 12, 1000],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_nmr_spectrum_with_coords(...args)).error !== undefined,
+      'invalid NMR parameters must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

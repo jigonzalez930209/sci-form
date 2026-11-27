@@ -31,4 +31,6 @@ pub use shifts::{
     predict_chemical_shifts, predict_chemical_shifts_for_nucleus,
     predict_chemical_shifts_with_hose_database, ChemicalShift, NmrShiftResult, NucleusShiftSeries,
 };
-pub use spectrum::{compute_nmr_spectrum, NmrPeak, NmrSpectrum, PeakIntegration};
+pub use spectrum::{
+    compute_nmr_spectrum, validate_nmr_spectrum_params, NmrPeak, NmrSpectrum, PeakIntegration,
+};

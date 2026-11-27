@@ -318,11 +318,10 @@ pub fn compute_giao_nmr(
 /// Predict J-coupling constants.
 #[wasm_bindgen]
 pub fn predict_nmr_couplings(smiles: &str, coords_flat_json: &str) -> String {
-    let flat: Vec<f64> = match serde_json::from_str(coords_flat_json) {
+    let positions = match crate::helpers::parse_coords_triplets(coords_flat_json) {
         Ok(v) => v,
-        Err(e) => return json_error(&bad_json("'coords'", coords_flat_json, &e)),
+        Err(e) => return json_error(&e),
     };
-    let positions: Vec<[f64; 3]> = flat.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
     match sci_form::predict_nmr_couplings(smiles, &positions) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
@@ -358,11 +357,10 @@ pub fn compute_nmr_spectrum_with_coords(
     ppm_max: f64,
     n_points: usize,
 ) -> String {
-    let flat: Vec<f64> = match serde_json::from_str(coords_flat_json) {
+    let positions = match crate::helpers::parse_coords_triplets(coords_flat_json) {
         Ok(v) => v,
-        Err(e) => return json_error(&bad_json("'coords'", coords_flat_json, &e)),
+        Err(e) => return json_error(&e),
     };
-    let positions: Vec<[f64; 3]> = flat.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
     match sci_form::compute_nmr_spectrum_with_coords(
         smiles, &positions, nucleus, gamma, ppm_min, ppm_max, n_points,
     ) {

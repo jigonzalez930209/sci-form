@@ -285,7 +285,21 @@ fn compute_giao_nmr(
 #[pyfunction]
 #[pyo3(signature = (smiles, coords=vec![]))]
 fn predict_nmr_couplings(smiles: &str, coords: Vec<f64>) -> PyResult<Vec<JCouplingPy>> {
-    let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    if !coords.len().is_multiple_of(3) {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",
+            coords.len()
+        )));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    let positions: Vec<[f64; 3]> = coords
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
     if !positions.is_empty() {
         // The core validates the geometry too, but its message leaks the
         // Rust field name `positions`; the binding reports the canonical
@@ -362,7 +376,23 @@ fn compute_nmr_spectrum(
     ppm_max: f64,
     n_points: usize,
 ) -> PyResult<NmrSpectrumPy> {
-    let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    if !coords.len().is_multiple_of(3) {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",
+            coords.len()
+        )));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    sci_form_core::nmr::validate_nmr_spectrum_params(gamma, ppm_min, ppm_max, n_points)
+        .map_err(crate::errors::value_error)?;
+    let positions: Vec<[f64; 3]> = coords
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
     sci_form_core::compute_nmr_spectrum_with_coords(
         smiles, &positions, nucleus, gamma, ppm_min, ppm_max, n_points,
     )

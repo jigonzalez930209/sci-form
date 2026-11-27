@@ -342,6 +342,37 @@ pub fn compute_nmr_spectrum(
 /// The returned ppm axis runs from high to low, following the NMR
 /// convention. Only ¹H is split into multiplets; every other nucleus is
 /// rendered as singlets.
+/// Validate NMR spectrum rendering parameters.
+///
+/// `gamma = 0` is the documented sentinel for the nucleus-specific default
+/// linewidth; negative or non-finite values are rejected. The ppm window must
+/// be finite with `ppm_max > ppm_min`, and at least two grid points are
+/// required.
+pub fn validate_nmr_spectrum_params(
+    gamma: f64,
+    ppm_min: f64,
+    ppm_max: f64,
+    n_points: usize,
+) -> Result<(), String> {
+    if !gamma.is_finite() || gamma < 0.0 {
+        return Err(format!("gamma must be finite and >= 0 ppm (got {gamma})"));
+    }
+    if !ppm_min.is_finite() || !ppm_max.is_finite() {
+        return Err(format!(
+            "ppm window must be finite (got ppm_min={ppm_min}, ppm_max={ppm_max})"
+        ));
+    }
+    if ppm_max <= ppm_min {
+        return Err(format!(
+            "ppm_max ({ppm_max}) must be greater than ppm_min ({ppm_min})"
+        ));
+    }
+    if n_points < 2 {
+        return Err(format!("n_points must be >= 2 (got {n_points})"));
+    }
+    Ok(())
+}
+
 pub fn compute_nmr_spectrum_for_shifts(
     active_shifts: &[ChemicalShift],
     couplings: &[JCoupling],
@@ -537,6 +568,23 @@ fn pascal_row(n: usize) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_nmr_spectrum_parameters_are_validated() {
+        assert!(validate_nmr_spectrum_params(0.02, -2.0, 14.0, 2000).is_ok());
+        assert!(validate_nmr_spectrum_params(0.0, -2.0, 14.0, 2000).is_ok());
+        for (gamma, min, max, points) in [
+            (-0.01, -2.0, 14.0, 2000),
+            (f64::NAN, -2.0, 14.0, 2000),
+            (0.02, f64::NAN, 14.0, 2000),
+            (0.02, -2.0, f64::NAN, 2000),
+            (0.02, 14.0, -2.0, 2000),
+            (0.02, 2.0, 2.0, 2000),
+            (0.02, -2.0, 14.0, 1),
+        ] {
+            assert!(validate_nmr_spectrum_params(gamma, min, max, points).is_err());
+        }
+    }
 
     #[test]
     fn test_lorentzian_normalization() {

@@ -454,6 +454,11 @@ def test_nmr_shifts():
 
 def test_nmr_couplings():
     assert len(sci_form.nmr_couplings("CCO", CCO)) > 0
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    assert len(sci_form.predict_nmr_couplings("O", water)) == 1
+    for coords in [water[:-1], water + [1.0], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
+        with pytest.raises(ValueError):
+            sci_form.predict_nmr_couplings("O", coords)
 
 
 def test_ensemble_j_couplings():
@@ -461,7 +466,31 @@ def test_ensemble_j_couplings():
 
 
 def test_nmr_spectrum():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_nmr_spectrum("O", water, nucleus="1H")
+    assert len(result.ppm_axis) == 1000
+    assert result.ppm_axis[0] == 12.0 and result.ppm_axis[-1] == 0.0
+    assert result.nucleus == "H1" and result.gamma == 0.02
+    assert len(result.peaks) == 1
+    assert result.peaks[0].shift_ppm == 2.5
+    assert result.peaks[0].intensity == 2.0
+    assert result.peaks[0].multiplicity == "s"
+    assert result.peaks[0].environment == "alcohol_O-H"
     assert len(sci_form.nmr_spectrum("CCO").ppm_axis) > 0
+    for coords in [water[:-1], water + [1.0], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
+        with pytest.raises(ValueError):
+            sci_form.compute_nmr_spectrum("O", coords, nucleus="1H")
+    for kwargs in [
+        {"gamma": -0.01},
+        {"gamma": float("nan")},
+        {"gamma": float("inf")},
+        {"n_points": 1},
+        {"ppm_min": 10.0, "ppm_max": 0.0},
+        {"ppm_min": float("nan")},
+        {"nucleus": "foo"},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_nmr_spectrum("O", water, **kwargs)
 
 
 def test_hose_codes():

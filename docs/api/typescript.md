@@ -958,6 +958,10 @@ J-couplings averaged over a conformer ensemble with Boltzmann weighting.
 function compute_nmr_spectrum(smiles: string, nucleus: string, gamma: number, ppm_min: number, ppm_max: number, n_points: number): string
 ```
 
+`gamma` must be finite and >= 0 (`0` selects the nucleus default), `ppm_max > ppm_min`,
+`n_points >= 2`, and the nucleus must be supported; otherwise the result is
+`{"error": "..."}`.
+
 ```typescript
 interface NmrSpectrum {
   ppm_axis: number[];    // ppm
@@ -977,7 +981,9 @@ function compute_nmr_spectrum_with_coords(smiles: string, coords_flat_json: stri
 ```
 
 Coordinate-aware variant: with 3D coordinates the vicinal ³J couplings use the Karplus relation
-instead of the topology-only fallback.
+instead of the topology-only fallback. The flat coordinate array must be a finite multiple of
+three; a trailing partial triplet used to panic inside `chunks(3)` and now returns
+`{"error": "..."}`.
 
 ### `compute_giao_nmr`
 

@@ -2806,6 +2806,7 @@ pub fn compute_nmr_spectrum_with_coords(
     ppm_max: f64,
     n_points: usize,
 ) -> Result<nmr::NmrSpectrum, SciFormError> {
+    nmr::spectrum::validate_nmr_spectrum_params(gamma, ppm_min, ppm_max, n_points)?;
     let mol = graph::Molecule::from_smiles(smiles)?;
     if !positions.is_empty() {
         let elements: Vec<u8> = (0..mol.graph.node_count())

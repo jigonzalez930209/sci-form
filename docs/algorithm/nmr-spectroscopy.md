@@ -175,6 +175,12 @@ where $w_k$ are Pascal's triangle weights and $\gamma$ is the half-width (defaul
 | `ppm_max` | `f64` | `14.0` (`"1H"`) | Spectral window end |
 | `n_points` | `usize` | `2000` | Grid resolution |
 
+`gamma = 0` selects the nucleus-specific default linewidth. Negative or
+non-finite `gamma`, a non-finite or reversed ppm window (`ppm_max <= ppm_min`)
+and `n_points < 2` are rejected by the checked spectrum path. Coordinate
+triplets must be finite and the flat array must be a multiple of three; the
+former `chunks(3)` indexing panicked on a trailing partial triplet.
+
 ### `compute_giao_nmr`
 
 | Parameter | Type | Default | Description |

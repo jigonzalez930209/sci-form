@@ -122,6 +122,31 @@ pub(crate) fn parse_flat_coords(coords_flat: &str) -> Result<Vec<f64>, String> {
     serde_json::from_str(coords_flat).map_err(|e| bad_json_array("'coords'", coords_flat, &e))
 }
 
+/// Parse a flat coordinate array into validated `[x, y, z]` triplets.
+///
+/// Rejects a length that is not a multiple of three and non-finite values; an
+/// empty array is valid for the graph-only paths. The historical `chunks(3)`
+/// pattern panicked on a trailing partial triplet and silently dropped it in
+/// release builds.
+pub(crate) fn parse_coords_triplets(coords_flat: &str) -> Result<Vec<[f64; 3]>, String> {
+    let flat = parse_flat_coords(coords_flat)?;
+    if !flat.len().is_multiple_of(3) {
+        return Err(format!(
+            "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",
+            flat.len()
+        ));
+    }
+    if flat.iter().any(|value| !value.is_finite()) {
+        return Err("coordinates must be finite".to_string());
+    }
+    Ok(flat
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect())
+}
+
 pub(crate) fn parse_elements(elements: &str) -> Result<Vec<u8>, String> {
     serde_json::from_str(elements).map_err(|e| bad_json_array("'elements'", elements, &e))
 }
