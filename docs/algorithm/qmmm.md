@@ -92,10 +92,11 @@ println!("{:.3} kcal/mol", result.total_energy_kcal_mol);
 | Method | QM region | Charge support |
 |---|---|---|
 | `QmMethod::Uhf` | UHF/STO-3G | charged and open-shell |
-| `QmMethod::Xtb` | GFN2-xTB | neutral only |
+| `QmMethod::Xtb` | GFN2-xTB | neutral closed-shell singlets only |
 
-The xTB backend returns `Unsupported` for a charged QM region rather than
-silently using the wrong electron count.
+The xTB backend returns `Unsupported` for a charged QM region **and for any
+`qm_multiplicity != 1`**, rather than silently computing a singlet energy for
+a requested doublet/triplet. Use UHF for open-shell QM regions.
 
 ### Output
 

@@ -150,6 +150,11 @@ pub fn compute_qmmm_energy(
                     "the xTB QM backend supports neutral regions only; use UHF for charged QM regions",
                 ));
             }
+            if config.qm_multiplicity != 1 {
+                return Err(SciFormError::unsupported(
+                    "the xTB QM backend supports closed-shell singlets only; set qm_multiplicity=1 or use UHF",
+                ));
+            }
             let result = crate::compute_xtb(&system.qm_elements, &system.qm_positions)?;
             (
                 result.total_energy * EV_TO_KCAL_MOL,
@@ -228,6 +233,26 @@ mod tests {
             mm_positions: vec![[0.0, 0.0, 5.0]],
             mm_charges: vec![-0.5],
         }
+    }
+
+    #[test]
+    fn xtb_rejects_open_shell_multiplicities() {
+        let system = water_system();
+        for multiplicity in [2u32, 3] {
+            let config = QmMmConfig {
+                method: QmMethod::Xtb,
+                qm_multiplicity: multiplicity,
+                ..QmMmConfig::default()
+            };
+            let err = compute_qmmm_energy(&system, &config)
+                .expect_err("xTB must not silently ignore multiplicity");
+            assert!(err.to_string().contains("closed-shell singlets"), "{err}");
+        }
+        let singlet = QmMmConfig {
+            method: QmMethod::Xtb,
+            ..QmMmConfig::default()
+        };
+        assert!(compute_qmmm_energy(&system, &singlet).is_ok());
     }
 
     #[test]

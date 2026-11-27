@@ -1311,6 +1311,52 @@ test('HTST rates and sweeps validate their state', () => {
   }
 });
 
+test('QM/MM mechanical embedding gates xTB to closed-shell singlets', () => {
+  const system = JSON.stringify({
+    qm_elements: [8, 1, 1],
+    qm_positions: [[0, 0, 0], [0.9572, 0, 0], [-0.239987, 0.927297, 0]],
+    mm_elements: [8],
+    mm_positions: [[0, 0, 5]],
+    mm_charges: [-0.5],
+  });
+  const uhf = JSON.parse(
+    wasm.compute_qmmm_energy(
+      system,
+      JSON.stringify({ method: 'uhf', qm_charge: 0, qm_multiplicity: 1, include_mm_mm: true }),
+    ),
+  );
+  assert(!uhf.error, `QM/MM UHF error: ${uhf.error}`);
+  assert(uhf.n_qm === 3 && uhf.n_mm === 1, 'QM/MM sizes');
+  assert(Math.abs(uhf.total_energy_kcal_mol + 47039.76176888472) < 1e-6, 'QM/MM total');
+  assert(
+    Math.abs(
+      uhf.qm_energy_kcal_mol + uhf.qm_mm_energy_kcal_mol + uhf.mm_mm_energy_kcal_mol -
+        uhf.total_energy_kcal_mol,
+    ) < 1e-9,
+    'QM/MM decomposition',
+  );
+  const xtb = JSON.parse(
+    wasm.compute_qmmm_energy(
+      system,
+      JSON.stringify({ method: 'xtb', qm_charge: 0, qm_multiplicity: 1, include_mm_mm: true }),
+    ),
+  );
+  assert(!xtb.error && Math.abs(xtb.total_energy_kcal_mol + 3181.372265962703) < 1e-6, 'QM/MM xTB');
+  for (const multiplicity of [2, 3]) {
+    assert(
+      JSON.parse(
+        wasm.compute_qmmm_energy(
+          system,
+          JSON.stringify({ method: 'xtb', qm_charge: 0, qm_multiplicity: multiplicity }),
+        ),
+      ).error !== undefined,
+      'xTB open-shell multiplicity must be rejected',
+    );
+  }
+  assert(JSON.parse(wasm.compute_qmmm_energy('not-json', '{}')).error !== undefined, 'bad system JSON');
+  assert(JSON.parse(wasm.compute_qmmm_energy(system, 'not-json')).error !== undefined, 'bad config JSON');
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

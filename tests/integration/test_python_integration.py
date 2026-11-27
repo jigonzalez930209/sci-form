@@ -1675,6 +1675,69 @@ def test_htst_rate_and_sweep_validation():
             sci_form.compute_htst_sweep(0.2, -0.1, temps)
 
 
+def test_qmmm_mechanical_embedding_and_xtb_spin_gate():
+    system = {
+        "qm_elements": [8, 1, 1],
+        "qm_positions": [
+            [0.0, 0.0, 0.0],
+            [0.9572, 0.0, 0.0],
+            [-0.239987, 0.927297, 0.0],
+        ],
+        "mm_elements": [8],
+        "mm_positions": [[0.0, 0.0, 5.0]],
+        "mm_charges": [-0.5],
+    }
+    uhf = json.loads(
+        sci_form.compute_qmmm_energy(
+            json.dumps(system),
+            json.dumps(
+                {
+                    "method": "uhf",
+                    "qm_charge": 0,
+                    "qm_multiplicity": 1,
+                    "include_mm_mm": True,
+                }
+            ),
+        )
+    )
+    assert uhf["n_qm"] == 3 and uhf["n_mm"] == 1
+    assert uhf["qm_energy_kcal_mol"] == pytest.approx(-47039.97870065027, abs=1e-6)
+    assert uhf["qm_mm_energy_kcal_mol"] == pytest.approx(
+        uhf["total_energy_kcal_mol"] - uhf["qm_energy_kcal_mol"] - uhf["mm_mm_energy_kcal_mol"],
+        abs=1e-9,
+    )
+    xtb = json.loads(
+        sci_form.compute_qmmm_energy(
+            json.dumps(system),
+            json.dumps(
+                {
+                    "method": "xtb",
+                    "qm_charge": 0,
+                    "qm_multiplicity": 1,
+                    "include_mm_mm": True,
+                }
+            ),
+        )
+    )
+    assert xtb["total_energy_kcal_mol"] == pytest.approx(-3181.372265962703, abs=1e-6)
+    for multiplicity in [2, 3]:
+        with pytest.raises(RuntimeError):
+            sci_form.compute_qmmm_energy(
+                json.dumps(system),
+                json.dumps(
+                    {
+                        "method": "xtb",
+                        "qm_charge": 0,
+                        "qm_multiplicity": multiplicity,
+                    }
+                ),
+            )
+    with pytest.raises(ValueError):
+        sci_form.compute_qmmm_energy("not-json", "{}")
+    with pytest.raises(ValueError):
+        sci_form.compute_qmmm_energy(json.dumps(system), "not-json")
+
+
 def test_all_nuclide_nmr_registry_and_driver():
     isotopes = json.loads(sci_form.active_nmr_isotopes(6))
     assert [iso["label"] for iso in isotopes] == ["13C"]
