@@ -132,8 +132,19 @@ def test_charges_configured():
 
 
 def test_sasa():
-    result = sci_form.sasa(E, C)
-    assert result.total_sasa > 0.0
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_sasa([8, 1, 1], water)
+    assert result.probe_radius == 1.4 and result.num_points == 960
+    assert len(result.atom_sasa) == 3
+    assert result.total_sasa == pytest.approx(121.0663203982794, abs=1e-9)
+    assert result.atom_sasa[0] == pytest.approx(53.461340888129484, abs=1e-9)
+    assert sci_form.sasa(E, C).total_sasa > 0.0
+    for elements in ([0, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_sasa(elements, water)
+    for probe in (-1.0, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            sci_form.compute_sasa([8, 1, 1], water, probe_radius=probe)
 
 
 def test_population():
@@ -544,9 +555,14 @@ def test_fluorescence():
 
 
 def test_nonpolar_solvation():
-    result = sci_form.nonpolar_solvation(E, C)
-    assert finite(result.energy_kcal_mol)
-    assert result.total_sasa > 0.0
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_nonpolar_solvation([8, 1, 1], water)
+    assert result.energy_kcal_mol == pytest.approx(-8.401347730858445, abs=1e-9)
+    assert result.total_sasa == pytest.approx(121.0663203982794, abs=1e-9)
+    assert sci_form.nonpolar_solvation(E, C).total_sasa > 0.0
+    for elements in ([0, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_nonpolar_solvation(elements, water)
 
 
 def test_gb_solvation():

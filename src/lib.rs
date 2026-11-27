@@ -1395,6 +1395,7 @@ pub fn compute_sasa(
     probe_radius: Option<f64>,
 ) -> Result<surface::sasa::SasaResult, SciFormError> {
     validation::validate_flat_geometry(elements, coords_flat)?;
+    validation::validate_atomic_numbers(elements)?;
     if let Some(probe) = probe_radius {
         if !probe.is_finite() || probe < 0.0 {
             return Err(SciFormError::from(format!(
@@ -3758,6 +3759,7 @@ pub fn compute_nonpolar_solvation(
     positions: &[[f64; 3]],
     probe_radius: Option<f64>,
 ) -> Result<solvation::NonPolarSolvation, SciFormError> {
+    validation::validate_atomic_numbers(elements)?;
     solvation::compute_nonpolar_solvation(elements, positions, probe_radius)
         .map_err(SciFormError::from)
 }

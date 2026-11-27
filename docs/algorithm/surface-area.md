@@ -67,6 +67,8 @@ or the fallback.
 
 Areas are in Å²; `atom_sasa` is in input atom order. A probe radius of 0 is
 allowed (van der Waals surface); negative or non-finite values are rejected.
+Atomic numbers must be in `1..=118`; `Z=0` or `Z>118` is rejected instead of
+silently using the generic 1.70 Å fallback radius.
 
 ## Validation
 
@@ -76,6 +78,8 @@ allowed (van der Waals surface); negative or non-finite values are rejected.
 - **Single atom**: a lone carbon reproduces $4\pi(r_\mathrm{vdw}+r_p)^2$.
 - **Invariance**: the result does not depend on atom order.
 - **Probe dependence**: a larger probe produces a larger area.
+- **Elements**: `Z=0` and `Z>118` are input errors; the fallback radius is only
+  for real elements without an explicit Bondi entry.
 
 ## Limitations
 

@@ -48,6 +48,18 @@ pub(crate) fn validate_geometry(elements: &[u8], positions: &[[f64; 3]]) -> Resu
     validate_coords_finite(positions)
 }
 
+/// Validate atomic numbers for geometry-only methods that do not run EHT/SCF.
+///
+/// `0` and values above `118` are not elements. The SASA and non-polar
+/// solvation entry points otherwise fall back to a generic vdW radius and
+/// return a plausible area for a dummy/unknown species.
+pub(crate) fn validate_atomic_numbers(elements: &[u8]) -> Result<(), String> {
+    if let Some(value) = elements.iter().find(|value| **value == 0 || **value > 118) {
+        return Err(format!("invalid atomic number Z={value}; expected 1..=118"));
+    }
+    Ok(())
+}
+
 /// Validate a flat coordinate array (`[x0, y0, z0, x1, …]`) against the atom
 /// count.
 ///

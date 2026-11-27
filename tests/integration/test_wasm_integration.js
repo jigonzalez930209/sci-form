@@ -1851,6 +1851,24 @@ test('Trajectory and reaction-coordinate charts validate endpoints', () => {
   }
 });
 
+test('SASA and non-polar solvation reject dummy elements', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const sasa = JSON.parse(wasm.compute_sasa('[8,1,1]', water, 1.4));
+  assert(!sasa.error, `SASA error: ${sasa.error}`);
+  assert(Math.abs(sasa.total_sasa - 121.0663203982794) < 1e-9, 'SASA total');
+  assert(sasa.atom_sasa.length === 3 && sasa.num_points === 960, 'SASA metadata');
+  const nonpolar = JSON.parse(wasm.compute_nonpolar_solvation('[8,1,1]', water, 1.4));
+  assert(!nonpolar.error, `nonpolar error: ${nonpolar.error}`);
+  assert(Math.abs(nonpolar.energy_kcal_mol + 8.401347730858445) < 1e-9, 'nonpolar energy');
+  for (const elements of ['[0,1,1]', '[119,1,1]']) {
+    assert(JSON.parse(wasm.compute_sasa(elements, water, 1.4)).error !== undefined, 'invalid SASA element');
+    assert(
+      JSON.parse(wasm.compute_nonpolar_solvation(elements, water, 1.4)).error !== undefined,
+      'invalid nonpolar element',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

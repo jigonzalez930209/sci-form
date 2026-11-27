@@ -168,6 +168,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-086 | `active_learning_propose` (Python/WASM) | FIXED | **Behaviour:** the 1-D distance example proposes candidate `[2]`; a forest with a split on feature 1 accepts 2-D vectors and proposes `[1]`. **Fixes:** candidate/labelled vectors shorter than the forest's highest split feature were silently padded with `0.0` by `TreeNode::predict`, producing plausible but wrong scores; `RandomForest::required_feature_count` now exposes the requirement and `propose_active_learning` rejects short vectors. Python maps proposal/config errors to `ValueError`. **Docs:** documented the model-feature contract in [active learning](/algorithm/active-learning). **Tests:** `proposal_rejects_vectors_shorter_than_the_forest_requires`, expanded `test_active_learning_proposes_and_validates_requests`, Node deep-model case. |
 
+| LIB-087 | `compute_sasa` / `compute_nonpolar_solvation` | FIXED | **Behaviour:** water gives total SASA 121.0663203982794 Å² with atom 0 at 53.461340888129484 Å², 960 points and probe 1.4 Å; non-polar energy is −8.401347730858445 kcal/mol on the same area. **Fixes:** the roots accepted `Z=0` and `Z>118` and silently used the generic 1.70 Å vdW radius. Added `validate_atomic_numbers` (`1..=118`) to both roots; Python raises `ValueError` and WASM returns `{error}`. **Docs:** documented the element and probe limits in [SASA](/algorithm/surface-area). **Tests:** expanded `test_sasa`/`test_nonpolar_solvation`, Node SASA/non-polar cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
