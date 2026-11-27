@@ -44,11 +44,17 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-021 | `alpha_compute_mlff` (Python/WASM) | FIXED | **Behaviour:** a zero network for water returns energy 0, three zero atomic energies and zero forces (flat 3N in Python, nested n×3 in WASM); the F79 fixture returns 0.5329488298066036 eV with forces matching the NumPy reference to 6.4e-6. **Fixes:** `compute_mlff` did not validate network architecture; a bad input dimension panicked inside the weight loop and an empty network silently used the first AEV component as energy. Added `InferenceNet::validate(aev_len)` (non-empty layers, matching dimensions, weight/bias lengths, finite parameters, scalar output), AEV validation, finite-position/energy/force checks and missing-network errors. **Docs:** full config schema, activation names, force layouts, validation and measured values in [alpha](/experimental/alpha). **Tests:** `mlff_validates_network_shape_and_finiteness`, Python and Node MLFF cases. |
 
+| LIB-022 | `alpha_boys_function` (Python/WASM) | FIXED | **Behaviour:** F₀(0)=1, F₀(2.5)=0.5462919717851479, F₁(2.5)=0.09284139463224986, F₂(0)=0.2; SciPy gate 5.6e-14. **Fixes:** negative/NaN/Inf `x` previously returned a value or NaN silently; added `boys_function_checked` (finite `x >= 0`, `n <= 10000`, finite output) and routed Python/WASM through it. **Docs:** units and validation added to [alpha](/experimental/alpha). **Tests:** `checked_boys_rejects_invalid_arguments`, Python/Node Boys cases. |
+
+| LIB-023 | `alpha_eri_ssss` (Python/WASM) | FIXED | **Behaviour:** example ERI = 0.8789112566814015 Ha; self ERI for the 0↔1 Bohr pair = 1.608867239636225 Ha; PySCF/libcint gate 3.1e-14. **Fixes:** zero/negative/non-finite exponents and non-finite centers previously propagated to NaN/Inf or null. Added `ShellPairData::new_checked` and `eri_ssss_checked` (positive finite exponents, finite centers, finite non-negative result) and routed Python/WASM through them. **Docs:** corrected the invalid four-shell Rust call, documented Bohr/Bohr⁻²/Hartree units. **Tests:** `checked_shell_pair_and_eri_validation`, Python/Node ERI cases. |
+
+| LIB-024 | `alpha_schwarz_bound` (Python/WASM) | FIXED | **Behaviour:** pair 0↔1 Bohr gives 1.2684113053880532 √Ha and its square equals the self ERI 1.608867239636225 Ha; libcint gate 1e-10. **Fixes:** no validation of exponents/centers; added `schwarz_bound_checked` with the same shell-pair checks and finite non-negative output, routed both bindings. **Docs:** unit note and validation in [alpha](/experimental/alpha). **Tests:** Python/Node Schwarz cases including `Q² = (ab|ab)`. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`alpha_boys_function`, `alpha_eri_ssss`, `alpha_schwarz_bound`, the remaining
-`beta_*`/`alpha_*` research exports, `compute_md_trajectory_npt` (if/when
-implemented), and the `evaluate_mlip` ONNX path.
+the remaining `beta_*`/`alpha_*` research exports, the CGA/GSM/SDR surfaces,
+`compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
+ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

@@ -1920,6 +1920,55 @@ def test_alpha_mlff_aevs_and_validation():
         )
 
 
+def test_alpha_obara_saika_boys_eri_schwarz_validation():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_boys_function"):
+        pytest.skip("the alpha-obara-saika feature is not built into this wheel")
+
+    assert alpha.alpha_boys_function(0, 0.0) == pytest.approx(1.0, abs=1e-15)
+    assert alpha.alpha_boys_function(0, 2.5) == pytest.approx(
+        0.5462919717851479, abs=1e-14
+    )
+    assert alpha.alpha_boys_function(1, 2.5) == pytest.approx(
+        0.09284139463224986, abs=1e-14
+    )
+    assert alpha.alpha_boys_function(2, 0.0) == pytest.approx(0.2, abs=1e-15)
+
+    for n, x in [(0, -1.0), (0, float("nan")), (0, float("inf")), (10001, 1.0)]:
+        with pytest.raises(ValueError):
+            alpha.alpha_boys_function(n, x)
+
+    eri = alpha.alpha_eri_ssss(
+        1.0, [0.0, 0.0, 0.0],
+        1.0, [1.0, 0.0, 0.0],
+        1.0, [0.0, 1.0, 0.0],
+        1.0, [0.0, 2.0, 0.0],
+    )
+    assert eri == pytest.approx(0.8789112566814015, abs=1e-14)
+    self_eri = alpha.alpha_eri_ssss(
+        1.0, [0.0, 0.0, 0.0],
+        1.0, [1.0, 0.0, 0.0],
+        1.0, [0.0, 0.0, 0.0],
+        1.0, [1.0, 0.0, 0.0],
+    )
+    bound = alpha.alpha_schwarz_bound(1.0, [0.0, 0.0, 0.0], 1.0, [1.0, 0.0, 0.0])
+    assert bound == pytest.approx(1.2684113053880532, abs=1e-14)
+    assert bound * bound == pytest.approx(self_eri, abs=1e-14)
+
+    for args in [
+        (0.0, [0.0, 0.0, 0.0], 1.0, [1.0, 0.0, 0.0]),
+        (1.0, [float("nan"), 0.0, 0.0], 1.0, [1.0, 0.0, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_eri_ssss(*args, *args)
+    for args in [
+        (0.0, [0.0, 0.0, 0.0], 1.0, [1.0, 0.0, 0.0]),
+        (1.0, [float("nan"), 0.0, 0.0], 1.0, [1.0, 0.0, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_schwarz_bound(*args)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

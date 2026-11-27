@@ -224,8 +224,10 @@ pub fn alpha_compute_aevs(
 #[cfg(feature = "alpha-obara-saika")]
 #[wasm_bindgen]
 pub fn alpha_boys_function(n: u32, x: f64) -> String {
-    let v = sci_form::scf::obara_saika::boys_function(n as usize, x);
-    serde_json::json!({ "value": v }).to_string()
+    match sci_form::scf::obara_saika::boys_function_checked(n as usize, x) {
+        Ok(value) => serde_json::json!({ "value": value }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Compute a single (ss|ss) two-electron repulsion integral using Obara-Saika.
@@ -261,12 +263,22 @@ pub fn alpha_eri_ssss(
             return json_error(&e)
         }
     };
-    let sp_ab =
-        sci_form::scf::obara_saika::ShellPairData::new(a.alpha, a.center, b.alpha, b.center);
-    let sp_cd =
-        sci_form::scf::obara_saika::ShellPairData::new(c.alpha, c.center, d.alpha, d.center);
-    let eri = sci_form::scf::obara_saika::eri_ssss(&sp_ab, &sp_cd);
-    serde_json::json!({ "eri": eri }).to_string()
+    let sp_ab = match sci_form::scf::obara_saika::ShellPairData::new_checked(
+        a.alpha, a.center, b.alpha, b.center,
+    ) {
+        Ok(pair) => pair,
+        Err(error) => return json_error(&error),
+    };
+    let sp_cd = match sci_form::scf::obara_saika::ShellPairData::new_checked(
+        c.alpha, c.center, d.alpha, d.center,
+    ) {
+        Ok(pair) => pair,
+        Err(error) => return json_error(&error),
+    };
+    match sci_form::scf::obara_saika::eri_ssss_checked(&sp_ab, &sp_cd) {
+        Ok(eri) => serde_json::json!({ "eri": eri }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Compute Schwarz pre-screening bound Q_ab = √〈ab|ab〉.
@@ -288,8 +300,10 @@ pub fn alpha_schwarz_bound(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'center b'", center_b_json, &e)),
     };
-    let v = sci_form::scf::obara_saika::schwarz_bound(alpha, ca, beta, cb);
-    serde_json::json!({ "schwarz_bound": v }).to_string()
+    match sci_form::scf::obara_saika::schwarz_bound_checked(alpha, ca, beta, cb) {
+        Ok(value) => serde_json::json!({ "schwarz_bound": value }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 // ─── A5: CGA Motors ─────────────────────────────────────────────────────────

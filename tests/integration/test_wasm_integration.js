@@ -1502,6 +1502,61 @@ test('Alpha MLFF validates AEVs and network dimensions', () => {
   }
 });
 
+test('Alpha Obara-Saika validates Boys, ERI and Schwarz inputs', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_boys_function !== 'function') {
+    console.log('    alpha-obara-saika is not built; skipping');
+    return;
+  }
+  const boys = (n, x) => JSON.parse(alpha.alpha_boys_function(n, x));
+  assert(Math.abs(boys(0, 0).value - 1) < 1e-15, 'F0(0)');
+  assert(Math.abs(boys(0, 2.5).value - 0.5462919717851479) < 1e-14, 'F0(2.5)');
+  assert(Math.abs(boys(1, 2.5).value - 0.09284139463224986) < 1e-14, 'F1(2.5)');
+  assert(Math.abs(boys(2, 0).value - 0.2) < 1e-15, 'F2(0)');
+  for (const [n, x] of [[0, -1], [0, NaN], [0, Infinity], [10001, 1]]) {
+    assert(boys(n, x).error !== undefined, `invalid Boys (${n}, ${x}) must be an error`);
+  }
+
+  const shell = (a, c) => JSON.stringify({ alpha: a, center: c });
+  const eri = JSON.parse(
+    alpha.alpha_eri_ssss(
+      shell(1, [0, 0, 0]), shell(1, [1, 0, 0]),
+      shell(1, [0, 1, 0]), shell(1, [0, 2, 0]),
+    ),
+  );
+  assert(!eri.error, `ERI error: ${eri.error}`);
+  assert(Math.abs(eri.eri - 0.8789112566814015) < 1e-14, 'ERI value');
+  const selfEri = JSON.parse(
+    alpha.alpha_eri_ssss(
+      shell(1, [0, 0, 0]), shell(1, [1, 0, 0]),
+      shell(1, [0, 0, 0]), shell(1, [1, 0, 0]),
+    ),
+  );
+  const bound = JSON.parse(alpha.alpha_schwarz_bound(1, '[0,0,0]', 1, '[1,0,0]'));
+  assert(!bound.error, `Schwarz error: ${bound.error}`);
+  assert(Math.abs(bound.schwarz_bound - 1.2684113053880532) < 1e-14, 'Schwarz value');
+  assert(
+    Math.abs(bound.schwarz_bound * bound.schwarz_bound - selfEri.eri) < 1e-14,
+    'Schwarz bound squared equals self ERI',
+  );
+
+  for (const args of [
+    [shell(0, [0, 0, 0]), shell(1, [1, 0, 0]), shell(1, [0, 1, 0]), shell(1, [0, 2, 0])],
+    [shell(1, [NaN, 0, 0]), shell(1, [1, 0, 0]), shell(1, [0, 1, 0]), shell(1, [0, 2, 0])],
+  ]) {
+    assert(JSON.parse(alpha.alpha_eri_ssss(...args)).error !== undefined, 'invalid ERI input');
+  }
+  for (const args of [
+    [0, '[0,0,0]', 1, '[1,0,0]'],
+    [1, '[NaN,0,0]', 1, '[1,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_schwarz_bound(...args)).error !== undefined,
+      'invalid Schwarz input',
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

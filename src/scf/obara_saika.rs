@@ -114,6 +114,32 @@ impl ShellPairData {
             beta,
         }
     }
+
+    /// Checked shell-pair constructor for external surfaces.
+    ///
+    /// Both exponents must be finite and positive; both centers must be
+    /// finite. Exponents are in Bohr⁻² and centers in Bohr.
+    pub fn new_checked(
+        alpha: f64,
+        center_a: [f64; 3],
+        beta: f64,
+        center_b: [f64; 3],
+    ) -> Result<Self, String> {
+        if !alpha.is_finite() || alpha <= 0.0 {
+            return Err(format!("alpha must be finite and > 0 (got {alpha})"));
+        }
+        if !beta.is_finite() || beta <= 0.0 {
+            return Err(format!("beta must be finite and > 0 (got {beta})"));
+        }
+        if center_a
+            .iter()
+            .chain(center_b.iter())
+            .any(|v| !v.is_finite())
+        {
+            return Err("shell centers must be finite".into());
+        }
+        Ok(Self::new(alpha, center_a, beta, center_b))
+    }
 }
 
 /// Boys function F_n(x) for nuclear attraction and ERI integrals.
@@ -157,6 +183,25 @@ pub fn boys_function(n: usize, x: f64) -> f64 {
     f_curr
 }
 
+/// Checked Boys function for external surfaces.
+///
+/// Requires `x` finite and non-negative and `n` at most 10 000 (the upward
+/// recursion is linear in `n`; the limit also prevents index overflow).
+pub fn boys_function_checked(n: usize, x: f64) -> Result<f64, String> {
+    if n > 10_000 {
+        return Err(format!("n must be <= 10000 (got {n})"));
+    }
+    if !x.is_finite() || x < 0.0 {
+        return Err(format!("x must be finite and >= 0 (got {x})"));
+    }
+    let value = boys_function(n, x);
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err("Boys function returned a non-finite value".into())
+    }
+}
+
 /// Compute (ss|ss) electron repulsion integral between four s-type primitives.
 ///
 /// (μν|λσ) = 2π^{5/2} / (pq√(p+q)) · K_ab · K_cd · F_0(T)
@@ -186,6 +231,55 @@ pub fn schwarz_bound(alpha: f64, center_a: [f64; 3], beta: f64, center_b: [f64; 
     let sp = ShellPairData::new(alpha, center_a, beta, center_b);
     let eri = eri_ssss(&sp, &sp);
     eri.abs().sqrt()
+}
+
+/// Checked (ss|ss) ERI for external surfaces.
+///
+/// Validates both shell pairs and requires a finite, non-negative result.
+/// Centers are in Bohr, exponents in Bohr⁻² and the result in Hartree.
+pub fn eri_ssss_checked(sp_ab: &ShellPairData, sp_cd: &ShellPairData) -> Result<f64, String> {
+    for (label, pair) in [("ab", sp_ab), ("cd", sp_cd)] {
+        if !pair.alpha.is_finite()
+            || !pair.beta.is_finite()
+            || pair.alpha <= 0.0
+            || pair.beta <= 0.0
+            || !pair.p.is_finite()
+            || pair.p <= 0.0
+            || !pair.mu.is_finite()
+            || !pair.k_ab.is_finite()
+            || pair
+                .center_a
+                .iter()
+                .chain(pair.center_b.iter())
+                .chain(pair.center_p.iter())
+                .any(|value| !value.is_finite())
+        {
+            return Err(format!("shell pair {label} is invalid"));
+        }
+    }
+    let value = eri_ssss(sp_ab, sp_cd);
+    if !value.is_finite() || value < 0.0 {
+        return Err(format!("ERI returned an invalid value ({value})"));
+    }
+    Ok(value)
+}
+
+/// Checked Schwarz bound for external surfaces.
+///
+/// Centers are in Bohr and exponents in Bohr⁻²; the bound is in √Hartree.
+pub fn schwarz_bound_checked(
+    alpha: f64,
+    center_a: [f64; 3],
+    beta: f64,
+    center_b: [f64; 3],
+) -> Result<f64, String> {
+    let _pair = ShellPairData::new_checked(alpha, center_a, beta, center_b)?;
+    let value = schwarz_bound(alpha, center_a, beta, center_b);
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(format!("Schwarz bound returned an invalid value ({value})"))
+    }
 }
 
 /// Batch ERI computation for a list of shell pairs with Schwarz screening.
@@ -235,6 +329,45 @@ mod tests {
         let f0_1 = boys_function(0, 1.0);
         let expected = (PI / 1.0).sqrt() * 0.8427007929497149 / 2.0;
         assert!((f0_1 - expected).abs() < 1e-12);
+    }
+
+    #[test]
+    fn checked_boys_rejects_invalid_arguments() {
+        assert!((boys_function_checked(0, 0.0).unwrap() - 1.0).abs() < 1e-12);
+        assert!(boys_function_checked(0, -1.0).is_err());
+        assert!(boys_function_checked(0, f64::NAN).is_err());
+        assert!(boys_function_checked(0, f64::INFINITY).is_err());
+        assert!(boys_function_checked(10_001, 1.0).is_err());
+    }
+
+    #[test]
+    fn checked_shell_pair_and_eri_validation() {
+        assert!(ShellPairData::new_checked(1.0, [0.0; 3], 1.0, [1.0, 0.0, 0.0]).is_ok());
+        for (alpha, beta) in [
+            (0.0, 1.0),
+            (1.0, 0.0),
+            (-1.0, 1.0),
+            (f64::NAN, 1.0),
+            (1.0, f64::INFINITY),
+        ] {
+            assert!(
+                ShellPairData::new_checked(alpha, [0.0; 3], beta, [1.0, 0.0, 0.0]).is_err(),
+                "alpha={alpha}, beta={beta}"
+            );
+        }
+        assert!(ShellPairData::new_checked(1.0, [f64::NAN, 0.0, 0.0], 1.0, [0.0; 3]).is_err());
+        let ab = ShellPairData::new_checked(1.0, [0.0; 3], 1.0, [1.0, 0.0, 0.0]).unwrap();
+        let cd = ShellPairData::new_checked(1.0, [0.0, 1.0, 0.0], 1.0, [0.0, 2.0, 0.0]).unwrap();
+        let eri = eri_ssss_checked(&ab, &cd).unwrap();
+        assert!(eri.is_finite() && eri >= 0.0);
+        let bad = ShellPairData {
+            p: 0.0,
+            ..ab.clone()
+        };
+        assert!(eri_ssss_checked(&bad, &cd).is_err());
+        let bound = schwarz_bound_checked(1.0, [0.0; 3], 1.0, [1.0, 0.0, 0.0]).unwrap();
+        assert!(bound.is_finite() && bound >= 0.0);
+        assert!(schwarz_bound_checked(0.0, [0.0; 3], 1.0, [1.0, 0.0, 0.0]).is_err());
     }
 
     #[test]

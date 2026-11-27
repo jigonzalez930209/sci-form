@@ -404,36 +404,90 @@ with thread count.
 
 ---
 
-## Electron-repulsion integrals and Boys function (core)## Electron-repulsion integrals and Boys function (core)
+## Electron-repulsion integrals and Boys function (core)
 
-**Module:** `sci_form::scf::obara_saika` (core since 2026-10-14, F80: Boys 5.6e-14, ERI 3.1e-14)
+**Module:** `sci_form::scf::obara_saika` (core since 2026-10-14, F80:
+Boys 5.6e-14, ERI 3.1e-14)
 
-Two-electron repulsion integrals (ERIs) via the Obara-Saika recurrence, and the Boys function $F_n(x)$ needed for Gaussian-based SCF. Required for `alpha-dft` and forms the integral engine for HF/DFT calculations.
+Obara–Saika building blocks for Gaussian integrals: the Boys function
+$F_n(x)$, the primitive $(ss|ss)$ ERI and the Schwarz screening bound.
+
+```mermaid
+flowchart LR
+    A[shell exponents + centers] --> B[ShellPairData: p, μ, K]
+    B --> C[Boys F₀(T)]
+    C --> D[(ss|ss) ERI]
+    D --> E[Schwarz Q = √(ab|ab)]
+    D --> F[SCF Coulomb matrix]
+```
+
+**Units:** exponents in **Bohr⁻²**, centers in **Bohr**, ERIs in **Hartree**
+and Schwarz bounds in **√Hartree**. The bindings do not convert Å; convert
+inputs explicitly before calling.
 
 ### Rust
 
 ```rust
-use sci_form::scf::obara_saika::{boys_function, eri_ssss, schwarz_bound, ShellPairData};
+use sci_form::scf::obara_saika::{
+    boys_function_checked, eri_ssss_checked, schwarz_bound_checked, ShellPairData,
+};
 
-// Boys function F_n(x)
-let f0 = boys_function(0, 2.5);  // F_0(2.5)
-
-// Schwarz upper bound for ERI screening
-let bound = schwarz_bound(1.2, [0.0, 0.0, 0.0], 0.8, [1.5, 0.0, 0.0]);
-
-// (ss|ss) ERI
-let shell_s = Shell { alpha: 1.0, center: [0.0, 0.0, 0.0] };
-let eri = eri_ssss(&shell_s, &shell_s, &shell_s, &shell_s);
+let f0 = boys_function_checked(0, 2.5)?; // 0.5462919717851479
+let ab = ShellPairData::new_checked(1.0, [0.0,0.0,0.0], 1.0, [1.0,0.0,0.0])?;
+let cd = ShellPairData::new_checked(1.0, [0.0,1.0,0.0], 1.0, [0.0,2.0,0.0])?;
+let eri = eri_ssss_checked(&ab, &cd)?;   // 0.8789112566814015 Ha
+let q = schwarz_bound_checked(1.0, [0.0,0.0,0.0], 1.0, [1.0,0.0,0.0])?;
+// q² = (ab|ab) = 1.608867239636225 Ha
 ```
+
+The unchecked `boys_function`, `eri_ssss`, `schwarz_bound` and
+`ShellPairData::new` remain for internal callers; the checked variants reject
+invalid inputs.
 
 ### WASM / TypeScript
 
 ```typescript
-import { alpha_boys_function, alpha_eri_ssss, alpha_schwarz_bound } from 'sci-form-wasm/alpha';
+import { alpha_boys_function, alpha_eri_ssss, alpha_schwarz_bound }
+  from 'sci-form-wasm/alpha';
 
-const F0 = JSON.parse(alpha_boys_function(0, 2.5)).value;
-const eri = JSON.parse(alpha_eri_ssss(shellA_json, shellB_json, shellC_json, shellD_json)).eri;
+const f0 = JSON.parse(alpha_boys_function(0, 2.5)).value;
+const eri = JSON.parse(alpha_eri_ssss(shellA, shellB, shellC, shellD)).eri;
+const q = JSON.parse(alpha_schwarz_bound(1, '[0,0,0]', 1, '[1,0,0]')).schwarz_bound;
 ```
+
+Shell objects are `{ "alpha": 1.0, "center": [x, y, z] }`.
+
+### Python
+
+```python
+from sci_form.alpha import alpha_boys_function, alpha_eri_ssss, alpha_schwarz_bound
+
+f0 = alpha_boys_function(0, 2.5)
+eri = alpha_eri_ssss(
+    1.0, [0, 0, 0], 1.0, [1, 0, 0],
+    1.0, [0, 1, 0], 1.0, [0, 2, 0],
+)
+q = alpha_schwarz_bound(1.0, [0, 0, 0], 1.0, [1, 0, 0])
+```
+
+### Validation and measured values
+
+- Boys: `x` finite and ≥ 0, `n ≤ 10 000`; invalid values are errors.
+- Shell pairs: exponents finite and > 0, centers finite.
+- ERI/Schwarz: result finite and non-negative; invalid pairs are errors.
+
+| Quantity | Value |
+|---|---:|
+| $F_0(0)$ | 1.0 |
+| $F_0(2.5)$ | 0.5462919717851479 |
+| $F_1(2.5)$ | 0.09284139463224986 |
+| $F_2(0)$ | 0.2 |
+| Example ERI | 0.8789112566814015 Ha |
+| Schwarz bound (pair 0↔1 Bohr) | 1.2684113053880532 √Ha |
+| Self ERI = bound² | 1.608867239636225 Ha |
+
+F80 compares Boys against SciPy and ERIs/Schwarz against PySCF/libcint on
+random exponent/center quartets (seed 42).
 
 ---
 

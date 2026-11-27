@@ -152,8 +152,11 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A4 — Obara-Saika (`alpha-obara-saika`)
 
-- Rust: `scf::obara_saika::boys_function`, `eri_ssss`, `schwarz_bound`
-- Python/WASM: `alpha_boys_function`, `alpha_eri_ssss`, `alpha_schwarz_bound`
+- Rust: `boys_function_checked`, `eri_ssss_checked`, `schwarz_bound_checked` and `ShellPairData::new_checked`; unchecked variants remain for internal callers
+- Python: `alpha_boys_function(n, x)`, `alpha_eri_ssss(...)`, `alpha_schwarz_bound(...)`; invalid inputs raise `ValueError`
+- WASM: `alpha_boys_function`, `alpha_eri_ssss`, `alpha_schwarz_bound`; invalid inputs return `{error}`
+- Units: exponents Bohr⁻², centers Bohr, ERI Hartree, Schwarz √Hartree; the bindings do **not** convert Å
+- Boys limit: `n <= 10000`, `x` finite ≥ 0; shell exponents finite > 0 and centers finite
 
 ### A5 — CGA (`alpha-cga`)
 

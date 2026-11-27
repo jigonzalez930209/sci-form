@@ -447,15 +447,17 @@ mod mlff_py {
 #[cfg(feature = "alpha-obara-saika")]
 mod obara_saika_py {
     use pyo3::prelude::*;
-    use sci_form_core::scf::obara_saika::{boys_function, eri_ssss, schwarz_bound, ShellPairData};
+    use sci_form_core::scf::obara_saika::{
+        boys_function_checked, eri_ssss_checked, schwarz_bound_checked, ShellPairData,
+    };
 
     /// Compute the Boys function F_n(x).
     ///
     /// Returns:
     ///     float
     #[pyfunction]
-    pub fn alpha_boys_function(n: usize, x: f64) -> f64 {
-        boys_function(n, x)
+    pub fn alpha_boys_function(n: usize, x: f64) -> PyResult<f64> {
+        boys_function_checked(n, x).map_err(crate::errors::value_error)
     }
 
     /// Compute a (ss|ss) two-electron repulsion integral using Obara-Saika.
@@ -477,10 +479,12 @@ mod obara_saika_py {
         center_c: [f64; 3],
         alpha_d: f64,
         center_d: [f64; 3],
-    ) -> f64 {
-        let sp_ab = ShellPairData::new(alpha_a, center_a, alpha_b, center_b);
-        let sp_cd = ShellPairData::new(alpha_c, center_c, alpha_d, center_d);
-        eri_ssss(&sp_ab, &sp_cd)
+    ) -> PyResult<f64> {
+        let sp_ab = ShellPairData::new_checked(alpha_a, center_a, alpha_b, center_b)
+            .map_err(crate::errors::value_error)?;
+        let sp_cd = ShellPairData::new_checked(alpha_c, center_c, alpha_d, center_d)
+            .map_err(crate::errors::value_error)?;
+        eri_ssss_checked(&sp_ab, &sp_cd).map_err(crate::errors::value_error)
     }
 
     /// Compute Schwarz pre-screening bound Q_ab = √〈ab|ab〉.
@@ -493,8 +497,8 @@ mod obara_saika_py {
         center_a: [f64; 3],
         beta: f64,
         center_b: [f64; 3],
-    ) -> f64 {
-        schwarz_bound(alpha, center_a, beta, center_b)
+    ) -> PyResult<f64> {
+        schwarz_bound_checked(alpha, center_a, beta, center_b).map_err(crate::errors::value_error)
     }
 
     pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
