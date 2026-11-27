@@ -1045,6 +1045,12 @@ square, finite and symmetric; lattice translations must fit in `i32`. The
 previous parser silently wrapped out-of-range translations and passed
 non-symmetric matrices to the symmetric eigensolver.
 
+`bloch_phase`, `build_bloch_hamiltonian` and the BZ integrators require finite
+k-points, values and vectors; BZ weights must be finite and non-negative.
+`validate_kmesh_weights` returns `false` for negative/non-finite weights or an
+invalid tolerance instead of accepting a negative-weight sum. Python raises
+`ValueError` for the non-boolean entry points; WASM returns `{"error": "..."}`.
+
 `compute_dos_chart` requires equal-length, non-empty, finite arrays with
 strictly increasing energies and non-negative DOS; it returns a single `dos`
 series with eV / a.u. units. `compute_edl_chart` requires a finite surface

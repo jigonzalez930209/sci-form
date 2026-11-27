@@ -990,6 +990,39 @@ def test_periodic_kmesh_bloch_and_electron_validation():
     ]
     h_k = json.loads(sci_form.build_bloch_hamiltonian(json.dumps(chain), 0.25, 0.0, 0.0))
     assert h_k["matrix"] == [[-1.0]]
+    for k in [float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.bloch_phase(k, 0.0, 0.0, 1, 0, 0)
+        with pytest.raises(ValueError):
+            sci_form.build_bloch_hamiltonian(json.dumps(chain), k, 0.0, 0.0)
+
+    assert sci_form.bz_integrate_scalar([1.0, 2.0], [0.5, 0.5]) == pytest.approx(1.5)
+    assert sci_form.bz_integrate_vector([[1.0, 2.0], [3.0, 4.0]], [0.5, 0.5]) == [
+        2.0,
+        3.0,
+    ]
+    for values, weights in [
+        ([1.0, float("nan")], [0.5, 0.5]),
+        ([1.0, 2.0], [float("nan"), 0.5]),
+        ([1.0, 2.0], [-0.5, 0.5]),
+        ([1.0, 2.0], [0.5]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.bz_integrate_scalar(values, weights)
+    for vectors, weights in [
+        ([[1.0, 2.0], [3.0, float("nan")]], [0.5, 0.5]),
+        ([[1.0, 2.0], [3.0]], [0.5, 0.5]),
+        ([[1.0, 2.0], [3.0, 4.0]], [-0.5, 0.5]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.bz_integrate_vector(vectors, weights)
+    assert sci_form.validate_kmesh_weights([0.5, 0.5], 1e-12)
+    assert not sci_form.validate_kmesh_weights([-0.5, 1.5], 1e-12)
+    assert not sci_form.validate_kmesh_weights([0.5, 0.5], float("nan"))
+
+    for grid in [[0, 1, 1], [-1, 1, 1], [1025 * 1024, 1, 1]]:
+        with pytest.raises(ValueError):
+            sci_form.assemble_periodic_operators(json.dumps(chain), grid=grid)
 
     assembled = json.loads(
         sci_form.assemble_periodic_operators(

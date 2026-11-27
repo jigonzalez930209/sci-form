@@ -976,6 +976,11 @@ mod alpha_periodic_py {
         t_y: i32,
         t_z: i32,
     ) -> PyResult<(f64, f64)> {
+        if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+            return Err(crate::errors::value_error(
+                "k-point coordinates must be finite",
+            ));
+        }
         let (cos_theta, sin_theta) =
             sci_form_core::kmesh::bloch_phase([k_x, k_y, k_z], [t_x, t_y, t_z]);
         Ok((cos_theta, sin_theta))
@@ -990,6 +995,11 @@ mod alpha_periodic_py {
         k_y: f64,
         k_z: f64,
     ) -> PyResult<String> {
+        if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+            return Err(crate::errors::value_error(
+                "k-point coordinates must be finite",
+            ));
+        }
         let blocks = parse_blocks(blocks_json).map_err(crate::errors::value_error)?;
         let refs = as_core_refs(&blocks);
         let hamiltonian = sci_form_core::kmesh::build_bloch_hamiltonian(&refs, [k_x, k_y, k_z]);
@@ -1016,9 +1026,15 @@ mod alpha_periodic_py {
     pub fn assemble_periodic_operators(
         hamiltonian_blocks_json: &str,
         overlap_blocks_json: &str,
-        grid: [usize; 3],
+        grid: [i64; 3],
         centering: &str,
     ) -> PyResult<String> {
+        if let Some(value) = grid.iter().find(|value| **value <= 0) {
+            return Err(crate::errors::value_error(format!(
+                "k-mesh grid dimensions must be positive (got {value})"
+            )));
+        }
+        let grid = [grid[0] as usize, grid[1] as usize, grid[2] as usize];
         let hamiltonian_blocks =
             parse_blocks(hamiltonian_blocks_json).map_err(crate::errors::value_error)?;
         let overlap_blocks = if matches!(overlap_blocks_json.trim(), "" | "[]") {
@@ -1031,7 +1047,7 @@ mod alpha_periodic_py {
             grid,
             centering,
         })
-        .map_err(crate::errors::engine_error)?;
+        .map_err(crate::errors::value_error)?;
         let hamiltonian_refs = as_core_refs(&hamiltonian_blocks);
         let overlap_refs = as_core_refs(&overlap_blocks);
         let (hamiltonians, overlaps) = sci_form_core::kmesh::assemble_periodic_operators(
@@ -1063,6 +1079,17 @@ mod alpha_periodic_py {
                 "values and weights must have same length",
             ));
         }
+        if values.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("values must be finite"));
+        }
+        if weights
+            .iter()
+            .any(|weight| !weight.is_finite() || *weight < 0.0)
+        {
+            return Err(crate::errors::value_error(
+                "BZ weights must be finite and non-negative",
+            ));
+        }
         Ok(sci_form_core::kmesh::bz_integrate_scalar(&values, &weights))
     }
 
@@ -1072,6 +1099,25 @@ mod alpha_periodic_py {
         if vectors.len() != weights.len() {
             return Err(crate::errors::value_error(
                 "vectors and weights must have same length",
+            ));
+        }
+        let Some(width) = vectors.first().map(Vec::len) else {
+            return Ok(Vec::new());
+        };
+        if vectors
+            .iter()
+            .any(|vector| vector.len() != width || vector.iter().any(|value| !value.is_finite()))
+        {
+            return Err(crate::errors::value_error(
+                "vectors must have equal lengths and finite components",
+            ));
+        }
+        if weights
+            .iter()
+            .any(|weight| !weight.is_finite() || *weight < 0.0)
+        {
+            return Err(crate::errors::value_error(
+                "BZ weights must be finite and non-negative",
             ));
         }
         Ok(sci_form_core::kmesh::bz_integrate_vector(

@@ -348,6 +348,32 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
     wasm.build_bloch_hamiltonian(JSON.stringify(ragged), 0.0, 0.0, 0.0),
   );
   assert(bad.error !== undefined, 'ragged blocks must be an error');
+  for (const k of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.bloch_phase(k, 0, 0, 1, 0, 0)).error !== undefined,
+      'non-finite k-point must be an error',
+    );
+    assert(
+      JSON.parse(wasm.build_bloch_hamiltonian(JSON.stringify(chain), k, 0, 0)).error !== undefined,
+      'non-finite k-point must be an error in H(k)',
+    );
+  }
+  assert(
+    JSON.parse(wasm.bz_integrate_scalar('[1,null]', '[0.5,0.5]')).error !== undefined,
+    'non-finite BZ value must be an error',
+  );
+  assert(
+    JSON.parse(wasm.bz_integrate_scalar('[1,2]', '[-0.5,1.5]')).error !== undefined,
+    'negative BZ weight must be an error',
+  );
+  assert(
+    JSON.parse(wasm.bz_integrate_vector('[[1,2],[3]]', '[0.5,0.5]')).error !== undefined,
+    'ragged BZ vectors must be an error',
+  );
+  assert(
+    JSON.parse(wasm.validate_kmesh_weights('[-0.5,1.5]', 1e-12)).valid === false,
+    'negative weights must not validate',
+  );
 });
 
 test('EDL profiles are potential-based for every model', () => {

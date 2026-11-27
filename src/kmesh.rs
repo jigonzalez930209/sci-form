@@ -810,6 +810,16 @@ pub fn validate_electron_count(
 
 /// Verify that k-mesh weights sum to 1.0 within tolerance.
 pub fn validate_kmesh_weights(kmesh: &KMesh, tol: f64) -> bool {
+    if !tol.is_finite() || tol < 0.0 {
+        return false;
+    }
+    if kmesh
+        .points
+        .iter()
+        .any(|point| !point.weight.is_finite() || point.weight < 0.0)
+    {
+        return false;
+    }
     let sum: f64 = kmesh.points.iter().map(|p| p.weight).sum();
     (sum - 1.0).abs() < tol
 }
@@ -1098,6 +1108,28 @@ mod tests {
                 grid
             );
         }
+        let mut bad = KMesh {
+            points: vec![
+                KPoint {
+                    fractional: [0.0; 3],
+                    index: [0; 3],
+                    weight: -0.5,
+                },
+                KPoint {
+                    fractional: [0.0; 3],
+                    index: [0; 3],
+                    weight: 1.5,
+                },
+            ],
+            grid: [1, 1, 1],
+            centering: KMeshCentering::MonkhorstPack,
+            total_weight: 1.0,
+        };
+        assert!(!validate_kmesh_weights(&bad, 1e-12));
+        bad.points[0].weight = 0.5;
+        bad.points[1].weight = 0.5;
+        assert!(validate_kmesh_weights(&bad, 1e-12));
+        assert!(!validate_kmesh_weights(&bad, f64::NAN));
     }
 
     /// Reference: electron count from DOS integration should be consistent.

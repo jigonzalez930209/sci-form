@@ -2327,6 +2327,9 @@ pub fn solve_periodic_randnla(
 #[cfg(feature = "alpha-periodic-linear")]
 #[wasm_bindgen]
 pub fn bloch_phase_wasm(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i32) -> String {
+    if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+        return json_error("k-point coordinates must be finite");
+    }
     let (cos_theta, sin_theta) = sci_form::kmesh::bloch_phase([k_x, k_y, k_z], [t_x, t_y, t_z]);
     serde_json::json!({
         "cos": cos_theta,
@@ -2349,6 +2352,9 @@ pub fn bloch_phase(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i32) -
 #[cfg(feature = "alpha-periodic-linear")]
 #[wasm_bindgen]
 pub fn build_bloch_hamiltonian_wasm(blocks_json: &str, k_x: f64, k_y: f64, k_z: f64) -> String {
+    if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
+        return json_error("k-point coordinates must be finite");
+    }
     let blocks = match parse_blocks(blocks_json) {
         Ok(blocks) => blocks,
         Err(e) => return json_error(&e),
@@ -2465,6 +2471,15 @@ pub fn bz_integrate_scalar_wasm(values_json: &str, weights_json: &str) -> String
     if values.len() != weights.len() {
         return json_error("values and weights must have the same length");
     }
+    if values.iter().any(|value| !value.is_finite()) {
+        return json_error("values must be finite");
+    }
+    if weights
+        .iter()
+        .any(|weight| !weight.is_finite() || *weight < 0.0)
+    {
+        return json_error("BZ weights must be finite and non-negative");
+    }
     let result = sci_form::kmesh::bz_integrate_scalar(&values, &weights);
     serde_json::json!({"result": result}).to_string()
 }
@@ -2493,6 +2508,21 @@ pub fn bz_integrate_vector_wasm(vectors_json: &str, weights_json: &str) -> Strin
     };
     if vectors.len() != weights.len() {
         return json_error("vectors and weights must have the same length");
+    }
+    let Some(width) = vectors.first().map(Vec::len) else {
+        return serde_json::json!({"result": []}).to_string();
+    };
+    if vectors
+        .iter()
+        .any(|vector| vector.len() != width || vector.iter().any(|value| !value.is_finite()))
+    {
+        return json_error("vectors must have equal lengths and finite components");
+    }
+    if weights
+        .iter()
+        .any(|weight| !weight.is_finite() || *weight < 0.0)
+    {
+        return json_error("BZ weights must be finite and non-negative");
     }
     let result = sci_form::kmesh::bz_integrate_vector(&vectors, &weights);
     serde_json::json!({"result": result}).to_string()
