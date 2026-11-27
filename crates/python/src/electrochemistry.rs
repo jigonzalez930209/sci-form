@@ -90,6 +90,16 @@ fn method(value: &str) -> PyResult<sci_form_core::electrochemistry::Electrochemi
     }
 }
 
+/// Malformed inputs and unsupported requests are `ValueError`; only engine
+/// failures (SCF, embedding) are `RuntimeError`.
+fn core_error(error: sci_form_core::SciFormError) -> PyErr {
+    if error.is_parse() || error.is_validation() || error.is_geometry() || error.is_unsupported() {
+        value_error(error.message())
+    } else {
+        engine_error(error.message())
+    }
+}
+
 /// Relative or absolute pKa from an explicit acid/conjugate-base pair.
 #[pyfunction]
 #[pyo3(signature = (
@@ -131,7 +141,7 @@ fn compute_pka(
         ..Default::default()
     };
     let result = sci_form_core::compute_pka(acid_smiles, base_smiles, reference.as_ref(), &config)
-        .map_err(engine_error)?;
+        .map_err(core_error)?;
     Ok(PkaResultPy {
         pka: result.pka,
         delta_g_kcal_mol: result.delta_g_kcal_mol,
@@ -198,7 +208,7 @@ fn compute_redox_potential(
         reference.as_ref(),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(core_error)?;
     Ok(RedoxResultPy {
         potential_vs_reference_v: result.potential_vs_reference_v,
         absolute_potential_v: result.absolute_potential_v,

@@ -145,8 +145,10 @@ impl ElectrochemistryConfig {
                 "probe_radius must be finite and >= 0",
             ));
         }
-        if !self.surface_tension.is_finite() {
-            return Err(SciFormError::validation("surface_tension must be finite"));
+        if !self.surface_tension.is_finite() || self.surface_tension < 0.0 {
+            return Err(SciFormError::validation(
+                "surface_tension must be finite and >= 0",
+            ));
         }
         if !self.temperature_k.is_finite() || self.temperature_k <= 0.0 {
             return Err(SciFormError::validation(
@@ -534,6 +536,11 @@ pub fn compute_pka(
     config: &ElectrochemistryConfig,
 ) -> Result<PkaResult, SciFormError> {
     config.validate()?;
+    if let Some(reference) = reference {
+        if !reference.pka.is_finite() {
+            return Err(SciFormError::validation("reference pKa must be finite"));
+        }
+    }
     let acid = evaluate_state(acid_smiles, config)?;
     let base = evaluate_state(base_smiles, config)?;
     let delta_g = deprotonation_energy(&acid, &base, config.proton_solvation_kcal_mol);
@@ -664,6 +671,11 @@ pub fn compute_redox_potential(
         ));
     }
     if let Some(reference) = reference {
+        if !reference.potential_v.is_finite() {
+            return Err(SciFormError::validation(
+                "reference potential must be finite",
+            ));
+        }
         if reference.n_electrons != n_electrons {
             return Err(SciFormError::validation(
                 "the reference couple must transfer the same number of electrons",
@@ -837,6 +849,47 @@ mod tests {
             ..Default::default()
         };
         assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn config_and_references_reject_non_finite_values_before_solving() {
+        for tension in [-0.005, f64::NAN, f64::INFINITY] {
+            let config = ElectrochemistryConfig {
+                surface_tension: tension,
+                ..Default::default()
+            };
+            assert!(config.validate().is_err());
+        }
+
+        let bad_pka = PkaReference {
+            acid_smiles: "CC(=O)O".to_string(),
+            base_smiles: "CC(=O)[O-]".to_string(),
+            pka: f64::NAN,
+        };
+        let error = compute_pka(
+            "CC(=O)O",
+            "CC(=O)[O-]",
+            Some(&bad_pka),
+            &ElectrochemistryConfig::default(),
+        )
+        .unwrap_err();
+        assert!(error.is_validation());
+
+        let bad_potential = RedoxReference {
+            oxidized_smiles: "CC(=O)O".to_string(),
+            reduced_smiles: "CC(=O)[O-]".to_string(),
+            n_electrons: 1,
+            potential_v: f64::NAN,
+        };
+        let error = compute_redox_potential(
+            "CC(=O)O",
+            "CC(=O)[O-]",
+            1,
+            Some(&bad_potential),
+            &ElectrochemistryConfig::default(),
+        )
+        .unwrap_err();
+        assert!(error.is_validation());
     }
 
     #[test]

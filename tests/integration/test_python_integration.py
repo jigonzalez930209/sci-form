@@ -1456,10 +1456,14 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     absolute = sci_form.compute_pka(acid, base, n_conformers=1)
     assert absolute.relative is False
-    assert math.isfinite(absolute.pka)
+    assert absolute.pka == pytest.approx(116.88090049031462, abs=1e-6)
+    assert absolute.delta_g_kcal_mol == pytest.approx(159.4544193232432, abs=1e-6)
+    assert absolute.proton_solvation_kcal_mol == pytest.approx(-265.9, abs=1e-12)
 
     redox = sci_form.compute_redox_potential(acid, base, 1, n_conformers=1)
     assert redox.relative is False
+    assert redox.absolute_potential_v == pytest.approx(-18.445112550288258, abs=1e-6)
+    assert redox.potential_vs_reference_v == pytest.approx(-22.88511255028826, abs=1e-6)
     assert math.isclose(
         redox.absolute_potential_v - redox.potential_vs_reference_v,
         4.44,
@@ -1479,14 +1483,37 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, reference_acid=acid)
-    with pytest.raises((ValueError, RuntimeError)):
+    with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, n_conformers=0)
     with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, method_name="foo")
-    with pytest.raises(RuntimeError):
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(
+            acid,
+            base,
+            reference_acid=acid,
+            reference_base=base,
+            reference_pka=float("nan"),
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_pka("Q", base)
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(acid, base, method_name="xtb")
+    with pytest.raises(ValueError):
         sci_form.compute_redox_potential(acid, base, 0)
     with pytest.raises(ValueError):
         sci_form.compute_redox_potential(acid, base, 1, reference_oxidized=acid)
+    with pytest.raises(ValueError):
+        sci_form.compute_redox_potential(
+            acid,
+            base,
+            1,
+            reference_oxidized=acid,
+            reference_reduced=base,
+            reference_potential=float("nan"),
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_redox_potential("Q", base, 1)
 
 
 def test_epr_mp2_and_xps_report_the_expected_scales():

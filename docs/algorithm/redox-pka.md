@@ -63,6 +63,24 @@ $$
 Supplying the target as its own reference reproduces the reference value
 exactly, which is the unit-test invariant of the implementation.
 
+The absolute path is much weaker than the relative one. With the default
+UHF/STO-3G backend, acetic acid gives
+
+```text
+pKa(absolute)   = 116.88090049031462
+ΔG_dep          = 159.4544193232432 kcal/mol
+G(HA)           = -141051.76704042466 kcal/mol
+G(A-)           = -140626.41262110142 kcal/mol
+```
+
+The gas-phase part alone is 478.75 kcal/mol, versus roughly 348 kcal/mol
+experimentally. That ~130 kcal/mol minimal-basis error survives the proton
+correction and dominates the cycle, so the absolute number is **not** a
+quantitative pKa. The relative TFA/acetic-acid cycle, where the error largely
+cancels, gives 0.821273767634362 (experimental 0.23; see the validation table).
+Use the relative path for comparisons and treat absolute values as a
+qualitative diagnostic only.
+
 ## Redox cycle
 
 For the reduction
@@ -95,6 +113,13 @@ E(\mathrm{target}) =
 E(\mathrm{ref}) -
 \frac{\Delta G_{\mathrm{target}}-\Delta G_{\mathrm{ref}}}{nF}.
 $$
+
+The absolute redox scale inherits the same minimal-basis error as the pKa
+cycle. The test fixture `CC(=O)O`/`CC(=O)[O-]` is not a real redox couple; it
+only checks the sign and unit conversion and returns
+`E_abs = -18.445112550288258 V`, `E_SHE = -22.88511255028826 V`. Do not read
+those numbers as chemistry. Supply an actual oxidised/reduced pair and prefer a
+relative cycle against a measured couple.
 
 ## Method
 
@@ -229,16 +254,30 @@ The current gates are:
 | Charge parsing | `[O-]`, `[NH4+]`, neutral | -1, +1, 0 |
 | Redox formula | ΔG = -23.06 kcal/mol, n = 1 | E_abs = 1 V |
 | TFA trend | Relative to acetic acid | pKa 0.82 (experimental 0.23) |
+| Absolute pKa | Acetic acid, UHF/STO-3G | 116.88 (not quantitative) |
+| Absolute redox | Formula fixture, UHF/STO-3G | -18.445 V (not chemistry) |
+| Input validation | NaN reference, `n_conformers=0`, `n_electrons=0`, charged xTB, bad SMILES | `ValueError` / `{error}` before or during the call |
+| Solvent config | Negative/non-finite surface tension | rejected before SCF |
 | Heavy integration | TFA + reference, UHF/STO-3G | ignored by default; run with `--ignored` |
 
 The TFA value shows the expected trend and the size of the systematic error.
-It is **not** a claim of 0.5 pKa accuracy. A production validation set with
-experimental acids, bases and redox couples is still required before promotion.
+It is **not** a claim of 0.5 pKa accuracy. The absolute acetic-acid value is
+included so the failure mode is visible: the minimal basis misses the
+gas-phase deprotonation energy by about 130 kcal/mol. A production validation
+set with experimental acids, bases and redox couples is still required before
+promotion.
 
 ## Limitations
 
-- UHF/STO-3G is a minimal-basis, uncorrelated method. Absolute values are
-  screening estimates; use the relative cycle for comparisons.
+- UHF/STO-3G is a minimal-basis, uncorrelated method. Absolute pKa and redox
+  values are not quantitative (acetic acid: 116.88 versus 4.76); only the
+  relative cycle is usable for comparisons.
+- Reference `pKa`, reference potential and the solvent surface tension must be
+  finite; a finite reference pKa is checked before any SCF work. `n_conformers`
+  must be at least 1 and `n_electrons` must be 1–4.
+- Malformed SMILES, invalid arguments and unsupported backend/state
+  combinations are `ValueError` in Python and `{"error": ...}` in WASM;
+  SCF/embedding failures remain `RuntimeError`/`NotConvergedError`.
 - Thermal and vibrational corrections are not included. The result is an
   electronic-plus-solvation free energy, not a full RRHO free energy.
 - The workflow requires a closed-shell, even-electron state.

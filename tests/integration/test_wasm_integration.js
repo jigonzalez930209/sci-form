@@ -631,6 +631,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   const base = 'CC(=O)[O-]';
   const absolute = JSON.parse(wasm.compute_pka(acid, base, 'uhf'));
   assert(Number.isFinite(absolute.pka), `absolute pKa = ${absolute.pka}`);
+  assert(Math.abs(absolute.pka - 116.88090049031462) < 1e-6, 'absolute pKa value');
+  assert(Math.abs(absolute.delta_g_kcal_mol - 159.4544193232432) < 1e-6, 'absolute pKa delta G');
   assert(absolute.relative === false, 'absolute cycle');
   const relative = JSON.parse(
     wasm.compute_pka_relative(acid, base, acid, base, 4.76, 'uhf'),
@@ -639,6 +641,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   assert(relative.relative === true, 'relative flag');
 
   const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
+  assert(Math.abs(redox.absolute_potential_v + 18.445112550288258) < 1e-6, 'absolute redox potential');
+  assert(Math.abs(redox.potential_vs_reference_v + 22.88511255028826) < 1e-6, 'SHE-relative redox potential');
   assert(
     Math.abs(redox.absolute_potential_v - redox.potential_vs_reference_v - 4.44) < 1e-12,
     'absolute potential differs from the SHE-relative one by exactly 4.44 V',
@@ -654,6 +658,24 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   assert(
     JSON.parse(wasm.compute_redox_potential(acid, base, 0, 'uhf')).error !== undefined,
     'zero electrons must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pka_relative(acid, base, acid, base, Number.NaN, 'uhf')).error !== undefined,
+    'non-finite reference pKa must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_redox_potential_relative(acid, base, 1, acid, base, Number.NaN, 'uhf'),
+    ).error !== undefined,
+    'non-finite reference potential must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pka('Q', base, 'uhf')).error !== undefined,
+    'invalid SMILES must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pka(acid, base, 'xtb')).error !== undefined,
+    'xTB must reject the charged conjugate base',
   );
 });
 
