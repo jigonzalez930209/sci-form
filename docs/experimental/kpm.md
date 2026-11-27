@@ -66,6 +66,7 @@ using $n_v$ random probe vectors $r_i$ with entries $\pm 1$.
 ## API
 
 ```rust
+use sci_form::eht::atom_valence_electrons;
 use sci_form::kpm::*;
 
 // Spectral bounds
@@ -95,6 +96,11 @@ let checked = compute_kpm_dos_checked(&hamiltonian, &config, -30.0, 5.0, 500)?;
 // KPM Mulliken charges, atom-resolved. `nuclear_charges` are EHT
 // valence counts (O = 6, not 8) and `orbital_atom` maps every basis
 // function to its atom.
+let nuclear_charges: Vec<f64> = elements
+    .iter()
+    .map(|&z| atom_valence_electrons(z) as f64)
+    .collect();
+let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
 let mulliken = compute_kpm_mulliken_atoms(
     &hamiltonian,
     &overlap,
