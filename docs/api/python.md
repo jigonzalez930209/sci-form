@@ -1553,7 +1553,7 @@ def compute_orbital_mesh(
 ```
 
 Isosurface mesh for any supported method (`eht`, `pm3`, `xtb`, `hf3c`). `spacing` and `padding`
-in **Å**.
+in **Å**. `spacing > 0`, `padding >= 0`, `isovalue` finite and `mo_index` in range are required.
 
 > **Deprecated alias:** `orbital_mesh` → `compute_orbital_mesh`.
 

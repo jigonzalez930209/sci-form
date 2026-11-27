@@ -99,6 +99,29 @@ for frame in &nvt.frames {
 See the [Python API](/api/python#compute_md_trajectory) and
 [TypeScript API](/api/typescript#compute_md_trajectory) for the frame schema.
 
+## Multi-backend MD (WASM)
+
+The WASM surface also exposes `compute_md_trajectory_with_method`. It takes an
+explicit `elements` array and a backend:
+
+| Backend | Energy/gradient |
+|---|---|
+| `uff` | UFF analytic gradient (fast) |
+| `pm3` | PM3 gradient, converted eV → kcal/mol |
+| `xtb` | GFN2-xTB gradient, converted eV → kcal/mol |
+
+`target_temp_k > 0` enables the Berendsen thermostat with a fixed 100 fs
+coupling; `0` disables it. Negative/NaN targets are errors. The explicit
+elements must match the SMILES atom count and element sequence, coordinates
+must be exactly `3N` and finite, `dt_fs` finite and positive, and
+`n_steps ≥ 1`. PM3/xTB are much slower because their gradients are numerical.
+
+```typescript
+const traj = JSON.parse(compute_md_trajectory_with_method(
+  'CCO', coords, elements, 5, 0.25, 42, 300, 'uff',
+));
+```
+
 ## Validation
 
 | Gate | Observable | Result |

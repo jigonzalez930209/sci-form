@@ -188,8 +188,10 @@ pub fn compute_md_trajectory_with_method_seed64(
 
     let thermostat = if target_temp_k > 0.0 {
         Some((target_temp_k, 100.0)) // (target_temp, tau_fs)
-    } else {
+    } else if target_temp_k == 0.0 {
         None
+    } else {
+        return json_error("target_temp_k must be >= 0 (0 disables the thermostat)");
     };
 
     match sci_form::dynamics::simulate_velocity_verlet(

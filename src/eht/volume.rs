@@ -65,8 +65,10 @@ pub fn compute_grid_extents(
             spacing
         ));
     }
-    if !padding.is_finite() {
-        return Err(format!("padding must be a finite number (got {})", padding));
+    if !padding.is_finite() || padding < 0.0 {
+        return Err(format!(
+            "padding must be a finite non-negative number (got {padding})"
+        ));
     }
     if positions.is_empty() {
         return Err("empty geometry: 0 atoms (at least one atom is required)".to_string());

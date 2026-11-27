@@ -1341,6 +1341,8 @@ function compute_orbital_mesh(elements_json: string, coords_flat_json: string, m
 ```
 
 `method` is `eht`, `pm3`, `xtb` or `hf3c`; `spacing` and `padding` are in Å.
+`spacing > 0`, `padding >= 0`, `isovalue` finite and `mo_index` in range are
+required; invalid values return an error object.
 
 ```typescript
 interface OrbitalMeshResult {
@@ -1537,6 +1539,10 @@ function compute_md_trajectory_nvt_seed64(smiles: string, coords_json: string, n
 ```typescript
 function compute_md_trajectory_with_method(smiles: string, coords_json: string, elements_json: string, n_steps: number, dt_fs: number, seed: number, target_temp_k: number, backend: string): string
 ```
+
+`backend` is `uff`, `pm3` or `xtb`; `target_temp_k > 0` enables the 100 fs
+Berendsen thermostat and `0` disables it. The elements must match the SMILES.
+See [multi-backend MD](/algorithm/molecular-dynamics#multi-backend-md-wasm).
 
 `backend` is `uff`, `pm3` or `xtb`; `target_temp_k > 0` enables the Berendsen thermostat with a
 100 fs coupling.

@@ -1517,6 +1517,27 @@ def test_ecfp_batch_contract():
         sci_form.compute_ecfp_batch(["not_a_smiles"], 2, 1024)
 
 
+def test_orbital_mesh_validation_and_positive_case():
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    mesh = sci_form.compute_orbital_mesh(
+        [8, 1, 1], water, "eht", 0, 0.4, 3.0, 0.02
+    )
+    assert mesh.num_triangles > 0
+    assert mesh.gap != 0.0 and math.isfinite(mesh.gap)
+    assert len(mesh.vertices) == len(mesh.normals)
+    for kwargs in (
+        {"padding": -1.0},
+        {"padding": float("nan")},
+        {"isovalue": float("nan")},
+        {"isovalue": float("inf")},
+        {"mo_index": 9999},
+    ):
+        with pytest.raises((ValueError, RuntimeError)):
+            sci_form.compute_orbital_mesh([8, 1, 1], water, "eht", **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_orbital_mesh([8, 1, 1], water, "dft")
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

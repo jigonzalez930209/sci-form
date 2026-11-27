@@ -322,6 +322,29 @@ const orbital = eht_orbital_grid_typed(elements, coords, result.homo_index, 0.2)
 // orbital: Float32Array — ready for Three.js Data3DTexture
 ```
 
+### Orbital mesh validation
+
+`compute_orbital_mesh` accepts `eht`, `pm3`, `xtb` or `hf3c`, a valid
+`mo_index`, finite `spacing > 0`, finite `padding >= 0`, and a finite
+`isovalue` (zero is allowed for a nodal surface). The water HOMO with
+`spacing=0.2 Å`, `padding=3 Å`, `isovalue=0.02` produces a finite grid and
+surface:
+
+```text
+EHT HOMO mesh: 544 triangles, grid [31, 39, 34], gap 6.358 eV
+```
+
+| Gate | Invalid input | Result |
+|---|---|---|
+| Grid spacing | 0, negative, NaN, Inf | rejected |
+| Padding | negative, NaN, Inf | rejected |
+| Isovalue | NaN, ±Inf | rejected |
+| MO index | outside `0..n_basis` | rejected with the valid range |
+| Geometry | empty, mismatched, non-finite | rejected |
+
+The mesh is a marching-cubes isosurface, not a quantitative orbital density;
+`grid.values` carries the raw orbital amplitudes in the same method's units.
+
 ---
 
 ## Capabilities and Limitations

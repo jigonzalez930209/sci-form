@@ -4392,6 +4392,66 @@ mod tests {
     }
 
     #[test]
+    fn test_multi_backend_md_validates_elements_and_controls() {
+        let conf = embed("CC", 42);
+        assert!(conf.error.is_none());
+        let trajectory = dynamics::simulate_velocity_verlet(
+            "CC",
+            &conf.coords,
+            &conf.elements,
+            5,
+            0.25,
+            7,
+            Some((300.0, 100.0)),
+            dynamics::MdBackend::Uff,
+        )
+        .unwrap();
+        assert_eq!(trajectory.frames.len(), 6);
+        assert!(trajectory.energy_drift_percent.is_none());
+        assert!(trajectory
+            .frames
+            .iter()
+            .all(|f| f.temperature_k.is_finite()));
+
+        for (elements, dt, thermostat) in [
+            (&[6u8][..], 0.25, None),
+            (&conf.elements[..], 0.0, None),
+            (&conf.elements[..], f64::NAN, None),
+            (&conf.elements[..], 0.25, Some((0.0, 100.0))),
+            (&conf.elements[..], 0.25, Some((300.0, 0.0))),
+        ] {
+            assert!(
+                dynamics::simulate_velocity_verlet(
+                    "CC",
+                    &conf.coords,
+                    elements,
+                    5,
+                    dt,
+                    7,
+                    thermostat,
+                    dynamics::MdBackend::Uff,
+                )
+                .is_err(),
+                "elements={elements:?}, dt={dt}, thermostat={thermostat:?}"
+            );
+        }
+
+        let mut bad = conf.coords.clone();
+        bad[1] = f64::NAN;
+        assert!(dynamics::simulate_velocity_verlet(
+            "CC",
+            &bad,
+            &conf.elements,
+            5,
+            0.25,
+            7,
+            None,
+            dynamics::MdBackend::Uff,
+        )
+        .is_err());
+    }
+
+    #[test]
     fn test_md_trajectory_frame_times_and_nvt_thermostat() {
         let conf = embed("CC", 42);
         assert!(conf.error.is_none());

@@ -278,6 +278,14 @@ pub fn compute_orbital_mesh(
             spacing
         ));
     }
+    if !padding.is_finite() || padding < 0.0 {
+        return Err(format!(
+            "padding must be a finite non-negative number (got {padding})"
+        ));
+    }
+    if !isovalue.is_finite() {
+        return Err(format!("isovalue must be finite (got {isovalue})"));
+    }
     match method {
         MeshMethod::Eht => {
             compute_eht_mesh(elements, positions, mo_index, spacing, padding, isovalue)
@@ -308,12 +316,30 @@ mod tests {
     #[test]
     fn test_eht_mesh_water() {
         let (elements, positions) = water_positions();
-        let result =
-            compute_orbital_mesh(&elements, &positions, MeshMethod::Eht, 0, 0.4, 3.0, 0.02);
+        let eht = crate::eht::solve_eht(&elements, &positions, None).unwrap();
+        let result = compute_orbital_mesh(
+            &elements,
+            &positions,
+            MeshMethod::Eht,
+            eht.homo_index,
+            0.2,
+            3.0,
+            0.02,
+        );
         assert!(result.is_ok());
         let r = result.unwrap();
         assert!(r.grid.num_points() > 0);
         assert_eq!(r.method, MeshMethod::Eht);
+        assert_eq!(r.mo_index, eht.homo_index);
+        assert!(r.gap.is_finite());
+        assert!(r.mesh.num_triangles > 0);
+        assert_eq!(r.mesh.vertices.len() % 3, 0);
+        assert_eq!(r.mesh.normals.len(), r.mesh.vertices.len());
+        assert!(r.mesh.vertices.iter().all(|v| v.is_finite()));
+        eprintln!(
+            "EHT HOMO mesh: {} triangles, grid {:?}, gap {:.3} eV",
+            r.mesh.num_triangles, r.grid.dims, r.gap
+        );
     }
 
     #[test]
@@ -347,5 +373,40 @@ mod tests {
         let r = result.unwrap();
         assert!(r.grid.num_points() > 0);
         assert_eq!(r.method, MeshMethod::Hf3c);
+    }
+
+    #[test]
+    fn test_orbital_mesh_rejects_invalid_padding_and_isovalue() {
+        let (elements, positions) = water_positions();
+        for padding in [-1.0, f64::NAN, f64::INFINITY] {
+            assert!(
+                compute_orbital_mesh(
+                    &elements,
+                    &positions,
+                    MeshMethod::Eht,
+                    0,
+                    0.4,
+                    padding,
+                    0.02
+                )
+                .is_err(),
+                "padding={padding}"
+            );
+        }
+        for isovalue in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert!(
+                compute_orbital_mesh(
+                    &elements,
+                    &positions,
+                    MeshMethod::Eht,
+                    0,
+                    0.4,
+                    3.0,
+                    isovalue as f32
+                )
+                .is_err(),
+                "isovalue={isovalue}"
+            );
+        }
     }
 }

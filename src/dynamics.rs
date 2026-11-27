@@ -1025,7 +1025,37 @@ pub fn simulate_velocity_verlet(
     if n_steps == 0 {
         return Err("n_steps must be > 0".to_string());
     }
+    if !dt_fs.is_finite() || dt_fs <= 0.0 {
+        return Err(format!("dt_fs must be finite and > 0 (got {dt_fs})"));
+    }
+    if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
+        if !target_temp_k.is_finite() || target_temp_k <= 0.0 {
+            return Err(format!(
+                "target_temp_k must be finite and > 0 (got {target_temp_k})"
+            ));
+        }
+        if !tau_fs.is_finite() || tau_fs <= 0.0 {
+            return Err(format!(
+                "thermostat_tau_fs must be finite and > 0 (got {tau_fs})"
+            ));
+        }
+    }
+    let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = elements.len();
+    if mol.graph.node_count() != n_atoms {
+        return Err(format!(
+            "elements has {n_atoms} atoms but the SMILES has {}",
+            mol.graph.node_count()
+        ));
+    }
+    for (index, &element) in elements.iter().enumerate() {
+        let smiles_element = mol.graph[petgraph::graph::NodeIndex::new(index)].element;
+        if element != smiles_element {
+            return Err(format!(
+                "element {element} at atom {index} does not match the SMILES element {smiles_element}"
+            ));
+        }
+    }
     if coords.len() != n_atoms * 3 {
         return Err(format!(
             "coords length {} != 3*atoms {}",
@@ -1033,13 +1063,27 @@ pub fn simulate_velocity_verlet(
             n_atoms
         ));
     }
-
+    if let Some((index, value)) = coords
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "coordinate {index} is not finite ({value}); NaN and Inf are not valid MD coordinates"
+        ));
+    }
     let masses_amu: Vec<f64> = elements.iter().map(|&z| atomic_mass_amu(z)).collect();
+    if masses_amu.iter().any(|mass| *mass <= 0.0) {
+        return Err("every MD element must have a positive atomic mass".to_string());
+    }
 
     let mut x = coords.to_vec();
     let mut grad = vec![0.0f64; n_atoms * 3];
     let mut potential =
         compute_backend_energy_and_gradients(backend, smiles, elements, &x, &mut grad)?;
+    if !potential.is_finite() {
+        return Err("initial MD energy is not finite".to_string());
+    }
 
     let mut rng = StdRng::seed_from_u64(seed);
     let mut v = vec![0.0f64; n_atoms * 3];
@@ -1187,6 +1231,9 @@ pub fn simulate_nose_hoover(
     let mut grad = vec![0.0f64; n_atoms * 3];
     let mut potential =
         compute_backend_energy_and_gradients(backend, smiles, elements, &x, &mut grad)?;
+    if !potential.is_finite() {
+        return Err("initial MD energy is not finite".to_string());
+    }
 
     let mut rng = StdRng::seed_from_u64(seed);
     let mut v = vec![0.0f64; n_atoms * 3];

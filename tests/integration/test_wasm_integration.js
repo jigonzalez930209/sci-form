@@ -980,6 +980,81 @@ test('ECFP batch preserves order and validates bit width', () => {
   );
 });
 
+test('Orbital mesh validates padding, isovalue and MO index', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const mesh = JSON.parse(
+    wasm.compute_orbital_mesh('[8,1,1]', water, 'eht', 0, 0.4, 3, 0.02),
+  );
+  assert(mesh.mesh.num_triangles > 0, `triangles = ${mesh.mesh.num_triangles}`);
+  assert(Number.isFinite(mesh.gap), `gap = ${mesh.gap}`);
+  assert(mesh.mesh.vertices.length === mesh.mesh.normals.length, 'vertex/normal parity');
+  for (const [key, value] of [
+    ['padding', -1],
+    ['padding', Number.NaN],
+    ['isovalue', Number.NaN],
+    ['isovalue', Number.POSITIVE_INFINITY],
+    ['mo_index', 9999],
+  ]) {
+    const args = { padding: 3, isovalue: 0.02, mo_index: 0, [key]: value };
+    const result = JSON.parse(
+      wasm.compute_orbital_mesh(
+        '[8,1,1]', water, 'eht', args.mo_index, 0.4, args.padding, args.isovalue,
+      ),
+    );
+    assert(result.error !== undefined, `invalid ${key}=${value}`);
+  }
+  assert(
+    JSON.parse(wasm.compute_orbital_mesh('[8,1,1]', water, 'dft', 0, 0.4, 3, 0.02)).error !== undefined,
+    'unknown method must be an error',
+  );
+});
+
+test('Multi-backend MD validates elements, backend and thermostat', () => {
+  const embedded = JSON.parse(wasm.embed('CCO', 42));
+  const coords = JSON.stringify(embedded.coords);
+  const elements = JSON.stringify(embedded.elements);
+  const traj = JSON.parse(
+    wasm.compute_md_trajectory_with_method(
+      'CCO', coords, elements, 5, 0.25, 42, 300, 'uff',
+    ),
+  );
+  assert(traj.frames.length === 6, `frames = ${traj.frames.length}`);
+  assert(traj.frames.every((f) => f.coords.every(Number.isFinite)), 'finite coordinates');
+  assert(traj.energy_drift_percent === null, 'thermostatted drift is null');
+  assert(
+    JSON.parse(
+      wasm.compute_md_trajectory_with_method(
+        'CCO', coords, elements, 5, 0.25, 42, 300, 'foo',
+      ),
+    ).error !== undefined,
+    'unknown backend must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_md_trajectory_with_method(
+        'CCO', coords, '[6,6]', 5, 0.25, 42, 300, 'uff',
+      ),
+    ).error !== undefined,
+    'element count mismatch must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_md_trajectory_with_method(
+        'CCO', coords, elements, 5, 0, 42, 300, 'uff',
+      ),
+    ).error !== undefined,
+    'zero dt must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_md_trajectory_with_method(
+        'CCO', coords, elements, 5, 0.25, 42, -1, 'uff',
+      ),
+    ).error !== undefined,
+    'negative thermostat target must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
