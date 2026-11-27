@@ -1055,6 +1055,39 @@ test('Multi-backend MD validates elements, backend and thermostat', () => {
   );
 });
 
+test('1D reaction dynamics validates scope and config', () => {
+  const config = JSON.stringify({
+    n_neb_images: 4, neb_iterations: 2, n_approach_frames: 2, n_departure_frames: 2,
+  });
+  const result = JSON.parse(
+    wasm.compute_reaction_dynamics('["CC"]', '["CC"]', 'uff', config),
+  );
+  assert(!result.error, `reaction error: ${result.error}`);
+  assert(result.n_atoms === 8, `atoms = ${result.n_atoms}`);
+  assert(result.frames.length === 8, `frames = ${result.frames.length}`);
+  assert(result.frames[0].phase === 'approach', 'first phase');
+  assert(result.frames.some((f) => f.phase === 'reaction'), 'reaction phase');
+  assert(result.frames[result.frames.length - 1].phase === 'departure', 'last phase');
+  assert(result.frames.every((f) => Number.isFinite(f.energy_kcal_mol)), 'finite energies');
+  assert(Number.isFinite(result.activation_energy_kcal_mol), 'finite activation');
+
+  const multi = JSON.parse(
+    wasm.compute_reaction_dynamics('["CC","O"]', '["CCO"]', 'uff', config),
+  );
+  assert(
+    multi.error !== undefined && multi.error.includes('one molecule per side'),
+    'multi-fragment input must be rejected explicitly',
+  );
+  assert(
+    JSON.parse(wasm.compute_reaction_dynamics('[]', '["CC"]', 'uff', config)).error !== undefined,
+    'empty reactants must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_reaction_dynamics('["CC"]', '["CC"]', 'foo', config)).error !== undefined,
+    'unknown backend must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

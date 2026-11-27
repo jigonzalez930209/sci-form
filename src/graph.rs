@@ -173,14 +173,25 @@ impl Molecule {
     /// ring membership (SSSR), and retains only the largest fragment if the
     /// SMILES contains multiple disconnected components (e.g. salts).
     pub fn from_smiles(smiles: &str) -> Result<Self, String> {
-        let mut mol = Self::new(smiles);
-        let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
-        parser.parse()?;
+        let mut mol = Self::from_smiles_all(smiles)?;
         // If molecule has disconnected fragments (salts etc.), keep only the largest
         let components = petgraph::algo::connected_components(&mol.graph);
         if components > 1 {
             mol = mol.largest_fragment();
         }
+        Ok(mol)
+    }
+
+    /// Parse a SMILES string while keeping every disconnected fragment.
+    ///
+    /// Use this for multi-fragment reaction paths where the coordinates and
+    /// force field must include all components (e.g. `CC=O.O`). The regular
+    /// [`Molecule::from_smiles`] intentionally keeps only the largest fragment
+    /// for single-molecule chemistry.
+    pub fn from_smiles_all(smiles: &str) -> Result<Self, String> {
+        let mut mol = Self::new(smiles);
+        let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
+        parser.parse()?;
         Ok(mol)
     }
 

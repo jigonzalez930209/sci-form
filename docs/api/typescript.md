@@ -1609,10 +1609,13 @@ function search_conformers_with_uff_seed64(smiles: string, n_samples: number, se
 function compute_reaction_dynamics(reactant_smiles_json: string, product_smiles_json: string, method: string, config_json: string): string
 ```
 
-Embeds the reactant and product fragments, builds oriented complexes, runs NEB for the reactive
-zone and generates approach/departure frames. `method` is `uff`, `mmff94`, `pm3`, `xtb`, `gfn1`,
-`gfn2` or `hf3c`; `config_json` is an optional JSON configuration (pass `""` or `"{}"` for the
-defaults).
+Embeds one reactant and one product molecule, builds oriented complexes, runs NEB for the
+reactive zone and generates approach/departure frames. `method` is `uff`, `mmff94`, `pm3`, `xtb`,
+`gfn1`, `gfn2` or `hf3c`; `config_json` is an optional JSON configuration (pass `""` or `"{}"` for
+the defaults). Multi-fragment input is rejected; the greedy atom mapping can mis-map
+symmetry-equivalent atoms when the product SMILES order changes, so inspect the
+frame energies before reporting a barrier. See
+[1D reaction dynamics](/algorithm/molecular-dynamics#1d-reaction-dynamics-wasm).
 
 ---
 

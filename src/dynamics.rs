@@ -469,7 +469,7 @@ pub fn compute_simplified_neb_path(
         return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
     }
 
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
     if start_coords.len() != n_xyz || end_coords.len() != n_xyz {
@@ -789,7 +789,7 @@ pub fn compute_simplified_neb_path_configurable(
         return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
     }
 
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
     if start_coords.len() != n_xyz || end_coords.len() != n_xyz {
@@ -1461,6 +1461,7 @@ fn element_symbol(z: u8) -> &'static str {
 
 /// Configuration for a full reaction dynamics computation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct ReactionDynamicsConfig {
     /// Number of NEB images for the reactive region.
     pub n_neb_images: usize,
@@ -1831,7 +1832,8 @@ pub fn slide_molecules(
     let mut out = complex_coords.to_vec();
     let [gcx, gcy, gcz] = com_flat(complex_coords);
 
-    for &(start, end) in mol_ranges {
+    let n_mols = mol_ranges.len().max(1) as f64;
+    for (mol_index, &(start, end)) in mol_ranges.iter().enumerate() {
         let n = end - start;
         if n == 0 {
             continue;
@@ -1853,14 +1855,17 @@ pub fn slide_molecules(
         let dy = my - gcy;
         let dz = mz - gcz;
         let d = (dx * dx + dy * dy + dz * dz).sqrt();
-        if d < 0.01 {
-            continue;
-        }
+        // Two fragments can share the same COM after product-guided placement.
+        // Do not silently skip them: assign deterministic radial directions so
+        // the approach/departure still separates the fragments.
+        let (nx, ny, nz) = if d < 0.01 {
+            let angle = std::f64::consts::TAU * mol_index as f64 / n_mols;
+            (angle.cos(), angle.sin(), 0.0)
+        } else {
+            (dx / d, dy / d, dz / d)
+        };
         let target = d + (far_dist - d) * (1.0 - alpha);
         let shift = target - d;
-        let nx = dx / d;
-        let ny = dy / d;
-        let nz = dz / d;
         for a in start..end {
             out[a * 3] += nx * shift;
             out[a * 3 + 1] += ny * shift;
@@ -1978,6 +1983,25 @@ pub fn compute_reaction_dynamics(
     if product_smiles.is_empty() {
         return Err("At least one product SMILES is required".into());
     }
+    if reactant_smiles.len() != 1 || product_smiles.len() != 1 {
+        return Err(
+            "the 1D reaction-dynamics path supports one molecule per side; use \
+             compute_reaction_dynamics_3d (Rust) for multi-fragment reactions"
+                .into(),
+        );
+    }
+    if !config.far_distance.is_finite() || config.far_distance <= 0.0 {
+        return Err(format!(
+            "far_distance must be finite and > 0 (got {})",
+            config.far_distance
+        ));
+    }
+    if !config.reactive_distance.is_finite() || config.reactive_distance <= 0.0 {
+        return Err(format!(
+            "reactive_distance must be finite and > 0 (got {})",
+            config.reactive_distance
+        ));
+    }
 
     let backend = NebBackend::from_method(method)?;
 
@@ -2066,7 +2090,7 @@ pub fn compute_reaction_dynamics(
 
     // ── 8. Build approach frames with energies ─────────────────────────
     let mut frames = Vec::new();
-    let mol = crate::graph::Molecule::from_smiles(&combined_smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(&combined_smiles)?;
     let n_xyz = r_total * 3;
 
     let na = config.n_approach_frames;
@@ -2086,7 +2110,7 @@ pub fn compute_reaction_dynamics(
             &coords,
             &mut grad,
         )
-        .unwrap_or(0.0);
+        .map_err(|error| format!("approach frame {i} energy failed: {error}"))?;
         frames.push(ReactionDynamicsFrame {
             index: frames.len(),
             coords,
@@ -2164,7 +2188,7 @@ pub fn compute_reaction_dynamics(
             &coords,
             &mut grad,
         )
-        .unwrap_or(0.0);
+        .map_err(|error| format!("departure frame {i} energy failed: {error}"))?;
         frames.push(ReactionDynamicsFrame {
             index: frames.len(),
             coords,

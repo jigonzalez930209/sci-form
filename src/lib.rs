@@ -4392,6 +4392,48 @@ mod tests {
     }
 
     #[test]
+    fn test_reaction_dynamics_contract_and_limits() {
+        let config = dynamics::ReactionDynamicsConfig {
+            n_neb_images: 4,
+            neb_iterations: 2,
+            n_approach_frames: 2,
+            n_departure_frames: 2,
+            ..dynamics::ReactionDynamicsConfig::default()
+        };
+        let result = compute_reaction_dynamics(&["CC"], &["CC"], "uff", &config).unwrap();
+        assert_eq!(result.n_atoms, 8);
+        assert_eq!(result.elements, vec![6, 6, 1, 1, 1, 1, 1, 1]);
+        assert_eq!(result.frames.len(), 8);
+        assert_eq!(result.frames[0].phase, "approach");
+        assert!(result.frames.iter().any(|f| f.phase == "reaction"));
+        assert_eq!(result.frames.last().unwrap().phase, "departure");
+        assert!(result.frames.iter().all(|f| f.energy_kcal_mol.is_finite()));
+        assert!(result.ts_frame_index < result.frames.len());
+        assert!(result.activation_energy_kcal_mol.is_finite());
+        assert!(result.reaction_energy_kcal_mol.is_finite());
+
+        let multi = compute_reaction_dynamics(&["CC", "O"], &["CCO"], "uff", &config)
+            .unwrap_err()
+            .to_string();
+        assert!(multi.contains("one molecule per side"), "{multi}");
+        for far in [0.0, -1.0, f64::NAN] {
+            let bad = dynamics::ReactionDynamicsConfig {
+                far_distance: far,
+                ..config.clone()
+            };
+            assert!(compute_reaction_dynamics(&["CC"], &["CC"], "uff", &bad).is_err());
+        }
+        for reactive in [0.0, -1.0, f64::NAN] {
+            let bad = dynamics::ReactionDynamicsConfig {
+                reactive_distance: reactive,
+                ..config.clone()
+            };
+            assert!(compute_reaction_dynamics(&["CC"], &["CC"], "uff", &bad).is_err());
+        }
+        assert!(compute_reaction_dynamics(&["CC"], &["CC"], "foo", &config).is_err());
+    }
+
+    #[test]
     fn test_multi_backend_md_validates_elements_and_controls() {
         let conf = embed("CC", 42);
         assert!(conf.error.is_none());

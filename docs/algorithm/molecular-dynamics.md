@@ -122,6 +122,40 @@ const traj = JSON.parse(compute_md_trajectory_with_method(
 ));
 ```
 
+## 1D reaction dynamics (WASM)
+
+`compute_reaction_dynamics` embeds one reactant and one product molecule, aligns
+the product into the reactant atom order, runs a simplified NEB for the reactive
+zone, and adds approach/departure frames with UFF/MMFF94/PM3/xTB/GFN/HF-3c
+energies.
+
+```mermaid
+flowchart LR
+    A[Reactant SMILES] --> B[Embed]
+    C[Product SMILES] --> D[Embed]
+    B --> E[Greedy element/distance atom mapping]
+    D --> E
+    E --> F[Product-guided reactant complex]
+    F --> G[Simplified NEB]
+    G --> H[Approach + reaction + departure frames]
+    H --> I[TS = highest-energy frame]
+```
+
+**Scope and current limitation.** The 1D path accepts exactly **one molecule
+per side**. Multi-fragment reactions are rejected explicitly; use the Rust-only
+3D reaction dynamics for those. The greedy atom mapping is reliable for
+identical atom order (`CC` → `CC`) but can mis-map symmetry-equivalent atoms
+when the product SMILES order changes (for example `CCO` → `OCC`), producing
+clashing geometries and non-physical energies. Treat the 1D path as exploratory
+and inspect the frame energies; do not report its barrier without checking the
+mapping.
+
+Config validation: `far_distance` and `reactive_distance` finite and positive,
+NEB images ≥ 2, NEB iterations ≥ 1, `step_size` finite positive, `spring_k`
+finite non-negative, and energies must be finite. Invalid backend names are
+errors. Multi-fragment input, invalid configs and backend failures return an
+error object rather than zero-energy frames.
+
 ## Validation
 
 | Gate | Observable | Result |
