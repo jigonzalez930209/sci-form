@@ -23,6 +23,7 @@ use super::nystrom::{GaussianSketch, NystromApprox};
 
 /// Configuration for the randomized EHT solver.
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct RandNlaConfig {
     /// Sketch size k. If None, uses default_k(N).
     pub sketch_size: Option<usize>,
@@ -68,9 +69,63 @@ pub struct RandNlaInfo {
     pub used_fallback: bool,
 }
 
+/// Checked randomized generalized eigensolver for external surfaces.
+///
+/// Validates the matrix dimensions and finiteness, a nonzero sketch size and
+/// a finite non-negative `max_error` before calling
+/// [`solve_eht_randnla`]. A sketch size larger than `N` is clamped to `N` by
+/// the solver (exact fallback), not rejected.
+///
+/// # Errors
+///
+/// Returns an error for empty/non-square/mismatched or non-finite matrices,
+/// `sketch_size == 0`, or a NaN/infinite/negative `max_error`.
+pub fn solve_eht_randnla_checked(
+    h: &DMatrix<f64>,
+    s: &DMatrix<f64>,
+    config: &RandNlaConfig,
+) -> Result<(DVector<f64>, DMatrix<f64>, RandNlaInfo), String> {
+    let n = h.nrows();
+    if n == 0 || h.ncols() != n {
+        return Err("Hamiltonian must be a non-empty square matrix".into());
+    }
+    if s.nrows() != n || s.ncols() != n {
+        return Err(format!(
+            "overlap matrix must be {n}x{n}, got {}x{}",
+            s.nrows(),
+            s.ncols()
+        ));
+    }
+    if h.iter().any(|value| !value.is_finite()) || s.iter().any(|value| !value.is_finite()) {
+        return Err("Hamiltonian and overlap matrices must be finite".into());
+    }
+    if matches!(config.sketch_size, Some(0)) {
+        return Err("sketch_size must be >= 1".into());
+    }
+    if !config.max_error.is_finite() || config.max_error < 0.0 {
+        return Err(format!(
+            "max_error must be finite and >= 0 (got {})",
+            config.max_error
+        ));
+    }
+    let (energies, eigenvectors, info) = solve_eht_randnla(h, s, config);
+    if energies.len() != n || eigenvectors.nrows() != n {
+        return Err("randomized solver returned an incomplete spectrum".into());
+    }
+    if energies.iter().any(|value| !value.is_finite())
+        || eigenvectors.iter().any(|value| !value.is_finite())
+        || !info.residual_error.is_finite()
+    {
+        return Err("randomized solver returned a non-finite result".into());
+    }
+    Ok((energies, eigenvectors, info))
+}
+
 /// Solve the generalized eigenproblem HC = SCE using randomized Nyström.
 ///
 /// Returns eigenvalues (sorted ascending), eigenvectors C, and metadata.
+/// This low-level entry point assumes finite square matrices and a nonzero
+/// sketch size; use [`solve_eht_randnla_checked`] for validation.
 pub fn solve_eht_randnla(
     h: &DMatrix<f64>,
     s: &DMatrix<f64>,
@@ -257,6 +312,53 @@ mod tests {
         }
 
         (h, s)
+    }
+
+    #[test]
+    fn test_partial_config_deserializes_defaults() {
+        let config: RandNlaConfig = serde_json::from_str(r#"{"sketch_size":4}"#)
+            .expect("partial config must use serde defaults");
+        assert_eq!(config.sketch_size, Some(4));
+        assert_eq!(config.seed, 42);
+        assert!((config.max_error - 0.001).abs() < 1e-15);
+        assert!(config.fallback_enabled);
+        assert_eq!(config.power_iterations, 2);
+    }
+
+    #[test]
+    fn test_checked_randnla_rejects_bad_matrices_and_config() {
+        let (h, s) = make_toy_h_s(4);
+        let config = RandNlaConfig {
+            sketch_size: Some(2),
+            ..Default::default()
+        };
+        let (energies, _, info) = solve_eht_randnla_checked(&h, &s, &config).unwrap();
+        assert_eq!(energies.len(), 4);
+        assert_eq!(info.k, 2);
+        assert!(energies.iter().all(|value| value.is_finite()));
+
+        let zero_sketch = RandNlaConfig {
+            sketch_size: Some(0),
+            ..Default::default()
+        };
+        assert!(solve_eht_randnla_checked(&h, &s, &zero_sketch).is_err());
+        for max_error in [-1.0, f64::NAN, f64::INFINITY] {
+            let bad_error = RandNlaConfig {
+                max_error,
+                ..Default::default()
+            };
+            assert!(
+                solve_eht_randnla_checked(&h, &s, &bad_error).is_err(),
+                "max_error {max_error} must be rejected"
+            );
+        }
+        assert!(
+            solve_eht_randnla_checked(&DMatrix::zeros(0, 0), &DMatrix::zeros(0, 0), &config)
+                .is_err()
+        );
+        assert!(solve_eht_randnla_checked(&h, &DMatrix::identity(3, 3), &config).is_err());
+        let non_finite = DMatrix::from_diagonal(&DVector::from_vec(vec![f64::NAN, 0.0, 0.0, 0.0]));
+        assert!(solve_eht_randnla_checked(&non_finite, &s, &config).is_err());
     }
 
     #[test]

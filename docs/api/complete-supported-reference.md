@@ -797,7 +797,7 @@ The table records the binding or CLI feature that still exposes each entry point
 | D4 dispersion | core (alias `experimental-d4`) | `compute_d4_energy` (alias `d4_energy`) | `compute_d4_energy` | `d4` | `/svg/experimental-d4.svg` |
 | CPM electrochemistry | core (alias `experimental-cpm`) | `compute_cpm_charges`, `compute_cpm_surface` (aliases `cpm_charges`, `cpm_surface`) | `compute_cpm_charges`, `compute_cpm_surface` | `cpm` | `/svg/experimental-cpm.svg` |
 | CGA | core (alias `experimental-cga`) | - | - | - | `/svg/experimental-cga.svg` |
-| RandNLA | core (alias `experimental-randnla`) | - | - | - | `/svg/experimental-randnla.svg` |
+| RandNLA | core (alias `experimental-randnla`) | `beta_solve_eht_randnla` (alias `eht_randnla`) | `beta_solve_eht_randnla` | - | `/svg/experimental-randnla.svg` |
 | Riemannian | core (alias `experimental-riemannian`) | - | - | - | `/svg/experimental-riemannian.svg` |
 | KPM | core (alias `experimental-kpm`) | - | - | - | `/svg/experimental-kpm.svg` |
 | SDR | core (alias `experimental-sdr`) | - | - | - | `/svg/experimental-sdr.svg` |

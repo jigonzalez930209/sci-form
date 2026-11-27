@@ -259,16 +259,11 @@ pub fn beta_solve_eht_randnla(
     coords_flat_json: &str,
     config_json: &str,
 ) -> String {
-    use sci_form::rand_nla::{solve_eht_randnla, RandNlaConfig};
+    use sci_form::rand_nla::RandNlaConfig;
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
-    };
-    let (_basis, hamiltonian, overlap) = build_eht_matrices(&elems, &positions);
-    let eht = match sci_form::eht::solve_eht(&elems, &positions, None) {
-        Ok(r) => r,
-        Err(e) => return json_error(&format!("EHT failed: {}", e)),
     };
 
     let cfg: RandNlaConfig =
@@ -281,21 +276,17 @@ pub fn beta_solve_eht_randnla(
             }
         };
 
-    let (eigenvalues, _eigenvectors, info) = solve_eht_randnla(&hamiltonian, &overlap, &cfg);
-
-    let energies: Vec<f64> = eigenvalues.iter().cloned().collect();
-    let n_occ = eht.n_electrons / 2;
-    let homo_idx = n_occ.saturating_sub(1);
-    let lumo_idx = n_occ.min(energies.len().saturating_sub(1));
-    let homo = energies.get(homo_idx).copied().unwrap_or(0.0);
-    let lumo = energies.get(lumo_idx).copied().unwrap_or(0.0);
+    let (eht, info) = match sci_form::eht::solve_eht_randnla(&elems, &positions, None, &cfg) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
 
     serde_json::json!({
-        "orbital_energies": energies,
-        "homo_index": homo_idx,
-        "homo_energy": homo,
-        "lumo_energy": lumo,
-        "gap": (lumo - homo).max(0.0),
+        "orbital_energies": eht.energies,
+        "homo_index": eht.homo_index,
+        "homo_energy": eht.homo_energy,
+        "lumo_energy": eht.lumo_energy,
+        "gap": eht.gap,
         "k": info.k,
         "residual_error": info.residual_error,
         "used_fallback": info.used_fallback

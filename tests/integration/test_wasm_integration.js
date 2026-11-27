@@ -1203,6 +1203,44 @@ test('Beta MBH validates topology and returns finite frequencies', () => {
   }
 });
 
+test('Beta RandNLA validates config and matches exact EHT', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const exact = JSON.parse(wasm.solve_eht('[8,1,1]', water, 0));
+  const result = JSON.parse(beta.beta_solve_eht_randnla('[8,1,1]', water, '{}'));
+  assert(!result.error, `RandNLA error: ${result.error}`);
+  assert(result.orbital_energies.length === 6, 'all orbitals');
+  assert(result.k === 6, 'default sketch is exact for N=6');
+  assert(result.used_fallback === false, 'no fallback needed');
+  assert(result.residual_error < 1e-10, 'residual');
+  assert(result.homo_index === exact.homo_index, 'homo index');
+  assert(Math.abs(result.homo_energy - exact.homo_energy) < 1e-9, 'homo');
+  assert(Math.abs(result.lumo_energy - exact.lumo_energy) < 1e-9, 'lumo');
+  assert(Math.abs(result.gap - exact.gap) < 1e-9, 'gap');
+  assert(result.orbital_energies.every(Number.isFinite), 'finite energies');
+
+  const partial = JSON.parse(
+    beta.beta_solve_eht_randnla('[8,1,1]', water, '{"sketch_size":4}'),
+  );
+  assert(!partial.error, `partial config error: ${partial.error}`);
+  assert(partial.k === 4 && partial.used_fallback === true, 'partial config and fallback');
+
+  for (const config of ['{"sketch_size":0}', '{"max_error":-1}', 'notjson']) {
+    const bad = JSON.parse(beta.beta_solve_eht_randnla('[8,1,1]', water, config));
+    assert(bad.error !== undefined, `invalid config: ${config}`);
+  }
+  assert(
+    JSON.parse(
+      beta.beta_solve_eht_randnla('[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]', '{}'),
+    ).error !== undefined,
+    'short coords must be an error',
+  );
+  assert(
+    JSON.parse(beta.beta_solve_eht_randnla('[0,1,1]', water, '{}')).error !== undefined,
+    'unsupported element must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

@@ -152,11 +152,18 @@ non-finite energies, unsupported elements and `fd_step <= 0` are errors.
 
 **Module:** `sci_form::rand_nla` (core since 2026-11-08; F93 validated; low-rank N>500 path added 2026-11-08)
 
-Approximates the EHT eigenvalue problem using a **randomized Nyström sketch**: projects the $N \times N$ Hamiltonian onto a $k$-dimensional random subspace before computing eigenvalues. Cost drops from $O(N^3)$ (full diag) to $O(N k^2)$ — enabling EHT for systems of thousands of atoms.
+Uses a **randomized Nyström approximation of the overlap matrix** to build
+$S^{-1/2}$ without an $N \times N$ overlap eigendecomposition:
 
-$$H \approx H_{\text{sketch}} = (HΩ)(Ω^T HΩ)^{-1}(HΩ)^T$$
+$$S \approx (SΩ)(Ω^T SΩ)^{-1}(SΩ)^T.$$
 
-where $Ω \in \mathbb{R}^{N \times k}$ is a random Gaussian sketch matrix.
+The full-spectrum `solve_eht_randnla` then still diagonalizes the transformed
+$N \times N$ Hamiltonian exactly, so its cost is **not** $O(N k^2)$; it saves
+one cubic step but remains cubic overall. The scalable path is
+`solve_eht_randnla_lowrank`, which uses a reorthogonalized Lanczos iteration
+and avoids the full diagonalization. The Python/WASM
+`beta_solve_eht_randnla` wrapper uses the full-spectrum path and returns all
+$N$ orbital energies.
 
 ### Rust
 
@@ -183,7 +190,11 @@ let low = solve_eht_randnla_lowrank(&h, &s, &config, 4);
 ```
 
 The convenience wrapper `eht::solve_eht_randnla(elements, positions, k, &config)`
-assembles the EHT matrices and returns `(EhtResult, RandNlaInfo)`.
+assembles the EHT matrices, validates geometry/elements through the high-level
+EHT path, and returns `(EhtResult, RandNlaInfo)`. `solve_eht_randnla_checked`
+adds matrix/config validation at the low-level API: square finite matrices,
+`sketch_size >= 1`, and finite `max_error >= 0`. A sketch size above $N$ is
+clamped to $N$ (exact path).
 
 ### WASM / TypeScript
 
@@ -199,9 +210,15 @@ const result = JSON.parse(beta_solve_eht_randnla(elements_json, coords_json, con
 ```python
 from sci_form.beta import beta_solve_eht_randnla
 
-result = beta_solve_eht_randnla(elements, coords, sketch_size=50)
+result = beta_solve_eht_randnla(elements, coords, sketch_size=50, max_error=1e-3)
 print(f"RandNLA gap: {result.gap:.3f} eV  (k={result.k})")
 ```
+
+Python rejects a non-3N coordinate array, `sketch_size=0`, and NaN/negative
+`max_error`; unsupported elements and empty geometries surface the EHT error.
+WASM additionally accepts partial config JSON (missing fields use the Rust
+defaults) and rejects malformed JSON. Both return `used_fallback=true` when the
+randomized residual exceeds `max_error` and the exact solver is used.
 
 ---
 

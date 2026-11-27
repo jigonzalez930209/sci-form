@@ -21,7 +21,12 @@ The raw rows and the exact tolerances are in the
 
 ## Overview
 
-Replaces the $O(N^3)$ EHT diagonalization with the **Randomized Nyström Approximation**, reducing cost to $O(N^2)$ or $O(N \log N)$ for sparse matrices. This enables EHT calculations on systems of thousands of atoms where full diagonalization is impractical.
+Approximates $S^{-1/2}$ with the **Randomized Nyström Approximation**. The
+full-spectrum `solve_eht_randnla` path still diagonalizes the transformed
+$N \times N$ Hamiltonian, so it remains cubic overall; its advantage is
+avoiding the overlap eigendecomposition and providing a controllable
+residual/fallback. `solve_eht_randnla_lowrank` is the path that avoids the
+full diagonalization and targets large systems.
 
 <SvgDiagram src="/svg/experimental-randnla.svg" alt="Randomized Nyström drawn to scale (N = 600, k = 160) and a synthetic check of recovered eigenvalues with and without power iterations." />
 
@@ -43,13 +48,14 @@ The rank parameter $k = \min(N, 50 + \lceil\log N\rceil)$ controls accuracy vs. 
 
 Via randomized SVD: $S \approx U \Sigma V^T$, then $S^{-1/2} \approx U \Sigma^{-1/2} U^T$ with truncated singular values.
 
-### Randomized Diagonalization
+### Full-spectrum versus low-rank path
 
 The transformed Hamiltonian $\tilde{H} = S^{-1/2} H S^{-1/2}$ is diagonalized
-using a sketch + Rayleigh–Ritz projection. For `N > 500`,
-`solve_eht_randnla_lowrank` replaces the full $N \times N$ diagonalization
-with a reorthogonalized Lanczos iteration on a randomized start and returns
-only the requested lowest states.
+**exactly** by `solve_eht_randnla`; only $S^{-1/2}$ is randomized. This path
+returns all $N$ eigenpairs but remains $O(N^3)$ because of the final
+diagonalization. For `N > 500`, `solve_eht_randnla_lowrank` replaces that
+diagonalization with a reorthogonalized Lanczos iteration on a randomized
+start and returns only the requested lowest states.
 
 ---
 
@@ -98,7 +104,10 @@ The module includes automatic error estimation:
 
 $$\text{error} = \frac{\|HC - SCE\|_F}{\|SCE\|_F}$$
 
-If the error exceeds 0.1%, the module falls back to exact diagonalization and reports in the `rand_nla_error` field.
+If the residual exceeds `max_error` (default `1e-3`, i.e. 0.1%) and
+`fallback_enabled` is true, the module falls back to exact diagonalization.
+The result metadata exposes `residual_error` and `used_fallback`; there is no
+`rand_nla_error` field.
 
 ---
 
@@ -127,6 +136,45 @@ relative error and the call takes ~80 ms versus ~143 ms for the exact
 symmetric diagonalization. The module is core; the full-spectrum path still
 uses the exact fallback, and that limitation is recorded in the validation
 report.
+
+## EHT bindings
+
+`beta_solve_eht_randnla` (Python/WASM) uses the full-spectrum EHT backend and
+returns the usual EHT orbital data plus `k`, `residual_error` and
+`used_fallback`:
+
+```python
+from sci_form.beta import beta_solve_eht_randnla
+
+result = beta_solve_eht_randnla(elements, coords, sketch_size=4, max_error=1e-3)
+print(result.orbital_energies, result.gap, result.used_fallback)
+```
+
+```typescript
+import { beta_solve_eht_randnla } from 'sci-form-wasm/beta';
+const result = JSON.parse(
+  beta_solve_eht_randnla(elements_json, coords_json, '{"sketch_size":4}'),
+);
+// { orbital_energies, homo_index, homo_energy, lumo_energy, gap,
+//   k, residual_error, used_fallback }
+```
+
+Validation and limits:
+
+- the geometry must contain exactly `3N` finite coordinates;
+- EHT-supported elements are required; empty or unsupported geometries error;
+- `sketch_size` must be at least 1; values above `N` clamp to the exact path;
+- `max_error` must be finite and non-negative;
+- Python exposes `sketch_size` and `max_error` arguments directly; WASM takes
+  a partial JSON config and fills missing fields with the Rust defaults;
+- `used_fallback=true` means the returned spectrum is exact, and
+  `residual_error` records the randomized residual that triggered it.
+
+Measured for water (6 EHT orbitals, 8 valence electrons) with the default
+config: `k=6` (exact because $k=N$), `homo_energy=-14.8 eV`,
+`lumo_energy=-8.431381 eV`, `gap=6.368619 eV`, `used_fallback=false`. With
+`sketch_size=4`, the residual is 0.1038 and the exact fallback returns the same
+HOMO/LUMO/gap with `used_fallback=true`.
 
 ## Tests
 

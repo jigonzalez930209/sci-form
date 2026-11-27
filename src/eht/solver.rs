@@ -236,7 +236,7 @@ pub fn solve_eht_randnla(
     use super::basis::build_basis;
     use super::hamiltonian::build_hamiltonian;
     use super::overlap::build_overlap_matrix;
-    use crate::rand_nla::solve_eht_randnla as solve_randnla;
+    use crate::rand_nla::solve_eht_randnla_checked as solve_randnla;
 
     crate::validation::validate_geometry(elements, positions)?;
 
@@ -252,7 +252,7 @@ pub fn solve_eht_randnla(
 
     let s = build_overlap_matrix(&basis);
     let h = build_hamiltonian(&basis, &s, k);
-    let (energies, c, info) = solve_randnla(&h, &s, config);
+    let (energies, c, info) = solve_randnla(&h, &s, config)?;
 
     let n_electrons = count_valence_electrons(elements);
     let n_orbitals = basis.len();

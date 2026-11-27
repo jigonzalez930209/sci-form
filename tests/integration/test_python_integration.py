@@ -1636,6 +1636,40 @@ def test_beta_mbh_frequencies_validation_and_spectrum():
         )
 
 
+def test_beta_solve_eht_randnla_validation_and_exact_parity():
+    beta = pytest.importorskip("sci_form.beta")
+    if not hasattr(beta, "beta_solve_eht_randnla"):
+        pytest.skip("the beta-randnla surface is not built into this wheel")
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    exact = sci_form.solve_eht([8, 1, 1], water)
+    result = beta.beta_solve_eht_randnla([8, 1, 1], water)
+    assert len(result.orbital_energies) == len(exact.energies) == 6
+    assert result.k == 6
+    assert result.used_fallback is False
+    assert result.residual_error < 1e-10
+    assert result.homo_index == exact.homo_index
+    assert result.homo_energy == pytest.approx(exact.homo_energy, abs=1e-9)
+    assert result.lumo_energy == pytest.approx(exact.lumo_energy, abs=1e-9)
+    assert result.gap == pytest.approx(exact.gap, abs=1e-9)
+    assert all(math.isfinite(e) for e in result.orbital_energies)
+
+    limited = beta.beta_solve_eht_randnla([8, 1, 1], water, sketch_size=4)
+    assert limited.k == 4
+    assert limited.used_fallback is True
+    assert limited.residual_error > 0.001
+    assert limited.gap == pytest.approx(exact.gap, abs=1e-9)
+
+    with pytest.raises(ValueError):
+        beta.beta_solve_eht_randnla([8, 1, 1], water, sketch_size=0)
+    with pytest.raises(ValueError):
+        beta.beta_solve_eht_randnla([8, 1, 1], water, max_error=-1.0)
+    with pytest.raises(ValueError):
+        beta.beta_solve_eht_randnla([8, 1, 1], water[:-1])
+    with pytest.raises(RuntimeError):
+        beta.beta_solve_eht_randnla([0, 1, 1], water)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

@@ -205,11 +205,10 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### B3 — RandNLA (`beta-randnla`)
 
-- Rust: `beta::rand_nla::solve_eht_randnla(h, overlap, config)` → `(eigenvalues, eigenvectors, info)`
-- Python: `eht_randnla(elements, coords, sketch_size=None, max_error=0.001)`
-- WASM: `beta_solve_eht_randnla(elements_json, coords_json, config_json)`
-  - O(N k²) cost where k = sketch dimension ≈ √N
-  - Includes residual error and fallback flag
+- Rust: `beta::rand_nla::solve_eht_randnla(h, overlap, config)` → `(eigenvalues, eigenvectors, info)`; `solve_eht_randnla_checked` validates matrices/config and output finiteness
+- Python: `beta_solve_eht_randnla(elements, coords, sketch_size=None, max_error=0.001)` (full spectrum; exact fallback when residual > max_error)
+- WASM: `beta_solve_eht_randnla(elements_json, coords_json, config_json)`; partial config JSON uses serde defaults
+- Includes `residual_error` and `used_fallback`; the full-spectrum path still diagonalizes the transformed N×N Hamiltonian, while `solve_eht_randnla_lowrank` avoids it
 
 ### B4 — Riemannian (`beta-riemannian`)
 

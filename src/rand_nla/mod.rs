@@ -26,5 +26,6 @@ mod solver;
 
 pub use nystrom::{GaussianSketch, NystromApprox};
 pub use solver::{
-    solve_eht_randnla, solve_eht_randnla_lowrank, RandNlaConfig, RandNlaInfo, RandNlaLowRank,
+    solve_eht_randnla, solve_eht_randnla_checked, solve_eht_randnla_lowrank, RandNlaConfig,
+    RandNlaInfo, RandNlaLowRank,
 };

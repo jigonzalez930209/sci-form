@@ -261,22 +261,8 @@ mod mbh_py {
 // ─── B3: RandNLA ─────────────────────────────────────────────────────────────
 
 mod randnla_py {
-    use nalgebra::DMatrix;
     use pyo3::prelude::*;
-    use sci_form_core::rand_nla::{solve_eht_randnla, RandNlaConfig};
-
-    fn build_eht_matrices(
-        elements: &[u8],
-        positions: &[[f64; 3]],
-    ) -> (DMatrix<f64>, DMatrix<f64>, usize) {
-        let basis = sci_form_core::eht::basis::build_basis(elements, positions);
-        let overlap = sci_form_core::eht::build_overlap_matrix(&basis);
-        let hamiltonian = sci_form_core::eht::build_hamiltonian(&basis, &overlap, None);
-        let n_electrons = sci_form_core::eht::solve_eht(elements, positions, None)
-            .map(|result| result.n_electrons)
-            .unwrap_or(elements.len() * 2);
-        (hamiltonian, overlap, n_electrons)
-    }
+    use sci_form_core::rand_nla::RandNlaConfig;
 
     #[pyclass(name = "RandNlaResult")]
     #[derive(Clone)]
@@ -319,7 +305,21 @@ mod randnla_py {
         sketch_size: Option<usize>,
         max_error: f64,
     ) -> PyResult<RandNlaResultPy> {
-        let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if matches!(sketch_size, Some(0)) {
+            return Err(crate::errors::value_error("sketch_size must be >= 1"));
+        }
+        if !max_error.is_finite() || max_error < 0.0 {
+            return Err(crate::errors::value_error(format!(
+                "max_error must be finite and >= 0 (got {max_error})"
+            )));
+        }
+        let positions: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
         let config = RandNlaConfig {
             sketch_size,
             max_error,
@@ -327,20 +327,15 @@ mod randnla_py {
             fallback_enabled: true,
             power_iterations: 2,
         };
-        let (hamiltonian, overlap, n_electrons) = build_eht_matrices(&elements, &positions);
-        let (eigenvalues, _, info) = solve_eht_randnla(&hamiltonian, &overlap, &config);
-        let energies: Vec<f64> = eigenvalues.iter().cloned().collect();
-        let n_occ = n_electrons / 2;
-        let homo_idx = n_occ.saturating_sub(1);
-        let lumo_idx = n_occ.min(energies.len().saturating_sub(1));
-        let homo = energies.get(homo_idx).copied().unwrap_or(0.0);
-        let lumo = energies.get(lumo_idx).copied().unwrap_or(0.0);
+        let (eht, info) =
+            sci_form_core::eht::solve_eht_randnla(&elements, &positions, None, &config)
+                .map_err(crate::errors::engine_error)?;
         Ok(RandNlaResultPy {
-            orbital_energies: energies,
-            homo_index: homo_idx,
-            homo_energy: homo,
-            lumo_energy: lumo,
-            gap: (lumo - homo).max(0.0),
+            orbital_energies: eht.energies,
+            homo_index: eht.homo_index,
+            homo_energy: eht.homo_energy,
+            lumo_energy: eht.lumo_energy,
+            gap: eht.gap,
             k: info.k,
             residual_error: info.residual_error,
             used_fallback: info.used_fallback,
