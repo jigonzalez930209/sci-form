@@ -1479,20 +1479,27 @@ def test_metadynamics_and_opes_run_requested_steps():
     )
     assert partial["steps"] == 10
 
-    with pytest.raises(RuntimeError):
-        sci_form.run_uff_metadynamics(
-            "CCO", coords, json.dumps({"max_steps": 0})
-        )
-    with pytest.raises(RuntimeError):
-        sci_form.run_uff_metadynamics(
-            "CCO", coords, json.dumps({"sigma": 0.0})
-        )
-    with pytest.raises(RuntimeError):
-        sci_form.run_uff_metadynamics(
-            "CCO", coords, json.dumps({"bias_factor": 1.0})
-        )
+    for patch in [
+        {"max_steps": 0},
+        {"sigma": 0.0},
+        {"bias_factor": 1.0},
+        {"temperature_k": 0.0},
+        {"grid_bins": 1},
+        {"trace_stride": 0},
+        {"cv": {"kind": "distance", "i": 0, "j": 99}},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.run_uff_metadynamics(
+                "CCO", coords, json.dumps(patch)
+            )
+        with pytest.raises(ValueError):
+            sci_form.run_uff_opes("CCO", coords, json.dumps(patch))
+    with pytest.raises(ValueError):
+        sci_form.run_uff_metadynamics("CCO", coords[:-1], "{}")
     with pytest.raises(ValueError):
         sci_form.run_uff_metadynamics("CCO", coords, "notjson")
+    with pytest.raises(ValueError):
+        sci_form.run_uff_opes("CCO", coords, "notjson")
 
 
 def test_conformal_calibration_radius():

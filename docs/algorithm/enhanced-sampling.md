@@ -319,6 +319,12 @@ acceptance rate should be inspected in `result.swaps`.
 | Reweighting constant bias | flat trace | zero surface |
 | Block reweighting | 3 samples, block 2 | finite non-negative standard errors |
 
+Malformed sampling input is an input error: Python raises `ValueError` for a
+zero/negative height or sigma, `bias_factor <= 1`, zero pace/max/trace stride,
+non-finite temperature or time step, invalid CV atom indices, coordinate arrays
+that do not match the UFF molecule, and unknown CV kinds. WASM returns
+`{"error": "..."}`.
+
 The double-well test checks exploration, not a converged barrier. A quantitative
 barrier benchmark needs a longer run and is part of the promotion gate.
 

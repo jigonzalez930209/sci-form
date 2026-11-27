@@ -773,6 +773,25 @@ test('Metadynamics and OPES run the requested steps', () => {
     ).error !== undefined,
     'bias_factor 1 must be an error',
   );
+  for (const patch of [
+    { temperature_k: 0 },
+    { grid_bins: 1 },
+    { trace_stride: 0 },
+    { cv: { kind: 'distance', i: 0, j: 99 } },
+  ]) {
+    assert(
+      JSON.parse(wasm.run_uff_metadynamics('CCO', coords, JSON.stringify(patch))).error !== undefined,
+      'invalid metadynamics config must be an error',
+    );
+    assert(
+      JSON.parse(wasm.run_uff_opes('CCO', coords, JSON.stringify(patch))).error !== undefined,
+      'invalid OPES config must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.run_uff_metadynamics('CCO', coords.slice(0, -2), '{}')).error !== undefined,
+    'invalid coordinate count must be an error',
+  );
 });
 
 test('Conformal calibration reports the residual quantile', () => {

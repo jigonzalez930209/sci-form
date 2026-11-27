@@ -122,6 +122,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-063 | `compute_gcmc_isotherm` (Python) | FIXED | **Behaviour:** a 10 Å empty box, 1 bar, 300 K reproduces the ideal-gas loading within 15 % and returns 10000 production samples; an empty framework, one guest site and the same config are the reference. **Fix:** framework/guest/config validation failures surfaced as `RuntimeError` although they are caller input; Python now maps them to `ValueError` (invalid JSON was already `ValueError`). The core already rejected empty pressure grids, non-positive temperature/steps/cutoff/max-guests/sample interval, probabilities outside `[0,1]`, non-finite guest/framework parameters and zero/negative cell volume. **Docs:** documented the input-error contract in [GCMC](/algorithm/gcmc). **Tests:** expanded `test_gcmc_empty_box_matches_the_ideal_gas`, Node GCMC invalid-config matrix. |
 
+| LIB-064 | `run_uff_metadynamics` / `run_uff_opes` (Python) | FIXED | **Behaviour:** ethanol with 200 steps returns 201 CV trace points, 3 metadynamics Gaussians / 2 OPES kernels, 27 final coordinates and finite free-energy grids. **Fix:** core validation and UFF/coordinate failures all surfaced as `RuntimeError`; they are caller input. Python now maps them to `ValueError` (invalid JSON was already `ValueError`). **Docs:** documented the sampling input-error contract in [enhanced sampling](/algorithm/enhanced-sampling). **Tests:** expanded `test_metadynamics_and_opes_run_requested_steps` with both backends and the full invalid-config matrix; Node metaD/OPES error cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

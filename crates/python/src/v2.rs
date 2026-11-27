@@ -313,8 +313,8 @@ fn refine_barrier_with_gsm(
 fn run_uff_metadynamics(smiles: &str, coords: Vec<f64>, config_json: &str) -> PyResult<String> {
     let config: sci_form_core::enhanced_sampling::MetaDynamicsConfig =
         parse_json(config_json, "metadynamics config")?;
-    let result =
-        sci_form_core::run_uff_metadynamics(smiles, &coords, &config).map_err(engine_error)?;
+    let result = sci_form_core::run_uff_metadynamics(smiles, &coords, &config)
+        .map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 
@@ -325,7 +325,8 @@ fn run_uff_metadynamics(smiles: &str, coords: Vec<f64>, config_json: &str) -> Py
 fn run_uff_opes(smiles: &str, coords: Vec<f64>, config_json: &str) -> PyResult<String> {
     let config: sci_form_core::enhanced_sampling::OpesConfig =
         parse_json(config_json, "OPES config")?;
-    let result = sci_form_core::run_uff_opes(smiles, &coords, &config).map_err(engine_error)?;
+    let result = sci_form_core::run_uff_opes(smiles, &coords, &config)
+        .map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 
