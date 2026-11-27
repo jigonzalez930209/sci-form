@@ -150,6 +150,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-077 | `compute_phase_portrait_chart` / `solve_microkinetic_network` | FIXED | **Behaviour:** the built-in A⇌B demo returns a 5-frame phase portrait with equal x/y lengths and a finite trajectory. **Fix:** the core accepted duplicate or empty species names, so the phase-portrait chart resolved both axes to the first duplicate ID and plotted a diagonal; the network solver now rejects empty/duplicate species names. **Docs:** documented the unique-ID contract in [microkinetic networks](/algorithm/microkinetic-networks). **Tests:** `microkinetic_network_rejects_duplicate_species_names`, expanded `test_chart_builders_validate_and_report_series`, Node duplicate-network phase-portrait case. |
 
+| LIB-078 | `compute_trajectory_chart` / `compute_reaction_coordinate_chart` (Python/WASM) | FIXED | **Behaviour:** ethane endpoints (seeds 1/2, UFF) return an 11-node trajectory with path energy 1.7475424004842728 kcal/mol at node 0, accumulated distance 0.37784954214178074 Å at node 1, and 11 trajectory frames; the reaction-coordinate chart shares the same distances. **Fix:** identical reactant/product geometries were accepted and produced a meaningless path; an invalid backend leaked as `RuntimeError` in Python. Both chart helpers now reject identical endpoints before GSM, and the Python classifier maps `Invalid 'method'` to `ValueError`. **Docs:** documented the endpoint/backend contract and measured path in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node trajectory/reaction-coordinate cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

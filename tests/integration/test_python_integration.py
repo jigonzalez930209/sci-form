@@ -1115,6 +1115,32 @@ def test_chart_builders_validate_and_report_series():
     with pytest.raises(ValueError):
         sci_form.compute_phase_portrait_chart(n_steps=1)
 
+    reactant = list(sci_form.embed("CC", 1).coords)
+    product = list(sci_form.embed("CC", 2).coords)
+    trajectory = sci_form.compute_trajectory_chart("CC", reactant, product, "uff")
+    assert trajectory.title == "GSM Trajectory"
+    assert [series.series_id for series in trajectory.series] == [
+        "path_energy",
+        "path_distance",
+    ]
+    assert len(trajectory.series[0].x) == 11
+    assert trajectory.series[0].y[0] == pytest.approx(1.7475424004842728, abs=1e-9)
+    assert trajectory.series[1].y[1] == pytest.approx(0.37784954214178074, abs=1e-9)
+    assert len(trajectory.trajectory) == 11
+    coordinate = sci_form.compute_reaction_coordinate_chart("CC", reactant, product, "uff")
+    assert coordinate.title == "Reaction Coordinate"
+    assert coordinate.series[0].x[1] == pytest.approx(0.37784954214178074, abs=1e-9)
+    for fn in [
+        sci_form.compute_trajectory_chart,
+        sci_form.compute_reaction_coordinate_chart,
+    ]:
+        with pytest.raises(ValueError):
+            fn("CC", reactant, reactant, "uff")
+        with pytest.raises(ValueError):
+            fn("CC", reactant, product, "foo")
+        with pytest.raises(ValueError):
+            fn("CC", reactant[:-1], product, "uff")
+
     band_chart = sci_form.compute_band_structure_chart(
         [6], [0.0, 0.0, 0.0], [3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0], 3
     )

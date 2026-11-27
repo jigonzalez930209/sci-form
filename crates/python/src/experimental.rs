@@ -2250,6 +2250,17 @@ mod alpha_gsm_chart_py {
         method: &str,
     ) -> Result<sci_form_core::gsm::GsmResult, String> {
         use sci_form_core::gsm::{find_transition_state_with_backend, GsmConfig, GsmEnergyBackend};
+        if reactant.len() == product.len()
+            && reactant
+                .iter()
+                .zip(product.iter())
+                .all(|(a, b)| (a - b).abs() < 1e-8)
+        {
+            return Err(
+                "reactant and product geometries are identical; a reaction path needs distinct endpoints"
+                    .into(),
+            );
+        }
         let backend: GsmEnergyBackend = method.parse().map_err(|_e: String| {
             crate::errors::invalid_value(
                 "'method'",

@@ -210,6 +210,7 @@ pub(crate) fn smiles_or_engine_error(message: impl Into<String>, smiles: &str) -
         || message.contains("temperature")
         || message.contains("pressure")
         || message.contains("MBH")
+        || message.starts_with("Invalid 'method'")
         || message.starts_with("Unknown nucleus")
     {
         value_error(message)

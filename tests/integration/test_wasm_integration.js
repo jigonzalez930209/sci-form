@@ -1687,6 +1687,35 @@ test('Thermal-property chart rejects non-finite ln(K)', () => {
   );
 });
 
+test('Trajectory and reaction-coordinate charts validate endpoints', () => {
+  const reactant = JSON.stringify(JSON.parse(wasm.embed('CC', 1)).coords);
+  const product = JSON.stringify(JSON.parse(wasm.embed('CC', 2)).coords);
+  const trajectory = JSON.parse(
+    wasm.compute_trajectory_chart('CC', reactant, product, 'uff'),
+  );
+  assert(!trajectory.error, `trajectory error: ${trajectory.error}`);
+  assert(trajectory.title === 'GSM Trajectory', 'trajectory title');
+  assert(trajectory.series.length === 2 && trajectory.series[0].x.length === 11, 'trajectory series');
+  assert(Math.abs(trajectory.series[0].y[0] - 1.7475424004842728) < 1e-9, 'trajectory energy');
+  assert(Math.abs(trajectory.series[1].y[1] - 0.37784954214178074) < 1e-9, 'trajectory distance');
+  const coordinate = JSON.parse(
+    wasm.compute_reaction_coordinate_chart('CC', reactant, product, 'uff'),
+  );
+  assert(!coordinate.error, `coordinate error: ${coordinate.error}`);
+  assert(coordinate.title === 'Reaction Coordinate', 'coordinate title');
+  assert(Math.abs(coordinate.series[0].x[1] - 0.37784954214178074) < 1e-9, 'reaction coordinate');
+  for (const fn of ['compute_trajectory_chart', 'compute_reaction_coordinate_chart']) {
+    assert(
+      JSON.parse(wasm[fn]('CC', reactant, reactant, 'uff')).error !== undefined,
+      'identical endpoints must be an error',
+    );
+    assert(
+      JSON.parse(wasm[fn]('CC', reactant, product, 'foo')).error !== undefined,
+      'invalid backend must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

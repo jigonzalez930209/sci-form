@@ -1293,6 +1293,14 @@ const packed = JSON.parse(pack_chart_payload_wasm(JSON.stringify(chartPayload)))
 console.log(`Packed chart: ${packed.n_columns} columns, ${packed.column_names.join(', ')}`);
 ```
 
+`compute_trajectory_chart` and `compute_reaction_coordinate_chart` run the same
+GSM path. Reactant and product must be distinct, finite `3N` arrays and the
+backend must be one of the supported names; identical endpoints, bad backends
+and malformed coordinates are input errors (`ValueError` in Python,
+`{"error": "..."}` in WASM). Valid ethane endpoints (seeds 1/2, UFF) give 11
+path nodes; the first path energy is 1.7475424004842728 kcal/mol and the second
+accumulated coordinate is 0.37784954214178074 Å.
+
 ---
 
 ## Enabling alpha features
