@@ -1975,6 +1975,46 @@ test('Fluorescence validates config and reports the emitting state', () => {
   }
 });
 
+test('Vibrational analysis and IR spectrum validate controls', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const analysis = JSON.parse(wasm.compute_vibrational_analysis('[8,1,1]', water, 'eht', 0));
+  assert(!analysis.error, `vibrational error: ${analysis.error}`);
+  assert(analysis.n_atoms === 3 && analysis.modes.length === 9, 'modes');
+  assert(analysis.n_real_modes === 3, 'real modes');
+  assert(analysis.method === 'EHT', 'method');
+  assert(Math.abs(analysis.zpve_ev - 0.11968508346904352) < 1e-9, 'ZPVE');
+  assert(analysis.modes.some((mode) => mode.frequency_cm1 < 0), 'imaginary mode reported');
+
+  for (const [method, step] of [['foo', 0], ['eht', -0.005], ['eht', Number.NaN]]) {
+    assert(
+      JSON.parse(wasm.compute_vibrational_analysis('[8,1,1]', water, method, step)).error !== undefined,
+      `invalid vibrational input ${method}/${step}`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_vibrational_analysis('[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]', 'eht', 0)).error !== undefined,
+    'vibrational coordinate mismatch',
+  );
+
+  const spectrum = JSON.parse(wasm.compute_ir_spectrum(JSON.stringify(analysis), 15, 400, 4000, 1000));
+  assert(!spectrum.error, `IR error: ${spectrum.error}`);
+  assert(spectrum.wavenumbers.length === 1000 && spectrum.intensities.length === 1000, 'IR grid');
+  assert(spectrum.wavenumbers[0] === 400 && spectrum.wavenumbers[999] === 4000, 'IR range');
+  assert(spectrum.gamma === 15, 'IR gamma');
+  assert(spectrum.peaks.length === 2, 'IR peaks');
+  assert(Math.abs(Math.max(...spectrum.intensities) - 7.820731249002292) < 1e-6, 'IR maximum');
+  assert(spectrum.wavenumbers.every(Number.isFinite) && spectrum.intensities.every(Number.isFinite), 'IR finite');
+
+  for (const args of [
+    [analysis, 0, 400, 4000, 1000],
+    [analysis, -1, 400, 4000, 1000],
+    [analysis, 15, 4000, 400, 1000],
+    [analysis, 15, 400, 4000, 1],
+  ]) {
+    assert(JSON.parse(wasm.compute_ir_spectrum(JSON.stringify(args[0]), args[1], args[2], args[3], args[4])).error !== undefined, 'invalid IR parameters');
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

@@ -2275,6 +2275,64 @@ def test_compute_fluorescence_limits_and_values():
         sci_form.compute_fluorescence([0, 1, 1], water)
 
 
+def test_vibrational_analysis_and_ir_spectrum_limits():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    analysis = sci_form.compute_vibrational_analysis([8, 1, 1], water, method="eht")
+    assert analysis.n_atoms == 3
+    assert len(analysis.modes) == 9
+    assert analysis.n_real_modes == 3
+    assert analysis.method == "EHT"
+    assert analysis.zpve_ev == pytest.approx(0.11968508346904352, abs=1e-12)
+    assert any(mode.frequency_cm1 < 0.0 for mode in analysis.modes)
+    for kwargs in [
+        {"step_size": 0.0},
+        {"step_size": -0.005},
+        {"step_size": float("nan")},
+        {"method": "foo"},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_vibrational_analysis([8, 1, 1], water, **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_vibrational_analysis([8], [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_vibrational_analysis(
+            [8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]
+        )
+
+    spectrum = sci_form.compute_ir_spectrum([8, 1, 1], water)
+    assert len(spectrum.wavenumbers) == 1000
+    assert spectrum.wavenumbers[0] == pytest.approx(400.0)
+    assert spectrum.wavenumbers[-1] == pytest.approx(4000.0)
+    assert spectrum.gamma == pytest.approx(15.0)
+    assert len(spectrum.peaks) == 2
+    assert max(spectrum.intensities) == pytest.approx(7.820731249002292, abs=1e-12)
+    assert all(
+        math.isfinite(value)
+        for value in spectrum.wavenumbers + spectrum.intensities
+    )
+    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(644.8618031363263, abs=1e-9)
+    assert spectrum.peaks[0].ir_intensity == pytest.approx(368.5052175689053, abs=1e-9)
+
+    for kwargs in [
+        {"gamma": 0.0},
+        {"gamma": -1.0},
+        {"gamma": float("nan")},
+        {"n_points": 0},
+        {"n_points": 1},
+        {"wn_min": 4000.0, "wn_max": 400.0},
+        {"wn_min": float("nan")},
+        {"method": "foo"},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_ir_spectrum([8, 1, 1], water, **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_ir_spectrum([8], [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_ir_spectrum(
+            [8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]
+        )
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

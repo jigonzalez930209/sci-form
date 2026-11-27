@@ -122,8 +122,29 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 | `n_points` | `usize` | — | Grid resolution (≥ 2) |
 
 The checked entry point `compute_ir_spectrum_broadened` validates `gamma > 0`,
-finite bounds, `wn_max > wn_min` and `n_points >= 2`. The lower-level
-`compute_ir_spectrum` keeps its historical clamp to two points.
+finite bounds, `wn_max > wn_min` and `n_points >= 2`. The Python/WASM
+`compute_ir_spectrum` wrappers now apply the same validation before calling the
+lower-level Rust function; the bare Rust `compute_ir_spectrum` keeps its
+historical clamp for compatibility.
+
+The Python/WASM vibrational wrappers also reject fewer than two atoms,
+non-finite coordinates and a non-finite/non-positive `step_size` with a
+`ValueError` (Python) or `{error}` (WASM).
+
+### Measured example
+
+Water, EHT Hessian, default 0.005 Å step:
+
+```text
+9 modes, 3 real modes, ZPVE 0.11968508346904352 eV
+frequencies: −567.331, ~0 (×6), 644.862, 1285.789 cm⁻¹
+IR: 1000 points, 400–4000 cm⁻¹, γ=15 cm⁻¹
+peaks: 644.8618 cm⁻¹ (368.5052 km/mol), 1285.7888 cm⁻¹ (169.8706 km/mol)
+maximum broadened intensity: 7.820731249002292 km/mol
+```
+
+The negative EHT mode indicates that the embedded geometry is not a
+stationary point; it is reported, not hidden.
 
 ## Output Types
 

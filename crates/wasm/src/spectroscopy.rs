@@ -132,6 +132,9 @@ pub fn compute_ir_spectrum(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'analysis'", analysis_json, &e)),
     };
+    if let Err(error) = sci_form::ir::validate_ir_spectrum_params(gamma, wn_min, wn_max, n_points) {
+        return json_error(&error);
+    }
     let result = sci_form::compute_ir_spectrum(&analysis, gamma, wn_min, wn_max, n_points);
     serialize_or_error(&result)
 }

@@ -317,6 +317,21 @@ fn compute_vibrational_analysis(
             elements.len() * 3
         )));
     }
+    if elements.len() < 2 {
+        return Err(crate::errors::value_error(
+            "vibrational analysis requires at least 2 atoms",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if let Some(step) = step_size {
+        if !step.is_finite() || step <= 0.0 {
+            return Err(crate::errors::value_error(format!(
+                "step_size must be finite and > 0 Å (got {step})"
+            )));
+        }
+    }
     let positions = coords_to_positions(&coords);
     // The method name is the caller's input: a wrong one is a ValueError,
     // not an engine failure.
@@ -394,6 +409,28 @@ fn compute_ir_spectrum(
             coords.len(),
             elements.len() * 3
         )));
+    }
+    if elements.len() < 2 {
+        return Err(crate::errors::value_error(
+            "IR spectrum requires at least 2 atoms",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if let Some(step) = step_size {
+        if !step.is_finite() || step <= 0.0 {
+            return Err(crate::errors::value_error(format!(
+                "step_size must be finite and > 0 Å (got {step})"
+            )));
+        }
+    }
+    sci_form_core::ir::validate_ir_spectrum_params(gamma, wn_min, wn_max, n_points)
+        .map_err(crate::errors::value_error)?;
+    if !method.eq_ignore_ascii_case("uff") {
+        method
+            .parse::<sci_form_core::ir::HessianMethod>()
+            .map_err(crate::errors::value_error)?;
     }
     let positions = coords_to_positions(&coords);
     let analysis = if method.eq_ignore_ascii_case("uff") {
@@ -509,6 +546,28 @@ fn compute_ir_spectrum_broadened(
             coords.len(),
             elements.len() * 3
         )));
+    }
+    if elements.len() < 2 {
+        return Err(crate::errors::value_error(
+            "IR spectrum requires at least 2 atoms",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    if let Some(step) = step_size {
+        if !step.is_finite() || step <= 0.0 {
+            return Err(crate::errors::value_error(format!(
+                "step_size must be finite and > 0 Å (got {step})"
+            )));
+        }
+    }
+    sci_form_core::ir::validate_ir_spectrum_params(gamma, wn_min, wn_max, n_points)
+        .map_err(crate::errors::value_error)?;
+    if !method.eq_ignore_ascii_case("uff") {
+        method
+            .parse::<sci_form_core::ir::HessianMethod>()
+            .map_err(crate::errors::value_error)?;
     }
     let positions = coords_to_positions(&coords);
     let analysis = if method.eq_ignore_ascii_case("uff") {
