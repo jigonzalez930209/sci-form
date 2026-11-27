@@ -579,7 +579,7 @@ Compute a UV-Vis absorption spectrum via the simplified Tamm-Dancoff approximati
 | `n_points` | Wavelength grid size |
 | `broadening` | `BroadeningType::Gaussian` or `BroadeningType::Lorentzian` |
 
-**Returns** `StdaUvVisSpectrum { wavelengths_nm, intensities, excitations, homo_energy, lumo_energy, gap, n_transitions, broadening_type, notes }`.
+**Returns** `StdaUvVisSpectrum { energies_ev, wavelengths_nm, absorptivity, excitations, sigma, broadening, notes }`; each excitation has `energy_ev`, `wavelength_nm`, `oscillator_strength`, `from_mo`, `to_mo` and `transition_dipole`.
 
 ```rust
 use sci_form::{embed, compute_stda_uvvis};
@@ -588,7 +588,7 @@ use sci_form::reactivity::BroadeningType;
 let conf = embed("c1ccccc1", 42);
 let pos: Vec<[f64;3]> = conf.coords.chunks(3).map(|c| [c[0],c[1],c[2]]).collect();
 let spec = compute_stda_uvvis(&conf.elements, &pos, 0.3, 1.0, 8.0, 500, BroadeningType::Gaussian).unwrap();
-println!("Gap: {:.2} eV, {} transitions", spec.gap, spec.n_transitions);
+println!("{} points, {} excitations", spec.energies_ev.len(), spec.excitations.len());
 ```
 
 ---

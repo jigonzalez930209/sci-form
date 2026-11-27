@@ -97,11 +97,16 @@ $$
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `sigma` | `f64` | `0.3` | Broadening width in eV (Gaussian σ or Lorentzian γ) |
-| `e_min` | `f64` | `0.5` | Minimum transition energy in eV |
-| `e_max` | `f64` | `12.0` | Maximum transition energy in eV |
-| `n_points` | `usize` | `500` | Number of grid points in the energy axis |
+| `sigma` | `f64` | `0.3` (Python) | Broadening width in eV (Gaussian σ or Lorentzian γ) |
+| `e_min` | `f64` | `1.0` (Python) | Minimum grid energy in eV |
+| `e_max` | `f64` | `8.0` (Python) | Maximum grid energy in eV |
+| `n_points` | `usize` | `500` (Python) | Number of grid points in the energy axis |
 | `broadening` | `BroadeningType` | `Gaussian` | `BroadeningType::Gaussian` or `BroadeningType::Lorentzian` |
+
+The Rust function has no defaults; callers pass every argument. The Python
+defaults are the values above. Excitations are collected up to
+`e_max + 2σ`, so an excitation can lie slightly above `e_max` while the
+reported grid stops at `e_max`.
 
 ## Output Types
 
@@ -109,14 +114,12 @@ $$
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `wavelengths_nm` | `Vec<f64>` | Wavelength axis (nm) |
-| `intensities` | `Vec<f64>` | ε(λ) — broadened extinction (arb. units) |
-| `excitations` | `Vec<StdaExcitation>` | Individual sTDA excitations |
-| `homo_energy` | `f64` | HOMO energy (eV) |
-| `lumo_energy` | `f64` | LUMO energy (eV) |
-| `gap` | `f64` | HOMO-LUMO gap (eV) |
-| `n_transitions` | `usize` | Number of MO→MO transitions used |
-| `broadening_type` | `BroadeningType` | Applied broadening type |
+| `energies_ev` | `Vec<f64>` | Energy grid (eV) |
+| `wavelengths_nm` | `Vec<f64>` | Wavelength grid (nm) |
+| `absorptivity` | `Vec<f64>` | ε (L mol⁻¹ cm⁻¹), semi-quantitative |
+| `excitations` | `Vec<StdaExcitation>` | Top 50 excitations by oscillator strength |
+| `sigma` | `f64` | Broadening width (eV) |
+| `broadening` | `BroadeningType` | Applied line shape |
 | `notes` | `Vec<String>` | Method caveats |
 
 ### `StdaExcitation`
@@ -128,6 +131,22 @@ $$
 | `oscillator_strength` | `f64` | Dimensionless oscillator strength $f$ |
 | `from_mo` | `usize` | Occupied MO index |
 | `to_mo` | `usize` | Virtual MO index |
+| `transition_dipole` | `f64` | Transition dipole magnitude (Debye) |
+
+## Validation and measured example
+
+`compute_stda_uvvis` rejects `sigma <= 0`, non-finite `e_min`/`e_max`,
+`e_max <= e_min`, `n_points < 2`, invalid broadening names and invalid
+geometry. The Python binding raises `ValueError`; WASM returns `{error}`.
+
+Water at the Python defaults (`σ=0.3`, 1–8 eV, 500 points, Gaussian):
+
+```text
+500 grid points, 4 excitations
+max absorptivity = 3599.8535962678297 L mol⁻¹ cm⁻¹
+first excitation: 7.4595 eV / 166.21 nm, f=0.061435
+Lorentzian broadening changes the absorptivity curve
+```
 
 ## API
 

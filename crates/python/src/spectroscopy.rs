@@ -116,6 +116,24 @@ fn compute_stda_uvvis(
             elements.len() * 3
         )));
     }
+    if elements.is_empty() {
+        return Err(crate::errors::value_error(
+            "empty geometry: at least one atom is required",
+        ));
+    }
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(crate::errors::value_error(format!(
+            "sigma must be finite and > 0 (got {sigma})"
+        )));
+    }
+    if !e_min.is_finite() || !e_max.is_finite() || e_max <= e_min {
+        return Err(crate::errors::value_error(format!(
+            "e_min/e_max must be finite with e_max > e_min (got {e_min}..{e_max})"
+        )));
+    }
+    if n_points < 2 {
+        return Err(crate::errors::value_error("n_points must be >= 2"));
+    }
     let positions = coords_to_positions(&coords);
     let bt: sci_form_core::reactivity::BroadeningType =
         broadening.parse().map_err(crate::errors::value_error)?;

@@ -1869,6 +1869,53 @@ test('Alpha periodic EHT band structure validates lattice and config', () => {
   );
 });
 
+test('sTDA UV-Vis validates parameters and returns oscillator data', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'gaussian'));
+  assert(!result.error, `sTDA error: ${result.error}`);
+  assert(result.energies_ev.length === 500 && result.wavelengths_nm.length === 500, 'grid');
+  assert(result.absorptivity.length === 500, 'absorptivity');
+  assert(result.excitations.length === 4, 'excitations');
+  assert(result.sigma === 0.3 && result.broadening === 'Gaussian', 'metadata');
+  assert(result.energies_ev.every(Number.isFinite) && result.absorptivity.every(Number.isFinite), 'finite');
+  assert(Math.abs(Math.max(...result.absorptivity) - 3599.8535962678297) < 1e-9, 'reference absorptivity');
+  assert(result.excitations.every((ex) => ex.energy_ev > 0 && ex.wavelength_nm > 0), 'excitation energies');
+  assert(result.excitations.every((ex) => ex.from_mo < ex.to_mo), 'MO ordering');
+  assert(result.excitations.every((ex) => Number.isFinite(ex.transition_dipole)), 'transition dipoles');
+
+  const lorentz = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'lorentzian'));
+  assert(
+    lorentz.broadening === 'Lorentzian' &&
+      lorentz.absorptivity.some((value, i) => value !== result.absorptivity[i]),
+    'Lorentzian broadening differs',
+  );
+
+  for (const args of [
+    ['[8,1,1]', water, 0, 1.0, 8.0, 500, 'gaussian'],
+    ['[8,1,1]', water, -0.3, 1.0, 8.0, 500, 'gaussian'],
+    ['[8,1,1]', water, Number.NaN, 1.0, 8.0, 500, 'gaussian'],
+    ['[8,1,1]', water, 0.3, 2.0, 1.0, 500, 'gaussian'],
+    ['[8,1,1]', water, 0.3, 1.0, 8.0, 1, 'gaussian'],
+    ['[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'foo'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_stda_uvvis(...args)).error !== undefined,
+      'invalid sTDA parameters must be an error',
+    );
+  }
+  for (const [elements, coords] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+    ['[]', '[]'],
+    ['[0,1,1]', water],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_stda_uvvis(elements, coords, 0.3, 1.0, 8.0, 500, 'gaussian')).error !== undefined,
+      'invalid geometry must be an error',
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

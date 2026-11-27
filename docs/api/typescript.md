@@ -756,6 +756,7 @@ interface StdaUvVisSpectrum {
     oscillator_strength: number;
     from_mo: number;
     to_mo: number;
+    transition_dipole: number; // Debye
   }[];
   sigma: number;               // eV
   broadening: string;          // "Gaussian" | "Lorentzian"

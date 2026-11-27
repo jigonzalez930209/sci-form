@@ -538,6 +538,20 @@ pub fn compute_stda_uvvis_spectrum(
     n_points: usize,
     broadening: BroadeningType,
 ) -> Result<StdaUvVisSpectrum, String> {
+    if !sigma.is_finite() || sigma <= 0.0 {
+        return Err(format!("sigma must be finite and > 0 (got {sigma})"));
+    }
+    if !e_min.is_finite() || !e_max.is_finite() {
+        return Err(format!("e_min/e_max must be finite (got {e_min}, {e_max})"));
+    }
+    if e_max <= e_min {
+        return Err(format!(
+            "e_max must be greater than e_min (got {e_min}..{e_max})"
+        ));
+    }
+    if n_points < 2 {
+        return Err("n_points must be >= 2".to_string());
+    }
     // Keep energies and coefficients on the same electronic-structure model.
     // Mixing xTB orbital energies with EHT MO coefficients produces inconsistent transition energies.
     let n_points = n_points.max(2);
@@ -948,6 +962,76 @@ mod tests {
         let spec = compute_uv_vis_like_spectrum(&eht, 0.2, 0.5, 8.0, 300);
         assert_eq!(spec.energies_ev.len(), 300);
         assert_eq!(spec.intensities.len(), 300);
+    }
+
+    #[test]
+    fn test_stda_uvvis_validates_parameters_and_returns_spectrum() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [0.9572, 0.0, 0.0],
+            [-0.239987, 0.927297, 0.0],
+        ];
+        let spectrum = compute_stda_uvvis_spectrum(
+            &elements,
+            &positions,
+            0.3,
+            1.0,
+            8.0,
+            500,
+            BroadeningType::Gaussian,
+        )
+        .unwrap();
+        assert_eq!(spectrum.energies_ev.len(), 500);
+        assert_eq!(spectrum.wavelengths_nm.len(), 500);
+        assert_eq!(spectrum.absorptivity.len(), 500);
+        assert_eq!(spectrum.excitations.len(), 4);
+        assert!(spectrum
+            .energies_ev
+            .iter()
+            .chain(spectrum.wavelengths_nm.iter())
+            .chain(spectrum.absorptivity.iter())
+            .all(|value| value.is_finite()));
+        assert!(
+            (spectrum.absorptivity.iter().cloned().fold(0.0, f64::max) - 3599.8535962678297).abs()
+                < 1e-9
+        );
+
+        let lorentz = compute_stda_uvvis_spectrum(
+            &elements,
+            &positions,
+            0.3,
+            1.0,
+            8.0,
+            500,
+            BroadeningType::Lorentzian,
+        )
+        .unwrap();
+        assert_ne!(spectrum.absorptivity, lorentz.absorptivity);
+
+        for (sigma, e_min, e_max, n_points) in [
+            (0.0, 1.0, 8.0, 500),
+            (-0.3, 1.0, 8.0, 500),
+            (f64::NAN, 1.0, 8.0, 500),
+            (0.3, 2.0, 1.0, 500),
+            (0.3, f64::NAN, 8.0, 500),
+            (0.3, 1.0, f64::NAN, 500),
+            (0.3, 1.0, 8.0, 1),
+        ] {
+            assert!(
+                compute_stda_uvvis_spectrum(
+                    &elements,
+                    &positions,
+                    sigma,
+                    e_min,
+                    e_max,
+                    n_points,
+                    BroadeningType::Gaussian,
+                )
+                .is_err(),
+                "sigma={sigma}, window={e_min}..{e_max}, n_points={n_points}"
+            );
+        }
     }
 
     #[test]

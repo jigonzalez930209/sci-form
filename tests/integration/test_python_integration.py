@@ -2168,6 +2168,52 @@ def test_compute_uv_vis_spectrum_limits_and_values():
         sci_form.compute_uv_vis_spectrum([0, 1, 1], water)
 
 
+def test_compute_stda_uvvis_limits_and_values():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    spectrum = sci_form.compute_stda_uvvis([8, 1, 1], water)
+    assert len(spectrum.energies_ev) == 500
+    assert len(spectrum.wavelengths_nm) == 500
+    assert len(spectrum.absorptivity) == 500
+    assert len(spectrum.excitations) == 4
+    assert spectrum.sigma == pytest.approx(0.3)
+    assert spectrum.broadening == "Gaussian"
+    assert all(
+        math.isfinite(value)
+        for value in spectrum.energies_ev + spectrum.wavelengths_nm + spectrum.absorptivity
+    )
+    assert max(spectrum.absorptivity) == pytest.approx(3599.8535962678297, abs=1e-9)
+    assert all(0.0 < ex.energy_ev <= 8.0 + 2.0 * spectrum.sigma for ex in spectrum.excitations)
+    assert all(ex.from_mo < ex.to_mo for ex in spectrum.excitations)
+    assert all(ex.transition_dipole >= 0.0 for ex in spectrum.excitations)
+
+    lorentz = sci_form.compute_stda_uvvis([8, 1, 1], water, broadening="lorentzian")
+    assert lorentz.broadening == "Lorentzian"
+    assert lorentz.absorptivity != spectrum.absorptivity
+
+    for kwargs in [
+        {"sigma": 0.0},
+        {"sigma": -0.3},
+        {"sigma": float("nan")},
+        {"n_points": 0},
+        {"n_points": 1},
+        {"e_min": 2.0, "e_max": 1.0},
+        {"e_min": float("nan")},
+        {"e_max": float("nan")},
+        {"broadening": "foo"},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_stda_uvvis([8, 1, 1], water, **kwargs)
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([], []),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_stda_uvvis(elements, coords)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_stda_uvvis([0, 1, 1], water)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 
