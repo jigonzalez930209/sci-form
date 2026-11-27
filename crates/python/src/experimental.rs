@@ -363,10 +363,25 @@ mod cpm_py {
         n_points: usize,
         dielectric: f64,
     ) -> PyResult<CpmSurfacePy> {
-        let pos: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let r = sci_form_core::beta::cpm::compute_cpm_surface(
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error(
+                "empty geometry: at least one atom is required",
+            ));
+        }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
+        let pos: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let r = sci_form_core::cpm::compute_cpm_surface_checked(
             &elements, &pos, mu_min, mu_max, n_points, dielectric,
-        );
+        )
+        .map_err(crate::errors::value_error)?;
         Ok(CpmSurfacePy {
             mu_values: r.mu_values,
             total_charge: r.total_charge,

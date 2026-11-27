@@ -3,7 +3,7 @@
 //! Scans the electrochemical potential μ to compute Q(μ), Ω(μ),
 //! and capacitance C(μ) = ∂Q/∂μ curves.
 
-use super::grand_potential::{compute_cpm_charges, CpmConfig};
+use super::grand_potential::{compute_cpm_charges, compute_cpm_charges_checked, CpmConfig};
 
 /// Electrochemical surface from a μ scan.
 #[derive(Debug, Clone)]
@@ -21,6 +21,61 @@ pub struct CpmSurface {
 }
 
 /// Compute electrochemical surface by scanning μ.
+/// Validate a CPM surface scan before evaluating it.
+///
+/// The bare [`compute_cpm_surface`] keeps its historical infallible
+/// signature; this checker rejects a degenerate potential window, a bad grid,
+/// an invalid dielectric and unsupported/empty geometries.
+pub fn validate_cpm_surface_params(
+    mu_min: f64,
+    mu_max: f64,
+    n_points: usize,
+    dielectric: f64,
+) -> Result<(), String> {
+    if !mu_min.is_finite() || !mu_max.is_finite() {
+        return Err(format!(
+            "mu window must be finite (got mu_min={mu_min}, mu_max={mu_max})"
+        ));
+    }
+    if mu_max <= mu_min {
+        return Err(format!(
+            "mu_max ({mu_max}) must be greater than mu_min ({mu_min})"
+        ));
+    }
+    if n_points < 2 {
+        return Err(format!("n_points must be >= 2 (got {n_points})"));
+    }
+    if !dielectric.is_finite() || dielectric < 1.0 {
+        return Err(format!(
+            "dielectric must be finite and >= 1 (1 = vacuum); got {dielectric}"
+        ));
+    }
+    Ok(())
+}
+
+/// Checked CPM surface scan; see [`validate_cpm_surface_params`].
+pub fn compute_cpm_surface_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    mu_min: f64,
+    mu_max: f64,
+    n_points: usize,
+    dielectric: f64,
+) -> Result<CpmSurface, String> {
+    validate_cpm_surface_params(mu_min, mu_max, n_points, dielectric)?;
+    // Validate the geometry, element coverage and per-point configuration
+    // once; every later point differs only in its finite, in-window mu.
+    let first = CpmConfig {
+        mu_ev: mu_min,
+        dielectric,
+        ..Default::default()
+    };
+    compute_cpm_charges_checked(elements, positions, &first)?;
+    Ok(compute_cpm_surface(
+        elements, positions, mu_min, mu_max, n_points, dielectric,
+    ))
+}
+
 pub fn compute_cpm_surface(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -79,6 +134,22 @@ pub fn compute_cpm_surface(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_surface_params_are_validated() {
+        assert!(validate_cpm_surface_params(-5.5, -3.5, 10, 78.5).is_ok());
+        for (min, max, points, dielectric) in [
+            (f64::NAN, -3.5, 10, 78.5),
+            (-5.5, f64::INFINITY, 10, 78.5),
+            (-3.5, -5.5, 10, 78.5),
+            (-5.5, -5.5, 10, 78.5),
+            (-5.5, -3.5, 1, 78.5),
+            (-5.5, -3.5, 10, 0.5),
+            (-5.5, -3.5, 10, f64::NAN),
+        ] {
+            assert!(validate_cpm_surface_params(min, max, points, dielectric).is_err());
+        }
+    }
 
     #[test]
     fn test_surface_dimensions() {

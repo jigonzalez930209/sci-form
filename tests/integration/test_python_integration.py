@@ -1542,6 +1542,61 @@ def test_pbe0_water_converges():
         sci_form.compute_pbe0_energy([8, 1, 1], [0.0, 0.0], 50)
 
 
+def test_cpm_surface_validation_and_values():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    surface = sci_form.compute_cpm_surface([8, 1, 1], water)
+    assert len(surface.mu_values) == 10
+    assert surface.mu_values[0] == pytest.approx(-5.5, abs=1e-12)
+    assert surface.mu_values[-1] == pytest.approx(-3.5, abs=1e-12)
+    assert surface.total_charge[0] == pytest.approx(-5.894009398763684, abs=1e-12)
+    assert surface.total_charge[-1] == pytest.approx(-4.991294192938768, abs=1e-12)
+    assert surface.capacitance[0] == pytest.approx(0.45135760291246263, abs=1e-12)
+    assert surface.free_energy[0] == pytest.approx(-38.55433141862916, abs=1e-12)
+    assert surface.all_converged is True
+    for kwargs in [
+        {"mu_min": -3.5, "mu_max": -5.5},
+        {"mu_min": -4.44, "mu_max": -4.44},
+        {"mu_min": float("nan")},
+        {"mu_max": float("inf")},
+        {"n_points": 1},
+        {"dielectric": 0.5},
+        {"dielectric": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_cpm_surface([8, 1, 1], water, **kwargs)
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_cpm_surface([8, 1, 1], coords)
+    with pytest.raises(ValueError):
+        sci_form.compute_cpm_surface([], [])
+
+
+def test_giao_nmr_validation_and_water_values():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.compute_giao_nmr([8, 1, 1], water, nucleus="1H")
+    assert result.nucleus == "1H"
+    assert result.method == "RHF/GIAO"
+    assert result.basis_set == "STO-3G"
+    assert result.charge == 0 and result.multiplicity == 1
+    assert result.n_basis == 7 and result.n_target_atoms == 2
+    assert result.scf_converged is True
+    assert result.scf_iterations == 8
+    assert result.total_energy_hartree == pytest.approx(-74.96297768393549, abs=1e-12)
+    assert result.chemical_shifts == pytest.approx(
+        [20.571745539049964, 20.58437132306211], abs=1e-12
+    )
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_giao_nmr([8, 1, 1], coords)
+    with pytest.raises(ValueError):
+        sci_form.compute_giao_nmr([], [])
+    with pytest.raises(ValueError):
+        sci_form.compute_giao_nmr(
+            [8, 1, 1],
+            [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0],
+        )
+
+
 def test_all_nuclide_nmr_registry_and_driver():
     isotopes = json.loads(sci_form.active_nmr_isotopes(6))
     assert [iso["label"] for iso in isotopes] == ["13C"]

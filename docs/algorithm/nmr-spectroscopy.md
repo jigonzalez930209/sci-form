@@ -191,6 +191,9 @@ former `chunks(3)` indexing panicked on a trailing partial triplet.
 
 The configured variant additionally accepts `GiaoNmrConfig { charge, multiplicity, max_scf_iterations, use_parallel_eri, allow_basis_fallback }`.
 
+The public GIAO wrapper requires exactly `3N` finite coordinates; malformed
+arrays raise `ValueError` in Python and return `{"error": "..."}` in WASM.
+
 ## Output Types
 
 ### `NmrShiftResult`

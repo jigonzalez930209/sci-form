@@ -991,6 +991,9 @@ three; a trailing partial triplet used to panic inside `chunks(3)` and now retur
 function compute_giao_nmr(elements_json: string, coords_flat_json: string, nucleus: string, charge: number, multiplicity: number, max_scf_iter: number, allow_basis_fallback: boolean, use_parallel_eri: boolean): string
 ```
 
+The flat coordinate array must be exactly `3N` finite values; otherwise the result is
+`{"error": "..."}`.
+
 ```typescript
 interface GiaoNmrResult {
   nucleus: string;

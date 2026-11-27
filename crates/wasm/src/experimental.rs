@@ -172,7 +172,7 @@ pub fn compute_d4_energy(
 /// Compute CPM charges at a given electrochemical potential.
 ///
 /// Returns JSON `{charges, total_charge, grand_potential, electrostatic_energy, mu_ev, iterations, converged}`.
-#[cfg(feature = "experimental-cpm")]
+#[cfg(any(feature = "experimental-cpm", feature = "beta-cpm"))]
 #[wasm_bindgen]
 pub fn compute_cpm_charges(
     elements: &str,
@@ -210,7 +210,7 @@ pub fn compute_cpm_charges(
 /// Scan electrochemical surface over a potential range.
 ///
 /// Returns JSON `{mu_values, total_charge, free_energy, capacitance, all_converged}`.
-#[cfg(feature = "experimental-cpm")]
+#[cfg(any(feature = "experimental-cpm", feature = "beta-cpm"))]
 #[wasm_bindgen]
 pub fn compute_cpm_surface(
     elements: &str,
@@ -224,9 +224,12 @@ pub fn compute_cpm_surface(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let r = sci_form::beta::cpm::compute_cpm_surface(
+    let r = match sci_form::cpm::compute_cpm_surface_checked(
         &elems, &pos, mu_min, mu_max, n_points, dielectric,
-    );
+    ) {
+        Ok(r) => r,
+        Err(e) => return json_error(&e),
+    };
     serde_json::json!({
         "mu_values": r.mu_values,
         "total_charge": r.total_charge,

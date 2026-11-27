@@ -268,7 +268,21 @@ fn compute_giao_nmr(
     let multiplicity =
         crate::options::usize_from(options, "multiplicity", multiplicity as usize)?.max(1) as u32;
     let max_scf_iter = crate::options::usize_from(options, "max_scf_iter", max_scf_iter)?;
-    let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if elements.is_empty() {
+        return Err(crate::errors::value_error(
+            "empty geometry: at least one atom is required",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    let positions: Vec<[f64; 3]> = coords
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
     let config = sci_form_core::GiaoNmrConfig {
         charge,
         multiplicity,

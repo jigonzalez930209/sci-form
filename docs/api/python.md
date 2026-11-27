@@ -1290,7 +1290,8 @@ def compute_giao_nmr(
 ```
 
 The public SCF-backed GIAO route for one nucleus. `total_energy_hartree` in **Hartree**,
-`chemical_shifts` in **ppm**, `shieldings` in **ppm**. The current public path is restricted to
+`chemical_shifts` in **ppm**, `shieldings` in **ppm**. Coordinates must be exactly `3N`
+finite values; malformed arrays raise `ValueError`. The current public path is restricted to
 singlet closed-shell systems and by default rejects elements that only have the hydrogen-like
 fallback basis in the SCF stack.
 

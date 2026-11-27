@@ -108,8 +108,11 @@ let result = compute_cpm_charges_checked(&elements, &positions, &config)?;
 // result.converged: bool
 // result.iterations: usize
 
-// Electrochemical surface scan
-let surface = compute_cpm_surface(&elements, &positions, mu_min, mu_max, n_points, dielectric);
+// Electrochemical surface scan; the checked variant rejects a degenerate
+// window, n_points < 2, dielectric < 1 and unsupported elements.
+let surface = compute_cpm_surface_checked(
+    &elements, &positions, mu_min, mu_max, n_points, dielectric,
+)?;
 // surface.mu_values: Vec<f64>
 // surface.total_charge: Vec<f64>
 // surface.free_energy: Vec<f64>
@@ -122,7 +125,10 @@ let surface = compute_cpm_surface(&elements, &positions, mu_min, mu_max, n_point
 
 CPM has electronegativity/hardness parameters for H, C, N, O, F, P, S, Cl, Fe,
 Cu, Zn, Br and I. The CLI, Python and WASM checked entry point rejects other
-elements, empty geometries, coordinate mismatches and a dielectric < 1. The
+elements, empty geometries, coordinate mismatches and a dielectric < 1.
+`compute_cpm_surface_checked` additionally requires finite `mu_min < mu_max`
+and `n_points >= 2`; the bare `compute_cpm_surface` remains infallible for
+internal callers. The
 unchecked Rust helper keeps its historical behaviour for internal callers.
 
 The LAMMPS comparison is on a graphene bilayer (3×3 cells, V = ±0.5/1/2 V,

@@ -1205,6 +1205,43 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   }
 });
 
+test('CPM surface and GIAO NMR validate controls', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const surface = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, -5.5, -3.5, 10, 78.5));
+  assert(!surface.error, `CPM surface error: ${surface.error}`);
+  assert(surface.mu_values.length === 10 && surface.all_converged === true, 'CPM grid');
+  assert(Math.abs(surface.mu_values[0] + 5.5) < 1e-12, 'CPM first mu');
+  assert(Math.abs(surface.total_charge[0] + 5.894009398763684) < 1e-12, 'CPM first charge');
+  assert(Math.abs(surface.capacitance[0] - 0.45135760291246263) < 1e-12, 'CPM capacitance');
+  for (const args of [
+    ['[8,1,1]', water, -3.5, -5.5, 10, 78.5],
+    ['[8,1,1]', water, -4.44, -4.44, 10, 78.5],
+    ['[8,1,1]', water, Number.NaN, -3.5, 10, 78.5],
+    ['[8,1,1]', water, -5.5, -3.5, 1, 78.5],
+    ['[8,1,1]', water, -5.5, -3.5, 10, 0.5],
+    ['[]', '[]', -5.5, -3.5, 10, 78.5],
+  ]) {
+    assert(JSON.parse(wasm.compute_cpm_surface(...args)).error !== undefined, 'invalid CPM surface');
+  }
+
+  const giao = JSON.parse(wasm.compute_giao_nmr('[8,1,1]', water, '1H', 0, 1, 100, false, false));
+  assert(!giao.error, `GIAO error: ${giao.error}`);
+  assert(giao.nucleus === '1H' && giao.method === 'RHF/GIAO' && giao.basis_set === 'STO-3G', 'GIAO method');
+  assert(giao.scf_converged === true && giao.scf_iterations === 8, 'GIAO SCF');
+  assert(giao.n_target_atoms === 2 && giao.chemical_shifts.length === 2, 'GIAO targets');
+  assert(Math.abs(giao.chemical_shifts[0] - 20.571745539049964) < 1e-12, 'GIAO shift');
+  for (const coords of [
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]',
+    '[0,0,0,NaN,0,0,-0.24,0.93,0]',
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_giao_nmr('[8,1,1]', coords, '1H', 0, 1, 100, false, false)).error !== undefined,
+      'invalid GIAO coordinates',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(
