@@ -184,6 +184,47 @@ The line search uses the following strategy:
 
 ---
 
+## UFF energy and the aromatic heuristic
+
+`compute_uff_energy` evaluates the Universal Force Field energy for a parsed
+SMILES and a flat `3N` coordinate array. It returns the raw energy in
+kcal/mol. `compute_uff_energy_breakdown` returns the same energy split by term
+(`bond`, `angle`, `torsion`, `inversion`, `vdw`).
+
+`compute_uff_energy_with_aromatic_heuristics` is a small post-UFF screening
+helper. It counts aromatic bonds in the parsed graph and applies a fixed
+stabilization:
+
+```mermaid
+flowchart LR
+    A[SMILES] --> B[Parse graph]
+    B --> C[Raw UFF energy]
+    B --> D[Count aromatic bonds]
+    D --> E[E_aromatic = -0.08 * N_aromatic]
+    C --> F[Corrected energy = raw + E_aromatic]
+    E --> F
+    F --> G[UffHeuristicEnergy]
+```
+
+The correction is **not** part of UFF and is not a calibrated aromaticity
+model. It is a ranking heuristic: the result exposes `raw_energy_kcal_mol`,
+`aromatic_stabilization_kcal_mol`, `corrected_energy_kcal_mol` and
+`aromatic_bond_count`, so callers can ignore the correction.
+
+For benzene at the embedded geometry:
+
+```text
+raw_energy_kcal_mol          = 13.816634907943163
+aromatic_stabilization      = -0.48
+corrected_energy_kcal_mol   = 13.336634907943163
+aromatic_bond_count         = 6
+```
+
+All three UFF roots share the same geometry contract: the coordinate array must
+contain exactly `3N` finite values and the molecule must be non-empty. A
+non-finite coordinate or a non-finite raw energy is an error, not a `NaN`
+result. Python raises `ValueError`; WASM returns `{"error": ...}`.
+
 ## 3. MMFF94 Force Field
 
 The **Merck Molecular Force Field 94 (MMFF94)** is used for post-embedding energy refinement and geometry optimization of organic drug-like molecules. sci-form implements the **complete** MMFF94 energy expression with analytical gradients: quartic bond stretching, cubic angle bending, stretch-bend coupling, out-of-plane bending, three-term Fourier torsion, Halgren buffered 14-7 van der Waals and buffered Coulomb electrostatics with MMFF94 partial charges. `compute_mmff94_energy` reproduces RDKit's `MMFFGetMoleculeForceField().CalcEnergy()` to **2.8e-11 kcal/mol** on the seven-molecule F100 corpus; the partial charges match exactly and the atom types agree case by case. The published parameter tables, the atom typing and the partial-charge tables are all real (validated against RDKit's `Params.cpp`).

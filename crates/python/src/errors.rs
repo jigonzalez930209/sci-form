@@ -203,7 +203,10 @@ pub(crate) fn smiles_or_engine_error(message: impl Into<String>, smiles: &str) -
     if is_parse_error(&message) {
         value_error(smiles_error(&message, smiles))
     } else if message.contains("coords length")
+        || message.contains("coords has")
         || message.contains("positions has")
+        || message.contains("empty geometry")
+        || message.contains("non-finite")
         || message.contains("conformer")
         || message.contains("reactant")
         || message.contains("product")
@@ -250,6 +253,20 @@ mod tests {
             let err = engine_error("something else went wrong");
             assert!(err.is_instance_of::<PyRuntimeError>(py));
             assert!(!err.is_instance_of::<NotConvergedError>(py));
+        });
+    }
+
+    #[test]
+    fn flat_geometry_errors_are_value_errors() {
+        Python::attach(|py| {
+            for message in [
+                "coords has 3 values but 9 atoms require 27 (9 atoms x 3 coordinates)",
+                "empty geometry: 0 atoms (at least one atom is required)",
+                "atom 0 has a non-finite x-coordinate (NaN)",
+            ] {
+                let err = smiles_or_engine_error(message, "CCO");
+                assert!(err.is_instance_of::<PyValueError>(py), "{message}");
+            }
         });
     }
 }

@@ -711,6 +711,8 @@ function compute_uff_energy_with_aromatic_heuristics(smiles: string, coords: str
 ```
 
 Returns the raw energy, the aromatic correction and the corrected energy, all in **kcal/mol**.
+See [UFF energy and the aromatic heuristic](/algorithm/force-fields#uff-energy-and-the-aromatic-heuristic)
+for the formula, measured benzene values and validation contract.
 
 ### `compute_mmff94_energy`
 

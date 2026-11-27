@@ -2003,18 +2003,20 @@ pub fn compute_rmsd(coords: &[f64], reference: &[f64]) -> f64 {
 /// ```
 pub fn compute_uff_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
+    validate_uff_geometry(&mol, coords)?;
     let n = mol.graph.node_count();
-    if coords.len() != n * 3 {
-        return Err(SciFormError::geometry(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n
-        )));
-    }
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let mut gradient = vec![0.0f64; n * 3];
     let energy = ff.compute_system_energy_and_gradients(coords, &mut gradient);
+    if !energy.is_finite() {
+        return Err(SciFormError::numerical("UFF energy is not finite"));
+    }
     Ok(energy)
+}
+
+fn validate_uff_geometry(mol: &graph::Molecule, coords: &[f64]) -> Result<(), SciFormError> {
+    let elements: Vec<u8> = mol.graph.node_weights().map(|atom| atom.element).collect();
+    crate::validation::validate_flat_geometry(&elements, coords).map_err(SciFormError::geometry)
 }
 
 /// Compute MMFF94 force field energy for a molecule.
@@ -2071,20 +2073,19 @@ pub fn compute_uff_energy_breakdown(
     coords: &[f64],
 ) -> Result<Vec<(String, f64)>, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
-    let n = mol.graph.node_count();
-    if coords.len() != n * 3 {
-        return Err(SciFormError::geometry(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n
-        )));
-    }
+    validate_uff_geometry(&mol, coords)?;
     let ff = forcefield::builder::build_uff_force_field(&mol);
-    Ok(ff
+    let terms: Vec<(String, f64)> = ff
         .energy_breakdown_aggregated(coords)
         .into_iter()
         .map(|(kind, energy)| (kind.to_string(), energy))
-        .collect())
+        .collect();
+    if terms.iter().any(|(_, energy)| !energy.is_finite()) {
+        return Err(SciFormError::numerical(
+            "UFF energy breakdown is not finite",
+        ));
+    }
+    Ok(terms)
 }
 
 /// Per-term-type MMFF94 energy breakdown (kcal/mol) for a molecule.
@@ -3370,18 +3371,14 @@ pub fn compute_uff_energy_with_aromatic_heuristics(
     coords: &[f64],
 ) -> Result<reactivity::UffHeuristicEnergy, SciFormError> {
     let mol = graph::Molecule::from_smiles(smiles)?;
+    validate_uff_geometry(&mol, coords)?;
     let n = mol.graph.node_count();
-    if coords.len() != n * 3 {
-        return Err(SciFormError::geometry(format!(
-            "coords length {} != 3 * atoms {}",
-            coords.len(),
-            n
-        )));
-    }
-
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let mut gradient = vec![0.0f64; n * 3];
     let raw = ff.compute_system_energy_and_gradients(coords, &mut gradient);
+    if !raw.is_finite() {
+        return Err(SciFormError::numerical("UFF energy is not finite"));
+    }
     Ok(reactivity::apply_aromatic_uff_correction(&mol, raw))
 }
 
@@ -4217,6 +4214,15 @@ mod tests {
         let result = compute_uff_energy_with_aromatic_heuristics("c1ccccc1", &conf.coords).unwrap();
         assert!(result.aromatic_bond_count >= 6);
         assert!(result.corrected_energy_kcal_mol <= result.raw_energy_kcal_mol);
+
+        let mut bad = conf.coords.clone();
+        bad[0] = f64::NAN;
+        assert!(compute_uff_energy_with_aromatic_heuristics("c1ccccc1", &bad).is_err());
+        assert!(compute_uff_energy("c1ccccc1", &bad).is_err());
+        assert!(compute_uff_energy_breakdown("c1ccccc1", &bad).is_err());
+        assert!(compute_uff_energy_with_aromatic_heuristics("", &[]).is_err());
+        assert!(compute_uff_energy("", &[]).is_err());
+        assert!(compute_uff_energy_breakdown("", &[]).is_err());
     }
 
     #[test]

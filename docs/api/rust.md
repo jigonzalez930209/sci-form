@@ -1466,7 +1466,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_tpsa_from_smiles` | Compute the Topological Polar Surface Area (TPSA) in Å², from a SMILES. |
 | `sci_form::compute_uff_energy` | Compute UFF force field energy for a molecule. |
 | `sci_form::compute_uff_energy_breakdown` | Per-term-type UFF energy breakdown (kcal/mol) for a molecule. |
-| `sci_form::compute_uff_energy_with_aromatic_heuristics` | Compute UFF energy and apply an aromaticity-informed heuristic correction. |
+| `sci_form::compute_uff_energy_with_aromatic_heuristics` | Compute UFF energy and apply an aromaticity-informed heuristic correction. See [UFF energy and the aromatic heuristic](/algorithm/force-fields#uff-energy-and-the-aromatic-heuristic). |
 | `sci_form::compute_uhf` | Run an Unrestricted Hartree-Fock (UHF) calculation for open-shell systems. |
 | `sci_form::compute_uhf_configured` | Run UHF/ROHF with full configuration control. |
 | `sci_form::compute_uv_vis_spectrum` | Build an exploratory UV-Vis-like spectrum from low-cost EHT transitions. |

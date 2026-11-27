@@ -297,6 +297,32 @@ def test_uff_energy():
         sci_form.compute_uff_energy("not_a_smiles", CCO)
 
 
+def test_uff_aromatic_heuristic_and_geometry_validation():
+    coords = list(sci_form.embed("c1ccccc1", 42).coords)
+    result = sci_form.compute_uff_energy_with_aromatic_heuristics("c1ccccc1", coords)
+    assert result.aromatic_bond_count == 6
+    assert result.raw_energy_kcal_mol == pytest.approx(13.816634907943163, abs=1e-9)
+    assert result.aromatic_stabilization_kcal_mol == pytest.approx(-0.48, abs=1e-12)
+    assert result.corrected_energy_kcal_mol == pytest.approx(
+        13.336634907943163, abs=1e-9
+    )
+    assert len(result.notes) == 2
+
+    bad = coords.copy()
+    bad[0] = float("nan")
+    for fn in (
+        sci_form.compute_uff_energy,
+        sci_form.compute_uff_energy_breakdown,
+        sci_form.compute_uff_energy_with_aromatic_heuristics,
+    ):
+        with pytest.raises(ValueError):
+            fn("c1ccccc1", bad)
+        with pytest.raises(ValueError):
+            fn("", [])
+    with pytest.raises(ValueError):
+        sci_form.compute_uff_energy_with_aromatic_heuristics("Q", coords)
+
+
 def test_mmff94_energy():
     assert finite(sci_form.mmff94_energy("CCO", CCO))
 

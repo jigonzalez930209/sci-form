@@ -844,6 +844,8 @@ def compute_uff_energy_with_aromatic_heuristics(smiles: str, coords: list[float]
 ```
 
 UFF energy with an aromaticity-informed correction. All energies in **kcal/mol**.
+See [UFF energy and the aromatic heuristic](/algorithm/force-fields#uff-energy-and-the-aromatic-heuristic)
+for the formula, measured benzene values and validation contract.
 
 > **Deprecated alias:** `uff_energy_with_aromatic_heuristics` →
 > `compute_uff_energy_with_aromatic_heuristics`.

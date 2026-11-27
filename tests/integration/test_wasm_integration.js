@@ -626,6 +626,42 @@ test('Chart JSON round-trip and schema validation', () => {
   );
 });
 
+test('UFF aromatic heuristic reports raw, correction and corrected energy', () => {
+  const benzene = JSON.parse(wasm.embed('c1ccccc1', 42));
+  assert(!benzene.error, `benzene embed error: ${benzene.error}`);
+  const coords = JSON.stringify(benzene.coords);
+  const raw = JSON.parse(wasm.compute_uff_energy('c1ccccc1', coords));
+  const result = JSON.parse(
+    wasm.compute_uff_energy_with_aromatic_heuristics('c1ccccc1', coords),
+  );
+  assert(!result.error, `UFF aromatic error: ${result.error}`);
+  assert(Math.abs(result.raw_energy_kcal_mol - 13.816634907943163) < 1e-9, 'raw UFF');
+  assert(Math.abs(result.aromatic_stabilization_kcal_mol + 0.48) < 1e-12, 'correction');
+  assert(Math.abs(result.corrected_energy_kcal_mol - 13.336634907943163) < 1e-9, 'corrected');
+  assert(result.aromatic_bond_count === 6, 'six aromatic bonds');
+  assert(Math.abs(raw.energy - result.raw_energy_kcal_mol) < 1e-6, 'raw helper parity');
+
+  for (const fn of [
+    'compute_uff_energy',
+    'compute_uff_energy_breakdown',
+    'compute_uff_energy_with_aromatic_heuristics',
+  ]) {
+    assert(
+      JSON.parse(wasm[fn]('c1ccccc1', '[0,0,0]')).error !== undefined,
+      `${fn} must reject a coordinate length mismatch`,
+    );
+    assert(
+      JSON.parse(wasm[fn]('', '[]')).error !== undefined,
+      `${fn} must reject an empty molecule`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_uff_energy_with_aromatic_heuristics('c1ccccc1', '[0,0,0,1e999]')).error !==
+      undefined,
+    'non-finite coordinate JSON must be an error',
+  );
+});
+
 test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
   const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);
