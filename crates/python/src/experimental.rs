@@ -1958,6 +1958,16 @@ mod alpha_periodic_chart_py {
         if elements.is_empty() {
             return Err(crate::errors::value_error("at least one atom is required"));
         }
+        if let Some(value) = elements.iter().find(|value| **value == 0 || **value > 118) {
+            return Err(crate::errors::value_error(format!(
+                "invalid atomic number Z={value}; expected 1..=118"
+            )));
+        }
+        if let Some(value) = coords.iter().find(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error(format!(
+                "coordinates must be finite (got {value})"
+            )));
+        }
         if coords.len() != elements.len() * 3 {
             return Err(crate::errors::value_error(format!(
                 "coords has {} values but {} atoms require {}",
@@ -1974,7 +1984,16 @@ mod alpha_periodic_chart_py {
             )));
         }
         let n_electrons = sci_form_core::eht::solve_eht(&elements, &positions, None)
-            .map_err(crate::errors::engine_error)?
+            .map_err(|message| {
+                if message.contains("No EHT parameters")
+                    || message.contains("non-finite")
+                    || message.contains("lattice vectors")
+                {
+                    crate::errors::value_error(message)
+                } else {
+                    crate::errors::engine_error(message)
+                }
+            })?
             .n_electrons;
         let config = BandStructureAdapterConfig {
             n_kpoints_per_segment,
@@ -1982,7 +2001,16 @@ mod alpha_periodic_chart_py {
         };
         let bands =
             compute_band_structure_adapter(&elements, &positions, &lattice, n_electrons, &config)
-                .map_err(crate::errors::engine_error)?;
+                .map_err(|message| {
+                if message.contains("lattice vectors")
+                    || message.contains("non-collinear")
+                    || message.contains("positive volume")
+                {
+                    crate::errors::value_error(message)
+                } else {
+                    crate::errors::engine_error(message)
+                }
+            })?;
         Ok(to_py_chart(&build_chart(&bands)))
     }
 

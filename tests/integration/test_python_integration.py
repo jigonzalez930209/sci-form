@@ -1149,6 +1149,15 @@ def test_chart_builders_validate_and_report_series():
     assert len(band_chart.series[0].x) == 10
     with pytest.raises(ValueError):
         sci_form.compute_band_structure_chart([6], [0.0, 0.0], [3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0])
+    lattice = [3.0, 0, 0, 0, 3.0, 0, 0, 0, 3.0]
+    for elements, coords, cell in [
+        ([0], [0.0, 0.0, 0.0], lattice),
+        ([6], [float("nan"), 0.0, 0.0], lattice),
+        ([6], [0.0, 0.0, 0.0], [3.0, 0, 0, 0, 0, 0, 0, 0, 3.0]),
+        ([6], [0.0, 0.0, 0.0], [float("nan"), 0, 0, 0, 3.0, 0, 0, 0, 3.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_band_structure_chart(elements, coords, cell, 3)
 
     dos_chart = sci_form.compute_dos_chart([-1.0, 0.0, 1.0], [0.1, 0.5, 0.1])
     assert dos_chart.series[0].x == [-1.0, 0.0, 1.0]

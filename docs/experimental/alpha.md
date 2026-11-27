@@ -1045,6 +1045,12 @@ square, finite and symmetric; lattice translations must fit in `i32`. The
 previous parser silently wrapped out-of-range translations and passed
 non-symmetric matrices to the symmetric eigensolver.
 
+`compute_band_structure_chart` requires `Z=1..118`, finite coordinates and a
+non-collinear lattice with positive volume; `compute_kpoint_path_chart` requires
+`n_points_per_segment >= 1`. A three-segment standard path with 3 points per
+segment returns 10 k-points. Violations raise `ValueError` in Python and
+`{"error": "..."}` in WASM.
+
 `compute_periodic_dos` additionally requires `order >= 1`, `n_points >= 2`, a
 finite `e_min < e_max` window and a finite Fermi energy when supplied; invalid
 values raise `ValueError` in Python and return `{"error": "..."}` in WASM.

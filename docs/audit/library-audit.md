@@ -156,6 +156,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-080 | `compute_fermi_surface_chart` / `compute_periodic_dos` block parser | FIXED | **Behaviour:** a one-orbital chain gives a finite 12-point Fermi contour at E_F=−1 eV with `n_kx=n_ky=4`; the DOS chart path shares the same blocks. **Fixes:** `parse_blocks` accepted non-symmetric real-space matrices (silently feeding the symmetric eigensolver), non-finite entries and out-of-range translations that were cast with `as i32` (wrapping). It now requires finite entries, symmetry within `1e-10` relative tolerance and `i32::try_from` translations; Python raises `ValueError`, WASM `{error}`. **Docs:** documented the block contract in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node Fermi/DOS block cases. |
 
+| LIB-081 | `compute_band_structure_chart` / `compute_kpoint_path_chart` (Python/WASM) | FIXED | **Behaviour:** a one-atom cell (`[6]`, lattice 3 Å) with 3 points/segment returns 4 bands of 10 finite points; the standard k-path returns 10 k-points and 3 series (`k_x`, `k_y`, `k_z`). **Fixes:** `Z=0`, non-finite coordinates and singular/non-finite lattices surfaced as `RuntimeError`; Python now validates `Z=1..118`, finite coordinates and maps lattice-collinearity errors to `ValueError`. `compute_kpoint_path_chart` already rejected zero points and preserves the `n>=1` path. **Docs:** documented both chart contracts in [alpha](/experimental/alpha). **Tests:** expanded `test_chart_builders_validate_and_report_series`, Node band-structure invalid-cell matrix. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

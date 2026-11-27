@@ -458,6 +458,17 @@ test('Chart builders validate inputs and return real series', () => {
     ).error !== undefined,
     'ragged coords must be an error',
   );
+  for (const [ec, cc, lat] of [
+    ['[0]', '[0,0,0]', '[3,0,0,0,3,0,0,0,3]'],
+    ['[6]', '[NaN,0,0]', '[3,0,0,0,3,0,0,0,3]'],
+    ['[6]', '[0,0,0]', '[3,0,0,0,0,0,0,0,3]'],
+    ['[6]', '[0,0,0]', '[NaN,0,0,0,3,0,0,0,3]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_band_structure_chart(ec, cc, lat, 3)).error !== undefined,
+      'invalid band-structure input must be an error',
+    );
+  }
 
   const chain = [
     { matrix: [[-1]], translation: [0, 0, 0] },
