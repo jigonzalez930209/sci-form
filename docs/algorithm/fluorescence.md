@@ -44,9 +44,34 @@ config.stokes_ev = 0.2;
 let spec = compute_fluorescence(&elements, &positions, config)?;
 ```
 
-Python: `fluorescence_spectrum(elements, coords, stokes_ev=0.2)`.
+Python: `compute_fluorescence(elements, coords, stokes_ev=0.2)` (deprecated
+alias `fluorescence_spectrum`).
 
 WASM: `compute_fluorescence(elements_json, coords_json, sigma, e_min, e_max, n_points, stokes_ev, refractive_index, dark_threshold, broadening)`.
+
+### Validation and measured example
+
+The call rejects `sigma <= 0`, non-finite `e_min/e_max`, `e_max <= e_min`,
+`n_points < 2`, negative/NaN `stokes_ev`, `refractive_index < 1` (or NaN),
+negative/NaN `dark_threshold`, invalid broadening names and invalid geometry.
+The Python binding raises `ValueError`; WASM returns `{error}`.
+
+Water at the Python defaults (`σ=0.25`, 0.5–8 eV, 400 points, Gaussian,
+`stokes_ev=0`):
+
+```text
+400 grid points
+absorption = emission = 6.871735108809826 eV
+emission wavelength  = 180.42633546954906 nm
+oscillator strength  = 0.012851
+Einstein A           = 26332282.151585586 s⁻¹
+radiative lifetime   = 37.97619948940831 ns
+kasha                = false (lowest singlet is dark; lowest bright one emits)
+maximum intensity    = 1.0
+```
+
+A supplied `stokes_ev=0.5` lowers the emission energy by exactly 0.5 eV and
+red-shifts the band; it is not an S1 geometry optimization.
 
 ## What an organometallic spectrum is
 

@@ -196,11 +196,44 @@ pub fn compute_fluorescence_spectrum(
     positions: &[[f64; 3]],
     config: &FluorescenceConfig,
 ) -> Result<FluorescenceSpectrum, String> {
-    if config.stokes_ev < 0.0 {
-        return Err("stokes_ev must be >= 0".to_string());
+    if !config.sigma.is_finite() || config.sigma <= 0.0 {
+        return Err(format!(
+            "sigma must be finite and > 0 (got {})",
+            config.sigma
+        ));
     }
-    if config.refractive_index < 1.0 {
-        return Err("refractive_index must be >= 1".to_string());
+    if !config.e_min.is_finite() || !config.e_max.is_finite() {
+        return Err(format!(
+            "e_min/e_max must be finite (got {}, {})",
+            config.e_min, config.e_max
+        ));
+    }
+    if config.e_max <= config.e_min {
+        return Err(format!(
+            "e_max must be greater than e_min (got {}..{})",
+            config.e_min, config.e_max
+        ));
+    }
+    if config.n_points < 2 {
+        return Err("n_points must be >= 2".to_string());
+    }
+    if !config.stokes_ev.is_finite() || config.stokes_ev < 0.0 {
+        return Err(format!(
+            "stokes_ev must be finite and >= 0 (got {})",
+            config.stokes_ev
+        ));
+    }
+    if !config.refractive_index.is_finite() || config.refractive_index < 1.0 {
+        return Err(format!(
+            "refractive_index must be finite and >= 1 (got {})",
+            config.refractive_index
+        ));
+    }
+    if !config.dark_threshold.is_finite() || config.dark_threshold < 0.0 {
+        return Err(format!(
+            "dark_threshold must be finite and >= 0 (got {})",
+            config.dark_threshold
+        ));
     }
     let window = (config.e_max + config.stokes_ev + 2.0 * config.sigma).max(config.e_max);
     let excitations = collect_stda_excitations(elements, positions, window)?;
@@ -372,6 +405,63 @@ mod tests {
             ..Default::default()
         };
         assert!(compute_fluorescence_spectrum(&elements, &positions, &config).is_err());
+    }
+
+    #[test]
+    fn fluorescence_rejects_invalid_config_parameters() {
+        let elements = [6u8, 8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.22, 0.0, 0.0],
+            [-0.55, 0.94, 0.0],
+            [2.0, 0.0, 0.0],
+        ];
+        let base = FluorescenceConfig::default();
+        for config in [
+            FluorescenceConfig {
+                sigma: 0.0,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                sigma: -0.25,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                sigma: f64::NAN,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                n_points: 1,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                e_min: 2.0,
+                e_max: 1.0,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                e_min: f64::NAN,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                stokes_ev: f64::NAN,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                refractive_index: f64::NAN,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                dark_threshold: f64::NAN,
+                ..base.clone()
+            },
+            FluorescenceConfig {
+                dark_threshold: -1.0,
+                ..base.clone()
+            },
+        ] {
+            assert!(compute_fluorescence_spectrum(&elements, &positions, &config).is_err());
+        }
     }
 
     #[test]

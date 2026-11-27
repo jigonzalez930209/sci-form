@@ -1651,7 +1651,7 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
   assert(Number.isFinite(evaluations[0].energy_kcal_mol), 'finite comparison energy');
 
   const result = JSON.parse(
-    alpha.alpha_gsm_find_ts('CCCC', r, p, '{"max_nodes":5}', 'uff'),
+    alpha.alpha_gsm_find_ts('CCCC', r, p, '{"max_nodes":5}'),
   );
   assert(!result.error, `GSM error: ${result.error}`);
   assert(result.backend === 'uff' && result.n_nodes === 5, 'metadata');
@@ -1662,6 +1662,19 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
   assert(
     Math.abs(result.reverse_barrier - (result.ts_energy - result.path_energies[result.path_energies.length - 1])) < 1e-9,
     'reverse barrier',
+  );
+
+  const mmff = JSON.parse(
+    alpha.alpha_gsm_find_ts_with_method('CCCC', r, p, '{"max_nodes":5}', 'mmff94'),
+  );
+  assert(!mmff.error, `MMFF94 GSM error: ${mmff.error}`);
+  assert(mmff.backend === 'mmff94', 'MMFF94 backend echoed');
+  assert(Math.abs(mmff.ts_energy - 7.988995584432492) < 1e-9, 'MMFF94 TS');
+  assert(Math.abs(mmff.activation_energy - 3.038182354910738) < 1e-9, 'MMFF94 activation');
+  assert(Math.abs(mmff.reverse_barrier - 4.966338094976749) < 1e-9, 'MMFF94 reverse');
+  assert(
+    JSON.parse(alpha.alpha_gsm_find_ts_with_method('CCCC', r, p, '{}', 'eht')).error !== undefined,
+    'EHT must be rejected as a barrier backend',
   );
 
   for (const [smiles, rc, pc, cfg] of [
@@ -1912,6 +1925,52 @@ test('sTDA UV-Vis validates parameters and returns oscillator data', () => {
     assert(
       JSON.parse(wasm.compute_stda_uvvis(elements, coords, 0.3, 1.0, 8.0, 500, 'gaussian')).error !== undefined,
       'invalid geometry must be an error',
+    );
+  }
+});
+
+test('Fluorescence validates config and reports the emitting state', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0.0, 1.0, 1e-3, 'gaussian'));
+  assert(!result.error, `fluorescence error: ${result.error}`);
+  assert(result.energies_ev.length === 400 && result.intensity.length === 400, 'grid');
+  assert(Math.abs(result.absorption_energy_ev - 6.871735108809826) < 1e-9, 'absorption energy');
+  assert(Math.abs(result.emission_energy_ev - 6.871735108809826) < 1e-9, 'emission energy');
+  assert(Math.abs(result.emission_wavelength_nm - 180.42633546954906) < 1e-9, 'emission wavelength');
+  assert(Math.abs(result.radiative_rate_hz - 26332282.151585586) < 1e-3, 'Einstein A');
+  assert(Math.abs(result.radiative_lifetime_ns - 37.97619948940831) < 1e-9, 'lifetime');
+  assert(result.kasha === false, 'water emitter is not the lowest singlet');
+  assert(Math.abs(Math.max(...result.intensity) - 1) < 1e-12, 'normalized band');
+  assert(result.energies_ev.every(Number.isFinite) && result.intensity.every(Number.isFinite), 'finite');
+
+  const shifted = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0.5, 1.0, 1e-3, 'gaussian'));
+  assert(Math.abs(shifted.emission_energy_ev - (result.emission_energy_ev - 0.5)) < 1e-12, 'Stokes shift');
+
+  for (const args of [
+    ['[8,1,1]', water, 0, 0.5, 8.0, 400, 0, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, -0.25, 0.5, 8.0, 400, 0, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 2.0, 1.0, 400, 0, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 1, 0, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 400, Number.NaN, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 400, -1, 1, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0, 0.5, 1e-3, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0, 1, Number.NaN, 'gaussian'],
+    ['[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0, 1, 1e-3, 'foo'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_fluorescence(...args)).error !== undefined,
+      'invalid fluorescence config must be an error',
+    );
+  }
+  for (const [elements, coords] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+    ['[]', '[]'],
+    ['[0,1,1]', water],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_fluorescence(elements, coords, 0.25, 0.5, 8.0, 400, 0, 1, 1e-3, 'gaussian')).error !== undefined,
+      'invalid fluorescence geometry must be an error',
     );
   }
 });

@@ -2086,6 +2086,16 @@ def test_alpha_gsm_interpolation_plan_and_ts_contract():
         result.ts_energy - result.path_energies[-1], abs=1e-9
     )
 
+    mmff = alpha.alpha_gsm_find_ts(
+        "CCCC", reactant, product, n_nodes=5, method="mmff94"
+    )
+    assert mmff.backend == "mmff94"
+    assert mmff.ts_energy == pytest.approx(7.988995584432492, abs=1e-9)
+    assert mmff.activation_energy == pytest.approx(3.038182354910738, abs=1e-9)
+    assert mmff.reverse_barrier == pytest.approx(4.966338094976749, abs=1e-9)
+    with pytest.raises(RuntimeError):
+        alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=5, method="eht")
+
     with pytest.raises(ValueError):
         alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=2)
     with pytest.raises(ValueError):
@@ -2212,6 +2222,57 @@ def test_compute_stda_uvvis_limits_and_values():
             sci_form.compute_stda_uvvis(elements, coords)
     with pytest.raises(RuntimeError):
         sci_form.compute_stda_uvvis([0, 1, 1], water)
+
+
+def test_compute_fluorescence_limits_and_values():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    spectrum = sci_form.compute_fluorescence([8, 1, 1], water)
+    assert len(spectrum.energies_ev) == 400
+    assert len(spectrum.wavelengths_nm) == 400
+    assert len(spectrum.intensity) == 400
+    assert spectrum.absorption_energy_ev == pytest.approx(6.871735108809826, abs=1e-9)
+    assert spectrum.emission_energy_ev == pytest.approx(6.871735108809826, abs=1e-9)
+    assert spectrum.emission_wavelength_nm == pytest.approx(180.42633546954906, abs=1e-9)
+    assert spectrum.radiative_rate_hz == pytest.approx(26332282.151585586, abs=1e-3)
+    assert spectrum.radiative_lifetime_ns == pytest.approx(37.97619948940831, abs=1e-9)
+    assert spectrum.kasha is False
+    assert len(spectrum.notes) >= 5
+    assert max(spectrum.intensity) == pytest.approx(1.0, abs=1e-12)
+    assert all(math.isfinite(value) for value in spectrum.energies_ev + spectrum.intensity)
+
+    shifted = sci_form.compute_fluorescence([8, 1, 1], water, stokes_ev=0.5)
+    assert shifted.emission_energy_ev == pytest.approx(
+        spectrum.emission_energy_ev - 0.5, abs=1e-12
+    )
+    assert shifted.emission_wavelength_nm > spectrum.emission_wavelength_nm
+
+    for kwargs in [
+        {"sigma": 0.0},
+        {"sigma": -0.25},
+        {"sigma": float("nan")},
+        {"n_points": 0},
+        {"n_points": 1},
+        {"e_min": 2.0, "e_max": 1.0},
+        {"e_min": float("nan")},
+        {"stokes_ev": float("nan")},
+        {"stokes_ev": -1.0},
+        {"refractive_index": float("nan")},
+        {"refractive_index": 0.5},
+        {"dark_threshold": float("nan")},
+        {"dark_threshold": -1.0},
+        {"broadening": "foo"},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_fluorescence([8, 1, 1], water, **kwargs)
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([], []),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_fluorescence(elements, coords)
+    with pytest.raises(RuntimeError):
+        sci_form.compute_fluorescence([0, 1, 1], water)
 
 
 def test_optimize_framework():

@@ -688,6 +688,21 @@ activation       = 10.4264 kcal/mol
 reverse barrier  = 11.5724 kcal/mol
 ```
 
+With the **MMFF94** backend on the same embedded endpoints (`n_nodes=5`):
+
+```text
+TS energy        = 7.9889955844 kcal/mol
+activation       = 3.0381823549 kcal/mol
+reverse barrier  = 4.9663380950 kcal/mol
+```
+
+EHT is reported as available but **not suitable for reaction-path barriers**;
+`alpha_gsm_find_ts_with_method(..., 'eht')` returns an explicit error. PM3,
+xTB, GFN1/2, HF-3c and ReaxFF are available but numerically expensive; the
+backend name is echoed in `GsmResult.backend` and the energy unit follows the
+capability table (`kcal/mol` for force fields, `eV`/`hartree` otherwise; the
+returned path is converted to kcal/mol).
+
 The quantitative F82 gate uses an analytic double well and ASE CI-NEB; the
 UFF/MMFF path is exploratory and should be reported with the backend and
 endpoint preparation.
