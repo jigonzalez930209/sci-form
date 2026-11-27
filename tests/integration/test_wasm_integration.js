@@ -1869,6 +1869,39 @@ test('SASA and non-polar solvation reject dummy elements', () => {
   }
 });
 
+test('ALPB solvation and Born radii validate elements and parameters', () => {
+  const water = '[0,0,0,0.757,0.586,0,-0.757,0.586,0]';
+  const charges = '[-0.834,0.417,0.417]';
+  const result = JSON.parse(
+    wasm.compute_alpb_solvation('[8,1,1]', water, charges, 78.5, 1.4, 0.005),
+  );
+  assert(!result.error, `ALPB error: ${result.error}`);
+  assert(Math.abs(result.electrostatic_energy + 6.005624703582335) < 1e-9, 'ALPB electrostatic');
+  assert(Math.abs(result.nonpolar_energy - 0.6060052641760819) < 1e-9, 'ALPB nonpolar');
+  assert(Math.abs(result.total_energy + 5.399619439406253) < 1e-9, 'ALPB total');
+  assert(Math.abs(result.alpb_factor - 0.9870459347975585) < 1e-12, 'ALPB factor');
+  const radii = JSON.parse(wasm.compute_alpb_born_radii('[8,1,1]', water, 1.4));
+  assert(!radii.error, `Born radii error: ${radii.error}`);
+  assert(Math.abs(radii.radii[0] - 1.7555611083229967) < 1e-12, 'Born radius');
+  assert(radii.intrinsic.join(',') === '1.52,1.2,1.2', 'intrinsic radii');
+  for (const args of [
+    ['[0,1,1]', water, charges, 78.5, 1.4, 0.005],
+    ['[119,1,1]', water, charges, 78.5, 1.4, 0.005],
+    ['[8,1,1]', water, charges, 0, 1.4, 0.005],
+    ['[8,1,1]', water, charges, 78.5, -1, 0.005],
+    ['[8,1,1]', water, charges, 78.5, 1.4, -0.005],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_alpb_solvation(...args)).error !== undefined,
+      'invalid ALPB input must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_alpb_born_radii('[8,1,1]', water, Number.NaN)).error !== undefined,
+    'invalid probe radius must be an error',
+  );
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

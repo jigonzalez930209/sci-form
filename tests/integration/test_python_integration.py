@@ -565,6 +565,45 @@ def test_nonpolar_solvation():
             sci_form.compute_nonpolar_solvation(elements, water)
 
 
+def test_alpb_solvation_and_born_radii():
+    if not hasattr(sci_form, "compute_alpb_solvation"):
+        pytest.skip("the experimental-alpb feature is not built into this wheel")
+    water = [0.0, 0.0, 0.0, 0.757, 0.586, 0.0, -0.757, 0.586, 0.0]
+    charges = [-0.834, 0.417, 0.417]
+    result = sci_form.compute_alpb_solvation([8, 1, 1], water, charges)
+    assert result.electrostatic_energy == pytest.approx(-6.005624703582335, abs=1e-9)
+    assert result.nonpolar_energy == pytest.approx(0.6060052641760819, abs=1e-9)
+    assert result.total_energy == pytest.approx(-5.399619439406253, abs=1e-9)
+    assert result.born_radii == pytest.approx(
+        [1.7555611083229967, 1.7117601396189632, 1.7117601396189632], abs=1e-12
+    )
+    assert result.alpb_factor == pytest.approx(0.9870459347975585, abs=1e-12)
+    radii = sci_form.compute_alpb_born_radii([8, 1, 1], water)
+    assert radii.radii == pytest.approx(result.born_radii, abs=1e-12)
+    assert radii.intrinsic == pytest.approx([1.52, 1.2, 1.2], abs=1e-12)
+    for elements in ([0, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_alpb_solvation(elements, water, charges)
+        with pytest.raises(ValueError):
+            sci_form.compute_alpb_born_radii(elements, water)
+    for kwargs in [
+        {"solvent_dielectric": 0.0},
+        {"probe_radius": -1.0},
+        {"probe_radius": float("nan")},
+        {"surface_tension": -0.005},
+        {"surface_tension": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_alpb_solvation([8, 1, 1], water, charges, **kwargs)
+    for kwargs in [{"probe_radius": -1.0}, {"probe_radius": float("nan")}]:
+        with pytest.raises(ValueError):
+            sci_form.compute_alpb_born_radii([8, 1, 1], water, **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_alpb_solvation([8, 1, 1], water[:-1], charges)
+    with pytest.raises(ValueError):
+        sci_form.compute_alpb_solvation([8, 1, 1], water, charges[:-1])
+
+
 def test_gb_solvation():
     result = sci_form.gb_solvation(E, C, [0.1, -0.1, 0.0])
     assert finite(result.total_energy_kcal_mol)

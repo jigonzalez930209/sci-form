@@ -62,6 +62,7 @@ pub fn compute_born_radii(
     probe_radius: f64,
 ) -> Result<AlpbBornRadii, String> {
     crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_atomic_numbers(elements)?;
     crate::validation::validate_probe_radius(probe_radius)?;
     let n = elements.len();
     let radius: Vec<f64> = elements

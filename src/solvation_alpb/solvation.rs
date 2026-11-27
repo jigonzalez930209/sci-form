@@ -81,9 +81,9 @@ pub fn compute_alpb_solvation(
     crate::validation::validate_charges(elements.len(), charges)?;
     crate::validation::validate_dielectric("solvent_dielectric", config.solvent_dielectric)?;
     crate::validation::validate_probe_radius(config.probe_radius)?;
-    if !config.surface_tension.is_finite() {
+    if !config.surface_tension.is_finite() || config.surface_tension < 0.0 {
         return Err(format!(
-            "surface_tension must be finite (got {})",
+            "surface_tension must be finite and >= 0 (got {})",
             config.surface_tension
         ));
     }
@@ -154,6 +154,29 @@ pub fn compute_alpb_solvation(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_alpb_rejects_invalid_elements_and_surface_tension() {
+        let elements = [8u8, 1, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+        let charges = [-0.834, 0.417, 0.417];
+        for z in [0u8, 119u8] {
+            let mut broken = elements;
+            broken[0] = z;
+            assert!(
+                compute_alpb_solvation(&broken, &positions, &charges, &AlpbConfig::default())
+                    .is_err()
+            );
+        }
+        for tension in [-0.005, f64::NAN] {
+            let config = AlpbConfig {
+                surface_tension: tension,
+                ..Default::default()
+            };
+            assert!(compute_alpb_solvation(&elements, &positions, &charges, &config).is_err());
+        }
+        assert!(compute_born_radii(&[0], &[[0.0; 3]], 1.4).is_err());
+    }
 
     #[test]
     fn test_alpb_nonpolar_term_uses_shared_sasa() {

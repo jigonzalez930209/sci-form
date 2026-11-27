@@ -85,17 +85,18 @@ surface tension. With the EEQ water charges above:
 
 ```json
 {
-  "alpb_factor": 0.9870455471299786,
-  "born_radii": [1.7556277223840924, 1.7116973225275922, 1.7116973225275922],
-  "electrostatic_energy": -2.5781013000810917,
-  "nonpolar_energy": 0.608448690222289,
-  "total_energy": -1.9696526098588027
+  "alpb_factor": 0.9870459347975585,
+  "born_radii": [1.7555611083229967, 1.7117601396189632, 1.7117601396189632],
+  "electrostatic_energy": -2.5748203526184126,
+  "nonpolar_energy": 0.6060052641760819,
+  "total_energy": -1.9688150884423306
 }
 ```
 
-The default solvent dielectric is 78.5; values below 1 are rejected. Without
-charges the electrostatic term is zero and only the non-polar term is
-reported.
+The default solvent dielectric is 78.5; values below 1, non-finite
+dielectrics, negative/non-finite probe radii, negative/non-finite surface
+tensions and atomic numbers outside `1..=118` are rejected. Without charges
+the electrostatic term is zero and only the non-polar term is reported.
 
 ## Validation and limits
 
