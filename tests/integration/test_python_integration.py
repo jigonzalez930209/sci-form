@@ -1180,6 +1180,23 @@ def test_chart_builders_validate_and_report_series():
         sci_form.compute_fermi_surface_chart(
             json.dumps(chain), fermi_energy_ev=float("nan")
         )
+    for bad_blocks in [
+        [{"matrix": [[1.0, 2.0], [3.0, 4.0]], "translation": [0, 0, 0]}],
+        [{"matrix": [[1.0]], "translation": [2**40, 0, 0]}],
+        [{"matrix": [[1.0]], "translation": [0, 0, 0]}, {"matrix": [[1.0, 2.0], [3.0, 4.0]], "translation": [0, 0, 0]}],
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_fermi_surface_chart(json.dumps(bad_blocks))
+    with pytest.raises(ValueError):
+        sci_form.compute_periodic_dos(
+            json.dumps([{"matrix": [[1.0, 2.0], [3.0, 4.0]], "translation": [0, 0, 0]}]),
+            [2, 2, 2],
+            "monkhorst-pack",
+            32,
+            -3.0,
+            3.0,
+            64,
+        )
 
 
 def test_chart_json_round_trip_and_validation():

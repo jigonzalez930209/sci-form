@@ -459,6 +459,31 @@ test('Chart builders validate inputs and return real series', () => {
     'ragged coords must be an error',
   );
 
+  const chain = [
+    { matrix: [[-1]], translation: [0, 0, 0] },
+    { matrix: [[-0.5]], translation: [1, 0, 0] },
+    { matrix: [[-0.5]], translation: [-1, 0, 0] },
+  ];
+  const fermi = JSON.parse(
+    wasm.compute_fermi_surface_chart(JSON.stringify(chain), -1.0, 4, 4),
+  );
+  assert(!fermi.error, `Fermi error: ${fermi.error}`);
+  assert(fermi.series[0].x.length === 12, `Fermi contour = ${fermi.series[0].x.length}`);
+  assert(fermi.series[0].x.every(Number.isFinite), 'finite Fermi contour');
+  for (const blocks of [
+    [{ matrix: [[1, 2], [3, 4]], translation: [0, 0, 0] }],
+    [{ matrix: [[1]], translation: [1099511627776, 0, 0] }],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_fermi_surface_chart(JSON.stringify(blocks), -1, 4, 4)).error !== undefined,
+      'invalid operator block must be an error',
+    );
+    assert(
+      JSON.parse(wasm.compute_periodic_dos(JSON.stringify(blocks), '[2,2,2]', 'monkhorst-pack', 32, -3, 3, 64, undefined)).error !== undefined,
+      'invalid operator block must be rejected by periodic DOS',
+    );
+  }
+
   const dos = JSON.parse(wasm.compute_dos_chart('[-1,0,1]', '[0.1,0.5,0.1]'));
   assert(dos.series[0].x.length === 3, 'DOS x length');
   assert(

@@ -1086,10 +1086,11 @@ fn parse_blocks(json_str: &str) -> Result<RealSpaceBlocks, String> {
         }
         let mut trans = [0i32; 3];
         for (slot, value) in trans.iter_mut().zip(translation.iter()) {
-            *slot = value
+            let raw = value
                 .as_i64()
-                .ok_or_else(|| "lattice translations must be integers".to_string())?
-                as i32;
+                .ok_or_else(|| "lattice translations must be integers".to_string())?;
+            *slot = i32::try_from(raw)
+                .map_err(|_| "lattice translations must fit in i32".to_string())?;
         }
         let n = matrix.len();
         if n == 0 {
@@ -1104,11 +1105,24 @@ fn parse_blocks(json_str: &str) -> Result<RealSpaceBlocks, String> {
                 return Err("real-space matrices must be square".into());
             }
             for entry in row {
-                flat.push(
-                    entry
-                        .as_f64()
-                        .ok_or_else(|| "real-space matrix entries must be numbers".to_string())?,
-                );
+                let value = entry
+                    .as_f64()
+                    .ok_or_else(|| "real-space matrix entries must be numbers".to_string())?;
+                if !value.is_finite() {
+                    return Err("real-space matrix entries must be finite".into());
+                }
+                flat.push(value);
+            }
+        }
+        for row in 0..n {
+            for col in (row + 1)..n {
+                let a = flat[row * n + col];
+                let b = flat[col * n + row];
+                if (a - b).abs() > 1e-10 * (1.0 + a.abs().max(b.abs())) {
+                    return Err(format!(
+                        "real-space matrices must be symmetric (entry {row},{col} differs from {col},{row})"
+                    ));
+                }
             }
         }
         if let Some((first, _)) = blocks.first() {
