@@ -1292,6 +1292,63 @@ test('Beta CPM validates potential and matches canonical CPM', () => {
   );
 });
 
+test('Alpha DFT matches PySCF water and validates input', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_compute_dft !== 'function') {
+    console.log('    alpha-dft is not built; skipping');
+    return;
+  }
+  const water = '[0,0,0,0.757,0.586,0,-0.757,0.586,0]';
+  const pbeRaw = alpha.alpha_compute_dft('[8,1,1]', water, 'pbe');
+  const pbe = JSON.parse(pbeRaw);
+  assert(!pbe.error, `DFT error: ${pbe.error}`);
+  assert(pbe.converged === true, 'PBE converged');
+  assert(pbe.n_basis === 7 && pbe.n_electrons === 10, 'basis/electrons');
+  assert(pbe.n_alpha === 5 && pbe.n_beta === 5 && pbe.unrestricted === false, 'spin');
+  assert(pbe.method === 'Pbe', 'method');
+  assert(Math.abs(pbe.total_energy - (-75.22541345216948)) < 1e-3, 'PBE energy');
+  assert(Math.abs(pbe.gap - 10.22988878027763) < 0.05, 'PBE gap');
+  assert(Math.abs(pbe.total_energy_ev - pbe.total_energy * 27.211386) < 1e-3, 'eV parity');
+  assert(pbe.mulliken_charges.length === 3, 'charges');
+  assert(Math.abs(pbe.mulliken_charges.reduce((a, b) => a + b, 0)) < 0.01, 'neutral');
+  assert(pbe.orbital_energies.every(Number.isFinite), 'finite orbitals');
+  assert(pbe.density.length === 49 && pbe.coefficients.length === 49, 'dense matrices');
+
+  const svwn = JSON.parse(alpha.alpha_compute_dft('[8,1,1]', water, 'svwn'));
+  assert(!svwn.error, `SVWN error: ${svwn.error}`);
+  assert(svwn.converged === true, 'SVWN converged');
+  assert(Math.abs(svwn.total_energy - (-74.73189668031885)) < 1e-3, 'SVWN energy');
+  assert(Math.abs(svwn.total_energy - pbe.total_energy) > 0.1, 'functionals differ');
+
+  const pbe0 = JSON.parse(alpha.alpha_compute_dft('[8,1,1]', water, 'pbe0'));
+  if (!pbe0.error) {
+    assert(pbe0.method === 'Pbe0' && pbe0.converged === true, 'PBE0');
+    assert(pbe0.total_energy < pbe.total_energy, 'PBE0 exchange lowers the energy');
+  }
+
+  for (const method of ['foo', '']) {
+    assert(
+      JSON.parse(alpha.alpha_compute_dft('[8,1,1]', water, method)).error !== undefined,
+      `invalid method '${method}' must be an error`,
+    );
+  }
+  for (const coords of [
+    '[0,0,0,0.757,0.586,0,-0.757,0.586]',
+    '[0,0,0,0.757,0.586,0,-0.757,0.586,0,1]',
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_compute_dft('[8,1,1]', coords, 'pbe')).error !== undefined,
+      'coordinate mismatch must be an error',
+    );
+  }
+  for (const elements of ['[0,1,1]', '[119,1,1]', '[]']) {
+    assert(
+      JSON.parse(alpha.alpha_compute_dft(elements, water, 'pbe')).error !== undefined,
+      `invalid elements ${elements} must be an error`,
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

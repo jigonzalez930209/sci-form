@@ -1711,6 +1711,57 @@ def test_beta_cpm_charges_validation_and_canonical_parity():
         beta.beta_compute_cpm_charges([], [])
 
 
+def test_alpha_dft_water_pyscf_and_validation():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_compute_dft"):
+        pytest.skip("the alpha-dft feature is not built into this wheel")
+
+    # H2O geometry from tests/fixtures/validation/dft_pyscf.json.
+    water = [0.0, 0.0, 0.0, 0.757, 0.586, 0.0, -0.757, 0.586, 0.0]
+    pbe = alpha.alpha_compute_dft([8, 1, 1], water, "pbe")
+    assert pbe.converged is True
+    assert pbe.n_basis == 7
+    assert pbe.n_electrons == 10
+    assert pbe.n_alpha == pbe.n_beta == 5
+    assert pbe.unrestricted is False
+    assert pbe.method == "Pbe"
+    assert pbe.total_energy_hartree == pytest.approx(-75.22541345216948, abs=1e-3)
+    assert pbe.energy == pytest.approx(pbe.total_energy_hartree * 27.211386, abs=1e-3)
+    assert pbe.gap == pytest.approx(pbe.lumo_energy - pbe.homo_energy, abs=1e-10)
+    assert pbe.gap == pytest.approx(10.22988878027763, abs=0.05)
+    assert len(pbe.orbital_energies) == len(pbe.orbital_energies_ev) == pbe.n_basis
+    assert all(math.isfinite(e) for e in pbe.orbital_energies_ev)
+    assert len(pbe.mulliken_charges) == 3
+    assert abs(sum(pbe.mulliken_charges)) < 0.01
+
+    svwn = alpha.alpha_compute_dft([8, 1, 1], water, "svwn")
+    assert svwn.converged is True
+    assert svwn.total_energy_hartree == pytest.approx(-74.73189668031885, abs=1e-3)
+    assert abs(svwn.total_energy_hartree - pbe.total_energy_hartree) > 0.1
+
+    try:
+        pbe0 = alpha.alpha_compute_dft([8, 1, 1], water, "pbe0")
+    except ValueError:
+        pbe0 = None
+    if pbe0 is not None:
+        assert pbe0.converged is True
+        assert pbe0.method == "Pbe0"
+        assert pbe0.total_energy_hartree < pbe.total_energy_hartree
+
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([8, 1, 1], water, "foo")
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([8, 1, 1], water[:-1], "pbe")
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([8, 1, 1], water + [1.0], "pbe")
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([0, 1, 1], water, "pbe")
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([119, 1, 1], water, "pbe")
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_dft([], [], "pbe")
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

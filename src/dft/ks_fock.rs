@@ -264,6 +264,11 @@ fn solve_ks_dft_inner(
     density_mixing: f64,
 ) -> Result<DftResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
+    if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+        return Err(format!(
+            "invalid atomic number Z={element}; expected 1..=118"
+        ));
+    }
     if config.max_iterations == 0 {
         return Err("max_iterations must be >= 1".to_string());
     }
@@ -889,6 +894,15 @@ mod tests {
         assert!(result.converged);
         assert!(result.total_energy.is_finite() && result.total_energy < 0.0);
         assert_eq!(result.n_electrons, 10);
+    }
+
+    #[test]
+    fn invalid_atomic_numbers_are_rejected_before_the_scf() {
+        let positions = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]];
+        for elements in [[0u8, 1, 1], [119u8, 1, 1]] {
+            let error = solve_ks_dft(&elements, &positions, &DftConfig::default()).unwrap_err();
+            assert!(error.contains("invalid atomic number"), "{error}");
+        }
     }
 
     #[test]

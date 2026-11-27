@@ -124,11 +124,11 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A1 — DFT (`alpha-dft`)
 
-- Rust: `dft::ks_fock::solve_ks_dft(elements, positions, config)` → `DftResult`
-- Python: `sci_form.alpha.dft_calculate(elements, coords, method="pbe")`
-- WASM: `alpha_compute_dft(elements_json, coords_json, method)`
-  - Methods: SVWN (LDA), PBE (GGA)
-  - Returns: `{ energy, xc_energy, nuclear_repulsion, homo_energy, lumo_energy, gap, converged, scf_iterations, mulliken_charges, orbital_energies }`
+- Rust: `dft::ks_fock::solve_ks_dft(elements, positions, config)` → `DftResult`; validates geometry, `Z=1..=118`, SCF controls, charge/multiplicity and basis
+- Python: `sci_form.alpha.alpha_compute_dft(elements, coords, method="pbe")` (deprecated alias `dft_calculate`); validates 3N coordinates and atomic numbers
+- WASM: `alpha_compute_dft(elements_json, coords_json, method)`; parser validates 3N and the core validates Z/SCF inputs
+- Methods: SVWN/LDA, PBE/GGA, plus PBE0 when `alpha-dft-hybrid` is built
+- Returns: total energy (Ha and eV), electronic/nuclear/xc/Coulomb terms, HOMO/LUMO/gap, convergence, iterations, basis/electron/grid counts, alpha/beta occupations, unrestricted flag, method, Mulliken charges, orbital energies, dense density/coefficients
 
 ### A2 — ReaxFF (`alpha-reaxff`)
 

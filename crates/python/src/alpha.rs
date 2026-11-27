@@ -47,6 +47,26 @@ mod dft_py {
         pub nuclear_repulsion: f64,
         #[pyo3(get)]
         pub xc_energy: f64,
+        #[pyo3(get)]
+        pub total_energy_hartree: f64,
+        #[pyo3(get)]
+        pub electronic_energy: f64,
+        #[pyo3(get)]
+        pub coulomb_energy: f64,
+        #[pyo3(get)]
+        pub orbital_energies_ev: Vec<f64>,
+        #[pyo3(get)]
+        pub method: String,
+        #[pyo3(get)]
+        pub n_electrons: usize,
+        #[pyo3(get)]
+        pub n_grid_points: usize,
+        #[pyo3(get)]
+        pub n_alpha: usize,
+        #[pyo3(get)]
+        pub n_beta: usize,
+        #[pyo3(get)]
+        pub unrestricted: bool,
     }
 
     /// Run a Kohn-Sham DFT single-point calculation.
@@ -54,7 +74,8 @@ mod dft_py {
     /// Args:
     ///     elements (list[int]): Atomic numbers.
     ///     coords (list[float]): Flat 3D coordinates [x0,y0,z0,...] in Å.
-    ///     method (str): ``"svwn"`` (LDA) or ``"pbe"`` (GGA, default).
+    ///     method (str): ``"svwn"``/``"lda"``, ``"pbe"``/``"gga"`` (default),
+    ///         or ``"pbe0"``/``"hybrid"`` when built with `alpha-dft-hybrid`.
     ///
     /// Returns:
     ///     DftResultPy
@@ -65,7 +86,23 @@ mod dft_py {
         coords: Vec<f64>,
         method: &str,
     ) -> PyResult<DftResultPy> {
-        let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error(
+                "empty geometry: at least one atom is required",
+            ));
+        }
+        if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+            return Err(crate::errors::value_error(format!(
+                "invalid atomic number Z={element}; expected 1..=118"
+            )));
+        }
+        let positions: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
         let dft_method: DftMethod = method.parse().map_err(crate::errors::value_error)?;
         let config = DftConfig {
             method: dft_method,
@@ -85,6 +122,16 @@ mod dft_py {
             orbital_energies: r.orbital_energies,
             nuclear_repulsion: r.nuclear_repulsion,
             xc_energy: r.xc_energy,
+            total_energy_hartree: r.total_energy,
+            electronic_energy: r.electronic_energy,
+            coulomb_energy: r.coulomb_energy,
+            orbital_energies_ev: r.orbital_energies_ev,
+            method: r.method,
+            n_electrons: r.n_electrons,
+            n_grid_points: r.n_grid_points,
+            n_alpha: r.n_alpha,
+            n_beta: r.n_beta,
+            unrestricted: r.unrestricted,
         })
     }
 
@@ -292,6 +339,16 @@ mod mlff_py {
         config_dict: pyo3::Bound<'_, pyo3::types::PyDict>,
     ) -> PyResult<MlffResultPy> {
         crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error(
+                "empty geometry: at least one atom is required",
+            ));
+        }
+        if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
+            return Err(crate::errors::value_error(format!(
+                "invalid atomic number Z={element}; expected 1..=118"
+            )));
+        }
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let json = py
             .import("json")

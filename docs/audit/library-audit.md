@@ -32,11 +32,14 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-015 | `beta_compute_cpm_charges` (Python/WASM) | FIXED | **Behaviour:** water at −4.44 eV returns charges −1.987378/−1.714076/−1.714117 e, total −5.415570 e, grand potential −32.560254 eV, electrostatic energy −8.515122 eV, `iterations=1`, `converged=true`; at −3.44 eV the total is −4.964213 e (correct direction). Python default is now −4.44 eV and matches the canonical `compute_cpm_charges` exactly. **Fixes:** the beta wrappers called the unchecked core solver, so a short coordinate array and an empty geometry panicked, NaN/Inf potentials returned all-NaN charges, and unsupported elements silently used carbon parameters. Routed Python/WASM through `compute_cpm_charges_checked`, added 3N validation, and exposed `grand_potential`, `electrostatic_energy`, `mu_ev`, `iterations` and `converged` (keeping `energy` as a legacy alias). **Docs:** corrected [beta](/experimental/beta) (nonexistent `CpmConfig::potential`, `?` on a non-Result, `result.energy`, and the false “constrains total charge” claim), and added the checked API, binding schema, Mermaid solve pipeline and validation to [CPM](/experimental/cpm). **Tests:** Python `test_beta_cpm_charges_validation_and_canonical_parity`, Node beta-CPM case with canonical parity, direction and error checks. |
 
+| LIB-016 | `alpha_compute_dft` (Python/WASM) | FIXED | **Behaviour:** water at the PySCF fixture geometry gives PBE −75.225392 Ha / gap 10.206 eV and SVWN −74.731385 Ha / gap 10.161 eV at the default Medium grid, both converged in 6 SCF iterations with 7 basis functions, 10 electrons, 5α/5β and neutral Mulliken charges; PBE0 (hybrid build) gives −75.245483 Ha / 14.523 eV. **Fixes:** the Python wrapper sliced `chunks(3)` directly, so 8- or 10-value coordinate arrays panicked; it also accepted `Z=0` and `Z=119`, producing a meaningless energy. Added `check_coords_len`/`as_chunks`, explicit `1..=118` validation in the core and Python, and exposed the missing result fields (`total_energy_hartree`, `electronic_energy`, `coulomb_energy`, `orbital_energies_ev`, `method`, `n_electrons`, `n_grid_points`, `n_alpha`, `n_beta`, `unrestricted`). Invalid methods/geometries/elements now raise `ValueError`. **Docs:** corrected the Python canonical name (deprecated alias `dft_calculate`), documented the full DftResult schema, validation, neutral/closed-shell binding limits, PBE0 gating, measured PySCF comparison and added a Mermaid SCF pipeline to [alpha](/experimental/alpha). **Tests:** `invalid_atomic_numbers_are_rejected_before_the_scf`, Python `test_alpha_dft_water_pyscf_and_validation`, Node alpha-DFT case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`alpha_compute_dft`, the remaining `beta_*`/`alpha_*` research exports,
-`compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
-ONNX path.
+`alpha_compute_reaxff_gradient`, `alpha_compute_reaxff_energy`,
+`alpha_compute_eem_charges`, the remaining `beta_*`/`alpha_*` research
+exports, `compute_md_trajectory_npt` (if/when implemented), and the
+`evaluate_mlip` ONNX path.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

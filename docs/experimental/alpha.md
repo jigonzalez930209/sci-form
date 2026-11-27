@@ -43,24 +43,49 @@ the [validation report](/validation/scientific-validation).
 
 ## Density functional theory (`alpha-dft`, gated)
 
-**Module:** `sci_form::dft` (feature `alpha-dft`; F77: dE ≤ 7.2e-5 Ha vs PySCF, gap vs the 1e-5 target)
+**Module:** `sci_form::dft` (feature `alpha-dft`; F77: dE ≤ 7.2e-5 Ha vs PySCF,
+dgap ≤ 9.7e-3 eV)
 
-Density functional theory solver using a minimal Gaussian basis. Supports SVWN (LDA) and PBE (GGA) functionals. For systems up to ~20 atoms in the current implementation.
+Kohn–Sham DFT with a minimal Gaussian basis. SVWN (LDA) and PBE (GGA) are
+always available; PBE0 is compiled when `alpha-dft-hybrid` is enabled. The
+binding runs a neutral molecule at multiplicity 1 (the core switches to UKS
+when the electron count is odd) and is intended for systems up to roughly 20
+atoms. It does not expose charge or multiplicity.
+
+```mermaid
+flowchart LR
+    A[SMILES → elements + coords] --> B[validate 3N and Z]
+    B --> C[minimal KS basis]
+    C --> D[Becke grid + Vxc]
+    D --> E[SCF + DIIS]
+    E --> F[total energy, orbitals, Mulliken]
+```
 
 ### Rust
 
 ```rust
 use sci_form::dft::{solve_ks_dft, DftConfig, DftMethod};
 
-let conf = sci_form::embed("CCO", 42);
+let conf = sci_form::embed("CCO", 42)?;
 let pos: Vec<[f64;3]> = conf.coords.chunks(3).map(|c| [c[0],c[1],c[2]]).collect();
 
-let config = DftConfig { method: DftMethod::Pbe, max_iterations: 200, ..Default::default() };
+let config = DftConfig {
+    method: DftMethod::Pbe,
+    max_iterations: 200,
+    ..Default::default()
+};
 let result = solve_ks_dft(&conf.elements, &pos, &config)?;
-println!("DFT total energy: {:.6} Ha", result.total_energy);
-println!("HOMO: {:.3} eV,  LUMO: {:.3} eV,  gap: {:.3} eV",
-    result.homo_energy, result.lumo_energy, result.gap);
+// result.total_energy (Ha), total_energy_ev, homo_energy, lumo_energy,
+// gap, converged, scf_iterations, n_basis, n_electrons,
+// n_grid_points, n_alpha, n_beta, unrestricted, method,
+// mulliken_charges, orbital_energies, orbital_energies_ev,
+// electronic_energy, nuclear_repulsion, xc_energy, coulomb_energy
 ```
+
+The low-level solver validates the geometry, atomic numbers (`1..=118`),
+functional, iteration/tolerance settings, charge and multiplicity. For
+open-shell or charged systems use `DftConfig { charge, multiplicity,
+unrestricted, .. }`; the scripting bindings do not expose those knobs.
 
 #### Nuclear gradient (Rust only)
 
@@ -68,15 +93,14 @@ println!("HOMO: {:.3} eV,  LUMO: {:.3} eV,  gap: {:.3} eV",
 use sci_form::dft::{ks_nuclear_gradient, DftConfig};
 
 let g = ks_nuclear_gradient(&conf.elements, &pos, &DftConfig::default())?;
-// g.gradients: Vec<[f64; 3]>  dE/dR in Hartree/Bohr, one triple per atom (positions are in Å)
-// g.rms_gradient, g.max_gradient: Hartree/Bohr;  g.energy: total energy in Hartree
+// g.gradients: Vec<[f64; 3]>  dE/dR in Hartree/Bohr, one triple per atom
+// g.rms_gradient, g.max_gradient: Hartree/Bohr;  g.energy: total energy (Ha)
 ```
 
 The gradient is the analytic frozen-density force plus the Pulay term and is
 validated against the derivative of the converged energy (F80, 3·10⁻⁷ Ha/Bohr
 on H₂O₂). It is **not** exposed in Python, WASM or the CLI. See
-[Kohn–Sham DFT](/algorithm/ks-dft#nuclear-gradient) for the unit history
-(Hartree/Bohr, not Hartree/Å).
+[Kohn–Sham DFT](/algorithm/ks-dft#nuclear-gradient) for the unit history.
 
 ### WASM / TypeScript
 
@@ -84,18 +108,50 @@ on H₂O₂). It is **not** exposed in Python, WASM or the CLI. See
 import { alpha_compute_dft } from 'sci-form-wasm/alpha';
 
 const result = JSON.parse(alpha_compute_dft(elements_json, coords_json, "pbe"));
-console.log(`gap: ${result.gap.toFixed(3)} eV`);
+// DftResult: total_energy, total_energy_ev, electronic_energy,
+// nuclear_repulsion, xc_energy, coulomb_energy, homo_energy,
+// lumo_energy, gap, converged, scf_iterations, n_basis, n_electrons,
+// n_grid_points, n_alpha, n_beta, unrestricted, method,
+// mulliken_charges, orbital_energies, orbital_energies_ev,
+// orbital_energies_beta, density, coefficients, coefficients_beta
 ```
+
+The WASM payload includes the dense `density`/`coefficients` arrays
+(`n_basis²` each); they dominate the JSON for larger molecules.
 
 ### Python
 
 ```python
-from sci_form.alpha import dft_calculate
-result = dft_calculate(elements, coords, method="pbe")
-print(f"gap: {result.gap:.3f} eV")
+from sci_form.alpha import alpha_compute_dft
+
+result = alpha_compute_dft(elements, coords, method="pbe")
+# total_energy_hartree, energy (eV), electronic_energy, coulomb_energy,
+# nuclear_repulsion, xc_energy, homo_energy, lumo_energy, gap,
+# converged, scf_iterations, n_basis, n_electrons, n_grid_points,
+# n_alpha, n_beta, unrestricted, method,
+# mulliken_charges, orbital_energies, orbital_energies_ev
 ```
 
----
+The deprecated alias is `dft_calculate`. `method` accepts `svwn`/`lda`,
+`pbe`/`gga`, and `pbe0`/`pbe-0`/`hybrid` when the hybrid feature is built.
+
+### Validation and measured example
+
+The bindings reject a non-3N coordinate array, empty geometry, invalid atomic
+numbers (`Z=0` or `Z>118`) and unknown functionals. The core also rejects bad
+SCF controls and unsupported basis sets.
+
+Water geometry from the PySCF fixture (`[0,0,0, 0.757,0.586,0,
+-0.757,0.586,0]`, Å) at the binding's default Medium grid:
+
+| Quantity | SVWN | PBE | Reference (PySCF, VeryFine) |
+|---|---:|---:|---:|
+| Total energy (Ha) | −74.731385 | −75.225392 | −74.731897 / −75.225413 |
+| HOMO–LUMO gap (eV) | 10.161 | 10.206 | 10.186 / 10.230 |
+| SCF iterations | 6 | 6 | — |
+
+PBE0 (hybrid build) gives −75.245483 Ha and a 14.523 eV gap for the same
+geometry; it is a different method from the pure SVWN/PBE path.
 
 ## ReaxFF reactive force field (core)
 

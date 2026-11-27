@@ -120,15 +120,12 @@ fn rotation_subtree(
 
 /// Run a Kohn-Sham DFT single-point calculation.
 ///
-/// `method`: `"svwn"` (LDA) | `"pbe"` (GGA, default).
-///
-/// Returns JSON `DftResult`:
-/// ```json
-/// { "energy": -1.12, "homo_energy": -0.5, "lumo_energy": 0.1, "gap": 0.6,
-///   "converged": true, "n_basis": 5, "scf_iterations": 12,
-///   "mulliken_charges": [...], "orbital_energies": [...],
-///   "nuclear_repulsion": 0.72, "xc_energy": -0.3 }
-/// ```
+/// `method` accepts `svwn`/`lda`, `pbe`/`gga`, and `pbe0`/`hybrid` when
+/// `alpha-dft-hybrid` is enabled. Returns the serialized `DftResult` with
+/// total/electronic/nuclear/xc/Coulomb energies, HOMO/LUMO/gap, SCF
+/// diagnostics, Mulliken charges, orbital energies and the dense density and
+/// coefficient matrices. Invalid geometry, atomic numbers (`Z=0` or
+/// `Z>118`) and functionals are errors.
 #[cfg(feature = "alpha-dft")]
 #[wasm_bindgen]
 pub fn alpha_compute_dft(elements_json: &str, coords_flat_json: &str, method: &str) -> String {
