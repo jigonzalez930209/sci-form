@@ -123,7 +123,8 @@ still required before promotion.
 | Python | `compute_raman_spectrum(smiles, elements, coords, step_angstrom=0.01)` |
 
 All three return the same spectrum; Python returns the JSON encoding of
-`RamanSpectrum`.
+`RamanSpectrum`. `step_angstrom` must be finite and > 0; malformed coordinates
+or SMILES raise `ValueError` in Python and return `{"error": "..."}` in WASM.
 ## Limitations
 
 - The polarizability is uncoupled HF/STO-3G, not a coupled-perturbed or

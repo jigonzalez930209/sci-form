@@ -69,6 +69,9 @@ let roa = compute_roa_spectrum(smiles, &elements, &positions, &VcdRoaConfig::def
 | `RoaMode` | Raman activity and screening circular intensity |
 | `RoaSpectrum` | Modes, Raman spectrum and notes |
 
+`min_frequency_cm1` must be finite and >= 0. Malformed coordinates or SMILES
+raise `ValueError` in Python and return `{"error": "..."}` in WASM.
+
 ## Validation
 
 | Gate | Observable | Result |

@@ -1358,9 +1358,10 @@ def test_raman_vcd_and_roa_report_finite_modes():
         raman["modes"][0]["activity"], 1.4748428641833797, abs_tol=1e-9
     )
     assert 0.0 <= raman["modes"][0]["depolarization"] <= 0.75
-    with pytest.raises(RuntimeError):
-        sci_form.compute_raman_spectrum("O", [8, 1, 1], water, 0.0)
-    with pytest.raises(RuntimeError):
+    for step in [0.0, -0.01, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.compute_raman_spectrum("O", [8, 1, 1], water, step)
+    with pytest.raises(ValueError):
         sci_form.compute_raman_spectrum("not_a_smiles", [8, 1, 1], water, 0.01)
     with pytest.raises(ValueError):
         sci_form.compute_raman_spectrum("O", [8, 1, 1], [0.0, 0.0], 0.01)
@@ -1368,15 +1369,21 @@ def test_raman_vcd_and_roa_report_finite_modes():
     vcd = json.loads(sci_form.compute_vcd_spectrum("O", [8, 1, 1], water, 1.0))
     assert len(vcd["modes"]) == 3
     assert all(math.isfinite(m["rotational_strength"]) for m in vcd["modes"])
-    with pytest.raises(RuntimeError):
-        sci_form.compute_vcd_spectrum("O", [8, 1, 1], water, -1.0)
+    for frequency in [-1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.compute_vcd_spectrum("O", [8, 1, 1], water, frequency)
+    with pytest.raises(ValueError):
+        sci_form.compute_vcd_spectrum("not_a_smiles", [8, 1, 1], water)
 
     roa = json.loads(sci_form.compute_roa_spectrum("O", [8, 1, 1], water, 1.0))
     assert len(roa["modes"]) == 3
     assert all(math.isfinite(m["circular_intensity"]) for m in roa["modes"])
     assert all(math.isfinite(m["raman_activity"]) for m in roa["modes"])
-    with pytest.raises(RuntimeError):
-        sci_form.compute_roa_spectrum("O", [8, 1, 1], water, -1.0)
+    for frequency in [-1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.compute_roa_spectrum("O", [8, 1, 1], water, frequency)
+    with pytest.raises(ValueError):
+        sci_form.compute_roa_spectrum("not_a_smiles", [8, 1, 1], water)
 
 
 def test_qmmm_mechanical_embedding_decomposition():

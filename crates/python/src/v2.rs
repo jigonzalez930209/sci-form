@@ -156,6 +156,14 @@ fn compute_raman_spectrum(
     step_angstrom: f64,
 ) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(value_error("coordinates must be finite"));
+    }
+    if !step_angstrom.is_finite() || step_angstrom <= 0.0 {
+        return Err(value_error(format!(
+            "step_angstrom must be finite and > 0 (got {step_angstrom})"
+        )));
+    }
     let config = sci_form_core::raman::RamanConfig { step_angstrom };
     let result = sci_form_core::compute_raman_spectrum(
         smiles,
@@ -163,7 +171,7 @@ fn compute_raman_spectrum(
         &coords_to_positions(&coords),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))?;
     to_json(&result)
 }
 
@@ -180,6 +188,14 @@ fn compute_vcd_spectrum(
     min_frequency_cm1: f64,
 ) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(value_error("coordinates must be finite"));
+    }
+    if !min_frequency_cm1.is_finite() || min_frequency_cm1 < 0.0 {
+        return Err(value_error(format!(
+            "min_frequency_cm1 must be finite and >= 0 (got {min_frequency_cm1})"
+        )));
+    }
     let config = sci_form_core::vcd_roa::VcdRoaConfig {
         raman: sci_form_core::raman::RamanConfig::default(),
         min_frequency_cm1,
@@ -190,7 +206,7 @@ fn compute_vcd_spectrum(
         &coords_to_positions(&coords),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))?;
     to_json(&result)
 }
 
@@ -207,6 +223,14 @@ fn compute_roa_spectrum(
     min_frequency_cm1: f64,
 ) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(value_error("coordinates must be finite"));
+    }
+    if !min_frequency_cm1.is_finite() || min_frequency_cm1 < 0.0 {
+        return Err(value_error(format!(
+            "min_frequency_cm1 must be finite and >= 0 (got {min_frequency_cm1})"
+        )));
+    }
     let config = sci_form_core::vcd_roa::VcdRoaConfig {
         raman: sci_form_core::raman::RamanConfig::default(),
         min_frequency_cm1,
@@ -217,7 +241,7 @@ fn compute_roa_spectrum(
         &coords_to_positions(&coords),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))?;
     to_json(&result)
 }
 

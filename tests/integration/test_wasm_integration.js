@@ -684,6 +684,16 @@ test('Raman, VCD and ROA report finite modes', () => {
     JSON.parse(wasm.compute_raman_spectrum('O', '[8,1,1]', water, 0)).error !== undefined,
     'zero step must be an error',
   );
+  for (const step of [-0.01, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.compute_raman_spectrum('O', '[8,1,1]', water, step)).error !== undefined,
+      'invalid Raman step must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_raman_spectrum('not_a_smiles', '[8,1,1]', water, 0.01)).error !== undefined,
+    'invalid Raman SMILES must be an error',
+  );
 
   const vcd = JSON.parse(wasm.compute_vcd_spectrum('O', '[8,1,1]', water, 1.0));
   assert(vcd.modes.length === 3, `VCD modes = ${vcd.modes.length}`);
@@ -694,6 +704,24 @@ test('Raman, VCD and ROA report finite modes', () => {
   assert(
     JSON.parse(wasm.compute_vcd_spectrum('O', '[8,1,1]', water, -1)).error !== undefined,
     'negative minimum frequency must be an error',
+  );
+  for (const frequency of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.compute_vcd_spectrum('O', '[8,1,1]', water, frequency)).error !== undefined,
+      'invalid VCD frequency must be an error',
+    );
+    assert(
+      JSON.parse(wasm.compute_roa_spectrum('O', '[8,1,1]', water, frequency)).error !== undefined,
+      'invalid ROA frequency must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_vcd_spectrum('not_a_smiles', '[8,1,1]', water, 1)).error !== undefined,
+    'invalid VCD SMILES must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_roa_spectrum('not_a_smiles', '[8,1,1]', water, 1)).error !== undefined,
+    'invalid ROA SMILES must be an error',
   );
 });
 
