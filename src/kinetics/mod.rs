@@ -258,11 +258,19 @@ pub fn evaluate_htst_rate(
     if !state.temperature_k.is_finite() || state.temperature_k <= 0.0 {
         return Err("temperature must be positive and finite".into());
     }
+    if !state.pressure_bar.is_finite() || state.pressure_bar <= 0.0 {
+        return Err("pressure must be positive and finite".into());
+    }
     if !step.activation_free_energy_ev.is_finite() || step.activation_free_energy_ev < 0.0 {
         return Err("activation free energy must be finite and non-negative".into());
     }
     if !step.reaction_free_energy_ev.is_finite() {
         return Err("reaction free energy must be finite".into());
+    }
+    if let Some(prefactor) = step.prefactor_s_inv {
+        if !prefactor.is_finite() || prefactor <= 0.0 {
+            return Err("prefactor must be finite and > 0 s^-1".into());
+        }
     }
 
     let thermal_energy = BOLTZMANN_EV_PER_K * state.temperature_k;
@@ -851,6 +859,41 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn htst_rejects_invalid_prefactor_and_state() {
+        let mut step = ElementaryStep {
+            step_id: "test".into(),
+            activation_free_energy_ev: 0.2,
+            reaction_free_energy_ev: -0.1,
+            prefactor_s_inv: None,
+        };
+        let state = ThermodynamicState {
+            temperature_k: 300.0,
+            pressure_bar: 1.0,
+        };
+        for prefactor in [Some(0.0), Some(-1.0), Some(f64::NAN), Some(f64::INFINITY)] {
+            step.prefactor_s_inv = prefactor;
+            assert!(evaluate_htst_rate(&step, state).is_err());
+        }
+        step.prefactor_s_inv = None;
+        for state in [
+            ThermodynamicState {
+                temperature_k: 0.0,
+                pressure_bar: 1.0,
+            },
+            ThermodynamicState {
+                temperature_k: 300.0,
+                pressure_bar: 0.0,
+            },
+            ThermodynamicState {
+                temperature_k: 300.0,
+                pressure_bar: f64::NAN,
+            },
+        ] {
+            assert!(evaluate_htst_rate(&step, state).is_err());
+        }
+    }
 
     #[test]
     fn htst_rate_is_positive() {

@@ -1640,6 +1640,41 @@ def test_giao_nmr_validation_and_water_values():
         )
 
 
+def test_htst_rate_and_sweep_validation():
+    rate = sci_form.compute_htst_rate(0.2, -0.1, 300.0)
+    assert rate.step_id == "step"
+    assert rate.forward_rate_s_inv == pytest.approx(2729583501.679446, abs=1e-3)
+    assert rate.reverse_rate_s_inv == pytest.approx(57038792.46247201, abs=1e-3)
+    assert rate.equilibrium_constant == pytest.approx(47.85486129418576, abs=1e-12)
+    custom = sci_form.compute_htst_rate(
+        0.2, -0.1, 300.0, prefactor_s_inv=1.0e12
+    )
+    assert custom.forward_rate_s_inv == pytest.approx(436664490.35612327, abs=1e-3)
+    for kwargs in [
+        {"temperature_k": 0.0},
+        {"temperature_k": -1.0},
+        {"temperature_k": float("nan")},
+        {"prefactor_s_inv": 0.0},
+        {"prefactor_s_inv": -1.0},
+        {"prefactor_s_inv": float("nan")},
+        {"prefactor_s_inv": float("inf")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_htst_rate(0.2, -0.1, **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_htst_rate(-0.1, -0.1, 300.0)
+    with pytest.raises(ValueError):
+        sci_form.compute_htst_rate(0.2, float("nan"), 300.0)
+
+    sweep = sci_form.compute_htst_sweep(0.2, -0.1, [300.0, 400.0])
+    assert len(sweep) == 2
+    assert sweep[0].forward_rate_s_inv == pytest.approx(2729583501.679446, abs=1e-3)
+    assert sweep[1].forward_rate_s_inv == pytest.approx(25176662146.366444, abs=1e-3)
+    for temps in [[], [300.0, 0.0], [300.0, float("nan")], [300.0, -1.0]]:
+        with pytest.raises(ValueError):
+            sci_form.compute_htst_sweep(0.2, -0.1, temps)
+
+
 def test_all_nuclide_nmr_registry_and_driver():
     isotopes = json.loads(sci_form.active_nmr_isotopes(6))
     assert [iso["label"] for iso in isotopes] == ["13C"]

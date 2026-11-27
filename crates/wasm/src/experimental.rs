@@ -983,6 +983,9 @@ pub fn compute_htst_sweep(
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'temperatures'", temperatures_json, &e)),
     };
+    if temperatures.is_empty() {
+        return json_error("temperatures must not be empty");
+    }
     let step = ElementaryStep {
         step_id: "wasm".into(),
         activation_free_energy_ev,

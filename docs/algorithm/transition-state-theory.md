@@ -49,8 +49,10 @@ $\Delta G_\mathrm{rxn} = 0.1$ eV, $T = 298.15$ K):
 - `reaction_free_energy` must be finite; it can be negative (exergonic) or
   positive (endergonic).
 - `temperature` must be finite and **positive**.
-- The pressure in the CLI's thermodynamic state is fixed at 1 bar; it does not
-  enter the Eyring expression.
+- An explicit `prefactor_s_inv` (Python) must be finite and **> 0**; when
+  omitted the Eyring prefactor `k_B T / h` is used.
+- The thermodynamic-state pressure must be finite and positive. The CLI fixes
+  it at 1 bar; it does not enter the Eyring expression.
 
 ## Validation and limits
 

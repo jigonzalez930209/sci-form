@@ -1140,7 +1140,18 @@ mod alpha_kinetics_py {
             temperature_k,
             pressure_bar: 1.0,
         };
-        let result = evaluate_htst_rate(&step, state).map_err(crate::errors::engine_error)?;
+        let result = evaluate_htst_rate(&step, state).map_err(|message| {
+            if message.contains("temperature")
+                || message.contains("pressure")
+                || message.contains("activation free energy")
+                || message.contains("reaction free energy")
+                || message.contains("prefactor")
+            {
+                crate::errors::value_error(message)
+            } else {
+                crate::errors::engine_error(message)
+            }
+        })?;
         Ok(HtstRateResultPy {
             step_id: result.step_id,
             forward_rate_s_inv: result.forward_rate_s_inv,
@@ -1175,8 +1186,19 @@ mod alpha_kinetics_py {
             reaction_free_energy_ev,
             prefactor_s_inv,
         };
-        let results = evaluate_htst_temperature_sweep(&step, &temperatures_k, 1.0)
-            .map_err(crate::errors::engine_error)?;
+        let results =
+            evaluate_htst_temperature_sweep(&step, &temperatures_k, 1.0).map_err(|message| {
+                if message.contains("temperature")
+                    || message.contains("pressure")
+                    || message.contains("activation free energy")
+                    || message.contains("reaction free energy")
+                    || message.contains("prefactor")
+                {
+                    crate::errors::value_error(message)
+                } else {
+                    crate::errors::engine_error(message)
+                }
+            })?;
         Ok(results
             .into_iter()
             .map(|r| HtstRateResultPy {
@@ -1723,8 +1745,19 @@ mod alpha_kinetics_chart_py {
             reaction_free_energy_ev,
             prefactor_s_inv,
         };
-        let results = evaluate_htst_temperature_sweep(&step, &temperatures_k, 1.0)
-            .map_err(crate::errors::engine_error)?;
+        let results =
+            evaluate_htst_temperature_sweep(&step, &temperatures_k, 1.0).map_err(|message| {
+                if message.contains("temperature")
+                    || message.contains("pressure")
+                    || message.contains("activation free energy")
+                    || message.contains("reaction free energy")
+                    || message.contains("prefactor")
+                {
+                    crate::errors::value_error(message)
+                } else {
+                    crate::errors::engine_error(message)
+                }
+            })?;
         let base = core_arrhenius_chart(&results);
         let x: Vec<f64> = results
             .iter()

@@ -1288,6 +1288,29 @@ test('DOS reports the full-precision energy grid', () => {
   }
 });
 
+test('HTST rates and sweeps validate their state', () => {
+  const rate = JSON.parse(wasm.compute_htst_rate(0.2, -0.1, 300));
+  assert(!rate.error, `HTST error: ${rate.error}`);
+  assert(Math.abs(rate.forward_rate_s_inv - 2729583501.679446) < 1e-3, 'HTST forward');
+  assert(Math.abs(rate.reverse_rate_s_inv - 57038792.46247201) < 1e-3, 'HTST reverse');
+  assert(Math.abs(rate.equilibrium_constant - 47.85486129418576) < 1e-12, 'HTST K');
+  const sweep = JSON.parse(wasm.compute_htst_sweep(0.2, -0.1, '[300,400]'));
+  assert(!sweep.error && sweep.length === 2, 'HTST sweep length');
+  assert(Math.abs(sweep[1].forward_rate_s_inv - 25176662146.366444) < 1e-3, 'HTST hot rate');
+  for (const args of [
+    [0.2, -0.1, 0],
+    [0.2, -0.1, -1],
+    [0.2, -0.1, Number.NaN],
+    [-0.1, -0.1, 300],
+    [0.2, Number.NaN, 300],
+  ]) {
+    assert(JSON.parse(wasm.compute_htst_rate(...args)).error !== undefined, 'invalid HTST state');
+  }
+  for (const temps of ['[]', '[300,0]', '[300,null]', '[300,-1]']) {
+    assert(JSON.parse(wasm.compute_htst_sweep(0.2, -0.1, temps)).error !== undefined, 'invalid HTST sweep');
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(
