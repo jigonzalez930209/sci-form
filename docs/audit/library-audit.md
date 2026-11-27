@@ -34,12 +34,16 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-016 | `alpha_compute_dft` (Python/WASM) | FIXED | **Behaviour:** water at the PySCF fixture geometry gives PBE −75.225392 Ha / gap 10.206 eV and SVWN −74.731385 Ha / gap 10.161 eV at the default Medium grid, both converged in 6 SCF iterations with 7 basis functions, 10 electrons, 5α/5β and neutral Mulliken charges; PBE0 (hybrid build) gives −75.245483 Ha / 14.523 eV. **Fixes:** the Python wrapper sliced `chunks(3)` directly, so 8- or 10-value coordinate arrays panicked; it also accepted `Z=0` and `Z=119`, producing a meaningless energy. Added `check_coords_len`/`as_chunks`, explicit `1..=118` validation in the core and Python, and exposed the missing result fields (`total_energy_hartree`, `electronic_energy`, `coulomb_energy`, `orbital_energies_ev`, `method`, `n_electrons`, `n_grid_points`, `n_alpha`, `n_beta`, `unrestricted`). Invalid methods/geometries/elements now raise `ValueError`. **Docs:** corrected the Python canonical name (deprecated alias `dft_calculate`), documented the full DftResult schema, validation, neutral/closed-shell binding limits, PBE0 gating, measured PySCF comparison and added a Mermaid SCF pipeline to [alpha](/experimental/alpha). **Tests:** `invalid_atomic_numbers_are_rejected_before_the_scf`, Python `test_alpha_dft_water_pyscf_and_validation`, Node alpha-DFT case. |
 
+| LIB-017 | `alpha_compute_reaxff_gradient` (Python/WASM) | FIXED | **Behaviour:** H₂ (0.74 Å), water and methane return finite analytical gradients (6/9/15 components) with energies −145.703488, −317.737239 and −454.554071 kcal/mol; each gradient sums to <1e-9 (Newton's third law). **Fixes:** the Python wrapper sliced `chunks(3)` directly, so short/long coordinate arrays panicked, and unsupported elements silently reused the last element's parameters. Added 3N/finite/empty validation, H/C/N/O element coverage in the core (`compute_reaxff_gradient_analytic`, with a `no ReaxFF parameters` error), and mapped input failures to `ValueError`. **Docs:** corrected the WASM schema (`{energy_kcal_mol, gradient}`, not `{energy, gradient, n_atoms}`), the Python canonical name/return type (not a tuple), added validation, measured examples and the analytic-vs-numerical reference. **Tests:** `reaxff_gradient_rejects_invalid_inputs`, Python `test_alpha_reaxff_gradient_validation_and_parity`, Node ReaxFF case. |
+
+| LIB-018 | `alpha_compute_reaxff_energy` (Python/WASM) | **BLOCKED** | **Audited:** water/methane/H₂ now return finite components instead of panicking; the panic came from passing 4 element-parameter rows to a 3- or 5-atom `compute_bonded_energy`. Added per-atom `ReaxffParams::for_elements`, 3N/finite/element validation, and switched the non-bonded term to `compute_nonbonded_energy_excluding` so bonded pairs no longer contribute ~10⁴ kcal/mol of LJ repulsion. **Blocker:** the component sum still disagrees with the analytic gradient energy (water −293.003 vs −317.737, Δ=24.734; H₂ Δ=14.371; methane Δ=114.210 kcal/mol). The component definitions need reconciliation before the breakdown can be used quantitatively. Documented as a limitation in [alpha](/experimental/alpha). |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`alpha_compute_reaxff_gradient`, `alpha_compute_reaxff_energy`,
-`alpha_compute_eem_charges`, the remaining `beta_*`/`alpha_*` research
-exports, `compute_md_trajectory_npt` (if/when implemented), and the
-`evaluate_mlip` ONNX path.
+`alpha_compute_eem_charges`, the remaining `beta_*`/`alpha_*` research exports,
+`compute_md_trajectory_npt` (if/when implemented), and the `evaluate_mlip`
+ONNX path. `alpha_compute_reaxff_energy` remains BLOCKED on the component
+reconciliation recorded in LIB-018.
 `compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
 in LIB-010.

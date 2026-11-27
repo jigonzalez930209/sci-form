@@ -259,10 +259,24 @@ pub fn compute_reaxff_gradient_analytic(
     params: &ReaxffParams,
 ) -> Result<(f64, Vec<f64>), String> {
     let n = elements.len();
+    if n == 0 {
+        return Err("ReaxFF requires at least one atom".into());
+    }
     if positions.len() != 3 * n {
         return Err(format!(
             "positions length {} != 3 * atoms {n}",
             positions.len()
+        ));
+    }
+    if positions.iter().any(|value| !value.is_finite()) {
+        return Err("positions must be finite".into());
+    }
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&z| params.element_index(z).is_none())
+    {
+        return Err(format!(
+            "no ReaxFF parameters for element Z={element}; default_chon supports H, C, N and O"
         ));
     }
     let atom_params = atom_params_for(params, elements);

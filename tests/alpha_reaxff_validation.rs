@@ -163,6 +163,23 @@ fn nonbonded_zero_coulomb_for_neutral_atoms() {
 
 // ─── ReaxFF gradient (full pipeline) ─────────────────────────────────────────
 
+/// Invalid geometry, unsupported elements and non-finite coordinates must be
+/// rejected instead of falling back to the last available element parameters.
+#[test]
+fn reaxff_gradient_rejects_invalid_inputs() {
+    let params = ReaxffParams::default_chon();
+    let error = compute_reaxff_gradient(&[], &[], &params).unwrap_err();
+    assert!(error.contains("at least one atom"), "{error}");
+    let error = compute_reaxff_gradient(&[0.0, 0.0, 0.0, 0.74, 0.0], &[1, 1], &params).unwrap_err();
+    assert!(error.contains("positions length"), "{error}");
+    let error = compute_reaxff_gradient(&[0.0, 0.0, 0.0, f64::NAN, 0.0, 0.0], &[1, 1], &params)
+        .unwrap_err();
+    assert!(error.contains("finite"), "{error}");
+    let error =
+        compute_reaxff_gradient(&[0.0, 0.0, 0.0, 1.4, 0.0, 0.0], &[26, 1], &params).unwrap_err();
+    assert!(error.contains("no ReaxFF parameters"), "{error}");
+}
+
 /// H₂ gradient: forces should be finite.
 #[test]
 fn reaxff_gradient_h2_finite() {

@@ -17,138 +17,6 @@ use crate::helpers::{
 #[allow(unused_imports)]
 use wasm_bindgen::prelude::*;
 
-#[cfg(feature = "alpha-reaxff")]
-fn build_reaxff_atom_params(
-    elements: &[u8],
-) -> Vec<sci_form::forcefield::reaxff::params::ReaxffAtomParams> {
-    let params = sci_form::forcefield::reaxff::params::ReaxffParams::default_chon();
-    let fallback = params.atom_params.last().cloned().unwrap_or(
-        sci_form::forcefield::reaxff::params::ReaxffAtomParams {
-            element: 1,
-            r_sigma: 1.0,
-            r_pi: 0.0,
-            r_pipi: 0.0,
-            p_bo1: 0.0,
-            p_bo2: 1.0,
-            p_bo3: 0.0,
-            p_bo4: 1.0,
-            p_bo5: 0.0,
-            p_bo6: 1.0,
-            valence: 1.0,
-        },
-    );
-
-    elements
-        .iter()
-        .map(|&z| {
-            params
-                .element_index(z)
-                .map(|idx| params.atom_params[idx].clone())
-                .unwrap_or_else(|| fallback.clone())
-        })
-        .collect()
-}
-
-#[allow(dead_code)]
-fn dihedral_angle(p1: [f64; 3], p2: [f64; 3], p3: [f64; 3], p4: [f64; 3]) -> f64 {
-    let b1 = [p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]];
-    let b2 = [p3[0] - p2[0], p3[1] - p2[1], p3[2] - p2[2]];
-    let b3 = [p4[0] - p3[0], p4[1] - p3[1], p4[2] - p3[2]];
-
-    let n1 = [
-        b1[1] * b2[2] - b1[2] * b2[1],
-        b1[2] * b2[0] - b1[0] * b2[2],
-        b1[0] * b2[1] - b1[1] * b2[0],
-    ];
-    let n2 = [
-        b2[1] * b3[2] - b2[2] * b3[1],
-        b2[2] * b3[0] - b2[0] * b3[2],
-        b2[0] * b3[1] - b2[1] * b3[0],
-    ];
-    let b2_norm = (b2[0] * b2[0] + b2[1] * b2[1] + b2[2] * b2[2]).sqrt();
-    let b2_unit = if b2_norm > 1e-15 {
-        [b2[0] / b2_norm, b2[1] / b2_norm, b2[2] / b2_norm]
-    } else {
-        [0.0, 0.0, 0.0]
-    };
-    let m1 = [
-        n1[1] * b2_unit[2] - n1[2] * b2_unit[1],
-        n1[2] * b2_unit[0] - n1[0] * b2_unit[2],
-        n1[0] * b2_unit[1] - n1[1] * b2_unit[0],
-    ];
-
-    let x = n1[0] * n2[0] + n1[1] * n2[1] + n1[2] * n2[2];
-    let y = m1[0] * n2[0] + m1[1] * n2[1] + m1[2] * n2[2];
-    (-y).atan2(-x) + std::f64::consts::PI
-}
-
-#[allow(dead_code)]
-fn rotation_subtree(
-    bond_a: usize,
-    bond_b: usize,
-    bonds: &[(usize, usize)],
-    n_atoms: usize,
-) -> Vec<usize> {
-    let mut adjacency = vec![Vec::new(); n_atoms];
-    for &(i, j) in bonds {
-        if i < n_atoms && j < n_atoms {
-            adjacency[i].push(j);
-            adjacency[j].push(i);
-        }
-    }
-
-    let mut visited = vec![false; n_atoms];
-    visited[bond_a] = true;
-    visited[bond_b] = true;
-    let mut stack = vec![bond_b];
-    let mut subtree = vec![bond_b];
-
-    while let Some(current) = stack.pop() {
-        for &neighbor in &adjacency[current] {
-            if !visited[neighbor] {
-                visited[neighbor] = true;
-                subtree.push(neighbor);
-                stack.push(neighbor);
-            }
-        }
-    }
-
-    subtree
-}
-
-// ─── A1: Kohn-Sham DFT ──────────────────────────────────────────────────────
-
-/// Run a Kohn-Sham DFT single-point calculation.
-///
-/// `method` accepts `svwn`/`lda`, `pbe`/`gga`, and `pbe0`/`hybrid` when
-/// `alpha-dft-hybrid` is enabled. Returns the serialized `DftResult` with
-/// total/electronic/nuclear/xc/Coulomb energies, HOMO/LUMO/gap, SCF
-/// diagnostics, Mulliken charges, orbital energies and the dense density and
-/// coefficient matrices. Invalid geometry, atomic numbers (`Z=0` or
-/// `Z>118`) and functionals are errors.
-#[cfg(feature = "alpha-dft")]
-#[wasm_bindgen]
-pub fn alpha_compute_dft(elements_json: &str, coords_flat_json: &str, method: &str) -> String {
-    let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
-        Ok(v) => v,
-        Err(e) => return json_error(&e),
-    };
-    let dft_method: sci_form::dft::ks_fock::DftMethod = match method.parse() {
-        Ok(m) => m,
-        Err(e) => return json_error(&e),
-    };
-    let config = sci_form::dft::ks_fock::DftConfig {
-        method: dft_method,
-        ..Default::default()
-    };
-    match sci_form::dft::ks_fock::solve_ks_dft(&elems, &positions, &config) {
-        Ok(r) => serde_json::to_string(&r).unwrap_or_else(|e| json_error(&e.to_string())),
-        Err(e) => json_error(&e),
-    }
-}
-
-// ─── A2: ReaxFF ─────────────────────────────────────────────────────────────
-
 /// Compute ReaxFF energy and gradient for a molecule.
 ///
 /// Returns JSON:
@@ -192,8 +60,12 @@ pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) 
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
-    let params = sci_form::forcefield::reaxff::params::ReaxffParams::default_chon();
-    let atom_params = build_reaxff_atom_params(&elems);
+    let params = match sci_form::forcefield::reaxff::params::ReaxffParams::default_chon()
+        .for_elements(&elems)
+    {
+        Ok(params) => params,
+        Err(error) => return json_error(&error),
+    };
     let eem_params: Vec<_> = elems
         .iter()
         .map(|&z| sci_form::forcefield::reaxff::eem::default_eem_params(z))
@@ -204,16 +76,22 @@ pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) 
     };
     let bo = sci_form::forcefield::reaxff::bond_order::compute_bond_orders(
         &flat,
-        &atom_params,
+        &params.atom_params,
         params.cutoff,
     );
+    let bo_sigma: Vec<Vec<f64>> = bo
+        .iter()
+        .map(|row| row.iter().map(|bond| bond.sigma).collect())
+        .collect();
     let bonded = sci_form::forcefield::reaxff::energy::compute_bonded_energy(&flat, &bo, &params);
     let (van_der_waals, coulomb) =
-        sci_form::forcefield::reaxff::nonbonded::compute_nonbonded_energy(
+        sci_form::forcefield::reaxff::nonbonded::compute_nonbonded_energy_excluding(
             &flat,
             &charges,
             &elems,
             params.cutoff,
+            &bo_sigma,
+            0.3,
         );
     serde_json::json!({
         "bonded": bonded.total,

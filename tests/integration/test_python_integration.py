@@ -1762,6 +1762,56 @@ def test_alpha_dft_water_pyscf_and_validation():
         alpha.alpha_compute_dft([], [], "pbe")
 
 
+def test_alpha_reaxff_gradient_validation_and_parity():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_compute_reaxff_gradient"):
+        pytest.skip("the alpha-reaxff feature is not built into this wheel")
+
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    gradient = alpha.alpha_compute_reaxff_gradient([8, 1, 1], water)
+    assert gradient.energy_kcal_mol == pytest.approx(-317.737239, abs=1e-4)
+    assert len(gradient.gradient) == 9
+    assert all(math.isfinite(g) for g in gradient.gradient)
+    assert abs(sum(gradient.gradient)) < 1e-9
+
+    h2 = alpha.alpha_compute_reaxff_gradient([1, 1], [0.0, 0.0, 0.0, 0.74, 0.0, 0.0])
+    assert h2.energy_kcal_mol == pytest.approx(-145.703488, abs=1e-4)
+    assert len(h2.gradient) == 6
+    assert abs(sum(h2.gradient)) < 1e-9
+
+    methane = [
+        0.0, 0.0, 0.0,
+        0.629, 0.629, 0.629,
+        -0.629, -0.629, 0.629,
+        -0.629, 0.629, -0.629,
+        0.629, -0.629, -0.629,
+    ]
+    ch4 = alpha.alpha_compute_reaxff_gradient([6, 1, 1, 1, 1], methane)
+    assert ch4.energy_kcal_mol == pytest.approx(-454.554071, abs=1e-4)
+    assert len(ch4.gradient) == 15
+    assert abs(sum(ch4.gradient)) < 1e-9
+
+    breakdown = alpha.alpha_compute_reaxff_energy([8, 1, 1], water)
+    assert all(
+        math.isfinite(value)
+        for value in (breakdown.bonded, breakdown.coulomb, breakdown.van_der_waals, breakdown.total)
+    )
+    assert breakdown.total == pytest.approx(
+        breakdown.bonded + breakdown.coulomb + breakdown.van_der_waals, abs=1e-9
+    )
+
+    for elements, coords in [
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], water + [1.0]),
+        ([26, 1, 1], water),
+        ([], []),
+    ]:
+        with pytest.raises(ValueError):
+            alpha.alpha_compute_reaxff_gradient(elements, coords)
+    with pytest.raises(ValueError):
+        alpha.alpha_compute_reaxff_gradient([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0])
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

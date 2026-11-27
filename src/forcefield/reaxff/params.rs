@@ -214,6 +214,51 @@ impl ReaxffParams {
     pub fn element_index(&self, z: u8) -> Option<usize> {
         self.atom_params.iter().position(|a| a.element == z)
     }
+
+    /// Build a copy whose per-atom and pair tables follow `elements`.
+    ///
+    /// This is the layout expected by
+    /// [`crate::forcefield::reaxff::energy::compute_bonded_energy`]:
+    /// `atom_params` and `bond_de` are indexed by atom, not by element.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an empty list or an element without parameters.
+    pub fn for_elements(&self, elements: &[u8]) -> Result<Self, String> {
+        if elements.is_empty() {
+            return Err("ReaxFF requires at least one atom".into());
+        }
+        let mut atom_params = Vec::with_capacity(elements.len());
+        for &element in elements {
+            let index = self.element_index(element).ok_or_else(|| {
+                let available: Vec<u8> = self.atom_params.iter().map(|a| a.element).collect();
+                format!(
+                    "no ReaxFF parameters for element Z={element}; available elements: {available:?}"
+                )
+            })?;
+            atom_params.push(self.atom_params[index].clone());
+        }
+        let n = atom_params.len();
+        let bond_de = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| {
+                        let gi = self.element_index(atom_params[i].element);
+                        let gj = self.element_index(atom_params[j].element);
+                        match (gi, gj) {
+                            (Some(a), Some(b)) => self.get_bond_de(a, b),
+                            _ => 100.0,
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        Ok(Self {
+            atom_params,
+            bond_de,
+            ..self.clone()
+        })
+    }
 }
 
 /// C/H/O σ-pair data transcribed from `ffield.reax.cho`

@@ -148,43 +148,10 @@ mod dft_py {
 mod reaxff_py {
     use pyo3::prelude::*;
     use sci_form_core::forcefield::reaxff::{
-        bond_order::compute_bond_orders,
-        eem::solve_eem,
-        energy::compute_bonded_energy,
-        gradients::compute_reaxff_gradient,
-        nonbonded::compute_nonbonded_energy,
-        params::{ReaxffAtomParams, ReaxffParams},
+        bond_order::compute_bond_orders, eem::solve_eem, energy::compute_bonded_energy,
+        gradients::compute_reaxff_gradient, nonbonded::compute_nonbonded_energy_excluding,
+        params::ReaxffParams,
     };
-
-    fn build_atom_params(elements: &[u8], params: &ReaxffParams) -> Vec<ReaxffAtomParams> {
-        let fallback = params
-            .atom_params
-            .last()
-            .cloned()
-            .unwrap_or(ReaxffAtomParams {
-                element: 1,
-                r_sigma: 1.0,
-                r_pi: 0.0,
-                r_pipi: 0.0,
-                p_bo1: 0.0,
-                p_bo2: 1.0,
-                p_bo3: 0.0,
-                p_bo4: 1.0,
-                p_bo5: 0.0,
-                p_bo6: 1.0,
-                valence: 1.0,
-            });
-
-        elements
-            .iter()
-            .map(|&z| {
-                params
-                    .element_index(z)
-                    .map(|idx| params.atom_params[idx].clone())
-                    .unwrap_or_else(|| fallback.clone())
-            })
-            .collect()
-    }
 
     #[pyclass(name = "ReaxffGradientResult")]
     #[derive(Clone)]
@@ -217,7 +184,7 @@ mod reaxff_py {
         pub total_charge: f64,
     }
 
-    /// Compute ReaxFF numerical gradient and total energy.
+    /// Compute the ReaxFF analytical gradient and total energy.
     ///
     /// Args:
     ///     elements (list[int]): Atomic numbers.
@@ -230,7 +197,25 @@ mod reaxff_py {
         elements: Vec<u8>,
         coords: Vec<f64>,
     ) -> PyResult<ReaxffGradientResultPy> {
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if elements.is_empty() {
+            return Err(crate::errors::value_error(
+                "empty geometry: at least one atom is required",
+            ));
+        }
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
         let params = ReaxffParams::default_chon();
+        if let Some(&element) = elements
+            .iter()
+            .find(|&&z| params.element_index(z).is_none())
+        {
+            let available: Vec<u8> = params.atom_params.iter().map(|a| a.element).collect();
+            return Err(crate::errors::value_error(format!(
+                "no ReaxFF parameters for element Z={element}; available elements: {available:?}"
+            )));
+        }
         let (energy, gradient) = compute_reaxff_gradient(&coords, &elements, &params)
             .map_err(crate::errors::engine_error)?;
         Ok(ReaxffGradientResultPy {
@@ -248,17 +233,32 @@ mod reaxff_py {
         elements: Vec<u8>,
         coords: Vec<f64>,
     ) -> PyResult<ReaxffEnergyResultPy> {
-        let params = ReaxffParams::default_chon();
-        let atom_params = build_atom_params(&elements, &params);
+        crate::errors::check_coords_len(&coords, elements.len())?;
+        if coords.iter().any(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error("coordinates must be finite"));
+        }
+        let params = ReaxffParams::default_chon()
+            .for_elements(&elements)
+            .map_err(crate::errors::value_error)?;
         let eem_params: Vec<_> = elements
             .iter()
             .map(|&z| sci_form_core::forcefield::reaxff::eem::default_eem_params(z))
             .collect();
         let charges = solve_eem(&coords, &eem_params, 0.0).map_err(crate::errors::engine_error)?;
-        let bo = compute_bond_orders(&coords, &atom_params, params.cutoff);
+        let bo = compute_bond_orders(&coords, &params.atom_params, params.cutoff);
+        let bo_sigma: Vec<Vec<f64>> = bo
+            .iter()
+            .map(|row| row.iter().map(|bond| bond.sigma).collect())
+            .collect();
         let bonded = compute_bonded_energy(&coords, &bo, &params);
-        let (van_der_waals, coulomb) =
-            compute_nonbonded_energy(&coords, &charges, &elements, params.cutoff);
+        let (van_der_waals, coulomb) = compute_nonbonded_energy_excluding(
+            &coords,
+            &charges,
+            &elements,
+            params.cutoff,
+            &bo_sigma,
+            0.3,
+        );
         Ok(ReaxffEnergyResultPy {
             bonded: bonded.total,
             coulomb,

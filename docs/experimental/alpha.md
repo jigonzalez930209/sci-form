@@ -155,43 +155,69 @@ geometry; it is a different method from the pure SVWN/PBE path.
 
 ## ReaxFF reactive force field (core)
 
-**Module:** `sci_form::forcefield::reaxff` (core since 2026-10-13, F78; `alpha::reaxff` re-export)
+**Module:** `sci_form::forcefield::reaxff` (core since 2026-10-13, F78;
+`alpha::reaxff` re-export)
 
-Bond-order-based reactive force field for bond breaking and formation. Includes EEM charge equilibration and analytical gradients for every term (bond orders, bond/angle, over/under-coordination, vdW, Coulomb and the EEM charge response).
+Bond-order-based reactive force field for bond breaking and formation. The
+default parameter set is C/H/O/N (`default_chon`); elements outside that set
+are rejected rather than silently mapped to the last element. The analytical
+gradient includes bond orders, bond/angle/coordination terms, buffered vdW,
+shielded Coulomb and the EEM charge response.
 
 ### Rust
 
 ```rust
 use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
 
-let (energy, grad) = compute_reaxff_gradient(&coords_flat, &elements, &ReaxffParams::default_chon())?;
+let (energy, grad) =
+    compute_reaxff_gradient(&coords_flat, &elements, &ReaxffParams::default_chon())?;
 println!("ReaxFF energy: {:.4} kcal/mol", energy);
-// grad: [∂E/∂x0, ∂E/∂y0, ∂E/∂z0, ...]
+// grad: [∂E/∂x0, ∂E/∂y0, ∂E/∂z0, ...] in kcal/(mol·Å)
 ```
+
+`compute_reaxff_gradient` rejects an empty geometry, non-3N or non-finite
+coordinates, and elements without C/H/O/N parameters. The analytical result
+is checked against central differences in `tests/alpha_reaxff_validation.rs`
+(worst component <1e-4 kcal/mol/Å on H₂, water, methane and methanol).
 
 ### WASM / TypeScript
 
 ```typescript
-import { alpha_compute_reaxff_gradient, alpha_compute_reaxff_energy } from 'sci-form-wasm/alpha';
+import { alpha_compute_reaxff_gradient } from 'sci-form-wasm/alpha';
 
-const gradResult = JSON.parse(alpha_compute_reaxff_gradient(elements_json, coords_json));
-// { energy, gradient, n_atoms }
-
-const energyResult = JSON.parse(alpha_compute_reaxff_energy(elements_json, coords_json));
-// { total_energy, bonded, nonbonded, electrostatic, bond_orders }
+const result = JSON.parse(alpha_compute_reaxff_gradient(elements_json, coords_json));
+// { energy_kcal_mol, gradient }
 ```
 
 ### Python
 
 ```python
-from sci_form.alpha import reaxff_gradient, reaxff_energy
-grad = reaxff_gradient(elements, coords)         # (energy, gradient)
-breakdown = reaxff_energy(elements, coords)       # detailed energy components
+from sci_form.alpha import alpha_compute_reaxff_gradient
+
+result = alpha_compute_reaxff_gradient(elements, coords)
+print(result.energy_kcal_mol)  # kcal/mol
+print(result.gradient)         # flat, one triple per atom
 ```
+
+The deprecated alias is `reaxff_gradient`.
+
+### Measured example
+
+| System | Atoms | Energy (kcal/mol) | Gradient components | Sum of components |
+|---|---:|---:|---:|---:|
+| H₂ (0.74 Å) | 2 | −145.703 | 6 | 0.0 |
+| Water | 3 | −317.737 | 9 | −8.5e-14 |
+| Methane | 5 | −454.554 | 15 | −4.3e-14 |
+
+The near-zero sum is Newton's third law for an isolated molecule. The energy
+breakdown wrapper `alpha_compute_reaxff_energy` is a separate entry point; its
+component sum does not yet match the analytical gradient energy (recorded as
+LIB-018), so do not use it as a consistency check for the gradient.
 
 ### Parallelization
 
-The analytical gradient avoids the 6·N energy evaluations of central differences and uses the cached EEM inverse for the charge response.
+The analytical gradient avoids the 6·N energy evaluations of central
+differences and uses the cached EEM inverse for the charge response.
 
 ---
 

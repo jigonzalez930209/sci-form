@@ -1349,6 +1349,51 @@ test('Alpha DFT matches PySCF water and validates input', () => {
   }
 });
 
+test('Alpha ReaxFF gradient matches analytical reference and validates input', () => {
+  const alpha = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'alpha', 'index.js'));
+  if (typeof alpha.alpha_compute_reaxff_gradient !== 'function') {
+    console.log('    alpha-reaxff is not built; skipping');
+    return;
+  }
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const gradient = JSON.parse(alpha.alpha_compute_reaxff_gradient('[8,1,1]', water));
+  assert(!gradient.error, `ReaxFF error: ${gradient.error}`);
+  assert(Object.keys(gradient).length === 2, 'gradient payload keys');
+  assert(Math.abs(gradient.energy_kcal_mol + 317.737239) < 1e-4, 'water energy');
+  assert(gradient.gradient.length === 9, 'gradient length');
+  assert(gradient.gradient.every(Number.isFinite), 'finite gradient');
+  assert(Math.abs(gradient.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'translation sum');
+
+  const h2 = JSON.parse(alpha.alpha_compute_reaxff_gradient('[1,1]', '[0,0,0,0.74,0,0]'));
+  assert(Math.abs(h2.energy_kcal_mol + 145.703488) < 1e-4, 'H2 energy');
+  assert(h2.gradient.length === 6 && Math.abs(h2.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'H2 gradient');
+
+  const breakdown = JSON.parse(alpha.alpha_compute_reaxff_energy('[8,1,1]', water));
+  assert(!breakdown.error, `energy error: ${breakdown.error}`);
+  assert(
+    Math.abs(breakdown.total - (breakdown.bonded + breakdown.coulomb + breakdown.van_der_waals)) < 1e-9,
+    'component sum',
+  );
+  assert(
+    [breakdown.bonded, breakdown.coulomb, breakdown.van_der_waals, breakdown.total].every(
+      Number.isFinite,
+    ),
+    'finite components',
+  );
+
+  for (const [elements, coords] of [
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]'],
+    ['[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+    ['[26,1,1]', water],
+    ['[]', '[]'],
+  ]) {
+    assert(
+      JSON.parse(alpha.alpha_compute_reaxff_gradient(elements, coords)).error !== undefined,
+      `invalid input ${elements}/${coords} must be an error`,
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
