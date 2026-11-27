@@ -827,6 +827,20 @@ test('kMC conserves mass and is deterministic', () => {
     JSON.parse(wasm.run_kinetic_monte_carlo(JSON.stringify({ ...JSON.parse(config), max_events: 0 }))).error !== undefined,
     'zero max_events must be an error',
   );
+  for (const patch of [
+    { max_events: 0 },
+    { frame_stride: 0 },
+    { max_time_s: 0 },
+    { species: [] },
+    { steps: [] },
+    { state: { temperature_k: 0, pressure_bar: 1 } },
+    { state: { temperature_k: 300, pressure_bar: 0 } },
+  ]) {
+    assert(
+      JSON.parse(wasm.run_kinetic_monte_carlo(JSON.stringify({ ...JSON.parse(config), ...patch }))).error !== undefined,
+      'invalid kMC config must be an error',
+    );
+  }
   assert(
     JSON.parse(wasm.run_kinetic_monte_carlo('notjson')).error !== undefined,
     'invalid config must be an error',

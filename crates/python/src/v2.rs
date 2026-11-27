@@ -271,7 +271,8 @@ fn discover_reaction_network(config_json: &str) -> PyResult<String> {
 #[pyfunction]
 fn run_kinetic_monte_carlo(config_json: &str) -> PyResult<String> {
     let config: sci_form_core::kmc::KmcConfig = parse_json(config_json, "kMC config")?;
-    let result = sci_form_core::run_kinetic_monte_carlo(&config).map_err(engine_error)?;
+    let result =
+        sci_form_core::run_kinetic_monte_carlo(&config).map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 

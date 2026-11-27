@@ -1556,14 +1556,17 @@ def test_kmc_conserves_mass_and_is_deterministic():
     )
     assert len(partial_result["events"]) == 5
 
-    with pytest.raises(RuntimeError):
-        sci_form.run_kinetic_monte_carlo(
-            json.dumps({**config, "max_events": 0})
-        )
-    with pytest.raises(RuntimeError):
-        sci_form.run_kinetic_monte_carlo(
-            json.dumps({**config, "frame_stride": 0})
-        )
+    for patch in [
+        {"max_events": 0},
+        {"frame_stride": 0},
+        {"max_time_s": 0.0},
+        {"species": []},
+        {"steps": []},
+        {"state": {"temperature_k": 0.0, "pressure_bar": 1.0}},
+        {"state": {"temperature_k": 300.0, "pressure_bar": 0.0}},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.run_kinetic_monte_carlo(json.dumps({**config, **patch}))
     with pytest.raises(ValueError):
         sci_form.run_kinetic_monte_carlo("notjson")
 

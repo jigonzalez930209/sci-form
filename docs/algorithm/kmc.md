@@ -121,6 +121,11 @@ Time is in seconds, rates in s⁻¹ and counts are dimensionless integers.
 | Seed determinism | Same-seed replay + depth/species caps | 0 violations (F128) |
 | Barrier accuracy | Experimental torsional/inversion barriers | MAE 0.575 kcal/mol (F133) |
 
+Malformed configurations are input errors: Python raises `ValueError` for
+`max_events=0`, `frame_stride=0`, `max_time_s<=0/NaN`, empty species/steps,
+unknown species indices, zero coefficients and a non-positive/non-finite
+temperature or pressure. WASM returns the canonical `{"error": "..."}`.
+
 F133 validates the barrier engine on torsional and inversion barriers; the
 bimolecular curated networks still use literature barriers as rule inputs.
 
