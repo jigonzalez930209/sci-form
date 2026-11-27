@@ -1738,6 +1738,34 @@ def test_qmmm_mechanical_embedding_and_xtb_spin_gate():
         sci_form.compute_qmmm_energy(json.dumps(system), "not-json")
 
 
+def test_microkinetic_network_and_steady_state_validation():
+    network = json.loads(sci_form.solve_microkinetic_network(n_steps=20))
+    assert network["n_steps"] == 20
+    assert network["n_rates"] == 1
+    assert len(network["final_populations"]) == 2
+    assert network["final_populations"][0] + network["final_populations"][1] == pytest.approx(
+        1.0, abs=1e-12
+    )
+    steady = json.loads(
+        sci_form.solve_microkinetic_steady_state(n_steps=20, tol=1e-10)
+    )
+    assert steady["tol"] == 1e-10
+    assert len(steady["final_populations"]) == 2
+    assert math.isfinite(steady["residual"])
+    for n_steps in [0, 1]:
+        with pytest.raises(ValueError):
+            sci_form.solve_microkinetic_network(n_steps=n_steps)
+        with pytest.raises(ValueError):
+            sci_form.solve_microkinetic_steady_state(n_steps=n_steps)
+    for tol in [0.0, -1.0, float("nan"), float("inf")]:
+        with pytest.raises(ValueError):
+            sci_form.solve_microkinetic_steady_state(n_steps=20, tol=tol)
+    with pytest.raises(ValueError):
+        sci_form.solve_microkinetic_network(network_json="not-json")
+    with pytest.raises(ValueError):
+        sci_form.solve_microkinetic_steady_state(network_json="not-json")
+
+
 def test_all_nuclide_nmr_registry_and_driver():
     isotopes = json.loads(sci_form.active_nmr_isotopes(6))
     assert [iso["label"] for iso in isotopes] == ["13C"]

@@ -1357,6 +1357,30 @@ test('QM/MM mechanical embedding gates xTB to closed-shell singlets', () => {
   assert(JSON.parse(wasm.compute_qmmm_energy(system, 'not-json')).error !== undefined, 'bad config JSON');
 });
 
+test('Microkinetic network and steady-state solvers validate frames and tolerance', () => {
+  const network = JSON.parse(wasm.solve_microkinetic_network('', 20));
+  assert(!network.error, `network error: ${network.error}`);
+  assert(network.n_steps === 20 && network.n_rates === 1, 'network shape');
+  assert(network.final_populations.length === 2, 'network populations');
+  assert(
+    Math.abs(network.final_populations[0] + network.final_populations[1] - 1) < 1e-12,
+    'network mass',
+  );
+  const steady = JSON.parse(wasm.solve_microkinetic_steady_state('', 20, 1e-10));
+  assert(!steady.error, `steady error: ${steady.error}`);
+  assert(steady.tol === 1e-10 && steady.final_populations.length === 2, 'steady shape');
+  assert(Number.isFinite(steady.residual), 'steady residual');
+  for (const n of [0, 1]) {
+    assert(JSON.parse(wasm.solve_microkinetic_network('', n)).error !== undefined, 'bad network frames');
+    assert(JSON.parse(wasm.solve_microkinetic_steady_state('', n, 1e-10)).error !== undefined, 'bad steady frames');
+  }
+  for (const tol of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(JSON.parse(wasm.solve_microkinetic_steady_state('', 20, tol)).error !== undefined, 'bad tolerance');
+  }
+  assert(JSON.parse(wasm.solve_microkinetic_network('not-json', 20)).error !== undefined, 'bad network JSON');
+  assert(JSON.parse(wasm.solve_microkinetic_steady_state('not-json', 20, 1e-10)).error !== undefined, 'bad steady JSON');
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

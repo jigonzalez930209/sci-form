@@ -1278,6 +1278,14 @@ mod alpha_kinetics_py {
         tol: f64,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
+        if n_steps < 2 {
+            return Err(crate::errors::value_error("n_steps must be at least 2"));
+        }
+        if !tol.is_finite() || tol <= 0.0 {
+            return Err(crate::errors::value_error(
+                "tol must be positive and finite",
+            ));
+        }
         let config = network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
         let trace =
             solve_microkinetic_steady_state(&config, tol).map_err(crate::errors::engine_error)?;

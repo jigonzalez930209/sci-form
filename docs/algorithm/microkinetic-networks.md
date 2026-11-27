@@ -82,7 +82,10 @@ For the built-in demo the output is
 ## Steady state
 
 `solve-microkinetic-steady-state --n-steps N --tol T` propagates exactly `N`
-frames and reports `converged = residual <= T`. The `--n-steps` option is not
+frames and reports `converged = residual <= T`. `N` must be at least 2 and `T`
+must be finite and strictly positive; the Python/WASM wrappers now reject
+`N=0/1` and `T=0/negative/NaN/Inf` instead of silently clamping the frame count
+or ignoring the tolerance. The `--n-steps` option is not
 ignored; increasing it (or using a network with a longer `total_time_s`)
 reduces the residual. `diagnostics.is_steady_state` keeps its separate
 1e-10 s⁻¹ threshold.
@@ -119,5 +122,5 @@ Example with `--n-steps 200 --tol 1e-5`:
 |---|---|
 | CLI | `solve-microkinetic-network`, `solve-microkinetic-steady-state`, `extract-kinetics-diagnostics` |
 | Rust | `kinetics::solve_microkinetic_network`, `solve_microkinetic_steady_state`, `extract_kinetics_diagnostics` |
-| Python | `solve_microkinetic_network` |
-| WASM | `solve_microkinetic_network` |
+| Python | `solve_microkinetic_network`, `solve_microkinetic_steady_state` |
+| WASM | `solve_microkinetic_network`, `solve_microkinetic_steady_state` |

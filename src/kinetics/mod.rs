@@ -570,10 +570,13 @@ pub fn solve_microkinetic_steady_state(
     config: &MicrokineticNetworkConfig,
     convergence_tol: f64,
 ) -> Result<MicrokineticTrace, String> {
+    if !convergence_tol.is_finite() || convergence_tol <= 0.0 {
+        return Err("convergence_tol must be positive and finite".to_string());
+    }
     // Propagate exactly the requested number of frames; the caller decides
     // whether that is enough to reach the steady state.
     let mut extended_config = config.clone();
-    extended_config.n_frames = config.n_frames.max(2);
+    extended_config.n_frames = config.n_frames;
     let trace = solve_microkinetic_network(&extended_config)?;
 
     // Check if converged by comparing last two frames
@@ -859,6 +862,34 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn microkinetic_steady_state_rejects_bad_tolerance_and_frames() {
+        let config = MicrokineticNetworkConfig {
+            species: vec!["A".into(), "B".into()],
+            steps: vec![ElementaryStep {
+                step_id: "A->B".into(),
+                activation_free_energy_ev: 0.5,
+                reaction_free_energy_ev: -0.1,
+                prefactor_s_inv: None,
+            }],
+            stoichiometry: vec![vec![(0, -1.0), (1, 1.0)]],
+            initial_populations: vec![1.0, 0.0],
+            total_time_s: 1e-3,
+            n_frames: 20,
+            state: ThermodynamicState {
+                temperature_k: 298.15,
+                pressure_bar: 1.0,
+            },
+        };
+        for tol in [0.0, -1.0, f64::NAN, f64::INFINITY] {
+            assert!(solve_microkinetic_steady_state(&config, tol).is_err());
+        }
+        let mut bad_frames = config.clone();
+        bad_frames.n_frames = 1;
+        assert!(solve_microkinetic_steady_state(&bad_frames, 1e-10).is_err());
+        assert!(solve_microkinetic_steady_state(&config, 1e-10).is_ok());
+    }
 
     #[test]
     fn htst_rejects_invalid_prefactor_and_state() {

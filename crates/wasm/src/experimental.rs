@@ -2587,6 +2587,9 @@ pub fn extract_kinetics_diagnostics(network_json: &str, n_steps: usize) -> Strin
 #[wasm_bindgen]
 pub fn solve_microkinetic_network_wasm(network_json: &str, n_steps: usize) -> String {
     use sci_form::kinetics::*;
+    if n_steps < 2 {
+        return json_error("n_steps must be at least 2");
+    }
     let config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
@@ -2629,6 +2632,12 @@ pub fn solve_microkinetic_steady_state_wasm(
     tol: f64,
 ) -> String {
     use sci_form::kinetics::*;
+    if n_steps < 2 {
+        return json_error("n_steps must be at least 2");
+    }
+    if !tol.is_finite() || tol <= 0.0 {
+        return json_error("tol must be positive and finite");
+    }
     let config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
