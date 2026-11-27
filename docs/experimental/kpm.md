@@ -92,9 +92,31 @@ let dos_result = compute_kpm_dos(&hamiltonian, &config, -30.0, 5.0, 500);
 // Checked path for external surfaces: validates the grid and order.
 let checked = compute_kpm_dos_checked(&hamiltonian, &config, -30.0, 5.0, 500)?;
 
-// KPM Mulliken charges
-let mulliken = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &config);
-// mulliken.charges, mulliken.total_electrons
+// KPM Mulliken charges, atom-resolved. `nuclear_charges` are EHT
+// valence counts (O = 6, not 8) and `orbital_atom` maps every basis
+// function to its atom.
+let mulliken = compute_kpm_mulliken_atoms(
+    &hamiltonian,
+    &overlap,
+    n_electrons,
+    &nuclear_charges,
+    &orbital_atom,
+    &config,
+)?;
+// mulliken.charges, mulliken.orbital_populations, mulliken.fermi_level
+
+// One-orbital-per-atom models (e.g. Hückel chains) can use:
+let simple = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &z_per_site, &config);
+```
+
+```mermaid
+flowchart LR
+    A[H, S] --> B[Löwdin orthogonalization<br/>S^-1/2 H S^-1/2]
+    B --> C[Fermi-level bisection<br/>N/2 occupied spatial orbitals]
+    C --> D[Chebyshev density matrix]
+    D --> E[P_AO = 2 S^-1/2 P_orth S^-1/2]
+    E --> F[Orbital populations<br/>(P_AO S)_μμ]
+    F --> G[Atom charges<br/>q_A = Z_A − Σ_μ∈A (P_AO S)_μμ]
 ```
 
 ---
@@ -117,6 +139,29 @@ window with `e_max > e_min`, and a finite non-negative temperature. Without
 those checks `order = 0` panicked inside the Chebyshev recursion. Note that
 `beta_compute_kpm_dos` returns the exact-trace DOS; its `temperature` field is
 retained for the shared config but does not change the DOS itself.
+
+### Mulliken validation
+
+`compute_kpm_mulliken_atoms` is the checked, atom-aware entry point used by
+the Python and WASM `beta_compute_kpm_mulliken` bindings. It requires a
+non-empty square finite Hamiltonian, a matching overlap matrix, a non-empty
+basis-to-atom map, finite positive valence charges, `n_electrons > 0`,
+`order >= 1`, and a finite non-negative temperature.
+
+Measured for water (STO-3G EHT basis, order 100, 6 basis functions, 8 valence
+electrons):
+
+| Quantity | KPM | Exact EHT |
+|---|---|---|
+| O charge | −1.1709 e | −1.1721 e |
+| H charges | +0.5856 / +0.5855 e | +0.5861 / +0.5860 e |
+| Electron count | 7.9999 | 8 |
+| Max charge difference | 0.0012 e | — |
+
+The earlier binding used the atomic number (O = 8) instead of the EHT valence
+count (O = 6) and summed one charge per **basis function** as if it were one
+per atom, producing O = +24.83 e in this test. Both defects are covered by
+regression tests.
 
 ## Scaling
 

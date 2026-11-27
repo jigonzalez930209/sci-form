@@ -249,21 +249,35 @@ mod bench_kpm_vs_eht {
         let h = sci_form::eht::hamiltonian::build_hamiltonian(&basis, &s, None);
 
         let eht = solve_eht(&elems, &pos, None).unwrap();
-        let nuclear_charges: Vec<f64> = elems.iter().map(|&z| z as f64).collect();
+        let nuclear_charges: Vec<f64> = elems
+            .iter()
+            .map(|&z| sci_form::eht::atom_valence_electrons(z) as f64)
+            .collect();
+        let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
         let config = KpmConfig {
             order: 200,
             ..Default::default()
         };
-        let kpm_mull = compute_kpm_mulliken(&h, &s, eht.n_electrons, &nuclear_charges, &config);
+        let kpm_mull = sci_form::kpm::compute_kpm_mulliken_atoms(
+            &h,
+            &s,
+            eht.n_electrons,
+            &nuclear_charges,
+            &orbital_atom,
+            &config,
+        )
+        .unwrap();
 
         let pop = sci_form::compute_population(&elems, &pos).unwrap();
 
         println!("[B2] EHT Mulliken: {:?}", pop.mulliken_charges);
         println!("[B2] KPM Mulliken: {:?}", kpm_mull.charges);
-
-        let o_sign_agree =
-            kpm_mull.charges[0] * pop.mulliken_charges[0] >= 0.0 || kpm_mull.charges[0].abs() < 0.1;
-        println!("[B2] O charge sign agreement: {}", o_sign_agree);
+        let worst = kpm_mull
+            .charges
+            .iter()
+            .zip(&pop.mulliken_charges)
+            .fold(0.0f64, |m, (&k, &e)| m.max((k - e).abs()));
+        assert!(worst < 0.01, "KPM vs EHT Mulliken worst = {worst:.3e}");
     }
 
     #[test]

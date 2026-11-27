@@ -1555,6 +1555,27 @@ def test_beta_kpm_dos_validation_and_spectrum():
         sci_form.beta.beta_compute_kpm_dos([8, 1, 1], [0.0, 0.0], 100, 0.0)
 
 
+def test_beta_kpm_mulliken_aggregates_valence_charges():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    kpm = sci_form.beta.beta_compute_kpm_mulliken([8, 1, 1], water)
+    eht = sci_form.compute_population([8, 1, 1], water)
+
+    assert len(kpm.mulliken_charges) == 3
+    assert len(kpm.orbital_populations) == 6
+    assert kpm.n_electrons_target == 8
+    assert abs(kpm.n_electrons_kpm - 8.0) < 0.01
+    assert abs(sum(kpm.mulliken_charges)) < 0.01
+    assert kpm.mulliken_charges[0] < 0.0  # oxygen
+    assert kpm.mulliken_charges[1] > 0.0 and kpm.mulliken_charges[2] > 0.0
+    assert max(
+        abs(a - b) for a, b in zip(kpm.mulliken_charges, eht.mulliken_charges)
+    ) < 0.01
+    assert math.isclose(sum(kpm.orbital_populations), 8.0, abs_tol=0.01)
+
+    with pytest.raises(ValueError):
+        sci_form.beta.beta_compute_kpm_mulliken([8, 1, 1], [0.0, 0.0])
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

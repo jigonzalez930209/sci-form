@@ -188,7 +188,9 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 - WASM: `beta_compute_kpm_dos(elements_json, coords_json, config_json)`
   - **Parallelized** (with `features = ["parallel"]`): random probe vectors via rayon
   - O(N) scaling for sparse matrices, stochastic trace estimation
-- Rust: `beta::kpm::compute_kpm_mulliken(h, s, n_electrons, nuclear_charges, config)`
+- Rust: `beta::kpm::compute_kpm_mulliken(h, s, n_electrons, z_per_site, config)` for
+  one-orbital-per-atom models; `compute_kpm_mulliken_atoms(h, s, n_electrons,
+  z_per_atom, orbital_atom, config)` for EHT bases (valence Z, atom aggregation)
 - Python/WASM build EHT internally before running KPM helper functions
 
 ### B2 — MBH (`beta-mbh`)

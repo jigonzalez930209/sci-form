@@ -50,8 +50,14 @@ pub struct KpmDosResult {
 /// Result of KPM Mulliken charge calculation.
 #[derive(Debug, Clone)]
 pub struct KpmMullikenResult {
-    /// Mulliken charges per atom, in units of elementary charge (e).
+    /// Mulliken charges in units of elementary charge (e).
+    ///
+    /// One entry per atom for [`compute_kpm_mulliken_atoms`], and one entry
+    /// per basis function for the legacy one-orbital-per-atom
+    /// [`compute_kpm_mulliken`].
     pub charges: Vec<f64>,
+    /// Mulliken orbital populations `(P S)_{mu mu}` per basis function.
+    pub orbital_populations: Vec<f64>,
     /// Estimated electron count (dimensionless number of electrons).
     pub n_electrons_kpm: f64,
     /// Target electron count.
@@ -189,11 +195,20 @@ pub fn compute_kpm_dos_checked(
     Ok(compute_kpm_dos(h, config, e_min_out, e_max_out, n_points))
 }
 
-/// Compute KPM Mulliken charges from a Hamiltonian and overlap matrix.
+/// Compute KPM Mulliken charges for a model with **one basis function per
+/// atom** (for example a Hückel chain).
 ///
 /// The density matrix is P = f(H), where f is the Fermi-Dirac function.
 /// In the orthogonal basis (S=I), P_ij = sum_k c_k (T_k(H_tilde))_ij.
-/// Mulliken charge: q_i = Z_i - (PS)_ii
+/// Mulliken charge: q_i = Z_i - (PS)_ii.
+///
+/// `nuclear_charges` is per basis function here. For atom-resolved EHT
+/// populations, where an atom owns several basis functions, use
+/// [`compute_kpm_mulliken_atoms`].
+///
+/// If `nuclear_charges.len() != h.nrows()` the legacy fallback returns the
+/// nuclear charges unchanged; the checked atom-aware function returns an
+/// error instead.
 pub fn compute_kpm_mulliken(
     h: &DMatrix<f64>,
     s: &DMatrix<f64>,
@@ -202,6 +217,137 @@ pub fn compute_kpm_mulliken(
     config: &KpmConfig,
 ) -> KpmMullikenResult {
     let n = h.nrows();
+    if nuclear_charges.len() != n || s.nrows() != n || s.ncols() != n {
+        return KpmMullikenResult {
+            charges: nuclear_charges.to_vec(),
+            orbital_populations: vec![0.0; n],
+            n_electrons_kpm: 0.0,
+            n_electrons_target: n_electrons,
+            fermi_level: 0.0,
+        };
+    }
+    match kpm_orbital_populations(h, s, n_electrons, config) {
+        Ok((orbital_populations, n_electrons_kpm, fermi_level)) => {
+            let charges = (0..n)
+                .map(|i| nuclear_charges[i] - orbital_populations[i])
+                .collect();
+            KpmMullikenResult {
+                charges,
+                orbital_populations,
+                n_electrons_kpm,
+                n_electrons_target: n_electrons,
+                fermi_level,
+            }
+        }
+        Err(_) => KpmMullikenResult {
+            charges: nuclear_charges.to_vec(),
+            orbital_populations: vec![0.0; n],
+            n_electrons_kpm: 0.0,
+            n_electrons_target: n_electrons,
+            fermi_level: 0.0,
+        },
+    }
+}
+
+/// Atom-resolved KPM Mulliken charge analysis with explicit validation.
+///
+/// `nuclear_charges` holds the valence electron count of every atom and
+/// `orbital_atom[mu]` is the atom index that owns basis function `mu`. The
+/// returned [`KpmMullikenResult::charges`] has one entry per atom:
+///
+/// `q_A = Z_A - sum_{mu in A} (P S)_{mu mu}`
+///
+/// The density matrix uses the closed-shell (spin-degenerate) Fermi-Dirac
+/// projector; odd electron counts therefore use a fractional occupation.
+///
+/// # Errors
+///
+/// Returns an error for empty/non-square matrices, mismatched `h`/`s` sizes,
+/// non-finite matrix or charge values, `n_electrons == 0`, a Chebyshev order
+/// below 1, a negative/non-finite temperature, an out-of-range orbital atom
+/// index, or a zero/negative nuclear charge.
+pub fn compute_kpm_mulliken_atoms(
+    h: &DMatrix<f64>,
+    s: &DMatrix<f64>,
+    n_electrons: usize,
+    nuclear_charges: &[f64],
+    orbital_atom: &[usize],
+    config: &KpmConfig,
+) -> Result<KpmMullikenResult, String> {
+    let n = h.nrows();
+    if nuclear_charges.is_empty() {
+        return Err("nuclear_charges must not be empty".into());
+    }
+    if orbital_atom.len() != n {
+        return Err(format!(
+            "orbital_atom must have one entry per basis function ({n}), got {}",
+            orbital_atom.len()
+        ));
+    }
+    for &atom in orbital_atom {
+        if atom >= nuclear_charges.len() {
+            return Err(format!(
+                "orbital_atom index {atom} is out of range for {} atoms",
+                nuclear_charges.len()
+            ));
+        }
+    }
+    for (atom, &charge) in nuclear_charges.iter().enumerate() {
+        if !charge.is_finite() || charge <= 0.0 {
+            return Err(format!(
+                "nuclear charge for atom {atom} must be finite and > 0 (got {charge})"
+            ));
+        }
+    }
+    let (orbital_populations, n_electrons_kpm, fermi_level) =
+        kpm_orbital_populations(h, s, n_electrons, config)?;
+    let mut charges = nuclear_charges.to_vec();
+    for (mu, &atom) in orbital_atom.iter().enumerate() {
+        charges[atom] -= orbital_populations[mu];
+    }
+    Ok(KpmMullikenResult {
+        charges,
+        orbital_populations,
+        n_electrons_kpm,
+        n_electrons_target: n_electrons,
+        fermi_level,
+    })
+}
+
+/// Shared KPM density-matrix evaluation. Returns the diagonal Mulliken
+/// populations `(P S)_{mu mu}`, the KPM electron count and the Fermi level.
+fn kpm_orbital_populations(
+    h: &DMatrix<f64>,
+    s: &DMatrix<f64>,
+    n_electrons: usize,
+    config: &KpmConfig,
+) -> Result<(Vec<f64>, f64, f64), String> {
+    let n = h.nrows();
+    if n == 0 || h.ncols() != n {
+        return Err("Hamiltonian must be a non-empty square matrix".into());
+    }
+    if s.nrows() != n || s.ncols() != n {
+        return Err(format!(
+            "overlap matrix must be {n}x{n}, got {}x{}",
+            s.nrows(),
+            s.ncols()
+        ));
+    }
+    if h.iter().any(|value| !value.is_finite()) || s.iter().any(|value| !value.is_finite()) {
+        return Err("Hamiltonian and overlap matrices must be finite".into());
+    }
+    if n_electrons == 0 {
+        return Err("n_electrons must be > 0".into());
+    }
+    if config.order == 0 {
+        return Err("KPM order must be >= 1".into());
+    }
+    if !config.temperature.is_finite() || config.temperature < 0.0 {
+        return Err(format!(
+            "KPM temperature must be finite and >= 0 (got {})",
+            config.temperature
+        ));
+    }
 
     // Step 1: Löwdin orthogonalization S^{-1/2} H S^{-1/2}
     let s_eigen = nalgebra::SymmetricEigen::new(s.clone());
@@ -271,30 +417,12 @@ pub fn compute_kpm_mulliken(
     // Step 4: Transform back + spin degeneracy: P_AO = 2 S^{-1/2} P_orth S^{-1/2}
     let p_ao = (&s_inv_sqrt * &p_orth * &s_inv_sqrt) * 2.0;
 
-    // Step 5: Mulliken charges: q_i = Z_i - sum of (PS)_ii contributions per atom
-    // We need to map basis functions to atoms for proper Mulliken analysis.
-    // Simplified: assume 1 basis function per nuclear charge entry.
+    // Step 5: Mulliken orbital populations (P S)_{mu mu}
     let ps = &p_ao * s;
-    let n_elec_kpm: f64 = (0..n).map(|i| ps[(i, i)]).sum();
+    let orbital_populations: Vec<f64> = (0..n).map(|i| ps[(i, i)]).collect();
+    let n_elec_kpm: f64 = orbital_populations.iter().sum();
 
-    let mut charges = Vec::with_capacity(nuclear_charges.len());
-    if nuclear_charges.len() == n {
-        for i in 0..n {
-            charges.push(nuclear_charges[i] - ps[(i, i)]);
-        }
-    } else {
-        // Simplified: distribute evenly
-        for z in nuclear_charges {
-            charges.push(*z);
-        }
-    }
-
-    KpmMullikenResult {
-        charges,
-        n_electrons_kpm: n_elec_kpm,
-        n_electrons_target: n_electrons,
-        fermi_level: mu,
-    }
+    Ok((orbital_populations, n_elec_kpm, mu))
 }
 
 /// Count electrons at a given Fermi level using Chebyshev expansion of f_FD.
@@ -396,6 +524,52 @@ mod tests {
             "Total Mulliken charge = {:.4}, expected ~0",
             total
         );
+    }
+
+    #[test]
+    fn test_kpm_mulliken_atoms_aggregates_per_atom() {
+        // Three basis functions on two atoms: atom 0 owns the first two,
+        // atom 1 owns the third. With S=I and 2 electrons, only the lowest
+        // orbital is occupied, so atom 0 has zero charge and atom 1 keeps
+        // its one valence electron. The old per-basis-function aggregation
+        // would have produced charges [0, 2, 1].
+        let h = DMatrix::from_diagonal(&nalgebra::DVector::from_vec(vec![-1.0, -0.5, -0.2]));
+        let s = DMatrix::identity(3, 3);
+        let config = KpmConfig {
+            order: 80,
+            n_vectors: 0,
+            ..Default::default()
+        };
+        let result =
+            compute_kpm_mulliken_atoms(&h, &s, 2, &[2.0, 1.0], &[0, 0, 1], &config).unwrap();
+        assert_eq!(result.charges.len(), 2);
+        assert_eq!(result.orbital_populations.len(), 3);
+        assert!((result.charges[0]).abs() < 0.05, "{:?}", result.charges);
+        assert!(
+            (result.charges[1] - 1.0).abs() < 0.05,
+            "{:?}",
+            result.charges
+        );
+        let total: f64 = result.charges.iter().sum();
+        assert!((total - 1.0).abs() < 0.05, "total = {total}");
+        assert!((result.n_electrons_kpm - 2.0).abs() < 0.05);
+
+        assert!(compute_kpm_mulliken_atoms(&h, &s, 2, &[2.0, 1.0], &[0, 0], &config).is_err());
+        assert!(compute_kpm_mulliken_atoms(&h, &s, 2, &[2.0, 1.0], &[0, 0, 2], &config).is_err());
+        assert!(compute_kpm_mulliken_atoms(&h, &s, 2, &[0.0, 1.0], &[0, 0, 1], &config).is_err());
+        assert!(compute_kpm_mulliken_atoms(&h, &s, 0, &[2.0, 1.0], &[0, 0, 1], &config).is_err());
+        let bad_config = KpmConfig {
+            order: 0,
+            ..config.clone()
+        };
+        assert!(
+            compute_kpm_mulliken_atoms(&h, &s, 2, &[2.0, 1.0], &[0, 0, 1], &bad_config).is_err()
+        );
+        let cold = KpmConfig {
+            temperature: -1.0,
+            ..config
+        };
+        assert!(compute_kpm_mulliken_atoms(&h, &s, 2, &[2.0, 1.0], &[0, 0, 1], &cold).is_err());
     }
 
     #[test]

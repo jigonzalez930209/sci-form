@@ -37,7 +37,7 @@ The full report, including the confidence region of every method, is in
 
 **Module:** `sci_form::kpm` (core since 2026-11-07; F91 validated: moments 3.5e-15, DOS 1.7e-14, Mulliken; sparse CSR 5000 sites)
 
-Computes the density of states (DOS) and stochastic Mulliken charges using a **Chebyshev polynomial expansion** of the Hamiltonian. Avoids diagonalization entirely, achieving $O(N)$ cost for sparse systems.
+Computes the density of states (DOS) and Mulliken charges using a **Chebyshev polynomial expansion** of the Hamiltonian. Avoids diagonalization entirely, achieving $O(N)$ cost for sparse systems; the default configuration uses the exact trace.
 
 ### Theory
 
@@ -48,25 +48,45 @@ where $\mu_k = \frac{1}{n_v}\sum_v r_v^T T_k(\tilde{H}) r_v$ are stochastic mome
 ### Rust
 
 ```rust
-use sci_form::kpm::{compute_kpm_dos, compute_kpm_mulliken, KpmConfig};
-
-let config = KpmConfig {
-    order: 200,
-    n_random: 30,
-    e_min: -25.0,
-    e_max: 5.0,
-    n_points: 500,
-    ..Default::default()
+use sci_form::eht::{
+    atom_valence_electrons, build_basis, build_hamiltonian, build_overlap_matrix, solve_eht,
 };
+use sci_form::kpm::{compute_kpm_dos, compute_kpm_mulliken_atoms, KpmConfig};
 
-// DOS from geometry (builds EHT Hamiltonian internally)
-let dos = compute_kpm_dos(&elements, &positions, &config)?;
-// dos.energies, dos.dos, dos.homo_lumo_gap
+let config = KpmConfig::default(); // order 100, exact trace (n_vectors = 0)
 
-// Stochastic Mulliken charges
-let mulliken = compute_kpm_mulliken(&elements, &positions)?;
-// mulliken.charges, mulliken.total_electrons
+let basis = build_basis(&elements, &positions);
+let overlap = build_overlap_matrix(&basis);
+let hamiltonian = build_hamiltonian(&basis, &overlap, None);
+
+// DOS needs an explicit energy grid.
+let dos = compute_kpm_dos(&hamiltonian, &config, -30.0, 5.0, 500);
+// dos.energies, dos.total_dos, dos.e_min, dos.e_max, dos.order
+
+// Atom-resolved Mulliken charges: Z is the EHT valence count (O = 6),
+// not the atomic number, and every basis function must map to its atom.
+let eht = solve_eht(&elements, &positions, None)?;
+let nuclear_charges: Vec<f64> = elements
+    .iter()
+    .map(|&z| atom_valence_electrons(z) as f64)
+    .collect();
+let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
+let mulliken = compute_kpm_mulliken_atoms(
+    &hamiltonian,
+    &overlap,
+    eht.n_electrons,
+    &nuclear_charges,
+    &orbital_atom,
+    &config,
+)?;
+// mulliken.charges (per atom), mulliken.orbital_populations (per basis function),
+// mulliken.n_electrons_kpm, mulliken.fermi_level
 ```
+
+`compute_kpm_mulliken(h, s, n_electrons, nuclear_charges, config)` remains for
+models with one basis function per atom (for example a Hückel chain). It is
+not the EHT path: an atom with several basis functions would be counted once
+per orbital.
 
 ### WASM / TypeScript
 
@@ -77,7 +97,8 @@ const dosResult = JSON.parse(beta_compute_kpm_dos(elements_json, coords_json, co
 // { energies, total_dos, e_min, e_max, order }
 
 const mullikenResult = JSON.parse(beta_compute_kpm_mulliken(elements_json, coords_json));
-// { charges, total_electrons }
+// { mulliken_charges, orbital_populations, n_electrons_kpm,
+//   n_electrons_target, fermi_level }
 ```
 
 ### Python
@@ -89,8 +110,20 @@ dos = beta_compute_kpm_dos(elements, coords)
 print(f"DOS grid: {dos.e_min:.2f}..{dos.e_max:.2f} eV, {len(dos.total_dos)} points")
 
 mulliken = beta_compute_kpm_mulliken(elements, coords)
-print(f"charges: {mulliken.mulliken_charges}")
+print(f"charges per atom: {mulliken.mulliken_charges}")
+print(f"KPM electrons: {mulliken.n_electrons_kpm:.4f} / {mulliken.n_electrons_target}")
 ```
+
+For water at the default order 100 the binding returns O = −1.1709 e and
+H = +0.5856/+0.5855 e (sum 0.0001 e). The exact EHT population differs by at
+most 0.0012 e; the KPM electron count is 7.9999 instead of 8.
+
+**Checks.** Both bindings validate the coordinate length (exactly `3N`), use
+the EHT valence electron count, and return an error for an unsupported
+element, an empty basis, `n_electrons = 0`, a Chebyshev order below 1, a
+negative/non-finite temperature, or non-finite Hamiltonian/overlap values.
+The density is a closed-shell (spin-degenerate) Fermi-Dirac projector, so an
+odd electron count uses a fractional occupation.
 
 ### Parallelization
 

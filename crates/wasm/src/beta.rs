@@ -116,7 +116,7 @@ pub fn beta_compute_kpm_dos(
 /// Returns JSON: `{ "mulliken_charges": [...], "orbital_populations": [...] }`
 #[wasm_bindgen]
 pub fn beta_compute_kpm_mulliken(elements_json: &str, coords_flat_json: &str) -> String {
-    use sci_form::kpm::{compute_kpm_mulliken, KpmConfig};
+    use sci_form::kpm::{compute_kpm_mulliken_atoms, KpmConfig};
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
@@ -129,29 +129,30 @@ pub fn beta_compute_kpm_mulliken(elements_json: &str, coords_flat_json: &str) ->
     };
 
     let config = KpmConfig::default();
-    let nuclear_charges: Vec<f64> = basis
+    // EHT itself counts valence electrons (O contributes 6, not Z=8).
+    let nuclear_charges: Vec<f64> = elems
         .iter()
-        .map(|orbital| elems[orbital.atom_index] as f64)
+        .map(|&z| sci_form::eht::atom_valence_electrons(z) as f64)
         .collect();
-    let result = compute_kpm_mulliken(
+    let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
+    let result = match compute_kpm_mulliken_atoms(
         &hamiltonian,
         &overlap,
         eht.n_electrons,
         &nuclear_charges,
+        &orbital_atom,
         &config,
-    );
-
-    let mut mulliken_charges = vec![0.0; elems.len()];
-    let mut orbital_populations = vec![0.0; basis.len()];
-    for (idx, orbital) in basis.iter().enumerate() {
-        let charge = result.charges.get(idx).copied().unwrap_or(0.0);
-        mulliken_charges[orbital.atom_index] += charge;
-        orbital_populations[idx] = nuclear_charges[idx] - charge;
-    }
+    ) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
 
     serde_json::json!({
-        "mulliken_charges": mulliken_charges,
-        "orbital_populations": orbital_populations
+        "mulliken_charges": result.charges,
+        "orbital_populations": result.orbital_populations,
+        "n_electrons_kpm": result.n_electrons_kpm,
+        "n_electrons_target": result.n_electrons_target,
+        "fermi_level": result.fermi_level
     })
     .to_string()
 }

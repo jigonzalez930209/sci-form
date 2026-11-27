@@ -19,7 +19,7 @@ use pyo3::prelude::*;
 mod kpm_py {
     use nalgebra::DMatrix;
     use pyo3::prelude::*;
-    use sci_form_core::kpm::{compute_kpm_dos_checked, compute_kpm_mulliken, KpmConfig};
+    use sci_form_core::kpm::{compute_kpm_dos_checked, compute_kpm_mulliken_atoms, KpmConfig};
 
     fn build_eht_matrices(
         elements: &[u8],
@@ -57,6 +57,12 @@ mod kpm_py {
         pub mulliken_charges: Vec<f64>,
         #[pyo3(get)]
         pub orbital_populations: Vec<f64>,
+        #[pyo3(get)]
+        pub n_electrons_kpm: f64,
+        #[pyo3(get)]
+        pub n_electrons_target: usize,
+        #[pyo3(get)]
+        pub fermi_level: f64,
     }
 
     /// Compute EHT KPM Density of States (O(N) scaling).
@@ -112,33 +118,39 @@ mod kpm_py {
         elements: Vec<u8>,
         coords: Vec<f64>,
     ) -> PyResult<KpmMullikenResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let (basis, hamiltonian, overlap) = build_eht_matrices(&elements, &positions);
         let eht = sci_form_core::eht::solve_eht(&elements, &positions, None)
             .map_err(crate::errors::engine_error)?;
         let config = KpmConfig::default();
-        let nuclear_charges: Vec<f64> = basis
+        // EHT itself counts valence electrons (O contributes 6, not Z=8).
+        let nuclear_charges: Vec<f64> = elements
             .iter()
-            .map(|orbital| elements[orbital.atom_index] as f64)
+            .map(|&z| sci_form_core::eht::atom_valence_electrons(z) as f64)
             .collect();
-        let r = compute_kpm_mulliken(
+        let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
+        let r = compute_kpm_mulliken_atoms(
             &hamiltonian,
             &overlap,
             eht.n_electrons,
             &nuclear_charges,
+            &orbital_atom,
             &config,
-        );
-
-        let mut mulliken_charges = vec![0.0; elements.len()];
-        let mut orbital_populations = vec![0.0; basis.len()];
-        for (idx, orbital) in basis.iter().enumerate() {
-            let charge = r.charges.get(idx).copied().unwrap_or(0.0);
-            mulliken_charges[orbital.atom_index] += charge;
-            orbital_populations[idx] = nuclear_charges[idx] - charge;
-        }
+        )
+        .map_err(crate::errors::value_error)?;
         Ok(KpmMullikenResultPy {
-            mulliken_charges,
-            orbital_populations,
+            mulliken_charges: r.charges,
+            orbital_populations: r.orbital_populations,
+            n_electrons_kpm: r.n_electrons_kpm,
+            n_electrons_target: r.n_electrons_target,
+            fermi_level: r.fermi_level,
         })
     }
 

@@ -95,36 +95,42 @@ pub fn solve_generalized_eigenproblem(
     (sorted_energies, sorted_c)
 }
 
+/// Valence electron count used by the EHT basis and electron count.
+///
+/// Returns 0 for elements without EHT parameters. Transition metals follow
+/// the periodic-table group convention used by
+/// [`metal_fallback::valence_electrons`](super::metal_fallback::valence_electrons).
+pub fn atom_valence_electrons(z: u8) -> usize {
+    match z {
+        1 => 1,             // H
+        5 => 3,             // B
+        6 => 4,             // C
+        7 => 5,             // N
+        8 => 6,             // O
+        9 => 7,             // F
+        14 => 4,            // Si
+        15 => 5,            // P
+        16 => 6,            // S
+        17 => 7,            // Cl
+        35 => 7,            // Br
+        53 => 7,            // I
+        21 | 39 => 3,       // group 3: Sc, Y
+        22 | 40 | 72 => 4,  // group 4: Ti, Zr, Hf
+        23 | 41 | 73 => 5,  // group 5: V, Nb, Ta
+        24 | 42 | 74 => 6,  // group 6: Cr, Mo, W
+        25 | 43 | 75 => 7,  // group 7: Mn, Tc, Re
+        26 | 44 | 76 => 8,  // group 8: Fe, Ru, Os
+        27 | 45 | 77 => 9,  // group 9: Co, Rh, Ir
+        28 | 46 | 78 => 10, // group 10: Ni, Pd, Pt
+        29 | 47 | 79 => 11, // group 11: Cu, Ag, Au
+        30 | 48 | 80 => 12, // group 12: Zn, Cd, Hg
+        z => super::metal_fallback::valence_electrons(z),
+    }
+}
+
 /// Count valence electrons for a set of atomic numbers.
 fn count_valence_electrons(elements: &[u8]) -> usize {
-    elements
-        .iter()
-        .map(|&z| match z {
-            1 => 1,             // H
-            5 => 3,             // B
-            6 => 4,             // C
-            7 => 5,             // N
-            8 => 6,             // O
-            9 => 7,             // F
-            14 => 4,            // Si
-            15 => 5,            // P
-            16 => 6,            // S
-            17 => 7,            // Cl
-            35 => 7,            // Br
-            53 => 7,            // I
-            21 | 39 => 3,       // group 3: Sc, Y
-            22 | 40 | 72 => 4,  // group 4: Ti, Zr, Hf
-            23 | 41 | 73 => 5,  // group 5: V, Nb, Ta
-            24 | 42 | 74 => 6,  // group 6: Cr, Mo, W
-            25 | 43 | 75 => 7,  // group 7: Mn, Tc, Re
-            26 | 44 | 76 => 8,  // group 8: Fe, Ru, Os
-            27 | 45 | 77 => 9,  // group 9: Co, Rh, Ir
-            28 | 46 | 78 => 10, // group 10: Ni, Pd, Pt
-            29 | 47 | 79 => 11, // group 11: Cu, Ag, Au
-            30 | 48 | 80 => 12, // group 12: Zn, Cd, Hg
-            z => super::metal_fallback::valence_electrons(z),
-        })
-        .sum()
+    elements.iter().map(|&z| atom_valence_electrons(z)).sum()
 }
 
 /// Run the full EHT calculation pipeline.

@@ -31,7 +31,7 @@ pub use params::{
     OrbitalDef, SupportLevel,
 };
 pub use solver::solve_eht_randnla;
-pub use solver::{solve_eht, EhtResult};
+pub use solver::{atom_valence_electrons, solve_eht, EhtResult};
 #[cfg(feature = "parallel")]
 pub use volume::evaluate_orbital_on_grid_parallel;
 pub use volume::{evaluate_orbital_on_grid, VolumetricGrid};

@@ -32,7 +32,7 @@ mod sparse;
 pub use chebyshev::{estimate_spectral_bounds, jackson_kernel, rescale_matrix, ChebyshevExpansion};
 pub use density::compute_kpm_dos_checked;
 pub use density::{
-    compute_kpm_dos, compute_kpm_mulliken, fermi_dirac_coefficients, KpmConfig, KpmDosResult,
-    KpmMullikenResult,
+    compute_kpm_dos, compute_kpm_mulliken, compute_kpm_mulliken_atoms, fermi_dirac_coefficients,
+    KpmConfig, KpmDosResult, KpmMullikenResult,
 };
 pub use sparse::{compute_kpm_dos_sparse, SparseMatrix};

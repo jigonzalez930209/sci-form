@@ -24,10 +24,13 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-011 | `beta_compute_kpm_dos` (Python/WASM) | FIXED | **Behaviour:** water EHT DOS returns 500 finite points in Python (200 with WASM defaults), `e_min < e_max`, nonzero DOS, and `order` echoed; WASM partial config `{"order":50,"n_points":20}` works. **Fix:** `order=0` previously panicked inside the Chebyshev recursion; added `compute_kpm_dos_checked` (non-empty square finite Hamiltonian, `order>=1`, `n_points>=2`, finite window with `e_max>e_min`, finite non-negative temperature) and routed Python/WASM through it. WASM no longer silently ignores malformed config JSON; Python now rejects coordinate arrays that are not exactly 3N. **Docs:** corrected the KPM API example and result schema (`total_dos`, `e_min`, `e_max`, `order`), documented validation and the fact that DOS temperature is shared-config metadata (KPM Mulliken smearing is in eV). **Tests:** `test_kpm_dos_checked_validates_and_returns_a_finite_spectrum`, Python `test_beta_kpm_dos_validation_and_spectrum`, Node beta-subpath case. |
 
+| LIB-012 | `beta_compute_kpm_mulliken` (Python/WASM) | FIXED | **Behaviour:** water at the default order 100 now gives O = −1.1709 e, H = +0.5856/+0.5855 e (sum 0.0001 e), 6 orbital populations summing to 7.9999 e, `n_electrons_target=8`; the exact EHT population differs by at most 0.0012 e. **Fix:** the binding used the atomic number (O = 8) instead of the EHT valence count (O = 6) and then summed one charge per **basis function** as if each were an atom, producing O = +24.83 e. Added `compute_kpm_mulliken_atoms` with explicit basis→atom mapping, valence charges and validation (`Result`; finite square matrices, positive valence charges, `n_electrons>0`, `order>=1`, non-negative temperature); Python/WASM now return per-atom charges and per-orbital populations. The legacy `compute_kpm_mulliken` is documented as one-basis-per-atom. **Docs:** corrected Rust/Python/WASM examples and schemas in [KPM](/experimental/kpm) and [beta](/experimental/beta), added a Mermaid density/charge flow and measured validation table. **Tests:** `test_kpm_mulliken_atoms_aggregates_per_atom`, updated `b2_kpm_mulliken_vs_eht_population` (now asserts <0.01 e vs EHT), Python `test_beta_kpm_mulliken_aggregates_valence_charges`, Node beta-subpath case. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
-`compute_md_trajectory_with_method`, `compute_reaction_dynamics`,
-`compute_bond_orders`, `compute_topology`, `compute_ecfp_batch`,
-`compute_orbital_mesh`, `compute_md_trajectory_npt` (if/when implemented),
-`evaluate_mlip` ONNX path, and the `beta_*`/`alpha_*` research exports.
+`beta_compute_mbh_frequencies`, `beta_solve_eht_randnla`,
+`beta_compute_cpm_charges`, `alpha_compute_dft`, the remaining `beta_*`/`alpha_*`
+research exports, `compute_md_trajectory_npt` (if/when implemented), and the
+`evaluate_mlip` ONNX path. `compute_reaction_dynamics` remains BLOCKED on the
+atom-mapping defect recorded in LIB-010.

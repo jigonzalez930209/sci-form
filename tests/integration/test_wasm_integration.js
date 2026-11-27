@@ -1116,6 +1116,37 @@ test('Beta KPM DOS validates its config and returns a finite spectrum', () => {
   }
 });
 
+test('Beta KPM Mulliken aggregates per atom with valence charges', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(beta.beta_compute_kpm_mulliken('[8,1,1]', water));
+  assert(!result.error, `Mulliken error: ${result.error}`);
+  assert(result.mulliken_charges.length === 3, 'one charge per atom');
+  assert(result.orbital_populations.length === 6, 'one population per basis function');
+  assert(result.n_electrons_target === 8, 'target electrons');
+  assert(Math.abs(result.n_electrons_kpm - 8) < 0.01, 'KPM electron count');
+  assert(Math.abs(result.mulliken_charges.reduce((a, b) => a + b, 0)) < 0.01, 'neutral sum');
+  assert(result.mulliken_charges[0] < 0, 'oxygen is negative');
+  assert(result.mulliken_charges[1] > 0 && result.mulliken_charges[2] > 0, 'hydrogens positive');
+  assert(
+    Math.abs(result.orbital_populations.reduce((a, b) => a + b, 0) - 8) < 0.01,
+    'population sum',
+  );
+  const exact = JSON.parse(wasm.compute_population('[8,1,1]', water));
+  const worst = Math.max(
+    ...result.mulliken_charges.map((q, i) => Math.abs(q - exact.mulliken_charges[i])),
+  );
+  assert(worst < 0.01, `KPM vs exact EHT Mulliken worst = ${worst}`);
+  assert(
+    JSON.parse(beta.beta_compute_kpm_mulliken('[8,1,1]', '[0,0]')).error !== undefined,
+    'coordinate length mismatch must be an error',
+  );
+  assert(
+    JSON.parse(beta.beta_compute_kpm_mulliken('[0,1,1]', water)).error !== undefined,
+    'unsupported element must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
