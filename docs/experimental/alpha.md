@@ -1024,6 +1024,10 @@ of overflowing or allocating unbounded memory. Python raises `ValueError`;
 WASM returns `{"error": "..."}`. A `[2,1,1]` Monkhorst-Pack mesh has
 `fractional_coords = [[-0.25,0,0], [0.25,0,0]]` and weights summing to 1.
 
+`compute_periodic_dos` additionally requires `order >= 1`, `n_points >= 2`, a
+finite `e_min < e_max` window and a finite Fermi energy when supplied; invalid
+values raise `ValueError` in Python and return `{"error": "..."}` in WASM.
+
 ### Python
 
 The periodic helpers live at the package root (they are not in

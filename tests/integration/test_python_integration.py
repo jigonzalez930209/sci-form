@@ -905,6 +905,26 @@ def test_periodic_kpm_and_randnla_adapters():
     assert dos["n_kpoints"] == 2
     assert len(dos["total_dos"]) == 128
     assert all(finite(value) for value in dos["total_dos"])
+    for kwargs in [
+        {"grid": [0, 2, 2]},
+        {"grid": [-1, 2, 2]},
+        {"order": 0},
+        {"n_points": 1},
+        {"e_min": 3.0, "e_max": -3.0},
+        {"e_min": float("nan")},
+        {"fermi_energy_ev": float("inf")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_periodic_dos(
+                json.dumps(h_blocks),
+                kwargs.pop("grid", [2, 1, 1]),
+                "monkhorst-pack",
+                kwargs.pop("order", 64),
+                kwargs.pop("e_min", -3.0),
+                kwargs.pop("e_max", 3.0),
+                kwargs.pop("n_points", 128),
+                kwargs.pop("fermi_energy_ev", None),
+            )
 
     result = json.loads(
         sci_form.solve_periodic_randnla(

@@ -282,6 +282,22 @@ test('Periodic KPM DOS and RandNLA adapters', () => {
   assert(dos.n_kpoints === 2, `n_kpoints = ${dos.n_kpoints}`);
   assert(dos.total_dos.length === 128, `DOS points = ${dos.total_dos.length}`);
   assert(dos.total_dos.every(Number.isFinite), 'DOS must be finite');
+  for (const args of [
+    ['[0,2,2]', 64, -3, 3, 128],
+    ['[-1,2,2]', 64, -3, 3, 128],
+    ['[2,1,1]', 0, -3, 3, 128],
+    ['[2,1,1]', 64, -3, 3, 1],
+    ['[2,1,1]', 64, 3, -3, 128],
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.compute_periodic_dos(
+          JSON.stringify(hBlocks), args[0], 'monkhorst-pack', args[1], args[2], args[3], args[4], undefined,
+        ),
+      ).error !== undefined,
+      'invalid periodic KPM config must be an error',
+    );
+  }
 
   const result = JSON.parse(
     wasm.solve_periodic_randnla(

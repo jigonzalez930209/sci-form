@@ -823,7 +823,7 @@ mod alpha_periodic_py {
     #[allow(clippy::too_many_arguments)]
     pub fn compute_periodic_dos(
         blocks_json: &str,
-        grid: [usize; 3],
+        grid: [i64; 3],
         centering: &str,
         order: usize,
         e_min: f64,
@@ -832,10 +832,32 @@ mod alpha_periodic_py {
         fermi_energy_ev: Option<f64>,
     ) -> PyResult<String> {
         use sci_form_core::periodic_linear::*;
+        if let Some(value) = grid.iter().find(|value| **value <= 0) {
+            return Err(crate::errors::value_error(format!(
+                "k-mesh grid dimensions must be positive (got {value})"
+            )));
+        }
+        let grid = [grid[0] as usize, grid[1] as usize, grid[2] as usize];
+        if order == 0 {
+            return Err(crate::errors::value_error("order must be >= 1"));
+        }
+        if n_points < 2 {
+            return Err(crate::errors::value_error("n_points must be >= 2"));
+        }
+        if !e_min.is_finite() || !e_max.is_finite() || e_max <= e_min {
+            return Err(crate::errors::value_error(format!(
+                "energy window must be finite with e_max > e_min (got {e_min}..{e_max})"
+            )));
+        }
+        if let Some(fermi) = fermi_energy_ev {
+            if !fermi.is_finite() {
+                return Err(crate::errors::value_error("fermi_energy_ev must be finite"));
+            }
+        }
         let blocks = parse_blocks(blocks_json).map_err(crate::errors::value_error)?;
         let centering = parse_centering(centering).map_err(crate::errors::value_error)?;
         let kmesh_config = KMeshConfig { grid, centering };
-        let mesh = monkhorst_pack_mesh(&kmesh_config).map_err(crate::errors::engine_error)?;
+        let mesh = monkhorst_pack_mesh(&kmesh_config).map_err(crate::errors::value_error)?;
         let hamiltonian_refs = as_core_refs(&blocks);
         let (hamiltonians, _overlaps) =
             sci_form_core::kmesh::assemble_periodic_operators(&hamiltonian_refs, &[], &mesh);
@@ -849,7 +871,7 @@ mod alpha_periodic_py {
             ..Default::default()
         };
         let result = compute_periodic_kpm_dos_from_operators(&hamiltonians, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(serde_json::json!({
             "energies_ev": result.energies_ev,
             "total_dos": result.total_dos,
