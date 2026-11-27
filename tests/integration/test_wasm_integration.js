@@ -1656,6 +1656,24 @@ test('GSM+MBH+HTST adapter reports a measured ethane barrier', () => {
   }
 });
 
+test('Thermal-property chart rejects non-finite ln(K)', () => {
+  const chart = JSON.parse(wasm.compute_thermal_prop_chart(0.2, 10, '[300,400]'));
+  assert(!chart.error, `thermal chart error: ${chart.error}`);
+  assert(chart.series.map((s) => s.series_id).join(',') === 'arrhenius,equilibrium_constant', 'series');
+  assert(chart.series.every((s) => s.y.every(Number.isFinite)), 'finite chart');
+  assert(Math.abs(chart.series[1].y[0] + 386.81727071834405) < 1e-9, 'ln K');
+  for (const dg of [100, -100]) {
+    assert(
+      JSON.parse(wasm.compute_thermal_prop_chart(0.2, dg, '[300,400]')).error !== undefined,
+      'non-finite ln K must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_thermal_prop_chart(0.2, 10, '[]')).error !== undefined,
+    'empty temperature grid must be an error',
+  );
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

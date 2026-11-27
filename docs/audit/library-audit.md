@@ -146,6 +146,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-075 | `analyze_gsm_mbh_htst_step` (Python/WASM) | FIXED | **Behaviour:** ethane `CC` torsion (UFF, endpoints from seeds 1/2, 298.15 K) returns barrier 2.3296949072539617 kcal/mol, reverse 2.5448965043172294, TS energy 4.077237307738234, imaginary mode −123.05798463964997 cm⁻¹, 11 nodes, 3600 evaluations, `k_f=7.231890603820995e10 s⁻¹`, `k_r=5.029304634101373e10 s⁻¹` and K=1.4379503987061972. **Fix:** malformed/identical endpoints, bad temperature or pressure and invalid SMILES surfaced as `RuntimeError`; the Python classifier now treats reactant/product/state/MBH failures as `ValueError` while preserving genuine engine failures. **Docs:** added the adapter contract and measured ethane example to [HTST](/algorithm/transition-state-theory). **Tests:** Python `test_gsm_mbh_htst_step_contract_and_measured_barrier`, Node GSM+MBH+HTST case. |
 
+| LIB-076 | `compute_thermal_prop_chart` (Python/WASM) | FIXED | **Behaviour:** ΔG‡=0.2 eV, ΔG_rxn=10 eV at 300/400 K returns two finite series (`arrhenius`, `equilibrium_constant`), with `ln(K_eq)[0] = -386.81727071834405`. **Fixes:** extreme reaction free energies made `K_eq` underflow/overflow and the chart contained `-inf`/`inf`; both bindings now validate every `ln(K_eq)` and return an input error. Empty temperature grids were already rejected. **Docs:** documented the finite-`ln(K)` contract in [HTST](/algorithm/transition-state-theory). **Tests:** Python `test_thermal_property_chart_rejects_non_finite_ln_k`, Node thermal-chart cases. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

@@ -1803,6 +1803,11 @@ mod alpha_kinetics_chart_py {
             .iter()
             .map(|r| r.equilibrium_constant.ln())
             .collect();
+        if let Some(value) = y.iter().find(|value| !value.is_finite()) {
+            return Err(crate::errors::value_error(format!(
+                "ln(K_eq) is not finite ({value}); the equilibrium constant underflowed or overflowed for this reaction free energy"
+            )));
+        }
         let chart = ChartPayload {
             title: "Thermal Properties".to_string(),
             series: vec![

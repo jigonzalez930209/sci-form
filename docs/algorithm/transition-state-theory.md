@@ -62,6 +62,11 @@ be finite, distinct, flat `3N` arrays with exactly the molecule's atom count;
 temperature and pressure must be finite and positive. Invalid input raises
 `ValueError` in Python and returns `{"error": "..."}` in WASM.
 
+`compute_thermal_prop_chart` reuses the same HTST sweep and plots `ln(k)` and
+`ln(K_eq)`. If the reaction free energy makes `K_eq` underflow to zero (or
+overflow to infinity), `ln(K)` is not finite and the chart is rejected with
+`ValueError`/`{"error": "..."}` instead of emitting an infinite series.
+
 Measured ethane torsion (`CC`, UFF, endpoints from seeds 1/2, 298.15 K):
 barrier 2.3296949072539617 kcal/mol, reverse 2.5448965043172294 kcal/mol, TS
 energy 4.077237307738234 kcal/mol, imaginary mode −123.05798463964997 cm⁻¹,

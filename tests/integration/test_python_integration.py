@@ -1895,6 +1895,24 @@ def test_qmmm_mechanical_embedding_and_xtb_spin_gate():
         sci_form.compute_qmmm_energy(json.dumps(system), "not-json")
 
 
+def test_thermal_property_chart_rejects_non_finite_ln_k():
+    chart = sci_form.compute_thermal_prop_chart(0.2, 10.0, [300.0, 400.0])
+    assert chart.title == "Thermal Properties"
+    assert [series.series_id for series in chart.series] == [
+        "arrhenius",
+        "equilibrium_constant",
+    ]
+    assert all(math.isfinite(value) for series in chart.series for value in series.y)
+    assert chart.series[1].y[0] == pytest.approx(-386.81727071834405, abs=1e-9)
+    for reaction_free_energy in [100.0, -100.0]:
+        with pytest.raises(ValueError):
+            sci_form.compute_thermal_prop_chart(
+                0.2, reaction_free_energy, [300.0, 400.0]
+            )
+    with pytest.raises(ValueError):
+        sci_form.compute_thermal_prop_chart(0.2, 10.0, [])
+
+
 def test_gsm_mbh_htst_step_contract_and_measured_barrier():
     reactant = list(sci_form.embed("CC", 1).coords)
     product = list(sci_form.embed("CC", 2).coords)

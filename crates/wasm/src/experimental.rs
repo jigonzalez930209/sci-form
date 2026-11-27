@@ -1691,6 +1691,15 @@ pub fn compute_thermal_prop_chart(
     };
     let base = arrhenius_chart(&results);
     let mut series = base.series.into_iter().collect::<Vec<_>>();
+    let ln_k: Vec<f64> = results
+        .iter()
+        .map(|r| r.equilibrium_constant.ln())
+        .collect();
+    if let Some(value) = ln_k.iter().find(|value| !value.is_finite()) {
+        return json_error(&format!(
+            "ln(K_eq) is not finite ({value}); the equilibrium constant underflowed or overflowed for this reaction free energy"
+        ));
+    }
     series.push(ChartSeries {
         series_id: "equilibrium_constant".into(),
         label: "ln(K_eq) vs 1000/T".into(),
@@ -1698,10 +1707,7 @@ pub fn compute_thermal_prop_chart(
             .iter()
             .map(|r| 1000.0 / r.state.temperature_k)
             .collect(),
-        y: results
-            .iter()
-            .map(|r| r.equilibrium_constant.ln())
-            .collect(),
+        y: ln_k,
         x_unit: "1000/K".into(),
         y_unit: "ln".into(),
     });
