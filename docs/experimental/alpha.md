@@ -709,9 +709,25 @@ energy evaluations = 276, runtime ≈ 0.02 s
 The negative reverse barrier is expected because the stretched endpoint is
 not a minimum; this is a backend smoke test, not a quantitative barrier.
 
+The same H₂ smoke test now measures every available backend (`n_nodes=3`, 276
+energy evaluations). xTB is deterministic across replays:
+
+| Backend | TS energy | Activation | Reverse | Runtime |
+|---|---:|---:|---:|---:|
+| PM3 | −718.5825715282076 eV | 1.2884430263351305 eV | −54.03047828446972 eV | 0.02 s |
+| xTB (GFN2) | −616.6311506734645 eV | −0.42710728660608765 eV | −26.657136987426043 eV | 0.51 s |
+| GFN1 | −650.533799529669 eV | −0.36089904631433 eV | −34.43871150562188 eV | 0.48 s |
+| GFN2 | −616.6311506734645 eV | −0.42710728660608765 eV | −26.657136987426043 eV | 0.36 s |
+| HF-3c | −681.8535417330825 eV | 1.0599499575856726 eV | −58.27451457044401 eV | 0.63 s |
+| ReaxFF | 19.983288204118665 kcal/mol | −18384.849979624618 kcal/mol | −1637.977820326337 kcal/mol | <0.01 s |
+
+The negative barriers are expected for a raw 0.74→1.20 Å stretch: the
+endpoints are not minima, so this validates the backend wiring and units, not
+a quantitative barrier. xTB/GFN1/GFN2/HF-3c/ReaxFF all echo their backend and
+preserve the 3-node path; xTB replays bit-for-bit.
+
 EHT is reported as available but **not suitable for reaction-path barriers**;
-`alpha_gsm_find_ts_with_method(..., 'eht')` returns an explicit error. PM3,
-xTB, GFN1/2, HF-3c and ReaxFF are available but numerically expensive; the
+`alpha_gsm_find_ts_with_method(..., 'eht')` returns an explicit error. The
 backend name is echoed in `GsmResult.backend` and the energy unit follows the
 capability table (`kcal/mol` for force fields, `eV`/`hartree` otherwise; the
 returned path is converted to kcal/mol).

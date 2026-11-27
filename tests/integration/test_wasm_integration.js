@@ -2307,6 +2307,17 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
   assert(!pm3.error, `PM3 GSM error: ${pm3.error}`);
   assert(pm3.backend === 'pm3' && pm3.path_energies.length === 3, 'PM3 path');
   assert(Number.isFinite(pm3.ts_energy) && pm3.energy_evaluations > 0, 'PM3 finite result');
+  const xtb = JSON.parse(
+    alpha.alpha_gsm_find_ts_with_method(
+      '[H][H]', '[0,0,0,0.74,0,0]', '[0,0,0,1.20,0,0]', '{"max_nodes":3}', 'xtb',
+    ),
+  );
+  assert(!xtb.error, `xTB GSM error: ${xtb.error}`);
+  assert(xtb.backend === 'xtb' && xtb.path_energies.length === 3, 'xTB path');
+  assert(Math.abs(xtb.ts_energy + 616.6311506734645) < 1e-9, 'xTB TS');
+  assert(Math.abs(xtb.activation_energy + 0.42710728660608765) < 1e-9, 'xTB activation');
+  assert(Math.abs(xtb.reverse_barrier + 26.657136987426043) < 1e-9, 'xTB reverse');
+  assert(xtb.energy_evaluations === 276, 'xTB evaluations');
 
   for (const [smiles, rc, pc, cfg] of [
     ['CCCC', r, p, '{"max_nodes":2}'],

@@ -2650,6 +2650,28 @@ def test_alpha_gsm_interpolation_plan_and_ts_contract():
     assert h2.backend == "pm3"
     assert len(h2.path_energies) == 3
     assert math.isfinite(h2.ts_energy)
+
+    xtb = alpha.alpha_gsm_find_ts(
+        "[H][H]",
+        [0.0, 0.0, 0.0, 0.74, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.20, 0.0, 0.0],
+        n_nodes=3,
+        method="xtb",
+    )
+    assert xtb.backend == "xtb"
+    assert xtb.ts_energy == pytest.approx(-616.6311506734645, abs=1e-9)
+    assert xtb.activation_energy == pytest.approx(-0.42710728660608765, abs=1e-9)
+    assert xtb.reverse_barrier == pytest.approx(-26.657136987426043, abs=1e-9)
+    assert xtb.energy_evaluations == 276
+    replay = alpha.alpha_gsm_find_ts(
+        "[H][H]",
+        [0.0, 0.0, 0.0, 0.74, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.20, 0.0, 0.0],
+        n_nodes=3,
+        method="xtb",
+    )
+    assert replay.ts_energy == xtb.ts_energy
+    assert replay.path_energies == xtb.path_energies
     assert h2.energy_evaluations > 0
 
     with pytest.raises(ValueError):
