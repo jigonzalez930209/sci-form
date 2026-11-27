@@ -150,6 +150,45 @@ pub fn compute_kpm_dos(
     }
 }
 
+/// Checked KPM DOS for external surfaces.
+///
+/// Validates the Hamiltonian shape, Chebyshev order, output grid and
+/// temperature before calling [`compute_kpm_dos`]. Negative, NaN or reversed
+/// energy windows and a zero order are rejected instead of panicking in the
+/// Chebyshev recursion.
+pub fn compute_kpm_dos_checked(
+    h: &DMatrix<f64>,
+    config: &KpmConfig,
+    e_min_out: f64,
+    e_max_out: f64,
+    n_points: usize,
+) -> Result<KpmDosResult, String> {
+    if h.nrows() == 0 || h.nrows() != h.ncols() {
+        return Err("Hamiltonian must be a non-empty square matrix".into());
+    }
+    if config.order == 0 {
+        return Err("KPM order must be >= 1".into());
+    }
+    if n_points < 2 {
+        return Err("KPM DOS requires at least 2 energy points".into());
+    }
+    if !e_min_out.is_finite() || !e_max_out.is_finite() || e_max_out <= e_min_out {
+        return Err(format!(
+            "KPM DOS energy window must be finite with e_max > e_min (got {e_min_out}..{e_max_out})"
+        ));
+    }
+    if !config.temperature.is_finite() || config.temperature < 0.0 {
+        return Err(format!(
+            "KPM temperature must be finite and >= 0 (got {})",
+            config.temperature
+        ));
+    }
+    if h.iter().any(|value| !value.is_finite()) {
+        return Err("Hamiltonian contains a non-finite value".into());
+    }
+    Ok(compute_kpm_dos(h, config, e_min_out, e_max_out, n_points))
+}
+
 /// Compute KPM Mulliken charges from a Hamiltonian and overlap matrix.
 ///
 /// The density matrix is P = f(H), where f is the Fermi-Dirac function.

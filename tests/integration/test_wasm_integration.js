@@ -1088,6 +1088,34 @@ test('1D reaction dynamics validates scope and config', () => {
   );
 });
 
+test('Beta KPM DOS validates its config and returns a finite spectrum', () => {
+  const beta = require(path.join(rootDir, 'crates', 'wasm', 'pkg-node', 'beta', 'index.js'));
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const result = JSON.parse(beta.beta_compute_kpm_dos('[8,1,1]', water, '{}'));
+  assert(!result.error, `KPM error: ${result.error}`);
+  assert(result.energies.length === 200, `points = ${result.energies.length}`);
+  assert(result.total_dos.length === 200, 'DOS length');
+  assert(result.e_min < result.e_max, 'spectral window');
+  assert(result.total_dos.every(Number.isFinite), 'finite DOS');
+  assert(Math.max(...result.total_dos) > 0, 'nonzero DOS');
+
+  const partial = JSON.parse(
+    beta.beta_compute_kpm_dos('[8,1,1]', water, '{"order":50,"n_points":20}'),
+  );
+  assert(partial.order === 50 && partial.energies.length === 20, 'partial config');
+
+  for (const config of [
+    '{"order":0}',
+    '{"n_points":1}',
+    '{"e_min":1,"e_max":-3}',
+    '{"temperature":-1}',
+    'notjson',
+  ]) {
+    const bad = JSON.parse(beta.beta_compute_kpm_dos('[8,1,1]', water, config));
+    assert(bad.error !== undefined, `invalid config: ${config}`);
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

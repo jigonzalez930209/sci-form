@@ -74,7 +74,7 @@ let mulliken = compute_kpm_mulliken(&elements, &positions)?;
 import { beta_compute_kpm_dos, beta_compute_kpm_mulliken } from 'sci-form-wasm/beta';
 
 const dosResult = JSON.parse(beta_compute_kpm_dos(elements_json, coords_json, config_json));
-// { energies, dos, homo_lumo_gap, gap }
+// { energies, total_dos, e_min, e_max, order }
 
 const mullikenResult = JSON.parse(beta_compute_kpm_mulliken(elements_json, coords_json));
 // { charges, total_electrons }
@@ -83,13 +83,13 @@ const mullikenResult = JSON.parse(beta_compute_kpm_mulliken(elements_json, coord
 ### Python
 
 ```python
-from sci_form.beta import kpm_dos, kpm_mulliken
+from sci_form.beta import beta_compute_kpm_dos, beta_compute_kpm_mulliken
 
-dos = kpm_dos(elements, coords)
-print(f"KPM gap: {dos.gap:.3f} eV")
+dos = beta_compute_kpm_dos(elements, coords)
+print(f"DOS grid: {dos.e_min:.2f}..{dos.e_max:.2f} eV, {len(dos.total_dos)} points")
 
-mulliken = kpm_mulliken(elements, coords)
-print(f"charges: {mulliken.charges}")
+mulliken = beta_compute_kpm_mulliken(elements, coords)
+print(f"charges: {mulliken.mulliken_charges}")
 ```
 
 ### Parallelization
@@ -326,11 +326,11 @@ sf.beta_compute_kpm_dos(elements_json, coords_json, config_json);
 
 ```python
 # Beta submodule
-from sci_form.beta import kpm_dos, eht_randnla, cpm_charges
+from sci_form.beta import beta_compute_kpm_dos, beta_solve_eht_randnla, beta_compute_cpm_charges
 
 # Or import the whole beta namespace
 import sci_form.beta as beta
-result = beta.kpm_dos(elements, coords)
+result = beta.beta_compute_kpm_dos(elements, coords)
 ```
 
 ### Build with all beta features (WASM)

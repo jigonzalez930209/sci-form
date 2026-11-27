@@ -19,7 +19,7 @@ use pyo3::prelude::*;
 mod kpm_py {
     use nalgebra::DMatrix;
     use pyo3::prelude::*;
-    use sci_form_core::kpm::{compute_kpm_dos, compute_kpm_mulliken, KpmConfig};
+    use sci_form_core::kpm::{compute_kpm_dos_checked, compute_kpm_mulliken, KpmConfig};
 
     fn build_eht_matrices(
         elements: &[u8],
@@ -77,6 +77,13 @@ mod kpm_py {
         order: usize,
         temperature: f64,
     ) -> PyResult<KpmDosResultPy> {
+        if coords.len() != elements.len() * 3 {
+            return Err(crate::errors::value_error(format!(
+                "coords length {} != elements.len() * 3 = {}",
+                coords.len(),
+                elements.len() * 3
+            )));
+        }
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
         let (_basis, hamiltonian, _overlap) = build_eht_matrices(&elements, &positions);
         let config = KpmConfig {
@@ -85,7 +92,8 @@ mod kpm_py {
             n_vectors: 0,
             seed: 42,
         };
-        let r = compute_kpm_dos(&hamiltonian, &config, -30.0, 5.0, 500);
+        let r = compute_kpm_dos_checked(&hamiltonian, &config, -30.0, 5.0, 500)
+            .map_err(crate::errors::value_error)?;
         Ok(KpmDosResultPy {
             energies: r.energies,
             total_dos: r.total_dos,

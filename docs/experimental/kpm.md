@@ -83,10 +83,14 @@ let kernel = jackson_kernel(100);
 // DOS at a specific energy
 let dos = expansion.dos_at_energy(0.0, &kernel);
 
-// Full KPM DOS computation
-let config = KpmConfig { order: 100, n_random: 20, ..Default::default() };
-let dos_result = compute_kpm_dos(&hamiltonian, &config);
-// dos_result.energies, dos_result.dos, dos_result.homo_lumo_gap
+// Full KPM DOS computation (exact trace)
+let config = KpmConfig { order: 100, n_vectors: 0, ..Default::default() };
+let dos_result = compute_kpm_dos(&hamiltonian, &config, -30.0, 5.0, 500);
+// dos_result.energies and dos_result.total_dos (eV, states/eV)
+// dos_result.e_min/e_max/order
+
+// Checked path for external surfaces: validates the grid and order.
+let checked = compute_kpm_dos_checked(&hamiltonian, &config, -30.0, 5.0, 500)?;
 
 // KPM Mulliken charges
 let mulliken = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &config);
@@ -100,10 +104,19 @@ let mulliken = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &config
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `order` | 100 | Number of Chebyshev moments |
-| `n_random` | 20 | Random vectors for stochastic trace |
-| `temperature` | 300.0 | Electronic temperature (K) for Fermi smearing |
+| `n_vectors` | 0 | Random vectors for stochastic trace (0 = exact) |
+| `temperature` | 0.0 | Fermi-Dirac smearing in energy units (eV) for KPM Mulliken; 0 = zero temperature |
 
 ---
+
+### DOS validation
+
+`compute_kpm_dos_checked` (used by the `beta` Python/WASM bindings) requires a
+non-empty square finite Hamiltonian, `order >= 1`, `n_points >= 2`, a finite
+window with `e_max > e_min`, and a finite non-negative temperature. Without
+those checks `order = 0` panicked inside the Chebyshev recursion. Note that
+`beta_compute_kpm_dos` returns the exact-trace DOS; its `temperature` field is
+retained for the shared config but does not change the DOS itself.
 
 ## Scaling
 

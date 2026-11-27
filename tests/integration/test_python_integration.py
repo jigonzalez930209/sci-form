@@ -1538,6 +1538,23 @@ def test_orbital_mesh_validation_and_positive_case():
         sci_form.compute_orbital_mesh([8, 1, 1], water, "dft")
 
 
+def test_beta_kpm_dos_validation_and_spectrum():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    result = sci_form.beta.beta_compute_kpm_dos([8, 1, 1], water, 100, 0.0)
+    assert len(result.energies) == 500
+    assert len(result.total_dos) == 500
+    assert result.e_min < result.e_max
+    assert all(math.isfinite(v) for v in result.total_dos)
+    assert max(result.total_dos) > 0.0
+    assert result.order == 100
+
+    for order, temperature in [(0, 0.0), (1, -1.0), (100, float("nan"))]:
+        with pytest.raises(ValueError):
+            sci_form.beta.beta_compute_kpm_dos([8, 1, 1], water, order, temperature)
+    with pytest.raises(ValueError):
+        sci_form.beta.beta_compute_kpm_dos([8, 1, 1], [0.0, 0.0], 100, 0.0)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

@@ -53,7 +53,7 @@ pub fn beta_compute_kpm_dos(
     coords_flat_json: &str,
     config_json: &str,
 ) -> String {
-    use sci_form::kpm::{compute_kpm_dos, KpmConfig};
+    use sci_form::kpm::{compute_kpm_dos_checked, KpmConfig};
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
@@ -74,7 +74,14 @@ pub fn beta_compute_kpm_dos(
         e_max: Option<f64>,
         temperature: Option<f64>,
     }
-    let user: KpmConfigInput = serde_json::from_str(config_json).unwrap_or_default();
+    let user: KpmConfigInput = if config_json.trim().is_empty() || config_json.trim() == "{}" {
+        KpmConfigInput::default()
+    } else {
+        match serde_json::from_str(config_json) {
+            Ok(value) => value,
+            Err(error) => return json_error(&bad_json("'config'", config_json, &error)),
+        }
+    };
 
     let config = KpmConfig {
         order: user.order.unwrap_or(100),
@@ -83,13 +90,16 @@ pub fn beta_compute_kpm_dos(
         temperature: user.temperature.unwrap_or(0.0),
     };
 
-    let result = compute_kpm_dos(
+    let result = match compute_kpm_dos_checked(
         &hamiltonian,
         &config,
         user.e_min.unwrap_or(-30.0),
         user.e_max.unwrap_or(5.0),
         user.n_points.unwrap_or(200),
-    );
+    ) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
 
     serde_json::json!({
         "energies": result.energies,

@@ -4392,6 +4392,44 @@ mod tests {
     }
 
     #[test]
+    fn test_kpm_dos_checked_validates_and_returns_a_finite_spectrum() {
+        let h = nalgebra::DMatrix::from_row_slice(2, 2, &[-1.0, -0.2, -0.2, -0.6]);
+        let config = kpm::KpmConfig {
+            order: 50,
+            n_vectors: 0,
+            seed: 42,
+            temperature: 0.0,
+        };
+        let result = kpm::compute_kpm_dos_checked(&h, &config, -3.0, 1.0, 100).unwrap();
+        assert_eq!(result.energies.len(), 100);
+        assert_eq!(result.total_dos.len(), 100);
+        assert!(result.total_dos.iter().all(|v| v.is_finite()));
+        assert!(result.total_dos.iter().sum::<f64>() > 0.0);
+
+        for (order, n_points, lo, hi, temperature) in [
+            (0, 100, -3.0, 1.0, 0.0),
+            (50, 1, -3.0, 1.0, 0.0),
+            (50, 100, 1.0, -3.0, 0.0),
+            (50, 100, -3.0, f64::NAN, 0.0),
+            (50, 100, -3.0, 1.0, -1.0),
+            (50, 100, -3.0, 1.0, f64::NAN),
+        ] {
+            let config = kpm::KpmConfig {
+                order,
+                n_vectors: 0,
+                seed: 42,
+                temperature,
+            };
+            assert!(
+                kpm::compute_kpm_dos_checked(&h, &config, lo, hi, n_points).is_err(),
+                "order={order}, n_points={n_points}, lo={lo}, hi={hi}, T={temperature}"
+            );
+        }
+        let bad_h = nalgebra::DMatrix::from_row_slice(2, 2, &[f64::NAN, 0.0, 0.0, 0.0]);
+        assert!(kpm::compute_kpm_dos_checked(&bad_h, &config, -3.0, 1.0, 100).is_err());
+    }
+
+    #[test]
     fn test_reaction_dynamics_contract_and_limits() {
         let config = dynamics::ReactionDynamicsConfig {
             n_neb_images: 4,
