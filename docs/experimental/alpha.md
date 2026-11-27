@@ -1248,9 +1248,13 @@ println!("Arrhenius plot ready: {} series", arrhenius.series.len());
 let batch = pack_chart_payload(&chart);
 println!("Packed: {} columns", batch.float_columns.len());
 
-// Verify round-trip
+// Verify numeric round-trip
 let valid = verify_chart_round_trip(&chart, 1e-10);
-println!("Round-trip valid: {}", valid);
+println!("Numeric round-trip valid: {}", valid);
+
+// Transport packing requires a rectangular batch: every series must have the
+// same number of points (the bare helper keeps its historical layout).
+let batch = pack_chart_payload_checked(&chart)?;
 ```
 
 ### Python
@@ -1292,6 +1296,13 @@ const chartPayload = {
 const packed = JSON.parse(pack_chart_payload_wasm(JSON.stringify(chartPayload)));
 console.log(`Packed chart: ${packed.n_columns} columns, ${packed.column_names.join(', ')}`);
 ```
+
+`pack_chart_payload` (Python/WASM) uses the checked variant: every series must
+have the same number of points because an Arrow-style record batch is
+rectangular. A chart with different-length series is still a valid chart for
+`validate_chart_schema`, but packing returns `ValueError`/`{"error": "..."}`.
+`round_trip_ok` covers the numeric x/y columns; title, labels and units remain
+in the surrounding chart payload.
 
 `compute_trajectory_chart` and `compute_reaction_coordinate_chart` run the same
 GSM path. Reactant and product must be distinct, finite `3N` arrays and the

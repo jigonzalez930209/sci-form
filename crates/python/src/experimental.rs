@@ -1546,9 +1546,9 @@ mod alpha_render_py {
     /// Returns the packed column layout plus a lossless round-trip check.
     #[pyfunction]
     pub fn pack_chart_payload(chart_json: &str) -> PyResult<String> {
-        use sci_form_core::render_bridge::{pack_chart_payload, verify_chart_round_trip};
+        use sci_form_core::render_bridge::{pack_chart_payload_checked, verify_chart_round_trip};
         let chart = parse_chart(chart_json).map_err(crate::errors::value_error)?;
-        let batch = pack_chart_payload(&chart);
+        let batch = pack_chart_payload_checked(&chart).map_err(crate::errors::value_error)?;
         Ok(serde_json::json!({
             "n_columns": batch.float_columns.len(),
             "column_names": batch.float_columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),

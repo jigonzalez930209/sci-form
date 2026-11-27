@@ -1406,12 +1406,15 @@ fn chart_json(chart: &sci_form::render_bridge::ChartPayload) -> String {
 #[cfg(feature = "alpha-render-bridge")]
 #[wasm_bindgen]
 pub fn pack_chart_payload_wasm(chart_json: &str) -> String {
-    use sci_form::render_bridge::{pack_chart_payload, verify_chart_round_trip};
+    use sci_form::render_bridge::{pack_chart_payload_checked, verify_chart_round_trip};
     let chart = match parse_chart(chart_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let batch = pack_chart_payload(&chart);
+    let batch = match pack_chart_payload_checked(&chart) {
+        Ok(batch) => batch,
+        Err(e) => return json_error(&e),
+    };
     serde_json::json!({
         "n_columns": batch.float_columns.len(),
         "column_names": batch.float_columns.iter().map(|c| c.name.clone()).collect::<Vec<_>>(),

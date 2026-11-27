@@ -129,6 +129,31 @@ pub fn pack_chart_payload(chart: &ChartPayload) -> RecordBatch {
     batch
 }
 
+/// Checked chart packing for transport.
+///
+/// An Arrow-style record batch is a rectangular table, so every series must
+/// have the same number of points. The bare [`pack_chart_payload`] keeps the
+/// historical permissive layout for internal callers; this variant validates
+/// the chart and the equal-length precondition before packing.
+pub fn pack_chart_payload_checked(chart: &ChartPayload) -> Result<RecordBatch, String> {
+    chart.validate()?;
+    let mut expected: Option<usize> = None;
+    for series in &chart.series {
+        let len = series.x.len();
+        match expected {
+            Some(expected) if expected != len => {
+                return Err(format!(
+                    "chart series '{}' has {} points but the first series has {}; all series must have the same length for a record batch",
+                    series.series_id, len, expected
+                ));
+            }
+            None => expected = Some(len),
+            _ => {}
+        }
+    }
+    Ok(pack_chart_payload(chart))
+}
+
 /// Pack multiple chart payloads into `RecordBatch` in parallel using rayon.
 #[cfg(feature = "parallel")]
 pub fn pack_charts_parallel(charts: &[ChartPayload]) -> Vec<RecordBatch> {

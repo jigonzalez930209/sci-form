@@ -507,6 +507,22 @@ test('Chart JSON round-trip and schema validation', () => {
       'invalid chart_to_json must return an error',
     );
   }
+  const packed = JSON.parse(wasm.pack_chart_payload(JSON.stringify(chart)));
+  assert(!packed.error, `pack error: ${packed.error}`);
+  assert(packed.n_columns === 2 && packed.column_names.join(',') === 's_x,s_y', 'packed columns');
+  assert(packed.column_lengths.join(',') === '2,2' && packed.round_trip_ok === true, 'packed round-trip');
+  const ragged = {
+    title: 'ragged',
+    series: [
+      chart.series[0],
+      { ...chart.series[0], series_id: 't', x: [0, 1, 2], y: [1, 2, 3] },
+    ],
+  };
+  assert(wasm.validate_chart_schema(JSON.stringify(ragged)) === true, 'ragged chart schema is valid');
+  assert(
+    JSON.parse(wasm.pack_chart_payload(JSON.stringify(ragged))).error !== undefined,
+    'ragged series cannot form a record batch',
+  );
 });
 
 test('pKa and redox bindings expose relative and absolute cycles', () => {

@@ -435,6 +435,38 @@ mod tests {
     }
 
     #[test]
+    fn checked_pack_requires_rectangular_series() {
+        let chart = ChartPayload {
+            title: "ragged".into(),
+            series: vec![
+                ChartSeries {
+                    series_id: "a".into(),
+                    label: "A".into(),
+                    x: vec![0.0, 1.0],
+                    y: vec![1.0, 2.0],
+                    x_unit: "".into(),
+                    y_unit: "".into(),
+                },
+                ChartSeries {
+                    series_id: "b".into(),
+                    label: "B".into(),
+                    x: vec![0.0, 1.0, 2.0],
+                    y: vec![2.0, 3.0, 4.0],
+                    x_unit: "".into(),
+                    y_unit: "".into(),
+                },
+            ],
+        };
+        assert!(pack_chart_payload_checked(&chart).is_err());
+        let mut equal = chart;
+        equal.series[1].x.pop();
+        equal.series[1].y.pop();
+        let batch = pack_chart_payload_checked(&equal).unwrap();
+        assert_eq!(batch.float_columns.len(), 4);
+        assert_eq!(batch.float_columns[0].values.len(), 2);
+    }
+
+    #[test]
     fn edl_profile_packs_to_record_batch() {
         use crate::edl::{CapacitanceBreakdown, EdlBackend, EdlProfileResult};
         let profile = EdlProfileResult {

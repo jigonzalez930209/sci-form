@@ -1221,6 +1221,27 @@ def test_chart_json_round_trip_and_validation():
             sci_form.chart_from_json(json.dumps(payload))
         with pytest.raises(ValueError):
             sci_form.chart_to_json(json.dumps(payload))
+    packed = json.loads(sci_form.pack_chart_payload(json.dumps(chart)))
+    assert packed["n_columns"] == 2
+    assert packed["column_names"] == ["s_x", "s_y"]
+    assert packed["column_lengths"] == [2, 2]
+    assert packed["round_trip_ok"] is True
+
+    ragged = {
+        "title": "ragged",
+        "series": [
+            chart["series"][0],
+            {
+                **chart["series"][0],
+                "series_id": "t",
+                "x": [0.0, 1.0, 2.0],
+                "y": [1.0, 2.0, 3.0],
+            },
+        ],
+    }
+    assert sci_form.validate_chart_schema(json.dumps(ragged))
+    with pytest.raises(ValueError):
+        sci_form.pack_chart_payload(json.dumps(ragged))
 
 
 def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
