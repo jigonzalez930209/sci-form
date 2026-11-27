@@ -69,6 +69,9 @@ so the values are tiny; use the default 128 points for a useful curve.
 - At least two atoms are required.
 - `beta` and `r_max` must be finite and > 0; `n_points` must be ≥ 2.
 - The charge array must match the atom count and be finite.
+- The Python wrapper now routes through `compute_rdf_checked`, so coordinate mismatches
+  and invalid `beta`/`r_max`/`n_points` raise `ValueError` instead of silently returning
+  empty or truncated descriptors.
 - The descriptor is a smoothed pair-distance histogram, not a
   density-normalized experimental $g(r)$. It is not periodic and does not
   apply a finite-size correction.

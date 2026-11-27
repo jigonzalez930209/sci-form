@@ -628,6 +628,10 @@ fn detect_hapticity(
     coords: Vec<f64>,
     bonds: Option<Vec<Vec<usize>>>,
 ) -> PyResult<HapticityAnalysisPy> {
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = crate::system::coords_to_positions(&coords);
     let bond_list = match bonds {
         Some(b) => parse_bond_pairs(&b)?,

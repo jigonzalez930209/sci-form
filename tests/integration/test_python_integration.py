@@ -297,11 +297,38 @@ def test_ml_descriptors_and_prediction():
 
 
 def test_whim():
-    assert finite(sci_form.compute_whim(E, C).total_spread)
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    whim = sci_form.compute_whim([8, 1, 1], water)
+    assert whim.total_spread == pytest.approx(0.09829944658414025, abs=1e-12)
+    assert whim.lambda_ == pytest.approx(
+        [0.06415439404180337, 0.034145052542336886, 0.0], abs=1e-12
+    )
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_whim([8, 1, 1], coords)
 
 
 def test_rdf():
-    assert len(sci_form.compute_rdf(E, C).radii) > 0
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    rdf = sci_form.compute_rdf([8, 1, 1], water)
+    assert len(rdf.radii) == 128
+    assert rdf.n_pairs == 3
+    assert rdf.radii[:3] == pytest.approx((0.046875, 0.140625, 0.234375), abs=1e-12)
+    assert rdf.rdf_unweighted[0] == pytest.approx(7.005398952496741e-35, abs=1e-45)
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_rdf([8, 1, 1], coords)
+    for kwargs in [
+        {"beta": 0.0},
+        {"beta": float("nan")},
+        {"r_max": 0.0},
+        {"r_max": float("nan")},
+        {"n_points": 1},
+        {"charges": [1.0]},
+        {"charges": [1.0, 2.0, float("nan")]},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_rdf([8, 1, 1], water, **kwargs)
 
 
 def test_getaway():
@@ -688,17 +715,33 @@ def test_graph_features():
 
 
 def test_frontier_and_fukui():
-    frontier = sci_form.frontier_descriptors(E, C)
-    assert finite(frontier.homo_energy, frontier.lumo_energy)
-    assert len(frontier.dual_descriptor) == 3
-    assert len(frontier.homo_atom_contributions) == 3
-    assert len(sci_form.fukui_descriptors(E, C).f_plus) == 3
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    frontier = sci_form.compute_frontier_descriptors([8, 1, 1], water)
+    assert frontier.homo_energy == pytest.approx(-14.800000000000008, abs=1e-12)
+    assert frontier.lumo_energy == pytest.approx(-8.431381200943433, abs=1e-12)
+    assert frontier.gap == pytest.approx(6.368618799056575, abs=1e-12)
+    assert frontier.num_atoms == 3
+    assert frontier.homo_atom_contributions[0] == pytest.approx(1.0, abs=1e-12)
+    fukui = sci_form.compute_fukui_descriptors([8, 1, 1], water)
+    assert fukui.num_atoms == 3
+    assert fukui.f_plus == pytest.approx(
+        [0.1873418284999793, 0.3993860917127494, 0.4132720797872714], abs=1e-12
+    )
+    for fn in [sci_form.compute_frontier_descriptors, sci_form.compute_fukui_descriptors]:
+        for coords in [water[:-1], water + [1.0], []]:
+            with pytest.raises(ValueError):
+                fn([8, 1, 1], coords)
 
 
 def test_reactivity_ranking():
-    ranking = sci_form.reactivity_ranking(E, C)
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    ranking = sci_form.compute_reactivity_ranking([8, 1, 1], water)
     assert len(ranking.nucleophilic_attack_sites) == 3
     assert len(ranking.electrophilic_attack_sites) == 3
+    assert [site.atom_index for site in ranking.nucleophilic_attack_sites] == [2, 1, 0]
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_reactivity_ranking([8, 1, 1], coords)
 
 
 def test_uvvis_and_empirical_pka():
@@ -738,10 +781,12 @@ def test_space_groups():
 
 def test_periodic_molecule_and_hapticity():
     assert sci_form.build_periodic_molecule([6], [[0.5, 0.5, 0.5]], 10, 10, 10).n_atoms == 1
-    analysis = sci_form.detect_hapticity(
-        [26] + [6] * 10, [0.0, 0.0, 0.0] + [i * 1.2 for i in range(1, 11)]
-    )
+    ring = [value for i in range(1, 11) for value in (i * 1.2, 0.0, 0.0)]
+    analysis = sci_form.detect_hapticity([26] + [6] * 10, [0.0, 0.0, 0.0] + ring)
     assert analysis.n_interactions >= 0
+    for coords in [ring, [0.0, 0.0, 0.0] + ring + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.detect_hapticity([26] + [6] * 10, coords)
 
 
 def test_periodic_kpm_and_randnla_adapters():

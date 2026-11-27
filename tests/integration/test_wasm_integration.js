@@ -1053,6 +1053,60 @@ test('Dipole reports finite Debye components and validates coordinates', () => {
   );
 });
 
+test('Reactivity and ML descriptors agree and validate geometry', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const frontier = JSON.parse(wasm.compute_frontier_descriptors('[8,1,1]', water));
+  assert(!frontier.error, `frontier error: ${frontier.error}`);
+  assert(Math.abs(frontier.homo_energy + 14.800000000000008) < 1e-12, 'frontier HOMO');
+  assert(Math.abs(frontier.lumo_energy + 8.431381200943433) < 1e-12, 'frontier LUMO');
+  assert(frontier.num_atoms === 3 && Math.abs(frontier.homo_atom_contributions[0] - 1) < 1e-12, 'frontier contributions');
+
+  const fukui = JSON.parse(wasm.compute_fukui_descriptors('[8,1,1]', water));
+  assert(!fukui.error, `fukui error: ${fukui.error}`);
+  assert(fukui.num_atoms === 3, 'fukui atom count');
+  assert(Math.abs(fukui.f_plus[0] - 0.1873418284999793) < 1e-12, 'fukui f+');
+
+  const ranking = JSON.parse(wasm.compute_reactivity_ranking('[8,1,1]', water));
+  assert(!ranking.error, `ranking error: ${ranking.error}`);
+  assert(ranking.nucleophilic_attack_sites.length === 3, 'ranking sites');
+  assert(ranking.nucleophilic_attack_sites.map((site) => site.atom_index).join(',') === '2,1,0', 'ranking order');
+
+  const whim = JSON.parse(wasm.compute_whim('[8,1,1]', water, 'mass'));
+  assert(!whim.error, `WHIM error: ${whim.error}`);
+  assert(Math.abs(whim.total_spread - 0.09829944658414025) < 1e-12, 'WHIM spread');
+
+  const rdf = JSON.parse(wasm.compute_rdf('[8,1,1]', water, '', 100, 12, 128));
+  assert(!rdf.error, `RDF error: ${rdf.error}`);
+  assert(rdf.radii.length === 128 && rdf.n_pairs === 3, 'RDF grid');
+  assert(Math.abs(rdf.radii[0] - 0.046875) < 1e-12, 'RDF first radius');
+  assert(Math.abs(rdf.rdf_unweighted[0] - 7.005398952496741e-35) < 1e-45, 'RDF first value');
+
+  const ring = Array.from({ length: 10 }, (_, index) => `${(index + 1) * 1.2},0,0`).join(',');
+  const hapticity = JSON.parse(wasm.detect_hapticity('[26,6,6,6,6,6,6,6,6,6,6]', `[0,0,0,${ring}]`, ''));
+  assert(!hapticity.error, `hapticity error: ${hapticity.error}`);
+  assert(hapticity.n_interactions >= 0 && hapticity.is_metallocene === false, 'hapticity result');
+
+  for (const coords of ['[0,0,0,0.9572,0,0,-0.239987,0.927297]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]']) {
+    for (const call of [
+      () => wasm.compute_frontier_descriptors('[8,1,1]', coords),
+      () => wasm.compute_fukui_descriptors('[8,1,1]', coords),
+      () => wasm.compute_reactivity_ranking('[8,1,1]', coords),
+      () => wasm.compute_whim('[8,1,1]', coords, 'mass'),
+      () => wasm.compute_rdf('[8,1,1]', coords, '', 100, 12, 128),
+    ]) {
+      assert(JSON.parse(call()).error !== undefined, 'invalid geometry must be an error');
+    }
+  }
+  for (const args of [
+    ['[8,1,1]', water, '', 0, 12, 128],
+    ['[8,1,1]', water, '', 100, 0, 128],
+    ['[8,1,1]', water, '', 100, 12, 1],
+    ['[8,1,1]', water, '[1]', 100, 12, 128],
+  ]) {
+    assert(JSON.parse(wasm.compute_rdf(...args)).error !== undefined, 'invalid RDF config');
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

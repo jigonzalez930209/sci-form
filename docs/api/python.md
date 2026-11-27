@@ -940,7 +940,7 @@ def compute_whim(elements: list[int], coords: list[float], weighting: str = "mas
 ```
 
 WHIM 3D molecular descriptors. `weighting` is one of `unit`, `mass`, `volume`,
-`electronegativity`, `polarizability`.
+`electronegativity`, `polarizability`. The coordinate array must be exactly `3N` and finite.
 
 ### `compute_rdf`
 
@@ -956,7 +956,9 @@ def compute_rdf(
 ```
 
 Radial distribution function descriptors. `radii` are in **Å**, `beta` in **Å⁻²**. When
-`charges` is `None` the charges are derived internally with Gasteiger.
+`charges` is `None` the charges are derived internally with Gasteiger. At least two atoms are
+required; `beta > 0`, `r_max > 0`, `n_points >= 2` and a finite charge array of the correct
+length are enforced with `ValueError`.
 
 ### `compute_getaway`
 
@@ -1493,6 +1495,7 @@ def compute_frontier_descriptors(elements: list[int], coords: list[float]) -> Fr
 ```
 
 HOMO/LUMO atom contributions and the dual descriptor. Energies in **eV**.
+`coords` must be exactly `3 × len(elements)` finite values; otherwise `ValueError` is raised.
 
 > **Deprecated alias:** `frontier_descriptors` → `compute_frontier_descriptors`.
 
@@ -1502,7 +1505,8 @@ HOMO/LUMO atom contributions and the dual descriptor. Energies in **eV**.
 def compute_fukui_descriptors(elements: list[int], coords: list[float]) -> FukuiDescriptors
 ```
 
-Condensed Fukui functions f⁺, f⁻, f⁰. Energies in **eV**.
+Condensed Fukui functions f⁺, f⁻, f⁰. Energies in **eV**. The same exact-`3N` finite
+coordinate contract as `compute_frontier_descriptors` applies.
 
 > **Deprecated alias:** `fukui_descriptors` → `compute_fukui_descriptors`.
 
@@ -1513,7 +1517,7 @@ def compute_reactivity_ranking(elements: list[int], coords: list[float]) -> Reac
 ```
 
 Ranked atomic sites for nucleophilic, electrophilic and radical attack. The scores are empirical
-composites, not calibrated kinetic barriers.
+composites, not calibrated kinetic barriers. Invalid coordinate arrays raise `ValueError`.
 
 > **Deprecated alias:** `reactivity_ranking` → `compute_reactivity_ranking`.
 
@@ -1667,7 +1671,8 @@ def detect_hapticity(elements: list[int], coords: list[float], bonds: list[tuple
 ```
 
 Detect haptic (η) metal–ring interactions and metallocene motifs. When `bonds` is `None` the
-bonds are perceived from the geometry.
+bonds are perceived from the geometry. `coords` must be exactly `3N` finite values; malformed
+arrays raise `ValueError`.
 
 ### `optimize_framework`
 

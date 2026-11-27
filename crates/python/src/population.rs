@@ -151,6 +151,10 @@ fn compute_frontier_descriptors(
     elements: Vec<u8>,
     coords: Vec<f64>,
 ) -> PyResult<FrontierDescriptorsPy> {
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = coords_to_positions(&coords);
     sci_form_core::compute_frontier_descriptors(&elements, &positions)
         .map(|r| FrontierDescriptorsPy {

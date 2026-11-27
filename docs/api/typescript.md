@@ -1205,6 +1205,8 @@ and an overall confidence score (0–1).
 function compute_whim(elements_json: string, coords_flat_json: string, weighting: string): string
 ```
 
+The coordinate array must be exactly `3N` and finite; otherwise the result is `{"error": "..."}`.
+
 `weighting` is `unit`, `mass`, `volume`, `electronegativity` or `polarizability`. Returns
 `{eigenvalues, lambda, nu, gamma, eta, total_spread, anisotropy, directional, kurtosis}`.
 
@@ -1213,6 +1215,9 @@ function compute_whim(elements_json: string, coords_flat_json: string, weighting
 ```typescript
 function compute_rdf(elements_json: string, coords_flat_json: string, charges_json: string, beta: number, r_max: number, n_points: number): string
 ```
+
+At least two atoms, `beta > 0`, `r_max > 0`, `n_points >= 2` and a finite charge array of the
+correct length are required; pass `""` for Gasteiger charges.
 
 `charges_json` is a JSON array of partial charges; pass `""` to derive them internally with
 Gasteiger. Returns `{radii (Å), rdf_unweighted, rdf_mass, rdf_electronegativity, rdf_charge,
@@ -1263,6 +1268,8 @@ mayer_valence}`.
 function compute_frontier_descriptors(elements: string, coords_flat: string): string
 ```
 
+`coords_flat` must be exactly `3N` finite values; otherwise the result is `{"error": "..."}`.
+
 `{num_atoms, homo_atom_contributions, lumo_atom_contributions, dual_descriptor, homo_energy
 (eV), lumo_energy (eV), gap (eV)}`.
 
@@ -1272,6 +1279,8 @@ function compute_frontier_descriptors(elements: string, coords_flat: string): st
 function compute_fukui_descriptors(elements: string, coords_flat: string): string
 ```
 
+Same exact-`3N` finite coordinate contract as `compute_frontier_descriptors`.
+
 `{num_atoms, f_plus, f_minus, f_radical, dual_descriptor, condensed, homo_energy, lumo_energy,
 gap, validity_notes}`.
 
@@ -1280,6 +1289,8 @@ gap, validity_notes}`.
 ```typescript
 function compute_reactivity_ranking(elements: string, coords_flat: string): string
 ```
+
+Same exact-`3N` finite coordinate contract as `compute_frontier_descriptors`.
 
 `{nucleophilic_attack_sites, electrophilic_attack_sites, radical_attack_sites, notes}` — the
 scores are empirical composites, not calibrated kinetic barriers.
@@ -1483,7 +1494,8 @@ function detect_hapticity(elements_json: string, coords_flat_json: string, bonds
 ```
 
 `bonds_json` is a JSON array of `[i, j]` pairs; pass `""` to perceive the bonds from the
-geometry. Returns `{interactions, is_metallocene, n_interactions}`.
+geometry. Returns `{interactions, is_metallocene, n_interactions}`. The coordinate array must be
+exactly `3N` finite values; otherwise the result is `{"error": "..."}`.
 
 ### `optimize_framework`
 

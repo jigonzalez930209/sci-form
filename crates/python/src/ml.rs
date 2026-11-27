@@ -343,6 +343,10 @@ fn compute_whim(
     coords: Vec<f64>,
     weighting: &str,
 ) -> PyResult<WhimDescriptorsPy> {
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = crate::system::coords_to_positions(&coords);
     let w: sci_form_core::ml::whim::WhimWeighting =
         weighting.parse().map_err(crate::errors::value_error)?;
@@ -375,15 +379,20 @@ fn compute_rdf(
     r_max: f64,
     n_points: usize,
 ) -> PyResult<RdfDescriptorsPy> {
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = crate::system::coords_to_positions(&coords);
     let q = match charges {
         Some(q) => q,
         None => crate::system::gasteiger_charges_from_geometry(&elements, &positions)
             .map_err(crate::errors::engine_error)?,
     };
-    let d = sci_form_core::ml::rdf_descriptors::compute_rdf(
+    let d = sci_form_core::ml::rdf_descriptors::compute_rdf_checked(
         &elements, &positions, &q, beta, r_max, n_points,
-    );
+    )
+    .map_err(crate::errors::value_error)?;
     Ok(RdfDescriptorsPy {
         radii: d.radii,
         rdf_unweighted: d.rdf_unweighted,
