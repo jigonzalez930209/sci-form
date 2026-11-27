@@ -278,14 +278,20 @@ Methods: `get_positions() -> list[tuple[float, float, float]]`, `is_ok() -> bool
 def compute_charges(smiles: str) -> ChargeResult
 ```
 
-Gasteiger-Marsili partial charges, 6 iterations. Charges are in **elementary charge (e)**.
+Gasteiger-Marsili partial charges using the core default of up to **100** sweeps
+(the earlier text said 6). Charges are in **elementary charge (e)**. For CCO it
+converges in 30 sweeps; use `compute_charges_configured` to cap the iteration
+count.
 
 ```python
 result = sci_form.compute_charges("CCO")
-print(result.charges)       # [-0.0418, 0.0414, -0.3953, 0.0252, ...]
-print(result.total_charge)  # ~0.0
-print(result.iterations, result.converged)
+print(result.charges)       # [-0.04184, 0.04020, -0.39669, 0.02538, ...]
+print(result.total_charge)  # -2.8e-17 e
+print(result.iterations, result.converged)  # 30 True
 ```
+
+Malformed SMILES (`Q`, `C(`, `C1CC`) raise `ValueError` with the offending
+fragment and position.
 
 > **Deprecated alias:** `charges` → `compute_charges`.
 

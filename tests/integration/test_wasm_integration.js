@@ -1140,6 +1140,26 @@ test('EHT validates the Wolfsberg-Helmholtz constant and coordinates', () => {
   }
 });
 
+test('Gasteiger charges validate SMILES and configuration', () => {
+  const charges = JSON.parse(wasm.compute_charges('CCO'));
+  assert(!charges.error, `charges error: ${charges.error}`);
+  assert(charges.charges.length === 9 && charges.iterations === 30 && charges.converged === true, 'canonical charges');
+  assert(Math.abs(charges.charges[0] + 0.04183875391825285) < 1e-12, 'first charge');
+
+  const configured = JSON.parse(wasm.compute_charges_configured('CCO', 6, 0.5, 1e-10));
+  assert(!configured.error, `configured charges error: ${configured.error}`);
+  assert(configured.iterations === 6 && configured.converged === false, 'configured iterations');
+  assert(Math.abs(configured.charges[0] + 0.04182525705714308) < 1e-12, 'configured first charge');
+
+  for (const smiles of ['Q', 'C(', 'C1CC']) {
+    assert(JSON.parse(wasm.compute_charges(smiles)).error !== undefined, `bad SMILES ${smiles}`);
+    assert(JSON.parse(wasm.compute_charges_configured(smiles, 6, 0.5, 1e-10)).error !== undefined, `bad configured SMILES ${smiles}`);
+  }
+  for (const args of [[0, 0.5, 1e-10], [6, 0, 1e-10], [6, 1.5, 1e-10], [6, Number.NaN, 1e-10], [6, 0.5, -1], [6, 0.5, Number.NaN]]) {
+    assert(JSON.parse(wasm.compute_charges_configured('CCO', ...args)).error !== undefined, 'invalid Gasteiger config');
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

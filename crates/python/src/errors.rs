@@ -190,6 +190,7 @@ pub(crate) fn is_parse_error(message: &str) -> bool {
         || message.starts_with("Unknown element")
         || message.starts_with("Unknown bracket element")
         || message.starts_with("Invalid SMILES")
+        || message.starts_with("Unclosed ring closure")
         || message.contains("SMILES")
 }
 

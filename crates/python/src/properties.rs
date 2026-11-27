@@ -168,13 +168,7 @@ fn compute_charges(smiles: &str) -> PyResult<ChargeResultPy> {
             total_charge: r.total_charge,
             converged: r.converged,
         })
-        .map_err(|e| {
-            if e.contains("SMILES") || e.contains("parse") {
-                value_error(crate::errors::smiles_error(&e, smiles))
-            } else {
-                engine_error(e)
-            }
-        })
+        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
 
 /// Compute Gasteiger-Marsili charges with configurable iteration parameters.
@@ -195,6 +189,7 @@ fn compute_charges_configured(
         initial_damping,
         convergence_threshold,
     };
+    config.validate().map_err(value_error)?;
     sci_form_core::compute_charges_configured(smiles, &config)
         .map(|r| ChargeResultPy {
             charges: r.charges,
@@ -202,13 +197,7 @@ fn compute_charges_configured(
             total_charge: r.total_charge,
             converged: r.converged,
         })
-        .map_err(|e| {
-            if e.contains("SMILES") || e.contains("parse") {
-                value_error(crate::errors::smiles_error(&e, smiles))
-            } else {
-                engine_error(e)
-            }
-        })
+        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
 
 /// Compute the solvent-accessible surface area.
