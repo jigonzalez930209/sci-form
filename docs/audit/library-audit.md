@@ -124,6 +124,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-064 | `run_uff_metadynamics` / `run_uff_opes` (Python) | FIXED | **Behaviour:** ethanol with 200 steps returns 201 CV trace points, 3 metadynamics Gaussians / 2 OPES kernels, 27 final coordinates and finite free-energy grids. **Fix:** core validation and UFF/coordinate failures all surfaced as `RuntimeError`; they are caller input. Python now maps them to `ValueError` (invalid JSON was already `ValueError`). **Docs:** documented the sampling input-error contract in [enhanced sampling](/algorithm/enhanced-sampling). **Tests:** expanded `test_metadynamics_and_opes_run_requested_steps` with both backends and the full invalid-config matrix; Node metaD/OPES error cases. |
 
+| LIB-065 | `conformal_calibrate` (Python) | FIXED | **Behaviour:** predictions `[1,2,3]`, targets `[1.1,2.1,3.1]` at 0.9 coverage give radius 0.10000000000000009, coverage 0.9 and 3 calibration points. **Fix:** mismatched/empty arrays, non-finite predictions/targets and coverage outside `(0,1)` surfaced as `RuntimeError`; they are input errors and now raise `ValueError`. **Docs:** documented the calibration contract in [active learning](/algorithm/active-learning). **Tests:** expanded `test_conformal_calibration_radius`, Node calibration error matrix. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:

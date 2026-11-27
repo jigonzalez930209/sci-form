@@ -806,6 +806,14 @@ test('Conformal calibration reports the residual quantile', () => {
     JSON.parse(wasm.conformal_calibrate('[]', '[]', 0.9)).error !== undefined,
     'empty calibration must be an error',
   );
+  for (const args of [
+    ['[1,2]', '[1,2]', 0],
+    ['[1,2]', '[1,2]', 1],
+    ['[1,2]', '[1,2]', Number.NaN],
+    ['[1,null]', '[1,2]', 0.9],
+  ]) {
+    assert(JSON.parse(wasm.conformal_calibrate(...args)).error !== undefined, 'invalid calibration');
+  }
   assert(
     JSON.parse(wasm.conformal_calibrate('[1,2]', '[1,2]', 1.0)).error !== undefined,
     'coverage 1 must be an error',

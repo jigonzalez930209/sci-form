@@ -1509,12 +1509,17 @@ def test_conformal_calibration_radius():
     assert math.isclose(result["radius"], 0.1, abs_tol=1e-12)
     assert result["coverage"] == 0.9
     assert result["n_calibration"] == 3
-    with pytest.raises(RuntimeError):
-        sci_form.conformal_calibrate([1.0, 2.0], [1.0], 0.9)
-    with pytest.raises(RuntimeError):
-        sci_form.conformal_calibrate([], [], 0.9)
-    with pytest.raises(RuntimeError):
-        sci_form.conformal_calibrate([1.0, 2.0], [1.0, 2.0], 1.0)
+    for predictions, targets, coverage in [
+        ([1.0, 2.0], [1.0], 0.9),
+        ([], [], 0.9),
+        ([1.0, 2.0], [1.0, 2.0], 0.0),
+        ([1.0, 2.0], [1.0, 2.0], 1.0),
+        ([1.0, 2.0], [1.0, 2.0], float("nan")),
+        ([1.0, float("nan")], [1.0, 2.0], 0.9),
+        ([1.0, 2.0], [1.0, float("inf")], 0.9),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.conformal_calibrate(predictions, targets, coverage)
 
 
 def test_rism_ideal_gas_limit():

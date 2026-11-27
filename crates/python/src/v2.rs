@@ -438,7 +438,7 @@ fn conformal_calibrate(
 ) -> PyResult<String> {
     let calibrator =
         sci_form_core::active_learning::ConformalCalibrator::fit(&predictions, &targets, coverage)
-            .map_err(engine_error)?;
+            .map_err(crate::errors::value_error)?;
     to_json(&calibrator)
 }
 
