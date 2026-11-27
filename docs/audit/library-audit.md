@@ -111,6 +111,5 @@ regression test. Python/WASM parity is noted where the binding exists.
 The next library-only rows are taken from `export-inventory.md`, in order:
 the remaining `beta_*`/`alpha_*` research exports and the remaining
 documentation/reference pages. SCF GSM backends other than PM3 remain
-unmeasured; `compute_reaction_dynamics` remains BLOCKED (LIB-010).
-`compute_reaction_dynamics` remains BLOCKED on the atom-mapping defect recorded
-in LIB-010.
+unmeasured. `compute_reaction_dynamics` remains BLOCKED on the atom-mapping
+defect recorded in LIB-010.
