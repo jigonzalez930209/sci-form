@@ -248,8 +248,8 @@ fn compute_gcmc_isotherm(
         parse_json(framework_json, "GCMC framework")?;
     let guest: sci_form_core::gcmc::GuestModel = parse_json(guest_json, "GCMC guest")?;
     let config: sci_form_core::gcmc::GcmcConfig = parse_json(config_json, "GCMC config")?;
-    let result =
-        sci_form_core::compute_gcmc_isotherm(&framework, &guest, &config).map_err(engine_error)?;
+    let result = sci_form_core::compute_gcmc_isotherm(&framework, &guest, &config)
+        .map_err(crate::errors::value_error)?;
     to_json(&result)
 }
 

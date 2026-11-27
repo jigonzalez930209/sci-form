@@ -1258,17 +1258,47 @@ def test_gcmc_empty_box_matches_the_ideal_gas():
 
     with pytest.raises(ValueError):
         sci_form.compute_gcmc_isotherm("notjson", json.dumps(guest), json.dumps(config))
-    with pytest.raises(RuntimeError):
+    for bad_guest in [
+        {**guest, "sigma_angstrom": 0.0},
+        {**guest, "epsilon_kcal_mol": -1.0},
+        {**guest, "charge": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_gcmc_isotherm(
+                json.dumps(framework), json.dumps(bad_guest), json.dumps(config)
+            )
+    for bad_config in [
+        {**config, "pressures_bar": []},
+        {**config, "temperature_k": 0.0},
+        {**config, "equilibration_steps": 0},
+        {**config, "production_steps": 0},
+        {**config, "translation_probability": 1.5},
+        {**config, "cutoff_angstrom": 0.0},
+        {**config, "max_guests": 0},
+        {**config, "sample_interval": 0},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_gcmc_isotherm(
+                json.dumps(framework), json.dumps(guest), json.dumps(bad_config)
+            )
+    with pytest.raises(ValueError):
         sci_form.compute_gcmc_isotherm(
-            json.dumps(framework),
-            json.dumps({**guest, "sigma_angstrom": 0.0}),
-            json.dumps(config),
-        )
-    with pytest.raises(RuntimeError):
-        sci_form.compute_gcmc_isotherm(
-            json.dumps(framework),
+            json.dumps(
+                {
+                    **framework,
+                    "atoms": [
+                        {
+                            "element": 6,
+                            "position": [0.0, 0.0, 0.0],
+                            "charge": 0.0,
+                            "epsilon_kcal_mol": 0.1,
+                            "sigma_angstrom": 0.0,
+                        }
+                    ],
+                }
+            ),
             json.dumps(guest),
-            json.dumps({**config, "pressures_bar": []}),
+            json.dumps(config),
         )
 
 

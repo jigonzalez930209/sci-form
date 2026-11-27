@@ -584,6 +584,27 @@ test('GCMC empty box matches the ideal gas', () => {
     ).error !== undefined,
     'zero sigma must be an error',
   );
+  for (const bad of [
+    { pressures_bar: [] },
+    { temperature_k: 0 },
+    { equilibration_steps: 0 },
+    { production_steps: 0 },
+    { translation_probability: 1.5 },
+    { cutoff_angstrom: 0 },
+    { max_guests: 0 },
+    { sample_interval: 0 },
+  ]) {
+    assert(
+      JSON.parse(
+        wasm.compute_gcmc_isotherm(
+          framework,
+          guest,
+          JSON.stringify({ ...JSON.parse(config), ...bad }),
+        ),
+      ).error !== undefined,
+      'invalid GCMC config must be an error',
+    );
+  }
 });
 
 test('Reaction-network discovery validates deserialized rules', () => {

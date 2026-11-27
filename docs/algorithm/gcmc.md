@@ -272,6 +272,11 @@ interactions are summed over every site pair with Lorentz-Berthelot mixing.
 | RASPA CO2/IRMOF-1 (MOF-5) | 298 K, 1 bar, Ewald k_max=8 + shifted LJ | 5.78 vs 6.02 mol/uc (3.9 %, F131) |
 | RASPA N2/Cu-BTC (HKUST-1) | 298 K, 10 bar, Ewald k_max=4 + shifted LJ | 5.59 vs 5.45 mol/cell (2.5 %, F132) |
 
+Malformed input is reported as an input error: Python raises `ValueError` for
+empty pressure grids, non-positive temperature/steps/cutoff/max-guests/sample
+interval, probabilities outside `[0,1]`, non-finite framework/guest parameters
+and zero/negative cell volume. WASM returns `{"error": "..."}`.
+
 The ideal-gas test is a statistical check of the insertion/deletion factors and
 of the proposal probabilities. Insertion and deletion are proposed with equal
 probability even when the box is empty (a deletion is a no-op) or at

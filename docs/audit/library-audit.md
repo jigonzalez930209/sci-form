@@ -120,6 +120,8 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 | LIB-062 | `run_kinetic_monte_carlo` (Python) | FIXED | **Behaviour:** the 10-A→B demo with seed 7 gives final counts `[0,10]`, 3 frames (stride 5), mass conservation on every event and an exact same-seed replay. **Fix:** core validation failures (`max_events=0`, `frame_stride=0`, `max_time_s<=0`, empty species/steps, invalid state) surfaced as `RuntimeError` even though they are caller input. The Python wrapper now maps every kMC error to `ValueError`; malformed JSON was already `ValueError`. **Docs:** documented the input-error contract in [kMC](/algorithm/kmc). **Tests:** expanded `test_kmc_conserves_mass_and_is_deterministic`, Node kMC invalid-config matrix. |
 
+| LIB-063 | `compute_gcmc_isotherm` (Python) | FIXED | **Behaviour:** a 10 Å empty box, 1 bar, 300 K reproduces the ideal-gas loading within 15 % and returns 10000 production samples; an empty framework, one guest site and the same config are the reference. **Fix:** framework/guest/config validation failures surfaced as `RuntimeError` although they are caller input; Python now maps them to `ValueError` (invalid JSON was already `ValueError`). The core already rejected empty pressure grids, non-positive temperature/steps/cutoff/max-guests/sample interval, probabilities outside `[0,1]`, non-finite guest/framework parameters and zero/negative cell volume. **Docs:** documented the input-error contract in [GCMC](/algorithm/gcmc). **Tests:** expanded `test_gcmc_empty_box_matches_the_ideal_gas`, Node GCMC invalid-config matrix. |
+
 ## Remaining library-only candidates
 
 The next library-only rows are taken from `export-inventory.md`, in order:
