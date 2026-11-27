@@ -164,6 +164,20 @@ orbital energies of `eht`, `pm3`, `xtb` (GFN2), `gfn1`, `gfn2` or `hf3c`, and
 also report the method string in lowercase, `homo_energy`, `lumo_energy`,
 `gap` and the underlying `orbital_energies`.
 
+Water at the measured defaults (σ=0.3 eV, 64 points, −30…5 eV):
+
+| Method | Orbitals | HOMO (eV) | LUMO (eV) | Gap (eV) |
+|---|---:|---:|---:|---:|
+| `eht` | 6 | −14.800000 | −8.431381 | 6.368619 |
+| `pm3` | 6 | −12.333422 | 4.078556 | 16.411978 |
+| `xtb` | 6 | −12.176981 | 2.462260 | 14.639242 |
+| `gfn1` | 8 | −13.620965 | −4.292050 | 9.328915 |
+| `gfn2` | 6 | −12.176981 | 2.462260 | 14.639242 |
+| `hf3c` | 7 | −10.645928 | 16.472897 | 27.118825 |
+
+Empty/non-finite geometries are `ValueError`/`{error}`; method parsing and
+`sigma/e_min/e_max/n_points` validation happen before the solve.
+
 ## Validation
 
 - **Grid match**: `len(energies) == len(total_dos) == n_points`.

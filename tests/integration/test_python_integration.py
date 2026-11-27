@@ -224,6 +224,44 @@ def test_dos_multimethod():
     assert len(result.energies) == len(result.total_dos)
     assert result.gap > 0.0
 
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    expected = {
+        "eht": (6, -14.800000000000008, -8.431381200943433, 6.368618799056575),
+        "pm3": (6, -12.3334224527889, 4.078555849741843, 16.41197830253074),
+        "xtb": (6, -12.176981451114704, 2.4622602093046475, 14.639241660419351),
+        "gfn1": (8, -13.620965073390353, -4.292050039586059, 9.328915033804295),
+        "gfn2": (6, -12.176981451114704, 2.4622602093046475, 14.639241660419351),
+        "hf3c": (7, -10.64592845477208, 16.472896732086202, 27.11882518685828),
+    }
+    for method, (n_orb, homo, lumo, gap) in expected.items():
+        dos = sci_form.compute_dos_multimethod(
+            [8, 1, 1], water, method, sigma=0.3, e_min=-30.0, e_max=5.0, n_points=64
+        )
+        assert dos.method == method
+        assert len(dos.energies) == len(dos.total_dos) == 64
+        assert len(dos.orbital_energies) == n_orb
+        assert dos.homo_energy == pytest.approx(homo, abs=1e-9)
+        assert dos.lumo_energy == pytest.approx(lumo, abs=1e-9)
+        assert dos.gap == pytest.approx(gap, abs=1e-9)
+        assert all(
+            math.isfinite(value)
+            for value in dos.energies + dos.total_dos + dos.orbital_energies
+        )
+
+    for coords in [water[:-1], water + [1.0], []]:
+        with pytest.raises(ValueError):
+            sci_form.compute_dos_multimethod([8, 1, 1], coords, "eht")
+    with pytest.raises(ValueError):
+        sci_form.compute_dos_multimethod(
+            [8, 1, 1],
+            [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0],
+            "eht",
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_dos_multimethod([], [], "eht")
+    with pytest.raises(ValueError):
+        sci_form.compute_dos_multimethod([8, 1, 1], water, "eht", sigma=0.0)
+
 
 def test_rmsd():
     result = sci_form.rmsd([0, 0, 0, 1, 0, 0], [0, 0, 0, 1, 0, 0])

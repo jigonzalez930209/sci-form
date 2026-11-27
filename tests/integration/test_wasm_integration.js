@@ -1902,6 +1902,39 @@ test('ALPB solvation and Born radii validate elements and parameters', () => {
   );
 });
 
+test('Multi-method DOS covers EHT/PM3/xTB/GFN/HF-3c and validates geometry', () => {
+  const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
+  const expected = {
+    eht: [6, -14.800000000000008, -8.431381200943433, 6.368618799056575],
+    pm3: [6, -12.3334224527889, 4.078555849741843, 16.41197830253074],
+    xtb: [6, -12.176981451114704, 2.4622602093046475, 14.639241660419351],
+    gfn1: [8, -13.620965073390353, -4.292050039586059, 9.328915033804295],
+    gfn2: [6, -12.176981451114704, 2.4622602093046475, 14.639241660419351],
+    hf3c: [7, -10.64592845477208, 16.472896732086202, 27.11882518685828],
+  };
+  for (const [method, [nOrb, homo, lumo, gap]] of Object.entries(expected)) {
+    const dos = JSON.parse(
+      wasm.compute_dos_multimethod('[8,1,1]', water, method, 0.3, -30, 5, 64),
+    );
+    assert(!dos.error, `${method} DOS error: ${dos.error}`);
+    assert(dos.method === method && dos.orbital_energies.length === nOrb, `${method} metadata`);
+    assert(Math.abs(dos.homo_energy - homo) < 1e-9, `${method} HOMO`);
+    assert(Math.abs(dos.lumo_energy - lumo) < 1e-9, `${method} LUMO`);
+    assert(Math.abs(dos.gap - gap) < 1e-9, `${method} gap`);
+    assert(dos.energies.every(Number.isFinite) && dos.total_dos.every(Number.isFinite), `${method} finite`);
+  }
+  for (const coords of [
+    '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
+    '[0,0,0,NaN,0,0,-0.24,0.93,0]',
+    '[]',
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_dos_multimethod('[8,1,1]', coords, 'eht', 0.3, -30, 5, 64)).error !== undefined,
+      'invalid multi-method DOS geometry must be an error',
+    );
+  }
+});
+
 test('Orbital mesh validates padding, isovalue and MO index', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const mesh = JSON.parse(

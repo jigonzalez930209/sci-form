@@ -305,6 +305,14 @@ fn compute_dos_multimethod(
             elements.len() * 3
         )));
     }
+    if elements.is_empty() {
+        return Err(crate::errors::value_error(
+            "empty geometry: at least one atom is required",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     sci_form_core::dos::validate_dos_params(sigma, e_min, e_max, n_points)
         .map_err(crate::errors::value_error)?;
     let positions = coords_to_positions(&coords);
@@ -323,7 +331,17 @@ fn compute_dos_multimethod(
         orbital_energies: r.orbital_energies,
         sigma: r.sigma,
     })
-    .map_err(engine_error)
+    .map_err(|message| {
+        if message.contains("non-finite")
+            || message.contains("empty geometry")
+            || message.contains("No EHT parameters")
+            || message.contains("invalid atomic")
+        {
+            crate::errors::value_error(message)
+        } else {
+            engine_error(message)
+        }
+    })
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
