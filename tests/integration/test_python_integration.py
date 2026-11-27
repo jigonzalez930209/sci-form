@@ -94,16 +94,41 @@ def test_canonical_smiles_is_order_independent():
 
 
 def test_charges():
-    result = sci_form.charges("CCO")
+    result = sci_form.compute_charges("CCO")
     assert len(result.charges) == 9
-    assert finite(*result.charges)
-    assert abs(result.total_charge) < 1e-6
+    assert result.iterations == 30
+    assert result.total_charge == pytest.approx(-2.7755575615628914e-17, abs=1e-15)
+    assert result.converged is True
+    assert result.charges[0] == pytest.approx(-0.04183875391825285, abs=1e-12)
+    assert sci_form.charges("CCO").total_charge == pytest.approx(
+        result.total_charge, abs=1e-15
+    )
+    for smiles in ["Q", "C(", "C1CC"]:
+        with pytest.raises(ValueError):
+            sci_form.compute_charges(smiles)
 
 
 def test_charges_configured():
-    result = sci_form.compute_charges_configured("CCO", max_iter=12)
+    result = sci_form.compute_charges_configured("CCO")
     assert len(result.charges) == 9
-    assert finite(*result.charges)
+    assert result.iterations == 6
+    assert result.converged is False
+    assert result.charges[0] == pytest.approx(-0.04182525705714308, abs=1e-12)
+    longer = sci_form.compute_charges_configured("CCO", max_iter=12)
+    assert longer.iterations == 12
+    assert longer.charges[0] == pytest.approx(-0.04183848615477239, abs=1e-12)
+    for kwargs in [
+        {"max_iter": 0},
+        {"initial_damping": 0.0},
+        {"initial_damping": 1.5},
+        {"initial_damping": float("nan")},
+        {"convergence_threshold": -1.0},
+        {"convergence_threshold": float("nan")},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_charges_configured("CCO", **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_charges_configured("C1CC")
 
 
 def test_sasa():
