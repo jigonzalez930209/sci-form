@@ -75,5 +75,8 @@ give 0, and the metric is symmetric.
 - TPSA reproduces the Ertl fragment values above.
 - ECFP is deterministic for a fixed radius and bit width; Tanimoto is 1 for
   identical molecules and 0 for disjoint fingerprints.
+- `compute_ecfp_batch` preserves input order and matches the single-molecule
+  fingerprints. `n_bits` must be at least 64; an empty SMILES list returns an
+  empty list. An invalid SMILES rejects the whole batch.
 - RMSD/Kabsch alignment is documented separately in
   [molecular alignment](./molecular-alignment).

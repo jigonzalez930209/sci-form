@@ -1501,6 +1501,22 @@ def test_bond_orders_and_metal_topology():
         sci_form.compute_topology([78], [float("nan"), 0.0, 0.0])
 
 
+def test_ecfp_batch_contract():
+    batch = sci_form.compute_ecfp_batch(["CCO", "c1ccccc1"], 2, 1024)
+    assert [fp.n_bits for fp in batch] == [1024, 1024]
+    single = sci_form.compute_ecfp("CCO", 2, 1024)
+    assert batch[0].on_bits == single.on_bits
+    assert batch[0].raw_features == single.raw_features
+    replay = sci_form.compute_ecfp_batch(["CCO", "c1ccccc1"], 2, 1024)
+    assert [fp.on_bits for fp in replay] == [fp.on_bits for fp in batch]
+    assert sci_form.compute_ecfp_batch([], 2, 1024) == []
+    for n_bits in (0, 63):
+        with pytest.raises(RuntimeError):
+            sci_form.compute_ecfp_batch(["CCO"], 2, n_bits)
+    with pytest.raises((ValueError, RuntimeError)):
+        sci_form.compute_ecfp_batch(["not_a_smiles"], 2, 1024)
+
+
 def test_optimize_framework():
     assert finite(sci_form.optimize_framework("CCO", CCO).energy)
 

@@ -3735,3 +3735,44 @@ fn active_learning_proposes_and_validates_the_request() {
         assert_eq!(out.status.code(), Some(1), "{request}");
     }
 }
+
+#[test]
+fn ecfp_batch_validates_bit_width_and_preserves_order() {
+    let out = Command::new(bin())
+        .args([
+            "ecfp-batch",
+            "[\"CCO\",\"c1ccccc1\"]",
+            "-r",
+            "2",
+            "-n",
+            "1024",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(0));
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(value.as_array().unwrap().len(), 2);
+    assert_eq!(value[0]["n_bits"], 1024);
+    assert_eq!(value[1]["n_bits"], 1024);
+    assert!(!value[0]["on_bits"].as_array().unwrap().is_empty());
+
+    let empty = Command::new(bin())
+        .args(["ecfp-batch", "[]", "-r", "2", "-n", "1024"])
+        .output()
+        .unwrap();
+    assert_eq!(empty.status.code(), Some(0));
+    assert_eq!(
+        serde_json::from_slice::<serde_json::Value>(&empty.stdout).unwrap(),
+        serde_json::json!([])
+    );
+
+    for args in [
+        vec!["ecfp-batch", "[\"CCO\"]", "-n", "0"],
+        vec!["ecfp-batch", "[\"CCO\"]", "-n", "63"],
+        vec!["ecfp-batch", "[\"not_a_smiles\"]", "-n", "1024"],
+        vec!["ecfp-batch", "notjson", "-n", "1024"],
+    ] {
+        let out = Command::new(bin()).args(args).output().unwrap();
+        assert_eq!(out.status.code(), Some(1));
+    }
+}

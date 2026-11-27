@@ -1086,7 +1086,8 @@ interface ECFPFingerprint {
 function compute_ecfp_batch(smiles_list_json: string, radius: number, n_bits: number): string
 ```
 
-Returns a JSON array of `ECFPFingerprint`, in input order.
+Returns a JSON array of `ECFPFingerprint`, in input order. `n_bits ≥ 64`; an
+empty list returns `[]` and any invalid SMILES returns an error object.
 
 ### `compute_tanimoto`
 

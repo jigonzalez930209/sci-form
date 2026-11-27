@@ -1380,7 +1380,8 @@ Extended-Connectivity Fingerprint (Morgan). `radius=2` is ECFP4, `radius=3` is E
 def compute_ecfp_batch(smiles_list: list[str], radius: int = 2, n_bits: int = 2048) -> list[ECFPFingerprint]
 ```
 
-Batch ECFP generation, in input order.
+Batch ECFP generation, in input order. `n_bits ≥ 64`; an empty list returns an
+empty list and any invalid SMILES rejects the batch.
 
 ### `compute_tanimoto`
 

@@ -3838,6 +3838,11 @@ pub fn compute_ecfp_batch(
     radius: usize,
     n_bits: usize,
 ) -> Result<Vec<rings::ecfp::ECFPFingerprint>, SciFormError> {
+    if n_bits < 64 {
+        return Err(SciFormError::validation(
+            "n_bits must be >= 64 for ECFP fingerprints",
+        ));
+    }
     let mols: Result<Vec<_>, _> = smiles_list
         .iter()
         .map(|s| graph::Molecule::from_smiles(s))
@@ -4220,6 +4225,28 @@ mod tests {
         assert!(compute_topology_checked(&[78], &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]).is_err());
         assert!(compute_topology_checked(&[78], &[[f64::NAN, 0.0, 0.0]]).is_err());
         assert!(compute_topology_checked(&[], &[]).is_err());
+    }
+
+    #[test]
+    fn test_compute_ecfp_batch_contract() {
+        let fps = compute_ecfp_batch(&["CCO", "c1ccccc1"], 2, 1024).unwrap();
+        assert_eq!(fps.len(), 2);
+        assert_eq!(fps[0].n_bits, 1024);
+        assert_eq!(fps[1].n_bits, 1024);
+        let single = compute_ecfp("CCO", 2, 1024).unwrap();
+        assert_eq!(fps[0].on_bits, single.on_bits);
+        assert_eq!(fps[0].raw_features, single.raw_features);
+        let again = compute_ecfp_batch(&["CCO", "c1ccccc1"], 2, 1024).unwrap();
+        assert_eq!(fps[0].on_bits, again[0].on_bits);
+        assert_eq!(fps[1].on_bits, again[1].on_bits);
+        assert_eq!(fps[0].raw_features, again[0].raw_features);
+
+        let empty = compute_ecfp_batch(&[], 2, 1024).unwrap();
+        assert!(empty.is_empty());
+        assert!(compute_ecfp_batch(&["CCO"], 2, 0).is_err());
+        assert!(compute_ecfp_batch(&["CCO"], 2, 63).is_err());
+        assert_eq!(compute_ecfp_batch(&["CCO"], 2, 64).unwrap()[0].n_bits, 64);
+        assert!(compute_ecfp_batch(&["not_a_smiles"], 2, 1024).is_err());
     }
 
     #[test]

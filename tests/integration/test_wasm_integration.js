@@ -947,6 +947,39 @@ test('Bond orders and metal coordination topology', () => {
   );
 });
 
+test('ECFP batch preserves order and validates bit width', () => {
+  const batch = JSON.parse(wasm.compute_ecfp_batch('["CCO","c1ccccc1"]', 2, 1024));
+  const single = JSON.parse(wasm.compute_ecfp('CCO', 2, 1024));
+  assert(batch.length === 2, `batch length = ${batch.length}`);
+  assert(batch[0].n_bits === 1024 && batch[1].n_bits === 1024, 'bit width');
+  assert(
+    JSON.stringify(batch[0].on_bits) === JSON.stringify(single.on_bits),
+    'batch matches single fingerprint',
+  );
+  assert(
+    JSON.stringify(batch[0].raw_features) === JSON.stringify(single.raw_features),
+    'raw features match',
+  );
+  const replay = JSON.parse(wasm.compute_ecfp_batch('["CCO","c1ccccc1"]', 2, 1024));
+  assert(
+    JSON.stringify(replay[0].on_bits) === JSON.stringify(batch[0].on_bits) &&
+      JSON.stringify(replay[1].on_bits) === JSON.stringify(batch[1].on_bits),
+    'deterministic replay',
+  );
+  assert(
+    JSON.parse(wasm.compute_ecfp_batch('[]', 2, 1024)).length === 0,
+    'empty batch',
+  );
+  assert(
+    JSON.parse(wasm.compute_ecfp_batch('["CCO"]', 2, 63)).error !== undefined,
+    'n_bits < 64 must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_ecfp_batch('["not_a_smiles"]', 2, 1024)).error !== undefined,
+    'invalid SMILES must be an error',
+  );
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

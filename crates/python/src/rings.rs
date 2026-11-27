@@ -63,6 +63,8 @@ pub(crate) struct ECFPFingerprintPy {
     radius: usize,
     #[pyo3(get)]
     density: f64,
+    #[pyo3(get)]
+    raw_features: Vec<u64>,
     /// Keep the inner rust struct for compute_tanimoto computation.
     inner: sci_form_core::rings::ecfp::ECFPFingerprint,
 }
@@ -82,6 +84,7 @@ fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> PyResult<ECFPFing
                 on_bits,
                 radius: fp.radius,
                 density,
+                raw_features: fp.raw_features.clone(),
                 inner: fp,
             }
         })
@@ -111,6 +114,7 @@ fn compute_ecfp_batch(
                         on_bits,
                         radius: fp.radius,
                         density,
+                        raw_features: fp.raw_features.clone(),
                         inner: fp,
                     }
                 })
