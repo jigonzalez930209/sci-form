@@ -494,10 +494,40 @@ def test_eht_orbital_mesh():
 
 def test_eht_gradient():
     assert finite(sci_form.compute_eht_gradient(E, C).rms_gradient)
+
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    gradient = sci_form.compute_eht_gradient([8, 1, 1], water)
+    assert gradient.energy == pytest.approx(92.57766304910245, abs=1e-6)
+    assert gradient.rms_gradient == pytest.approx(78.0929862371739, abs=1e-6)
+    assert gradient.max_gradient == pytest.approx(149.33940221766306, abs=1e-6)
+    flat = [component for vector in gradient.gradients for component in vector]
+    assert flat == pytest.approx(
+        [
+            2.8421709430404003e-09,
+            0.0,
+            -149.33940221766306,
+            -9.947598300641403e-09,
+            -103.52112082330221,
+            74.66970111238425,
+            -4.263256414560601e-09,
+            103.52112082046004,
+            74.66970110812099,
+        ],
+        abs=1e-6,
+    )
+    net = [sum(vector[i] for vector in gradient.gradients) for i in range(3)]
+    assert net == pytest.approx([0.0, 0.0, 0.0], abs=1e-6)
+
     with pytest.raises(ValueError):
         sci_form.compute_eht_gradient([8, 1], [0.0, 0.0])
     with pytest.raises(ValueError):
         sci_form.compute_eht_gradient([119], [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_eht_gradient([], [])
+    broken = water.copy()
+    broken[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_eht_gradient([8, 1, 1], broken)
 
 
 def test_optimize_geometry_eht():

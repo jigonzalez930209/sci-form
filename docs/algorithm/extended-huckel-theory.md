@@ -249,6 +249,19 @@ flowchart LR
 - The net gradient over all atoms is zero within numerical noise
   (translational invariance).
 
+For the PySCF water geometry
+`[0,0,0.1173, 0,0.7572,-0.4692, 0,-0.7572,-0.4692]`:
+
+```text
+energy       = 92.57766304910245 eV
+rms_gradient = 78.0929862371739 eV/Å
+max_gradient = 149.33940221766306 eV/Å
+Σ gradients  = (2.4e-9, 2.2e-9, 0.0) eV/Å
+```
+
+The gradient is the derivative of the band-plus-nuclear-repulsion surface, not
+a force; the BFGS optimizer receives its negative.
+
 `optimize_geometry_eht` feeds the same gradient to the shared BFGS engine and
 returns the optimized positions, the energy at each step and the convergence
 flags. `step_size` is the maximum BFGS step (default 0.2 Å); `max_steps`,
@@ -307,7 +320,7 @@ print(gradient.rms_gradient, gradient.max_gradient)
 ### TypeScript / WASM
 
 ```typescript
-import init, { eht_calculate, eht_orbital_grid_typed } from 'sci-form-wasm';
+import init, { eht_calculate, compute_eht_gradient, eht_orbital_grid_typed } from 'sci-form-wasm';
 
 await init();
 
@@ -325,6 +338,10 @@ console.log(`Gap  = ${result.gap.toFixed(2)} eV`);
 // Orbital volume as a flat Float32Array (Nx × Ny × Nz)
 const orbital = eht_orbital_grid_typed(elements, coords, result.homo_index, 0.2);
 // orbital: Float32Array — ready for Three.js Data3DTexture
+
+const gradient = JSON.parse(compute_eht_gradient(elements, coords));
+console.log(`E = ${gradient.energy.toFixed(3)} eV, ` +
+  `RMS gradient = ${gradient.rms_gradient.toFixed(3)} eV/Å`);
 ```
 
 ### Orbital mesh validation

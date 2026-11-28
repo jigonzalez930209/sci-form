@@ -731,6 +731,34 @@ test('CISD water spectrum and n_states validation', () => {
   );
 });
 
+test('EHT gradient agrees with the Python surface and is translation invariant', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const g = JSON.parse(wasm.compute_eht_gradient('[8,1,1]', water));
+  assert(!g.error, `EHT gradient error: ${g.error}`);
+  assert(Math.abs(g.energy - 92.57766304910245) < 1e-6, 'EHT surface energy');
+  assert(Math.abs(g.rms_gradient - 78.0929862371739) < 1e-6, 'EHT RMS gradient');
+  assert(Math.abs(g.max_gradient - 149.33940221766306) < 1e-6, 'EHT max gradient');
+  assert(g.gradients.length === 3, 'one gradient per atom');
+  const net = [0, 1, 2].map((axis) =>
+    g.gradients.reduce((sum, vector) => sum + vector[axis], 0),
+  );
+  for (const component of net) {
+    assert(Math.abs(component) < 1e-6, `net gradient ${component}`);
+  }
+
+  for (const [elements, coords] of [
+    ['[]', '[]'],
+    ['[8,1]', '[0,0]'],
+    ['[119]', '[0,0,0]'],
+    ['[8,1,1]', '[0,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_eht_gradient(elements, coords)).error !== undefined,
+      `invalid EHT gradient input ${elements} ${coords} must be an error`,
+    );
+  }
+});
+
 test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const pop = JSON.parse(wasm.compute_population('[8,1,1]', water));
