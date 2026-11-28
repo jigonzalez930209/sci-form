@@ -764,6 +764,32 @@ for peak in &cl35 {
 
 ---
 
+### `predict_nmr_shifts_with_hose_database`
+
+```rust
+pub fn predict_nmr_shifts_with_hose_database(
+    smiles: &str,
+    database: &nmr::HoseDatabase,
+) -> Result<nmr::NmrShiftResult, SciFormError>
+```
+
+Runs the built-in additivity prediction and replaces matching ¹H/¹³C values
+with the longest-prefix HOSE entry. The result notes how many shifts were
+overridden; an empty database leaves every built-in value and adds a note.
+
+`HoseDatabase::from_json` and `from_csv` reject empty HOSE codes, elements
+outside `1..=118`, non-finite shifts, short CSV rows and invalid counts.
+`HoseDatabase::validate` checks a hand-built database, and `lookup` ignores
+malformed records pushed directly instead of applying a NaN shift.
+
+```rust
+let db = sci_form::nmr::HoseDatabase::from_csv("C/H,H,H,1,0.9,10")?;
+let shifts = sci_form::predict_nmr_shifts_with_hose_database("CCO", &db)?;
+println!("{} H shifts", shifts.h_shifts.len());
+```
+
+---
+
 ### `compute_giao_nmr`
 
 ```rust

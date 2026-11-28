@@ -366,9 +366,25 @@ impl HoseDatabase {
         self.entries.is_empty()
     }
 
-    /// Add one record.
+    /// Add one record without parsing.
+    ///
+    /// The record should have a non-empty HOSE code, an element in `1..=118`
+    /// and a finite shift. [`HoseDatabase::lookup`] ignores malformed records,
+    /// and [`HoseDatabase::validate`] reports them. Prefer
+    /// [`HoseDatabase::from_json`] or [`HoseDatabase::from_csv`] for untrusted
+    /// input.
     pub fn push(&mut self, entry: HoseDatabaseEntry) {
         self.entries.push(entry);
+    }
+
+    /// Validate every stored record.
+    ///
+    /// # Errors
+    ///
+    /// Returns the index and reason for the first record with an empty HOSE
+    /// code, an element outside `1..=118`, or a non-finite shift.
+    pub fn validate(&self) -> Result<(), String> {
+        validate_entries(&self.entries)
     }
 
     /// Load a database from a JSON or CSV/TSV file.
@@ -405,6 +421,7 @@ impl HoseDatabase {
             Payload::Array(entries) => entries,
             Payload::Wrapped { entries } => entries,
         };
+        validate_entries(&entries)?;
         Ok(Self { entries })
     }
 
@@ -424,8 +441,13 @@ impl HoseDatabase {
                 // tail from the right and keep the remaining fields as the code.
                 line.split(',').map(str::trim).collect()
             };
-            if fields.len() < 3 || fields[0].eq_ignore_ascii_case("hose") {
+            if fields[0].eq_ignore_ascii_case("hose") {
                 continue;
+            }
+            if fields.len() < 3 {
+                return Err(format!(
+                    "invalid HOSE CSV row '{line}': expected at least 3 fields"
+                ));
             }
 
             let (hose, element_field, shift_field, count_field) = if tab_separated {
@@ -461,15 +483,20 @@ impl HoseDatabase {
             let shift_ppm: f64 = shift_field
                 .parse()
                 .map_err(|error| format!("invalid shift '{shift_field}': {error}"))?;
-            let count = count_field
-                .and_then(|value| value.parse().ok())
-                .unwrap_or(1);
-            entries.push(HoseDatabaseEntry {
+            let count = match count_field {
+                Some(value) => value
+                    .parse()
+                    .map_err(|error| format!("invalid count '{value}': {error}"))?,
+                None => 1,
+            };
+            let entry = HoseDatabaseEntry {
                 hose,
                 element,
                 shift_ppm,
                 count,
-            });
+            };
+            validate_entry(&entry)?;
+            entries.push(entry);
         }
         Ok(Self { entries })
     }
@@ -487,11 +514,9 @@ impl HoseDatabase {
                     hose_code.spheres[1..=radius].join("/")
                 )
             };
-            if let Some(entry) = self
-                .entries
-                .iter()
-                .find(|entry| entry.element == nucleus && entry.hose == prefix)
-            {
+            if let Some(entry) = self.entries.iter().find(|entry| {
+                entry_is_valid(entry) && entry.element == nucleus && entry.hose == prefix
+            }) {
                 return Some(HoseShiftLookup {
                     atom_index: hose_code.atom_index,
                     element: nucleus,
@@ -506,9 +531,42 @@ impl HoseDatabase {
     }
 }
 
+fn validate_entry(entry: &HoseDatabaseEntry) -> Result<(), String> {
+    if entry.hose.trim().is_empty() {
+        return Err("HOSE code must not be empty".to_string());
+    }
+    if entry.element == 0 || entry.element > 118 {
+        return Err(format!("element {} is out of range 1..=118", entry.element));
+    }
+    if !entry.shift_ppm.is_finite() {
+        return Err(format!(
+            "shift_ppm must be finite (got {})",
+            entry.shift_ppm
+        ));
+    }
+    Ok(())
+}
+
+fn validate_entries(entries: &[HoseDatabaseEntry]) -> Result<(), String> {
+    for (index, entry) in entries.iter().enumerate() {
+        validate_entry(entry).map_err(|error| format!("HOSE database entry {index}: {error}"))?;
+    }
+    Ok(())
+}
+
+fn entry_is_valid(entry: &HoseDatabaseEntry) -> bool {
+    !entry.hose.trim().is_empty()
+        && entry.element != 0
+        && entry.element <= 118
+        && entry.shift_ppm.is_finite()
+}
+
 fn parse_element(value: &str) -> Result<u8, String> {
     if let Ok(z) = value.parse::<u8>() {
-        return Ok(z);
+        if (1..=118).contains(&z) {
+            return Ok(z);
+        }
+        return Err(format!("atomic number {z} is out of range 1..=118"));
     }
     match value {
         "H" => Ok(1),
@@ -630,6 +688,64 @@ mod tests {
         let hit = db.lookup(carbon, 6).expect("sphere-1 fallback");
         assert_eq!(hit.shift_ppm, 17.5);
         assert_eq!(hit.match_radius, 1);
+    }
+
+    #[test]
+    fn external_hose_database_rejects_malformed_records() {
+        for csv in [
+            "C/H,H,H,0,1.0",
+            "C/H,H,H,119,1.0",
+            "C/H,H,H,1,NaN",
+            "C/H,H,H,1,inf",
+            ",1,1.0",
+            "C/H,1",
+            "C/H,1,not-a-number",
+        ] {
+            assert!(
+                HoseDatabase::from_csv(csv).is_err(),
+                "CSV should be rejected: {csv}"
+            );
+        }
+        assert!(HoseDatabase::from_csv("C/H\t1\tNaN").is_err());
+        assert!(HoseDatabase::from_csv("C/H\t1\t1.0\tbad").is_err());
+
+        for json in [
+            r#"[{"hose":"","element":1,"shift_ppm":1.0}]"#,
+            r#"[{"hose":"C/H","element":0,"shift_ppm":1.0}]"#,
+            r#"[{"hose":"C/H","element":119,"shift_ppm":1.0}]"#,
+            r#"[{"hose":"C/H","element":1,"shift_ppm":1e999}]"#,
+        ] {
+            assert!(
+                HoseDatabase::from_json(json).is_err(),
+                "JSON should be rejected: {json}"
+            );
+        }
+    }
+
+    #[test]
+    fn external_hose_database_ignores_malformed_pushed_records() {
+        let mol = Molecule::from_smiles("CCO").unwrap();
+        let code = generate_hose_codes(&mol, 2)
+            .into_iter()
+            .find(|code| code.element == 6)
+            .unwrap();
+        let mut db = HoseDatabase::new();
+        db.push(HoseDatabaseEntry {
+            hose: code.full_code.clone(),
+            element: 6,
+            shift_ppm: f64::NAN,
+            count: 1,
+        });
+        assert!(db.lookup(&code, 6).is_none());
+        assert!(db.validate().is_err());
+
+        db.push(HoseDatabaseEntry {
+            hose: String::new(),
+            element: 6,
+            shift_ppm: 1.0,
+            count: 1,
+        });
+        assert!(db.lookup(&code, 6).is_none());
     }
 
     #[test]

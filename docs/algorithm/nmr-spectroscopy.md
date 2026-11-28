@@ -52,6 +52,15 @@ negative, fractional, non-finite or oversized radii.
 
 The built-in tables cover common organic environments. For larger coverage, `nmr::HoseDatabase` loads an external JSON/CSV/TSV export from NMRShiftDB2 or SDBS and `predict_chemical_shifts_with_hose_database` replaces ¹H/¹³C values on a longest-prefix match. The database data is not bundled (CC-BY-SA review is external).
 
+`HoseDatabase::from_json` accepts an array of `{hose, element, shift_ppm, count}`
+records or an object with an `entries` array. `from_csv` accepts comma- or
+tab-separated `hose,element,shift_ppm[,count]`, with `#` comments and an
+optional header.
+Both loaders reject empty HOSE codes, elements outside `1..=118`, non-finite
+shifts, short data rows and unparseable counts. A hand-built database can call
+`validate()`; `lookup` ignores malformed records pushed directly. An empty
+database keeps the built-in shifts and adds a note.
+
 ### Chemical Shift Prediction
 
 The predicted shift for atom $i$ is a combination of:

@@ -1278,6 +1278,40 @@ mod tests {
     }
 
     #[test]
+    fn external_hose_database_csv_overrides_and_empty_database_keeps_builtin() {
+        use super::super::hose::{generate_hose_codes, HoseDatabase};
+
+        let mol = Molecule::from_smiles("CCO").unwrap();
+        let codes = generate_hose_codes(&mol, 5);
+        let target = codes.iter().find(|code| code.element == 1).unwrap();
+        let csv = format!("{},{},4.321\n", target.full_code, target.element);
+        let database = HoseDatabase::from_csv(&csv).unwrap();
+        let result = predict_chemical_shifts_with_hose_database(&mol, &database);
+        let shifted = result
+            .h_shifts
+            .iter()
+            .find(|shift| shift.atom_index == target.atom_index)
+            .unwrap();
+        assert!((shifted.shift_ppm - 4.321).abs() < 1e-12);
+        assert!(shifted.environment.starts_with("HOSE:"));
+        let override_note = result
+            .notes
+            .iter()
+            .find(|note| note.contains("overrode"))
+            .expect("override note");
+        assert!(override_note.contains("overrode 3 of 8"), "{override_note}");
+        assert!(result
+            .h_shifts
+            .iter()
+            .all(|shift| shift.shift_ppm.is_finite()));
+
+        let empty = HoseDatabase::new();
+        let base = predict_chemical_shifts_with_hose_database(&mol, &empty);
+        assert!(base.notes.iter().any(|note| note.contains("empty")));
+        assert_eq!(base.h_shifts.len(), result.h_shifts.len());
+    }
+
+    #[test]
     fn external_hose_database_overrides_matching_shifts() {
         use super::super::hose::{generate_hose_codes, HoseDatabase, HoseDatabaseEntry};
 
