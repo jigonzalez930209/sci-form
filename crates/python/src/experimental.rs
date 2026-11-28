@@ -1165,11 +1165,26 @@ mod alpha_periodic_py {
     /// the capacity is `2 * n_bands * n_kpoints`.
     #[pyfunction]
     pub fn validate_electron_count(
-        n_electrons: usize,
-        n_bands: usize,
-        n_kpoints: usize,
+        n_electrons: f64,
+        n_bands: f64,
+        n_kpoints: f64,
     ) -> PyResult<bool> {
-        Ok(n_bands > 0 && n_kpoints > 0 && n_electrons <= 2 * n_bands.saturating_mul(n_kpoints))
+        for (label, value) in [
+            ("n_electrons", n_electrons),
+            ("n_bands", n_bands),
+            ("n_kpoints", n_kpoints),
+        ] {
+            if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
+                return Err(crate::errors::value_error(format!(
+                    "{label} must be a finite integer >= 0"
+                )));
+            }
+        }
+        let n_electrons = n_electrons as usize;
+        let n_bands = n_bands as usize;
+        let n_kpoints = n_kpoints as usize;
+        let capacity = n_bands.saturating_mul(n_kpoints).saturating_mul(2);
+        Ok(n_bands > 0 && n_kpoints > 0 && n_electrons <= capacity)
     }
 
     /// Verify that k-mesh weights sum to 1 within a tolerance.

@@ -2562,15 +2562,22 @@ pub fn bz_integrate_vector(vectors_json: &str, weights_json: &str) -> String {
 /// the capacity is `2 * n_bands * n_kpoints`.
 #[cfg(feature = "alpha-periodic-linear")]
 #[wasm_bindgen]
-pub fn validate_electron_count_wasm(
-    n_electrons: usize,
-    n_bands: usize,
-    n_kpoints: usize,
-) -> String {
+pub fn validate_electron_count_wasm(n_electrons: f64, n_bands: f64, n_kpoints: f64) -> String {
+    let mut values = [n_electrons, n_bands, n_kpoints];
+    for (label, value) in ["n_electrons", "n_bands", "n_kpoints"]
+        .into_iter()
+        .zip(&mut values)
+    {
+        if !value.is_finite() || *value < 0.0 || value.fract() != 0.0 {
+            return json_error(&format!("{label} must be a finite integer >= 0"));
+        }
+    }
+    let n_electrons = n_electrons as usize;
+    let n_bands = n_bands as usize;
+    let n_kpoints = n_kpoints as usize;
+    let capacity = n_bands.saturating_mul(n_kpoints).saturating_mul(2);
     serde_json::json!({
-        "valid": n_bands > 0
-            && n_kpoints > 0
-            && n_electrons <= 2 * n_bands.saturating_mul(n_kpoints)
+        "valid": n_bands > 0 && n_kpoints > 0 && n_electrons <= capacity
     })
     .to_string()
 }
@@ -2581,7 +2588,7 @@ pub fn validate_electron_count_wasm(
 /// WASM namespace; the canonical name is exported as well (blocker C-H1).
 #[cfg(feature = "alpha-periodic-linear")]
 #[wasm_bindgen]
-pub fn validate_electron_count(n_electrons: usize, n_bands: usize, n_kpoints: usize) -> String {
+pub fn validate_electron_count(n_electrons: f64, n_bands: f64, n_kpoints: f64) -> String {
     validate_electron_count_wasm(n_electrons, n_bands, n_kpoints)
 }
 

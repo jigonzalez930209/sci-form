@@ -2174,6 +2174,19 @@ bin, kcal/mol), `n_blocks` and `block_size`. A `block_size` that leaves only one
 `ValueError`; empty traces, non-finite CV/bias values, invalid grids and weight
 overflow/underflow are also rejected. A non-finite surface is never returned.
 
+### Periodic validators
+
+```python
+def validate_electron_count(n_electrons: int, n_bands: int, n_kpoints: int) -> bool
+def validate_kmesh_weights(weights: list[float], tolerance: float) -> bool
+```
+
+`validate_electron_count` requires three finite non-negative integers and
+reports whether `n_electrons <= 2 * n_bands * n_kpoints` (zero bands/k-points
+is invalid). The capacity saturates on overflow instead of wrapping. Fractional,
+negative or non-finite counts raise `ValueError`. `validate_kmesh_weights`
+rejects negative/non-finite weights and tolerances with `False`.
+
 The deprecated aliases follow exactly the same rule as the stable ones: they still work, they emit
 a `DeprecationWarning`, and they will be removed in a future major release.
 

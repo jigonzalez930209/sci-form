@@ -4255,6 +4255,43 @@ mod tests {
     }
 
     #[test]
+    fn deprecated_get_aliases_match_their_canonical_functions() {
+        let elements = [6u8, 1, 1, 1, 1, 26, 17, 17, 17];
+        #[allow(deprecated)]
+        {
+            assert_eq!(
+                serde_json::to_value(get_eht_support(&elements)).unwrap(),
+                serde_json::to_value(eht_support(&elements)).unwrap()
+            );
+            assert_eq!(
+                serde_json::to_value(get_system_capabilities(&elements)).unwrap(),
+                serde_json::to_value(system_capabilities(&elements)).unwrap()
+            );
+            assert_eq!(
+                serde_json::to_value(get_system_method_plan(&elements)).unwrap(),
+                serde_json::to_value(system_method_plan(&elements)).unwrap()
+            );
+        }
+        for elements in [vec![], vec![0], vec![119]] {
+            #[allow(deprecated)]
+            {
+                assert_eq!(
+                    serde_json::to_value(get_eht_support(&elements)).unwrap(),
+                    serde_json::to_value(eht_support(&elements)).unwrap()
+                );
+                assert_eq!(
+                    serde_json::to_value(get_system_capabilities(&elements)).unwrap(),
+                    serde_json::to_value(system_capabilities(&elements)).unwrap()
+                );
+                assert_eq!(
+                    serde_json::to_value(get_system_method_plan(&elements)).unwrap(),
+                    serde_json::to_value(system_method_plan(&elements)).unwrap()
+                );
+            }
+        }
+    }
+
+    #[test]
     fn test_pt_system_routes_to_uff_when_experimental_disabled() {
         let smiles = "[Pt](Cl)(Cl)([NH3])[NH3]";
         let mol = parse(smiles).expect("Pt example should parse");

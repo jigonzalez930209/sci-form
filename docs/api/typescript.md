@@ -117,7 +117,12 @@ for the older spelling: `eht_calculate` (alias of `solve_eht`), `eht_or_uff_fall
 `compute_eht_or_uff_fallback`), `get_eht_support` / `get_system_capabilities` /
 `get_system_method_plan` (aliases of the `get_`-less names), `pack_batch_arrow` (alias of
 `pack_conformers`), `compute_ml_properties` and `compute_molecular_descriptors` (deprecated
-aliases of `predict_ml_properties` and `compute_ml_descriptors`).
+aliases of `predict_ml_properties` and `compute_ml_descriptors`). The historical
+`*_wasm` spellings (`validate_electron_count_wasm`, `validate_kmesh_weights_wasm`,
+`chart_to_json_wasm`, `chart_from_json_wasm`, `validate_chart_schema_wasm`,
+`pack_chart_payload_wasm`, `bz_integrate_scalar_wasm`, `bz_integrate_vector_wasm`,
+`extract_kinetics_diagnostics_wasm`) remain as byte-identical aliases of the
+canonical names.
 
 ---
 
@@ -2022,6 +2027,20 @@ reference couple must transfer the same number of electrons, its potential
 must be finite and both reference SMILES non-empty. A self-reference returns
 exactly the supplied reference potential. See
 [pKa and redox](/algorithm/redox-pka).
+
+### `validate_electron_count` / `validate_kmesh_weights`
+
+```typescript
+function validate_electron_count(n_electrons: number, n_bands: number, n_kpoints: number): string
+function validate_kmesh_weights(weights_json: string, tolerance: number): string
+```
+
+`validate_electron_count` returns `{"valid": bool}` after checking that all
+three counts are finite, non-negative integers; the capacity
+`2 * n_bands * n_kpoints` saturates instead of wrapping on overflow. Zero
+bands or k-points reports `valid: false`. Fractional, negative or non-finite
+counts return `{"error": ...}`. `validate_kmesh_weights` accepts finite,
+non-negative weights and a finite non-negative tolerance.
 
 ---
 

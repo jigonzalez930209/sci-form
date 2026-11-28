@@ -1872,6 +1872,16 @@ def test_periodic_kmesh_bloch_and_electron_validation():
     assert not sci_form.validate_electron_count(65, 4, 8)
     assert not sci_form.validate_electron_count(0, 0, 8)
     assert not sci_form.validate_electron_count(0, 4, 0)
+    assert sci_form.validate_electron_count(1e9, 1e9, 1e9)
+    for args in [
+        (-1, 4, 8),
+        (64, 4.5, 8),
+        (64, 4, 8.5),
+        (float("nan"), 4, 8),
+        (64, float("inf"), 8),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.validate_electron_count(*args)
 
     ragged = [
         {"matrix": [[1.0]], "translation": [0, 0, 0]},

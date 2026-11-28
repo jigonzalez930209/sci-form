@@ -445,6 +445,23 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
   assert(capacity(64, 4, 8), '64 electrons fit in 2*4*8 states');
   assert(!capacity(65, 4, 8), '65 electrons do not fit');
   assert(!capacity(0, 0, 8), 'zero bands is not a calculation');
+  assert(capacity(1e9, 1e9, 1e9), 'huge capacity must saturate, not wrap');
+  assert(
+    wasm.validate_electron_count_wasm(64, 4, 8) === wasm.validate_electron_count(64, 4, 8),
+    'validate_electron_count alias parity',
+  );
+  for (const args of [
+    [-1, 4, 8],
+    [64, 4.5, 8],
+    [64, 4, 8.5],
+    [Number.NaN, 4, 8],
+    [64, Number.POSITIVE_INFINITY, 8],
+  ]) {
+    assert(
+      JSON.parse(wasm.validate_electron_count(...args)).error !== undefined,
+      `invalid capacity arguments ${args} must be errors`,
+    );
+  }
 
   const ragged = [
     { matrix: [[1.0]], translation: [0, 0, 0] },
@@ -479,6 +496,11 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
   assert(
     JSON.parse(wasm.validate_kmesh_weights('[-0.5,1.5]', 1e-12)).valid === false,
     'negative weights must not validate',
+  );
+  assert(
+    wasm.validate_kmesh_weights_wasm('[0.5,0.5]', 1e-12) ===
+      wasm.validate_kmesh_weights('[0.5,0.5]', 1e-12),
+    'validate_kmesh_weights alias parity',
   );
 });
 
@@ -671,6 +693,20 @@ test('Chart JSON round-trip and schema validation', () => {
       series_id: 's', label: 'S', x: [0, 1], y: [0, 1], x_unit: 'V', y_unit: 'A',
     }],
   };
+  const chartJson = JSON.stringify(chart);
+  assert(wasm.chart_to_json_wasm(chartJson) === wasm.chart_to_json(chartJson), 'chart_to_json alias');
+  assert(
+    wasm.chart_from_json_wasm(chartJson) === wasm.chart_from_json(chartJson),
+    'chart_from_json alias',
+  );
+  assert(
+    wasm.validate_chart_schema_wasm(chartJson) === wasm.validate_chart_schema(chartJson),
+    'validate_chart_schema alias',
+  );
+  assert(
+    wasm.pack_chart_payload_wasm(chartJson) === wasm.pack_chart_payload(chartJson),
+    'pack_chart_payload alias',
+  );
   const wrapped = JSON.parse(wasm.chart_to_json(JSON.stringify(chart)));
   assert(wrapped.format === 'json' && wrapped.version === '1.0', 'wrapper metadata');
   assert(JSON.parse(wasm.chart_from_json(JSON.stringify(wrapped))).title === 't');
@@ -2675,6 +2711,12 @@ test('EHT support metadata and alias agree', () => {
     JSON.stringify(JSON.parse(wasm.get_eht_support('[26,17,17]'))) === JSON.stringify(iron),
     'get_eht_support alias',
   );
+  for (const input of ['[]', '[0]', '[118]', 'notjson']) {
+    assert(
+      wasm.get_eht_support(input) === wasm.eht_support(input),
+      `get_eht_support parity for ${input}`,
+    );
+  }
 });
 
 test('System capabilities handle empty and invalid element sets', () => {
@@ -2704,6 +2746,16 @@ test('System capabilities handle empty and invalid element sets', () => {
       JSON.stringify(JSON.parse(wasm.system_method_plan('[6,1,1,1,1]'))),
     'get_system_method_plan alias',
   );
+  for (const input of ['[]', '[0]', '[119]', 'notjson']) {
+    assert(
+      wasm.get_system_capabilities(input) === wasm.system_capabilities(input),
+      `get_system_capabilities parity for ${input}`,
+    );
+    assert(
+      wasm.get_system_method_plan(input) === wasm.system_method_plan(input),
+      `get_system_method_plan parity for ${input}`,
+    );
+  }
 });
 
 test('ANI validates geometry and element coverage', () => {
