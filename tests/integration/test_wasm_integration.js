@@ -2970,6 +2970,25 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   );
 });
 
+test('NMR shifts validate SMILES and report ethanol values', () => {
+  const result = JSON.parse(wasm.predict_nmr_shifts('CCO'));
+  assert(result.h_shifts.length === 6 && result.c_shifts.length === 2, 'ethanol shift counts');
+  assert(result.h_shifts[0].shift_ppm === 0.9 && result.h_shifts[0].environment === 'sp3_methyl', 'methyl H');
+  assert(Math.abs(result.h_shifts[3].shift_ppm - 2.0120000000000005) < 1e-12, 'methylene H');
+  assert(result.h_shifts[5].shift_ppm === 2.5, 'OH H');
+  assert(result.c_shifts[0].shift_ppm === 20.0, 'methyl C');
+  assert(Math.abs(result.c_shifts[1].shift_ppm - 36.900000000000006) < 1e-12, 'methylene C');
+  assert(
+    result.h_shifts.concat(result.c_shifts).every(
+      (shift) => Number.isFinite(shift.shift_ppm) && shift.confidence >= 0 && shift.confidence <= 1,
+    ),
+    'finite shift payload',
+  );
+  for (const smiles of ['', '   ', 'Q', 'C1CC']) {
+    assert(JSON.parse(wasm.predict_nmr_shifts(smiles)).error !== undefined, `invalid shift SMILES '${smiles}'`);
+  }
+});
+
 test('NMR shifts for one nucleus validate labels and SMILES', () => {
   const h = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '1H'));
   assert(Array.isArray(h) && h.length === 6, 'H shifts');

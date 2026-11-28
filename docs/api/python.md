@@ -1326,7 +1326,8 @@ def predict_nmr_shifts(smiles: str) -> NmrShiftResult
 Representative chemical shifts for the default nucleus of each element. Shifts in **ppm**, no 3D
 geometry needed. The legacy per-element fields (`h_shifts`, `c_shifts`, `f_shifts`, `p_shifts`,
 `n_shifts`, `b_shifts`, `si_shifts`, `se_shifts`, `o_shifts`, `s_shifts`) plus `other_shifts`
-cover the whole registry.
+cover the whole registry. Empty/whitespace or malformed SMILES raise `ValueError`; non-finite
+shifts or confidences outside `0..1` are numerical errors.
 
 > **Deprecated alias:** `nmr_shifts` → `predict_nmr_shifts`.
 

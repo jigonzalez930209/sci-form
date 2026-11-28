@@ -889,9 +889,23 @@ def test_assign_peaks():
 
 
 def test_nmr_shifts():
-    result = sci_form.nmr_shifts("CCO")
-    assert len(result.h_shifts) > 0
-    assert len(result.c_shifts) > 0
+    result = sci_form.predict_nmr_shifts("CCO")
+    assert len(result.h_shifts) == 6
+    assert len(result.c_shifts) == 2
+    assert result.h_shifts[0].shift_ppm == 0.9
+    assert result.h_shifts[0].environment == "sp3_methyl"
+    assert result.h_shifts[0].confidence == 0.75
+    assert result.h_shifts[3].shift_ppm == pytest.approx(2.0120000000000005, abs=1e-12)
+    assert result.h_shifts[5].shift_ppm == 2.5
+    assert result.c_shifts[0].shift_ppm == 20.0
+    assert result.c_shifts[1].shift_ppm == pytest.approx(36.900000000000006, abs=1e-12)
+    assert all(
+        math.isfinite(shift.shift_ppm) and 0.0 <= shift.confidence <= 1.0
+        for shift in result.h_shifts + result.c_shifts
+    )
+    for smiles in ("", "   ", "Q", "C1CC"):
+        with pytest.raises(ValueError):
+            sci_form.predict_nmr_shifts(smiles)
 
 
 def test_nmr_shifts_for_nucleus_contract():

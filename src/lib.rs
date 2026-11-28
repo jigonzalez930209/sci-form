@@ -2545,8 +2545,15 @@ pub fn compute_roa_spectrum(
 ///
 /// Returns `Err` if the SMILES string cannot be parsed.
 pub fn predict_nmr_shifts(smiles: &str) -> Result<nmr::NmrShiftResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
-    Ok(nmr::predict_chemical_shifts(&mol))
+    let result = nmr::predict_chemical_shifts(&mol);
+    validate_nmr_shift_result(&result, mol.graph.node_count())?;
+    Ok(result)
 }
 
 /// Predict NMR chemical shifts using an external HOSE database.
@@ -2562,10 +2569,15 @@ pub fn predict_nmr_shifts_with_hose_database(
     smiles: &str,
     database: &nmr::HoseDatabase,
 ) -> Result<nmr::NmrShiftResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
-    Ok(nmr::predict_chemical_shifts_with_hose_database(
-        &mol, database,
-    ))
+    let result = nmr::predict_chemical_shifts_with_hose_database(&mol, database);
+    validate_nmr_shift_result(&result, mol.graph.node_count())?;
+    Ok(result)
 }
 
 /// Predict chemical shifts for a specific NMR nucleus from SMILES.
@@ -2590,7 +2602,9 @@ pub fn predict_nmr_shifts_for_nucleus(
     }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let nucleus = parse_nmr_nucleus(nucleus)?;
-    Ok(nmr::predict_chemical_shifts_for_nucleus(&mol, nucleus))
+    let shifts = nmr::predict_chemical_shifts_for_nucleus(&mol, nucleus);
+    validate_chemical_shifts(&shifts, mol.graph.node_count())?;
+    Ok(shifts)
 }
 
 /// Predict J-coupling constants for a molecule.
@@ -2620,6 +2634,53 @@ pub fn predict_nmr_couplings(
         validation::validate_geometry(&elements, positions)?;
     }
     Ok(nmr::predict_j_couplings(&mol, positions))
+}
+
+fn validate_nmr_shift_result(
+    result: &nmr::NmrShiftResult,
+    atom_count: usize,
+) -> Result<(), SciFormError> {
+    for shifts in [
+        &result.h_shifts,
+        &result.c_shifts,
+        &result.f_shifts,
+        &result.p_shifts,
+        &result.n_shifts,
+        &result.b_shifts,
+        &result.si_shifts,
+        &result.se_shifts,
+        &result.o_shifts,
+        &result.s_shifts,
+    ] {
+        validate_chemical_shifts(shifts, atom_count)?;
+    }
+    for series in &result.other_shifts {
+        validate_chemical_shifts(&series.shifts, atom_count)?;
+    }
+    Ok(())
+}
+
+fn validate_chemical_shifts(
+    shifts: &[nmr::ChemicalShift],
+    atom_count: usize,
+) -> Result<(), SciFormError> {
+    for shift in shifts {
+        if shift.atom_index >= atom_count {
+            return Err(SciFormError::numerical(format!(
+                "NMR shift references atom {} outside the {atom_count}-atom molecule",
+                shift.atom_index
+            )));
+        }
+        if !shift.shift_ppm.is_finite()
+            || !shift.confidence.is_finite()
+            || !(0.0..=1.0).contains(&shift.confidence)
+        {
+            return Err(SciFormError::numerical(
+                "NMR shift contains a non-finite value or invalid confidence",
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn parse_nmr_nucleus(nucleus: &str) -> Result<nmr::NmrNucleus, SciFormError> {
@@ -5114,6 +5175,28 @@ mod tests {
         assert!(predict_ensemble_from_smiles("").unwrap_err().is_parse());
         assert!(predict_ensemble_from_smiles("   ").unwrap_err().is_parse());
         assert!(predict_ensemble_from_smiles("Q").unwrap_err().is_parse());
+    }
+
+    #[test]
+    fn test_predict_nmr_shifts_values_and_empty() {
+        let result = predict_nmr_shifts("CCO").unwrap();
+        assert_eq!(result.h_shifts.len(), 6);
+        assert_eq!(result.c_shifts.len(), 2);
+        assert_eq!(result.h_shifts[0].shift_ppm, 0.9);
+        assert_eq!(result.h_shifts[0].environment, "sp3_methyl");
+        assert_eq!(result.h_shifts[0].confidence, 0.75);
+        assert!((result.h_shifts[3].shift_ppm - 2.0120000000000005).abs() < 1e-12);
+        assert_eq!(result.h_shifts[5].shift_ppm, 2.5);
+        assert_eq!(result.c_shifts[0].shift_ppm, 20.0);
+        assert!((result.c_shifts[1].shift_ppm - 36.900000000000006).abs() < 1e-12);
+        assert!(result.other_shifts.iter().all(|series| series
+            .shifts
+            .iter()
+            .all(|shift| shift.shift_ppm.is_finite())));
+
+        assert!(predict_nmr_shifts("").unwrap_err().is_parse());
+        assert!(predict_nmr_shifts("   ").unwrap_err().is_parse());
+        assert!(predict_nmr_shifts("Q").unwrap_err().is_parse());
     }
 
     #[test]

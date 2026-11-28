@@ -942,6 +942,9 @@ Returns `{"assignments": [...], "functional_groups": [...]}`.
 function predict_nmr_shifts(smiles: string): string
 ```
 
+Empty/whitespace or malformed SMILES return `{"error": ...}`; non-finite
+shifts or confidences outside `0..1` are rejected.
+
 ```typescript
 interface NmrShiftResult {
   h_shifts: ChemicalShift[];

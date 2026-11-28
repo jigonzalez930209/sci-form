@@ -205,6 +205,12 @@ where $w_k$ are Pascal's triangle weights and $\gamma$ is the half-width (defaul
 |-----------|------|-------------|
 | `smiles` | `&str` | SMILES string |
 
+Empty/whitespace or malformed SMILES are rejected (`ValueError` in Python,
+`{"error": ...}` in WASM). Every returned shift must have a finite `shift_ppm`
+and a confidence in `0..1`; the atom index must belong to the input molecule.
+Ethanol returns 6 ¹H shifts (`0.9`, `0.9`, `0.9`, `2.012…`, `2.012…`, `2.5`
+ppm) and 2 ¹³C shifts (`20.0`, `36.9` ppm).
+
 ### `predict_nmr_couplings`
 
 | Parameter | Type | Description |
