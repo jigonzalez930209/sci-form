@@ -336,6 +336,13 @@ pub fn predict_nmr_couplings(smiles: &str, coords_flat_json: &str) -> String {
     }
 }
 
+fn nmr_point_count(n_points: f64) -> Result<usize, String> {
+    if !n_points.is_finite() || n_points < 2.0 || n_points.fract() != 0.0 {
+        return Err("n_points must be an integer >= 2".to_string());
+    }
+    Ok(n_points as usize)
+}
+
 /// Generate a complete NMR spectrum.
 ///
 /// `nucleus`: any supported nucleus alias, such as "1H", "13C", "35Cl", "79Br", or "195Pt".
@@ -346,8 +353,12 @@ pub fn compute_nmr_spectrum(
     gamma: f64,
     ppm_min: f64,
     ppm_max: f64,
-    n_points: usize,
+    n_points: f64,
 ) -> String {
+    let n_points = match nmr_point_count(n_points) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     match sci_form::compute_nmr_spectrum(smiles, nucleus, gamma, ppm_min, ppm_max, n_points) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
@@ -363,8 +374,12 @@ pub fn compute_nmr_spectrum_with_coords(
     gamma: f64,
     ppm_min: f64,
     ppm_max: f64,
-    n_points: usize,
+    n_points: f64,
 ) -> String {
+    let n_points = match nmr_point_count(n_points) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     let positions = match crate::helpers::parse_coords_triplets(coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),

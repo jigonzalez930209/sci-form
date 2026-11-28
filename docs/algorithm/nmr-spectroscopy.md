@@ -225,9 +225,12 @@ where $w_k$ are Pascal's triangle weights and $\gamma$ is the half-width (defaul
 
 `gamma = 0` selects the nucleus-specific default linewidth. Negative or
 non-finite `gamma`, a non-finite or reversed ppm window (`ppm_max <= ppm_min`)
-and `n_points < 2` are rejected by the checked spectrum path. Coordinate
-triplets must be finite and the flat array must be a multiple of three; the
-former `chunks(3)` indexing panicked on a trailing partial triplet.
+and `n_points < 2` are rejected by the checked spectrum path. `n_points` must be
+an integer: the WASM binding takes a number and rejects negative, fractional,
+`NaN` and infinite values, and Python raises `ValueError` for negative values
+instead of `OverflowError`. Empty or whitespace-only SMILES are parse errors.
+Coordinate triplets must be finite and the flat array must be a multiple of
+three; the former `chunks(3)` indexing panicked on a trailing partial triplet.
 
 ### `compute_giao_nmr`
 

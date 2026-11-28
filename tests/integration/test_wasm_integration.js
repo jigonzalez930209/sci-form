@@ -2246,13 +2246,27 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
     ['O', water, '1H', Number.NaN, 0, 12, 1000],
     ['O', water, '1H', 0.02, 10, 0, 1000],
     ['O', water, '1H', 0.02, 0, 12, 1],
+    ['O', water, '1H', 0.02, 0, 12, -1],
+    ['O', water, '1H', 0.02, 0, 12, 1.5],
+    ['O', water, '1H', 0.02, 0, 12, Number.NaN],
     ['O', water, 'foo', 0.02, 0, 12, 1000],
+    ['', '[]', '1H', 0.02, 0, 12, 1000],
   ]) {
     assert(
       JSON.parse(wasm.compute_nmr_spectrum_with_coords(...args)).error !== undefined,
       'invalid NMR parameters must be an error',
     );
   }
+  for (const n of [-1, 1.5, Number.NaN]) {
+    assert(
+      JSON.parse(wasm.compute_nmr_spectrum('CCO', '1H', 0.02, 0, 12, n)).error !== undefined,
+      `invalid NMR n_points ${n} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_nmr_spectrum('', '1H', 0.02, 0, 12, 1000)).error !== undefined,
+    'empty NMR SMILES must be an error',
+  );
 });
 
 test('NMR shifts for one nucleus validate labels and SMILES', () => {

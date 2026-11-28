@@ -607,6 +607,28 @@ fn test_nmr_spectrum_with_coords_uses_public_geometry_path() {
 }
 
 #[test]
+fn test_nmr_spectrum_rejects_empty_smiles_and_bad_grid() {
+    for n_points in [0usize, 1] {
+        assert!(sci_form::compute_nmr_spectrum("CCO", "1H", 0.02, 0.0, 12.0, n_points).is_err());
+        assert!(sci_form::compute_nmr_spectrum_with_coords(
+            "CCO",
+            &[],
+            "1H",
+            0.02,
+            0.0,
+            12.0,
+            n_points
+        )
+        .is_err());
+    }
+    assert!(sci_form::compute_nmr_spectrum("", "1H", 0.02, 0.0, 12.0, 1000).is_err());
+    assert!(
+        sci_form::compute_nmr_spectrum_with_coords("", &[], "1H", 0.02, 0.0, 12.0, 1000).is_err()
+    );
+    assert!(sci_form::compute_nmr_spectrum("   ", "1H", 0.02, 0.0, 12.0, 1000).is_err());
+}
+
+#[test]
 fn test_nmr_spectrum_c13_benzene() {
     let spectrum = sci_form::compute_nmr_spectrum("c1ccccc1", "13C", 0.5, 0.0, 220.0, 2000)
         .expect("¹³C NMR spectrum should succeed for benzene");

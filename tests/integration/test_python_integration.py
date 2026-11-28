@@ -854,6 +854,8 @@ def test_nmr_spectrum():
         {"gamma": -0.01},
         {"gamma": float("nan")},
         {"gamma": float("inf")},
+        {"n_points": -1},
+        {"n_points": 0},
         {"n_points": 1},
         {"ppm_min": 10.0, "ppm_max": 0.0},
         {"ppm_min": float("nan")},
@@ -861,6 +863,9 @@ def test_nmr_spectrum():
     ]:
         with pytest.raises(ValueError):
             sci_form.compute_nmr_spectrum("O", water, **kwargs)
+    for smiles in ("", "   "):
+        with pytest.raises(ValueError):
+            sci_form.compute_nmr_spectrum(smiles)
 
 
 def test_hose_codes():

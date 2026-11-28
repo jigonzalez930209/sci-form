@@ -1293,8 +1293,9 @@ def compute_nmr_spectrum(
 
 Full NMR spectrum pipeline. `ppm_axis` in **ppm**, `gamma` in **ppm**. `gamma` must be
 finite and >= 0 (`0` selects the nucleus-specific default), `ppm_max > ppm_min`, and
-`n_points >= 2`; malformed coordinate triplets, unknown nuclei and bad windows raise
-`ValueError`.
+`n_points` must be an integer >= 2; negative, zero and one raise `ValueError`.
+Malformed coordinate triplets, empty/whitespace SMILES, unknown nuclei and bad windows
+also raise `ValueError`.
 
 > **Deprecated alias:** `nmr_spectrum` → `compute_nmr_spectrum`.
 

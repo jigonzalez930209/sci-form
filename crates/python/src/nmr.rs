@@ -398,8 +398,14 @@ fn compute_nmr_spectrum(
     gamma: f64,
     ppm_min: f64,
     ppm_max: f64,
-    n_points: usize,
+    n_points: i64,
 ) -> PyResult<NmrSpectrumPy> {
+    if n_points < 2 {
+        return Err(crate::errors::value_error(format!(
+            "n_points must be >= 2 (got {n_points})"
+        )));
+    }
+    let n_points = n_points as usize;
     if !coords.len().is_multiple_of(3) {
         return Err(crate::errors::value_error(format!(
             "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",

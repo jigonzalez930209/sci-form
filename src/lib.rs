@@ -2831,6 +2831,11 @@ pub fn compute_nmr_spectrum_with_coords(
     n_points: usize,
 ) -> Result<nmr::NmrSpectrum, SciFormError> {
     nmr::spectrum::validate_nmr_spectrum_params(gamma, ppm_min, ppm_max, n_points)?;
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     if !positions.is_empty() {
         let elements: Vec<u8> = (0..mol.graph.node_count())

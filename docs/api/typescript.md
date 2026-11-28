@@ -981,7 +981,8 @@ function compute_nmr_spectrum(smiles: string, nucleus: string, gamma: number, pp
 ```
 
 `gamma` must be finite and >= 0 (`0` selects the nucleus default), `ppm_max > ppm_min`,
-`n_points >= 2`, and the nucleus must be supported; otherwise the result is
+`n_points` must be an integer >= 2 (negative, fractional and non-finite values are
+errors), and the nucleus must be supported; empty/whitespace SMILES also returns
 `{"error": "..."}`.
 
 ```typescript
