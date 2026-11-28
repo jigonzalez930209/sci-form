@@ -3509,6 +3509,21 @@ pub fn assemble_framework_with_linkers(
     materials::assemble_framework_with_linkers(node, linkers, topology, cell)
 }
 
+/// Checked variant of [`assemble_framework_with_linkers`].
+///
+/// Rejects SBUs with mismatched element/position arrays, invalid atomic
+/// numbers, non-finite positions, non-finite topology nodes and a singular cell
+/// before assembly.
+pub fn assemble_framework_with_linkers_checked(
+    node: &materials::Sbu,
+    linkers: &[materials::Sbu],
+    topology: &materials::Topology,
+    cell: &materials::UnitCell,
+) -> Result<materials::CrystalStructure, SciFormError> {
+    materials::assemble_framework_with_linkers_checked(node, linkers, topology, cell)
+        .map_err(SciFormError::from)
+}
+
 // ─── CIF Import/Export ────────────────────────────────────────────────────────
 
 /// Parse a CIF (Crystallographic Information File) string into a crystal structure.

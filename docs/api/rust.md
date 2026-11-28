@@ -565,6 +565,16 @@ let crystal =
     sci_form::assemble_framework_with_linkers(&node, &linkers, &topology, &cell);
 ```
 
+For untrusted SBU/cell data use the checked variant, which rejects mismatched
+element/position arrays, non-finite positions, invalid atomic numbers,
+non-finite topology nodes and a singular cell before assembly:
+
+```rust
+let crystal = sci_form::assemble_framework_with_linkers_checked(
+    &node, &linkers, &topology, &cell,
+)?;
+```
+
 ---
 
 ## Spectroscopy (Track D)
@@ -1398,7 +1408,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::analyze_graph_features` | Analyze aromaticity and graph-level stereocenters from a SMILES string. |
 | `sci_form::analyze_stereo` | Analyze stereochemistry: detect chiral centers (R/S) and E/Z double bonds. |
 | `sci_form::assemble_framework` | Assemble a framework crystal structure from node/linker SBUs on a topology. |
-| `sci_form::assemble_framework_with_linkers` | Assemble a framework with one linker SBU per inequivalent edge type. |
+| `sci_form::assemble_framework_with_linkers` | Assemble a framework with one linker SBU per inequivalent edge type. The checked variant is `assemble_framework_with_linkers_checked`. |
 | `sci_form::butina_cluster` | Cluster conformers using Butina (Taylor-Butina) algorithm based on RMSD. |
 | `sci_form::compare_methods` | Compare multiple supported methods on the same geometry/system. |
 | `sci_form::compute_alpb_solvation` | Compute ALPB (Analytical Linearized Poisson-Boltzmann) solvation energy. |

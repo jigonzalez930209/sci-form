@@ -181,9 +181,20 @@ let linkers = [
 ];
 let crystal =
     sci_form::assemble_framework_with_linkers(&node, &linkers, &topology, &cell);
+
+// For untrusted SBU/cell data:
+let checked = sci_form::assemble_framework_with_linkers_checked(
+    &node, &linkers, &topology, &cell,
+)?;
 ```
 
 Edge `i` uses `linkers[topology.edge_types[i]]`. If the linker list is shorter than the type index, the last linker is reused. Topologies without `edge_types` (older serialized data) default to type `0`.
+
+The unchecked Rust entry point assumes each SBU has matching `elements` and
+`positions` arrays with finite values and a non-singular cell; with inconsistent
+input it can index out of bounds. Use the `_checked` variant for untrusted
+input. Python and WASM expose only the single-linker wrapper, whose constructors
+produce consistent SBUs.
 
 ### CLI
 
@@ -219,3 +230,6 @@ Python and WASM currently expose the single-linker wrapper; the multi-linker ass
 - **Supercell scaling**: $(2 \times 2 \times 2)$ supercell has 8× the atoms
 - **Extended nets (F67)**: node counts, coordination and edge-type counts match pormake's `.cgd` data
 - **Multi-edge assembly**: unit tests in `materials::assembly` check that `xah` uses the linker selected by each `edge_types` entry
+- **Checked assembly**: mismatched SBU arrays, non-finite positions, invalid
+  atomic numbers, non-finite topology nodes and singular cells are rejected by
+  `assemble_framework_with_linkers_checked` before any atom is placed.

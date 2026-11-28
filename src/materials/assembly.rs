@@ -379,6 +379,80 @@ pub fn assemble_framework(
     assemble_framework_with_linkers(node_sbu, std::slice::from_ref(linker_sbu), topology, cell)
 }
 
+/// Validate an SBU and a cell before assembling a framework.
+fn validate_sbu(sbu: &Sbu, role: &str) -> Result<(), String> {
+    if sbu.elements.len() != sbu.positions.len() {
+        return Err(format!(
+            "{role} SBU '{}' has {} elements but {} positions",
+            sbu.label,
+            sbu.elements.len(),
+            sbu.positions.len()
+        ));
+    }
+    for (i, &element) in sbu.elements.iter().enumerate() {
+        if element == 0 || element > 118 {
+            return Err(format!(
+                "{role} SBU '{}' atom {i} has invalid atomic number Z={element}",
+                sbu.label
+            ));
+        }
+    }
+    for (i, position) in sbu.positions.iter().enumerate() {
+        if position.iter().any(|value| !value.is_finite()) {
+            return Err(format!(
+                "{role} SBU '{}' atom {i} has a non-finite position",
+                sbu.label
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn validate_assembly_cell(cell: &UnitCell) -> Result<(), String> {
+    if cell
+        .lattice
+        .iter()
+        .flatten()
+        .any(|value| !value.is_finite())
+    {
+        return Err("cell lattice must contain finite values".to_string());
+    }
+    let [a, b, c] = cell.lattice;
+    let volume = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+        + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    if volume.abs() < 1e-12 {
+        return Err(format!("cell lattice is singular (volume = {volume})"));
+    }
+    Ok(())
+}
+
+/// Checked framework assembly for untrusted SBU/cell input.
+///
+/// Validates that each SBU has matching element/position arrays with finite
+/// positions and Z=1..=118, and that the cell lattice is finite and
+/// non-singular. Topology nodes must be finite. Invalid node indices and
+/// missing linkers follow the unchecked assembler's documented fallback.
+pub fn assemble_framework_with_linkers_checked(
+    node_sbu: &Sbu,
+    linkers: &[Sbu],
+    topology: &Topology,
+    cell: &UnitCell,
+) -> Result<CrystalStructure, String> {
+    validate_sbu(node_sbu, "node")?;
+    for (index, linker) in linkers.iter().enumerate() {
+        validate_sbu(linker, &format!("linker[{index}]"))?;
+    }
+    for (index, node) in topology.nodes.iter().enumerate() {
+        if node.iter().any(|value| !value.is_finite()) {
+            return Err(format!("topology node {index} has a non-finite position"));
+        }
+    }
+    validate_assembly_cell(cell)?;
+    Ok(assemble_framework_with_linkers(
+        node_sbu, linkers, topology, cell,
+    ))
+}
+
 /// Assemble a framework using one linker SBU per inequivalent edge type.
 ///
 /// `linkers[type]` is used for an edge whose [`Topology::edge_types`] entry is
@@ -825,5 +899,34 @@ mod tests {
             structure.num_atoms(),
             topo.nodes.len() + (topo.edges.len() - 1)
         );
+    }
+
+    #[test]
+    fn test_assemble_with_linkers_checked_rejects_bad_sbu_and_cell() {
+        let node = Sbu::metal_node(30, 0.0, CoordinationGeometry::Octahedral);
+        let linker = Sbu::linear_linker(&[6], 1.0, "short");
+        let topo = Topology::pcu();
+        let cell = UnitCell::cubic(10.0);
+        assert!(
+            assemble_framework_with_linkers_checked(&node, &[linker.clone()], &topo, &cell).is_ok()
+        );
+
+        let mut bad = node.clone();
+        bad.positions.pop();
+        let error = assemble_framework_with_linkers_checked(&bad, &[linker.clone()], &topo, &cell)
+            .unwrap_err();
+        assert!(error.contains("elements"), "{error}");
+
+        let mut bad_position = node.clone();
+        bad_position.positions[0][0] = f64::NAN;
+        let error =
+            assemble_framework_with_linkers_checked(&bad_position, &[linker.clone()], &topo, &cell)
+                .unwrap_err();
+        assert!(error.contains("non-finite"), "{error}");
+
+        let singular = UnitCell::new([[0.0; 3]; 3]);
+        let error = assemble_framework_with_linkers_checked(&node, &[linker], &topo, &singular)
+            .unwrap_err();
+        assert!(error.contains("singular"), "{error}");
     }
 }
