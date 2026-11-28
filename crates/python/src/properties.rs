@@ -236,7 +236,7 @@ fn compute_dipole(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<DipoleResultP
             nuclear_dipole: r.nuclear_dipole,
             electronic_dipole: r.electronic_dipole,
         })
-        .map_err(engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 /// Compute the density of states from the EHT orbital energies.

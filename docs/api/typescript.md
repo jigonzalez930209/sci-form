@@ -341,8 +341,9 @@ interface PopulationResult {
 function compute_dipole(elements: string, coords_flat: string): string
 ```
 
-`coords_flat` must contain exactly `3 × len(elements)` finite values; otherwise the result is
-`{"error": "..."}`.
+`coords_flat` must contain exactly `3 × len(elements)` finite values and atomic
+numbers must lie in `1..=118`; otherwise the result is `{"error": "..."}`.
+Valid elements without EHT parameters (for example `Z=104`) are also errors.
 
 ```typescript
 interface DipoleResult {

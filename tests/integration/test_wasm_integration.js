@@ -2147,10 +2147,12 @@ test('Dipole reports finite Debye components and validates coordinates', () => {
       'invalid dipole coordinates must be an error',
     );
   }
-  assert(
-    JSON.parse(wasm.compute_dipole('[0,1,1]', water)).error !== undefined,
-    'unsupported element must be an error',
-  );
+  for (const z of [0, 119, 104]) {
+    assert(
+      JSON.parse(wasm.compute_dipole(`[${z},1,1]`, water)).error !== undefined,
+      `invalid dipole element Z=${z} must be an error`,
+    );
+  }
 });
 
 test('Reactivity and ML descriptors agree and validate geometry', () => {

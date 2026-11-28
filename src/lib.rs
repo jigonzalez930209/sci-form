@@ -1473,6 +1473,7 @@ pub fn compute_dipole(
     positions: &[[f64; 3]],
 ) -> Result<dipole::DipoleResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(dipole::compute_dipole_from_eht(
         elements,

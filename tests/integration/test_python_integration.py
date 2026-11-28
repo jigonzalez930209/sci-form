@@ -221,8 +221,9 @@ def test_dipole_returns_finite_3_vector():
     for coords in [water[:-1], water + [1.0], [], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
         with pytest.raises(ValueError):
             sci_form.compute_dipole([8, 1, 1], coords)
-    with pytest.raises(RuntimeError):
-        sci_form.compute_dipole([0, 1, 1], water)
+    for invalid_z in (0, 119, 104):
+        with pytest.raises(ValueError):
+            sci_form.compute_dipole([invalid_z, 1, 1], water)
 
 
 def test_esp_grid_has_origin_dims_and_values():

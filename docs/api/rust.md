@@ -326,7 +326,7 @@ pub fn compute_dipole(
 ) -> Result<dipole::DipoleResult, SciFormError>
 ```
 
-Runs EHT then computes the molecular dipole moment.
+Runs EHT then computes the molecular dipole moment. The geometry must be non-empty, have one finite triplet per atom, and use atomic numbers `1..=118`; elements without EHT parameters return an unsupported-element error.
 
 **Returns:**
 

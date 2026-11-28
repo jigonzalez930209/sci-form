@@ -209,6 +209,16 @@ fn test_dipole_methane_near_zero() {
 }
 
 #[test]
+fn test_dipole_rejects_invalid_elements() {
+    for z in [0u8, 119] {
+        let error = sci_form::compute_dipole(&[z], &[[0.0, 0.0, 0.0]]).unwrap_err();
+        assert!(error.is_validation(), "{error}");
+    }
+    let error = sci_form::compute_dipole(&[104], &[[0.0, 0.0, 0.0]]).unwrap_err();
+    assert!(error.is_unsupported(), "{error}");
+}
+
+#[test]
 fn test_dipole_direction_hf() {
     // HF: dipole should point from H(+) to F(-)
     // With H at origin and F along +x, dipole vector x should be positive
