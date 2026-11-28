@@ -1343,7 +1343,8 @@ function analyze_graph_features(smiles: string): string
 ```
 
 `{aromaticity: {aromatic_atoms, aromatic_bonds}, stereocenters: {tagged_tetrahedral_centers,
-inferred_tetrahedral_centers}}`.
+inferred_tetrahedral_centers}}`. Inferred centres use CIP substituent trees; see
+[graph feature analysis](/algorithm/rings-stereo#graph-feature-analysis).
 
 ### `analyze_stereo`
 

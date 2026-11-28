@@ -214,7 +214,7 @@ fn cip_compare(a: &CipNode, b: &CipNode) -> std::cmp::Ordering {
 }
 
 /// Detect stereocenters: sp3 atoms with 4 different substituents.
-fn find_stereocenters(mol: &Molecule) -> Vec<usize> {
+pub(crate) fn find_stereocenters(mol: &Molecule) -> Vec<usize> {
     let mut centers = Vec::new();
 
     for node in mol.graph.node_indices() {

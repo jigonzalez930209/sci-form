@@ -750,6 +750,38 @@ test('GETAWAY uses the checked path and validates max_lag', () => {
   }
 });
 
+test('Graph features use CIP trees and reject empty SMILES', () => {
+  const benzene = JSON.parse(wasm.analyze_graph_features('c1ccccc1'));
+  assert(!benzene.error, `graph features error: ${benzene.error}`);
+  assert(benzene.aromaticity.aromatic_atoms.filter(Boolean).length === 6, 'benzene aromatic atoms');
+  assert(benzene.aromaticity.aromatic_bonds.length === 6, 'benzene aromatic bonds');
+
+  const duplicate = JSON.parse(wasm.analyze_graph_features('C(F)(Cl)(Cl)Br'));
+  assert(
+    duplicate.stereocenters.inferred_tetrahedral_centers.length === 0,
+    'two identical Cl substituents are not a stereocentre',
+  );
+  const distinct = JSON.parse(wasm.analyze_graph_features('C(F)(Cl)(Br)I'));
+  assert(
+    distinct.stereocenters.inferred_tetrahedral_centers.length === 1 &&
+      distinct.stereocenters.inferred_tetrahedral_centers[0] === 0,
+    'four distinct substituents are a stereocentre',
+  );
+  const tagged = JSON.parse(wasm.analyze_graph_features('C[C@H](O)F'));
+  assert(
+    tagged.stereocenters.tagged_tetrahedral_centers[0] === 1 &&
+      tagged.stereocenters.inferred_tetrahedral_centers[0] === 1,
+    'tagged and inferred center agree',
+  );
+
+  for (const smiles of ['', '   ', 'Q']) {
+    assert(
+      JSON.parse(wasm.analyze_graph_features(smiles)).error !== undefined,
+      `invalid graph-feature SMILES '${smiles}' must be an error`,
+    );
+  }
+});
+
 test('ML descriptors use aromatic flags and charges consistently', () => {
   const ethanol = JSON.parse(wasm.compute_ml_descriptors('CCO'));
   assert(!ethanol.error, `ML descriptor error: ${ethanol.error}`);

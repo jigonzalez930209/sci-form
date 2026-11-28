@@ -64,6 +64,39 @@ flowchart LR
 | Rust | `sci_form::analyze_stereo(smiles, &positions)` |
 | Python | `sci_form.analyze_stereo(smiles, coords)` |
 
+## Graph feature analysis
+
+`analyze_graph_features` is the corpus-level companion to `analyze_stereo`. It
+returns:
+
+- `aromatic_atoms` and `aromatic_bonds` (indices include explicit hydrogens);
+- `tagged_tetrahedral_centers` from `@`/`@@` tags;
+- `inferred_tetrahedral_centers` from CIP substituent trees.
+
+The inferred list uses the same four-distinct-substituent test as
+`find_stereocenters`, not an element-count heuristic. For example,
+`C(F)(Cl)(Cl)Br` has three element types but two identical chlorine
+substituents, so it is **not** a tetrahedral centre; `C(F)(Cl)(Br)I` is.
+
+```rust
+let features = sci_form::analyze_graph_features("C(F)(Cl)(Br)I")?;
+assert_eq!(features.aromaticity.aromatic_bonds.len(), 0);
+assert_eq!(features.stereocenters.inferred_tetrahedral_centers, vec![0]);
+```
+
+```python
+features = sci_form.analyze_graph_features("c1ccccc1")
+print(features.aromatic_atoms.count(True), features.aromatic_bonds)
+```
+
+| Surface | Entry point |
+|---|---|
+| Rust | `sci_form::analyze_graph_features(smiles)` |
+| Python | `sci_form.analyze_graph_features(smiles)` (alias `graph_features`) |
+| WASM | `analyze_graph_features(smiles)` |
+
+There is no dedicated CLI command. Empty or malformed SMILES are rejected.
+
 ## Validation
 
 - Benzene: one six-membered ring; naphthalene: two six-membered rings.

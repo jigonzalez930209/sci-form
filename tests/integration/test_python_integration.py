@@ -1180,6 +1180,17 @@ def test_graph_features():
     assert all(features.aromatic_atoms[:6])
     assert len(features.aromatic_bonds) == 6
 
+    duplicate = sci_form.analyze_graph_features("C(F)(Cl)(Cl)Br")
+    assert duplicate.inferred_tetrahedral_centers == []
+    distinct = sci_form.analyze_graph_features("C(F)(Cl)(Br)I")
+    assert distinct.inferred_tetrahedral_centers == [0]
+    tagged = sci_form.analyze_graph_features("C[C@H](O)F")
+    assert tagged.tagged_tetrahedral_centers == [1]
+    assert tagged.inferred_tetrahedral_centers == [1]
+    for smiles in ["", "   ", "Q"]:
+        with pytest.raises(ValueError):
+            sci_form.analyze_graph_features(smiles)
+
 
 def test_frontier_and_fukui():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]

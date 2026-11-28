@@ -110,6 +110,7 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-102 | `compute_ml_descriptors` / `predict_ml_properties` (Python/WASM) | FIXED | **Behaviour:** ethanol gives MW 46.06900000000002, n_aromatic 0, total_abs_charge 0.8770485170010166, Balaban J 4.1447263667447585; benzene gives n_aromatic 6, total_abs_charge 0.7473192980309791, Balaban J 3.6035674514745475 and prediction logP 1.24057 / MR 42.929232. **Fixes:** (1) the bindings passed empty aromatic flags, so `n_aromatic` was always 0 and the aromatic corrections were missing; aromatic atoms are now derived from aromatic bonds. (2) They passed empty charge vectors, so `total_abs_charge`/`max_charge`/`min_charge` were always zero; Gasteiger charges are now used, with a documented zero-charge fallback for elements without parameters (`[Fe]`, `C[Hg]C`). (3) Python `MolecularDescriptors` omitted `total_abs_charge`, `max_charge`, `min_charge` and `balaban_j`; added. (4) empty SMILES returned zero descriptors and a spurious prediction; it now raises `ValueError`/`{error}` (and whitespace/invalid SMILES remain errors). (5) WASM `predict_ml_properties` rounded every value to four decimals; it now serialises full precision. **Docs:** added the ML descriptor pipeline, field table, measured ethanol/benzene values, aromatic/charge contract and proxy-model limits to [descriptors](/algorithm/descriptors#ml-descriptors-and-proxy-properties); linked from the Python/TypeScript API pages. **Tests:** expanded Python `test_ml_descriptors_and_prediction`, new Node ML descriptor/prediction test. |
 | LIB-103 | `compute_getaway` (Python/WASM) | FIXED | **Behaviour:** PySCF water gives leverages all 0.6666666666666666, HAT autocorrelation `[1.3333333333333333,0.6666666666666666,0,…]`, R autocorrelation `[1.3921145418283023,0.4402183483007572,0,…]`, hat_total 1.0, r_total 0.9161664450645297 and h_information 1.0986122886681096. **Fixes:** (1) WASM called the **unchecked** core function: empty/mismatched geometries, self-bonds and out-of-range bonds returned zero/plausible descriptors, and `max_lag=-1` wrapped to `usize` and aborted the WASM instance. It now uses `compute_getaway_checked`, and `max_lag` is a finite integer ≥1. (2) `compute_getaway_checked` now caps `max_lag` at 10,000 so a malformed request cannot allocate unbounded autocorrelation arrays. (3) Python changed `max_lag` to `i64` and validates geometry/finiteness before bond perception, so negative values are `ValueError` rather than `OverflowError`. **Docs:** [GETAWAY](/algorithm/getaway) now states the `1..=10000` limit, the checked-path behaviour on every surface, and corrects `hat_total`/`r_total` from “bonded pairs” to all pairs with a finite topological distance; Python/TypeScript/CLI notes updated. **Tests:** `test_getaway_checked_rejects_bad_lag_and_bonds`, expanded Python `test_getaway`, new Node GETAWAY validation test. |
 | LIB-104 | `compute_mp2_energy` (Python/WASM) | FIXED | **Behaviour:** water gives HF −74.96297768393549 Ha, correlation −0.03552066349518875 Ha (−22.28955286823825 kcal/mol), total −74.99849834743068 Ha and dimensions 7/5/2. **Fix:** Python mapped empty/non-finite geometries, the odd-electron CH₃ reference and the He “no virtual orbital” error to `RuntimeError`; the wrapper now uses the shared `core_error` mapper, returning `ValueError` for geometry/validation/unsupported inputs and `NotConvergedError` only for a non-converged RHF reference. WASM already returned `{error}`. **Docs:** [MP2](/algorithm/mp2) now records the measured water decomposition and the Python/WASM error contract. **Tests:** expanded Python MP2 block and Node MP2 validation. |
+| LIB-105 | `analyze_graph_features` (Python/WASM) | FIXED | **Behaviour:** benzene returns 6 true aromatic atoms among 12 explicit-H indices and 6 aromatic bonds; `C(F)(Cl)(Br)I` returns inferred centre 0; `C[C@H](O)F` returns tagged and inferred centre 1. **Fixes:** the inferred-centre heuristic only compared the set of neighbour **elements**, so `C(F)(Cl)(Cl)Br` (two identical Cl) and `C(F)(F)(Cl)Br` were falsely reported as tetrahedral centres. It now reuses `stereo::find_stereocenters`, which compares full CIP substituent trees; the duplicate-substituent cases return no centre. Empty SMILES previously returned an empty feature set; it is now a parse error (`ValueError`/`{error}`). **Docs:** added the graph-feature section (CIP-vs-element rule, surfaces, no CLI) to [rings and stereochemistry](/algorithm/rings-stereo#graph-feature-analysis); linked from the Python/TypeScript API pages. **Tests:** `test_analyze_graph_features_uses_cip_substituent_trees`, expanded Python `test_graph_features`, new Node graph-feature test. |
 
 ## Remaining library-only candidates
 
@@ -118,3 +119,22 @@ the remaining `beta_*`/`alpha_*` research exports and the remaining
 documentation/reference pages. SCF GSM backends other than PM3 remain
 unmeasured. `compute_reaction_dynamics` remains BLOCKED on the atom-mapping
 defect recorded in LIB-010.
+
+A text-level reconciliation of the inventory against the LIB/CLI/surface audit
+files (2026-11-27) leaves 46 Rust, 49 Python and 88 WASM names not mentioned
+verbatim. Many are aliases or have CLI coverage; the first unmentioned
+library-only candidates after LIB-105 are:
+
+- `analyze_stereo` (topology path; validation of the raw coordinate slice)
+- `assemble_framework_with_linkers`
+- `compare_methods`
+- `compute_eht_or_uff_fallback`
+- `compute_esp_with_config`
+- `compute_gb_solvation`
+- `compute_giao_nmr_configured`
+- `compute_hose_codes`
+- `compute_ir_spectrum_broadened`
+- `compute_simplified_neb_path_configurable`
+
+Treat this as a queue, not a claim that every name is unaudited: check the CLI
+catalog and the surface audit before opening a new LIB row.

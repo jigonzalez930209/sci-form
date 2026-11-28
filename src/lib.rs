@@ -1649,6 +1649,11 @@ pub fn compute_topology_checked(
 pub fn analyze_graph_features(smiles: &str) -> Result<GraphFeatureAnalysis, SciFormError> {
     use petgraph::visit::EdgeRef;
 
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = parse(smiles)?;
     let n_atoms = mol.graph.node_count();
     let mut aromatic_atoms = vec![false; n_atoms];
@@ -1664,28 +1669,18 @@ pub fn analyze_graph_features(smiles: &str) -> Result<GraphFeatureAnalysis, SciF
         }
     }
 
-    let mut tagged_tetrahedral_centers = Vec::new();
-    let mut inferred_tetrahedral_centers = Vec::new();
-    for i in 0..n_atoms {
-        let idx = petgraph::graph::NodeIndex::new(i);
-        let atom = &mol.graph[idx];
-        if matches!(
-            atom.chiral_tag,
-            graph::ChiralType::TetrahedralCW | graph::ChiralType::TetrahedralCCW
-        ) {
-            tagged_tetrahedral_centers.push(i);
-        }
-
-        let neighbors: Vec<_> = mol.graph.neighbors(idx).collect();
-        if neighbors.len() == 4 && matches!(atom.hybridization, graph::Hybridization::SP3) {
-            let mut signature: Vec<u8> = neighbors.iter().map(|n| mol.graph[*n].element).collect();
-            signature.sort_unstable();
-            signature.dedup();
-            if signature.len() >= 3 {
-                inferred_tetrahedral_centers.push(i);
-            }
-        }
-    }
+    let tagged_tetrahedral_centers = (0..n_atoms)
+        .filter(|&i| {
+            matches!(
+                mol.graph[petgraph::graph::NodeIndex::new(i)].chiral_tag,
+                graph::ChiralType::TetrahedralCW | graph::ChiralType::TetrahedralCCW
+            )
+        })
+        .collect();
+    // Reuse the CIP-tree detector instead of an element-only neighbour
+    // signature: C(F)(Cl)(Cl)Br has three element types but two identical Cl
+    // substituents and is not a stereocentre.
+    let inferred_tetrahedral_centers = stereo::find_stereocenters(&mol);
 
     Ok(GraphFeatureAnalysis {
         aromaticity: AromaticityAnalysis {
@@ -4196,6 +4191,27 @@ mod tests {
             6
         );
         assert_eq!(analysis.aromaticity.aromatic_bonds.len(), 6);
+    }
+
+    #[test]
+    fn test_analyze_graph_features_uses_cip_substituent_trees() {
+        let duplicate = analyze_graph_features("C(F)(Cl)(Cl)Br").unwrap();
+        assert!(
+            duplicate
+                .stereocenters
+                .inferred_tetrahedral_centers
+                .is_empty(),
+            "two identical Cl substituents are not a stereocentre"
+        );
+
+        let distinct = analyze_graph_features("C(F)(Cl)(Br)I").unwrap();
+        assert_eq!(distinct.stereocenters.inferred_tetrahedral_centers, vec![0]);
+
+        let tagged = analyze_graph_features("C[C@H](O)F").unwrap();
+        assert_eq!(tagged.stereocenters.tagged_tetrahedral_centers, vec![1]);
+        assert_eq!(tagged.stereocenters.inferred_tetrahedral_centers, vec![1]);
+
+        assert!(analyze_graph_features("").is_err());
     }
 
     #[test]

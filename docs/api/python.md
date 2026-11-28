@@ -1474,7 +1474,9 @@ empty `coords` the analysis is topology-only and `configuration` stays `None`.
 def analyze_graph_features(smiles: str) -> GraphFeatureAnalysis
 ```
 
-Aromaticity and graph-level stereocentre analysis.
+Aromaticity and graph-level stereocentre analysis. `inferred_tetrahedral_centers`
+uses CIP substituent trees, so duplicate substituents are not reported as
+centres. See [graph feature analysis](/algorithm/rings-stereo#graph-feature-analysis).
 
 > **Deprecated alias:** `graph_features` → `analyze_graph_features`.
 
