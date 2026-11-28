@@ -235,6 +235,26 @@ Audited from this queue since the previous reconciliation:
 CLI-covered names are not repeated as library-only rows. Chart builders and
 periodic validation helpers keep their existing LIB-076–LIB-083 coverage.
 
+## PASS-row revalidation (2026-11-28)
+
+The nine `PASS` rows were re-run against their named tests; the four new Rust
+single-point roots use the same `test_semiempirical_single_point_contracts`
+fixture.
+
+| Row | Function | Evidence |
+|---|---|---|
+| LIB-083 | `compute_dos_chart` | Python `test_chart_builders_validate_and_report_series`; Node `Chart builders validate inputs and return real series` |
+| LIB-097 | `compute_eht_gradient` | Python `test_eht_gradient`; Node `EHT gradient agrees with the Python surface and is translation invariant` |
+| LIB-110 | `compute_esp_with_config` | Rust `test_compute_esp_with_config_applies_min_distance_and_validates` |
+| LIB-111 | `compute_gb_solvation` | Python `test_gb_solvation` + four rejection tests; Node `GB solvation reports the water energy decomposition` + rejection cases |
+| LIB-171 | `parse_smiles`, `eht_volumetric_grid_info`, NEB WASM wrappers | Node `SMILES parsing and volumetric grid extents report stable payloads`, `NEB single-point energy and gradient validate input`, `Configurable NEB validates image and iteration counts` |
+| LIB-176–LIB-179 | `compute_pm3`, `compute_xtb`, `compute_gfn1`, `compute_gfn2` | Rust `test_semiempirical_single_point_contracts` (exact water values, invalid geometry/element matrix) |
+
+The 24 CLI `PASS` rows are exercised by `cargo test -p sci-form-cli
+--features alpha-kinetics`, whose `every_example_runs` test executes all 120
+commands in `crates/cli/src/catalog.tsv`; the filtered CLI suites also cover
+the kinetics diagnostics and NEB examples.
+
 `compute_reaction_dynamics` is no longer blocked: LIB-010 is **FIXED** with
 labelled-graph atom mapping. Reactions outside the 1D topology contract are
 rejected explicitly and documented.
