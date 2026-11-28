@@ -446,7 +446,62 @@ def test_gfn2():
 
 
 def test_hf3c():
-    assert finite(sci_form.hf3c_calculate(E, C).energy)
+    water = [8, 1, 1]
+    coords = [
+        -0.005703079979866743,
+        0.3851587176322937,
+        0.0,
+        -0.7960779666900635,
+        -0.1946749985218048,
+        0.0,
+        0.8017809987068176,
+        -0.1904837042093277,
+        0.0,
+    ]
+    result = sci_form.compute_hf3c(water, coords)
+    assert result.converged is True
+    assert result.scf_iterations == 10
+    assert (result.n_basis, result.n_electrons) == (7, 10)
+    assert result.energy == pytest.approx(-74.79140598550863, abs=1e-10)
+    assert result.hf_energy == pytest.approx(-74.96293224449488, abs=1e-10)
+    assert result.d3_energy == pytest.approx(-0.0026317759655851217, abs=1e-12)
+    assert result.gcp_energy == pytest.approx(0.001826132468671334, abs=1e-12)
+    assert result.srb_energy == pytest.approx(0.17233190248316532, abs=1e-12)
+    assert result.energy == pytest.approx(
+        result.hf_energy
+        + result.d3_energy
+        + result.gcp_energy
+        + result.srb_energy,
+        abs=1e-12,
+    )
+    assert len(result.orbital_energies) == 7
+    assert all(math.isfinite(value) for value in result.orbital_energies)
+    assert len(result.mulliken_charges) == 3
+    assert result.cis is not None
+    assert result.cis.error is None
+    assert 1 <= len(result.cis.excitations) <= 5
+    first = result.cis.excitations[0]
+    assert first.energy > 0.0
+    assert first.energy_ev == pytest.approx(first.energy * 27.21138602, abs=1e-9)
+    assert first.wavelength_nm > 0.0
+    assert math.isfinite(first.oscillator_strength)
+    assert len(first.dominant_transition) == 2
+
+    no_cis = sci_form.compute_hf3c(water, coords, n_cis_states=0)
+    assert no_cis.cis is None
+    assert no_cis.energy == pytest.approx(result.energy, abs=1e-12)
+
+    alias = sci_form.hf3c_calculate(water, coords)
+    assert alias.energy == pytest.approx(result.energy, abs=1e-12)
+
+    for kwargs in ({"max_scf_iter": 0}, {"n_cis_states": -1}):
+        with pytest.raises(ValueError):
+            sci_form.compute_hf3c(water, coords, **kwargs)
+    for elements in ([0, 1, 1], [119, 1, 1], [2, 1, 1], [6, 1, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_hf3c(elements, coords[: len(elements) * 3])
+    with pytest.raises(ValueError):
+        sci_form.compute_hf3c(water, coords[:-1])
 
 
 def test_cisd():

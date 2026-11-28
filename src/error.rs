@@ -171,6 +171,7 @@ fn classify(message: &str) -> SciFormError {
         || lower.contains("no parameter")
         || lower.contains("no eht parameters")
         || lower.contains("no mmff")
+        || lower.contains("no sto-3g basis")
     {
         SciFormError::Unsupported(message.to_string())
     } else if lower.contains("did not converge")

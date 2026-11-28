@@ -614,6 +614,12 @@ function compute_hf3c(elements_json: string, coords_flat_json: string): string
 function compute_hf3c_custom(elements_json: string, coords_flat_json: string, max_scf_iter: number, n_cis_states: number, corrections: boolean): string
 ```
 
+`compute_hf3c_custom` requires an integer `max_scf_iter >= 1` and an integer
+`n_cis_states >= 0` (`0` skips CIS); fractional, negative or non-finite values
+return `{"error": ...}`. The backend is closed-shell and accepts H, C, N, O, F,
+P, S and Cl; odd electron counts, elements without an STO-3G basis and invalid
+geometries are errors. A non-finite SCF/CIS result is never returned.
+
 ```typescript
 interface Hf3cResult {
   energy: number;             // Hartree

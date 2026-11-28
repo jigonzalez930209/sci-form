@@ -3716,6 +3716,8 @@ pub fn compute_hf3c(
     config: &hf::HfConfig,
 ) -> Result<hf::Hf3cResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
+    config.validate()?;
     hf::solve_hf3c(elements, positions, config).map_err(SciFormError::from)
 }
 
@@ -4962,6 +4964,29 @@ mod tests {
         let r = result.unwrap();
         assert!(r.energy.is_finite());
         assert!(!r.orbital_energies.is_empty());
+    }
+
+    #[test]
+    fn test_compute_hf3c_rejects_invalid_elements_and_config() {
+        let origin = [[0.0, 0.0, 0.0]];
+        let zero = compute_hf3c(&[0], &origin, &hf::HfConfig::default()).unwrap_err();
+        assert!(zero.is_validation(), "{zero}");
+        let above = compute_hf3c(&[119], &origin, &hf::HfConfig::default()).unwrap_err();
+        assert!(above.is_validation(), "{above}");
+        let helium = compute_hf3c(&[2], &origin, &hf::HfConfig::default()).unwrap_err();
+        assert!(helium.is_unsupported(), "{helium}");
+
+        let error = compute_hf3c(
+            &[1, 1],
+            &[[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]],
+            &hf::HfConfig {
+                max_scf_iter: 0,
+                ..hf::HfConfig::default()
+            },
+        )
+        .unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(error.message().contains("max_scf_iter"), "{error}");
     }
 
     #[test]

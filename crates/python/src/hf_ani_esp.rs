@@ -3,6 +3,30 @@
 use crate::system::coords_to_positions;
 use pyo3::prelude::*;
 
+#[pyclass(name = "Hf3cExcitation")]
+#[derive(Clone)]
+pub(crate) struct Hf3cExcitationPy {
+    #[pyo3(get)]
+    energy: f64,
+    #[pyo3(get)]
+    energy_ev: f64,
+    #[pyo3(get)]
+    wavelength_nm: f64,
+    #[pyo3(get)]
+    oscillator_strength: f64,
+    #[pyo3(get)]
+    dominant_transition: (usize, usize),
+}
+
+#[pyclass(name = "Hf3cCis")]
+#[derive(Clone)]
+pub(crate) struct Hf3cCisPy {
+    #[pyo3(get)]
+    excitations: Vec<Hf3cExcitationPy>,
+    #[pyo3(get)]
+    error: Option<String>,
+}
+
 #[pyclass(name = "Hf3cResult")]
 #[derive(Clone)]
 pub(crate) struct Hf3cResultPy {
@@ -24,6 +48,8 @@ pub(crate) struct Hf3cResultPy {
     scf_iterations: usize,
     #[pyo3(get)]
     converged: bool,
+    #[pyo3(get)]
+    cis: Option<Hf3cCisPy>,
     #[pyo3(get)]
     n_basis: usize,
     #[pyo3(get)]
@@ -67,12 +93,21 @@ pub(crate) struct EspGridPy {
 #[pyfunction]
 #[pyo3(signature = (elements, coords, max_scf_iter=300, n_cis_states=5, corrections=true))]
 fn compute_hf3c(
-    elements: Vec<u8>,
+    elements: Vec<i64>,
     coords: Vec<f64>,
-    max_scf_iter: usize,
-    n_cis_states: usize,
+    max_scf_iter: i64,
+    n_cis_states: i64,
     corrections: bool,
 ) -> PyResult<Hf3cResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     if coords.len() != elements.len() * 3 {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",
@@ -80,11 +115,19 @@ fn compute_hf3c(
             elements.len() * 3
         )));
     }
+    if max_scf_iter < 1 {
+        return Err(crate::errors::value_error("max_scf_iter must be >= 1"));
+    }
+    if n_cis_states < 0 {
+        return Err(crate::errors::value_error(
+            "n_cis_states must be >= 0 (0 skips CIS)",
+        ));
+    }
     let positions = coords_to_positions(&coords);
     let config = sci_form_core::hf::HfConfig {
-        max_scf_iter,
+        max_scf_iter: max_scf_iter as usize,
         diis_size: 6,
-        n_cis_states,
+        n_cis_states: n_cis_states as usize,
         corrections,
     };
     sci_form_core::compute_hf3c(&elements, &positions, &config)
@@ -98,6 +141,20 @@ fn compute_hf3c(
             orbital_energies: r.orbital_energies,
             scf_iterations: r.scf_iterations,
             converged: r.converged,
+            cis: r.cis.map(|cis| Hf3cCisPy {
+                excitations: cis
+                    .excitations
+                    .into_iter()
+                    .map(|excitation| Hf3cExcitationPy {
+                        energy: excitation.energy,
+                        energy_ev: excitation.energy_ev,
+                        wavelength_nm: excitation.wavelength_nm,
+                        oscillator_strength: excitation.oscillator_strength,
+                        dominant_transition: excitation.dominant_transition,
+                    })
+                    .collect(),
+                error: cis.error,
+            }),
             n_basis: r.n_basis,
             n_electrons: r.n_electrons,
             homo_energy: r.homo_energy,
@@ -105,7 +162,7 @@ fn compute_hf3c(
             gap: r.gap,
             mulliken_charges: r.mulliken_charges,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 #[pyfunction]
@@ -209,6 +266,8 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_aevs_tm, m)?)?;
     m.add_function(wrap_pyfunction!(compute_esp_grid, m)?)?;
     m.add_class::<Hf3cResultPy>()?;
+    m.add_class::<Hf3cCisPy>()?;
+    m.add_class::<Hf3cExcitationPy>()?;
     m.add_class::<AniResultPy>()?;
     m.add_class::<AniTmAevsPy>()?;
     m.add_class::<EspGridPy>()?;

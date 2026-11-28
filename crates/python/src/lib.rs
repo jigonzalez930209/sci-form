@@ -110,6 +110,8 @@ pub(crate) const __ALL__: &[&str] = &[
     "Gfn1Result",
     "Gfn2Result",
     "Hf3cResult",
+    "Hf3cCis",
+    "Hf3cExcitation",
     "AniResult",
     "CisdResult",
     "CisdExcitation",

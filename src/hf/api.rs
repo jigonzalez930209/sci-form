@@ -13,6 +13,7 @@ use super::nuclear::compute_nuclear_matrix;
 use super::overlap_kin::{compute_kinetic_matrix, compute_overlap_matrix};
 use super::scf::{solve_scf, ScfConfig};
 use super::srb::compute_srb;
+use crate::error::SciFormError;
 use serde::{Deserialize, Serialize};
 
 /// Configuration for HF-3c calculation.
@@ -36,6 +37,20 @@ impl Default for HfConfig {
             n_cis_states: 5,
             corrections: true,
         }
+    }
+}
+
+impl HfConfig {
+    /// Validate the SCF/CIS configuration before integral work starts.
+    ///
+    /// `max_scf_iter = 0` skipped the SCF loop entirely and returned the
+    /// superposition energy with `converged = false`; that is not a useful
+    /// HF-3c result, so it is rejected.
+    pub fn validate(&self) -> Result<(), SciFormError> {
+        if self.max_scf_iter == 0 {
+            return Err(SciFormError::validation("max_scf_iter must be >= 1"));
+        }
+        Ok(())
     }
 }
 
@@ -167,15 +182,16 @@ pub fn hf3c_supports_element(z: u8) -> bool {
 ///
 /// # Errors
 ///
-/// Returns `Err` only if the geometry is invalid (see
-/// `crate::validation::validate_geometry`). Elements outside the tabulated
-/// STO-3G set are not an error: the basis builder falls back to a scaled
-/// hydrogen-like 1s shell for them.
+/// Returns `Err` for an invalid geometry, `max_scf_iter = 0`, an element
+/// without an STO-3G basis in this backend, an odd electron count (the SCF is
+/// closed-shell) or a non-finite SCF/CIS result. Use `compute_rohf` or
+/// `compute_uhf` for open-shell systems.
 pub fn solve_hf3c(
     elements: &[u8],
     positions: &[[f64; 3]],
     config: &HfConfig,
 ) -> Result<Hf3cResult, String> {
+    config.validate().map_err(|error| error.to_string())?;
     crate::validation::validate_geometry(elements, positions)?;
     for &element in elements {
         if !hf3c_supports_element(element) {
@@ -183,6 +199,14 @@ pub fn solve_hf3c(
                 "HF-3c supports H, C, N, O, F, P, S and Cl; element Z={element} has no STO-3G basis in this backend"
             ));
         }
+    }
+
+    // Count electrons before any integral work: the backend is closed-shell.
+    let n_electrons: usize = elements.iter().map(|&z| z as usize).sum();
+    if n_electrons % 2 != 0 {
+        return Err(format!(
+            "unsupported open-shell electron count {n_electrons}: the HF-3c backend is closed-shell; use compute_rohf or compute_uhf for radicals"
+        ));
     }
 
     // Convert positions to Bohr
@@ -194,9 +218,6 @@ pub fn solve_hf3c(
     // Build basis set
     let basis = build_sto3g_basis(elements, positions);
     let n_basis = basis.n_basis();
-
-    // Count electrons
-    let n_electrons: usize = elements.iter().map(|&z| z as usize).sum();
 
     // One-electron integrals
     let s_mat = compute_overlap_matrix(&basis);
@@ -328,7 +349,7 @@ pub fn solve_hf3c(
         vec![0.0; elements.len()]
     };
 
-    Ok(Hf3cResult {
+    let result = Hf3cResult {
         energy: total,
         hf_energy: scf_result.energy + e_nuc,
         nuclear_repulsion: e_nuc,
@@ -345,7 +366,42 @@ pub fn solve_hf3c(
         lumo_energy,
         gap,
         mulliken_charges,
-    })
+    };
+    if !hf3c_result_is_finite(&result) {
+        return Err("HF-3c produced a non-finite result".to_string());
+    }
+    Ok(result)
+}
+
+fn hf3c_result_is_finite(result: &Hf3cResult) -> bool {
+    let finite_optional = |value: Option<f64>| value.is_none_or(f64::is_finite);
+    let cis_finite = result.cis.as_ref().is_none_or(|cis| {
+        cis.error.is_some()
+            || cis.excitations.iter().all(|excitation| {
+                excitation.energy.is_finite()
+                    && excitation.energy_ev.is_finite()
+                    && excitation.wavelength_nm.is_finite()
+                    && excitation.oscillator_strength.is_finite()
+            })
+    });
+    result.energy.is_finite()
+        && result.hf_energy.is_finite()
+        && result.nuclear_repulsion.is_finite()
+        && result.d3_energy.is_finite()
+        && result.gcp_energy.is_finite()
+        && result.srb_energy.is_finite()
+        && result
+            .orbital_energies
+            .iter()
+            .all(|value| value.is_finite())
+        && result.homo_energy.is_finite()
+        && finite_optional(result.lumo_energy)
+        && result.gap.is_finite()
+        && result
+            .mulliken_charges
+            .iter()
+            .all(|value| value.is_finite())
+        && cis_finite
 }
 
 /// Batch-process multiple HF-3c calculations in parallel.
@@ -407,6 +463,67 @@ mod tests {
         assert!(result.energy.is_finite());
         assert!(result.orbital_energies.len() == 7); // 7 basis functions
     }
+    #[test]
+    fn hf3c_validates_config_and_open_shell_electrons() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.117],
+            [0.0, 0.757, -0.469],
+            [0.0, -0.757, -0.469],
+        ];
+        let error = solve_hf3c(
+            &elements,
+            &positions,
+            &HfConfig {
+                max_scf_iter: 0,
+                ..HfConfig::default()
+            },
+        )
+        .unwrap_err();
+        assert!(error.contains("max_scf_iter"), "{error}");
+
+        let radical = [6u8, 1, 1, 1];
+        let radical_positions = [
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [-0.5, 0.8, 0.0],
+            [-0.5, -0.8, 0.0],
+        ];
+        let error = solve_hf3c(&radical, &radical_positions, &HfConfig::default()).unwrap_err();
+        assert!(error.contains("open-shell"), "{error}");
+        assert!(error.contains("compute_rohf"), "{error}");
+
+        let error = solve_hf3c(&[2], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
+        assert!(error.contains("no STO-3G basis"), "{error}");
+    }
+
+    #[test]
+    fn water_hf3c_decomposes_into_measured_terms() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [-0.005_703_079_979_866_743, 0.385_158_717_632_293_7, 0.0],
+            [-0.796_077_966_690_063_5, -0.194_674_998_521_804_8, 0.0],
+            [0.801_780_998_706_817_6, -0.190_483_704_209_327_7, 0.0],
+        ];
+        let result = solve_hf3c(&elements, &positions, &HfConfig::default()).unwrap();
+        assert!(result.converged);
+        assert_eq!(result.scf_iterations, 10);
+        assert_eq!(result.n_basis, 7);
+        assert_eq!(result.n_electrons, 10);
+        assert!((result.energy + 74.791_405_985_508_63).abs() < 1e-10);
+        assert!((result.hf_energy + 74.962_932_244_494_88).abs() < 1e-10);
+        assert!((result.d3_energy + 0.002_631_775_965_585_121_7).abs() < 1e-12);
+        assert!((result.gcp_energy - 0.001_826_132_468_671_334).abs() < 1e-12);
+        assert!((result.srb_energy - 0.172_331_902_483_165_32).abs() < 1e-12);
+        let decomposition =
+            result.hf_energy + result.d3_energy + result.gcp_energy + result.srb_energy;
+        assert!((result.energy - decomposition).abs() < 1e-12);
+        assert!(result
+            .cis
+            .as_ref()
+            .is_some_and(|cis| !cis.excitations.is_empty()));
+    }
+
     #[test]
     fn hf3c_rejects_elements_without_a_basis() {
         let error = solve_hf3c(&[119], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();

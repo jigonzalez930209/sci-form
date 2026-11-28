@@ -2,7 +2,13 @@
 
 The Hartree-Fock-3c (HF-3c) method is an extended semi-empirical minimal-basis quantum chemistry approach designed for extremely fast geometric evaluation and rapid electronic property predictions. Leveraging the MINIX (STO-3G) basis set, it runs natively in Rust via `sci-form`.
 The backend supports H, C, N, O, F, P, S and Cl; other elements are rejected
-with a validation error because no STO-3G contraction is defined for them.
+with a validation error because no STO-3G contraction is defined for them. It is
+a **closed-shell RHF** backend: an odd total electron count is rejected with a
+pointer to `compute_rohf`/`compute_uhf` instead of silently dropping the unpaired
+electron. `HfConfig::validate` requires `max_scf_iter >= 1`; `n_cis_states = 0`
+skips CIS. A non-finite SCF or CIS output is a numerical error, never a returned
+`NaN`/`null`. Python raises `ValueError` for invalid input and `RuntimeError` for
+a non-finite engine result; WASM returns `{"error": ...}`.
 
 ## Architecture & Algorithm
 
@@ -40,9 +46,27 @@ let config = HfConfig {
     corrections: true, // D3 + gCP + SRB
     ..Default::default()
 };
+config.validate()?;
 
 let results = solve_hf3c_batch(&[(&elements, &positions)], &config);
 ```
+
+### Python and WASM
+```python
+hf = sci_form.compute_hf3c(elements, coords, max_scf_iter=300, n_cis_states=5)
+print(hf.energy, hf.cis.excitations if hf.cis else None)
+```
+
+```typescript
+const hf = JSON.parse(
+  compute_hf3c_custom(JSON.stringify(elements), JSON.stringify(coords), 300, 0, true),
+);
+```
+
+Water at the `embed("O", 42)` geometry converges in **10 SCF iterations**:
+`E_HF = −74.96293224449488 Ha`, D3 `−0.0026317759655851217`, gCP
+`+0.001826132468671334`, SRB `+0.17233190248316532`, total
+`−74.79140598550863 Ha`.
 
 ### Python API
 ```python

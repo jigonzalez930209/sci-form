@@ -3846,7 +3846,7 @@ def diagram_hf3c_architecture() -> None:
     b.append(text(x + 156, sl(-0.39) + 3, "HOMO −0.387", size=8.5, fill="var(--sf-accent2)", anchor="start"))
     b.append(text(x + 156, sl(0.57) + 6, "LUMO +0.570", size=8.5, fill="var(--sf-rose)", anchor="start"))
     b.append(text(x + 156, sl(-20.24) + 3, "O 1s −20.24", size=8.5, fill="var(--sf-muted)", anchor="start"))
-    b.append(text(x + W / 2, Y + 234, "converged in 9 iterations", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 234, "converged in 10 iterations", size=10, weight=600))
     b.append(text(x + W / 2, Y + 252, "10 electrons · gap 0.956 Ha", **CAPTION))
     # 3 corrections bars
     x = xs[2]
@@ -3875,7 +3875,7 @@ def diagram_hf3c_architecture() -> None:
     b.append(text(x + W / 2, Y + 214, "HF/STO-3G layer: PySCF gate 1.2·10⁻⁸ Ha", size=9.5, weight=600))
     b.append(text(x + W / 2, Y + 234, "no external oracle yet for the full", **CAPTION))
     b.append(text(x + W / 2, Y + 252, "HF-3c energy (unit tests only)", **CAPTION))
-    write(slug, 1100, 364, "".join(b), label="HF-3c for water from compute_hf3c: seven-function integrals, a nine-iteration DIIS SCF giving E_HF of −74.96293 Hartree, D3 −0.00263, gCP +0.00183 and SRB +0.17233 corrections, and a total of −74.79141 Hartree.")
+    write(slug, 1100, 364, "".join(b), label="HF-3c for water from compute_hf3c: seven-function integrals, a ten-iteration DIIS SCF giving E_HF of −74.96293 Hartree, D3 −0.00263, gCP +0.00183 and SRB +0.17233 corrections, and a total of −74.79141 Hartree.")
 
 
 

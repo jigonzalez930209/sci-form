@@ -711,11 +711,18 @@ def compute_hf3c(
 Minimal-basis Hartree-Fock with D3, gCP and SRB corrections. **All energies and orbital energies
 are in Hartree.**
 
+The backend is closed-shell and supports H, C, N, O, F, P, S and Cl. Elements outside
+`1..=118` and odd electron counts raise `ValueError`; elements inside `1..=118` without an
+STO-3G basis (for example He) also raise `ValueError`. `max_scf_iter` must be at least 1 and
+`n_cis_states` at least 0 (`0` skips CIS). Invalid coordinates raise `ValueError`.
+Non-finite SCF/CIS output is a `RuntimeError`, never a result with `NaN`/`null`.
+
 ```python
 hf = sci_form.compute_hf3c(conf.elements, conf.coords)
 print(hf.energy, hf.hf_energy, hf.nuclear_repulsion)   # Hartree
 print(hf.d3_energy, hf.gcp_energy, hf.srb_energy)      # Hartree
 print(hf.homo_energy, hf.lumo_energy, hf.gap)          # Hartree
+print(hf.cis.excitations)                               # optional CIS states
 ```
 
 > **Deprecated alias:** `hf3c_calculate` → `compute_hf3c`.
@@ -838,7 +845,9 @@ ANI-TM atomic environment vectors over the extended element set (24 elements). D
 | `XtbResult` | `orbital_energies` (eV), `electronic_energy` (eV), `repulsion_energy` (eV), `total_energy` (eV), `n_basis`, `n_electrons`, `homo_energy` (eV), `lumo_energy` (eV), `gap` (eV), `mulliken_charges` (e), `scf_iterations`, `converged` |
 | `Gfn1Result` | as `XtbResult` plus `dispersion_energy` (eV), `shell_charges` (e) |
 | `Gfn2Result` | as `XtbResult` plus `dispersion_energy` (eV), `dispersion_2_body_energy` (eV), `halogen_bond_energy` (eV), `atomic_dipoles` (Debye), `atomic_quadrupoles` |
-| `Hf3cResult` | `energy`, `hf_energy`, `nuclear_repulsion`, `d3_energy`, `gcp_energy`, `srb_energy`, `orbital_energies` (Hartree), `scf_iterations`, `converged`, `n_basis`, `n_electrons`, `homo_energy`, `lumo_energy`, `gap` (Hartree), `mulliken_charges` (e) |
+| `Hf3cResult` | `energy`, `hf_energy`, `nuclear_repulsion`, `d3_energy`, `gcp_energy`, `srb_energy`, `orbital_energies` (Hartree), `scf_iterations`, `converged`, `cis`, `n_basis`, `n_electrons`, `homo_energy`, `lumo_energy`, `gap` (Hartree), `mulliken_charges` (e) |
+| `Hf3cCis` | `excitations`, `error` |
+| `Hf3cExcitation` | `energy` (Hartree), `energy_ev` (eV), `wavelength_nm`, `oscillator_strength`, `dominant_transition` |
 | `AniResult` | `energy` (Hartree), `forces` (Hartree/Å), `species`, `atomic_energies` (Hartree) |
 | `CisdResult` | `excitations`, `correlation_energy` (Hartree), `n_csfs`, `approximation`, `scf_energy` (Hartree), `scf_converged`, `n_basis`, `n_occupied` |
 | `CisdExcitation` | `energy` (Hartree), `energy_ev` (eV), `wavelength_nm`, `oscillator_strength`, `dominant_transition`, `character`, `singles_weight` |

@@ -78,18 +78,24 @@ pub fn compute_hf3c(elements_json: &str, coords_flat_json: &str) -> String {
 pub fn compute_hf3c_custom(
     elements_json: &str,
     coords_flat_json: &str,
-    max_scf_iter: usize,
-    n_cis_states: usize,
+    max_scf_iter: f64,
+    n_cis_states: f64,
     corrections: bool,
 ) -> String {
+    if !max_scf_iter.is_finite() || max_scf_iter < 1.0 || max_scf_iter.fract() != 0.0 {
+        return json_error("max_scf_iter must be an integer >= 1");
+    }
+    if !n_cis_states.is_finite() || n_cis_states < 0.0 || n_cis_states.fract() != 0.0 {
+        return json_error("n_cis_states must be an integer >= 0");
+    }
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
     let config = sci_form::hf::HfConfig {
-        max_scf_iter,
+        max_scf_iter: max_scf_iter as usize,
         diis_size: 6,
-        n_cis_states,
+        n_cis_states: n_cis_states as usize,
         corrections,
     };
     match sci_form::compute_hf3c(&elems, &positions, &config) {

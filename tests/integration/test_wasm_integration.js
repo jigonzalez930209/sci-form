@@ -1648,6 +1648,65 @@ test('Metadynamics and OPES run the requested steps', () => {
   );
 });
 
+test('HF-3c custom configuration validates and returns finite terms', () => {
+  const water = JSON.parse(wasm.embed('O', 42));
+  const elements = JSON.stringify(water.elements);
+  const coords = JSON.stringify(water.coords);
+
+  const custom = JSON.parse(wasm.compute_hf3c_custom(elements, coords, 300, 0, true));
+  assert(custom.converged === true, 'water converges');
+  assert(custom.scf_iterations === 10, `SCF iterations = ${custom.scf_iterations}`);
+  assert(custom.n_basis === 7 && custom.n_electrons === 10, 'basis/electrons');
+  assert(Math.abs(custom.energy - -74.79140598550863) < 1e-10, 'total energy');
+  assert(Math.abs(custom.hf_energy - -74.96293224449488) < 1e-10, 'HF energy');
+  assert(
+    Math.abs(
+      custom.energy -
+        (custom.hf_energy + custom.d3_energy + custom.gcp_energy + custom.srb_energy),
+    ) < 1e-12,
+    'correction decomposition',
+  );
+  assert(custom.cis === null, 'n_cis_states=0 skips CIS');
+  assert(custom.orbital_energies.length === 7, 'orbital count');
+  assert(custom.orbital_energies.every(Number.isFinite), 'finite orbitals');
+  assert(custom.mulliken_charges.length === 3, 'Mulliken count');
+
+  const defaultResult = JSON.parse(wasm.compute_hf3c(elements, coords));
+  assert(defaultResult.energy === custom.energy, 'default corrections agree');
+  assert(defaultResult.cis && defaultResult.cis.excitations.length >= 1, 'default CIS');
+
+  for (const [maxScf, nCis] of [
+    [0, 0],
+    [-1, 0],
+    [1.5, 0],
+    [Number.NaN, 0],
+    [300, -1],
+    [300, 1.5],
+    [300, Number.NaN],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_hf3c_custom(elements, coords, maxScf, nCis, true)).error !== undefined,
+      `invalid HF-3c config ${maxScf}/${nCis}`,
+    );
+  }
+
+  const radical = JSON.stringify([0, 0, 0, 1, 0, 0, -0.5, 0.8, 0, -0.5, -0.8, 0]);
+  assert(
+    JSON.parse(wasm.compute_hf3c_custom('[6,1,1,1]', radical, 300, 0, true)).error !== undefined,
+    'odd electron count is rejected',
+  );
+  for (const badElements of ['[0]', '[119]', '[2]']) {
+    assert(
+      JSON.parse(wasm.compute_hf3c_custom(badElements, '[0,0,0]', 300, 0, true)).error !== undefined,
+      `unsupported/invalid element ${badElements}`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_hf3c_custom(elements, '[0,0]', 300, 0, true)).error !== undefined,
+    'coordinate length mismatch',
+  );
+});
+
 test('Correlated reweighting reports block errors and validates input', () => {
   const trace = [
     { step: 0, cv: 0.0, potential_kcal_mol: 0.0, bias_kcal_mol: 0.0 },
