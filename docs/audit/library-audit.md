@@ -186,9 +186,10 @@ The machine-generated `export-inventory.md` lists 115 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
 the reconciliation queue itself) leaves **6 Rust / 0 Python / 0 WASM**
-names not mentioned verbatim. This is an upper bound: several are deprecated
-aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands already audited
-through the 120-row CLI inventory.
+names not mentioned verbatim. The Python and WASM totals are now zero; every
+remaining Rust name is a command already audited through the 120-row CLI
+inventory. The `*_seed64`/`*_typed`/`*_wasm` spellings and deprecated aliases
+are covered by LIB-169–LIB-171.
 
 All six remaining Rust names are CLI-covered (`compute_gfn1`,
 `compute_gfn2`, `compute_pm3`, `compute_xtb`, `create_unit_cell`,
