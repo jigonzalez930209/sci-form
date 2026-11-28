@@ -2079,6 +2079,32 @@ def test_edl_profiles_are_potential_based_for_every_model():
         helmholtz.capacitance_total_f_per_m2, 0.177083756256, rel_tol=1e-12
     )
 
+    gouy = sci_form.compute_gouy_chapman_profile(
+        0.2, ionic_strength_m=0.1, temperature_k=298.15
+    )
+    assert gouy.model_name == "Gouy-Chapman"
+    assert gouy.compact_layer_drop_v == 0.0
+    assert gouy.diffuse_layer_drop_v == pytest.approx(0.2, abs=1e-12)
+    assert gouy.total_interfacial_drop_v == pytest.approx(0.2, abs=1e-12)
+    assert gouy.capacitance_total_f_per_m2 == pytest.approx(17.71542571824761, rel=1e-12)
+    assert len(gouy.field_strength_v_per_m) == len(gouy.distance_axis_angstrom)
+    assert len(gouy.charge_density_c_per_m3) == len(gouy.distance_axis_angstrom)
+    assert gouy.electrostatic_potential_v[0] == pytest.approx(
+        0.20000000000000007, abs=1e-15
+    )
+    assert gouy.field_strength_v_per_m[0] == pytest.approx(
+        1308607484.0659342, rel=1e-12
+    )
+    assert gouy.charge_density_c_per_m3[0] == pytest.approx(
+        -23182538678.312984, rel=1e-12
+    )
+    warm = sci_form.compute_gouy_chapman_profile(
+        0.2, ionic_strength_m=0.1, temperature_k=320.0
+    )
+    assert warm.capacitance_total_f_per_m2 != pytest.approx(
+        gouy.capacitance_total_f_per_m2, rel=1e-9
+    )
+
     gcs = sci_form.compute_gcs_profile(
         0.1, ionic_strength_m=0.1, stern_thickness_a=3.0
     )
@@ -2132,6 +2158,24 @@ def test_edl_profiles_are_potential_based_for_every_model():
     ]:
         with pytest.raises(ValueError):
             sci_form.compute_gcs_profile(*args)
+    for function in (
+        sci_form.compute_gouy_chapman_profile,
+        sci_form.compute_helmholtz_profile,
+    ):
+        for args in [
+            (float("nan"), 0.1, 298.15),
+            (0.2, 0.0, 298.15),
+            (0.2, float("nan"), 298.15),
+            (0.2, 0.1, 0.0),
+            (0.2, 0.1, float("nan")),
+            (1e308, 0.1, 298.15),
+        ]:
+            with pytest.raises(ValueError):
+                function(*args)
+    with pytest.raises(ValueError):
+        sci_form.compute_gouy_chapman_profile(0.2, 0.1, 1e-300)
+    with pytest.raises(ValueError):
+        sci_form.compute_gouy_chapman_profile(0.2, 1e300, 298.15)
     for args in [(-0.1, 0.1, 1, 0.1, "gcs"), (-0.1, 0.1, 5, 0.0, "gcs")]:
         with pytest.raises(ValueError):
             sci_form.compute_edl_capacitance_scan(*args)

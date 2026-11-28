@@ -153,6 +153,21 @@ pub(crate) fn parse_elements(elements: &str) -> Result<Vec<u8>, String> {
     serde_json::from_str(elements).map_err(|e| bad_json_array("'elements'", elements, &e))
 }
 
+/// Validate a 32-bit seed supplied as a JavaScript `number`.
+///
+/// `wasm-bindgen` coerces `u32` parameters with `>>> 0`, so `2^32 + 42`,
+/// `-1`, `1.5` and `NaN` used to alias or wrap silently. The 32-bit seed
+/// wrappers now take an `f64` and reject anything outside the exact integer
+/// range `0..=u32::MAX`.
+pub(crate) fn seed32(value: f64) -> Result<u32, String> {
+    if !value.is_finite() || value < 0.0 || value > u32::MAX as f64 || value.fract() != 0.0 {
+        return Err(format!(
+            "seed must be a finite integer in 0..=4294967295 (got {value})"
+        ));
+    }
+    Ok(value as u32)
+}
+
 /// Require a finite, non-negative integer count.
 pub(crate) fn nonnegative_count(value: f64, label: &str) -> Result<usize, String> {
     if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {

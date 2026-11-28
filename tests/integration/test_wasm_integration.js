@@ -133,6 +133,106 @@ test('Embed coords (compact)', () => {
   console.log(`    embed_coords: ${r.num_atoms} atoms, ${r.coords.length} coord values`);
 });
 
+test('64-bit seed variants match canonical outputs and use all bits', () => {
+  const ethanol = JSON.parse(wasm.embed('CCO', 42));
+  const coords = JSON.stringify(ethanol.coords);
+  const elements = JSON.stringify(ethanol.elements);
+  const highSeed = 42n + (1n << 40n);
+
+  assert(wasm.embed('CCO', 42) === wasm.embed_seed64('CCO', 42n), 'embed parity');
+  assert(
+    wasm.embed_coords('CCO', 42) === wasm.embed_coords_seed64('CCO', 42n),
+    'embed_coords parity',
+  );
+  assert(
+    wasm.embed_batch('CCO\nCC', 42) === wasm.embed_batch_seed64('CCO\nCC', 42n),
+    'embed_batch parity',
+  );
+  const typed = wasm.embed_coords_typed('CCO', 42);
+  const typed64 = wasm.embed_coords_typed_seed64('CCO', 42n);
+  assert(typed.length === typed64.length && [...typed].every((v, i) => v === typed64[i]), 'typed parity');
+
+  assert(
+    wasm.search_conformers_with_uff('CCCC', 2, 42, 0.1) ===
+      wasm.search_conformers_with_uff_seed64('CCCC', 2, 42n, 0.1),
+    'search parity',
+  );
+  assert(
+    wasm.split_worker_tasks('["CCO","CC","C","O"]', 2, 42) ===
+      wasm.split_worker_tasks_seed64('["CCO","CC","C","O"]', 2, 42n),
+    'split parity',
+  );
+  assert(
+    wasm.compute_md_trajectory('CCO', coords, 2, 1.0, 42) ===
+      wasm.compute_md_trajectory_seed64('CCO', coords, 2, 1.0, 42n),
+    'NVE parity',
+  );
+  const nvt = wasm.compute_md_trajectory_nvt('CCO', coords, 2, 1.0, 42, 300, 100);
+  assert(
+    nvt === wasm.compute_md_trajectory_nvt_seed64('CCO', coords, 2, 1.0, 42n, 300, 100),
+    'NVT parity',
+  );
+  const method = wasm.compute_md_trajectory_with_method(
+    'CCO', coords, elements, 2, 1.0, 42, 300, 'uff',
+  );
+  assert(
+    method === wasm.compute_md_trajectory_with_method_seed64(
+      'CCO', coords, elements, 2, 1.0, 42n, 300, 'uff',
+    ),
+    'method parity',
+  );
+
+  assert(wasm.embed_seed64('CCO', highSeed) !== wasm.embed_seed64('CCO', 42n), 'embed high bits');
+  assert(
+    wasm.search_conformers_with_uff_seed64('CCCC', 2, highSeed, 0.1) !==
+      wasm.search_conformers_with_uff_seed64('CCCC', 2, 42n, 0.1),
+    'search high bits',
+  );
+  assert(
+    wasm.compute_md_trajectory_nvt_seed64('CCO', coords, 2, 1.0, highSeed, 300, 100) !== nvt,
+    'NVT high bits',
+  );
+  assert(
+    wasm.split_worker_tasks_seed64('["CCO","CC","C","O"]', 2, highSeed) !==
+      wasm.split_worker_tasks_seed64('["CCO","CC","C","O"]', 2, 42n),
+    'split high bits',
+  );
+  assert(
+    wasm.embed_seed64('CCO', highSeed) === wasm.embed_seed64('CCO', highSeed),
+    'seed64 deterministic',
+  );
+
+  for (const badSeed of [2 ** 32, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(JSON.parse(wasm.embed('CCO', badSeed)).error !== undefined, `embed seed ${badSeed}`);
+    assert(JSON.parse(wasm.embed_coords('CCO', badSeed)).error !== undefined, `coords seed ${badSeed}`);
+    assert(JSON.parse(wasm.embed_batch('CCO', badSeed))[0].error !== undefined, `batch seed ${badSeed}`);
+    assert(
+      JSON.parse(wasm.search_conformers_with_uff('CCCC', 2, badSeed, 0.1)).error !== undefined,
+      `search seed ${badSeed}`,
+    );
+    assert(
+      JSON.parse(wasm.split_worker_tasks('["CCO"]', 1, badSeed)).error !== undefined,
+      `split seed ${badSeed}`,
+    );
+    assert(
+      JSON.parse(wasm.compute_md_trajectory('CCO', coords, 1, 1.0, badSeed)).error !== undefined,
+      `NVE seed ${badSeed}`,
+    );
+    assert(
+      JSON.parse(wasm.compute_md_trajectory_nvt('CCO', coords, 1, 1.0, badSeed, 300, 100)).error !== undefined,
+      `NVT seed ${badSeed}`,
+    );
+    assert(
+      JSON.parse(
+        wasm.compute_md_trajectory_with_method('CCO', coords, elements, 1, 1.0, badSeed, 300, 'uff'),
+      ).error !== undefined,
+      `method seed ${badSeed}`,
+    );
+    assert(wasm.embed_coords_typed('CCO', badSeed).length === 0, `typed seed ${badSeed}`);
+  }
+  assert(!JSON.parse(wasm.embed('CCO', 4294967295)).error, 'max u32 seed accepted');
+});
+
 test('Batch embed', () => {
   const results = JSON.parse(wasm.embed_batch('CCO\nc1ccccc1\nCC(=O)O', 42));
   assert(results.length === 3, `Expected 3 results, got ${results.length}`);
@@ -442,11 +542,9 @@ test('Periodic KPM DOS and RandNLA adapters', () => {
     { matrix: overlap, translation: [-1, 0, 0] },
   ];
   const grid = JSON.stringify([2, 1, 1]);
-  const dos = JSON.parse(
-    wasm.compute_periodic_dos(
-      JSON.stringify(hBlocks), grid, 'monkhorst-pack', 64, -3.0, 3.0, 128, undefined,
-    ),
-  );
+  const dosArgs = [JSON.stringify(hBlocks), grid, 'monkhorst-pack', 64, -3.0, 3.0, 128, undefined];
+  const dos = JSON.parse(wasm.compute_periodic_dos(...dosArgs));
+  assert(wasm.compute_periodic_dos_wasm(...dosArgs) === wasm.compute_periodic_dos(...dosArgs), 'DOS alias');
   assert(dos.n_kpoints === 2, `n_kpoints = ${dos.n_kpoints}`);
   assert(dos.total_dos.length === 128, `DOS points = ${dos.total_dos.length}`);
   assert(dos.total_dos.every(Number.isFinite), 'DOS must be finite');
@@ -467,10 +565,11 @@ test('Periodic KPM DOS and RandNLA adapters', () => {
     );
   }
 
-  const result = JSON.parse(
-    wasm.solve_periodic_randnla(
-      JSON.stringify(hBlocks), JSON.stringify(sBlocks), 2, grid, 'monkhorst-pack', 1,
-    ),
+  const randnlaArgs = [JSON.stringify(hBlocks), JSON.stringify(sBlocks), 2, grid, 'monkhorst-pack', 1];
+  const result = JSON.parse(wasm.solve_periodic_randnla(...randnlaArgs));
+  assert(
+    wasm.solve_periodic_randnla_wasm(...randnlaArgs) === wasm.solve_periodic_randnla(...randnlaArgs),
+    'RandNLA alias',
   );
   assert(result.n_kpoints === 2, `n_kpoints = ${result.n_kpoints}`);
   assert(result.kpoint_results.length === 2, 'one result per k-point');
@@ -506,9 +605,18 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
   ];
   const phase = JSON.parse(wasm.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0));
   assert(Math.abs(phase.cos + 1.0) < 1e-12, `cos = ${phase.cos}`);
+  assert(
+    wasm.bloch_phase_wasm(0.5, 0.0, 0.0, 1, 0, 0) === wasm.bloch_phase(0.5, 0.0, 0.0, 1, 0, 0),
+    'Bloch phase alias',
+  );
 
   const hk = JSON.parse(
     wasm.build_bloch_hamiltonian(JSON.stringify(chain), 0.25, 0.0, 0.0),
+  );
+  assert(
+    wasm.build_bloch_hamiltonian_wasm(JSON.stringify(chain), 0.25, 0.0, 0.0) ===
+      wasm.build_bloch_hamiltonian(JSON.stringify(chain), 0.25, 0.0, 0.0),
+    'Bloch Hamiltonian alias',
   );
   assert(Math.abs(hk.matrix[0][0] + 1.0) < 1e-12, `H(k) = ${hk.matrix[0][0]}`);
 
@@ -516,6 +624,25 @@ test('Periodic assembly, Bloch phase, and electron capacity', () => {
     wasm.assemble_periodic_operators(
       JSON.stringify(chain), '[]', '[2,1,1]', 'monkhorst-pack',
     ),
+  );
+  assert(
+    wasm.assemble_periodic_operators_wasm(
+      JSON.stringify(chain), '[]', '[2,1,1]', 'monkhorst-pack',
+    ) ===
+      wasm.assemble_periodic_operators(
+        JSON.stringify(chain), '[]', '[2,1,1]', 'monkhorst-pack',
+      ),
+    'periodic assembly alias',
+  );
+  assert(
+    wasm.bz_integrate_scalar_wasm('[1,2]', '[0.5,0.5]') ===
+      wasm.bz_integrate_scalar('[1,2]', '[0.5,0.5]'),
+    'BZ scalar alias',
+  );
+  assert(
+    wasm.bz_integrate_vector_wasm('[[1,2],[3,4]]', '[0.5,0.5]') ===
+      wasm.bz_integrate_vector('[[1,2],[3,4]]', '[0.5,0.5]'),
+    'BZ vector alias',
   );
   assert(assembled.n_kpoints === 2, `n_kpoints = ${assembled.n_kpoints}`);
   assert(
@@ -598,6 +725,31 @@ test('EDL profiles are potential-based for every model', () => {
     `Helmholtz C = ${helmholtz.capacitance_total_f_per_m2}`,
   );
 
+  const gouy = JSON.parse(wasm.compute_gouy_chapman_profile(0.2, 0.1));
+  assert(gouy.model_name === 'Gouy-Chapman', 'GC model');
+  assert(Math.abs(gouy.total_interfacial_drop_v - 0.2) < 1e-12, 'GC total drop');
+  assert(Math.abs(gouy.capacitance_total_f_per_m2 - 17.71542571824761) < 1e-12, 'GC capacitance');
+  assert(gouy.field_strength_v_per_m.length === gouy.distance_axis_angstrom.length, 'GC field length');
+  assert(
+    [...gouy.distance_axis_angstrom, ...gouy.electrostatic_potential_v, ...gouy.field_strength_v_per_m, ...gouy.charge_density_c_per_m3].every(Number.isFinite),
+    'GC series finite',
+  );
+  const gouyWarm = JSON.parse(wasm.compute_gouy_chapman_profile(0.2, 0.1, 320));
+  assert(
+    Math.abs(gouyWarm.capacitance_total_f_per_m2 - 13.112984235198795) < 1e-12,
+    'GC temperature',
+  );
+  const helmholtzWarm = JSON.parse(wasm.compute_helmholtz_profile(0.2, 0.1, 320));
+  assert(
+    Math.abs(helmholtzWarm.total_interfacial_drop_v - 0.2) < 1e-12,
+    'Helmholtz optional temperature',
+  );
+  const gcsWarm = JSON.parse(wasm.compute_gcs_profile(0.2, 0.1, 3, 320));
+  assert(
+    Math.abs(gcsWarm.total_interfacial_drop_v - 0.2) < 1e-8,
+    'GCS optional temperature',
+  );
+
   const gcs = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, 3.0));
   assert(
     Math.abs(gcs.total_interfacial_drop_v - 0.1) < 1e-8,
@@ -644,6 +796,23 @@ test('EDL profiles are potential-based for every model', () => {
   for (const stern of [0, 1e-300]) {
     const bad = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, stern));
     assert(bad.error !== undefined, `Stern thickness ${stern} must be an error`);
+  }
+  for (const [fn, args] of [
+    ['compute_gouy_chapman_profile', [Number.NaN, 0.1]],
+    ['compute_gouy_chapman_profile', [0.2, 0]],
+    ['compute_gouy_chapman_profile', [0.2, 0.1, 0]],
+    ['compute_gouy_chapman_profile', [1e308, 0.1]],
+    ['compute_gouy_chapman_profile', [0.2, 1e300]],
+    ['compute_gouy_chapman_profile', [0.2, 0.1, 1e-300]],
+    ['compute_helmholtz_profile', [Number.NaN, 0.1]],
+    ['compute_helmholtz_profile', [0.2, 0]],
+    ['compute_helmholtz_profile', [0.2, 0.1, 0]],
+    ['compute_helmholtz_profile', [1e308, 0.1]],
+  ]) {
+    assert(
+      JSON.parse(wasm[fn](...args)).error !== undefined,
+      `invalid ${fn} input ${args}`,
+    );
   }
 });
 
@@ -1248,6 +1417,32 @@ test('CISD water spectrum and n_states validation', () => {
   assert(
     JSON.parse(wasm.compute_cisd('[]', '[]', 1)).error !== undefined,
     'empty geometry must be an error',
+  );
+});
+
+test('Typed-array and deprecated-name aliases match canonical outputs', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const eht = JSON.parse(wasm.solve_eht('[8,1,1]', water, 1.75));
+  const grid = wasm.eht_orbital_grid_typed('[8,1,1]', water, 0, 0.5);
+  const fromCoefficients = wasm.eht_orbital_grid_from_coefficients_typed(
+    '[8,1,1]', water, JSON.stringify(eht.coefficients), 0, 0.5,
+  );
+  assert(grid.length > 0 && grid.length === fromCoefficients.length, 'typed grid length');
+  assert([...grid].every((value, index) => value === fromCoefficients[index]), 'typed grid parity');
+  assert(wasm.eht_orbital_grid_typed('[8,1,1]', water, 0, 0).length === 0, 'invalid spacing');
+  assert(
+    wasm.eht_orbital_grid_typed('[8,1,1]', water, 99, 0.5).length === 0,
+    'invalid MO index',
+  );
+  assert(
+    wasm.eht_orbital_grid_from_coefficients_typed('[8,1,1]', water, '[]', 0, 0.5).length === 0,
+    'empty coefficients',
+  );
+
+  assert(wasm.compute_ml_properties('CCO') === wasm.predict_ml_properties('CCO'), 'ML property alias');
+  assert(
+    wasm.compute_molecular_descriptors('CCO') === wasm.compute_ml_descriptors('CCO'),
+    'ML descriptor alias',
   );
 });
 
@@ -3451,6 +3646,11 @@ test('GSM+MBH+HTST adapter reports a measured ethane barrier', () => {
     ),
   );
   assert(!result.error, `GSM+MBH+HTST error: ${result.error}`);
+  assert(
+    wasm.analyze_gsm_mbh_htst_step_wasm('CC', reactant, product, 'uff', 298.15, 1.0) ===
+      wasm.analyze_gsm_mbh_htst_step('CC', reactant, product, 'uff', 298.15, 1.0),
+    'GSM+MBH+HTST alias',
+  );
   assert(result.method === 'uff' && result.converged === true, 'adapter metadata');
   assert(Math.abs(result.barrier_kcal_mol - 2.3296949072539617) < 1e-9, 'barrier');
   assert(Math.abs(result.imaginary_frequency_cm1 + 123.05798463964997) < 1e-6, 'imaginary mode');
@@ -4782,6 +4982,32 @@ test('NEB backend availability follows element parameter coverage', () => {
     assert(
       JSON.parse(wasm.list_neb_backends(invalid)).error !== undefined,
       `invalid elements ${invalid} must be an error`,
+    );
+  }
+});
+
+test('SMILES parsing and volumetric grid extents report stable payloads', () => {
+  const parsed = JSON.parse(wasm.parse_smiles('CCO'));
+  assert(parsed.num_atoms === 9 && parsed.num_bonds === 8, 'ethanol atom/bond counts');
+  assert(parsed.atoms.length === 9, 'ethanol atom rows');
+  assert(parsed.atoms[0].element === 6 && parsed.atoms[2].element === 8, 'element order');
+  assert(parsed.atoms[0].hybridization === 'SP3' && parsed.atoms[0].formal_charge === 0, 'atom metadata');
+  const empty = JSON.parse(wasm.parse_smiles(''));
+  assert(empty.num_atoms === 0 && empty.num_bonds === 0 && empty.atoms.length === 0, 'empty SMILES');
+  for (const smiles of ['   ', 'not_a_smiles']) {
+    assert(JSON.parse(wasm.parse_smiles(smiles)).error !== undefined, `parse '${smiles}'`);
+  }
+
+  const water = '[0,0,0, 0.96,0,0, -0.24,0.93,0]';
+  const info = JSON.parse(wasm.eht_volumetric_grid_info('[8,1,1]', water, 0.2, 2.0));
+  assert(!info.error, `grid info error: ${info.error}`);
+  assert(info.spacing === 0.2 && info.dims.length === 3, 'grid spacing/dims');
+  assert(info.dims.every((n) => Number.isInteger(n) && n > 0), 'positive integer dims');
+  assert(info.origin.length === 3 && info.origin.every(Number.isFinite), 'finite origin');
+  for (const [spacing, padding] of [[0, 2], [Number.NaN, 2], [0.2, -1], [0.2, Number.NaN], [0.2, Number.POSITIVE_INFINITY]]) {
+    assert(
+      JSON.parse(wasm.eht_volumetric_grid_info('[8,1,1]', water, spacing, padding)).error !== undefined,
+      `invalid grid info ${spacing}/${padding}`,
     );
   }
 });

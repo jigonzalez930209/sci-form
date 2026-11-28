@@ -1454,11 +1454,16 @@ pub fn pack_chart_payload(chart_json: &str) -> String {
 /// Returns JSON EDL profile result.
 #[cfg(feature = "alpha-edl")]
 #[wasm_bindgen]
-pub fn compute_helmholtz_profile(surface_potential_v: f64, ionic_strength_m: f64) -> String {
+pub fn compute_helmholtz_profile(
+    surface_potential_v: f64,
+    ionic_strength_m: f64,
+    temperature_k: Option<f64>,
+) -> String {
     use sci_form::alpha::edl::*;
     let config = EdlConfig {
         model: EdlModel::Helmholtz,
         ionic_strength_m,
+        temperature_k: temperature_k.unwrap_or(298.15),
         ..Default::default()
     };
     match compute_edl_profile(surface_potential_v, &config) {
@@ -1484,17 +1489,23 @@ pub fn compute_helmholtz_profile(surface_potential_v: f64, ionic_strength_m: f64
 /// Returns JSON EDL profile result.
 #[cfg(feature = "alpha-edl")]
 #[wasm_bindgen]
-pub fn compute_gouy_chapman_profile(surface_potential_v: f64, ionic_strength_m: f64) -> String {
+pub fn compute_gouy_chapman_profile(
+    surface_potential_v: f64,
+    ionic_strength_m: f64,
+    temperature_k: Option<f64>,
+) -> String {
     use sci_form::alpha::edl::*;
     let config = EdlConfig {
         model: EdlModel::GouyChapman,
         ionic_strength_m,
+        temperature_k: temperature_k.unwrap_or(298.15),
         ..Default::default()
     };
     match compute_gouy_chapman_profile(surface_potential_v, &config) {
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,
+            "field_strength_v_per_m": r.field_strength_v_per_m,
             "charge_density_c_per_m3": r.charge_density_c_per_m3,
             "compact_layer_drop_v": r.compact_layer_drop_v,
             "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
@@ -1517,11 +1528,13 @@ pub fn compute_gcs_profile(
     surface_potential_v: f64,
     ionic_strength_m: f64,
     stern_thickness_a: f64,
+    temperature_k: Option<f64>,
 ) -> String {
     use sci_form::alpha::edl::*;
     let config = EdlConfig {
         model: EdlModel::GouyChapmanStern,
         ionic_strength_m,
+        temperature_k: temperature_k.unwrap_or(298.15),
         stern_thickness_angstrom: stern_thickness_a,
         ..Default::default()
     };

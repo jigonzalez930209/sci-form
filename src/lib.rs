@@ -5048,6 +5048,20 @@ mod tests {
     }
 
     #[test]
+    fn test_embed_uses_full_64_bit_seed() {
+        let low = embed("CCO", 42);
+        assert!(low.error.is_none());
+        let high = embed("CCO", (1u64 << 40) + 42);
+        assert!(high.error.is_none());
+        assert_ne!(
+            low.coords, high.coords,
+            "seeds differing only above 32 bits must not alias"
+        );
+        let high_again = embed("CCO", (1u64 << 40) + 42);
+        assert_eq!(high.coords, high_again.coords, "seed must be deterministic");
+    }
+
+    #[test]
     fn test_compute_simplified_neb_path_runs() {
         let c1 = embed("CC", 42);
         let c2 = embed("CC", 43);

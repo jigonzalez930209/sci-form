@@ -38,8 +38,11 @@ pub fn pack_conformers(results_json: &str) -> String {
 /// `seed` is a 32-bit random seed; use [`split_worker_tasks_seed64`] for the
 /// full 64-bit range.
 #[wasm_bindgen]
-pub fn split_worker_tasks(smiles_json: &str, n_workers: f64, seed: u32) -> String {
-    split_worker_tasks_seed64(smiles_json, n_workers, seed as u64)
+pub fn split_worker_tasks(smiles_json: &str, n_workers: f64, seed: f64) -> String {
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => split_worker_tasks_seed64(smiles_json, n_workers, seed as u64),
+        Err(error) => crate::helpers::json_error(&error),
+    }
 }
 
 /// Split a batch of SMILES into worker tasks for Web Worker dispatch, 64-bit seed.

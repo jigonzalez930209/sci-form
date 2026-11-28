@@ -150,20 +150,23 @@ pub fn compute_md_trajectory_with_method(
     elements_json: &str,
     n_steps: usize,
     dt_fs: f64,
-    seed: u32,
+    seed: f64,
     target_temp_k: f64,
     backend: &str,
 ) -> String {
-    compute_md_trajectory_with_method_seed64(
-        smiles,
-        coords_json,
-        elements_json,
-        n_steps,
-        dt_fs,
-        seed as u64,
-        target_temp_k,
-        backend,
-    )
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => compute_md_trajectory_with_method_seed64(
+            smiles,
+            coords_json,
+            elements_json,
+            n_steps,
+            dt_fs,
+            seed as u64,
+            target_temp_k,
+            backend,
+        ),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Run velocity-Verlet MD with a configurable energy backend, 64-bit seed.

@@ -67,13 +67,17 @@ $$C^{-1} = C_H^{-1} + C_\mathit{diff}^{-1}, \quad C_H = \varepsilon_0\varepsilon
 - Couples: `compute_alpb_stern_correction`, `compute_eeq_edl_profile`,
   `compute_cpm_helmholtz_scan`, `couple_cpm_eeq_edl`.
 
-The JSON/Python GCS wrappers (`compute_gcs_profile(φ, ionic_strength,
-temperature, stern_thickness)`) require a finite surface potential, positive
-finite ionic strength and temperature, and a positive finite Stern thickness.
-Every returned distance/potential/field/charge series and every drop/capacitance
-must be finite; a physically extreme but finite thickness such as `1e-300 Å`
-returns `ValueError` / `{"error": ...}` instead of `inf`/`null`. WASM exposes
-the same `field_strength_v_per_m` series as Python.
+The JSON/Python EDL profile wrappers require a finite surface potential,
+positive finite ionic strength and temperature, and (for GCS) a positive finite
+Stern thickness. Every returned distance/potential/field/charge series and every
+drop/capacitance must be finite; physically extreme but finite inputs such as
+`1e-300 Å` Stern thickness, `1e300 M` ionic strength, `1e-300 K` temperature or
+`1e308 V` potential return `ValueError` / `{"error": ...}` instead of `inf`/`null`.
+The Helmholtz, Gouy-Chapman and GCS WASM payloads all expose
+`field_strength_v_per_m`, and each accepts an optional `temperature_k`
+(`298.15 K` when omitted) so existing calls remain valid. Invalid Python inputs
+are `ValueError`, including Gouy-Chapman potential/ionic/temperature errors
+(previously surfaced as `RuntimeError`).
 
 ---
 

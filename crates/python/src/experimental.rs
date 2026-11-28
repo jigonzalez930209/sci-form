@@ -552,7 +552,7 @@ mod alpha_edl_py {
         scan_edl_capacitance(v_min, v_max, n_points, &config).map_err(crate::errors::value_error)
     }
 
-    /// Compute Helmholtz-only profile (linearcompact compact layer only, no diffuse response).
+    /// Compute Helmholtz-only profile (linear compact layer only, no diffuse response).
     #[pyfunction]
     #[pyo3(signature = (surface_potential_v, ionic_strength_m = 0.1, temperature_k = 298.15))]
     pub fn compute_helmholtz_profile(
@@ -599,7 +599,7 @@ mod alpha_edl_py {
             ..Default::default()
         };
         let result = compute_gouy_chapman_profile(surface_potential_v, &config)
-            .map_err(crate::errors::engine_error)?;
+            .map_err(crate::errors::value_error)?;
         Ok(EdlProfileResultPy {
             distance_axis_angstrom: result.distance_axis_angstrom,
             electrostatic_potential_v: result.electrostatic_potential_v,

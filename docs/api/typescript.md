@@ -62,8 +62,14 @@ if (parsed.error) { /* handle */ }
 ### Seeds are 64-bit
 
 `wasm-bindgen` maps a Rust `u64` to a JavaScript `BigInt`, so every seed-taking entry point has
-a **`*_seed64` variant** that takes the full 64-bit range. The older 32-bit variants are kept
-for compatibility; they no longer truncate silently — a seed above 2³² is rejected.
+a **`*_seed64` variant** that takes the full 64-bit range. The older 32-bit variants accept a
+JavaScript `number` and require an exact integer in `0..=4294967295`; a seed above 2³²,
+a negative/fractional value, `NaN` or `Infinity` returns `{"error": ...}` (or an empty
+`Float64Array` for the typed-array variants) instead of wrapping through `>>> 0`.
+
+The `*_seed64` variants use all 64 bits: two seeds that differ only above 2³² produce
+different conformers. For backward compatibility, seeds below 2³² keep their previous
+output. BigInt seeds are interpreted as unsigned 64-bit values.
 
 The `*_seed64` variants are:
 
@@ -118,11 +124,16 @@ for the older spelling: `eht_calculate` (alias of `solve_eht`), `eht_or_uff_fall
 `get_system_method_plan` (aliases of the `get_`-less names), `pack_batch_arrow` (alias of
 `pack_conformers`), `compute_ml_properties` and `compute_molecular_descriptors` (deprecated
 aliases of `predict_ml_properties` and `compute_ml_descriptors`). The historical
-`*_wasm` spellings (`validate_electron_count_wasm`, `validate_kmesh_weights_wasm`,
+`*_wasm` spellings remain as byte-identical aliases of the canonical names:
+`validate_electron_count_wasm`, `validate_kmesh_weights_wasm`,
 `chart_to_json_wasm`, `chart_from_json_wasm`, `validate_chart_schema_wasm`,
-`pack_chart_payload_wasm`, `bz_integrate_scalar_wasm`, `bz_integrate_vector_wasm`,
-`extract_kinetics_diagnostics_wasm`) remain as byte-identical aliases of the
-canonical names.
+`pack_chart_payload_wasm`, `bloch_phase_wasm`,
+`build_bloch_hamiltonian_wasm`, `assemble_periodic_operators_wasm`,
+`compute_periodic_dos_wasm`, `solve_periodic_randnla_wasm`,
+`bz_integrate_scalar_wasm`, `bz_integrate_vector_wasm`,
+`extract_kinetics_diagnostics_wasm`, `solve_microkinetic_network_wasm`,
+`solve_microkinetic_steady_state_wasm` and
+`analyze_gsm_mbh_htst_step_wasm`.
 
 ---
 
@@ -261,6 +272,9 @@ interface ParseResult {
 }
 ```
 
+An empty string parses as an empty molecule (`num_atoms=0`), matching Python's `parse("")`;
+whitespace-only or malformed SMILES return `{"error": ...}`.
+
 The `atoms` array matches the payload of Python's `parse()`.
 
 ### `to_canonical_smiles`
@@ -319,6 +333,35 @@ interface SasaResult {
   num_points: number;
 }
 ```
+
+### Electrical double layer
+
+```typescript
+function compute_helmholtz_profile(
+  surface_potential_v: number,
+  ionic_strength_m: number,
+  temperature_k?: number,
+): string
+function compute_gouy_chapman_profile(
+  surface_potential_v: number,
+  ionic_strength_m: number,
+  temperature_k?: number,
+): string
+function compute_gcs_profile(
+  surface_potential_v: number,
+  ionic_strength_m: number,
+  stern_thickness_a: number,
+  temperature_k?: number,
+): string
+```
+
+Potential-based Helmholtz, Gouy-Chapman and Gouy-Chapman-Stern profiles. The optional
+`temperature_k` defaults to `298.15 K` and keeps existing two-/three-argument calls working.
+The payload contains `distance_axis_angstrom`, `electrostatic_potential_v`,
+`field_strength_v_per_m`, `charge_density_c_per_m3`, `compact_layer_drop_v`,
+`diffuse_layer_drop_v`, `total_interfacial_drop_v`, `capacitance_total_f_per_m2`,
+`model_name` and `converged`. Invalid or extreme finite input returns `{"error": ...}`;
+all three models expose the field series.
 
 ### `compute_population`
 

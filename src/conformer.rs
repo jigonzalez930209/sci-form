@@ -88,6 +88,15 @@ fn build_trivial_conformer(bounds: &DMatrix<f64>) -> DMatrix<f32> {
     coords
 }
 
+/// Fold the high 32 bits of a 64-bit seed into the 32-bit RNG seed.
+///
+/// The distance-geometry RNG is `MinstdRand`, which takes a `u32`. Seeds below
+/// `2^32` are unchanged; seeds that differ only above 32 bits now produce
+/// different conformers instead of aliasing to the same stream.
+fn embed_seed32(seed: u64) -> u32 {
+    (seed ^ (seed >> 32)) as u32
+}
+
 /// Generate a 3D conformer with distance restraints applied to the bounds matrix.
 ///
 /// Restraints tighten the upper/lower distance bounds around target distances
@@ -136,7 +145,7 @@ pub fn generate_3d_conformer_restrained(
     let use_4d = !chiral_sets.is_empty();
     let embed_dim = if use_4d { 4 } else { 3 };
     let max_iterations = 10 * n;
-    let mut rng = MinstdRand::new(seed as u32);
+    let mut rng = MinstdRand::new(embed_seed32(seed));
     let mut consecutive_embed_fails = 0u32;
     let embed_fail_threshold = if n > 100 {
         (n as u32 / 8).max(10)
@@ -428,7 +437,7 @@ pub fn generate_3d_conformer_with_torsions(
     let tetrahedral_centers = identify_tetrahedral_centers(mol);
 
     let max_iterations = 10 * n;
-    let mut rng = MinstdRand::new(seed as u32);
+    let mut rng = MinstdRand::new(embed_seed32(seed));
 
     // RDKit: 4D embedding only when chiral centers (CW/CCW) are present
     // Otherwise 3D embedding (no 4th dimension overhead)

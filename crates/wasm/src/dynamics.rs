@@ -19,9 +19,12 @@ pub fn compute_md_trajectory(
     coords_json: &str,
     n_steps: usize,
     dt_fs: f64,
-    seed: u32,
+    seed: f64,
 ) -> String {
-    compute_md_trajectory_seed64(smiles, coords_json, n_steps, dt_fs, seed as u64)
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => compute_md_trajectory_seed64(smiles, coords_json, n_steps, dt_fs, seed as u64),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Run short NVE molecular dynamics with UFF force field, 64-bit seed.
@@ -57,19 +60,22 @@ pub fn compute_md_trajectory_nvt(
     coords_json: &str,
     n_steps: usize,
     dt_fs: f64,
-    seed: u32,
+    seed: f64,
     target_temp_k: f64,
     thermostat_tau_fs: f64,
 ) -> String {
-    compute_md_trajectory_nvt_seed64(
-        smiles,
-        coords_json,
-        n_steps,
-        dt_fs,
-        seed as u64,
-        target_temp_k,
-        thermostat_tau_fs,
-    )
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => compute_md_trajectory_nvt_seed64(
+            smiles,
+            coords_json,
+            n_steps,
+            dt_fs,
+            seed as u64,
+            target_temp_k,
+            thermostat_tau_fs,
+        ),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Run short NVT molecular dynamics with Berendsen thermostat, 64-bit seed.
@@ -154,10 +160,15 @@ pub fn compute_simplified_neb_path(
 pub fn search_conformers_with_uff(
     smiles: &str,
     n_samples: usize,
-    seed: u32,
+    seed: f64,
     rmsd_threshold: f64,
 ) -> String {
-    search_conformers_with_uff_seed64(smiles, n_samples, seed as u64, rmsd_threshold)
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => {
+            search_conformers_with_uff_seed64(smiles, n_samples, seed as u64, rmsd_threshold)
+        }
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Search conformers by sampling, torsion refinement, and UFF ranking, 64-bit seed.

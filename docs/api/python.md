@@ -227,6 +227,10 @@ for atom in mol.atoms:
     print(atom.element, atom.hybridization, atom.formal_charge, atom.explicit_h)
 ```
 
+An empty string parses as an empty molecule (`num_atoms=0`); whitespace-only or malformed
+SMILES raise `ValueError`.
+```
+
 ### `to_canonical_smiles`
 
 ```python
@@ -335,6 +339,36 @@ print(sasa.num_points)    # 960
 ```
 
 > **Deprecated alias:** `sasa` → `compute_sasa`.
+
+### Electrical double layer
+
+```python
+def compute_helmholtz_profile(
+    surface_potential_v: float,
+    ionic_strength_m: float = 0.1,
+    temperature_k: float = 298.15,
+) -> EdlProfileResult
+def compute_gouy_chapman_profile(
+    surface_potential_v: float,
+    ionic_strength_m: float = 0.1,
+    temperature_k: float = 298.15,
+) -> EdlProfileResult
+def compute_gcs_profile(
+    surface_potential_v: float,
+    ionic_strength_m: float = 0.1,
+    temperature_k: float = 298.15,
+    stern_thickness_a: float = 3.0,
+) -> EdlProfileResult
+```
+
+Potential-based Helmholtz, Gouy-Chapman and Gouy-Chapman-Stern profiles (the argument is
+always a surface potential in **V**). `EdlProfileResult` exposes
+`distance_axis_angstrom`, `electrostatic_potential_v`, `field_strength_v_per_m`,
+`charge_density_c_per_m3`, the compact/diffuse/total drops, the total capacitance and the
+model name. The potential, ionic strength, temperature and Stern thickness must be finite
+and positive; every returned series and capacitance must be finite, otherwise `ValueError`
+is raised. For `0.2 V`, `0.1 M`, `298.15 K` the Gouy-Chapman profile returns
+`total_interfacial_drop_v=0.2` and `capacitance_total_f_per_m2=17.71542571824761`.
 
 ### `compute_population`
 

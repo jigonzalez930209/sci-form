@@ -44,8 +44,11 @@ fn embed_error(smiles: &str, reason: &str) -> String {
 /// `seed` is a 32-bit unsigned integer.  Use [`embed_seed64`] for the full
 /// 64-bit seed range of the Rust core.
 #[wasm_bindgen]
-pub fn embed(smiles: &str, seed: u32) -> String {
-    embed_seed64(smiles, seed as u64)
+pub fn embed(smiles: &str, seed: f64) -> String {
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => embed_seed64(smiles, seed as u64),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Generate a 3D conformer from a SMILES string, with a full 64-bit seed.
@@ -68,8 +71,11 @@ pub fn embed_seed64(smiles: &str, seed: u64) -> String {
 /// `seed` is a 32-bit unsigned integer; use [`embed_coords_seed64`] for the
 /// full 64-bit range.
 #[wasm_bindgen]
-pub fn embed_coords(smiles: &str, seed: u32) -> String {
-    embed_coords_seed64(smiles, seed as u64)
+pub fn embed_coords(smiles: &str, seed: f64) -> String {
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => embed_coords_seed64(smiles, seed as u64),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Generate 3D coordinates only, with a full 64-bit seed.
@@ -100,8 +106,11 @@ pub fn embed_coords_seed64(smiles: &str, seed: u64) -> String {
 /// `seed` is a 32-bit unsigned integer; use [`embed_coords_typed_seed64`] for
 /// the full 64-bit range.
 #[wasm_bindgen]
-pub fn embed_coords_typed(smiles: &str, seed: u32) -> js_sys::Float64Array {
-    embed_coords_typed_seed64(smiles, seed as u64)
+pub fn embed_coords_typed(smiles: &str, seed: f64) -> js_sys::Float64Array {
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => embed_coords_typed_seed64(smiles, seed as u64),
+        Err(_) => js_sys::Float64Array::new_with_length(0),
+    }
 }
 
 /// Generate 3D coordinates as a Float64Array, with a full 64-bit seed.
@@ -127,8 +136,11 @@ pub fn embed_coords_typed_seed64(smiles: &str, seed: u64) -> js_sys::Float64Arra
 /// `seed` is a 32-bit unsigned integer; use [`embed_batch_seed64`] for the
 /// full 64-bit range.
 #[wasm_bindgen]
-pub fn embed_batch(smiles_list: &str, seed: u32) -> String {
-    embed_batch_seed64(smiles_list, seed as u64)
+pub fn embed_batch(smiles_list: &str, seed: f64) -> String {
+    match crate::helpers::seed32(seed) {
+        Ok(seed) => embed_batch_seed64(smiles_list, seed as u64),
+        Err(error) => json_error_list(&error),
+    }
 }
 
 /// Batch-embed multiple molecules, with a full 64-bit seed.

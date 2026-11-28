@@ -503,7 +503,7 @@ pub fn compute_gouy_chapman_profile(
 
     let total_drop = surface_potential_v;
 
-    Ok(EdlProfileResult {
+    checked_profile(EdlProfileResult {
         distance_axis_angstrom: distance_angstrom,
         electrostatic_potential_v: potential_v,
         field_strength_v_per_m: field_v_per_m,
@@ -681,13 +681,18 @@ pub fn compute_gcs_profile(
         ionic_strength_m: config.ionic_strength_m,
         model_name: "Gouy-Chapman-Stern".to_string(),
     };
-    if !edl_profile_is_finite(&result) {
-        return Err(
-            "Gouy-Chapman-Stern profile produced a non-finite value; increase stern_thickness_angstrom or ionic_strength_m"
-                .to_string(),
-        );
+    checked_profile(result)
+}
+
+fn checked_profile(profile: EdlProfileResult) -> Result<EdlProfileResult, String> {
+    if edl_profile_is_finite(&profile) {
+        Ok(profile)
+    } else {
+        Err(format!(
+            "{} profile produced a non-finite value; reduce the potential/charge or increase the layer thickness / ionic strength",
+            profile.model_name
+        ))
     }
-    Ok(result)
 }
 
 fn edl_profile_is_finite(profile: &EdlProfileResult) -> bool {
@@ -1204,7 +1209,9 @@ pub fn compute_helmholtz_profile(
         return Err("surface charge must be finite".into());
     }
     validate_numerics(config)?;
+    validate_thermal(config)?;
     validate_compact(config)?;
+    validate_diffuse(config)?;
 
     let n_points = config.numerics.n_points;
     let extent = config.numerics.extent_angstrom;
@@ -1250,7 +1257,7 @@ pub fn compute_helmholtz_profile(
         ion_density_relative.push(0.0);
     }
 
-    Ok(EdlProfileResult {
+    checked_profile(EdlProfileResult {
         distance_axis_angstrom,
         electrostatic_potential_v,
         field_strength_v_per_m,
