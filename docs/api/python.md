@@ -1916,6 +1916,8 @@ def split_worker_tasks(smiles: list[str], n_workers: int = 4, seed: int = 42) ->
 ```
 
 Split a SMILES list into balanced worker tasks for multi-process / web-worker dispatch.
+`n_workers` must be an integer >= 1; empty lists return `[]` and invalid counts raise
+`ValueError`. The SMILES JSON in each task is escaped with `serde_json`.
 
 ### `estimate_workers`
 
@@ -1923,7 +1925,8 @@ Split a SMILES list into balanced worker tasks for multi-process / web-worker di
 def estimate_workers(n_items: int, max_workers: int = 8) -> int
 ```
 
-Estimate the optimal number of workers for a given batch size.
+Estimate the optimal number of workers for a given batch size. `n_items` and
+`max_workers` must be non-negative; negative values raise `ValueError`.
 
 ### Return types
 

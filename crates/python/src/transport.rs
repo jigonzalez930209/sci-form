@@ -68,34 +68,39 @@ fn pack_conformers(results: Vec<ConformerResult>) -> RecordBatchPy {
 #[pyo3(signature = (smiles, n_workers=4, seed=42))]
 fn split_worker_tasks(
     smiles: Vec<String>,
-    n_workers: usize,
+    n_workers: i64,
     seed: u64,
-) -> Vec<std::collections::HashMap<String, String>> {
+) -> PyResult<Vec<std::collections::HashMap<String, String>>> {
+    if n_workers < 1 {
+        return Err(crate::errors::value_error("n_workers must be >= 1"));
+    }
+    let n_workers = n_workers as usize;
     let tasks = sci_form_core::transport::split_batch(&smiles, n_workers, seed);
-    tasks
+    Ok(tasks
         .iter()
         .map(|t| {
             let mut m = std::collections::HashMap::new();
             m.insert("id".to_string(), t.id.to_string());
-            let smiles_str = format!(
-                "[{}]",
-                t.smiles
-                    .iter()
-                    .map(|s| format!("\"{}\"", s))
-                    .collect::<Vec<_>>()
-                    .join(",")
-            );
+            let smiles_str = serde_json::to_string(&t.smiles).unwrap_or_else(|_| "[]".to_string());
             m.insert("smiles".to_string(), smiles_str);
             m.insert("kind".to_string(), format!("{:?}", t.kind));
             m
         })
-        .collect()
+        .collect())
 }
 
 #[pyfunction]
 #[pyo3(signature = (n_items, max_workers=8))]
-fn estimate_workers(n_items: usize, max_workers: usize) -> usize {
-    sci_form_core::transport::estimate_workers(n_items, max_workers)
+fn estimate_workers(n_items: i64, max_workers: i64) -> PyResult<usize> {
+    if n_items < 0 || max_workers < 0 {
+        return Err(crate::errors::value_error(
+            "n_items and max_workers must be >= 0",
+        ));
+    }
+    Ok(sci_form_core::transport::estimate_workers(
+        n_items as usize,
+        max_workers as usize,
+    ))
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

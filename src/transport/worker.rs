@@ -69,6 +69,9 @@ pub struct WorkerResult {
 /// Returns a vector of tasks, one per worker.
 pub fn split_batch(smiles: &[String], n_workers: usize, seed: u64) -> Vec<WorkerTask> {
     let n = smiles.len();
+    if n == 0 {
+        return Vec::new();
+    }
     const MAX_CHUNK: usize = 10_000;
     // Ensure enough workers so no single chunk exceeds MAX_CHUNK
     let min_workers_for_cap = n.div_ceil(MAX_CHUNK);
@@ -104,6 +107,15 @@ pub fn estimate_workers(n_items: usize, max_workers: usize) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_split_batch_empty_and_zero_workers() {
+        assert!(split_batch(&[], 4, 42).is_empty());
+        let smiles = vec!["CCO".to_string()];
+        let tasks = split_batch(&smiles, 0, 42);
+        assert_eq!(tasks.len(), 1);
+        assert_eq!(tasks[0].smiles, smiles);
+    }
 
     #[test]
     fn test_split_batch_even() {

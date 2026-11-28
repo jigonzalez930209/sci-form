@@ -1798,7 +1798,8 @@ function split_worker_tasks(smiles_json: string, n_workers: number, seed: number
 ```
 
 Returns a JSON array of worker tasks: `{id: number, kind: string, smiles: string[],
-params: unknown[]}`.
+params: unknown[]}`. Empty input returns `[]`; `n_workers` must be an integer >= 1,
+otherwise the result is `{"error": ...}`.
 
 ### `split_worker_tasks_seed64`
 
@@ -1812,7 +1813,8 @@ function split_worker_tasks_seed64(smiles_json: string, n_workers: number, seed:
 function estimate_workers(n_items: number, max_workers: number): number
 ```
 
-Heuristic to pick the optimal worker count.
+Heuristic to pick the optimal worker count. Negative, fractional or non-finite
+arguments return `0`.
 
 ---
 

@@ -2320,6 +2320,27 @@ test('GSM barrier refinement validates geometry, method and config', () => {
   }
 });
 
+test('Worker splitting handles empty batches and validates counts', () => {
+  const empty = JSON.parse(wasm.split_worker_tasks('[]', 4, 42));
+  assert(Array.isArray(empty) && empty.length === 0, 'empty worker batch');
+  const tasks = JSON.parse(wasm.split_worker_tasks('["CCO","CCC"]', 2, 42));
+  assert(tasks.length === 2 && tasks[0].smiles.length === 1, 'worker tasks');
+  assert(tasks.every((task) => Array.isArray(task.smiles) && task.kind === 'EmbedBatch'), 'worker payload');
+
+  for (const n of [0, -1, 1.5, Number.NaN]) {
+    assert(
+      JSON.parse(wasm.split_worker_tasks('["CCO"]', n, 42)).error !== undefined,
+      `invalid worker count ${n} must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.split_worker_tasks_seed64('["CCO"]', n, BigInt(42))).error !== undefined,
+      `invalid 64-bit worker count ${n} must be an error`,
+    );
+  }
+  assert(wasm.estimate_workers(100, 8) >= 1, 'worker estimate');
+  assert(wasm.estimate_workers(-1, 8) === 0, 'negative worker estimate');
+});
+
 test('EHT support metadata and alias agree', () => {
   const organic = JSON.parse(wasm.eht_support('[6,1,1,1,1]'));
   assert(organic.level === 'supported' && organic.has_transition_metals === false, 'organic support');

@@ -36,7 +36,7 @@ pub fn pack_conformers(results_json: &str) -> String {
 /// `seed` is a 32-bit random seed; use [`split_worker_tasks_seed64`] for the
 /// full 64-bit range.
 #[wasm_bindgen]
-pub fn split_worker_tasks(smiles_json: &str, n_workers: usize, seed: u32) -> String {
+pub fn split_worker_tasks(smiles_json: &str, n_workers: f64, seed: u32) -> String {
     split_worker_tasks_seed64(smiles_json, n_workers, seed as u64)
 }
 
@@ -44,7 +44,11 @@ pub fn split_worker_tasks(smiles_json: &str, n_workers: usize, seed: u32) -> Str
 ///
 /// `seed` is a JavaScript `BigInt` (e.g. `42n`).
 #[wasm_bindgen]
-pub fn split_worker_tasks_seed64(smiles_json: &str, n_workers: usize, seed: u64) -> String {
+pub fn split_worker_tasks_seed64(smiles_json: &str, n_workers: f64, seed: u64) -> String {
+    if !n_workers.is_finite() || n_workers < 1.0 || n_workers.fract() != 0.0 {
+        return crate::helpers::json_error("n_workers must be an integer >= 1");
+    }
+    let n_workers = n_workers as usize;
     let smiles: Vec<String> = match serde_json::from_str(smiles_json) {
         Ok(s) => s,
         Err(e) => {
@@ -61,6 +65,15 @@ pub fn split_worker_tasks_seed64(smiles_json: &str, n_workers: usize, seed: u64)
 
 /// Estimate optimal number of Web Workers for a batch size.
 #[wasm_bindgen]
-pub fn estimate_workers(n_items: usize, max_workers: usize) -> usize {
-    sci_form::transport::estimate_workers(n_items, max_workers)
+pub fn estimate_workers(n_items: f64, max_workers: f64) -> usize {
+    if !n_items.is_finite()
+        || !max_workers.is_finite()
+        || n_items < 0.0
+        || max_workers < 0.0
+        || n_items.fract() != 0.0
+        || max_workers.fract() != 0.0
+    {
+        return 0;
+    }
+    sci_form::transport::estimate_workers(n_items as usize, max_workers as usize)
 }

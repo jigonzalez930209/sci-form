@@ -4192,7 +4192,16 @@ def test_transport():
     assert "coords" in batch.column_names
     tasks = sci_form.split_worker_tasks(["CCO", "CCC"], 4, 42)
     assert len(tasks) >= 1
+    assert sci_form.split_worker_tasks([], 4, 42) == []
+    for n_workers in (0, -1):
+        with pytest.raises(ValueError):
+            sci_form.split_worker_tasks(["CCO"], n_workers, 42)
+    for n_items, max_workers in ((-1, 8), (100, -1)):
+        with pytest.raises(ValueError):
+            sci_form.estimate_workers(n_items, max_workers)
     assert sci_form.estimate_workers(100) >= 1
+    escaped = sci_form.split_worker_tasks(['C"C'], 2, 42)
+    assert json.loads(escaped[0]["smiles"]) == ['C"C']
 
 
 # ─── Dynamics and planning ───────────────────────────────────────────────────
