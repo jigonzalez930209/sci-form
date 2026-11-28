@@ -883,6 +883,7 @@ pub fn compute_edl_profile(
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,
+            "field_strength_v_per_m": r.field_strength_v_per_m,
             "charge_density_c_per_m3": r.charge_density_c_per_m3,
             "compact_layer_drop_v": r.compact_layer_drop_v,
             "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
@@ -1464,6 +1465,7 @@ pub fn compute_helmholtz_profile(surface_potential_v: f64, ionic_strength_m: f64
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,
+            "field_strength_v_per_m": r.field_strength_v_per_m,
             "charge_density_c_per_m3": r.charge_density_c_per_m3,
             "compact_layer_drop_v": r.compact_layer_drop_v,
             "diffuse_layer_drop_v": r.diffuse_layer_drop_v,
@@ -1527,6 +1529,7 @@ pub fn compute_gcs_profile(
         Ok(r) => serde_json::json!({
             "distance_axis_angstrom": r.distance_axis_angstrom,
             "electrostatic_potential_v": r.electrostatic_potential_v,
+            "field_strength_v_per_m": r.field_strength_v_per_m,
             "charge_density_c_per_m3": r.charge_density_c_per_m3,
             "compact_layer_drop_v": r.compact_layer_drop_v,
             "diffuse_layer_drop_v": r.diffuse_layer_drop_v,

@@ -579,6 +579,11 @@ test('EDL profiles are potential-based for every model', () => {
     Math.abs(gcs.compact_layer_drop_v + gcs.diffuse_layer_drop_v - 0.1) < 1e-8,
     'GCS compact + diffuse must equal the applied potential',
   );
+  assert(gcs.field_strength_v_per_m.length === gcs.distance_axis_angstrom.length, 'GCS field length');
+  assert(
+    [...gcs.distance_axis_angstrom, ...gcs.electrostatic_potential_v, ...gcs.field_strength_v_per_m, ...gcs.charge_density_c_per_m3].every(Number.isFinite),
+    'GCS series finite',
+  );
 
   const scan = JSON.parse(
     wasm.compute_edl_capacitance_scan(-0.1, 0.1, 5, 0.1, 'gcs'),
@@ -608,8 +613,10 @@ test('EDL profiles are potential-based for every model', () => {
       'invalid EDL scan must be an error',
     );
   }
-  const bad = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, 0.0));
-  assert(bad.error !== undefined, 'zero Stern thickness must be an error');
+  for (const stern of [0, 1e-300]) {
+    const bad = JSON.parse(wasm.compute_gcs_profile(0.1, 0.1, stern));
+    assert(bad.error !== undefined, `Stern thickness ${stern} must be an error`);
+  }
 });
 
 test('Framework assembly validates metal, cell and supercell limits', () => {

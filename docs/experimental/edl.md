@@ -67,6 +67,14 @@ $$C^{-1} = C_H^{-1} + C_\mathit{diff}^{-1}, \quad C_H = \varepsilon_0\varepsilon
 - Couples: `compute_alpb_stern_correction`, `compute_eeq_edl_profile`,
   `compute_cpm_helmholtz_scan`, `couple_cpm_eeq_edl`.
 
+The JSON/Python GCS wrappers (`compute_gcs_profile(φ, ionic_strength,
+temperature, stern_thickness)`) require a finite surface potential, positive
+finite ionic strength and temperature, and a positive finite Stern thickness.
+Every returned distance/potential/field/charge series and every drop/capacitance
+must be finite; a physically extreme but finite thickness such as `1e-300 Å`
+returns `ValueError` / `{"error": ...}` instead of `inf`/`null`. WASM exposes
+the same `field_strength_v_per_m` series as Python.
+
 ---
 
 ## Validation (F86, 2026-10-14)

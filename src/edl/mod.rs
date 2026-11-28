@@ -657,7 +657,7 @@ pub fn compute_gcs_profile(
         0.0
     };
 
-    Ok(EdlProfileResult {
+    let result = EdlProfileResult {
         distance_axis_angstrom: distance_angstrom,
         electrostatic_potential_v: potential_v,
         field_strength_v_per_m: field_v_per_m,
@@ -680,7 +680,38 @@ pub fn compute_gcs_profile(
         temperature_k: config.temperature_k,
         ionic_strength_m: config.ionic_strength_m,
         model_name: "Gouy-Chapman-Stern".to_string(),
-    })
+    };
+    if !edl_profile_is_finite(&result) {
+        return Err(
+            "Gouy-Chapman-Stern profile produced a non-finite value; increase stern_thickness_angstrom or ionic_strength_m"
+                .to_string(),
+        );
+    }
+    Ok(result)
+}
+
+fn edl_profile_is_finite(profile: &EdlProfileResult) -> bool {
+    profile
+        .distance_axis_angstrom
+        .iter()
+        .chain(profile.electrostatic_potential_v.iter())
+        .chain(profile.field_strength_v_per_m.iter())
+        .chain(profile.charge_density_c_per_m3.iter())
+        .chain(profile.ion_density_relative.iter())
+        .chain(profile.dielectric_profile.iter())
+        .all(|value| value.is_finite())
+        && profile.compact_layer_drop_v.is_finite()
+        && profile.diffuse_layer_drop_v.is_finite()
+        && profile.total_interfacial_drop_v.is_finite()
+        && profile
+            .differential_capacitance
+            .compact_f_per_m2
+            .is_finite()
+        && profile
+            .differential_capacitance
+            .diffuse_f_per_m2
+            .is_finite()
+        && profile.differential_capacitance.total_f_per_m2.is_finite()
 }
 
 fn validate_thermal(config: &EdlConfig) -> Result<(), String> {

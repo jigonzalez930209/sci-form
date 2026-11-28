@@ -1996,6 +1996,17 @@ def test_edl_profiles_are_potential_based_for_every_model():
         0.1,
         abs_tol=1e-8,
     )
+    assert len(gcs.field_strength_v_per_m) == len(gcs.distance_axis_angstrom)
+    assert all(
+        math.isfinite(value)
+        for series in (
+            gcs.distance_axis_angstrom,
+            gcs.electrostatic_potential_v,
+            gcs.field_strength_v_per_m,
+            gcs.charge_density_c_per_m3,
+        )
+        for value in series
+    )
 
     profile = sci_form.compute_edl_profile(
         0.1, "gcs", 0.1, 298.15, 3.0, 6.0, 78.5, 32, 8.0
@@ -2022,7 +2033,11 @@ def test_edl_profiles_are_potential_based_for_every_model():
     ]:
         with pytest.raises(ValueError):
             sci_form.compute_edl_profile(*args)
-    for args in [(0.1, 0.1, 298.15, 0.0), (0.1, -0.1, 298.15, 3.0)]:
+    for args in [
+        (0.1, 0.1, 298.15, 0.0),
+        (0.1, -0.1, 298.15, 3.0),
+        (0.1, 0.1, 298.15, 1e-300),
+    ]:
         with pytest.raises(ValueError):
             sci_form.compute_gcs_profile(*args)
     for args in [(-0.1, 0.1, 1, 0.1, "gcs"), (-0.1, 0.1, 5, 0.0, "gcs")]:
