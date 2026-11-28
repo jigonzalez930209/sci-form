@@ -369,6 +369,9 @@ pub fn evaluate_state(
     smiles: &str,
     config: &ElectrochemistryConfig,
 ) -> Result<StateEnergy, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::validation("SMILES must not be empty"));
+    }
     config.validate()?;
     let charge = total_formal_charge(smiles)?;
     if config.method == ElectrochemistryMethod::Xtb && charge != 0 {
@@ -466,6 +469,20 @@ pub fn evaluate_state(
             "no conformer of {smiles} could be evaluated"
         )));
     }
+    if evaluated.iter().any(|conformer| {
+        !conformer.electronic_kcal_mol.is_finite()
+            || !conformer.solvation_kcal_mol.is_finite()
+            || !conformer.total_kcal_mol.is_finite()
+            || conformer
+                .mulliken_charges
+                .iter()
+                .any(|value| !value.is_finite())
+            || conformer.coords.iter().any(|value| !value.is_finite())
+    }) {
+        return Err(SciFormError::numerical(format!(
+            "state {smiles} produced a non-finite energy or geometry"
+        )));
+    }
 
     let minimum = evaluated
         .iter()
@@ -491,6 +508,15 @@ pub fn evaluate_state(
         .map(|(index, _)| index)
         .expect("evaluated is non-empty");
     let selected_charges = evaluated[selected_index].mulliken_charges.clone();
+    if !minimum.is_finite()
+        || !boltzmann.is_finite()
+        || !selected.is_finite()
+        || !(maximum - minimum).is_finite()
+    {
+        return Err(SciFormError::numerical(format!(
+            "state {smiles} produced a non-finite conformer summary"
+        )));
+    }
 
     Ok(StateEnergy {
         smiles: smiles.to_string(),
@@ -537,6 +563,11 @@ pub fn compute_pka(
 ) -> Result<PkaResult, SciFormError> {
     config.validate()?;
     if let Some(reference) = reference {
+        if reference.acid_smiles.trim().is_empty() || reference.base_smiles.trim().is_empty() {
+            return Err(SciFormError::validation(
+                "reference acid and base SMILES must not be empty",
+            ));
+        }
         if !reference.pka.is_finite() {
             return Err(SciFormError::validation("reference pKa must be finite"));
         }
@@ -916,6 +947,58 @@ mod tests {
         .unwrap();
         assert!(result.relative);
         assert!((result.pka - reference.pka).abs() < 1e-9);
+    }
+
+    #[test]
+    fn relative_pka_shift_is_invariant_and_inputs_are_validated() {
+        let reference = PkaReference::acetic_acid();
+        let base_result = compute_pka(
+            &reference.acid_smiles,
+            &reference.base_smiles,
+            Some(&reference),
+            &fast_config(),
+        )
+        .unwrap();
+        assert!((base_result.pka - 4.76).abs() < 1e-9);
+        let reference_result = base_result.reference.as_ref().expect("reference summary");
+        assert_eq!(reference_result.pka, 4.76);
+        assert!(reference_result.delta_g_kcal_mol.is_finite());
+
+        let shifted = PkaReference {
+            pka: reference.pka + 5.0,
+            ..reference.clone()
+        };
+        let shifted_result = compute_pka(
+            &reference.acid_smiles,
+            &reference.base_smiles,
+            Some(&shifted),
+            &fast_config(),
+        )
+        .unwrap();
+        assert!((shifted_result.pka - (base_result.pka + 5.0)).abs() < 1e-9);
+
+        for (acid, base) in [
+            ("", reference.base_smiles.as_str()),
+            (reference.acid_smiles.as_str(), "   "),
+        ] {
+            let error = compute_pka(acid, base, Some(&reference), &fast_config()).unwrap_err();
+            assert!(error.is_validation(), "{error}");
+            assert!(error.message().contains("must not be empty"), "{error}");
+        }
+        let empty_reference = PkaReference {
+            acid_smiles: String::new(),
+            base_smiles: reference.base_smiles.clone(),
+            pka: 4.76,
+        };
+        let error = compute_pka(
+            &reference.acid_smiles,
+            &reference.base_smiles,
+            Some(&empty_reference),
+            &fast_config(),
+        )
+        .unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(error.message().contains("reference"), "{error}");
     }
 
     #[test]

@@ -4,6 +4,27 @@ use pyo3::prelude::*;
 
 use crate::errors::{engine_error, value_error};
 
+#[pyclass(name = "PkaReferenceResult")]
+#[derive(Clone)]
+pub(crate) struct PkaReferenceResultPy {
+    #[pyo3(get)]
+    acid_smiles: String,
+    #[pyo3(get)]
+    base_smiles: String,
+    #[pyo3(get)]
+    pka: f64,
+    #[pyo3(get)]
+    delta_g_kcal_mol: f64,
+    #[pyo3(get)]
+    acid_energy_kcal_mol: f64,
+    #[pyo3(get)]
+    base_energy_kcal_mol: f64,
+    #[pyo3(get)]
+    acid_spread_kcal_mol: f64,
+    #[pyo3(get)]
+    base_spread_kcal_mol: f64,
+}
+
 #[pyclass(name = "PkaResult")]
 #[derive(Clone)]
 pub(crate) struct PkaResultPy {
@@ -13,6 +34,8 @@ pub(crate) struct PkaResultPy {
     delta_g_kcal_mol: f64,
     #[pyo3(get)]
     relative: bool,
+    #[pyo3(get)]
+    reference: Option<PkaReferenceResultPy>,
     #[pyo3(get)]
     acid_smiles: String,
     #[pyo3(get)]
@@ -118,8 +141,11 @@ fn compute_pka(
     reference_base: Option<&str>,
     reference_pka: Option<f64>,
     method_name: &str,
-    n_conformers: usize,
+    n_conformers: i64,
 ) -> PyResult<PkaResultPy> {
+    if n_conformers < 1 {
+        return Err(value_error("n_conformers must be >= 1"));
+    }
     let reference = match (reference_acid, reference_base, reference_pka) {
         (Some(acid), Some(base), Some(pka)) => {
             Some(sci_form_core::electrochemistry::PkaReference {
@@ -137,7 +163,7 @@ fn compute_pka(
     };
     let config = sci_form_core::electrochemistry::ElectrochemistryConfig {
         method: method(method_name)?,
-        n_conformers,
+        n_conformers: n_conformers as usize,
         ..Default::default()
     };
     let result = sci_form_core::compute_pka(acid_smiles, base_smiles, reference.as_ref(), &config)
@@ -146,6 +172,16 @@ fn compute_pka(
         pka: result.pka,
         delta_g_kcal_mol: result.delta_g_kcal_mol,
         relative: result.relative,
+        reference: result.reference.map(|reference| PkaReferenceResultPy {
+            acid_smiles: reference.acid_smiles,
+            base_smiles: reference.base_smiles,
+            pka: reference.pka,
+            delta_g_kcal_mol: reference.delta_g_kcal_mol,
+            acid_energy_kcal_mol: reference.acid.selected_kcal_mol,
+            base_energy_kcal_mol: reference.base.selected_kcal_mol,
+            acid_spread_kcal_mol: reference.acid.spread_kcal_mol,
+            base_spread_kcal_mol: reference.base.spread_kcal_mol,
+        }),
         acid_smiles: result.acid_smiles,
         base_smiles: result.base_smiles,
         temperature_k: result.temperature_k,
@@ -178,8 +214,11 @@ fn compute_redox_potential(
     reference_reduced: Option<&str>,
     reference_potential: Option<f64>,
     method_name: &str,
-    n_conformers: usize,
+    n_conformers: i64,
 ) -> PyResult<RedoxResultPy> {
+    if n_conformers < 1 {
+        return Err(value_error("n_conformers must be >= 1"));
+    }
     let reference = match (reference_oxidized, reference_reduced, reference_potential) {
         (Some(oxidized), Some(reduced), Some(potential)) => {
             Some(sci_form_core::electrochemistry::RedoxReference {
@@ -198,7 +237,7 @@ fn compute_redox_potential(
     };
     let config = sci_form_core::electrochemistry::ElectrochemistryConfig {
         method: method(method_name)?,
-        n_conformers,
+        n_conformers: n_conformers as usize,
         ..Default::default()
     };
     let result = sci_form_core::compute_redox_potential(
@@ -228,6 +267,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_pka, m)?)?;
     m.add_function(wrap_pyfunction!(compute_redox_potential, m)?)?;
     m.add_class::<PkaResultPy>()?;
+    m.add_class::<PkaReferenceResultPy>()?;
     m.add_class::<RedoxResultPy>()?;
     Ok(())
 }

@@ -354,6 +354,7 @@ pub(crate) const __ALL_EXPERIMENTAL__: &[&str] = &[
     "compute_pka",
     "compute_redox_potential",
     "PkaResult",
+    "PkaReferenceResult",
     "RedoxResult",
     "compute_pbe0_energy",
     "compute_epr_hyperfine",

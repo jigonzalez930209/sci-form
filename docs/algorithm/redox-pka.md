@@ -61,7 +61,25 @@ $$
 
 `PkaReference::acetic_acid()` supplies the reference pair and `pKa = 4.76`.
 Supplying the target as its own reference reproduces the reference value
-exactly, which is the unit-test invariant of the implementation.
+exactly, which is the unit-test invariant of the implementation. Adding
+`ΔpKa` to the reference shifts the result by exactly `ΔpKa`; for the
+trifluoroacetic-acid/acetic-acid pair the measured relative value is
+**0.821273767634362** (experimental 0.23).
+
+```mermaid
+flowchart LR
+    A["target<br/>HA → A⁻"] --> C["ΔG_target"]
+    B["reference<br/>HA_ref → A⁻_ref<br/>pKa_ref"] --> D["ΔG_ref"]
+    C --> E["pKa = pKa_ref + (ΔG_target − ΔG_ref)/(RT ln 10)"]
+    D --> E
+    E --> F["PkaResult<br/>relative=true + reference summary"]
+```
+
+Validation: empty or whitespace target/reference SMILES raise `ValueError`
+(WASM `{"error": ...}`); `reference_pka` must be finite; `n_conformers >= 1`;
+the method must be `uhf`/`hf` or `xtb`/`gfn2`. The xTB backend only accepts
+neutral closed-shell states. Non-finite conformer energies, ALPB terms,
+charges, coordinates or summaries are numerical errors, not returned as NaN.
 
 The absolute path is much weaker than the relative one. With the default
 UHF/STO-3G backend, acetic acid gives
@@ -180,7 +198,7 @@ The same workflow is exposed on every surface:
 
 | Surface | Entry points |
 |---|---|
-| Python | `compute_pka`, `compute_redox_potential`, `PkaResult`, `RedoxResult` |
+| Python | `compute_pka` (reference via `reference_acid`/`reference_base`/`reference_pka`), `compute_redox_potential`, `PkaResult`, `PkaReferenceResult`, `RedoxResult` |
 | WASM | `compute_pka`, `compute_pka_relative`, `compute_redox_potential`, `compute_redox_potential_relative` |
 | CLI | `sci-form pka ...`, `sci-form redox ...` |
 
@@ -197,6 +215,21 @@ result = sci_form.compute_pka(
     reference_pka=4.76,
 )
 print(result.pka, result.relative)
+print(result.reference.pka, result.reference.delta_g_kcal_mol)
+```
+
+WASM takes the reference explicitly:
+
+```typescript
+const result = JSON.parse(
+  compute_pka_relative(
+    'FC(F)(F)C(=O)O', 'FC(F)(F)C(=O)[O-]',
+    'CC(=O)O', 'CC(=O)[O-]',
+    4.76, 'uhf',
+  ),
+);
+// result.pka == 0.821273767634362
+// result.reference = { acid_smiles, base_smiles, pka, acid, base, delta_g_kcal_mol }
 ```
 
 CLI example:

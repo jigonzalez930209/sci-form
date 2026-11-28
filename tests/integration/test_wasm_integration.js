@@ -1225,6 +1225,47 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   );
   assert(Math.abs(relative.pka - 4.76) < 1e-12, `relative pKa = ${relative.pka}`);
   assert(relative.relative === true, 'relative flag');
+  assert(relative.reference && relative.reference.pka === 4.76, 'reference summary');
+  assert(Number.isFinite(relative.reference.delta_g_kcal_mol), 'reference delta G');
+
+  const shifted = JSON.parse(
+    wasm.compute_pka_relative(acid, base, acid, base, 9.76, 'uhf'),
+  );
+  assert(Math.abs(shifted.pka - 9.76) < 1e-12, `shifted reference pKa = ${shifted.pka}`);
+
+  const tfa = JSON.parse(
+    wasm.compute_pka_relative(
+      'FC(F)(F)C(=O)O',
+      'FC(F)(F)C(=O)[O-]',
+      acid,
+      base,
+      4.76,
+      'uhf',
+    ),
+  );
+  assert(
+    Math.abs(tfa.pka - 0.821273767634362) < 1e-9,
+    `TFA relative pKa = ${tfa.pka}`,
+  );
+  assert(tfa.reference.pka === 4.76 && Number.isFinite(tfa.reference.delta_g_kcal_mol), 'TFA reference');
+
+  for (const [badAcid, badBase] of [
+    ['', base],
+    [acid, '   '],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_pka_relative(badAcid, badBase, acid, base, 4.76, 'uhf')).error !== undefined,
+      'empty target SMILES must be an error',
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_pka_relative(acid, base, '', base, 4.76, 'uhf')).error !== undefined,
+    'empty reference acid must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pka_relative(acid, base, acid, base, Number.POSITIVE_INFINITY, 'uhf')).error !== undefined,
+    'non-finite reference pKa must be an error',
+  );
 
   const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
   assert(Math.abs(redox.absolute_potential_v + 18.445112550288258) < 1e-6, 'absolute redox potential');

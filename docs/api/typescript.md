@@ -1993,6 +1993,31 @@ interface WebGpuStatus {
 
 This export is WASM-only; Python and the Rust root API have no equivalent.
 
+### `compute_pka` / `compute_pka_relative`
+
+```typescript
+function compute_pka(acid_smiles: string, base_smiles: string, method_name: string): string
+function compute_pka_relative(acid_smiles: string, base_smiles: string,
+  reference_acid: string, reference_base: string,
+  reference_pka: number, method_name: string): string
+```
+
+`compute_pka_relative` returns the relative cycle with a `reference` summary.
+Empty/whitespace SMILES, a non-finite `reference_pka` and unknown methods
+return `{"error": ...}`. The self-reference invariant is `pka == reference_pka`;
+adding `ΔpKa` to the reference shifts the result by exactly `ΔpKa`.
+`compute_pka` returns the absolute cycle (`relative: false`).
+
+```typescript
+function compute_redox_potential(oxidized_smiles: string, reduced_smiles: string,
+  n_electrons: number, method_name: string): string
+function compute_redox_potential_relative(oxidized_smiles: string, reduced_smiles: string,
+  n_electrons: number, reference_oxidized: string, reference_reduced: string,
+  reference_potential_v: number, method_name: string): string
+```
+
+`n_electrons` must be at least 1. See [pKa and redox](/algorithm/redox-pka).
+
 ---
 
 ## Usage patterns

@@ -2192,6 +2192,49 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, reference_acid=acid)
+    assert result.reference is not None
+    assert result.reference.pka == 4.76
+    assert result.reference.acid_smiles == acid
+    assert math.isfinite(result.reference.delta_g_kcal_mol)
+
+    shifted = sci_form.compute_pka(
+        acid,
+        base,
+        reference_acid=acid,
+        reference_base=base,
+        reference_pka=9.76,
+        n_conformers=1,
+    )
+    assert shifted.pka == pytest.approx(result.pka + 5.0, abs=1e-12)
+
+    tfa = sci_form.compute_pka(
+        "FC(F)(F)C(=O)O",
+        "FC(F)(F)C(=O)[O-]",
+        reference_acid=acid,
+        reference_base=base,
+        reference_pka=4.76,
+        n_conformers=1,
+    )
+    assert tfa.relative is True
+    assert tfa.pka == pytest.approx(0.821273767634362, abs=1e-9)
+    assert tfa.reference.pka == 4.76
+    assert math.isfinite(tfa.delta_g_kcal_mol)
+    assert math.isfinite(tfa.reference.delta_g_kcal_mol)
+
+    for bad_acid, bad_base in (("", base), (acid, "   ")):
+        with pytest.raises(ValueError):
+            sci_form.compute_pka(bad_acid, bad_base, n_conformers=1)
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(
+            acid,
+            base,
+            reference_acid="",
+            reference_base=base,
+            reference_pka=4.76,
+            n_conformers=1,
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_pka(acid, base, n_conformers=-1)
     with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, n_conformers=0)
     with pytest.raises(ValueError):

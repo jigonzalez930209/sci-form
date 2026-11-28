@@ -915,6 +915,39 @@ The same split for MMFF94 (`bond`, `angle`, `stretch_bend`, `oop`, `torsion`,
 `vdw`, `electrostatic`); only non-zero terms are emitted and the values sum to
 `compute_mmff94_energy`.
 
+### `compute_pka`
+
+```python
+def compute_pka(
+    acid_smiles: str,
+    base_smiles: str,
+    reference_acid: str | None = None,
+    reference_base: str | None = None,
+    reference_pka: float | None = None,
+    method_name: str = "uhf",
+    n_conformers: int = 1,
+) -> PkaResult
+```
+
+Solution pKa from an explicit acid/conjugate-base pair. Supplying all three
+reference arguments selects the relative cycle; supplying none selects the
+absolute cycle. Empty/whitespace SMILES, a non-finite `reference_pka`,
+`n_conformers < 1` and unknown methods raise `ValueError`. The reference
+summary is exposed as `result.reference` (`PkaReferenceResult`). See
+[pKa and redox](/algorithm/redox-pka) for the cycle, measured TFA value and
+limitations.
+
+```python
+result = sci_form.compute_pka(
+    "FC(F)(F)C(=O)O",
+    "FC(F)(F)C(=O)[O-]",
+    reference_acid="CC(=O)O",
+    reference_base="CC(=O)[O-]",
+    reference_pka=4.76,
+)
+print(result.pka, result.relative, result.reference.pka)
+```
+
 ### `compute_empirical_pka`
 
 ```python
@@ -932,6 +965,8 @@ for the rule table, measured examples and limits.
 | Class | Attributes |
 |---|---|
 | `UffHeuristicEnergy` | `raw_energy_kcal_mol`, `aromatic_stabilization_kcal_mol`, `corrected_energy_kcal_mol` (kcal/mol), `aromatic_bond_count`, `notes` |
+| `PkaResult` | `pka`, `delta_g_kcal_mol` (kcal/mol), `relative`, `reference`, `acid_smiles`, `base_smiles`, `temperature_k` (K), `proton_solvation_kcal_mol` (kcal/mol), `acid_energy_kcal_mol`, `base_energy_kcal_mol`, `acid_spread_kcal_mol`, `base_spread_kcal_mol`, `notes` |
+| `PkaReferenceResult` | `acid_smiles`, `base_smiles`, `pka`, `delta_g_kcal_mol` (kcal/mol), `acid_energy_kcal_mol`, `base_energy_kcal_mol`, `acid_spread_kcal_mol`, `base_spread_kcal_mol` |
 | `EmpiricalPkaResult` | `acidic_sites`, `basic_sites`, `notes` |
 | `EmpiricalPkaSite` | `atom_index`, `estimated_pka`, `site_type`, `environment`, `confidence` |
 
