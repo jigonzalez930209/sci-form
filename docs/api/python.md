@@ -1583,6 +1583,8 @@ def compute_bond_orders(elements: list[int], coords: list[float]) -> BondOrderRe
 ```
 
 Wiberg and Mayer bond orders from the EHT density matrix. Distances in **Å**.
+Mismatched/empty/non-finite geometry, atomic numbers outside `1..=118` and
+elements without EHT parameters raise `ValueError`.
 
 > **Deprecated alias:** `bond_orders` → `compute_bond_orders`.
 

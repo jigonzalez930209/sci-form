@@ -1965,6 +1965,12 @@ test('Bond orders and metal coordination topology', () => {
     JSON.parse(wasm.compute_bond_orders('[1,1]', '[0,0,0]')).error !== undefined,
     'bond-order length mismatch must be an error',
   );
+  for (const z of [0, 119, 104]) {
+    assert(
+      JSON.parse(wasm.compute_bond_orders(`[${z}]`, '[0,0,0]')).error !== undefined,
+      `invalid bond-order element Z=${z} must be an error`,
+    );
+  }
 
   const cisplatin = '[78,17,17,7,7,1,1,1,1,1,1]';
   const positions = '[0,0,0,2.32,0,0,-2.32,0,0,0,2.05,0,0,-2.05,0,0.90,2.65,0,-0.90,2.65,0,0,2.05,0.95,0.90,-2.65,0,-0.90,-2.65,0,0,-2.05,-0.95]';

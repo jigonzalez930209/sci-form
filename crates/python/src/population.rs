@@ -143,7 +143,7 @@ fn compute_bond_orders(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<BondOrde
             mayer_valence: r.mayer_valence,
             num_atoms: r.num_atoms,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 #[pyfunction]

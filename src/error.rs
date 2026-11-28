@@ -169,6 +169,7 @@ fn classify(message: &str) -> SciFormError {
     } else if lower.contains("not supported")
         || lower.contains("unsupported")
         || lower.contains("no parameter")
+        || lower.contains("no eht parameters")
         || lower.contains("no mmff")
     {
         SciFormError::Unsupported(message.to_string())
@@ -216,6 +217,10 @@ mod tests {
     #[test]
     fn classifies_numerical_and_validation() {
         assert!(SciFormError::from("SCF did not converge").is_numerical());
+        assert!(
+            SciFormError::from("No EHT parameters are available for elements [104].")
+                .is_unsupported()
+        );
         assert!(SciFormError::from("coords length 4 != 3 * atoms 2").is_geometry());
         assert!(
             SciFormError::from("start/end coords must each have length 27 (3 * n_atoms)")

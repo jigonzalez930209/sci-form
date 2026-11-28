@@ -1612,6 +1612,7 @@ pub fn compute_bond_orders(
     positions: &[[f64; 3]],
 ) -> Result<population::BondOrderResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(population::compute_bond_orders(
         elements,
@@ -4492,6 +4493,7 @@ mod tests {
 
         assert!(compute_bond_orders(&[1, 1], &[[0.0, 0.0, 0.0]]).is_err());
         assert!(compute_bond_orders(&[1], &[[f64::NAN, 0.0, 0.0]]).is_err());
+        assert!(compute_bond_orders(&[0], &[[0.0, 0.0, 0.0]]).is_err());
         assert!(compute_bond_orders(&[119], &[[0.0, 0.0, 0.0]]).is_err());
     }
 

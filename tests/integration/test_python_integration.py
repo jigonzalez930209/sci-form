@@ -3065,8 +3065,13 @@ def test_bond_orders_and_metal_topology():
     assert single.atom_pairs == []
     with pytest.raises(ValueError):
         sci_form.compute_bond_orders([1, 1], [0.0, 0.0, 0.0])
-    with pytest.raises((ValueError, RuntimeError)):
+    with pytest.raises(ValueError):
         sci_form.compute_bond_orders([1], [float("nan"), 0.0, 0.0])
+    for invalid_z in (0, 119):
+        with pytest.raises(ValueError):
+            sci_form.compute_bond_orders([invalid_z], [0.0, 0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_bond_orders([104], [0.0, 0.0, 0.0])
 
     cisplatin = [78, 17, 17, 7, 7, 1, 1, 1, 1, 1, 1]
     positions = [

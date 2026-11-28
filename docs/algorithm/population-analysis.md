@@ -191,6 +191,7 @@ assert!((h2.bonds[0].mayer - 1.0).abs() < 1e-6);
 | CLI | not exposed |
 
 A single atom returns no pairs and zero valences. Mismatched coordinate
-lengths, empty geometries, non-finite coordinates or elements outside the EHT
-basis are rejected. The indices are EHT/STO-3G screening values, not a
-transition-density or correlated bond-order analysis.
+lengths, empty geometries, non-finite coordinates and atomic numbers outside
+`1..=118` are rejected; valid elements without EHT parameters (for example Z=104) return an unsupported-element error. Python maps these caller errors
+to `ValueError`, WASM returns `{"error": ...}`. The indices are EHT/STO-3G
+screening values, not a transition-density or correlated bond-order analysis.

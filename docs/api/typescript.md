@@ -1311,7 +1311,8 @@ function compute_bond_orders(elements: string, coords_flat: string): string
 ```
 
 `{bonds: [{atom_i, atom_j, distance (Å), wiberg, mayer}], num_atoms, wiberg_valence,
-mayer_valence}`.
+mayer_valence}`. Invalid geometry, atomic numbers outside `1..=118` or elements
+without EHT parameters return `{"error": ...}`.
 
 ### `compute_frontier_descriptors`
 
