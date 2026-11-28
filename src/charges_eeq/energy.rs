@@ -83,7 +83,7 @@ pub fn compute_eeq_energy(
         }
     }
 
-    let ev_to_kcal = 23.06;
+    let ev_to_kcal = 23.060_548_867;
     e_elec *= ev_to_kcal;
 
     EeqEnergyResult {
@@ -135,6 +135,24 @@ mod tests {
         let config = EeqConfig::default();
         let result = compute_eeq_energy(&elements, &pos, &config);
         assert!(result.electrostatic_energy.is_finite());
+    }
+
+    #[test]
+    fn test_eeq_energy_water_reference() {
+        let elements = [8u8, 1, 1];
+        let pos = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let result = compute_eeq_energy(&elements, &pos, &EeqConfig::default());
+        assert!(
+            (result.electrostatic_energy - (-12.467194851527106)).abs() < 1e-9,
+            "EEQ energy = {}",
+            result.electrostatic_energy
+        );
+        assert_eq!(result.charges.len(), 3);
+        assert!(result.charges.iter().sum::<f64>().abs() < 1e-12);
     }
 
     #[test]

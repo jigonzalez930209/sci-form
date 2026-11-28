@@ -1,7 +1,8 @@
 # Electronegativity equalization charges
 
 **Module:** `sci_form::charges_eeq` (core; promoted from the experimental tier)
-**Feature flag:** none (core)
+**Rust module:** always compiled
+**Python/WASM binding:** feature `experimental-eeq`
 
 ---
 
@@ -27,7 +28,7 @@ The raw rows and the exact tolerances are in the
 
 Implements **geometry-dependent Electronegativity Equalization (EEQ)** charges, capturing polarization effects that static charge models like Gasteiger-Marsili miss. Charges depend on the 3D molecular geometry through fractional coordination numbers, making them suitable for conformer-dependent property prediction and as input to dispersion and solvation models.
 
-<SvgDiagram src="/svg/experimental-eeq.svg" alt="EEQ for water: Fermi coordination number, the bordered linear system and sci-form charges O −0.547, H +0.276 / +0.271." />
+<SvgDiagram src="/svg/experimental-eeq.svg" alt="EEQ for water: Fermi coordination number, the bordered linear system and sci-form charges O −0.546, H +0.273 / +0.273." />
 
 ---
 
@@ -88,6 +89,38 @@ let energy_result = compute_eeq_energy(&elements, &positions, &config);
 // Numerical gradient (central differences, internal step 1e-4 Å)
 let gradient = compute_eeq_gradient(&elements, &positions, &config);
 ```
+
+### Python and WASM
+
+```python
+import sci_form
+
+water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+charges = sci_form.compute_eeq_charges([8, 1, 1], water, 0.0)
+energy = sci_form.compute_eeq_energy([8, 1, 1], water, 0.0)
+print(charges.charges, energy.electrostatic_energy)
+```
+
+```typescript
+import { compute_eeq_charges, compute_eeq_energy } from 'sci-form-wasm';
+
+const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+const charges = JSON.parse(compute_eeq_charges('[8,1,1]', water, 0));
+const energy = JSON.parse(compute_eeq_energy('[8,1,1]', water, 0));
+```
+
+For that water geometry:
+
+```text
+charges          = [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145]
+total_charge     = -3.3e-16 e
+coordination     = [1.6471164240972276, 0.8236554505895528, 0.8236554505895528]
+electrostatic    = -12.467194851527106 kcal/mol
+```
+
+The energy conversion uses `EV_TO_KCAL_MOL = 23.060548867`, not the truncated
+`23.06`. The checked surfaces also reject a non-finite `total_charge` and a
+negative/non-finite regularization before solving the linear system.
 
 ---
 

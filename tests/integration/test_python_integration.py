@@ -1139,6 +1139,51 @@ def test_reactivity_ranking():
             sci_form.compute_reactivity_ranking([8, 1, 1], coords)
 
 
+def test_eeq_charges_and_energy():
+    if not hasattr(sci_form, "compute_eeq_charges"):
+        pytest.skip("the experimental-eeq feature is not built into this wheel")
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    charges = sci_form.compute_eeq_charges([8, 1, 1], water, 0.0)
+    assert charges.charges == pytest.approx(
+        [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145], abs=1e-12
+    )
+    assert charges.total_charge == pytest.approx(0.0, abs=1e-12)
+    assert charges.coordination_numbers == pytest.approx(
+        [1.6471164240972276, 0.8236554505895528, 0.8236554505895528], abs=1e-12
+    )
+    energy = sci_form.compute_eeq_energy([8, 1, 1], water, 0.0)
+    assert energy.electrostatic_energy == pytest.approx(-12.467194851527106, abs=1e-9)
+    assert energy.charges == pytest.approx(charges.charges, abs=1e-12)
+    assert energy.coordination_numbers == pytest.approx(
+        charges.coordination_numbers, abs=1e-12
+    )
+
+    for total_charge in (1.0, -1.0):
+        charged = sci_form.compute_eeq_charges([8, 1, 1], water, total_charge)
+        assert sum(charged.charges) == pytest.approx(total_charge, abs=1e-12)
+        assert charged.total_charge == pytest.approx(total_charge, abs=1e-12)
+        assert math.isfinite(
+            sci_form.compute_eeq_energy([8, 1, 1], water, total_charge).electrostatic_energy
+        )
+
+    for total_charge in (float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            sci_form.compute_eeq_charges([8, 1, 1], water, total_charge)
+        with pytest.raises(ValueError):
+            sci_form.compute_eeq_energy([8, 1, 1], water, total_charge)
+    for elements, coords in [
+        ([], []),
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], [float("nan")] + water[1:]),
+        ([0], [0.0, 0.0, 0.0]),
+        ([87], [0.0, 0.0, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_eeq_charges(elements, coords, 0.0)
+        with pytest.raises(ValueError):
+            sci_form.compute_eeq_energy(elements, coords, 0.0)
+
+
 def test_d4_dispersion_energy_and_config_validation():
     if not hasattr(sci_form, "compute_d4_energy"):
         pytest.skip("the experimental-d4 feature is not built into this wheel")

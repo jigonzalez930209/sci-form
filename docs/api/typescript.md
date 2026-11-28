@@ -1825,7 +1825,7 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 
 | Function | Feature |
 |---|---|
-| `compute_eeq_charges`, `compute_eeq_energy` | always built |
+| `compute_eeq_charges`, `compute_eeq_energy` | `experimental-eeq` |
 | `compute_alpb_solvation`, `compute_alpb_born_radii` | `experimental-alpb` |
 | `compute_d4_energy` | `experimental-d4` |
 | `compute_cpm_charges`, `compute_cpm_surface` | `experimental-cpm` |

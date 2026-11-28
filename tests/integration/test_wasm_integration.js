@@ -820,6 +820,52 @@ test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', (
   }
 });
 
+test('EEQ charges and energy validate total charge and geometry', () => {
+  if (typeof wasm.compute_eeq_charges !== 'function') {
+    console.log('    EEQ feature not built; skipping');
+    return;
+  }
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const charges = JSON.parse(wasm.compute_eeq_charges('[8,1,1]', water, 0));
+  assert(!charges.error, `EEQ error: ${charges.error}`);
+  assert(Math.abs(charges.charges[0] + 0.5460852203904293) < 1e-12, 'EEQ O charge');
+  assert(Math.abs(charges.charges[1] - 0.2730426101952145) < 1e-12, 'EEQ H charge');
+  assert(Math.abs(charges.total_charge) < 1e-12, 'EEQ neutrality');
+  const energy = JSON.parse(wasm.compute_eeq_energy('[8,1,1]', water, 0));
+  assert(!energy.error, `EEQ energy error: ${energy.error}`);
+  assert(Math.abs(energy.electrostatic_energy + 12.467194851527106) < 1e-9, 'EEQ energy');
+  for (const q of [1.0, -1.0]) {
+    const charged = JSON.parse(wasm.compute_eeq_charges('[8,1,1]', water, q));
+    const sum = charged.charges.reduce((a, b) => a + b, 0);
+    assert(Math.abs(sum - q) < 1e-12, `EEQ total charge ${q}`);
+  }
+  for (const q of [Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.compute_eeq_charges('[8,1,1]', water, q)).error !== undefined,
+      `invalid EEQ total charge ${q} must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.compute_eeq_energy('[8,1,1]', water, q)).error !== undefined,
+      `invalid EEQ energy total charge ${q} must be an error`,
+    );
+  }
+  for (const [elements, coords] of [
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0,0]'],
+    ['[0]', '[0,0,0]'],
+    ['[87]', '[0,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_eeq_charges(elements, coords, 0)).error !== undefined,
+      `invalid EEQ charges geometry ${elements} ${coords} must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.compute_eeq_energy(elements, coords, 0)).error !== undefined,
+      `invalid EEQ energy geometry ${elements} ${coords} must be an error`,
+    );
+  }
+});
+
 test('D4 dispersion validates config and reports water terms', () => {
   if (typeof wasm.compute_d4_energy !== 'function') {
     console.log('    D4 feature not built; skipping');
