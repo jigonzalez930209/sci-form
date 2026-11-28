@@ -192,6 +192,11 @@ fn validate_coords(elements: &[u8], coords: &[f64]) -> PyResult<Vec<[f64; 3]>> {
             elements.len() * 3
         )));
     }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error(
+            "coordinates must be finite (NaN and Inf are not valid Cartesian coordinates)",
+        ));
+    }
     Ok(coords_to_positions(coords))
 }
 
@@ -439,7 +444,16 @@ fn compute_xtb(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<XtbResultPy> {
 }
 
 #[pyfunction]
-fn compute_gfn1(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> {
+fn compute_gfn1(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::xtb::solve_gfn1(&elements, &positions)
         .map(|r| Gfn1ResultPy {
@@ -462,7 +476,16 @@ fn compute_gfn1(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> {
 }
 
 #[pyfunction]
-fn compute_gfn2(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> {
+fn compute_gfn2(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::xtb::solve_gfn2(&elements, &positions)
         .map(|r| Gfn2ResultPy {

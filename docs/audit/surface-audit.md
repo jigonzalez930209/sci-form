@@ -7,10 +7,10 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Surface | Audited | Evidence |
 |---|---|---|
 | CLI commands | 120/120 | `docs/audit/functional-audit.md` (96 FIXED, 24 PASS) |
-| Rust root API | 115/115 unique names indexed | `docs/api/rust.md#root-function-index`; 1059 library tests |
-| Python exports | 347 `__all__` entries | every name resolves; docs table covers all canonical/alias names; 118 integration tests |
-| WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row |
-| Documentation pages | 116/116 checked | links, anchors and images machine-checked; 65 algorithm pages in the sidebar; build passes |
+| Rust root API | 115/115 unique names indexed | `docs/api/rust.md#root-function-index`; 1206 library tests (2 ignored) under the audited feature set |
+| Python exports | 177 `__all__` entries in the audited feature build | every name resolves; docs table covers all canonical/alias names; 158 integration tests |
+| WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row; 130 Node tests |
+| Documentation pages | 121/121 checked | links, anchors, images and Mermaid syntax machine-checked; 69 algorithm pages in the sidebar; build passes |
 
 ## Documentation pages
 
@@ -18,7 +18,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 |---|---|---|
 | `docs/algorithm/active-learning.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/bounds-matrix.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/canonical-smiles.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/canonical-smiles.md` | FIXED | reviewed and corrected during this audit (contracts, measured values, cross-surface errors or broken anchors). |
 | `docs/algorithm/cif-io.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/configuration-interaction.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/conformer-ensembles.md` | PASS | links/anchors/images checked; API references checked against source. |
@@ -28,13 +28,14 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/distance-geometry.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/electrostatic-potential.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/embedding.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/empirical-pka.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/enhanced-sampling.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/epr.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/etkdg-refinement.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/extended-huckel-theory.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/extended-huckel-theory.md` | FIXED | reviewed and corrected during this audit (contracts, measured values, cross-surface errors or broken anchors). |
 | `docs/algorithm/fluorescence.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/force-fields.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/framework-optimization.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/framework-optimization.md` | FIXED | reviewed and corrected during this audit (contracts, measured values, cross-surface errors or broken anchors). |
 | `docs/algorithm/free-energy.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/gcmc.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/getaway.md` | PASS | links/anchors/images checked; API references checked against source. |
@@ -47,16 +48,19 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/kmc.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/ks-dft.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/machine-learning-potentials.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/materials-assembly.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/materials-assembly.md` | FIXED | reviewed and corrected during this audit (contracts, measured values, cross-surface errors or broken anchors). |
+| `docs/algorithm/metal-topology.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/microkinetic-networks.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/mlip.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/molecular-alignment.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/molecular-dynamics.md` | FIXED | reviewed; broken API anchors corrected and seed contracts updated. |
 | `docs/algorithm/mp2.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/neb-paths.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/nmr-all.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/nmr-spectroscopy.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/open-shell-hf.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/overview.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/periodic-molecules.md` | FIXED | new conceptual page; Mermaid diagram and space-group/periodic-molecule contracts checked. |
 | `docs/algorithm/population-analysis.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/property-ensemble.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/qmmm.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
@@ -73,7 +77,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/strain-energy.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/surface-area.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/transition-state-theory.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/tree-models.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/tree-models.md` | FIXED | reviewed and corrected during this audit (contracts, measured values, cross-surface errors or broken anchors). |
 | `docs/algorithm/uvvis-spectroscopy.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/validation.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/vcd-roa.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
@@ -82,6 +86,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/whim.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/xps.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/audit/export-inventory.md` | PASS | generated name inventory; links checked. |
+| `docs/audit/library-audit.md` | PASS | audit registry; reconciled against export inventory and CLI catalogue. |
 | `docs/audit/surface-audit.md` | PASS | this inventory; links checked. |
 | `docs/api/cli.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/api/complete-supported-reference.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |

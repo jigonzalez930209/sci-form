@@ -7,7 +7,18 @@ use wasm_bindgen::prelude::*;
 /// Create a unit cell and return parameters + volume as JSON.
 #[wasm_bindgen]
 pub fn create_unit_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) -> String {
-    let cell = sci_form::create_unit_cell(a, b, c, alpha, beta, gamma);
+    let params = sci_form::materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    if let Err(error) = params.validate() {
+        return json_error(&error);
+    }
+    let cell = sci_form::materials::UnitCell::from_parameters(&params);
     let vol = cell.volume();
     let p = cell.parameters();
     format!(

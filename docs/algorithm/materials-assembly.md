@@ -2,6 +2,10 @@
 
 sci-form supports assembly of **Metal-Organic Frameworks (MOFs)** and other crystalline structures from **Secondary Building Units (SBUs)** and topological blueprints. This module handles periodic unit cells, coordination geometries, and framework construction.
 
+For space-group lookup and explicit periodic molecular graphs (fractional
+coordinates, bonds across cell images), see
+[periodic molecules and space groups](/algorithm/periodic-molecules).
+
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
 

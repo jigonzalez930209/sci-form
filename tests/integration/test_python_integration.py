@@ -447,11 +447,29 @@ def test_pm3():
 
 
 def test_gfn1():
-    assert finite(sci_form.gfn1_calculate(E, C).total_energy)
+    result = sci_form.gfn1_calculate(E, C)
+    assert finite(result.total_energy)
+    canonical = sci_form.compute_gfn1(E, C)
+    assert canonical.total_energy == pytest.approx(-236.44118839233613, rel=1e-12)
+    assert canonical.total_energy == pytest.approx(result.total_energy, rel=1e-12)
+    for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_gfn1(elements, C)
+    for bad in ([float("nan"), 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0],
+                [float("inf"), 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0]):
+        with pytest.raises(ValueError):
+            sci_form.compute_gfn1([8, 1, 1], bad)
 
 
 def test_gfn2():
-    assert finite(sci_form.gfn2_calculate(E, C).total_energy)
+    result = sci_form.gfn2_calculate(E, C)
+    assert finite(result.total_energy)
+    canonical = sci_form.compute_gfn2(E, C)
+    assert canonical.total_energy == pytest.approx(-220.90198575403002, rel=1e-12)
+    assert canonical.total_energy == pytest.approx(result.total_energy, rel=1e-12)
+    for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_gfn2(elements, C)
 
 
 def test_hf3c():
@@ -618,6 +636,20 @@ def test_eht_orbital_mesh():
     mesh = sci_form.eht_orbital_mesh(E, C, 0)
     assert set(mesh) >= {"vertices", "normals", "indices"}
     assert len(mesh["vertices"]) == len(mesh["normals"])
+    assert mesh["isovalue"] == pytest.approx(0.02)
+    for mo_index in (-1, 1.5, 99):
+        with pytest.raises(ValueError):
+            sci_form.eht_orbital_mesh(E, C, mo_index)
+    for kwargs in (
+        {"isovalue": float("nan")},
+        {"isovalue": float("inf")},
+        {"spacing": 0.0},
+    ):
+        with pytest.raises(ValueError):
+            sci_form.eht_orbital_mesh(E, C, 0, **kwargs)
+    for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.eht_orbital_mesh(elements, C, 0)
 
 
 def test_eht_gradient():
@@ -1845,6 +1877,25 @@ def test_space_groups():
     for entry in groups:
         resolved = sci_form.space_group_by_symbol(entry.symbol)
         assert resolved is not None and resolved.number == entry.number
+
+
+def test_create_unit_cell_validates_parameters():
+    cell = sci_form.create_unit_cell(5.0, 5.0, 5.0)
+    assert cell.volume == pytest.approx(125.0, rel=1e-12)
+    assert (cell.a, cell.b, cell.c) == pytest.approx((5.0, 5.0, 5.0))
+    assert (cell.alpha, cell.beta, cell.gamma) == pytest.approx((90.0, 90.0, 90.0))
+    for row in cell.lattice:
+        assert row == pytest.approx([5.0 if i == cell.lattice.index(row) else 0.0 for i in range(3)], abs=1e-12)
+    for args in [
+        (0.0, 5.0, 5.0, 90.0, 90.0, 90.0),
+        (-5.0, 5.0, 5.0, 90.0, 90.0, 90.0),
+        (5.0, 5.0, 5.0, 0.0, 90.0, 90.0),
+        (5.0, 5.0, 5.0, 180.0, 90.0, 90.0),
+        (float("nan"), 5.0, 5.0, 90.0, 90.0, 90.0),
+        (5.0, 5.0, 5.0, 90.0, 90.0, 180.0),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.create_unit_cell(*args)
 
 
 def test_periodic_molecule_and_hapticity():

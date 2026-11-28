@@ -648,7 +648,8 @@ function compute_gfn1(elements_json: string, coords_flat_json: string): string
 ```
 
 GFN1-xTB: as `compute_xtb` plus `dispersion_energy` (eV), `dispersion_e6`, `dispersion_e8`,
-`halogen_bond_energy` and `shell_charges` (e, per atom and shell).
+`halogen_bond_energy` and `shell_charges` (e, per atom and shell). Elements must be in
+`1..=118` and coordinates exactly `3N` finite values; invalid input returns `{"error": ...}`.
 
 ### `compute_gfn2`
 
@@ -657,7 +658,9 @@ function compute_gfn2(elements_json: string, coords_flat_json: string): string
 ```
 
 GFN2-xTB: as `compute_xtb` plus `dispersion_energy` (eV), `dispersion_2_body_energy` (eV),
-`halogen_bond_energy` (eV), `atomic_dipoles` (Debye) and `atomic_quadrupoles`.
+`halogen_bond_energy` (eV), `atomic_dipoles` (Debye) and `atomic_quadrupoles`. Elements must
+be in `1..=118` and coordinates exactly `3N` finite values; invalid input returns
+`{"error": ...}`.
 
 ### `compute_hf3c` / `compute_hf3c_custom`
 
@@ -1569,6 +1572,9 @@ function eht_orbital_mesh(elements: string, coords_flat: string, mo_index: numbe
 ```
 
 The flat EHT mesh payload: `{vertices, normals, indices, num_triangles, isovalue}`.
+Elements must be in `1..=118`, coordinates exactly `3N` finite values, `mo_index` a finite
+non-negative integer inside the orbital range, `spacing` finite and positive, and `isovalue`
+finite; invalid input returns `{"error": ...}`.
 
 ### `eht_orbital_grid_typed`
 
@@ -1617,6 +1623,8 @@ function create_unit_cell(a: number, b: number, c: number, alpha: number, beta: 
 ```
 
 `{"a", "b", "c" (Å), "alpha", "beta", "gamma" (degrees), "volume" (Å³)}`.
+Lengths must be finite and positive, angles in `(0°, 180°)`, and the angle combination must
+produce a positive volume; otherwise the result is `{"error": ...}`.
 
 ### `assemble_framework`
 

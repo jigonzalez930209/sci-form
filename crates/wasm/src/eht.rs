@@ -209,10 +209,17 @@ pub fn compute_eht_or_uff_fallback(
 pub fn eht_orbital_mesh(
     elements: &str,
     coords_flat: &str,
-    mo_index: usize,
+    mo_index: f64,
     spacing: f64,
-    isovalue: f32,
+    isovalue: f64,
 ) -> String {
+    let mo_index = match crate::helpers::nonnegative_count(mo_index, "mo_index") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
+    if !isovalue.is_finite() {
+        return json_error("isovalue must be finite");
+    }
     let result_json = eht_calculate(elements, coords_flat, 0.0);
     let result: sci_form::eht::EhtResult = match serde_json::from_str(&result_json) {
         Ok(result) => result,
@@ -228,7 +235,7 @@ pub fn eht_orbital_mesh(
             Ok(grid) => grid,
             Err(e) => return json_error(&e),
         };
-    let mesh = sci_form::eht::marching_cubes(&grid, isovalue);
+    let mesh = sci_form::eht::marching_cubes(&grid, isovalue as f32);
     serialize_or_error(&mesh)
 }
 

@@ -425,11 +425,27 @@ fn map_space_group(sg: sci_form_core::materials::space_groups::SpaceGroup) -> Sp
 
 #[pyfunction]
 #[pyo3(signature = (a, b, c, alpha=90.0, beta=90.0, gamma=90.0))]
-fn create_unit_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) -> UnitCellPy {
-    let cell = sci_form_core::create_unit_cell(a, b, c, alpha, beta, gamma);
+fn create_unit_cell(
+    a: f64,
+    b: f64,
+    c: f64,
+    alpha: f64,
+    beta: f64,
+    gamma: f64,
+) -> PyResult<UnitCellPy> {
+    let params = sci_form_core::materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    params.validate().map_err(crate::errors::value_error)?;
+    let cell = sci_form_core::materials::UnitCell::from_parameters(&params);
     let p = cell.parameters();
     let vol = cell.volume();
-    UnitCellPy {
+    Ok(UnitCellPy {
         a: p.a,
         b: p.b,
         c: p.c,
@@ -438,7 +454,7 @@ fn create_unit_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) -
         gamma: p.gamma,
         volume: vol,
         lattice: cell.lattice.iter().map(|r| r.to_vec()).collect(),
-    }
+    })
 }
 
 #[pyfunction]

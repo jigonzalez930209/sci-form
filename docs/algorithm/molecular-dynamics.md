@@ -96,8 +96,8 @@ for frame in &nvt.frames {
 | WASM | `compute_md_trajectory[_seed64]`, `compute_md_trajectory_nvt[_seed64]` |
 | CLI | not exposed |
 
-See the [Python API](/api/python#compute_md_trajectory) and
-[TypeScript API](/api/typescript#compute_md_trajectory) for the frame schema.
+See the [Python API](/api/python#compute-md-trajectory) and
+[TypeScript API](/api/typescript#compute-md-trajectory) for the frame schema.
 
 ## Multi-backend MD (WASM)
 

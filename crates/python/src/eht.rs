@@ -331,12 +331,25 @@ fn eht_support(elements: Vec<u8>) -> EhtSupportPy {
 #[pyo3(signature = (elements, coords, mo_index, spacing=0.2, isovalue=0.02))]
 fn eht_orbital_mesh(
     py: Python<'_>,
-    elements: Vec<u8>,
+    elements: Vec<i64>,
     coords: Vec<f64>,
-    mo_index: usize,
+    mo_index: f64,
     spacing: f64,
-    isovalue: f32,
+    isovalue: f64,
 ) -> PyResult<Py<PyAny>> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
+    if !isovalue.is_finite() {
+        return Err(crate::errors::value_error("isovalue must be finite"));
+    }
+    let mo_index = crate::options::nonnegative_usize(mo_index, "mo_index")?;
     if coords.len() != elements.len() * 3 {
         return Err(crate::errors::value_error(
             "coords length must be 3 * len(elements)",
@@ -355,7 +368,7 @@ fn eht_orbital_mesh(
         3.0,
     );
     let grid = grid.map_err(crate::errors::value_error)?;
-    let mesh = sci_form_core::eht::marching_cubes(&grid, isovalue);
+    let mesh = sci_form_core::eht::marching_cubes(&grid, isovalue as f32);
     let dict = PyDict::new(py);
     dict.set_item("vertices", mesh.vertices)?;
     dict.set_item("normals", mesh.normals)?;

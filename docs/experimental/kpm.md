@@ -121,8 +121,8 @@ flowchart LR
     B --> C[Fermi-level bisection<br/>N/2 occupied spatial orbitals]
     C --> D[Chebyshev density matrix]
     D --> E[P_AO = 2 S^-1/2 P_orth S^-1/2]
-    E --> F[Orbital populations<br/>(P_AO S)_μμ]
-    F --> G[Atom charges<br/>q_A = Z_A − Σ_μ∈A (P_AO S)_μμ]
+    E --> F["Orbital populations<br/>(P_AO S)_μμ"]
+    F --> G["Atom charges<br/>q_A = Z_A − Σ_μ∈A (P_AO S)_μμ"]
 ```
 
 ---

@@ -4986,6 +4986,39 @@ test('NEB backend availability follows element parameter coverage', () => {
   }
 });
 
+test('Unit cells, GFN wrappers and orbital meshes validate input', () => {
+  const cell = JSON.parse(wasm.create_unit_cell(5, 5, 5, 90, 90, 90));
+  assert(cell.volume === 125 && cell.a === 5, 'cubic cell');
+  for (const args of [
+    [0, 5, 5, 90, 90, 90],
+    [-5, 5, 5, 90, 90, 90],
+    [5, 5, 5, 0, 90, 90],
+    [5, 5, 5, 180, 90, 90],
+    [Number.NaN, 5, 5, 90, 90, 90],
+    [5, 5, 5, 90, 90, 180],
+  ]) {
+    assert(JSON.parse(wasm.create_unit_cell(...args)).error !== undefined, `invalid cell ${args}`);
+  }
+
+  const water = '[8,1,1]';
+  const coords = '[0,0,0,0.96,0,0,-0.24,0.93,0]';
+  for (const [elements, geometry] of [['[0,1,1]', coords], ['[-1,1,1]', coords], ['[119,1,1]', coords], ['[8,1,1]', '[0,0,0]']]) {
+    assert(JSON.parse(wasm.compute_gfn1(elements, geometry)).error !== undefined, `GFN1 ${elements}`);
+    assert(JSON.parse(wasm.compute_gfn2(elements, geometry)).error !== undefined, `GFN2 ${elements}`);
+  }
+  assert(!JSON.parse(wasm.compute_gfn1(water, coords)).error, 'GFN1 water');
+  assert(!JSON.parse(wasm.compute_gfn2(water, coords)).error, 'GFN2 water');
+
+  for (const [mo, spacing, iso] of [[0, 0.5, 0.02], [0, 0.5, Number.NaN], [0, 0.5, Number.POSITIVE_INFINITY], [-1, 0.5, 0.02], [1.5, 0.5, 0.02], [99, 0.5, 0.02], [0, 0, 0.02]]) {
+    const mesh = JSON.parse(wasm.eht_orbital_mesh(water, coords, mo, spacing, iso));
+    if (mo === 0 && spacing === 0.5 && iso === 0.02) {
+      assert(!mesh.error && Math.abs(mesh.isovalue - 0.02) < 1e-6, 'valid EHT mesh');
+    } else {
+      assert(mesh.error !== undefined, `invalid EHT mesh ${mo}/${spacing}/${iso}`);
+    }
+  }
+});
+
 test('SMILES parsing and volumetric grid extents report stable payloads', () => {
   const parsed = JSON.parse(wasm.parse_smiles('CCO'));
   assert(parsed.num_atoms === 9 && parsed.num_bonds === 8, 'ethanol atom/bond counts');

@@ -105,7 +105,7 @@ flowchart LR
     C --> D[Hash each environment]
     D --> E[Set bits modulo n_bits]
     E --> F[ECFP fingerprint]
-    F --> G[Tanimoto: |A∩B| / |A∪B|]
+    F --> G["Tanimoto: |A∩B| / |A∪B|"]
 ```
 
 Radius 2 is ECFP4 and radius 3 is ECFP6. Hashes are deterministic and the

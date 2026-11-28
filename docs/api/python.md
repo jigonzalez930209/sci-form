@@ -665,7 +665,10 @@ def eht_orbital_mesh(
 ) -> OrbitalMeshResult
 ```
 
-Isosurface mesh for one EHT molecular orbital. Vertices and normals in **Å**.
+Isosurface mesh for one EHT molecular orbital. Vertices and normals in **Å**. `elements`
+must be in `1..=118`, `coords` exactly `3N` finite values, `mo_index` a finite non-negative
+integer inside the calculated orbital range, `spacing` finite and positive, and `isovalue`
+finite; invalid input raises `ValueError`.
 
 ### `compute_pm3`
 
@@ -711,6 +714,8 @@ def compute_gfn1(elements: list[int], coords: list[float]) -> Gfn1Result
 ```
 
 GFN1-xTB with shell-resolved charges and D3-style dispersion. All energies in **eV**.
+Elements must be in `1..=118` and coordinates must be `3N` finite values; invalid input
+raises `ValueError` before the solver.
 
 ```python
 gfn1 = sci_form.compute_gfn1(conf.elements, conf.coords)
@@ -727,7 +732,8 @@ def compute_gfn2(elements: list[int], coords: list[float]) -> Gfn2Result
 ```
 
 GFN2-xTB with multipole electrostatics, D4-style dispersion and halogen-bond corrections. All
-energies in **eV**; `atomic_dipoles` in **Debye**.
+energies in **eV**; `atomic_dipoles` in **Debye**. Elements must be in `1..=118` and
+coordinates must be `3N` finite values; invalid input raises `ValueError` before the solver.
 
 ```python
 gfn2 = sci_form.compute_gfn2(conf.elements, conf.coords)
@@ -1805,7 +1811,8 @@ def create_unit_cell(a: float, b: float, c: float, alpha: float = 90.0, beta: fl
 ```
 
 Periodic unit cell from crystallographic parameters. Lengths in **Å**, angles in **degrees**,
-`volume` in **Å³**.
+`volume` in **Å³**. Lengths must be finite and positive, angles in `(0°, 180°)`, and the
+angle combination must produce a positive volume; otherwise `ValueError` is raised.
 
 > **Deprecated alias:** `unit_cell` → `create_unit_cell`.
 

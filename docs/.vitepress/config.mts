@@ -186,6 +186,7 @@ export default defineConfig({
           text: 'Materials',
           items: [
             { text: 'Materials Assembly', link: '/algorithm/materials-assembly' },
+            { text: 'Periodic Molecules & Space Groups', link: '/algorithm/periodic-molecules' },
             { text: 'Hapticity & Metallocenes', link: '/algorithm/hapticity' },
             { text: 'CIF Input/Output', link: '/algorithm/cif-io' },
             { text: 'GCMC Adsorption', link: '/algorithm/gcmc' },

@@ -415,9 +415,9 @@ $F_n(x)$, the primitive $(ss|ss)$ ERI and the Schwarz screening bound.
 ```mermaid
 flowchart LR
     A[shell exponents + centers] --> B[ShellPairData: p, μ, K]
-    B --> C[Boys F₀(T)]
-    C --> D[(ss|ss) ERI]
-    D --> E[Schwarz Q = √(ab|ab)]
+    B --> C["Boys F₀(T)"]
+    C --> D["(ss|ss) ERI"]
+    D --> E["Schwarz Q = √(ab|ab)"]
     D --> F[SCF Coulomb matrix]
 ```
 
@@ -750,7 +750,7 @@ distance triples, not a SMILES graph.
 
 ```mermaid
 flowchart LR
-    A[distance pairs (i,j,d) Å] --> B[validate indices/distances/config]
+    A["distance pairs (i,j,d) Å"] --> B[validate indices/distances/config]
     B --> C[double-centered Gram warm start]
     C --> D[project PSD ↔ distances]
     D --> E[top-3 eigenvector extraction]
