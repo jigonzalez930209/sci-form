@@ -702,6 +702,12 @@ pub fn compute_redox_potential(
         ));
     }
     if let Some(reference) = reference {
+        if reference.oxidized_smiles.trim().is_empty() || reference.reduced_smiles.trim().is_empty()
+        {
+            return Err(SciFormError::validation(
+                "reference oxidised and reduced SMILES must not be empty",
+            ));
+        }
         if !reference.potential_v.is_finite() {
             return Err(SciFormError::validation(
                 "reference potential must be finite",
@@ -999,6 +1005,85 @@ mod tests {
         .unwrap_err();
         assert!(error.is_validation(), "{error}");
         assert!(error.message().contains("reference"), "{error}");
+    }
+
+    #[test]
+    fn relative_redox_self_reference_and_validation() {
+        let reference = RedoxReference {
+            oxidized_smiles: "CC(=O)O".to_string(),
+            reduced_smiles: "CC(=O)[O-]".to_string(),
+            n_electrons: 1,
+            potential_v: 0.5,
+        };
+        let result = compute_redox_potential(
+            &reference.oxidized_smiles,
+            &reference.reduced_smiles,
+            1,
+            Some(&reference),
+            &fast_config(),
+        )
+        .unwrap();
+        assert!(result.relative);
+        assert!((result.potential_vs_reference_v - 0.5).abs() < 1e-12);
+        assert_eq!(
+            result
+                .reference
+                .as_ref()
+                .expect("reference summary")
+                .potential_v,
+            0.5
+        );
+        assert!(result
+            .reference
+            .as_ref()
+            .unwrap()
+            .delta_g_kcal_mol
+            .is_finite());
+
+        let mut mismatched = reference.clone();
+        mismatched.n_electrons = 2;
+        let error = compute_redox_potential(
+            &reference.oxidized_smiles,
+            &reference.reduced_smiles,
+            1,
+            Some(&mismatched),
+            &fast_config(),
+        )
+        .unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(
+            error.message().contains("same number of electrons"),
+            "{error}"
+        );
+
+        let empty = RedoxReference {
+            oxidized_smiles: String::new(),
+            reduced_smiles: reference.reduced_smiles.clone(),
+            n_electrons: 1,
+            potential_v: 0.0,
+        };
+        let error = compute_redox_potential(
+            &reference.oxidized_smiles,
+            &reference.reduced_smiles,
+            1,
+            Some(&empty),
+            &fast_config(),
+        )
+        .unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(error.message().contains("must not be empty"), "{error}");
+
+        for n_electrons in [0, 5] {
+            let error = compute_redox_potential(
+                &reference.oxidized_smiles,
+                &reference.reduced_smiles,
+                n_electrons,
+                None,
+                &fast_config(),
+            )
+            .unwrap_err();
+            assert!(error.is_validation(), "{error}");
+        }
     }
 
     #[test]

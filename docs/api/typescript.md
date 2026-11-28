@@ -2016,7 +2016,12 @@ function compute_redox_potential_relative(oxidized_smiles: string, reduced_smile
   reference_potential_v: number, method_name: string): string
 ```
 
-`n_electrons` must be at least 1. See [pKa and redox](/algorithm/redox-pka).
+`n_electrons` must be an integer in `1..=4`; fractional, negative and
+non-finite values return `{"error": ...}` instead of being truncated. The
+reference couple must transfer the same number of electrons, its potential
+must be finite and both reference SMILES non-empty. A self-reference returns
+exactly the supplied reference potential. See
+[pKa and redox](/algorithm/redox-pka).
 
 ---
 

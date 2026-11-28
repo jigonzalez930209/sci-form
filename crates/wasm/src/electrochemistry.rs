@@ -20,6 +20,13 @@ fn config(method_name: &str) -> Result<sci_form::electrochemistry::Electrochemis
     })
 }
 
+fn electron_count(value: f64) -> Result<u32, String> {
+    if !value.is_finite() || value.fract() != 0.0 || !(1.0..=4.0).contains(&value) {
+        return Err("n_electrons must be an integer between 1 and 4".to_string());
+    }
+    Ok(value as u32)
+}
+
 /// Absolute pKa from an explicit acid/conjugate-base pair.
 #[wasm_bindgen]
 pub fn compute_pka(acid_smiles: &str, base_smiles: &str, method_name: &str) -> String {
@@ -63,10 +70,14 @@ pub fn compute_pka_relative(
 pub fn compute_redox_potential(
     oxidized_smiles: &str,
     reduced_smiles: &str,
-    n_electrons: u32,
+    n_electrons: f64,
     method_name: &str,
 ) -> String {
     let config = match config(method_name) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
+    let n_electrons = match electron_count(n_electrons) {
         Ok(value) => value,
         Err(error) => return json_error(&error),
     };
@@ -87,13 +98,17 @@ pub fn compute_redox_potential(
 pub fn compute_redox_potential_relative(
     oxidized_smiles: &str,
     reduced_smiles: &str,
-    n_electrons: u32,
+    n_electrons: f64,
     reference_oxidized: &str,
     reference_reduced: &str,
     reference_potential_v: f64,
     method_name: &str,
 ) -> String {
     let config = match config(method_name) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
+    let n_electrons = match electron_count(n_electrons) {
         Ok(value) => value,
         Err(error) => return json_error(&error),
     };

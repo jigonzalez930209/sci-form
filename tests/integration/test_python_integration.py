@@ -2189,6 +2189,45 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
     )
     assert relative.relative is True
     assert abs(relative.potential_vs_reference_v) < 1e-12
+    assert relative.reference is not None
+    assert relative.reference.potential_v == 0.0
+    assert math.isfinite(relative.reference.delta_g_kcal_mol)
+
+    shifted_redox = sci_form.compute_redox_potential(
+        acid,
+        base,
+        1,
+        reference_oxidized=acid,
+        reference_reduced=base,
+        reference_potential=0.5,
+        n_conformers=1,
+    )
+    assert shifted_redox.potential_vs_reference_v == pytest.approx(0.5, abs=1e-12)
+    assert shifted_redox.reference.potential_v == 0.5
+
+    for bad_n in (-1, 0, 5, 1.5, float("nan")):
+        with pytest.raises(ValueError):
+            sci_form.compute_redox_potential(acid, base, bad_n, n_conformers=1)
+    with pytest.raises(ValueError):
+        sci_form.compute_redox_potential(
+            acid,
+            base,
+            1,
+            reference_oxidized="",
+            reference_reduced=base,
+            reference_potential=0.0,
+            n_conformers=1,
+        )
+    with pytest.raises(ValueError):
+        sci_form.compute_redox_potential(
+            acid,
+            base,
+            1,
+            reference_oxidized=acid,
+            reference_reduced=base,
+            reference_potential=float("inf"),
+            n_conformers=1,
+        )
 
     with pytest.raises(ValueError):
         sci_form.compute_pka(acid, base, reference_acid=acid)

@@ -139,6 +139,22 @@ only checks the sign and unit conversion and returns
 those numbers as chemistry. Supply an actual oxidised/reduced pair and prefer a
 relative cycle against a measured couple.
 
+The self-reference invariant is exact: target == reference returns
+`potential_vs_reference_v == reference_potential_v`. A reference potential of
+0.5 V therefore returns 0.5 V for the same couple. `n_electrons` must be an
+integer in `1..=4`; a reference with a different electron count is rejected.
+Both reference SMILES must be non-empty and the reference potential finite.
+`RedoxResult.reference` carries the reference potential, ΔG and state energies.
+
+```mermaid
+flowchart LR
+    A["target<br/>Ox + n e⁻ → Red"] --> C["ΔG_target"]
+    B["reference couple<br/>Ox_ref + n e⁻ → Red_ref<br/>E_ref"] --> D["ΔG_ref"]
+    C --> E["E = E_ref − (ΔG_target − ΔG_ref)/(nF)"]
+    D --> E
+    E --> F["RedoxResult<br/>relative=true + reference summary"]
+```
+
 ## Method
 
 For each state:
@@ -198,7 +214,7 @@ The same workflow is exposed on every surface:
 
 | Surface | Entry points |
 |---|---|
-| Python | `compute_pka` (reference via `reference_acid`/`reference_base`/`reference_pka`), `compute_redox_potential`, `PkaResult`, `PkaReferenceResult`, `RedoxResult` |
+| Python | `compute_pka` (reference via `reference_acid`/`reference_base`/`reference_pka`), `compute_redox_potential` (reference via `reference_oxidized`/`reference_reduced`/`reference_potential`), `PkaResult`, `PkaReferenceResult`, `RedoxResult`, `RedoxReferenceResult` |
 | WASM | `compute_pka`, `compute_pka_relative`, `compute_redox_potential`, `compute_redox_potential_relative` |
 | CLI | `sci-form pka ...`, `sci-form redox ...` |
 
@@ -230,6 +246,14 @@ const result = JSON.parse(
 );
 // result.pka == 0.821273767634362
 // result.reference = { acid_smiles, base_smiles, pka, acid, base, delta_g_kcal_mol }
+
+const redox = JSON.parse(
+  compute_redox_potential_relative(
+    oxidized, reduced, 1,
+    reference_oxidized, reference_reduced, 0.0, 'uhf',
+  ),
+);
+// same couple as reference: redox.potential_vs_reference_v == 0.0
 ```
 
 CLI example:

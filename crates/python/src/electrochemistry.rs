@@ -66,6 +66,27 @@ impl PkaResultPy {
     }
 }
 
+#[pyclass(name = "RedoxReferenceResult")]
+#[derive(Clone)]
+pub(crate) struct RedoxReferenceResultPy {
+    #[pyo3(get)]
+    oxidized_smiles: String,
+    #[pyo3(get)]
+    reduced_smiles: String,
+    #[pyo3(get)]
+    potential_v: f64,
+    #[pyo3(get)]
+    delta_g_kcal_mol: f64,
+    #[pyo3(get)]
+    oxidized_energy_kcal_mol: f64,
+    #[pyo3(get)]
+    reduced_energy_kcal_mol: f64,
+    #[pyo3(get)]
+    oxidized_spread_kcal_mol: f64,
+    #[pyo3(get)]
+    reduced_spread_kcal_mol: f64,
+}
+
 #[pyclass(name = "RedoxResult")]
 #[derive(Clone)]
 pub(crate) struct RedoxResultPy {
@@ -79,6 +100,8 @@ pub(crate) struct RedoxResultPy {
     n_electrons: u32,
     #[pyo3(get)]
     relative: bool,
+    #[pyo3(get)]
+    reference: Option<RedoxReferenceResultPy>,
     #[pyo3(get)]
     oxidized_smiles: String,
     #[pyo3(get)]
@@ -199,7 +222,7 @@ fn compute_pka(
 #[pyo3(signature = (
     oxidized_smiles,
     reduced_smiles,
-    n_electrons=1,
+    n_electrons=1.0,
     reference_oxidized=None,
     reference_reduced=None,
     reference_potential=None,
@@ -209,13 +232,20 @@ fn compute_pka(
 fn compute_redox_potential(
     oxidized_smiles: &str,
     reduced_smiles: &str,
-    n_electrons: u32,
+    n_electrons: f64,
     reference_oxidized: Option<&str>,
     reference_reduced: Option<&str>,
     reference_potential: Option<f64>,
     method_name: &str,
     n_conformers: i64,
 ) -> PyResult<RedoxResultPy> {
+    if !n_electrons.is_finite() || n_electrons.fract() != 0.0 || !(1.0..=4.0).contains(&n_electrons)
+    {
+        return Err(value_error(
+            "n_electrons must be an integer between 1 and 4",
+        ));
+    }
+    let n_electrons = n_electrons as u32;
     if n_conformers < 1 {
         return Err(value_error("n_conformers must be >= 1"));
     }
@@ -254,6 +284,16 @@ fn compute_redox_potential(
         delta_g_kcal_mol: result.delta_g_kcal_mol,
         n_electrons: result.n_electrons,
         relative: result.relative,
+        reference: result.reference.map(|reference| RedoxReferenceResultPy {
+            oxidized_smiles: reference.oxidized_smiles,
+            reduced_smiles: reference.reduced_smiles,
+            potential_v: reference.potential_v,
+            delta_g_kcal_mol: reference.delta_g_kcal_mol,
+            oxidized_energy_kcal_mol: reference.oxidized.selected_kcal_mol,
+            reduced_energy_kcal_mol: reference.reduced.selected_kcal_mol,
+            oxidized_spread_kcal_mol: reference.oxidized.spread_kcal_mol,
+            reduced_spread_kcal_mol: reference.reduced.spread_kcal_mol,
+        }),
         oxidized_smiles: result.oxidized_smiles,
         reduced_smiles: result.reduced_smiles,
         reference_absolute_potential_v: result.reference_absolute_potential_v,
@@ -269,5 +309,6 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PkaResultPy>()?;
     m.add_class::<PkaReferenceResultPy>()?;
     m.add_class::<RedoxResultPy>()?;
+    m.add_class::<RedoxReferenceResultPy>()?;
     Ok(())
 }

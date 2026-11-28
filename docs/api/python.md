@@ -948,6 +948,38 @@ result = sci_form.compute_pka(
 print(result.pka, result.relative, result.reference.pka)
 ```
 
+### `compute_redox_potential`
+
+```python
+def compute_redox_potential(
+    oxidized_smiles: str,
+    reduced_smiles: str,
+    n_electrons: int = 1,
+    reference_oxidized: str | None = None,
+    reference_reduced: str | None = None,
+    reference_potential: float | None = None,
+    method_name: str = "uhf",
+    n_conformers: int = 1,
+) -> RedoxResult
+```
+
+Redox potential from an explicit oxidised/reduced pair. Supplying the three
+reference arguments selects the relative cycle; `n_electrons` must be an
+integer in `1..=4`, the reference must transfer the same number of electrons,
+its potential must be finite and its SMILES non-empty. Empty SMILES,
+fractional/negative electron counts and `n_conformers < 1` raise
+`ValueError`. See [pKa and redox](/algorithm/redox-pka).
+
+```python
+result = sci_form.compute_redox_potential(
+    "CC(=O)O", "CC(=O)[O-]", 1,
+    reference_oxidized="CC(=O)O", reference_reduced="CC(=O)[O-]",
+    reference_potential=0.0,
+)
+print(result.potential_vs_reference_v)  # 0.0 for the same couple
+print(result.reference.potential_v, result.reference.delta_g_kcal_mol)
+```
+
 ### `compute_empirical_pka`
 
 ```python
@@ -967,6 +999,8 @@ for the rule table, measured examples and limits.
 | `UffHeuristicEnergy` | `raw_energy_kcal_mol`, `aromatic_stabilization_kcal_mol`, `corrected_energy_kcal_mol` (kcal/mol), `aromatic_bond_count`, `notes` |
 | `PkaResult` | `pka`, `delta_g_kcal_mol` (kcal/mol), `relative`, `reference`, `acid_smiles`, `base_smiles`, `temperature_k` (K), `proton_solvation_kcal_mol` (kcal/mol), `acid_energy_kcal_mol`, `base_energy_kcal_mol`, `acid_spread_kcal_mol`, `base_spread_kcal_mol`, `notes` |
 | `PkaReferenceResult` | `acid_smiles`, `base_smiles`, `pka`, `delta_g_kcal_mol` (kcal/mol), `acid_energy_kcal_mol`, `base_energy_kcal_mol`, `acid_spread_kcal_mol`, `base_spread_kcal_mol` |
+| `RedoxResult` | `potential_vs_reference_v`, `absolute_potential_v` (V), `delta_g_kcal_mol` (kcal/mol), `n_electrons`, `relative`, `reference`, `oxidized_smiles`, `reduced_smiles`, `reference_absolute_potential_v` (V), `oxidized_energy_kcal_mol`, `reduced_energy_kcal_mol`, `notes` |
+| `RedoxReferenceResult` | `oxidized_smiles`, `reduced_smiles`, `potential_v` (V), `delta_g_kcal_mol` (kcal/mol), `oxidized_energy_kcal_mol`, `reduced_energy_kcal_mol`, `oxidized_spread_kcal_mol`, `reduced_spread_kcal_mol` |
 | `EmpiricalPkaResult` | `acidic_sites`, `basic_sites`, `notes` |
 | `EmpiricalPkaSite` | `atom_index`, `estimated_pka`, `site_type`, `environment`, `confidence` |
 

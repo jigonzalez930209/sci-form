@@ -1278,6 +1278,39 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
     wasm.compute_redox_potential_relative(acid, base, 1, acid, base, 0.0, 'uhf'),
   );
   assert(Math.abs(relativeRedox.potential_vs_reference_v) < 1e-12, 'self reference');
+  assert(relativeRedox.reference && relativeRedox.reference.potential_v === 0, 'redox reference summary');
+  assert(Number.isFinite(relativeRedox.reference.delta_g_kcal_mol), 'redox reference delta G');
+
+  const shiftedRedox = JSON.parse(
+    wasm.compute_redox_potential_relative(acid, base, 1, acid, base, 0.5, 'uhf'),
+  );
+  assert(Math.abs(shiftedRedox.potential_vs_reference_v - 0.5) < 1e-12, 'shifted reference potential');
+  assert(shiftedRedox.reference.potential_v === 0.5, 'shifted reference summary');
+
+  for (const n of [-1, 0, 5, 1.5, Number.NaN]) {
+    assert(
+      JSON.parse(wasm.compute_redox_potential(acid, base, n, 'uhf')).error !== undefined,
+      `absolute n_electrons ${n} must be an error`,
+    );
+    assert(
+      JSON.parse(
+        wasm.compute_redox_potential_relative(acid, base, n, acid, base, 0.0, 'uhf'),
+      ).error !== undefined,
+      `relative n_electrons ${n} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(
+      wasm.compute_redox_potential_relative(acid, base, 1, '', base, 0.0, 'uhf'),
+    ).error !== undefined,
+    'empty reference oxidised SMILES must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_redox_potential_relative(acid, base, 1, acid, base, Number.POSITIVE_INFINITY, 'uhf'),
+    ).error !== undefined,
+    'non-finite reference potential must be an error',
+  );
   assert(
     JSON.parse(wasm.compute_pka(acid, base, 'foo')).error !== undefined,
     'unknown method must be an error',
