@@ -1304,10 +1304,21 @@ def test_tpsa():
 
 def test_predict_ensemble():
     result = sci_form.predict_ensemble("CCO")
+    assert result.logp == pytest.approx(-0.5850213822006243, abs=1e-12)
+    assert result.logp_std == pytest.approx(0.9045703967460684, abs=1e-12)
+    assert result.log_solubility == pytest.approx(0.3749356707863932, abs=1e-12)
+    assert result.tpsa == pytest.approx(20.23, abs=1e-12)
+    assert result.pka_acidic == pytest.approx(13.371400000000001, abs=1e-12)
+    assert result.pka_basic is None
+    assert result.bbb_permeable is True
+    assert result.bbb_score == pytest.approx(0.8, abs=1e-12)
+    assert result.confidence == pytest.approx(0.6834003611388759, abs=1e-12)
+    assert result.veber.passes is True
     assert finite(result.logp, result.logp_std, result.tpsa, result.confidence)
-    assert 0.0 <= result.confidence <= 1.0
-    assert result.veber.passes in (True, False)
-    assert result.pka_acidic is None or finite(result.pka_acidic)
+
+    for smiles in ("", "   ", "Q", "C1CC"):
+        with pytest.raises(ValueError):
+            sci_form.predict_ensemble(smiles)
 
 
 CIF_TEXT = """data_test

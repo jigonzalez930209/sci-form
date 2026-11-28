@@ -1051,7 +1051,9 @@ def predict_ensemble(smiles: str) -> EnsembleResult
 
 Ensemble property prediction: the consensus LogP with its uncertainty, the
 solubility, the TPSA, the pKa estimates, the Veber rules, the BBB permeability
-and an overall confidence score (0–1).
+and an overall confidence score (0–1). Empty/whitespace or malformed SMILES
+raise `ValueError`; non-finite predictions are a numerical error. The values
+are deterministic proxy models, not calibrated neural predictions.
 
 ### `compute_whim`
 

@@ -82,6 +82,16 @@ $ sci-form ensemble "CCO"
 
 ## Validation
 
+The JSON/SMILES entry points reject empty or whitespace SMILES, malformed SMILES
+and unknown elements. The generic Rust arrays are validated by
+`ml::predict_ensemble_checked`: non-empty elements, atomic numbers `1..=118`,
+bond indices inside the molecule, no self-bonds, bond orders `1..=4`, charges
+and aromatic flags either empty or exactly one per atom, all values finite.
+Every numeric output must be finite; confidence and BBB scores are clamped to
+`0..1`. The historical infallible `predict_ensemble` remains for trusted
+callers. Empty SMILES previously produced a zero-molecule ensemble on WASM; it
+now returns `{"error": ...}` and matches Python's `ValueError`.
+
 - Ethanol has an acidic estimate and **no** basic centre.
 - Methylamine has a basic centre above pH 8; pyridine has one below pH 8.
 - Acetic acid returns an acidic pKa near 4.

@@ -23,7 +23,10 @@ pub mod symmetry_functions;
 pub use descriptors::{
     compute_3d_descriptors, compute_descriptors, Descriptors3D, MolecularDescriptors,
 };
-pub use ensemble::{compute_tpsa, predict_ensemble, try_compute_tpsa, EnsembleResult, VeberResult};
+pub use ensemble::{
+    compute_tpsa, predict_ensemble, predict_ensemble_checked, try_compute_tpsa, EnsembleResult,
+    VeberResult,
+};
 pub use models::{predict_properties, MlPropertyResult, PredictionUncertainty};
 pub use pharmacophore::{
     compute_pharmacophore_fingerprint, detect_features, pharmacophore_tanimoto, PharmFeature,

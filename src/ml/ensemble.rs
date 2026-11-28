@@ -8,6 +8,7 @@
 //! - Consensus scoring with prediction confidence
 
 use super::descriptors::MolecularDescriptors;
+use crate::error::SciFormError;
 use serde::{Deserialize, Serialize};
 
 /// Extended ML property predictions with uncertainty and additional properties.
@@ -455,10 +456,98 @@ pub fn predict_ensemble(
     }
 }
 
+/// Validate an ensemble input and reject non-finite predictions.
+///
+/// The unchecked [`predict_ensemble`] keeps its historical infallible
+/// signature; this entry point is for untrusted element/bond/charge arrays.
+pub fn predict_ensemble_checked(
+    elements: &[u8],
+    bonds: &[(usize, usize, u8)],
+    charges: &[f64],
+    aromatic_atoms: &[bool],
+) -> Result<EnsembleResult, SciFormError> {
+    if elements.is_empty() {
+        return Err(SciFormError::validation(
+            "ensemble prediction requires at least one atom",
+        ));
+    }
+    if let Some(&element) = elements.iter().find(|&&z| !(1..=118).contains(&z)) {
+        return Err(SciFormError::validation(format!(
+            "atomic number {element} is outside 1..=118"
+        )));
+    }
+    for &(i, j, order) in bonds {
+        if i >= elements.len() || j >= elements.len() || i == j {
+            return Err(SciFormError::validation(format!(
+                "bond ({i}, {j}) is outside the {}-atom molecule or is a self-bond",
+                elements.len()
+            )));
+        }
+        if !(1..=4).contains(&order) {
+            return Err(SciFormError::validation(format!(
+                "bond ({i}, {j}) has unsupported order {order}; expected 1..=4"
+            )));
+        }
+    }
+    if !charges.is_empty() && charges.len() != elements.len() {
+        return Err(SciFormError::validation(format!(
+            "charges length {} does not match {} atoms",
+            charges.len(),
+            elements.len()
+        )));
+    }
+    if charges.iter().any(|value| !value.is_finite()) {
+        return Err(SciFormError::validation("charges must be finite"));
+    }
+    if !aromatic_atoms.is_empty() && aromatic_atoms.len() != elements.len() {
+        return Err(SciFormError::validation(format!(
+            "aromatic_atoms length {} does not match {} atoms",
+            aromatic_atoms.len(),
+            elements.len()
+        )));
+    }
+
+    let result = predict_ensemble(
+        &super::descriptors::compute_descriptors(elements, bonds, charges, aromatic_atoms),
+        elements,
+        bonds,
+    );
+    let finite_optional = |value: Option<f64>| value.is_none_or(f64::is_finite);
+    if !result.logp.is_finite()
+        || !result.logp_std.is_finite()
+        || !result.log_solubility.is_finite()
+        || !result.tpsa.is_finite()
+        || !finite_optional(result.pka_acidic)
+        || !finite_optional(result.pka_basic)
+        || !result.bbb_score.is_finite()
+        || !result.confidence.is_finite()
+    {
+        return Err(SciFormError::numerical(
+            "ensemble prediction produced a non-finite value",
+        ));
+    }
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::ml::descriptors::compute_descriptors;
+
+    #[test]
+    fn checked_ensemble_rejects_invalid_arrays_and_non_finite_output() {
+        assert!(predict_ensemble_checked(&[], &[], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[0], &[], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[119], &[], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 2, 1)], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 0, 1)], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 1, 0)], &[], &[]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 1, 1)], &[0.0], &[]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 1, 1)], &[], &[true]).is_err());
+        assert!(predict_ensemble_checked(&[6, 6], &[(0, 1, 1)], &[f64::NAN, 0.0], &[]).is_err());
+        let result = predict_ensemble_checked(&[6, 6], &[(0, 1, 1)], &[], &[]).unwrap();
+        assert!(result.logp.is_finite() && result.confidence.is_finite());
+    }
 
     #[test]
     fn test_tpsa_water() {

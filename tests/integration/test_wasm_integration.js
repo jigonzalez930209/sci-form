@@ -253,8 +253,17 @@ test('TPSA and the ensemble prediction', () => {
     assert(JSON.parse(wasm.compute_tpsa(smiles)).error !== undefined, 'invalid TPSA SMILES');
   }
   const ensemble = JSON.parse(wasm.predict_ensemble('CCO'));
-  assert(typeof ensemble.logp === 'number', 'missing logp');
-  assert(ensemble.confidence >= 0 && ensemble.confidence <= 1, 'confidence out of range');
+  assert(Math.abs(ensemble.logp - -0.5850213822006243) < 1e-12, 'ensemble logp');
+  assert(Math.abs(ensemble.logp_std - 0.9045703967460684) < 1e-12, 'ensemble logp std');
+  assert(Math.abs(ensemble.log_solubility - 0.3749356707863932) < 1e-12, 'ensemble solubility');
+  assert(Math.abs(ensemble.tpsa - 20.23) < 1e-12, 'ensemble TPSA');
+  assert(Math.abs(ensemble.pka_acidic - 13.371400000000001) < 1e-12, 'ensemble acidic pKa');
+  assert(ensemble.pka_basic === null, 'no basic pKa for ethanol');
+  assert(ensemble.bbb_permeable === true && Math.abs(ensemble.bbb_score - 0.8) < 1e-12, 'ensemble BBB');
+  assert(Math.abs(ensemble.confidence - 0.6834003611388759) < 1e-12, 'ensemble confidence');
+  for (const smiles of ['', '   ', 'Q', 'C1CC']) {
+    assert(JSON.parse(wasm.predict_ensemble(smiles)).error !== undefined, `invalid ensemble SMILES '${smiles}'`);
+  }
   console.log(`    TPSA = ${tpsa.tpsa} Å², logP = ${ensemble.logp.toFixed(3)}`);
 });
 

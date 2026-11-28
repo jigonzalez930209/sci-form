@@ -3074,8 +3074,13 @@ fn elements_and_bonds(smiles: &str) -> Result<ElementsAndBonds, SciFormError> {
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn predict_ensemble_from_smiles(smiles: &str) -> Result<ml::EnsembleResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let (elements, bonds, aromatic_atoms) = elements_and_bonds(smiles)?;
-    Ok(predict_ensemble(&elements, &bonds, &[], &aromatic_atoms))
+    ml::predict_ensemble_checked(&elements, &bonds, &[], &aromatic_atoms)
 }
 
 /// Run short exploratory molecular dynamics with Velocity Verlet (NVE-like).
@@ -5090,6 +5095,25 @@ mod tests {
         assert!(compute_xtb_gradient(&[2], &origin)
             .unwrap_err()
             .is_unsupported());
+    }
+
+    #[test]
+    fn test_predict_ensemble_from_smiles_values_and_empty() {
+        let result = predict_ensemble_from_smiles("CCO").unwrap();
+        assert!((result.logp + 0.5850213822006243).abs() < 1e-12);
+        assert!((result.logp_std - 0.9045703967460684).abs() < 1e-12);
+        assert!((result.log_solubility - 0.3749356707863932).abs() < 1e-12);
+        assert!((result.tpsa - 20.23).abs() < 1e-12);
+        assert!((result.pka_acidic.unwrap() - 13.371400000000001).abs() < 1e-12);
+        assert_eq!(result.pka_basic, None);
+        assert_eq!(result.bbb_permeable, true);
+        assert!((result.bbb_score - 0.8).abs() < 1e-12);
+        assert!((result.confidence - 0.6834003611388759).abs() < 1e-12);
+        assert!(result.veber.passes);
+
+        assert!(predict_ensemble_from_smiles("").unwrap_err().is_parse());
+        assert!(predict_ensemble_from_smiles("   ").unwrap_err().is_parse());
+        assert!(predict_ensemble_from_smiles("Q").unwrap_err().is_parse());
     }
 
     #[test]

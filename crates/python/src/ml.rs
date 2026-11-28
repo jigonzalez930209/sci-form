@@ -347,7 +347,9 @@ fn compute_tpsa(smiles: &str) -> PyResult<f64> {
 #[pyfunction]
 fn predict_ensemble(smiles: &str) -> PyResult<EnsembleResultPy> {
     let (elements, bonds, aromatic_atoms, charges) = parse_mol_for_ml(smiles)?;
-    let result = sci_form_core::predict_ensemble(&elements, &bonds, &charges, &aromatic_atoms);
+    let result =
+        sci_form_core::ml::predict_ensemble_checked(&elements, &bonds, &charges, &aromatic_atoms)
+            .map_err(crate::errors::core_error)?;
     Ok(EnsembleResultPy {
         logp: result.logp,
         logp_std: result.logp_std,
