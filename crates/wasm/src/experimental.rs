@@ -2654,12 +2654,20 @@ pub fn validate_kmesh_weights(weights_json: &str, tolerance: f64) -> String {
 /// when omitted the built-in A ⇌ B demo network is solved.
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn extract_kinetics_diagnostics_wasm(network_json: &str, n_steps: usize) -> String {
+pub fn extract_kinetics_diagnostics_wasm(network_json: &str, n_steps: f64) -> String {
     use sci_form::kinetics::*;
-    let config = match network_config(network_json, n_steps) {
+    let n_steps = match crate::helpers::nonnegative_count(n_steps, "n_steps") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
+    if n_steps < 2 {
+        return json_error("n_steps must be at least 2");
+    }
+    let mut config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
     };
+    config.n_frames = n_steps;
     let trace = match solve_microkinetic_network(&config) {
         Ok(trace) => trace,
         Err(e) => return json_error(&e),
@@ -2681,22 +2689,27 @@ pub fn extract_kinetics_diagnostics_wasm(network_json: &str, n_steps: usize) -> 
 /// WASM namespace; the canonical name is exported as well (blocker C-H1).
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn extract_kinetics_diagnostics(network_json: &str, n_steps: usize) -> String {
+pub fn extract_kinetics_diagnostics(network_json: &str, n_steps: f64) -> String {
     extract_kinetics_diagnostics_wasm(network_json, n_steps)
 }
 
 /// Solve a microkinetic network and report the resulting trace.
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn solve_microkinetic_network_wasm(network_json: &str, n_steps: usize) -> String {
+pub fn solve_microkinetic_network_wasm(network_json: &str, n_steps: f64) -> String {
     use sci_form::kinetics::*;
+    let n_steps = match crate::helpers::nonnegative_count(n_steps, "n_steps") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     if n_steps < 2 {
         return json_error("n_steps must be at least 2");
     }
-    let config = match network_config(network_json, n_steps) {
+    let mut config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
     };
+    config.n_frames = n_steps;
     let trace = match solve_microkinetic_network(&config) {
         Ok(trace) => trace,
         Err(e) => return json_error(&e),
@@ -2722,29 +2735,30 @@ pub fn solve_microkinetic_network_wasm(network_json: &str, n_steps: usize) -> St
 /// WASM namespace; the canonical name is exported as well (blocker C-H1).
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn solve_microkinetic_network(network_json: &str, n_steps: usize) -> String {
+pub fn solve_microkinetic_network(network_json: &str, n_steps: f64) -> String {
     solve_microkinetic_network_wasm(network_json, n_steps)
 }
 
 /// Solve a microkinetic network and propagate it to steady state.
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn solve_microkinetic_steady_state_wasm(
-    network_json: &str,
-    n_steps: usize,
-    tol: f64,
-) -> String {
+pub fn solve_microkinetic_steady_state_wasm(network_json: &str, n_steps: f64, tol: f64) -> String {
     use sci_form::kinetics::*;
+    let n_steps = match crate::helpers::nonnegative_count(n_steps, "n_steps") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     if n_steps < 2 {
         return json_error("n_steps must be at least 2");
     }
     if !tol.is_finite() || tol <= 0.0 {
         return json_error("tol must be positive and finite");
     }
-    let config = match network_config(network_json, n_steps) {
+    let mut config = match network_config(network_json, n_steps) {
         Ok(config) => config,
         Err(e) => return json_error(&e),
     };
+    config.n_frames = n_steps;
     let trace = match solve_microkinetic_steady_state(&config, tol) {
         Ok(trace) => trace,
         Err(e) => return json_error(&e),
@@ -2771,7 +2785,7 @@ pub fn solve_microkinetic_steady_state_wasm(
 /// WASM namespace; the canonical name is exported as well (blocker C-H1).
 #[cfg(feature = "alpha-kinetics")]
 #[wasm_bindgen]
-pub fn solve_microkinetic_steady_state(network_json: &str, n_steps: usize, tol: f64) -> String {
+pub fn solve_microkinetic_steady_state(network_json: &str, n_steps: f64, tol: f64) -> String {
     solve_microkinetic_steady_state_wasm(network_json, n_steps, tol)
 }
 

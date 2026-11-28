@@ -2695,7 +2695,7 @@ sci-form solve-microkinetic-network [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
-| `--n-steps <N>` | `5` | Number of output frames (≥ 2) |
+| `--n-steps <N>` | `5` | Number of output frames (≥ 2); overrides the network's `n_frames` |
 
 ```bash
 $ sci-form solve-microkinetic-network --n-steps 5
@@ -2727,7 +2727,7 @@ sci-form solve-microkinetic-steady-state [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
-| `--n-steps <N>` | `5` | Number of integration frames (≥ 2) |
+| `--n-steps <N>` | `5` | Number of integration frames (≥ 2); overrides the network's `n_frames` |
 | `--tol <F>` | `1e-10` | Maximum residual `max_rate_of_change` for `converged: true` |
 
 ```bash
@@ -2757,6 +2757,9 @@ sci-form extract-kinetics-diagnostics [OPTIONS]
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--network <JSON>` | *absent* (built-in demo network) | `MicrokineticNetworkConfig` as JSON (file path or inline) |
+
+This command solves the network with 20 frames. The `n_steps` contract and the
+diagnostic fields are documented in [microkinetic networks](/algorithm/microkinetic-networks).
 
 ```bash
 $ sci-form extract-kinetics-diagnostics

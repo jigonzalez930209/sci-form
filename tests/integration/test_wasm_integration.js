@@ -3349,15 +3349,59 @@ test('Microkinetic network and steady-state solvers validate frames and toleranc
   assert(!steady.error, `steady error: ${steady.error}`);
   assert(steady.tol === 1e-10 && steady.final_populations.length === 2, 'steady shape');
   assert(Number.isFinite(steady.residual), 'steady residual');
-  for (const n of [0, 1]) {
-    assert(JSON.parse(wasm.solve_microkinetic_network('', n)).error !== undefined, 'bad network frames');
-    assert(JSON.parse(wasm.solve_microkinetic_steady_state('', n, 1e-10)).error !== undefined, 'bad steady frames');
+
+  const diagnostics = JSON.parse(wasm.extract_kinetics_diagnostics('', 20));
+  assert(!diagnostics.error, `diagnostics error: ${diagnostics.error}`);
+  assert(diagnostics.is_steady_state === false, 'demo is not steady');
+  assert(Math.abs(diagnostics.max_population - 0.9800069400037741) < 1e-15, 'diagnostics max population');
+  assert(Math.abs(diagnostics.total_population - 1.0000000000000002) < 1e-15, 'diagnostics total');
+  assert(
+    Math.abs(diagnostics.mass_conservation_error - 2.220446049250313e-16) < 1e-18,
+    'diagnostics mass error',
+  );
+  assert(Math.abs(diagnostics.max_rate_of_change - 7.94623340044654e-6) < 1e-15, 'diagnostics rate');
+  assert(
+    wasm.extract_kinetics_diagnostics('', 20) === wasm.extract_kinetics_diagnostics_wasm('', 20),
+    'diagnostics alias',
+  );
+
+  const custom = JSON.stringify({
+    species: ['A', 'B'],
+    steps: [{
+      step_id: 'A->B',
+      activation_free_energy_ev: 0.5,
+      reaction_free_energy_ev: -0.1,
+      prefactor_s_inv: null,
+    }],
+    stoichiometry: [[[0, -1.0], [1, 1.0]]],
+    initial_populations: [1.0, 0.0],
+    total_time_s: 0.001,
+    n_frames: 2,
+    state: {temperature_k: 298.15, pressure_bar: 1.0},
+  });
+  const fast = JSON.parse(wasm.extract_kinetics_diagnostics(custom, 2));
+  const slow = JSON.parse(wasm.extract_kinetics_diagnostics(custom, 20));
+  assert(Math.abs(fast.max_rate_of_change - 980.0069400033173) < 1e-9, 'two-frame rate');
+  assert(Math.abs(slow.max_rate_of_change - 7.94623340044654e-6) < 1e-15, 'n_steps overrides n_frames');
+  assert(JSON.parse(wasm.solve_microkinetic_network(custom, 20)).n_steps === 20, 'solve overrides n_frames');
+  assert(
+    JSON.parse(wasm.solve_microkinetic_steady_state(custom, 2, 1e-10)).n_steps === 2,
+    'steady overrides n_frames',
+  );
+
+  for (const n of [0, 1, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(JSON.parse(wasm.extract_kinetics_diagnostics('', n)).error !== undefined, `bad diagnostics frames ${n}`);
+    assert(JSON.parse(wasm.solve_microkinetic_network('', n)).error !== undefined, `bad network frames ${n}`);
+    assert(JSON.parse(wasm.solve_microkinetic_steady_state('', n, 1e-10)).error !== undefined, `bad steady frames ${n}`);
   }
   for (const tol of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
     assert(JSON.parse(wasm.solve_microkinetic_steady_state('', 20, tol)).error !== undefined, 'bad tolerance');
   }
-  assert(JSON.parse(wasm.solve_microkinetic_network('not-json', 20)).error !== undefined, 'bad network JSON');
-  assert(JSON.parse(wasm.solve_microkinetic_steady_state('not-json', 20, 1e-10)).error !== undefined, 'bad steady JSON');
+  for (const bad of ['not-json', '[]', '{}']) {
+    assert(JSON.parse(wasm.extract_kinetics_diagnostics(bad, 20)).error !== undefined, 'bad diagnostics JSON');
+    assert(JSON.parse(wasm.solve_microkinetic_network(bad, 20)).error !== undefined, 'bad network JSON');
+    assert(JSON.parse(wasm.solve_microkinetic_steady_state(bad, 20, 1e-10)).error !== undefined, 'bad steady JSON');
+  }
 });
 
 test('k-mesh validates dimensions, centering and size', () => {

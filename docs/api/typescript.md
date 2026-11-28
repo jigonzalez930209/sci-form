@@ -1130,6 +1130,47 @@ interface GbSolvation {
 
 ---
 
+## Kinetics
+
+### `extract_kinetics_diagnostics`
+
+```typescript
+function extract_kinetics_diagnostics(network_json: string, n_steps: number): string
+function extract_kinetics_diagnostics_wasm(network_json: string, n_steps: number): string
+```
+
+`network_json` is a `MicrokineticNetworkConfig` document; pass `""` for the built-in
+`A ⇌ B` demo. `n_steps` must be a finite integer `>= 2` and overrides the network's
+`n_frames`; negative/fractional/`NaN`/infinite values return `{"error": ...}`. The
+`_wasm` suffix is a byte-identical alias. Returns:
+
+```json
+{
+  "is_steady_state": false,
+  "mass_conservation_error": 2.220446049250313e-16,
+  "max_population": 0.9800069400037741,
+  "max_rate_of_change": 7.94623340044654e-6,
+  "total_population": 1.0000000000000002
+}
+```
+
+### `solve_microkinetic_network` / `solve_microkinetic_steady_state`
+
+```typescript
+function solve_microkinetic_network(network_json: string, n_steps: number): string
+function solve_microkinetic_steady_state(
+  network_json: string,
+  n_steps: number,
+  tol: number,
+): string
+```
+
+Both apply the same `n_steps >= 2` contract and override `n_frames`. The steady-state
+solver also requires `tol` to be finite and strictly positive. Returns
+`{n_steps, n_rates, converged, final_time_s, final_populations, diagnostics}` and
+`{n_steps, converged, residual, tol, final_time_s, final_populations, diagnostics}`
+respectively.
+
 ## Rings, fingerprints and clustering
 
 ### `compute_sssr`

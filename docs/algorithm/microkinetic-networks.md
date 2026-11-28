@@ -43,6 +43,11 @@ units; times are in seconds. When `--network` is omitted, the built-in demo
 `A ⇌ B` network is used. Species names must be non-empty and unique; the
 phase-portrait chart and diagnostics resolve species by ID.
 
+On the CLI, Python and WASM surfaces, `--n-steps`/`n_steps` is the requested
+frame count and overrides the network document's `n_frames`; the direct Rust
+API honours `n_frames` from the config. `extract-kinetics-diagnostics` on the
+CLI uses 20 frames.
+
 ## Integration
 
 For each step $j$,
@@ -114,6 +119,9 @@ Example with `--n-steps 200 --tol 1e-5`:
   thermodynamic state, and no automatic mechanism generation.
 - The network must be closed and non-negative; the integrator reports
   stiffness or step-limit failures instead of returning NaNs.
+- `n_steps` must be a finite integer `>= 2` on every surface. Negative,
+  fractional, `NaN` or infinite counts are rejected; they are not clamped to
+  two and cannot abort the WASM module.
 - Absolute populations are normalized; multiply by the physical concentration
   scale outside the solver if needed.
 
@@ -123,5 +131,5 @@ Example with `--n-steps 200 --tol 1e-5`:
 |---|---|
 | CLI | `solve-microkinetic-network`, `solve-microkinetic-steady-state`, `extract-kinetics-diagnostics` |
 | Rust | `kinetics::solve_microkinetic_network`, `solve_microkinetic_steady_state`, `extract_kinetics_diagnostics` |
-| Python | `solve_microkinetic_network`, `solve_microkinetic_steady_state` |
-| WASM | `solve_microkinetic_network`, `solve_microkinetic_steady_state` |
+| Python | `extract_kinetics_diagnostics`, `solve_microkinetic_network`, `solve_microkinetic_steady_state` |
+| WASM | `extract_kinetics_diagnostics` (+ `_wasm` alias), `solve_microkinetic_network`, `solve_microkinetic_steady_state` |

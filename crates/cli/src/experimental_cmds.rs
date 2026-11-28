@@ -1478,9 +1478,9 @@ fn microkinetic_config(
         };
         match serde_json::from_str::<MicrokineticNetworkConfig>(&text) {
             Ok(mut cfg) => {
-                if cfg.n_frames < 2 {
-                    cfg.n_frames = n_steps.max(2);
-                }
+                // `--n-steps` is the requested frame count on every surface;
+                // the network's `n_frames` is used by the direct Rust API.
+                cfg.n_frames = n_steps;
                 cfg
             }
             Err(e) => {
@@ -1500,7 +1500,7 @@ fn microkinetic_config(
             stoichiometry: vec![vec![(0, -1.0), (1, 1.0)]],
             initial_populations: vec![1.0, 0.0],
             total_time_s: 1e-3,
-            n_frames: n_steps.max(2),
+            n_frames: n_steps,
             state: sci_form::kinetics::ThermodynamicState {
                 temperature_k: 298.15,
                 pressure_bar: 1.0,

@@ -3431,18 +3431,62 @@ def test_microkinetic_network_and_steady_state_validation():
     assert steady["tol"] == 1e-10
     assert len(steady["final_populations"]) == 2
     assert math.isfinite(steady["residual"])
-    for n_steps in [0, 1]:
-        with pytest.raises(ValueError):
-            sci_form.solve_microkinetic_network(n_steps=n_steps)
-        with pytest.raises(ValueError):
-            sci_form.solve_microkinetic_steady_state(n_steps=n_steps)
+
+    diagnostics = json.loads(sci_form.extract_kinetics_diagnostics())
+    assert diagnostics["is_steady_state"] is False
+    assert diagnostics["max_population"] == pytest.approx(0.9800069400037741, abs=1e-15)
+    assert diagnostics["total_population"] == pytest.approx(1.0000000000000002, abs=1e-15)
+    assert diagnostics["mass_conservation_error"] == pytest.approx(
+        2.220446049250313e-16, abs=1e-18
+    )
+    assert diagnostics["max_rate_of_change"] == pytest.approx(7.94623340044654e-6, rel=1e-12)
+
+    custom = {
+        "species": ["A", "B"],
+        "steps": [
+            {
+                "step_id": "A->B",
+                "activation_free_energy_ev": 0.5,
+                "reaction_free_energy_ev": -0.1,
+                "prefactor_s_inv": None,
+            }
+        ],
+        "stoichiometry": [[[0, -1.0], [1, 1.0]]],
+        "initial_populations": [1.0, 0.0],
+        "total_time_s": 0.001,
+        "n_frames": 2,
+        "state": {"temperature_k": 298.15, "pressure_bar": 1.0},
+    }
+    custom_json = json.dumps(custom)
+    fast = json.loads(sci_form.extract_kinetics_diagnostics(custom_json, n_steps=2))
+    slow = json.loads(sci_form.extract_kinetics_diagnostics(custom_json, n_steps=20))
+    assert fast["max_rate_of_change"] == pytest.approx(980.0069400033173, rel=1e-12)
+    assert slow["max_rate_of_change"] == pytest.approx(7.94623340044654e-6, rel=1e-12)
+    assert json.loads(sci_form.solve_microkinetic_network(custom_json, n_steps=20))[
+        "n_steps"
+    ] == 20
+    assert json.loads(
+        sci_form.solve_microkinetic_steady_state(custom_json, n_steps=2, tol=1e-10)
+    )["n_steps"] == 2
+
+    for n_steps in [0, 1, -1, 1.5, float("nan"), float("inf")]:
+        for function in (
+            sci_form.extract_kinetics_diagnostics,
+            sci_form.solve_microkinetic_network,
+            sci_form.solve_microkinetic_steady_state,
+        ):
+            with pytest.raises(ValueError):
+                function(n_steps=n_steps)
     for tol in [0.0, -1.0, float("nan"), float("inf")]:
         with pytest.raises(ValueError):
             sci_form.solve_microkinetic_steady_state(n_steps=20, tol=tol)
-    with pytest.raises(ValueError):
-        sci_form.solve_microkinetic_network(network_json="not-json")
-    with pytest.raises(ValueError):
-        sci_form.solve_microkinetic_steady_state(network_json="not-json")
+    for function in (
+        sci_form.extract_kinetics_diagnostics,
+        sci_form.solve_microkinetic_network,
+        sci_form.solve_microkinetic_steady_state,
+    ):
+        with pytest.raises(ValueError):
+            function(network_json="not-json")
 
 
 def test_all_nuclide_nmr_registry_and_driver():

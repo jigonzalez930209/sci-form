@@ -1933,6 +1933,43 @@ structure = sci_form.CifStructure(
 
 ## Dynamics, reactions and transport
 
+### `extract_kinetics_diagnostics` and microkinetic solvers
+
+```python
+def extract_kinetics_diagnostics(
+    network_json: str | None = None, n_steps: int = 20
+) -> str
+def solve_microkinetic_network(
+    network_json: str | None = None, n_steps: int = 20
+) -> str
+def solve_microkinetic_steady_state(
+    network_json: str | None = None, n_steps: int = 20, tol: float = 1e-10
+) -> str
+```
+
+All three return a JSON string. `network_json` is a `MicrokineticNetworkConfig`
+document; omit it (or pass `None`) for the built-in `A ⇌ B` demo. `n_steps` must be a
+finite integer `>= 2` and is the number of output/integration frames: it overrides the
+network document's `n_frames` on this surface. Negative, fractional, `NaN` or infinite
+counts raise `ValueError`. `tol` must be finite and strictly positive.
+
+`extract_kinetics_diagnostics` returns:
+
+```json
+{
+  "is_steady_state": false,
+  "mass_conservation_error": 2.220446049250313e-16,
+  "max_population": 0.9800069400037741,
+  "max_rate_of_change": 7.94623340044654e-6,
+  "total_population": 1.0000000000000002
+}
+```
+
+`is_steady_state` is `max_rate_of_change < 1e-10`. `solve_microkinetic_network`
+adds `n_steps`, `n_rates`, `converged`, `final_time_s`, `final_populations` and a
+`diagnostics` object; `solve_microkinetic_steady_state` reports `residual`, `tol` and the
+same shape.
+
 ### `compute_md_trajectory`
 
 ```python

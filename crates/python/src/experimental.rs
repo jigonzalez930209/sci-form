@@ -1352,12 +1352,13 @@ mod alpha_kinetics_py {
     /// `network_json` is an optional `MicrokineticNetworkConfig` JSON document;
     /// when omitted the built-in A ⇌ B demo network is solved.
     #[pyfunction]
-    #[pyo3(signature = (network_json = None, n_steps = 20))]
+    #[pyo3(signature = (network_json = None, n_steps = 20.0))]
     pub fn extract_kinetics_diagnostics(
         network_json: Option<&str>,
-        n_steps: usize,
+        n_steps: f64,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
+        let n_steps = crate::options::nonnegative_usize(n_steps, "n_steps")?;
         if n_steps < 2 {
             return Err(crate::errors::value_error("n_steps must be at least 2"));
         }
@@ -1384,12 +1385,13 @@ mod alpha_kinetics_py {
 
     /// Solve a microkinetic network and report the resulting trace.
     #[pyfunction]
-    #[pyo3(signature = (network_json = None, n_steps = 20))]
+    #[pyo3(signature = (network_json = None, n_steps = 20.0))]
     pub fn solve_microkinetic_network(
         network_json: Option<&str>,
-        n_steps: usize,
+        n_steps: f64,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
+        let n_steps = crate::options::nonnegative_usize(n_steps, "n_steps")?;
         if n_steps < 2 {
             return Err(crate::errors::value_error("n_steps must be at least 2"));
         }
@@ -1420,13 +1422,14 @@ mod alpha_kinetics_py {
 
     /// Solve a microkinetic network and propagate it to steady state.
     #[pyfunction]
-    #[pyo3(signature = (network_json = None, n_steps = 20, tol = 1e-10))]
+    #[pyo3(signature = (network_json = None, n_steps = 20.0, tol = 1e-10))]
     pub fn solve_microkinetic_steady_state(
         network_json: Option<&str>,
-        n_steps: usize,
+        n_steps: f64,
         tol: f64,
     ) -> PyResult<String> {
         use sci_form_core::kinetics::*;
+        let n_steps = crate::options::nonnegative_usize(n_steps, "n_steps")?;
         if n_steps < 2 {
             return Err(crate::errors::value_error("n_steps must be at least 2"));
         }
@@ -1435,7 +1438,9 @@ mod alpha_kinetics_py {
                 "tol must be positive and finite",
             ));
         }
-        let config = network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        let mut config =
+            network_config(network_json, n_steps).map_err(crate::errors::value_error)?;
+        config.n_frames = n_steps;
         let trace =
             solve_microkinetic_steady_state(&config, tol).map_err(crate::errors::engine_error)?;
         let diagnostics = extract_kinetics_diagnostics(&trace);
