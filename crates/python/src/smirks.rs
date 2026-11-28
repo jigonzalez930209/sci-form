@@ -2,6 +2,31 @@
 
 use pyo3::prelude::*;
 
+/// One bond change in a parsed SMIRKS transform (Python-exposed).
+#[pyclass(name = "BondChange")]
+#[derive(Clone)]
+pub(crate) struct BondChangePy {
+    #[pyo3(get)]
+    pub atom1_map: usize,
+    #[pyo3(get)]
+    pub atom2_map: usize,
+    #[pyo3(get)]
+    pub old_order: Option<String>,
+    #[pyo3(get)]
+    pub new_order: Option<String>,
+}
+
+impl From<sci_form_core::smirks::BondChange> for BondChangePy {
+    fn from(change: sci_form_core::smirks::BondChange) -> Self {
+        BondChangePy {
+            atom1_map: change.atom1_map,
+            atom2_map: change.atom2_map,
+            old_order: change.old_order,
+            new_order: change.new_order,
+        }
+    }
+}
+
 /// A parsed SMIRKS reaction transform (Python-exposed).
 #[pyclass]
 #[derive(Clone)]
@@ -11,6 +36,10 @@ pub(crate) struct SmirksTransform {
     #[pyo3(get)]
     pub product_smarts: Vec<String>,
     #[pyo3(get)]
+    pub atom_map: std::collections::HashMap<usize, usize>,
+    #[pyo3(get)]
+    pub bond_changes: Vec<BondChangePy>,
+    #[pyo3(get)]
     pub smirks: String,
 }
 
@@ -19,6 +48,8 @@ impl From<sci_form_core::smirks::SmirksTransform> for SmirksTransform {
         SmirksTransform {
             reactant_smarts: t.reactant_smarts,
             product_smarts: t.product_smarts,
+            atom_map: t.atom_map,
+            bond_changes: t.bond_changes.into_iter().map(Into::into).collect(),
             smirks: t.smirks,
         }
     }
@@ -43,6 +74,8 @@ pub(crate) struct SmirksResult {
     #[pyo3(get)]
     pub products: Vec<String>,
     #[pyo3(get)]
+    pub atom_mapping: std::collections::HashMap<usize, usize>,
+    #[pyo3(get)]
     pub n_transforms: usize,
     #[pyo3(get)]
     pub success: bool,
@@ -54,6 +87,7 @@ impl From<sci_form_core::smirks::SmirksResult> for SmirksResult {
     fn from(r: sci_form_core::smirks::SmirksResult) -> Self {
         SmirksResult {
             products: r.products,
+            atom_mapping: r.atom_mapping,
             n_transforms: r.n_transforms,
             success: r.success,
             messages: r.messages,
@@ -127,6 +161,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(parse_smirks, m)?)?;
     m.add_function(wrap_pyfunction!(apply_smirks, m)?)?;
     m.add_class::<SmirksTransform>()?;
+    m.add_class::<BondChangePy>()?;
     m.add_class::<SmirksResult>()?;
     Ok(())
 }

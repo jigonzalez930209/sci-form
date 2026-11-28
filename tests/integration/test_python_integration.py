@@ -4180,11 +4180,62 @@ def test_optimize_framework():
 
 
 def test_smirks_roundtrip():
-    transform = sci_form.parse_smirks("[C:1][OH:2]>>[C:1][Cl:2]")
-    assert transform is not None
-    result = sci_form.apply_smirks("[C:1][OH:2]>>[C:1][Cl:2]", "CCO")
-    assert result.success
-    assert len(result.products) == 1
+    transform = sci_form.parse_smirks(
+        "[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]"
+    )
+    assert transform.atom_map == {1: 1, 2: 2}
+    assert transform.bond_changes == []
+
+    result = sci_form.apply_smirks(
+        "[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]", "CC(=O)O"
+    )
+    assert result.success is True
+    assert result.products == ["C([O-])(C)=O"]
+    assert result.atom_mapping == {1: 1, 2: 3}
+    assert result.n_transforms == 1
+    assert result.is_ok() is True
+
+    chlorination = sci_form.apply_smirks(
+        "[c:1][H:2]>>[c:1][Cl:2]", "c1ccccc1"
+    )
+    assert chlorination.products == ["Clc1ccccc1"]
+    assert chlorination.atom_mapping == {1: 0, 2: 6}
+
+    reduction = sci_form.apply_smirks("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O")
+    assert reduction.products == ["[OH]CC"]
+
+    oxidation = sci_form.parse_smirks(
+        "[C:1][C:2]([OH:3])[H:4]>>[C:1][C:2](=[O:3])"
+    )
+    change = next(
+        change
+        for change in oxidation.bond_changes
+        if change.atom1_map == 2 and change.atom2_map == 3
+    )
+    assert change.old_order == "SINGLE"
+    assert change.new_order == "DOUBLE"
+    assert all(change.atom2_map != 0 for change in oxidation.bond_changes)
+
+    multi = sci_form.apply_smirks(
+        "[C:1](=[O:2])[OH:3].[C:4][OH:5]>>[C:1](=[O:2])[O:5][C:4]",
+        "CC(=O)O.CO",
+    )
+    assert multi.success is True
+    assert multi.products == ["COC(C)=O"]
+
+    no_match = sci_form.apply_smirks("[N:1]>>[N:1]", "CCO")
+    assert no_match.success is False
+    assert no_match.products == []
+
+    for bad_smiles in ("", "  "):
+        with pytest.raises(ValueError):
+            sci_form.apply_smirks("[C:1]>>[C:1]", bad_smiles)
+    with pytest.raises(ValueError):
+        sci_form.parse_smirks("")
+    with pytest.raises(ValueError):
+        sci_form.parse_smirks("CC>>CC")
+    with pytest.raises(ValueError):
+        sci_form.apply_smirks("[C:1]>>[C:1]", "CCO.O")
 
 
 def test_transport():

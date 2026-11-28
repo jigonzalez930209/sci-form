@@ -1745,7 +1745,12 @@ interface SmirksTransform {
   reactant_smarts: string[];
   product_smarts: string[];
   atom_map: Record<string, number>;
-  bond_changes: unknown[];
+  bond_changes: {
+    atom1_map: number;
+    atom2_map: number;
+    old_order: string | null;
+    new_order: string | null;
+  }[];
   smirks: string;
 }
 ```
@@ -1765,6 +1770,16 @@ interface SmirksResult {
   messages: string[];
 }
 ```
+
+`parse_smirks` requires a non-empty transform with at least one atom map in
+`1..=255` on both sides. `apply_smirks` returns **applied canonical product SMILES** in
+`products`, not the product template. It applies mapped element, charge,
+hydrogen-count and bond-order changes, creates product-only mapped atoms and
+removes reactant-only mapped atoms. Empty/whitespace `smiles`, a multi-fragment
+`smiles` with a one-component transform, and an unmapped SMIRKS are rejected
+with `{"error": ...}`. A valid transform that does not match returns
+`success: false` and `products: []`. Multi-component transforms accept
+dot-separated reactants and return the combined product.
 
 ---
 

@@ -16,11 +16,9 @@ use std::collections::{HashMap, HashSet};
 use serde::{Deserialize, Serialize};
 
 use crate::error::SciFormError;
-use crate::graph::BondOrder;
 use crate::graph::Molecule;
 use crate::kinetics::{ElementaryStep, ThermodynamicState};
 use crate::kmc::{KmcConfig, KmcSpecies, KmcStep};
-use crate::smarts::{parse_smarts, AtomQuery, BondQuery};
 
 /// A discovery rule.
 pub trait ReactionRule {
@@ -308,103 +306,7 @@ impl ReactionRule for SmirksRule {
         if !result.success || result.products.is_empty() {
             return Vec::new();
         }
-        let Ok(product_pattern) = parse_smarts(&transform.product_smarts[0]) else {
-            return Vec::new();
-        };
-        let Ok(mut molecule) = Molecule::from_smiles(reactants[0]) else {
-            return Vec::new();
-        };
-        let mut pattern_to_molecule = HashMap::new();
-        let mut hydrogens_to_remove = Vec::new();
-        for (pattern_index, atom) in product_pattern.atoms.iter().enumerate() {
-            if let Some(map_index) = atom.map_idx {
-                if let Some(&molecule_index) = result.atom_mapping.get(&(map_index as usize)) {
-                    pattern_to_molecule.insert(pattern_index, molecule_index);
-                    if let Some(charge) = formal_charge(&atom.query) {
-                        let node = petgraph::graph::NodeIndex::new(molecule_index);
-                        molecule.graph[node].formal_charge = charge;
-                        molecule.graph[node].charge = charge as f32;
-                    }
-                    if let Some(hydrogens) = total_hydrogens(&atom.query) {
-                        let node = petgraph::graph::NodeIndex::new(molecule_index);
-                        molecule.graph[node].explicit_h = hydrogens;
-                        molecule.graph[node].no_implicit_h = true;
-                    } else if let Some(charge) = formal_charge(&atom.query) {
-                        if charge < 0 {
-                            let node = petgraph::graph::NodeIndex::new(molecule_index);
-                            molecule.graph[node].explicit_h = 0;
-                            molecule.graph[node].no_implicit_h = true;
-                            if let Some(hydrogen) = molecule
-                                .graph
-                                .neighbors(node)
-                                .find(|neighbor| molecule.graph[*neighbor].element == 1)
-                            {
-                                hydrogens_to_remove.push(hydrogen);
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        for bond in &product_pattern.bonds {
-            let (Some(&from), Some(&to)) = (
-                pattern_to_molecule.get(&bond.from),
-                pattern_to_molecule.get(&bond.to),
-            ) else {
-                continue;
-            };
-            let Some(order) = bond_order(&bond.query) else {
-                continue;
-            };
-            let from_node = petgraph::graph::NodeIndex::new(from);
-            let to_node = petgraph::graph::NodeIndex::new(to);
-            if let Some(edge) = molecule.graph.find_edge(from_node, to_node) {
-                molecule.graph[edge].order = order;
-            } else {
-                molecule.graph.add_edge(
-                    from_node,
-                    to_node,
-                    crate::graph::Bond {
-                        order,
-                        stereo: crate::graph::BondStereo::None,
-                    },
-                );
-            }
-        }
-        hydrogens_to_remove.sort();
-        hydrogens_to_remove.dedup();
-        for hydrogen in hydrogens_to_remove.into_iter().rev() {
-            molecule.graph.remove_node(hydrogen);
-        }
-        vec![vec![crate::canonical_smiles::to_canonical_smiles(
-            &molecule,
-        )]]
-    }
-}
-
-fn total_hydrogens(query: &AtomQuery) -> Option<u8> {
-    match query {
-        AtomQuery::TotalH(count) => Some(*count),
-        AtomQuery::And(parts) => parts.iter().find_map(total_hydrogens),
-        _ => None,
-    }
-}
-
-fn formal_charge(query: &AtomQuery) -> Option<i8> {
-    match query {
-        AtomQuery::FormalCharge(charge) => Some(*charge),
-        AtomQuery::And(parts) => parts.iter().find_map(formal_charge),
-        _ => None,
-    }
-}
-
-fn bond_order(query: &BondQuery) -> Option<BondOrder> {
-    match query {
-        BondQuery::Single => Some(BondOrder::Single),
-        BondQuery::Double => Some(BondOrder::Double),
-        BondQuery::Triple => Some(BondOrder::Triple),
-        BondQuery::Aromatic => Some(BondOrder::Aromatic),
-        _ => None,
+        vec![result.products]
     }
 }
 

@@ -266,6 +266,7 @@ pub(crate) const __ALL__: &[&str] = &[
     "ConformerEnsembleMember",
     "ConformerClusterSummary",
     "SmirksTransform",
+    "BondChange",
     "SmirksResult",
     "RecordBatch",
     // ── System planning ───────────────────────────────────────────────────

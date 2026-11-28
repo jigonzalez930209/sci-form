@@ -423,7 +423,13 @@ impl<'a> SmartsParser<'a> {
         // Check for map class :N before closing bracket
         let map_idx = if self.peek() == Some(b':') {
             self.advance();
-            Some(self.parse_number()? as u8)
+            let number = self.parse_number()?;
+            if number > i32::from(u8::MAX) {
+                return Err(format!(
+                    "atom map number {number} exceeds the supported maximum 255"
+                ));
+            }
+            Some(number as u8)
         } else {
             None
         };
@@ -469,7 +475,31 @@ impl<'a> SmartsParser<'a> {
                 Some(b'&') => {
                     self.advance();
                 } // explicit high-priority AND
-                _ => parts.push(self.parse_atom_primitive()?),
+                _ => {
+                    // A bracket whose first primitive is `H` is the hydrogen
+                    // atom element (`[H]`, `[H:1]`, `[H+]`), not the hydrogen
+                    // count primitive (`[C H]`, `[NH2]`). The SMIRKS
+                    // `[c:1][H:2]` relies on this distinction.
+                    if parts.is_empty() && self.peek() == Some(b'H') {
+                        let next = self.input.get(self.pos + 1).copied();
+                        if matches!(
+                            next,
+                            Some(b':')
+                                | Some(b']')
+                                | Some(b'+')
+                                | Some(b'-')
+                                | Some(b'@')
+                                | Some(b',')
+                                | Some(b';')
+                                | Some(b'&')
+                        ) {
+                            self.advance();
+                            parts.push(AtomQuery::Element(1));
+                            continue;
+                        }
+                    }
+                    parts.push(self.parse_atom_primitive()?);
+                }
             }
         }
         match parts.len() {
@@ -776,6 +806,28 @@ mod tests {
 
         // Unknown symbols still fail.
         assert!(parse_smarts("[Xx:1]").is_err());
+    }
+
+    #[test]
+    fn test_atom_map_number_does_not_silently_truncate() {
+        let error = parse_smarts("[C:256]").unwrap_err();
+        assert!(error.contains("256") && error.contains("255"), "{error}");
+        assert!(parse_smarts("[C:255]").is_ok());
+    }
+
+    #[test]
+    fn test_hydrogen_atom_is_not_a_hydrogen_count() {
+        let p = parse_smarts("[H:1]").unwrap();
+        assert!(matches!(p.atoms[0].query, AtomQuery::Element(1)));
+        assert_eq!(p.atoms[0].map_idx, Some(1));
+
+        // `H` after another primitive is still the hydrogen-count query.
+        let p = parse_smarts("[CH3:1]").unwrap();
+        assert!(
+            matches!(&p.atoms[0].query, AtomQuery::And(parts) if parts.iter().any(|q| matches!(q, AtomQuery::TotalH(3)))),
+            "got {:?}",
+            p.atoms[0].query
+        );
     }
 
     #[test]

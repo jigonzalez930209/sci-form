@@ -2320,6 +2320,46 @@ test('GSM barrier refinement validates geometry, method and config', () => {
   }
 });
 
+test('SMIRKS parses maps and applies real products', () => {
+  const transform = JSON.parse(wasm.parse_smirks('[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]'));
+  assert(JSON.stringify(transform.atom_map) === '{"1":1,"2":2}', 'atom map');
+  assert(Array.isArray(transform.bond_changes) && transform.bond_changes.length === 0, 'no bond change');
+
+  const applied = JSON.parse(wasm.apply_smirks('[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]', 'CC(=O)O'));
+  assert(applied.success === true, 'deprotonation succeeds');
+  assert(JSON.stringify(applied.products) === '["C([O-])(C)=O"]', 'applied product');
+  assert(JSON.stringify(applied.atom_mapping) === '{"1":1,"2":3}', 'result mapping');
+
+  const chlorination = JSON.parse(wasm.apply_smirks('[c:1][H:2]>>[c:1][Cl:2]', 'c1ccccc1'));
+  assert(JSON.stringify(chlorination.products) === '["Clc1ccccc1"]', 'chlorination product');
+
+  const oxidation = JSON.parse(
+    wasm.parse_smirks('[C:1][C:2]([OH:3])[H:4]>>[C:1][C:2](=[O:3])'),
+  );
+  const change = oxidation.bond_changes.find((bond) => bond.atom1_map === 2 && bond.atom2_map === 3);
+  assert(change && change.old_order === 'SINGLE' && change.new_order === 'DOUBLE', 'bond change');
+
+  const multi = JSON.parse(
+    wasm.apply_smirks(
+      '[C:1](=[O:2])[OH:3].[C:4][OH:5]>>[C:1](=[O:2])[O:5][C:4]',
+      'CC(=O)O.CO',
+    ),
+  );
+  assert(multi.success === true && multi.products[0] === 'COC(C)=O', 'multi-component product');
+
+  const noMatch = JSON.parse(wasm.apply_smirks('[N:1]>>[N:1]', 'CCO'));
+  assert(noMatch.success === false && noMatch.products.length === 0, 'no match');
+
+  for (const [smirks, smiles] of [
+    ['', 'CCO'],
+    ['CC>>CC', 'CCO'],
+    ['[C:1]>>[C:1]', ''],
+    ['[C:1]>>[C:1]', 'CCO.O'],
+  ]) {
+    assert(JSON.parse(wasm.apply_smirks(smirks, smiles)).error !== undefined, `invalid ${smirks} / ${smiles}`);
+  }
+});
+
 test('Conformer batches report molecule rows and validate shapes', () => {
   const first = JSON.parse(wasm.embed('CCO', 42));
   const second = JSON.parse(wasm.embed('C', 42));

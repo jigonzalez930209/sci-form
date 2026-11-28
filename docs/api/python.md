@@ -1900,6 +1900,22 @@ def apply_smirks(smirks: str, smiles: str) -> SmirksResult
 
 Parse a SMIRKS reaction string and apply it to a molecule.
 
+`parse_smirks` requires exactly one `>>`, a non-empty reactant and product and
+at least one atom map number in `1..=255` present on both sides. `transform.atom_map` is a
+`dict[int, int]` (the map number is the identity key) and `transform.bond_changes`
+is a list of `BondChange` objects with `atom1_map`, `atom2_map`, `old_order` and
+`new_order`.
+
+`apply_smirks` matches the reactant SMARTS and returns **applied canonical
+product SMILES** in `result.products`, not the product template. It applies
+mapped element, formal-charge, hydrogen-count and bond-order changes, creates
+product-only mapped atoms and removes reactant-only mapped atoms; `atom_mapping`
+maps each map number to the input molecule atom index. Empty/whitespace SMILES,
+multiple fragments with a one-component SMIRKS and unmapped SMIRKS raise
+`ValueError`; a valid SMIRKS that does not match returns `success=False` with
+`products=[]`. Multi-component transforms accept dot-separated reactant
+components and return the combined canonical product.
+
 ### `pack_conformers`
 
 ```python
@@ -1946,7 +1962,8 @@ Estimate the optimal number of workers for a given batch size. `n_items` and
 | `ConformerSearchResult` | `generated`, `unique`, `rotatable_bonds`, `conformers`, `clusters`, `notes` |
 | `ConformerEnsembleMember` | `seed`, `cluster_id`, `coords` (Å), `energy_kcal_mol` (kcal/mol) |
 | `ConformerClusterSummary` | `cluster_id`, `size`, `representative_seed`, `member_seeds` |
-| `SmirksTransform` | `reactant_smarts`, `product_smarts`, `smirks` |
+| `SmirksTransform` | `reactant_smarts`, `product_smarts`, `atom_map`, `bond_changes`, `smirks` |
+| `BondChange` | `atom1_map`, `atom2_map`, `old_order`, `new_order` |
 | `SmirksResult` | `products`, `atom_mapping`, `n_transforms`, `success`, `messages`, `is_ok` |
 | `RecordBatch` | `num_rows`, `num_columns`, `byte_size`, `column_names`, `float_data`, `int_data`, `uint8_data` |
 

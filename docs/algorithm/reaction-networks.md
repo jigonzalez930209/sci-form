@@ -6,8 +6,9 @@ explicit rules, deduplicates canonical species, records directed elementary
 edges and converts the result into a kMC configuration.
 
 > **Status.** Implemented with explicit template rules, a SMARTS/SMIRKS adapter
-> for mapped atom charges/bond orders and GSM barrier refinement, and exposed on
-> the Rust, Python, WASM and CLI surfaces. General atom creation/removal and MBH
+> for mapped atom charge, hydrogen, element, bond-order and atom
+> creation/removal changes, and GSM barrier refinement, exposed on the Rust,
+> Python, WASM and CLI surfaces. Multi-component `SmirksRule` products and MBH
 > refinement remain follow-ups. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** Core since 2.1.0; `alpha-reaction-network` remains as an empty
@@ -83,11 +84,22 @@ let rule = SmirksRule::new(
 )?;
 ```
 
-The adapter copies the reactant graph, applies the product formal charges,
-mapped bond orders and the mapped hydrogen count, removes a mapped acidic
-hydrogen when the product atom is anionic, and canonicalises the result. It
-supports one-component transforms with mapped atoms; atom creation/removal and
-multi-component products are rejected.
+`apply_smirks` copies the matched reactant graph and applies the product
+template: mapped element, formal-charge, hydrogen-count and bond-order changes,
+product-only mapped atoms and deletion of reactant-only mapped atoms. The
+result is canonicalised and round-tripped back through the SMILES parser as a
+consistency check. `SmirksRule` accepts one-component transforms; multi-component
+product templates are rejected by the rule adapter, although the public
+`apply_smirks` accepts dot-separated reactants.
+
+```mermaid
+flowchart LR
+    A["[C:1](=O)[OH:2]"] --> B["match + atom map<br/>1 → C, 2 → O"]
+    B --> C["product template<br/>[C:1](=O)[O-:2]"]
+    C --> D["apply element / charge / H / bonds"]
+    D --> E["canonical product<br/>C([O-])(C)=O"]
+```
+
 
 ## GSM barrier refinement
 
@@ -195,8 +207,9 @@ fragment is rejected instead of silently producing no match.
 
 ## Limitations
 
-- Template rules are explicit; the SMIRKS adapter supports only mapped
-  charge/bond-order/hydrogen changes, not atom creation/removal.
+- Template rules are explicit; `SmirksRule` supports one-component mapped
+  transforms, including atom creation/removal and element changes.
+- Multi-component `SmirksRule` product templates are rejected.
 - Only unimolecular and bimolecular rules.
 - GSM refinement needs the caller to supply same-atom-count 3D geometries.
 - MBH refinement is not wired into the network edge.
@@ -209,7 +222,8 @@ fragment is rejected instead of silently producing no match.
 
 ## Next steps
 
-1. Extend the SMIRKS adapter to atom creation/removal and multi-component products.
+1. Extend `SmirksRule` to multi-component products (the public `apply_smirks`
+   already accepts them).
 2. Wire MBH refinement into the network edge.
 3. Add thermodynamic cycles and reverse rates.
 4. Add a published multi-step mechanism benchmark.
