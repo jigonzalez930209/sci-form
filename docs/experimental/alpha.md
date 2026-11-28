@@ -1063,10 +1063,14 @@ invalid tolerance instead of accepting a negative-weight sum. Python raises
 `compute_dos_chart` requires equal-length, non-empty, finite arrays with
 strictly increasing energies and non-negative DOS; it returns a single `dos`
 series with eV / a.u. units. `compute_edl_chart` requires a finite surface
-potential and a finite positive ionic strength; `compute_capacitance_chart` additionally requires `n_points >= 2`
-and a finite potential range. Python raises `ValueError`; WASM returns
-`{"error": "..."}`. For 0.2 V and 0.1 M, the Gouy-Chapman chart has two series
-and starts at `[0.20000000000000007, 0.1889214584530636]` V.
+potential and a finite positive ionic strength; `compute_capacitance_chart`
+additionally requires `n_points >= 2` and a finite potential range. The
+returned chart is validated as a whole: every x/y pair must have matching
+lengths and finite values. A finite but extreme input that drives the profile
+to `inf`/`NaN` (for example `10^6 V` or a `10^300 M` ionic strength) returns an
+error instead of a chart with `null`/`inf` series. Python raises `ValueError`;
+WASM returns `{"error": "..."}`. For 0.2 V and 0.1 M, the Gouy-Chapman chart
+has two series and starts at `[0.20000000000000007, 0.1889214584530636]` V.
 
 `compute_band_structure_chart` requires `Z=1..118`, finite coordinates and a
 non-collinear lattice with positive volume; `compute_kpoint_path_chart` requires
@@ -1266,7 +1270,7 @@ use sci_form::kinetics::*;
 // EDL profile chart
 let profile = compute_gouy_chapman_profile(0.2, &EdlConfig::default())?;
 let chart = edl_profile_chart(&profile);
-println!("Chart: {}", chart.title);  // "EDL Profile (Gouy-Chapman)"
+println!("Chart: {}", chart.title);  // "EDL profile (Gouy-Chapman)"
 for series in &chart.series {
     println!("  {}: {} points", series.label, series.x.len());
 }

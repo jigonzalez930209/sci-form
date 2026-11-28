@@ -563,7 +563,27 @@ test('Chart builders validate inputs and return real series', () => {
   assert(edl.series.length === 2, `series = ${edl.series.length}`);
   assert(edl.series[0].y[0] < 0.0, 'negative potential must give a negative profile');
 
-  for (const args of [[Number.NaN, 0.1], [0.2, 0], [0.2, -1], [0.2, Number.NaN]]) {
+  assert(edl.series.every((series) => series.x.length === series.y.length), 'EDL series lengths');
+  assert(
+    edl.series.every((series) => series.x.every(Number.isFinite) && series.y.every(Number.isFinite)),
+    'EDL series finite',
+  );
+  assert(
+    edl.series[0].series_id === 'potential' && edl.series[0].x_unit === 'A' && edl.series[0].y_unit === 'V',
+    'EDL potential units',
+  );
+  assert(
+    edl.series[1].series_id === 'charge_density' && edl.series[1].y_unit === 'C/m^3',
+    'EDL charge units',
+  );
+  for (const args of [
+    [Number.NaN, 0.1],
+    [0.2, 0],
+    [0.2, -1],
+    [0.2, Number.NaN],
+    [1.0e6, 0.1],
+    [0.2, 1.0e300],
+  ]) {
     assert(
       JSON.parse(wasm.compute_edl_chart(...args)).error !== undefined,
       'invalid EDL chart input must be an error',

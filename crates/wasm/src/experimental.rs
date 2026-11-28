@@ -1554,7 +1554,13 @@ pub fn compute_edl_chart(surface_potential_v: f64, ionic_strength_m: f64) -> Str
         ..Default::default()
     };
     match compute_gouy_chapman_profile(surface_potential_v, &config) {
-        Ok(profile) => chart_json(&edl_profile_chart(&profile)),
+        Ok(profile) => {
+            let chart = edl_profile_chart(&profile);
+            if let Err(error) = chart.validate() {
+                return json_error(&error);
+            }
+            chart_json(&chart)
+        }
         Err(e) => json_error(&e),
     }
 }

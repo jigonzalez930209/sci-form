@@ -1950,7 +1950,29 @@ def test_chart_builders_validate_and_report_series():
     assert edl_chart.series[0].series_id == "potential"
     assert edl_chart.series[0].y[0] < 0.0
 
-    for args in [(float("nan"), 0.1), (0.2, 0.0), (0.2, -1.0), (0.2, float("nan"))]:
+    assert all(len(series.x) == len(series.y) for series in edl_chart.series)
+    assert all(
+        math.isfinite(value)
+        for series in edl_chart.series
+        for value in series.x + series.y
+    )
+    assert edl_chart.series[0].series_id == "potential"
+    assert (edl_chart.series[0].x_unit, edl_chart.series[0].y_unit) == ("A", "V")
+    assert edl_chart.series[1].series_id == "charge_density"
+    assert edl_chart.series[1].y_unit == "C/m^3"
+    with pytest.deprecated_call():
+        alias_chart = sci_form.edl_chart(surface_potential_v=-0.1, ionic_strength_m=0.1)
+    assert alias_chart.title == edl_chart.title
+    assert len(alias_chart.series) == len(edl_chart.series)
+
+    for args in [
+        (float("nan"), 0.1),
+        (0.2, 0.0),
+        (0.2, -1.0),
+        (0.2, float("nan")),
+        (1.0e6, 0.1),
+        (0.2, 1.0e300),
+    ]:
         with pytest.raises(ValueError):
             sci_form.compute_edl_chart(*args)
     cap_chart = sci_form.compute_capacitance_chart(-0.1, 0.1, 5, 0.1, "gcs")

@@ -1743,7 +1743,9 @@ mod alpha_edl_chart_py {
         };
         let profile = compute_gouy_chapman_profile(surface_potential_v, &config)
             .map_err(crate::errors::value_error)?;
-        Ok(to_py_chart(&edl_profile_chart(&profile)))
+        let chart = edl_profile_chart(&profile);
+        chart.validate().map_err(crate::errors::value_error)?;
+        Ok(to_py_chart(&chart))
     }
 
     /// Build a capacitance scan chart from min/max potential and config.
