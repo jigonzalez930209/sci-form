@@ -1526,7 +1526,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_population` | Compute Mulliken & Löwdin population analysis from atomic elements and positions. |
 | `sci_form::compute_qmmm_energy` | Compute a mechanical-embedding QM/MM energy. |
 | `sci_form::compute_raman_spectrum` | Compute a Raman stick spectrum from the UFF normal modes. |
-| `sci_form::compute_reaction_dynamics` | Compute a full reaction dynamics path: embed reactant + product fragments, |
+| `sci_form::compute_reaction_dynamics` | Compute a full reaction dynamics path: embed one reactant/product molecule, map atoms by element/bond-order graph isomorphism, run simplified NEB and add approach/departure frames. |
 | `sci_form::compute_reactivity_ranking` | Build empirical reactivity rankings using condensed Fukui descriptors and Mulliken charges. |
 | `sci_form::compute_redox_potential` | Compute a redox potential from an explicit oxidised/reduced pair. |
 | `sci_form::compute_rmsd` | Compute RMSD between two coordinate sets after Kabsch alignment. |

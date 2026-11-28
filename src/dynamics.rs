@@ -1857,6 +1857,272 @@ pub fn map_atoms_greedy(
     Ok(mapping)
 }
 
+fn bond_order_code(order: &crate::graph::BondOrder) -> u8 {
+    match order {
+        crate::graph::BondOrder::Single => 1,
+        crate::graph::BondOrder::Double => 2,
+        crate::graph::BondOrder::Triple => 3,
+        crate::graph::BondOrder::Aromatic => 4,
+        crate::graph::BondOrder::Unknown => 0,
+    }
+}
+
+/// Extract element labels and a bond-order-labelled adjacency list.
+fn molecule_elements_and_adjacency(
+    mol: &crate::graph::Molecule,
+) -> (Vec<u8>, Vec<Vec<(usize, u8)>>) {
+    let n = mol.graph.node_count();
+    let mut elements = vec![0u8; n];
+    for i in 0..n {
+        elements[i] = mol.graph[petgraph::graph::NodeIndex::new(i)].element;
+    }
+    let mut adjacency = vec![Vec::new(); n];
+    for edge in mol.graph.edge_indices() {
+        let Some((a, b)) = mol.graph.edge_endpoints(edge) else {
+            continue;
+        };
+        let order = bond_order_code(&mol.graph[edge].order);
+        adjacency[a.index()].push((b.index(), order));
+        adjacency[b.index()].push((a.index(), order));
+    }
+    for neighbours in &mut adjacency {
+        neighbours.sort_unstable_by_key(|&(index, _)| index);
+    }
+    (elements, adjacency)
+}
+
+fn bond_between(adjacency: &[Vec<(usize, u8)>], a: usize, b: usize) -> Option<u8> {
+    adjacency[a]
+        .binary_search_by_key(&b, |&(index, _)| index)
+        .ok()
+        .map(|position| adjacency[a][position].1)
+}
+
+struct AtomMapSearch<'a> {
+    r_elements: &'a [u8],
+    p_elements: &'a [u8],
+    r_adjacency: &'a [Vec<(usize, u8)>],
+    p_adjacency: &'a [Vec<(usize, u8)>],
+    order: &'a [usize],
+    mapping: Vec<usize>,
+    used: Vec<bool>,
+    r_coords: &'a [f64],
+    p_coords: &'a [f64],
+    best: Option<(f64, Vec<usize>)>,
+    leaves: usize,
+    truncated: bool,
+}
+
+impl AtomMapSearch<'_> {
+    fn signature(
+        adjacency: &[Vec<(usize, u8)>],
+        elements: &[u8],
+        atom: usize,
+        unavailable: impl Fn(usize) -> bool,
+    ) -> Vec<(u8, u8, usize)> {
+        let mut signature: Vec<(u8, u8, usize)> = adjacency[atom]
+            .iter()
+            .filter(|&&(neighbour, _)| !unavailable(neighbour))
+            .map(|&(neighbour, order)| (elements[neighbour], order, adjacency[neighbour].len()))
+            .collect();
+        signature.sort_unstable();
+        signature
+    }
+
+    fn candidate_is_consistent(&self, reactant_atom: usize, product_atom: usize) -> bool {
+        if self.p_elements[product_atom] != self.r_elements[reactant_atom]
+            || self.p_adjacency[product_atom].len() != self.r_adjacency[reactant_atom].len()
+        {
+            return false;
+        }
+        for (mapped_reactant, &mapped_product) in self.mapping.iter().enumerate() {
+            if mapped_product == usize::MAX {
+                continue;
+            }
+            let reactant_bond = bond_between(self.r_adjacency, reactant_atom, mapped_reactant);
+            let product_bond = bond_between(self.p_adjacency, product_atom, mapped_product);
+            if reactant_bond != product_bond {
+                return false;
+            }
+        }
+        let reactant_signature = Self::signature(
+            self.r_adjacency,
+            self.r_elements,
+            reactant_atom,
+            |neighbour| self.mapping[neighbour] != usize::MAX,
+        );
+        let product_signature = Self::signature(
+            self.p_adjacency,
+            self.p_elements,
+            product_atom,
+            |neighbour| self.used[neighbour],
+        );
+        reactant_signature == product_signature
+    }
+
+    fn evaluate_leaf(&mut self) {
+        let reordered = reorder_coords(self.p_coords, &self.mapping);
+        let Ok(alignment) =
+            crate::alignment::kabsch::try_align_coordinates(self.r_coords, &reordered)
+        else {
+            return;
+        };
+        if !alignment.rmsd.is_finite() {
+            return;
+        }
+        let better = match &self.best {
+            None => true,
+            Some((best_cost, best_mapping)) => {
+                alignment.rmsd < *best_cost - 1e-12
+                    || ((alignment.rmsd - *best_cost).abs() <= 1e-12
+                        && self.mapping < *best_mapping)
+            }
+        };
+        if better {
+            self.best = Some((alignment.rmsd, self.mapping.clone()));
+        }
+    }
+
+    fn recurse(&mut self, depth: usize) {
+        if self.truncated {
+            return;
+        }
+        if depth == self.order.len() {
+            if self.leaves >= 4096 {
+                self.truncated = true;
+                return;
+            }
+            self.leaves += 1;
+            self.evaluate_leaf();
+            return;
+        }
+        let reactant_atom = self.order[depth];
+        for product_atom in 0..self.p_elements.len() {
+            if self.used[product_atom] || !self.candidate_is_consistent(reactant_atom, product_atom)
+            {
+                continue;
+            }
+            self.mapping[reactant_atom] = product_atom;
+            self.used[product_atom] = true;
+            self.recurse(depth + 1);
+            self.used[product_atom] = false;
+            self.mapping[reactant_atom] = usize::MAX;
+            if self.truncated {
+                return;
+            }
+        }
+    }
+}
+
+/// Map reactant atoms onto product atoms by element- and bond-order-labelled
+/// graph isomorphism.
+///
+/// The search enumerates every labelled-graph isomorphism (element, degree,
+/// adjacency and bond order) and scores each complete mapping by the Kabsch
+/// RMSD of the corresponding coordinates. The best-scoring mapping is chosen,
+/// so symmetry-equivalent atoms follow the geometry instead of the SMILES
+/// atom order. The search is capped at 4096 complete mappings; the cap keeps
+/// highly symmetric systems deterministic and bounded.
+///
+/// Reactions that change connectivity or bond orders (including hydrogen
+/// migration) have no labelled-graph isomorphism and are rejected. Use the 3D
+/// reaction-dynamics path for those, which keeps a distance-based fallback.
+///
+/// Returns `mapping[i] = product atom index` for every reactant atom `i`.
+///
+/// # Errors
+///
+/// - `"Atom count mismatch..."` when the two molecules have different atom
+///   counts.
+/// - `"Element Z=... present in reactants but not products"` or a count
+///   mismatch for an element.
+/// - `"coordinate length mismatch..."` or non-finite coordinates.
+/// - `"reactant and product graphs are not isomorphic..."` when no mapping
+///   preserves element, connectivity and bond order.
+pub fn map_atoms_isomorphic(
+    r_mol: &crate::graph::Molecule,
+    p_mol: &crate::graph::Molecule,
+    r_coords: &[f64],
+    p_coords: &[f64],
+) -> Result<Vec<usize>, String> {
+    let (r_elements, r_adjacency) = molecule_elements_and_adjacency(r_mol);
+    let (p_elements, p_adjacency) = molecule_elements_and_adjacency(p_mol);
+    let n = r_elements.len();
+    if n != p_elements.len() {
+        return Err(format!(
+            "Atom count mismatch: {n} reactant atoms vs {} product atoms",
+            p_elements.len()
+        ));
+    }
+    if r_coords.len() != n * 3 || p_coords.len() != n * 3 {
+        return Err(format!(
+            "coordinate length mismatch: reactant {} / product {} values for {n} atoms",
+            r_coords.len(),
+            p_coords.len()
+        ));
+    }
+    if r_coords
+        .iter()
+        .chain(p_coords)
+        .any(|value| !value.is_finite())
+    {
+        return Err("coordinates must be finite for atom mapping".to_string());
+    }
+
+    let mut r_counts = [0usize; 256];
+    let mut p_counts = [0usize; 256];
+    for &element in &r_elements {
+        r_counts[element as usize] += 1;
+    }
+    for &element in &p_elements {
+        p_counts[element as usize] += 1;
+    }
+    for element in 0..256usize {
+        if r_counts[element] != p_counts[element] {
+            if p_counts[element] == 0 {
+                return Err(format!(
+                    "Element Z={element} present in reactants but not products"
+                ));
+            }
+            return Err(format!(
+                "Element Z={element}: {} in reactants vs {} in products",
+                r_counts[element], p_counts[element]
+            ));
+        }
+    }
+
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&a, &b| {
+        r_adjacency[b]
+            .len()
+            .cmp(&r_adjacency[a].len())
+            .then_with(|| r_elements[a].cmp(&r_elements[b]))
+            .then_with(|| a.cmp(&b))
+    });
+
+    let mut search = AtomMapSearch {
+        r_elements: &r_elements,
+        p_elements: &p_elements,
+        r_adjacency: &r_adjacency,
+        p_adjacency: &p_adjacency,
+        order: &order,
+        mapping: vec![usize::MAX; n],
+        used: vec![false; n],
+        r_coords,
+        p_coords,
+        best: None,
+        leaves: 0,
+        truncated: false,
+    };
+    search.recurse(0);
+
+    search.best.map(|(_, mapping)| mapping).ok_or_else(|| {
+        "reactant and product graphs are not isomorphic under element/connectivity/bond-order \
+         labels; the 1D path requires the same bonding topology"
+            .to_string()
+    })
+}
+
 /// Reorder product coords into reactant atom order using `mapping`.
 pub fn reorder_coords(coords: &[f64], mapping: &[usize]) -> Vec<f64> {
     let mut out = vec![0.0; coords.len()];
@@ -2093,7 +2359,7 @@ pub fn compute_reaction_dynamics(
     }
 
     // ── 2. Build product complex and collect elements ──────────────────
-    let (p_coords, p_elements) = build_reaction_complex(&p_confs, config.reactive_distance);
+    let (p_coords, _p_elements) = build_reaction_complex(&p_confs, config.reactive_distance);
 
     // Reactant elements in concatenation order
     let r_elements: Vec<u8> = r_confs
@@ -2101,18 +2367,18 @@ pub fn compute_reaction_dynamics(
         .flat_map(|c| c.elements.iter().copied())
         .collect();
 
-    // ── 3. Atom mapping: greedy by element + distance ──────────────────
-    //  We need a temporary reactant complex just for the distance mapping.
-    //  Use product-agnostic placement first, then rebuild with guidance.
+    // ── 3. Atom mapping: element/bond-order graph isomorphism ─────────
+    //  We need a temporary reactant complex just for the geometric scoring.
     let (r_coords_tmp, _) = build_reaction_complex(&r_confs, config.reactive_distance);
-    let mapping = map_atoms_greedy(&r_elements, &r_coords_tmp, &p_elements, &p_coords)?;
-    let p_reordered = reorder_coords(&p_coords, &mapping);
+    let combined_smiles = reactant_smiles.join(".");
+    let product_smiles_combined = product_smiles.join(".");
+    let r_mol = crate::graph::Molecule::from_smiles_all(&combined_smiles)?;
+    let p_mol = crate::graph::Molecule::from_smiles_all(&product_smiles_combined)?;
+    let mapping = map_atoms_isomorphic(&r_mol, &p_mol, &r_coords_tmp, &p_coords)?;
 
     // ── 4. Build reactant complex guided by product geometry ───────────
+    let p_reordered = reorder_coords(&p_coords, &mapping);
     let r_coords = build_product_guided_reactant_complex(&r_confs, &p_reordered);
-
-    // ── 5. Combined SMILES (dot-separated reactants) for NEB topology ──
-    let combined_smiles = reactant_smiles.join(".");
 
     // ── 6. NEB between product-guided reactant complex and product ─────
     let neb = compute_simplified_neb_path_configurable(
@@ -2272,6 +2538,10 @@ pub fn compute_reaction_dynamics(
     ));
     notes.push(
         "Reactant complex oriented using product geometry for chemically meaningful approach."
+            .to_string(),
+    );
+    notes.push(
+        "Atom mapping: element/connectivity/bond-order graph isomorphism scored by Kabsch RMSD."
             .to_string(),
     );
 

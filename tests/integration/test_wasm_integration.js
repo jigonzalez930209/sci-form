@@ -3899,6 +3899,24 @@ test('1D reaction dynamics validates scope and config', () => {
   assert(result.frames.every((f) => Number.isFinite(f.energy_kcal_mol)), 'finite energies');
   assert(Number.isFinite(result.activation_energy_kcal_mol), 'finite activation');
 
+  const reordered = JSON.parse(
+    wasm.compute_reaction_dynamics('["CCO"]', '["OCC"]', 'uff', config),
+  );
+  assert(!reordered.error, `reordered reaction error: ${reordered.error}`);
+  assert(
+    Math.abs(reordered.activation_energy_kcal_mol) < 5,
+    `CCO/OCC spurious barrier = ${reordered.activation_energy_kcal_mol}`,
+  );
+  assert(reordered.frames.every((f) => Number.isFinite(f.energy_kcal_mol)), 'reordered finite frames');
+
+  const tautomer = JSON.parse(
+    wasm.compute_reaction_dynamics('["CC=O"]', '["C=C-O"]', 'uff', config),
+  );
+  assert(
+    tautomer.error !== undefined && tautomer.error.includes('not isomorphic'),
+    'keto/enol must be rejected as non-isomorphic',
+  );
+
   const multi = JSON.parse(
     wasm.compute_reaction_dynamics('["CC","O"]', '["CCO"]', 'uff', config),
   );

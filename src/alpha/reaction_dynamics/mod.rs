@@ -283,8 +283,31 @@ pub fn compute_reaction_dynamics_3d(
         &r_elements,
     );
 
-    let mapping =
-        crate::dynamics::map_atoms_greedy(&r_elements, &r_coords_tmp, &p_elements, &p_coords)?;
+    let product_smiles_combined = product_smiles.join(".");
+    let (mapping, graph_mapping) = match (
+        crate::graph::Molecule::from_smiles_all(&combined_smiles),
+        crate::graph::Molecule::from_smiles_all(&product_smiles_combined),
+    ) {
+        (Ok(r_mol), Ok(p_mol)) => {
+            match crate::dynamics::map_atoms_isomorphic(&r_mol, &p_mol, &r_coords_tmp, &p_coords) {
+                Ok(mapping) => (mapping, true),
+                Err(error) => {
+                    let mapping = crate::dynamics::map_atoms_greedy(
+                        &r_elements,
+                        &r_coords_tmp,
+                        &p_elements,
+                        &p_coords,
+                    )
+                    .map_err(|fallback| format!("{error}; distance fallback failed: {fallback}"))?;
+                    (mapping, false)
+                }
+            }
+        }
+        _ => (
+            crate::dynamics::map_atoms_greedy(&r_elements, &r_coords_tmp, &p_elements, &p_coords)?,
+            false,
+        ),
+    };
     let p_reordered = crate::dynamics::reorder_coords(&p_coords, &mapping);
 
     // ── 3. Build 3D reactant complex (product-guided, NO X-axis forcing)
@@ -803,6 +826,18 @@ pub fn compute_reaction_dynamics_3d(
     let e_ts = frames[ts_idx].energy_kcal_mol;
 
     let mut notes = neb_result.notes;
+    if graph_mapping {
+        notes.push(
+            "Atom mapping: element/connectivity/bond-order graph isomorphism scored by Kabsch RMSD."
+                .to_string(),
+        );
+    } else {
+        notes.push(
+            "Atom mapping fell back to element/distance greedy matching because the labelled \
+             graphs are not isomorphic; connectivity-changing reactions remain approximate."
+                .to_string(),
+        );
+    }
     notes.push(format!(
         "Full 3D path: {} approach + {} NEB + {} departure = {} frames.",
         na,

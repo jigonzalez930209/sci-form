@@ -133,7 +133,7 @@ energies.
 flowchart LR
     A[Reactant SMILES] --> B[Embed]
     C[Product SMILES] --> D[Embed]
-    B --> E[Greedy element/distance atom mapping]
+    B --> E[Element/bond-order graph-isomorphism atom mapping]
     D --> E
     E --> F[Product-guided reactant complex]
     F --> G[Simplified NEB]
@@ -141,14 +141,23 @@ flowchart LR
     H --> I[TS = highest-energy frame]
 ```
 
-**Scope and current limitation.** The 1D path accepts exactly **one molecule
-per side**. Multi-fragment reactions are rejected explicitly; use the Rust-only
-3D reaction dynamics for those. The greedy atom mapping is reliable for
-identical atom order (`CC` → `CC`) but can mis-map symmetry-equivalent atoms
-when the product SMILES order changes (for example `CCO` → `OCC`), producing
-clashing geometries and non-physical energies. Treat the 1D path as exploratory
-and inspect the frame energies; do not report its barrier without checking the
-mapping.
+**Scope.** The 1D path accepts exactly **one molecule per side** and requires
+the reactant and product to be isomorphic as **element/connectivity/bond-order
+labelled graphs**. The mapping enumerates every labelled-graph isomorphism and
+keeps the one with the lowest Kabsch RMSD, so symmetry-equivalent atoms follow
+the geometry rather than the SMILES atom order. For `CCO → OCC` the measured
+activation is `1.1165093760850304 kcal/mol` (previously a spurious
+`~1179 kcal/mol`) with finite frames; `CC → CC` returns
+`0.21685071115779975 kcal/mol` and `CCO → CCO` returns a near-zero barrier.
+
+Reactions that change connectivity or bond orders — including hydrogen
+migration such as the keto–enol pair `CC=O → C=C-O` — have no labelled-graph
+isomorphism and are **rejected explicitly** with a `not isomorphic` error
+instead of returning a non-physical energy. Multi-fragment reactions and
+connectivity-changing paths belong to the Rust-only 3D reaction dynamics, which
+keeps a distance-based fallback and records that limitation in its notes. The
+1D path is still exploratory: inspect the frame energies before reporting a
+barrier.
 
 Config validation: `far_distance` and `reactive_distance` finite and positive,
 NEB images ≥ 2, NEB iterations ≥ 1, `step_size` finite positive, `spring_k`

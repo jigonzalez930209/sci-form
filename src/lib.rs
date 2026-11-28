@@ -4888,6 +4888,33 @@ mod tests {
     }
 
     #[test]
+    fn test_reaction_atom_mapping_uses_labelled_graph_isomorphism() {
+        let r = embed("CCO", 42);
+        let p = embed("OCC", 42);
+        let r_mol = graph::Molecule::from_smiles_all("CCO").unwrap();
+        let p_mol = graph::Molecule::from_smiles_all("OCC").unwrap();
+        let mapping = dynamics::map_atoms_isomorphic(&r_mol, &p_mol, &r.coords, &p.coords).unwrap();
+        let mut seen = vec![false; mapping.len()];
+        for (i, &j) in mapping.iter().enumerate() {
+            assert_eq!(r.elements[i], p.elements[j]);
+            assert!(!seen[j], "mapping is not a permutation: {mapping:?}");
+            seen[j] = true;
+        }
+        assert!(seen.iter().all(|&used| used));
+        let oxygen = r.elements.iter().position(|&z| z == 8).unwrap();
+        assert_eq!(p.elements[mapping[oxygen]], 8);
+
+        let keto = embed("CC=O", 42);
+        let enol = embed("C=C-O", 42);
+        let keto_mol = graph::Molecule::from_smiles_all("CC=O").unwrap();
+        let enol_mol = graph::Molecule::from_smiles_all("C=C-O").unwrap();
+        let error =
+            dynamics::map_atoms_isomorphic(&keto_mol, &enol_mol, &keto.coords, &enol.coords)
+                .expect_err("keto/enol changes connectivity and must not be treated as isomorphic");
+        assert!(error.contains("not isomorphic"), "{error}");
+    }
+
+    #[test]
     fn test_reaction_dynamics_contract_and_limits() {
         let config = dynamics::ReactionDynamicsConfig {
             n_neb_images: 4,
@@ -4907,6 +4934,20 @@ mod tests {
         assert!(result.ts_frame_index < result.frames.len());
         assert!(result.activation_energy_kcal_mol.is_finite());
         assert!(result.reaction_energy_kcal_mol.is_finite());
+
+        let reordered = compute_reaction_dynamics(&["CCO"], &["OCC"], "uff", &config).unwrap();
+        assert!(
+            reordered.activation_energy_kcal_mol.abs() < 5.0,
+            "CCO/OCC atom-order change must not create a spurious barrier: {}",
+            reordered.activation_energy_kcal_mol
+        );
+        assert!(reordered
+            .frames
+            .iter()
+            .all(|f| f.energy_kcal_mol.is_finite()));
+        let tautomer = compute_reaction_dynamics(&["CC=O"], &["C=C-O"], "uff", &config)
+            .expect_err("keto/enol changes bonding topology and must be rejected");
+        assert!(tautomer.contains("not isomorphic"), "{tautomer}");
 
         let multi = compute_reaction_dynamics(&["CC", "O"], &["CCO"], "uff", &config)
             .unwrap_err()

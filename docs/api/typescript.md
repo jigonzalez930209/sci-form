@@ -1854,10 +1854,12 @@ function compute_reaction_dynamics(reactant_smiles_json: string, product_smiles_
 Embeds one reactant and one product molecule, builds oriented complexes, runs NEB for the
 reactive zone and generates approach/departure frames. `method` is `uff`, `mmff94`, `pm3`, `xtb`,
 `gfn1`, `gfn2` or `hf3c`; `config_json` is an optional JSON configuration (pass `""` or `"{}"` for
-the defaults). Multi-fragment input is rejected; the greedy atom mapping can mis-map
-symmetry-equivalent atoms when the product SMILES order changes, so inspect the
-frame energies before reporting a barrier. See
-[1D reaction dynamics](/algorithm/molecular-dynamics#1d-reaction-dynamics-wasm).
+the defaults). The atom mapping enumerates element/connectivity/bond-order graph
+isomorphisms and keeps the lowest-Kabsch-RMSD mapping, so product SMILES order does not create a
+spurious barrier (`CCO → OCC`: `1.1165 kcal/mol`). Multi-fragment input and reactions that change
+connectivity or bond orders (for example `CC=O → C=C-O`) are rejected explicitly with a
+`not isomorphic` error; use the Rust-only 3D reaction dynamics for those. Frame energies remain
+exploratory. See [1D reaction dynamics](/algorithm/molecular-dynamics#1d-reaction-dynamics-wasm).
 
 ---
 
