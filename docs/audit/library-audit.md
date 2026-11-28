@@ -169,16 +169,15 @@ regression test. Python/WASM parity is noted where the binding exists.
 The machine-generated `export-inventory.md` lists 115 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
-the reconciliation queue itself) leaves **9 Rust / 18 Python / 46 WASM**
+the reconciliation queue itself) leaves **8 Rust / 19 Python / 47 WASM**
 names not mentioned verbatim. This is an upper bound: several are deprecated
 aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands already audited
 through the 120-row CLI inventory.
 
-Of the 9 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
+Of the 8 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
 `compute_pm3`, `compute_xtb`, `create_unit_cell`, `write_cif`). The
 library-only canonical candidates still without a dedicated row are:
 
-- `predict_ensemble_from_smiles`
 - `predict_nmr_shifts`
 - `to_canonical_smiles`
 
