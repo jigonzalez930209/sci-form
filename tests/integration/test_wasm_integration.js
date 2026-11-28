@@ -175,6 +175,24 @@ test('GB solvation rejects a zero dielectric constant', () => {
   console.log(`    zero dielectric error: "${r.error}"`);
 });
 
+// Valid GB/SA water decomposition and Python/WASM numeric parity.
+test('GB solvation reports the water energy decomposition', () => {
+  const elements = JSON.stringify([8, 1, 1]);
+  const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
+  const charges = JSON.stringify([
+    -0.5460852203904293,
+    0.2730426101952145,
+    0.2730426101952145,
+  ]);
+  const r = JSON.parse(wasm.compute_gb_solvation(elements, coords, charges, 78.5, 1.0, 1.4));
+  assert(!r.error, `GB error: ${r.error}`);
+  assert(Math.abs(r.electrostatic_energy_kcal_mol + 2.5785634795135834) < 1e-12, 'GB electrostatic');
+  assert(Math.abs(r.nonpolar_energy_kcal_mol + 8.474218145319718) < 1e-12, 'GB nonpolar');
+  assert(Math.abs(r.total_energy_kcal_mol + 11.052781624833301) < 1e-12, 'GB total');
+  assert(Math.abs(r.born_radii[0] - 1.7556277223840924) < 1e-12, 'GB Born radius');
+  assert(r.solvent_dielectric === 78.5 && r.solute_dielectric === 1.0, 'GB dielectrics');
+});
+
 // C-M1: a charge vector shorter than the atom list used to index past its
 // end inside the GB kernel.
 test('GB solvation rejects a charge vector of the wrong length', () => {

@@ -885,6 +885,21 @@ def test_gb_solvation():
     assert finite(result.total_energy_kcal_mol)
     assert finite(result.electrostatic_energy_kcal_mol)
 
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    charges = [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145]
+    gb = sci_form.compute_gb_solvation([8, 1, 1], water, charges)
+    assert gb.electrostatic_energy_kcal_mol == pytest.approx(
+        -2.5785634795135834, abs=1e-12
+    )
+    assert gb.nonpolar_energy_kcal_mol == pytest.approx(
+        -8.474218145319718, abs=1e-12
+    )
+    assert gb.total_energy_kcal_mol == pytest.approx(-11.052781624833301, abs=1e-12)
+    assert gb.born_radii == pytest.approx(
+        [1.7556277223840924, 1.7116973225275922, 1.7116973225275922], abs=1e-12
+    )
+    assert (gb.solvent_dielectric, gb.solute_dielectric) == (78.5, 1.0)
+
 
 def test_gb_solvation_rejects_a_zero_dielectric():
     """C-H4: `solvent_dielectric=0` used to divide by zero and return NaN."""
