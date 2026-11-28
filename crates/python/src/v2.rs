@@ -364,7 +364,7 @@ fn reweight_free_energy(trace_json: &str, config_json: &str) -> PyResult<String>
     let config: sci_form_core::enhanced_sampling::ReweightConfig =
         parse_json(config_json, "reweighting config")?;
     let result = sci_form_core::enhanced_sampling::reweight_free_energy(&trace, &config)
-        .map_err(engine_error)?;
+        .map_err(crate::errors::core_error)?;
     to_json(&result)
 }
 
@@ -378,7 +378,7 @@ fn reweight_free_energy_correlated(trace_json: &str, config_json: &str) -> PyRes
     let config: sci_form_core::enhanced_sampling::ReweightConfig =
         parse_json(config_json, "reweighting config")?;
     let result = sci_form_core::enhanced_sampling::reweight_free_energy_correlated(&trace, &config)
-        .map_err(engine_error)?;
+        .map_err(crate::errors::core_error)?;
     to_json(&result)
 }
 
@@ -393,7 +393,7 @@ fn reweight_free_energy_2d(trace_json: &str, config_json: &str) -> PyResult<Stri
     let config: sci_form_core::enhanced_sampling_multi::MultiReweightConfig =
         parse_json(config_json, "2D reweighting config")?;
     let result = sci_form_core::enhanced_sampling_multi::reweight_free_energy_2d(&trace, &config)
-        .map_err(engine_error)?;
+        .map_err(crate::errors::core_error)?;
     to_json(&result)
 }
 

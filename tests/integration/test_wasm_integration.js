@@ -1648,6 +1648,81 @@ test('Metadynamics and OPES run the requested steps', () => {
   );
 });
 
+test('Correlated reweighting reports block errors and validates input', () => {
+  const trace = [
+    { step: 0, cv: 0.0, potential_kcal_mol: 0.0, bias_kcal_mol: 0.0 },
+    { step: 1, cv: 0.5, potential_kcal_mol: 0.0, bias_kcal_mol: 0.0 },
+    { step: 2, cv: 1.0, potential_kcal_mol: 0.0, bias_kcal_mol: 0.0 },
+  ];
+  const config = {
+    grid_min: 0.0,
+    grid_max: 1.0,
+    grid_bins: 3,
+    temperature_k: 300.0,
+    block_size: 2,
+  };
+  const traceJson = JSON.stringify(trace);
+  const configJson = JSON.stringify(config);
+  const result = JSON.parse(wasm.reweight_free_energy_correlated(traceJson, configJson));
+  assert(result.n_blocks === 2 && result.block_size === 2, 'block metadata');
+  assert(JSON.stringify(result.surface.values) === '[0,0,0]', 'flat surface');
+  assert(result.standard_error.length === 3, 'per-bin errors');
+  assert(
+    result.standard_error.every((error) => Math.abs(error - 0.596161277592249) < 1e-12),
+    'block standard error',
+  );
+  const surface = JSON.parse(wasm.reweight_free_energy(traceJson, configJson));
+  assert(JSON.stringify(result.surface) === JSON.stringify(surface), 'same surface');
+
+  for (const bad of [
+    { ...config, grid_bins: 1 },
+    { ...config, temperature_k: 0 },
+    { ...config, block_size: 0 },
+    { ...config, grid_min: 1, grid_max: 0 },
+  ]) {
+    const badJson = JSON.stringify(bad);
+    assert(
+      JSON.parse(wasm.reweight_free_energy(traceJson, badJson)).error !== undefined,
+      'invalid reweight config',
+    );
+    assert(
+      JSON.parse(wasm.reweight_free_energy_correlated(traceJson, badJson)).error !== undefined,
+      'invalid correlated config',
+    );
+  }
+  for (const block_size of [3, 4, 100]) {
+    assert(
+      JSON.parse(
+        wasm.reweight_free_energy_correlated(traceJson, JSON.stringify({ ...config, block_size })),
+      ).error !== undefined,
+      `block_size ${block_size} must not fake a zero error`,
+    );
+  }
+  for (const bias of [1.0e6, -1.0e6]) {
+    const overflow = JSON.stringify([
+      { step: 0, cv: 0.0, potential_kcal_mol: 0.0, bias_kcal_mol: bias },
+    ]);
+    assert(
+      JSON.parse(
+        wasm.reweight_free_energy_correlated(overflow, JSON.stringify({ ...config, block_size: 1 })),
+      ).error !== undefined,
+      `bias ${bias} must not produce a non-finite surface`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.reweight_free_energy_correlated('[]', configJson)).error !== undefined,
+    'empty trace',
+  );
+  assert(
+    JSON.parse(wasm.reweight_free_energy_correlated('notjson', configJson)).error !== undefined,
+    'invalid trace JSON',
+  );
+  assert(
+    JSON.parse(wasm.reweight_free_energy_correlated(traceJson, 'notjson')).error !== undefined,
+    'invalid config JSON',
+  );
+});
+
 test('Conformal calibration reports the residual quantile', () => {
   const result = JSON.parse(wasm.conformal_calibrate('[1,2,3]', '[1.1,2.1,3.1]', 0.9));
   assert(Math.abs(result.radius - 0.1) < 1e-12, `radius = ${result.radius}`);

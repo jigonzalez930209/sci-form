@@ -268,20 +268,69 @@ $$
 F(s) = -k_BT\ln\left(\sum_{i\in s} e^{V_b(s_i)/k_BT}\right).
 $$
 
-The result is shifted so the minimum is zero. For correlated samples, use
-`reweight_free_energy_correlated` with a `block_size`; it returns the same
-surface plus a per-bin block standard error.
+The result is shifted so the minimum is zero. Samples outside the grid are
+clamped to the nearest edge bin.
+
+For correlated samples, use `reweight_free_energy_correlated` with a
+`block_size`. It returns the same surface plus a per-bin block standard error.
+With `N` trace points, the number of blocks is
+
+$$
+n_{\text{blocks}} = \left\lceil \frac{N}{\text{block\_size}} \right\rceil ,
+$$
+
+and the reported error for bin $s$ is the standard error of the mean block
+weight, converted to kcal/mol:
+
+$$
+\operatorname{SE}(F_s) \approx k_BT\,
+\frac{\sqrt{\operatorname{Var}(w_{b,s})/n_{\text{blocks}}}}
+{\overline{w}_{b,s}} .
+$$
+
+```mermaid
+flowchart LR
+    A["CV trace<br/>cv, bias"] --> B["validate config + finite values"]
+    B --> C["per-bin weights<br/>exp(bias/kBT)"]
+    C --> D["surface<br/>-kBT ln(sum w)"]
+    C --> E["blocks of block_size"]
+    E --> F["per-bin block SE"]
+    D --> G["ReweightResult"]
+    F --> G
+```
+
+Validation contracts:
+
+- `grid_bins` lies in `2..=4_194_304`, `grid_max > grid_min` is finite,
+  `temperature_k > 0` and `block_size >= 1`; an empty trace or non-finite
+  `cv`/`bias` is rejected.
+- `reweight_free_energy_correlated` needs **at least two blocks**: a
+  `block_size` equal to or larger than the trace length returns a validation
+  error instead of reporting a fake zero error.
+- The correlated block matrix is capped at **4,194,304 cells**
+  (`n_blocks × grid_bins`); increase `block_size` or reduce `grid_bins` if the
+  request exceeds it.
+- A weight that overflows or underflows to zero is a numerical error; it never
+  produces a non-finite surface or JSON `null` values.
+- Python maps validation failures to `ValueError`; WASM returns
+  `{"error": "..."}`.
 
 ```rust
-use sci_form::enhanced_sampling::{ReweightConfig, reweight_free_energy};
+use sci_form::enhanced_sampling::{
+    ReweightConfig, reweight_free_energy, reweight_free_energy_correlated,
+};
 
-let surface = reweight_free_energy(&result.cv_trace, &ReweightConfig {
+let config = ReweightConfig {
     grid_min: -1.5,
     grid_max: 1.5,
     grid_bins: 61,
     temperature_k: 300.0,
-    block_size: 1,
-})?;
+    block_size: 20,
+};
+let surface = reweight_free_energy(&result.cv_trace, &config)?;
+let correlated = reweight_free_energy_correlated(&result.cv_trace, &config)?;
+assert_eq!(correlated.surface.values.len(), surface.values.len());
+assert_eq!(correlated.standard_error.len(), surface.values.len());
 ```
 
 ## Replica exchange

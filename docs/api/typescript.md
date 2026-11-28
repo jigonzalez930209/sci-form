@@ -1951,6 +1951,15 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `webgpu_status` | `experimental-gpu` |
 | `alpha_*`, `beta_*` research functions | the matching `alpha-*` / `beta-*` features |
 
+### Enhanced-sampling reweighting
+
+`reweight_free_energy`, `reweight_free_energy_correlated` and
+`reweight_free_energy_2d` take JSON trace/config strings and return a JSON
+result string. Invalid configs, empty traces, non-finite CV/bias values and
+weight overflow/underflow return `{"error": ...}`. `reweight_free_energy_correlated`
+needs at least two blocks (`block_size < trace length`); it reports
+`standard_error` per bin (kcal/mol), `n_blocks` and `block_size`.
+
 ---
 
 ## Usage patterns

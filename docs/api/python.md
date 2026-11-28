@@ -2081,6 +2081,21 @@ These functions are exposed by the Python package when the matching Cargo featur
 | PBE0 | `alpha-dft-hybrid` | `compute_pbe0_energy` | — |
 | All-nuclide NMR | `alpha-nmr-all` | `active_nmr_isotopes`, `compute_all_nmr` | — |
 
+### Enhanced-sampling reweighting (JSON)
+
+```python
+def reweight_free_energy(trace_json: str, config_json: str) -> str
+def reweight_free_energy_correlated(trace_json: str, config_json: str) -> str
+def reweight_free_energy_2d(trace_json: str, config_json: str) -> str
+```
+
+These functions take JSON-encoded `MetaDynamicsPoint` / `MultiTracePoint` traces and a
+`ReweightConfig` / `MultiReweightConfig`, and return the result as a JSON string.
+`reweight_free_energy_correlated` additionally returns `standard_error` (one value per
+bin, kcal/mol), `n_blocks` and `block_size`. A `block_size` that leaves only one block is a
+`ValueError`; empty traces, non-finite CV/bias values, invalid grids and weight
+overflow/underflow are also rejected. A non-finite surface is never returned.
+
 The deprecated aliases follow exactly the same rule as the stable ones: they still work, they emit
 a `DeprecationWarning`, and they will be removed in a future major release.
 

@@ -2554,6 +2554,78 @@ def test_metadynamics_and_opes_run_requested_steps():
         sci_form.run_uff_opes("CCO", coords, "notjson")
 
 
+def test_correlated_reweighting_contract():
+    trace = [
+        {"step": 0, "cv": 0.0, "potential_kcal_mol": 0.0, "bias_kcal_mol": 0.0},
+        {"step": 1, "cv": 0.5, "potential_kcal_mol": 0.0, "bias_kcal_mol": 0.0},
+        {"step": 2, "cv": 1.0, "potential_kcal_mol": 0.0, "bias_kcal_mol": 0.0},
+    ]
+    config = {
+        "grid_min": 0.0,
+        "grid_max": 1.0,
+        "grid_bins": 3,
+        "temperature_k": 300.0,
+        "block_size": 2,
+    }
+    trace_json = json.dumps(trace)
+    result = json.loads(
+        sci_form.reweight_free_energy_correlated(trace_json, json.dumps(config))
+    )
+    assert result["n_blocks"] == 2
+    assert result["block_size"] == 2
+    assert result["surface"]["values"] == [0.0, 0.0, 0.0]
+    assert len(result["standard_error"]) == 3
+    assert all(
+        abs(error - 0.596161277592249) < 1e-12
+        for error in result["standard_error"]
+    )
+    surface = json.loads(
+        sci_form.reweight_free_energy(trace_json, json.dumps(config))
+    )
+    assert result["surface"] == surface
+
+    for bad in [
+        {**config, "grid_bins": 1},
+        {**config, "temperature_k": 0.0},
+        {**config, "block_size": 0},
+        {**config, "grid_min": 1.0, "grid_max": 0.0},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.reweight_free_energy(trace_json, json.dumps(bad))
+        with pytest.raises(ValueError):
+            sci_form.reweight_free_energy_correlated(
+                trace_json, json.dumps(bad)
+            )
+
+    for block_size in (3, 4, 100):
+        with pytest.raises(ValueError):
+            sci_form.reweight_free_energy_correlated(
+                trace_json, json.dumps({**config, "block_size": block_size})
+            )
+
+    overflow = json.dumps(
+        [{**trace[0], "bias_kcal_mol": 1.0e6}]
+    )
+    underflow = json.dumps(
+        [{**trace[0], "bias_kcal_mol": -1.0e6}]
+    )
+    with pytest.raises(RuntimeError):
+        sci_form.reweight_free_energy_correlated(
+            overflow, json.dumps({**config, "block_size": 1})
+        )
+    with pytest.raises(RuntimeError):
+        sci_form.reweight_free_energy_correlated(
+            underflow, json.dumps({**config, "block_size": 1})
+        )
+
+    with pytest.raises(ValueError):
+        sci_form.reweight_free_energy_correlated("[]", json.dumps(config))
+    with pytest.raises(ValueError):
+        sci_form.reweight_free_energy_correlated("notjson", json.dumps(config))
+    with pytest.raises(ValueError):
+        sci_form.reweight_free_energy_correlated(trace_json, "notjson")
+
+
 def test_conformal_calibration_radius():
     result = json.loads(
         sci_form.conformal_calibrate([1.0, 2.0, 3.0], [1.1, 2.1, 3.1], 0.9)

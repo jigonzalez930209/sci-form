@@ -42,6 +42,10 @@ use crate::graph;
 
 const AMU_ANGFS2_TO_KCAL_MOL: f64 = 2_390.057_361_533_49;
 const R_GAS_KCAL_MOLK: f64 = 0.001_987_204_258_640_83;
+/// Upper bound on a 1D sampling/reweighting grid (32 MiB of `f64`).
+const MAX_GRID_BINS: usize = 1 << 22;
+/// Upper bound on the block × bin cells allocated by correlated reweighting.
+const MAX_BLOCK_CELLS: usize = 1 << 22;
 
 /// A potential that returns an energy and a Cartesian gradient.
 ///
@@ -335,6 +339,12 @@ impl MetaDynamicsConfig {
         if self.grid_bins < 2 {
             return Err(SciFormError::validation("grid_bins must be >= 2"));
         }
+        if self.grid_bins > MAX_GRID_BINS {
+            return Err(SciFormError::validation(format!(
+                "grid_bins {} exceeds the maximum {MAX_GRID_BINS}",
+                self.grid_bins
+            )));
+        }
         if self.trace_stride == 0 {
             return Err(SciFormError::validation("trace_stride must be >= 1"));
         }
@@ -579,6 +589,12 @@ impl ReweightConfig {
         if self.grid_bins < 2 {
             return Err(SciFormError::validation("grid_bins must be >= 2"));
         }
+        if self.grid_bins > MAX_GRID_BINS {
+            return Err(SciFormError::validation(format!(
+                "grid_bins {} exceeds the maximum {MAX_GRID_BINS}",
+                self.grid_bins
+            )));
+        }
         if !self.temperature_k.is_finite() || self.temperature_k <= 0.0 {
             return Err(SciFormError::validation(
                 "temperature_k must be finite and > 0",
@@ -618,11 +634,22 @@ pub fn reweight_free_energy(
         let index = ((point.cv - config.grid_min) / width)
             .round()
             .clamp(0.0, (bins - 1) as f64) as usize;
-        weights[index] += (point.bias_kcal_mol / kbt).exp();
+        let increment = (point.bias_kcal_mol / kbt).exp();
+        if !increment.is_finite() {
+            return Err(SciFormError::numerical(
+                "reweighting weight overflowed; lower the bias or raise the temperature",
+            ));
+        }
+        weights[index] += increment;
+        if !weights[index].is_finite() {
+            return Err(SciFormError::numerical(
+                "reweighting weight overflowed; lower the bias or raise the temperature",
+            ));
+        }
     }
     if weights.iter().all(|weight| *weight <= 0.0) {
         return Err(SciFormError::numerical(
-            "no CV sample fell inside the reweighting grid",
+            "all reweighting weights underflowed to zero; raise the temperature or reduce the bias magnitude",
         ));
     }
     let mut values: Vec<f64> = weights
@@ -673,31 +700,60 @@ pub fn reweight_free_energy_correlated(
     config: &ReweightConfig,
 ) -> Result<ReweightResult, SciFormError> {
     let surface = reweight_free_energy(trace, config)?;
-    config.validate()?;
     let bins = config.grid_bins;
     let width = (config.grid_max - config.grid_min) / (bins - 1) as f64;
     let kbt = R_GAS_KCAL_MOLK * config.temperature_k;
     let block_size = config.block_size;
     let n_blocks = trace.len().div_ceil(block_size);
+    if n_blocks < 2 {
+        return Err(SciFormError::validation(format!(
+            "block_size {block_size} gives one block for {} samples; need at least two blocks for a standard error",
+            trace.len()
+        )));
+    }
+    let block_cells = n_blocks
+        .checked_mul(bins)
+        .ok_or_else(|| SciFormError::validation("block × bin cell count overflows usize"))?;
+    if block_cells > MAX_BLOCK_CELLS {
+        return Err(SciFormError::validation(format!(
+            "correlated reweighting needs {block_cells} block-bin cells; maximum is {MAX_BLOCK_CELLS}; increase block_size or reduce grid_bins"
+        )));
+    }
     let mut block_weights = vec![vec![0.0f64; bins]; n_blocks];
     for (index, point) in trace.iter().enumerate() {
         let block = index / block_size;
         let bin = ((point.cv - config.grid_min) / width)
             .round()
             .clamp(0.0, (bins - 1) as f64) as usize;
-        block_weights[block][bin] += (point.bias_kcal_mol / kbt).exp();
+        let increment = (point.bias_kcal_mol / kbt).exp();
+        if !increment.is_finite() {
+            return Err(SciFormError::numerical(
+                "reweighting weight overflowed; lower the bias or raise the temperature",
+            ));
+        }
+        block_weights[block][bin] += increment;
+        if !block_weights[block][bin].is_finite() {
+            return Err(SciFormError::numerical(
+                "reweighting weight overflowed; lower the bias or raise the temperature",
+            ));
+        }
     }
     let mut standard_error = vec![0.0f64; bins];
     for (bin, error) in standard_error.iter_mut().enumerate() {
         let values: Vec<f64> = block_weights.iter().map(|block| block[bin]).collect();
         let mean = values.iter().sum::<f64>() / values.len() as f64;
-        if mean > 0.0 && values.len() > 1 {
+        if mean > 0.0 {
             let variance = values
                 .iter()
                 .map(|value| (value - mean).powi(2))
                 .sum::<f64>()
                 / (values.len() - 1) as f64;
             *error = kbt * (variance / values.len() as f64).sqrt() / mean;
+            if !error.is_finite() {
+                return Err(SciFormError::numerical(
+                    "block standard error overflowed; lower the bias or raise the temperature",
+                ));
+            }
         }
     }
     Ok(ReweightResult {
@@ -829,6 +885,12 @@ impl OpesConfig {
         }
         if self.grid_bins < 2 {
             return Err(SciFormError::validation("grid_bins must be >= 2"));
+        }
+        if self.grid_bins > MAX_GRID_BINS {
+            return Err(SciFormError::validation(format!(
+                "grid_bins {} exceeds the maximum {MAX_GRID_BINS}",
+                self.grid_bins
+            )));
         }
         Ok(())
     }
@@ -1816,10 +1878,159 @@ mod tests {
         )
         .unwrap();
         assert_eq!(result.n_blocks, 2);
-        assert!(result
-            .standard_error
-            .iter()
-            .all(|value| value.is_finite() && *value >= 0.0));
+        assert_eq!(result.block_size, 2);
+        assert_eq!(result.surface.values, vec![0.0, 0.0, 0.0]);
+        assert_eq!(result.standard_error.len(), 3);
+        for error in &result.standard_error {
+            assert!(
+                (error - 0.596_161_277_592_249).abs() < 1e-12,
+                "block standard error = {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn correlated_reweighting_needs_two_blocks() {
+        let trace = vec![
+            MetaDynamicsPoint {
+                step: 0,
+                cv: 0.0,
+                potential_kcal_mol: 0.0,
+                bias_kcal_mol: 0.0,
+            },
+            MetaDynamicsPoint {
+                step: 1,
+                cv: 1.0,
+                potential_kcal_mol: 0.0,
+                bias_kcal_mol: 0.0,
+            },
+        ];
+        for block_size in [2, 3, 100] {
+            let error = reweight_free_energy_correlated(
+                &trace,
+                &ReweightConfig {
+                    grid_min: 0.0,
+                    grid_max: 1.0,
+                    grid_bins: 3,
+                    temperature_k: 300.0,
+                    block_size,
+                },
+            )
+            .unwrap_err();
+            assert!(error.is_validation(), "block_size {block_size}: {error}");
+            assert!(error.message().contains("at least two blocks"), "{error}");
+        }
+    }
+
+    #[test]
+    fn correlated_reweighting_caps_grid_and_block_cells() {
+        let point = MetaDynamicsPoint {
+            step: 0,
+            cv: 0.0,
+            potential_kcal_mol: 0.0,
+            bias_kcal_mol: 0.0,
+        };
+        let too_many_bins = ReweightConfig {
+            grid_min: 0.0,
+            grid_max: 1.0,
+            grid_bins: MAX_GRID_BINS + 1,
+            temperature_k: 300.0,
+            block_size: 1,
+        };
+        let error = reweight_free_energy(&[point.clone()], &too_many_bins).unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(error.message().contains("maximum"), "{error}");
+
+        let trace = vec![point; 5_000];
+        let too_many_cells = ReweightConfig {
+            grid_min: 0.0,
+            grid_max: 1.0,
+            grid_bins: 1_000,
+            temperature_k: 300.0,
+            block_size: 1,
+        };
+        let error = reweight_free_energy_correlated(&trace, &too_many_cells).unwrap_err();
+        assert!(error.is_validation(), "{error}");
+        assert!(error.message().contains("block-bin cells"), "{error}");
+    }
+
+    #[test]
+    fn reweighting_rejects_overflow_and_underflow() {
+        let make = |bias| {
+            vec![MetaDynamicsPoint {
+                step: 0,
+                cv: 0.0,
+                potential_kcal_mol: 0.0,
+                bias_kcal_mol: bias,
+            }]
+        };
+        let config = ReweightConfig {
+            grid_min: 0.0,
+            grid_max: 1.0,
+            grid_bins: 3,
+            temperature_k: 300.0,
+            block_size: 1,
+        };
+        let error = reweight_free_energy(&make(1.0e6), &config).unwrap_err();
+        assert!(error.is_numerical(), "{error}");
+        assert!(error.message().contains("overflowed"), "{error}");
+        let error = reweight_free_energy(&make(-1.0e6), &config).unwrap_err();
+        assert!(error.is_numerical(), "{error}");
+        assert!(error.message().contains("underflowed"), "{error}");
+    }
+
+    #[test]
+    fn reweighting_rejects_non_finite_trace_and_invalid_config() {
+        let point = MetaDynamicsPoint {
+            step: 0,
+            cv: 0.0,
+            potential_kcal_mol: 0.0,
+            bias_kcal_mol: 0.0,
+        };
+        let good = ReweightConfig {
+            grid_min: 0.0,
+            grid_max: 1.0,
+            grid_bins: 3,
+            temperature_k: 300.0,
+            block_size: 1,
+        };
+        assert!(reweight_free_energy(&[], &good)
+            .unwrap_err()
+            .message()
+            .contains("empty"));
+        let mut nan_trace = vec![point.clone()];
+        nan_trace[0].cv = f64::NAN;
+        assert!(reweight_free_energy(&nan_trace, &good)
+            .unwrap_err()
+            .is_validation());
+        let mut inf_trace = vec![point];
+        inf_trace[0].bias_kcal_mol = f64::INFINITY;
+        assert!(reweight_free_energy(&inf_trace, &good)
+            .unwrap_err()
+            .is_validation());
+
+        for config in [
+            ReweightConfig {
+                grid_bins: 1,
+                ..good.clone()
+            },
+            ReweightConfig {
+                temperature_k: 0.0,
+                ..good.clone()
+            },
+            ReweightConfig {
+                block_size: 0,
+                ..good.clone()
+            },
+            ReweightConfig {
+                grid_min: 1.0,
+                grid_max: 0.0,
+                ..good
+            },
+        ] {
+            let error = reweight_free_energy(&inf_trace, &config).unwrap_err();
+            assert!(error.is_validation(), "{config:?}: {error}");
+        }
     }
 
     #[test]
