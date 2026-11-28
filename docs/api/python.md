@@ -1791,7 +1791,7 @@ carboxylate linker; the per-edge-type linker selection is available from Rust
 def space_group_by_number(number: int) -> SpaceGroup | None
 ```
 
-Look up a crystallographic space group by its ITC number (1–230).
+Look up a crystallographic space group by its ITC number (1–230). Out-of-range integers return `None`; fractional, `NaN` or infinite numbers raise `ValueError`.
 
 ### `space_group_by_symbol`
 
@@ -1799,7 +1799,7 @@ Look up a crystallographic space group by its ITC number (1–230).
 def space_group_by_symbol(symbol: str) -> SpaceGroup | None
 ```
 
-Look up a space group by Hermann-Mauguin symbol, e.g. `"P 21/c"`.
+Look up a space group by Hermann-Mauguin symbol, e.g. `"P 21/c"`. Spaces in the symbol are ignored (`"P21/c"` also works); matching is case-sensitive and an unknown symbol returns `None`.
 
 ### `all_space_groups`
 
@@ -1807,7 +1807,7 @@ Look up a space group by Hermann-Mauguin symbol, e.g. `"P 21/c"`.
 def all_space_groups() -> list[SpaceGroupEntry]
 ```
 
-All 230 space groups as `(number, symbol)` records.
+All 230 space groups as `(number, symbol)` records; both numbers and symbols are unique.
 
 ### `build_periodic_molecule`
 

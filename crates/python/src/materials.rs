@@ -525,8 +525,19 @@ fn assemble_framework(
 
 /// Look up a crystallographic space group by ITC number (1–230).
 #[pyfunction]
-fn space_group_by_number(number: u16) -> Option<SpaceGroupPy> {
-    sci_form_core::materials::space_groups::space_group_by_number(number).map(map_space_group)
+fn space_group_by_number(number: f64) -> PyResult<Option<SpaceGroupPy>> {
+    if !number.is_finite() || number.fract() != 0.0 {
+        return Err(crate::errors::value_error(
+            "number must be a finite integer between 1 and 230",
+        ));
+    }
+    if !(1.0..=230.0).contains(&number) {
+        return Ok(None);
+    }
+    Ok(
+        sci_form_core::materials::space_groups::space_group_by_number(number as u16)
+            .map(map_space_group),
+    )
 }
 
 /// Look up a crystallographic space group by Hermann-Mauguin symbol.

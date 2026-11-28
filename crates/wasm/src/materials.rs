@@ -102,14 +102,16 @@ pub fn assemble_framework(
 
 /// Look up a crystallographic space group by ITC number (1–230).
 #[wasm_bindgen]
-pub fn space_group_by_number(number: u16) -> String {
-    match sci_form::materials::space_groups::space_group_by_number(number) {
+pub fn space_group_by_number(number: f64) -> String {
+    if !number.is_finite() || number.fract() != 0.0 {
+        return json_error("number must be a finite integer between 1 and 230");
+    }
+    if !(1.0..=230.0).contains(&number) {
+        return "null".to_string();
+    }
+    match sci_form::materials::space_groups::space_group_by_number(number as u16) {
         Some(sg) => serialize_or_error(&sg),
-        None => json_error(&crate::helpers::invalid_value(
-            "'number'",
-            &number.to_string(),
-            &["1-230"],
-        )),
+        None => "null".to_string(),
     }
 }
 
@@ -118,11 +120,7 @@ pub fn space_group_by_number(number: u16) -> String {
 pub fn space_group_by_symbol(symbol: &str) -> String {
     match sci_form::materials::space_groups::space_group_by_symbol(symbol) {
         Some(sg) => serialize_or_error(&sg),
-        None => json_error(&crate::helpers::invalid_value(
-            "'symbol'",
-            symbol,
-            &["a Hermann-Mauguin symbol, e.g. 'P 21/c'"],
-        )),
+        None => "null".to_string(),
     }
 }
 

@@ -619,6 +619,40 @@ test('EDL profiles are potential-based for every model', () => {
   }
 });
 
+test('Space-group lookups cover all 230 ITC groups', () => {
+  const first = JSON.parse(wasm.space_group_by_number(1));
+  assert(first.number === 1 && first.symbol === 'P 1', 'group 1');
+  const cubic = JSON.parse(wasm.space_group_by_number(225));
+  assert(cubic.number === 225 && cubic.symbol === 'F m -3 m', 'group 225');
+  assert(JSON.parse(wasm.space_group_by_number(230)).symbol === 'I a -3 d', 'group 230');
+  assert(JSON.parse(wasm.space_group_by_symbol('P 21/c')).number === 14, 'symbol lookup');
+  assert(JSON.parse(wasm.space_group_by_symbol('P21/c')).number === 14, 'spaceless symbol lookup');
+
+  for (const missing of [0, 231, -1]) {
+    assert(JSON.parse(wasm.space_group_by_number(missing)) === null, `missing group ${missing}`);
+  }
+  for (const bad of [14.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.space_group_by_number(bad)).error !== undefined,
+      `invalid space-group number ${bad}`,
+    );
+  }
+  for (const badSymbol of ['', 'nope', 'p 21/c']) {
+    assert(JSON.parse(wasm.space_group_by_symbol(badSymbol)) === null, `missing symbol '${badSymbol}'`);
+  }
+
+  const groups = JSON.parse(wasm.all_space_groups());
+  assert(groups.length === 230, `space groups = ${groups.length}`);
+  assert(JSON.stringify(groups[0]) === '[1,"P 1"]', 'first group');
+  assert(JSON.stringify(groups[229]) === '[230,"I a -3 d"]', 'last group');
+  assert(new Set(groups.map((entry) => entry[0])).size === 230, 'unique numbers');
+  assert(new Set(groups.map((entry) => entry[1])).size === 230, 'unique symbols');
+  assert(
+    groups.every(([number, symbol]) => JSON.parse(wasm.space_group_by_symbol(symbol)).number === number),
+    'symbol round-trip',
+  );
+});
+
 test('Framework assembly validates metal, cell and supercell limits', () => {
   const base = JSON.parse(wasm.assemble_framework('pcu', 30, 'octahedral', 10, 1));
   assert(base.atoms && base.atoms.length > 0, 'base atoms');

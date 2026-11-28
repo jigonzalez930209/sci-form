@@ -1560,13 +1560,19 @@ interface SpaceGroup {
 }
 ```
 
+`number` must be a finite integer; fractional/`NaN`/infinite values return
+`{"error": ...}`. An integer outside `1..=230` and an unknown symbol return
+JSON `null` (matching Python's `None`). Symbol matching ignores spaces and is
+case-sensitive.
+
 ### `all_space_groups`
 
 ```typescript
 function all_space_groups(): string
 ```
 
-Returns a JSON array of `[number, symbol]` pairs — all 230 groups.
+Returns a JSON array of `[number, symbol]` pairs — all 230 groups, with unique
+numbers and unique symbols.
 
 ### `build_periodic_molecule`
 

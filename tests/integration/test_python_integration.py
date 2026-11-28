@@ -1775,9 +1775,29 @@ def test_assemble_framework():
 
 
 def test_space_groups():
-    assert sci_form.space_group_by_number(225).symbol
+    assert sci_form.space_group_by_number(1).symbol == "P 1"
+    assert sci_form.space_group_by_number(225).symbol == "F m -3 m"
+    assert sci_form.space_group_by_number(230).symbol == "I a -3 d"
     assert sci_form.space_group_by_symbol("P 21/c").number == 14
-    assert len(sci_form.all_space_groups()) == 230
+    assert sci_form.space_group_by_symbol("P21/c").number == 14
+    assert sci_form.space_group_by_number(0) is None
+    assert sci_form.space_group_by_number(231) is None
+    assert sci_form.space_group_by_number(-1) is None
+    assert sci_form.space_group_by_symbol("") is None
+    assert sci_form.space_group_by_symbol("p 21/c") is None
+    for bad in (14.5, float("nan"), float("inf")):
+        with pytest.raises(ValueError):
+            sci_form.space_group_by_number(bad)
+
+    groups = sci_form.all_space_groups()
+    assert len(groups) == 230
+    assert len({entry.number for entry in groups}) == 230
+    assert len({entry.symbol for entry in groups}) == 230
+    assert (groups[0].number, groups[0].symbol) == (1, "P 1")
+    assert (groups[-1].number, groups[-1].symbol) == (230, "I a -3 d")
+    for entry in groups:
+        resolved = sci_form.space_group_by_symbol(entry.symbol)
+        assert resolved is not None and resolved.number == entry.number
 
 
 def test_periodic_molecule_and_hapticity():
