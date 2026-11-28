@@ -11,6 +11,12 @@ use super::cell::UnitCell;
 use super::sbu::Sbu;
 use serde::{Deserialize, Serialize};
 
+/// Maximum atom count accepted by the framework supercell wrappers.
+///
+/// One million atoms is large enough for the documented topologies and keeps
+/// `make_supercell` from exhausting memory on an accidental huge replication.
+pub const MAX_FRAMEWORK_ATOMS: usize = 1_000_000;
+
 /// A placed atom in the assembled crystal structure.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CrystalAtom {

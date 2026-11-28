@@ -1685,6 +1685,30 @@ def test_unit_cell():
 def test_assemble_framework():
     structure = sci_form.assemble_framework("pcu", 30, "octahedral", 10.0, 1)
     assert structure.num_atoms > 0
+    assert all(1 <= element <= 118 for element in structure.elements)
+    assert all(
+        math.isfinite(value)
+        for coords in structure.frac_coords
+        for value in coords
+    )
+    doubled = sci_form.assemble_framework("pcu", 30, "octahedral", 10.0, 2)
+    assert doubled.num_atoms == structure.num_atoms * 8
+
+    for args in [
+        ("pcu", 0, "octahedral", 10.0, 1),
+        ("pcu", 119, "octahedral", 10.0, 1),
+        ("pcu", 30, "bogus", 10.0, 1),
+        ("bogus", 30, "octahedral", 10.0, 1),
+        ("pcu", 30, "octahedral", 0.0, 1),
+        ("pcu", 30, "octahedral", -10.0, 1),
+        ("pcu", 30, "octahedral", float("nan"), 1),
+        ("pcu", 30, "octahedral", 10.0, 0),
+        ("pcu", 30, "octahedral", 10.0, -1),
+        ("pcu", 30, "octahedral", 10.0, 1.5),
+        ("pcu", 30, "octahedral", 10.0, 1000),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.assemble_framework(*args)
 
 
 def test_space_groups():

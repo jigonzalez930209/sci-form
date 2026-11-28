@@ -1772,8 +1772,11 @@ def assemble_framework(
 
 Assemble a MOF-type framework. `topology` is any name accepted by
 `Topology::from_name` (`pcu`, `dia`, `sql`, `bcu`, `fcu`, `acs`, `afw`, `sod`,
-`pts`, `xah`, `tfy`); `metal` is the atomic number and `geometry` ∈ `{linear,
-trigonal, tetrahedral, square_planar, octahedral}`. This wrapper uses one
+`pts`, `xah`, `tfy`); `metal` is an atomic number in `1..=118` and `geometry` ∈
+`{linear, trigonal, tetrahedral, square_planar, octahedral}`. `lattice_a` must
+be finite and positive, and `supercell` an integer `>= 1`; the replicated
+structure is capped at 1,000,000 atoms. Invalid input raises `ValueError` and
+non-integer counts are rejected instead of truncated. This wrapper uses one
 carboxylate linker; the per-edge-type linker selection is available from Rust
 (`assemble_framework_with_linkers`).
 

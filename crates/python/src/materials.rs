@@ -442,14 +442,31 @@ fn create_unit_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f64) -
 }
 
 #[pyfunction]
-#[pyo3(signature = (topology="pcu", metal=30, geometry="octahedral", lattice_a=10.0, supercell=1))]
+#[pyo3(signature = (topology="pcu", metal=30.0, geometry="octahedral", lattice_a=10.0, supercell=1.0))]
 fn assemble_framework(
     topology: &str,
-    metal: u8,
+    metal: f64,
     geometry: &str,
     lattice_a: f64,
-    supercell: usize,
+    supercell: f64,
 ) -> PyResult<CrystalStructurePy> {
+    if !metal.is_finite() || metal.fract() != 0.0 || !(1.0..=118.0).contains(&metal) {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'metal' atomic number {metal}. Supported: 1..=118."
+        )));
+    }
+    if !lattice_a.is_finite() || lattice_a <= 0.0 {
+        return Err(crate::errors::value_error(
+            "lattice_a must be finite and > 0",
+        ));
+    }
+    if !supercell.is_finite() || supercell < 1.0 || supercell.fract() != 0.0 {
+        return Err(crate::errors::value_error(
+            "supercell must be a finite integer >= 1",
+        ));
+    }
+    let metal = metal as u8;
+    let supercell = supercell as usize;
     let geom = match geometry {
         "linear" => sci_form_core::materials::CoordinationGeometry::Linear,
         "trigonal" => sci_form_core::materials::CoordinationGeometry::Trigonal,
@@ -468,8 +485,27 @@ fn assemble_framework(
     let node = sci_form_core::materials::Sbu::metal_node(metal, 0.0, geom);
     let linker = sci_form_core::materials::Sbu::linear_linker(&[6, 6], 1.4, "carboxylate");
     let cell = sci_form_core::materials::UnitCell::cubic(lattice_a);
-    let mut structure = sci_form_core::assemble_framework(&node, &linker, &topo, &cell);
+    let mut structure = sci_form_core::materials::assemble_framework_with_linkers_checked(
+        &node,
+        std::slice::from_ref(&linker),
+        &topo,
+        &cell,
+    )
+    .map_err(|error| crate::errors::core_error(error.into()))?;
     if supercell > 1 {
+        let cells = supercell
+            .checked_pow(3)
+            .ok_or_else(|| crate::errors::value_error("supercell is too large"))?;
+        let atoms = structure
+            .num_atoms()
+            .checked_mul(cells)
+            .ok_or_else(|| crate::errors::value_error("supercell is too large"))?;
+        if atoms > sci_form_core::materials::MAX_FRAMEWORK_ATOMS {
+            return Err(crate::errors::value_error(format!(
+                "supercell {supercell} would contain {atoms} atoms; maximum is {}",
+                sci_form_core::materials::MAX_FRAMEWORK_ATOMS
+            )));
+        }
         structure = structure.make_supercell(supercell, supercell, supercell);
     }
     let cart = structure.cartesian_coords();

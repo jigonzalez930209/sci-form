@@ -557,6 +557,37 @@ test('EDL profiles are potential-based for every model', () => {
   assert(bad.error !== undefined, 'zero Stern thickness must be an error');
 });
 
+test('Framework assembly validates metal, cell and supercell limits', () => {
+  const base = JSON.parse(wasm.assemble_framework('pcu', 30, 'octahedral', 10, 1));
+  assert(base.atoms && base.atoms.length > 0, 'base atoms');
+  assert(base.atoms.every((atom) => atom.element >= 1 && atom.element <= 118), 'valid elements');
+  assert(
+    base.atoms.every((atom) => atom.frac_coords.every(Number.isFinite)),
+    'finite fractional coordinates',
+  );
+  const doubled = JSON.parse(wasm.assemble_framework('pcu', 30, 'octahedral', 10, 2));
+  assert(doubled.atoms.length === base.atoms.length * 8, 'supercell atom scaling');
+
+  for (const args of [
+    ['pcu', 0, 'octahedral', 10, 1],
+    ['pcu', 119, 'octahedral', 10, 1],
+    ['pcu', 30, 'bogus', 10, 1],
+    ['bogus', 30, 'octahedral', 10, 1],
+    ['pcu', 30, 'octahedral', 0, 1],
+    ['pcu', 30, 'octahedral', -10, 1],
+    ['pcu', 30, 'octahedral', Number.NaN, 1],
+    ['pcu', 30, 'octahedral', 10, 0],
+    ['pcu', 30, 'octahedral', 10, -1],
+    ['pcu', 30, 'octahedral', 10, 1.5],
+    ['pcu', 30, 'octahedral', 10, 1000],
+  ]) {
+    assert(
+      JSON.parse(wasm.assemble_framework(...args)).error !== undefined,
+      `invalid framework args ${args} must be an error`,
+    );
+  }
+});
+
 test('Chart builders validate inputs and return real series', () => {
   const edl = JSON.parse(wasm.compute_edl_chart(-0.1, 0.1));
   assert(edl.title === 'EDL profile (Gouy-Chapman)', `title = ${edl.title}`);

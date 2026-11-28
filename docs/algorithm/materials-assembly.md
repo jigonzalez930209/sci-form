@@ -233,3 +233,9 @@ Python and WASM currently expose the single-linker wrapper; the multi-linker ass
 - **Checked assembly**: mismatched SBU arrays, non-finite positions, invalid
   atomic numbers, non-finite topology nodes and singular cells are rejected by
   `assemble_framework_with_linkers_checked` before any atom is placed.
+- **Single-linker wrappers**: Python/WASM require `metal` in `1..=118`,
+  `lattice_a` finite and `> 0`, and an integer `supercell >= 1`. They route
+  through the checked assembler and cap the replicated structure at
+  **1,000,000 atoms**; values that would exceed it return `ValueError` /
+  `{"error": ...}` instead of attempting a huge allocation. `supercell = 1`
+  is the unit cell and `n` produces `n³` copies.

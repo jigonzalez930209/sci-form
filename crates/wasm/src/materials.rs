@@ -26,11 +26,24 @@ pub fn create_unit_cell(a: f64, b: f64, c: f64, alpha: f64, beta: f64, gamma: f6
 #[wasm_bindgen]
 pub fn assemble_framework(
     topology: &str,
-    metal: u8,
+    metal: f64,
     geometry: &str,
     lattice_a: f64,
-    supercell: usize,
+    supercell: f64,
 ) -> String {
+    if !metal.is_finite() || metal.fract() != 0.0 || !(1.0..=118.0).contains(&metal) {
+        return crate::helpers::json_error(&format!(
+            "Invalid 'metal' atomic number {metal}. Supported: 1..=118."
+        ));
+    }
+    if !lattice_a.is_finite() || lattice_a <= 0.0 {
+        return crate::helpers::json_error("lattice_a must be finite and > 0");
+    }
+    if !supercell.is_finite() || supercell < 1.0 || supercell.fract() != 0.0 {
+        return crate::helpers::json_error("supercell must be a finite integer >= 1");
+    }
+    let metal = metal as u8;
+    let supercell = supercell as usize;
     let geom = match geometry {
         "linear" => sci_form::materials::CoordinationGeometry::Linear,
         "trigonal" => sci_form::materials::CoordinationGeometry::Trigonal,
@@ -58,8 +71,30 @@ pub fn assemble_framework(
     let node = sci_form::materials::Sbu::metal_node(metal, 0.0, geom);
     let linker = sci_form::materials::Sbu::linear_linker(&[6, 6], 1.4, "carboxylate");
     let cell = sci_form::materials::UnitCell::cubic(lattice_a);
-    let mut structure = sci_form::assemble_framework(&node, &linker, &topo, &cell);
+    let mut structure = match sci_form::materials::assemble_framework_with_linkers_checked(
+        &node,
+        std::slice::from_ref(&linker),
+        &topo,
+        &cell,
+    ) {
+        Ok(structure) => structure,
+        Err(error) => return crate::helpers::json_error(&error),
+    };
     if supercell > 1 {
+        let cells = match supercell.checked_pow(3) {
+            Some(cells) => cells,
+            None => return crate::helpers::json_error("supercell is too large"),
+        };
+        let atoms = match structure.num_atoms().checked_mul(cells) {
+            Some(atoms) => atoms,
+            None => return crate::helpers::json_error("supercell is too large"),
+        };
+        if atoms > sci_form::materials::MAX_FRAMEWORK_ATOMS {
+            return crate::helpers::json_error(&format!(
+                "supercell {supercell} would contain {atoms} atoms; maximum is {}",
+                sci_form::materials::MAX_FRAMEWORK_ATOMS
+            ));
+        }
         structure = structure.make_supercell(supercell, supercell, supercell);
     }
     crate::helpers::serialize_or_error(&structure)

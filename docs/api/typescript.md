@@ -1531,7 +1531,10 @@ function assemble_framework(topology: string, metal: number, geometry: string, l
 
 `topology` is any name accepted by `Topology::from_name` (`pcu`, `dia`, `sql`,
 `bcu`, `fcu`, `acs`, `afw`, `sod`, `pts`, `xah`, `tfy`); `geometry` is `linear`,
-`trigonal`, `tetrahedral`, `square_planar` or `octahedral`. Returns
+`trigonal`, `tetrahedral`, `square_planar` or `octahedral`. `metal` must be an
+atomic number in `1..=118`, `lattice_a` finite and positive, and `supercell` an
+integer `>= 1`; the replicated structure is capped at 1,000,000 atoms. Invalid
+inputs return `{"error": ...}`. Returns
 `{cell: {lattice}, atoms: [{element, frac_coords}], labels}`. This wrapper uses
 one carboxylate linker; per-edge-type linker selection is Rust-only
 (`assemble_framework_with_linkers`).

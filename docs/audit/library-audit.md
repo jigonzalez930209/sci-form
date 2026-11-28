@@ -158,37 +158,46 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-150 | `compute_redox_potential_relative` / `compute_redox_potential` (Rust/Python/WASM) | FIXED | **Behaviour:** the self-reference acetic-acid pair returns `potential_vs_reference_v=0.0` with `reference.potential_v=0`; a reference potential of `0.5 V` returns exactly `0.5 V` for the same couple. The absolute cycle remains `absolute_potential_v=-18.445112550288258 V` and `potential_vs_reference_v=-22.88511255028826 V` (SHE at 4.44 V), differing by exactly 4.44 V. **Fixes:** WASM took `n_electrons` as `u32`, so `1.5` was silently truncated to `1`; Python raised `OverflowError` for `-1` and `TypeError` for `1.5`. Both wrappers now take a floating value, require a finite integer in `1..=4` and return `ValueError`/`{"error": ...}` otherwise. Empty reference oxidised/reduced SMILES are rejected before target work; the reference potential must be finite and the reference transfer count must match the target. Python discarded the reference summary; `RedoxResult.reference` now exposes `RedoxReferenceResult` (potential, ΔG, selected energies and spreads). State conformer energies, ALPB terms, charges, coordinates and summaries are finite-checked (shared with LIB-149). **Docs:** [pKa and redox](/algorithm/redox-pka) documents the relative redox formula, self-reference/shift invariants, `n_electrons` range, reference validation, Python/WASM signatures, `RedoxReferenceResult` and a Mermaid target/reference→ΔG→E diagram; Python/TypeScript APIs document the result fields and errors. **Tests:** new Rust `relative_redox_self_reference_and_validation` (self 0.5 V, mismatch electrons, empty reference, n=0/5), expanded Python pKa/redox test (reference summary, 0.5 V shift, invalid n, empty reference, infinite potential) and Node redox matrix (fractional/negative n, reference summary, shift, empty reference, infinity). |
 | LIB-151 | `get_*` aliases + WASM validator/chart aliases | FIXED | **Behaviour:** `get_eht_support`/`get_system_capabilities`/`get_system_method_plan` are byte-identical to their canonical names for valid, empty, `Z=0`, `Z=119` and malformed JSON inputs; the Rust deprecated aliases match the canonical functions. `validate_electron_count(64,4,8)=true`, `(65,4,8)=false`, zero bands/k-points false, and the saturating capacity accepts huge band/k-point counts. **Fixes:** WASM/Python `validate_electron_count` took `usize`, so `4.5` bands was truncated to 4 and `NaN` was accepted; it now takes `f64` and requires three finite non-negative integers, returning `{"error": ...}`/`ValueError` otherwise. The capacity uses saturating multiplication instead of wrapping `2 * n_bands * n_kpoints`. The historical `_wasm` names (`validate_electron_count_wasm`, `validate_kmesh_weights_wasm`, `chart_to_json_wasm`, `chart_from_json_wasm`, `validate_chart_schema_wasm`, `pack_chart_payload_wasm`) are pinned as exact aliases of the canonical names. **Docs:** TypeScript naming/validator sections and the Python periodic-validator section document the integer/range/overflow contracts and alias spellings. **Tests:** Rust `deprecated_get_aliases_match_their_canonical_functions`, Node get-alias parity matrix (valid/empty/invalid), Node capacity validator matrix (fractional/negative/NaN/infinity/saturation) and chart/`_wasm` alias parity. |
 | LIB-152 | `compute_edl_chart` chart-output invariant (Python/WASM) | FIXED | **Context:** LIB-082 already audited the basic NaN/zero/negative EDL-chart input taxonomy. This follow-up closes the remaining **finite-but-extreme** path. **Behaviour:** the valid 0.2 V/0.1 M chart has two series (`potential`/V and `charge_density`/C·m⁻³), equal x/y lengths, finite values and starts at `[0.20000000000000007, 0.1889214584530636]` V. **Fix:** finite extremes such as `10^6 V` or a `10^300 M` ionic strength produced `inf`/`NaN` charge-density values; Python returned them directly and WASM serialised them as JSON `null`. The wrappers now run `ChartPayload::validate()` and return `ValueError`/`{"error": ...}` when any series is ragged or non-finite. **Docs:** [alpha](/experimental/alpha) documents the whole-chart finiteness contract and corrects the title example to `EDL profile (Gouy-Chapman)`. **Tests:** expanded Python/Node EDL chart tests with series lengths, units, finiteness, deprecated `edl_chart` parity and the `10^6 V`/`10^300 M` rejection cases. |
+| LIB-153 | `assemble_framework` (Rust/Python/WASM) | FIXED | **Behaviour:** the `pcu`/Zn/octahedral/10 Å unit cell has 7 atoms (`[6, 30]`), and `supercell=2` returns 56 atoms (8×). **Fixes:** Python/WASM accepted `metal=0`/`119` and emitted invalid atomic numbers; `lattice_a=0/-10/NaN` produced a singular cell with `null` fractional coordinates; `supercell=0` divided by zero, `-1` aborted WASM, and `1.5` was truncated. Both wrappers now validate `metal` as an integer in `1..=118`, `lattice_a` finite/positive and `supercell` as an integer `>= 1`, route through `assemble_framework_with_linkers_checked` (SBU/cell/topology validation) and cap the replicated structure at **1,000,000 atoms** with a checked `supercell³`/atom-count calculation. The Rust unchecked single-linker entry point keeps its documented precondition; the new `MAX_FRAMEWORK_ATOMS` constant is the shared cap. **Docs:** [materials assembly](/algorithm/materials-assembly) documents the wrapper preflight, the atom cap and the `n³` scaling; Python/TypeScript API pages document the accepted ranges. **Tests:** expanded Python `test_assemble_framework` (valid 7/56 atoms, finite coordinates/elements, invalid metal/cell/supercell/cap) and new Node framework-assembly matrix. |
 
 ## Inventory reconciliation (2026-11-28)
 
 The machine-generated `export-inventory.md` lists 115 Rust root functions,
-177 Python names and 240 WASM exports. A text-level diff against the LIB,
-CLI and surface registries leaves **20 Rust / 32 Python / 69 WASM** names not
-mentioned verbatim. This is an upper bound on the remaining queue: many are
-deprecated aliases, `*_seed64`/`*_typed`/`*_wasm` variants, or commands already
-audited through the 120-row CLI inventory.
+177 Python names and 240 WASM exports. A fresh text-level diff against the LIB,
+CLI and surface registries now leaves **7 Rust / 13 Python / 37 WASM** names
+not mentioned verbatim (previously 20/32/69). This is an upper bound: several
+are deprecated aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands
+already audited through the CLI inventory.
 
-Canonical library-only candidates still to audit individually (check the CLI
-catalog and surface audit before opening a row):
+Rust canonical names still without a dedicated row (first candidate first):
 
-- Metadata/planning: `get_eht_support`, `get_system_capabilities`,
-  `get_system_method_plan` (aliases audited with their canonical rows).
-- Zero-copy/worker helpers: none remaining; `embed_coords_into`,
-  `estimate_workers`, `pack_conformers`, `pack_batch_arrow` and
-  `split_worker_tasks` are closed by LIB-142–LIB-144.
-- SMIRKS: closed by LIB-145 (`parse_smirks`, `apply_smirks`).
-- Reweighting: closed by LIB-146 (`reweight_free_energy`,
-  `reweight_free_energy_correlated`; the 2D wrapper taxonomy was corrected).
-- Alias/validator queue: `get_*` and WASM validator/chart aliases are closed by
-  LIB-151. `compute_edl_chart` output finiteness is closed by LIB-152 on top of
-  the earlier LIB-082 input audit; the remaining chart builders keep their
-  existing LIB-076–LIB-083 coverage.
-- Electronic/materials extras: closed by LIB-147–LIB-150.
-- WASM aliases/wrappers whose core implementation was audited but the wrapper
-  itself not exercised: `neb_single_point_energy`, `neb_energy_and_gradient`,
-  `compute_neb_path_with_method`, `compute_molecular_descriptors`,
-  `compute_ml_properties`, `search_conformers_with_uff_seed64`,
-  `pack_chart_payload_wasm`.
+- `compute_pm3_gradient`
+- `compute_xtb_gradient`
+- `discover_template_network`
+- `predict_ensemble`
+- `predict_ensemble_from_smiles`
+- `predict_nmr_shifts`
+- `to_canonical_smiles`
+
+Python names not mentioned verbatim are mostly the corresponding wrappers or
+aliases (`compute_pm3_gradient`, `compute_xtb_gradient`, `predict_ensemble`,
+`predict_nmr_shifts`, `to_canonical_smiles`, `compute_arrhenius_chart`,
+`compute_gcs_profile`, the space-group helpers and the training helpers).
+
+WASM names not mentioned verbatim are dominated by historical spellings:
+`*_seed64`, `*_typed`, `*_wasm`, `eht_or_uff_fallback`, `embed_coords*`,
+`eht_orbital_grid*`, `parse_smiles` and the space-group/periodic wrappers.
+They remain to be either exercised by a dedicated regression or documented as
+byte-identical aliases.
+
+Audited from this queue since the last reconciliation:
+
+- LIB-142–LIB-144: zero-copy/worker helpers.
+- LIB-145: SMARTS/SMIRKS.
+- LIB-146: reweighting.
+- LIB-147–LIB-150: HF-3c, WebGPU status and pKa/redox relatives.
+- LIB-151–LIB-152: `get_*`, validators/chart aliases and EDL chart finiteness.
+- LIB-153: `assemble_framework`.
 
 CLI-covered names are not repeated as library-only rows: `compute_gfn1`,
 `compute_gfn2`, `compute_hf3c`, `compute_pm3`, `compute_xtb` and their
@@ -196,6 +205,5 @@ gradients, `create_unit_cell`, `write_cif`, the space-group helpers,
 `optimize_framework`, `optimize_geometry_eht`, `extract_kinetics_diagnostics`,
 `validate_electron_count`, chart builders and the periodic validation helpers.
 
-The first canonical name from this queue was audited as **LIB-139**
-(`refine_barrier_with_gsm`), including its Python/WASM adapters. `compute_reaction_dynamics`
-remains **BLOCKED** under LIB-010 pending graph-isomorphism atom mapping.
+`compute_reaction_dynamics` remains **BLOCKED** under LIB-010 pending
+graph-isomorphism atom mapping.
