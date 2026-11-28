@@ -888,11 +888,15 @@ pub fn compute_simplified_neb_path_configurable(
 ///
 /// # Errors
 ///
+/// - `"empty SMILES: at least one atom is required"` for blank input.
 /// - The error of [`NebBackend::from_method`] when `method` names an unknown
 ///   energy backend.
 /// - The SMILES parser's error message when `smiles` cannot be parsed.
 /// - `"coords length {n} != 3 * atoms {m}"` when the coordinate array does not
 ///   hold exactly three coordinates per atom.
+/// - `"coordinate {i} is not finite"` when any coordinate is NaN or infinite.
+/// - `"NEB backend '{method}' returned a non-finite energy"` when the backend
+///   itself produces NaN/infinity.
 /// - Any error raised by the selected energy backend.
 fn validate_neb_coords(coords: &[f64], n_xyz: usize) -> Result<(), String> {
     if coords.len() != n_xyz {
@@ -915,6 +919,9 @@ fn validate_neb_coords(coords: &[f64], n_xyz: usize) -> Result<(), String> {
 }
 
 pub fn neb_backend_energy_kcal(method: &str, smiles: &str, coords: &[f64]) -> Result<f64, String> {
+    if smiles.trim().is_empty() {
+        return Err("empty SMILES: at least one atom is required".to_string());
+    }
     let backend = NebBackend::from_method(method)?;
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = mol.graph.node_count();
@@ -923,24 +930,37 @@ pub fn neb_backend_energy_kcal(method: &str, smiles: &str, coords: &[f64]) -> Re
     let elements: Vec<u8> = (0..n_atoms)
         .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
         .collect();
-    neb_energy_kcal(backend, smiles, &elements, &mol, coords)
+    let energy = neb_energy_kcal(backend, smiles, &elements, &mol, coords)?;
+    if !energy.is_finite() {
+        return Err(format!(
+            "NEB backend '{method}' returned a non-finite energy"
+        ));
+    }
+    Ok(energy)
 }
 
 /// Compute energy and return both energy (kcal/mol) and flat gradient (kcal/mol/Å).
 ///
 /// # Errors
 ///
+/// - `"empty SMILES: at least one atom is required"` for blank input.
 /// - The error of [`NebBackend::from_method`] when `method` names an unknown
 ///   energy backend.
 /// - The SMILES parser's error message when `smiles` cannot be parsed.
 /// - `"coords length {n} != 3 * atoms {m}"` when the coordinate array does not
 ///   hold exactly three coordinates per atom.
+/// - `"coordinate {i} is not finite"` when any coordinate is NaN or infinite.
+/// - A non-finite energy or gradient, or a gradient whose length differs from
+///   `3 * n_atoms`, is reported as a backend error instead of being returned.
 /// - Any error raised by the selected energy backend.
 pub fn neb_backend_energy_and_gradient(
     method: &str,
     smiles: &str,
     coords: &[f64],
 ) -> Result<(f64, Vec<f64>), String> {
+    if smiles.trim().is_empty() {
+        return Err("empty SMILES: at least one atom is required".to_string());
+    }
     let backend = NebBackend::from_method(method)?;
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = mol.graph.node_count();
@@ -951,6 +971,26 @@ pub fn neb_backend_energy_and_gradient(
         .collect();
     let mut grad = vec![0.0f64; n_xyz];
     let energy = neb_energy_and_gradient(backend, smiles, &elements, &mol, coords, &mut grad)?;
+    if !energy.is_finite() {
+        return Err(format!(
+            "NEB backend '{method}' returned a non-finite energy"
+        ));
+    }
+    if grad.len() != n_xyz {
+        return Err(format!(
+            "NEB backend '{method}' returned {} gradient values; expected {n_xyz}",
+            grad.len()
+        ));
+    }
+    if let Some((index, value)) = grad
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "NEB backend '{method}' returned a non-finite gradient at {index} ({value})"
+        ));
+    }
     Ok((energy, grad))
 }
 
@@ -2282,6 +2322,25 @@ mod tests {
                 atomic_mass_amu(z)
             );
         }
+    }
+
+    #[test]
+    fn test_neb_backend_single_point_validation() {
+        let coords = vec![0.0; 27];
+        assert!(super::neb_backend_energy_kcal("uff", "", &[]).is_err());
+        assert!(super::neb_backend_energy_kcal("uff", "   ", &[]).is_err());
+        assert!(super::neb_backend_energy_kcal("nope", "CCO", &coords).is_err());
+        assert!(super::neb_backend_energy_kcal("uff", "CCO", &[]).is_err());
+        let mut nan_coords = coords.clone();
+        nan_coords[4] = f64::NAN;
+        assert!(super::neb_backend_energy_kcal("uff", "CCO", &nan_coords)
+            .unwrap_err()
+            .contains("not finite"));
+        assert!(super::neb_backend_energy_and_gradient("", "CCO", &coords).is_err());
+        assert!(super::neb_backend_energy_and_gradient("uff", "", &[])
+            .unwrap_err()
+            .contains("empty SMILES"));
+        assert!(super::neb_backend_energy_and_gradient("uff", "CCO", &coords).is_ok());
     }
 
     #[test]

@@ -3720,6 +3720,35 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   }
 });
 
+test('NEB single-point energy and gradient validate input', () => {
+  const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const energy = JSON.parse(wasm.neb_single_point_energy('uff', 'CCO', coords));
+  assert(!energy.error, `NEB energy error: ${energy.error}`);
+  assert(Math.abs(energy.energy - 6.993048432903878) < 1e-9, 'NEB UFF energy');
+  assert(energy.method === 'uff', 'NEB energy method');
+
+  const gradient = JSON.parse(wasm.neb_energy_and_gradient('uff', 'CCO', coords));
+  assert(!gradient.error, `NEB gradient error: ${gradient.error}`);
+  assert(Math.abs(gradient.energy - 6.993048432903878) < 1e-9, 'NEB gradient energy');
+  assert(gradient.gradient.length === 27, 'NEB gradient length');
+  assert(gradient.gradient.every(Number.isFinite), 'NEB gradient finite');
+
+  for (const [method, smiles, geometry] of [
+    ['uff', '', '[]'],
+    ['nope', 'CCO', coords],
+    ['uff', 'CCO', '[]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.neb_single_point_energy(method, smiles, geometry)).error !== undefined,
+      `invalid NEB energy ${method}/${smiles} must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.neb_energy_and_gradient(method, smiles, geometry)).error !== undefined,
+      `invalid NEB gradient ${method}/${smiles} must be an error`,
+    );
+  }
+});
+
 test('UFF simplified NEB validates counts and coordinate lengths', () => {
   const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
   const path = JSON.parse(wasm.compute_simplified_neb_path('CCO', coords, coords, 5, 2, 0.1, 0.01));

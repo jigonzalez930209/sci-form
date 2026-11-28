@@ -78,11 +78,15 @@ one gradient triple per atom in input order.
 - Coordinates must contain exactly `3 × n_atoms` finite values.
 - `n_images` must be an integer in `2..=1000`; `n_iter` must be an integer ≥ 1.
 - `spring_k` must be finite and ≥ 0; `step_size` finite and > 0.
-- Empty or malformed SMILES and unknown backends are rejected.
+- Empty or malformed SMILES and unknown backends are rejected by the path
+  builders, `neb-energy` and `neb-gradient`.
+- Single-point energy and gradient reject non-finite coordinates, a non-finite
+  backend energy and a gradient whose length is not `3 × n_atoms`.
 - WASM takes `n_images`/`n_iter` as numbers and rejects negative, fractional,
   `NaN` and infinite values with `{"error": ...}` instead of wrapping them.
 - Python exposes the UFF-only `compute_simplified_neb_path`; the configurable
-  backend selector is Rust/WASM only.
+  backend selector and the single-point energy/gradient queries are Rust/WASM/CLI
+  only.
 - The backend gradients are the same validated gradients used by
   `pm3-gradient`, `xtb-gradient` and the force fields; there is no separate
   CI-NEB or transition-state gate.
@@ -96,5 +100,5 @@ one gradient triple per atom in input order.
 |---|---|
 | CLI | `simplified-neb-path`, `neb-energy`, `neb-gradient` |
 | Rust | `compute_simplified_neb_path_configurable`, `neb_backend_energy_kcal`, `neb_backend_energy_and_gradient` |
-| Python | `compute_simplified_neb_path` (UFF), `neb_energy`, `neb_gradient` |
+| Python | `compute_simplified_neb_path` (UFF) |
 | WASM | `compute_neb_path_with_method`, `compute_simplified_neb_path`, `neb_single_point_energy`, `neb_energy_and_gradient` |

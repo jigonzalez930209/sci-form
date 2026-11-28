@@ -1645,6 +1645,9 @@ function neb_energy_and_gradient(method: string, smiles: string, coords_json: st
 
 `{"energy": <f64> (kcal/mol), "method": "<str>"}` and
 `{"energy": <f64> (kcal/mol), "gradient": [<f64>...], "method": "<str>"}`.
+Empty/malformed SMILES, unknown backends and coordinates whose length is not
+`3 × n_atoms` return `{"error": ...}`; the gradient has one triple per atom in
+input order.
 
 ### `list_neb_backends`
 

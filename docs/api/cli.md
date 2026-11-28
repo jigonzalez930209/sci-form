@@ -2190,7 +2190,7 @@ sci-form simplified-neb-path [OPTIONS] <SMILES> <START_COORDS> <END_COORDS>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--n-images <N>` | `8` | Number of images along the path (≥ 2) |
+| `--n-images <N>` | `8` | Number of images along the path (`2..=1000`) |
 | `--n-iter <N>` | `50` | Number of relaxation iterations (> 0) |
 | `--spring-k <F>` | `0.1` | Harmonic spring constant between adjacent images (finite, ≥ 0; 0 disables coupling) |
 | `--step-size <F>` | `0.01` | Cartesian update step size (finite, > 0) |
@@ -2236,6 +2236,10 @@ sci-form neb-gradient [OPTIONS] <SMILES> <COORDS_JSON>
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--method <M>` | `uff` | Energy backend: `uff`, `mmff94`, `pm3`, `xtb`, `gfn1`, `gfn2`, `hf3c` |
+
+Blank or malformed SMILES, an unknown backend and coordinates whose length is
+not `3 × n_atoms` are rejected with a non-zero exit status. The gradient array
+holds one triple per atom in input order.
 
 ```bash
 $ sci-form neb-energy "CCO" "$COORDS"
