@@ -471,22 +471,44 @@ pub fn refine_barrier_with_gsm(
     method: &str,
     config: &crate::gsm::GsmConfig,
 ) -> Result<BarrierRefinementResult, SciFormError> {
-    if reactant_coords.len() != product_coords.len()
-        || reactant_coords.is_empty()
-        || !reactant_coords.len().is_multiple_of(3)
-    {
-        return Err(SciFormError::geometry(
-            "reactant and product coordinates must be equal-length flat 3N arrays",
+    config.validate().map_err(SciFormError::validation)?;
+    crate::dynamics::NebBackend::from_method(method).map_err(SciFormError::validation)?;
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
         ));
     }
+    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let elements: Vec<u8> = mol.graph.node_weights().map(|atom| atom.element).collect();
+    crate::validation::validate_flat_geometry(&elements, reactant_coords)?;
+    crate::validation::validate_flat_geometry(&elements, product_coords)?;
+
+    let first_error = std::cell::RefCell::new(None::<SciFormError>);
     let energy_fn = |coords: &[f64]| -> f64 {
-        crate::neb_backend_energy_kcal(method, smiles, coords).unwrap_or(f64::INFINITY)
+        match crate::neb_backend_energy_kcal(method, smiles, coords) {
+            Ok(energy) => energy,
+            Err(error) => {
+                let mut slot = first_error.borrow_mut();
+                if slot.is_none() {
+                    *slot = Some(error);
+                }
+                f64::INFINITY
+            }
+        }
     };
     let result =
         crate::gsm::find_transition_state(reactant_coords, product_coords, &energy_fn, config);
-    if !result.activation_energy.is_finite() {
+    if let Some(error) = first_error.into_inner() {
+        return Err(error);
+    }
+    if !result.activation_energy.is_finite() || result.activation_energy.abs() > 1.0e12 {
         return Err(SciFormError::numerical(
-            "GSM barrier refinement produced a non-finite activation energy",
+            "GSM barrier refinement produced a non-finite or non-physical activation energy",
+        ));
+    }
+    if !result.ts_energy.is_finite() {
+        return Err(SciFormError::numerical(
+            "GSM barrier refinement produced a non-finite transition-state energy",
         ));
     }
     Ok(BarrierRefinementResult {
@@ -804,6 +826,52 @@ mod tests {
             Box::new(TemplateRule::new("C1", &["C"], &["CC"], 0.05, Some(1.0e12)).unwrap()),
             Box::new(TemplateRule::new("C2", &["CC"], &["CCC"], 0.05, Some(1.0e12)).unwrap()),
         ]
+    }
+
+    #[test]
+    fn refine_barrier_validates_inputs_and_returns_finite() {
+        let config = crate::gsm::GsmConfig {
+            max_nodes: 3,
+            max_iter: 2,
+            step_size: 0.1,
+            ..Default::default()
+        };
+        let reactant = [0.0, 0.0, 0.0, 0.74, 0.0, 0.0];
+        let product = [0.0, 0.0, 0.0, 1.2, 0.0, 0.0];
+        let result = refine_barrier_with_gsm("[H][H]", &reactant, &product, "uff", &config)
+            .expect("H2 UFF refinement should succeed");
+        assert!(result.barrier_kcal_mol.is_finite());
+        assert!(result.barrier_ev.is_finite());
+        assert!(result.ts_energy_kcal_mol.is_finite());
+        assert!(result.n_nodes >= 2);
+
+        assert!(refine_barrier_with_gsm("", &reactant, &product, "uff", &config).is_err());
+        assert!(
+            refine_barrier_with_gsm("not_a_smiles", &reactant, &product, "uff", &config).is_err()
+        );
+        assert!(refine_barrier_with_gsm("[H][H]", &reactant, &product, "nope", &config).is_err());
+        assert!(
+            refine_barrier_with_gsm("[H][H]", &reactant[..5], &product, "uff", &config).is_err()
+        );
+        assert!(
+            refine_barrier_with_gsm("[H][H]", &reactant, &product[..5], "uff", &config).is_err()
+        );
+        assert!(refine_barrier_with_gsm("[H][H]", &[], &[], "uff", &config).is_err());
+        assert!(refine_barrier_with_gsm(
+            "[H][H]",
+            &[0.0, 0.0, 0.0, f64::NAN, 0.0, 0.0],
+            &product,
+            "uff",
+            &config
+        )
+        .is_err());
+        let bad_config = crate::gsm::GsmConfig {
+            max_nodes: 2,
+            ..config
+        };
+        assert!(
+            refine_barrier_with_gsm("[H][H]", &reactant, &product, "uff", &bad_config).is_err()
+        );
     }
 
     #[test]

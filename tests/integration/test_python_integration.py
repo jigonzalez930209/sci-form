@@ -3131,6 +3131,30 @@ def test_bond_orders_and_metal_topology():
             sci_form.compute_topology([invalid_z], [0.0, 0.0, 0.0])
 
 
+def test_refine_barrier_with_gsm_contract():
+    config = json.dumps({"max_nodes": 3, "max_iter": 2, "step_size": 0.1})
+    result = json.loads(
+        sci_form.refine_barrier_with_gsm(
+            "[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", config
+        )
+    )
+    assert result["barrier_ev"] == pytest.approx(0.05800377327557044, abs=1e-12)
+    assert result["barrier_kcal_mol"] == pytest.approx(1.337598848091681, abs=1e-12)
+    assert result["ts_energy_kcal_mol"] == pytest.approx(1.8233085007320669, abs=1e-12)
+    assert result["n_nodes"] == 3
+    assert result["energy_evaluations"] == 276
+
+    for args in [
+        ("[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "nope", config),
+        ("", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", config),
+        ("[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", config),
+        ("[H][H]", [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", config),
+        ("[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", json.dumps({"max_nodes": 2})),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.refine_barrier_with_gsm(*args)
+
+
 def test_ecfp_batch_contract():
     batch = sci_form.compute_ecfp_batch(["CCO", "c1ccccc1"], 2, 1024)
     assert [fp.n_bits for fp in batch] == [1024, 1024]

@@ -2296,6 +2296,30 @@ test('ANI-TM AEVs validate elements, geometry and length', () => {
   }
 });
 
+test('GSM barrier refinement validates geometry, method and config', () => {
+  const config = JSON.stringify({ max_nodes: 3, max_iter: 2, step_size: 0.1 });
+  const reactants = '[0,0,0,0.74,0,0]';
+  const products = '[0,0,0,1.2,0,0]';
+  const result = JSON.parse(wasm.refine_barrier_with_gsm('[H][H]', reactants, products, 'uff', config));
+  assert(!result.error, `GSM refinement error: ${result.error}`);
+  assert(Math.abs(result.barrier_ev - 0.05800377327557044) < 1e-12, 'GSM barrier eV');
+  assert(Math.abs(result.barrier_kcal_mol - 1.337598848091681) < 1e-12, 'GSM barrier kcal');
+  assert(result.n_nodes === 3 && result.energy_evaluations === 276, 'GSM path metadata');
+
+  for (const [smiles, reactant, product, method, cfg] of [
+    ['[H][H]', reactants, products, 'nope', config],
+    ['', reactants, products, 'uff', config],
+    ['[H][H]', '[0,0,0,0.74,0]', products, 'uff', config],
+    ['[H][H]', '[0,0,0,NaN,0,0]', products, 'uff', config],
+    ['[H][H]', reactants, products, 'uff', JSON.stringify({ max_nodes: 2 })],
+  ]) {
+    assert(
+      JSON.parse(wasm.refine_barrier_with_gsm(smiles, reactant, product, method, cfg)).error !== undefined,
+      'invalid GSM refinement input must be an error',
+    );
+  }
+});
+
 test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
   const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));

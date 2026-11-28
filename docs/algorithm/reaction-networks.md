@@ -109,8 +109,13 @@ println!("{:.3} eV", refined.barrier_ev);
 
 The barrier is `E(TS) − E(reactant)` in kcal/mol converted to eV. The caller
 must supply matching atom counts and a backend supported by
-`neb_backend_energy_kcal`. MBH refinement is not yet wired into the network
-edge.
+`neb_backend_energy_kcal`. Empty/malformed SMILES, non-finite or wrong-length
+coordinates, an unknown backend and invalid `GsmConfig` controls are rejected
+before the string run; backend evaluation failures are propagated instead of
+becoming an infinite barrier. H₂ with UFF (`max_nodes=3`, `max_iter=2`,
+`step_size=0.1`, 0.74→1.20 Å) gives barrier `0.05800377327557044 eV`
+(`1.337598848091681 kcal/mol`), TS `1.8233085007320669 kcal/mol`, 3 nodes and
+276 energy evaluations. MBH refinement is not yet wired into the network edge.
 
 ## Discovery
 

@@ -324,7 +324,7 @@ fn refine_barrier_with_gsm(
         method,
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(crate::errors::core_error)?;
     to_json(&result)
 }
 
