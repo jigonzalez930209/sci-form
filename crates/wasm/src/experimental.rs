@@ -1678,6 +1678,11 @@ pub fn compute_arrhenius_chart(temperatures_json: &str, rates_json: &str) -> Str
             y_unit: "ln(s⁻¹)".into(),
         }],
     };
+    if let Err(error) = chart.validate() {
+        return json_error(&format!(
+            "Arrhenius projection is not finite; check subnormal temperatures/rates: {error}"
+        ));
+    }
     chart_json(&chart)
 }
 

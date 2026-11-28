@@ -683,15 +683,27 @@ test('Chart builders validate inputs and return real series', () => {
   const arrhenius = JSON.parse(
     wasm.compute_arrhenius_chart('[300,400,500]', '[0.001,0.1,5]'),
   );
+  assert(arrhenius.title === 'Arrhenius Plot' && arrhenius.series[0].series_id === 'arrhenius', 'Arrhenius metadata');
   assert(arrhenius.series[0].x[0] === 1000 / 300, 'x = 1000/T');
   assert(
-    JSON.parse(wasm.compute_arrhenius_chart('[0,400]', '[1,2]')).error !== undefined,
-    'zero temperature must be an error',
+    JSON.stringify(arrhenius.series[0].y) === JSON.stringify([Math.log(0.001), Math.log(0.1), Math.log(5)]),
+    'y = ln(k)',
   );
-  assert(
-    JSON.parse(wasm.compute_arrhenius_chart('[300]', '[0]')).error !== undefined,
-    'zero rate must be an error',
-  );
+  assert(arrhenius.series[0].x_unit === '1000/K' && arrhenius.series[0].y_unit === 'ln(s⁻¹)', 'Arrhenius units');
+  for (const [temps, rates] of [
+    ['[0,400]', '[1,2]'],
+    ['[300]', '[0]'],
+    ['[300,400]', '[1]'],
+    ['[]', '[]'],
+    ['[null]', '[1]'],
+    ['[300]', '[null]'],
+    ['[5e-324]', '[1]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_arrhenius_chart(temps, rates)).error !== undefined,
+      `invalid Arrhenius input ${temps}/${rates} must be an error`,
+    );
+  }
 
   const portrait = JSON.parse(wasm.compute_phase_portrait_chart('', 3));
   assert(portrait.series[0].x.length === 3, `frames = ${portrait.series[0].x.length}`);

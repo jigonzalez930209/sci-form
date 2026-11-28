@@ -2072,11 +2072,27 @@ def test_chart_builders_validate_and_report_series():
     )
 
     arrhenius = sci_form.compute_arrhenius_chart([300.0, 400.0, 500.0], [0.001, 0.1, 5.0])
+    assert arrhenius.title == "Arrhenius Plot"
+    assert arrhenius.series[0].series_id == "arrhenius"
     assert arrhenius.series[0].x == [1000.0 / 300.0, 2.5, 2.0]
-    with pytest.raises(ValueError):
-        sci_form.compute_arrhenius_chart([0.0, 400.0], [1.0, 2.0])
-    with pytest.raises(ValueError):
-        sci_form.compute_arrhenius_chart([300.0], [0.0])
+    assert arrhenius.series[0].y == pytest.approx(
+        [math.log(0.001), math.log(0.1), math.log(5.0)], abs=1e-15
+    )
+    assert (arrhenius.series[0].x_unit, arrhenius.series[0].y_unit) == (
+        "1000/K",
+        "ln(s⁻¹)",
+    )
+    for temps, rates in [
+        ([0.0, 400.0], [1.0, 2.0]),
+        ([300.0], [0.0]),
+        ([300.0, 400.0], [1.0]),
+        ([], []),
+        ([float("nan")], [1.0]),
+        ([300.0], [float("inf")]),
+        ([5e-324], [1.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_arrhenius_chart(temps, rates)
 
     portrait = sci_form.compute_phase_portrait_chart(n_steps=5)
     assert portrait.title == "Phase Portrait"

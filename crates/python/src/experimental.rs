@@ -1870,6 +1870,7 @@ mod alpha_kinetics_chart_py {
                 y_unit: "ln(s⁻¹)".into(),
             }],
         };
+        chart.validate().map_err(crate::errors::value_error)?;
         Ok(to_py_chart(&chart))
     }
 

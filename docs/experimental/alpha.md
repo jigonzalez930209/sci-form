@@ -1060,6 +1060,12 @@ k-points, values and vectors; BZ weights must be finite and non-negative.
 invalid tolerance instead of accepting a negative-weight sum. Python raises
 `ValueError` for the non-boolean entry points; WASM returns `{"error": "..."}`.
 
+`compute_arrhenius_chart` requires equal-length, non-empty arrays of finite
+positive temperatures (K) and rates (s⁻¹). It returns the `arrhenius` series
+`x = 1000/T` (1000/K) and `y = ln(k)` (ln(s⁻¹)); the whole chart must be finite,
+so subnormal temperatures that make `1000/T` overflow return an error instead
+of `null`/`inf` points.
+
 `compute_dos_chart` requires equal-length, non-empty, finite arrays with
 strictly increasing energies and non-negative DOS; it returns a single `dos`
 series with eV / a.u. units. `compute_edl_chart` requires a finite surface
