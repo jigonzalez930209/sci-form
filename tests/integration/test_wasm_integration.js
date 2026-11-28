@@ -3720,6 +3720,33 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   }
 });
 
+test('UFF simplified NEB validates counts and coordinate lengths', () => {
+  const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const path = JSON.parse(wasm.compute_simplified_neb_path('CCO', coords, coords, 5, 2, 0.1, 0.01));
+  assert(!path.error, `UFF NEB error: ${path.error}`);
+  assert(path.images.length === 5, 'five UFF NEB images');
+  assert(path.images.every((image) => Number.isFinite(image.potential_energy_kcal_mol)), 'finite UFF NEB energies');
+  assert(path.notes.length === 2, 'UFF NEB notes');
+
+  for (const [images, iter] of [[0, 1], [1, 1], [-1, 1], [1.5, 1], [1001, 1], [5, 0], [5, -1], [5, 1.5]]) {
+    assert(
+      JSON.parse(
+        wasm.compute_simplified_neb_path('CCO', coords, coords, images, iter, 0.1, 0.01),
+      ).error !== undefined,
+      `invalid UFF NEB counts ${images}/${iter} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_simplified_neb_path('', coords, coords, 5, 2, 0.1, 0.01)).error !== undefined,
+    'empty UFF NEB SMILES must be an error',
+  );
+  const short = JSON.stringify(JSON.parse(coords).slice(0, -1));
+  assert(
+    JSON.parse(wasm.compute_simplified_neb_path('CCO', short, coords, 5, 2, 0.1, 0.01)).error !== undefined,
+    'short UFF NEB coordinates must be an error',
+  );
+});
+
 test('Configurable NEB validates image and iteration counts', () => {
   const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
   const path = JSON.parse(

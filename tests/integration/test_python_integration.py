@@ -3987,6 +3987,23 @@ def test_search_conformers():
 def test_simplified_neb_path():
     path = sci_form.simplified_neb_path("CCO", CCO, CCO, 5)
     assert len(path.images) == 5
+    assert [image.index for image in path.images] == [0, 1, 2, 3, 4]
+    assert all(math.isfinite(image.potential_energy_kcal_mol) for image in path.images)
+    assert len(path.notes) == 2
+
+    for n_images, n_iter in [(0, 1), (1, 1), (-1, 1), (1001, 1), (5, 0), (5, -1)]:
+        with pytest.raises(ValueError):
+            sci_form.compute_simplified_neb_path(
+                "CCO", CCO, CCO, n_images=n_images, n_iter=n_iter
+            )
+    with pytest.raises(ValueError):
+        sci_form.compute_simplified_neb_path("", CCO, CCO, 5)
+    with pytest.raises(ValueError):
+        sci_form.compute_simplified_neb_path("CCO", CCO[:-1], CCO, 5)
+    with pytest.raises(ValueError):
+        sci_form.compute_simplified_neb_path(
+            "CCO", [float("nan")] + CCO[1:], CCO, 5
+        )
 
 
 def test_system_capabilities_and_plan():

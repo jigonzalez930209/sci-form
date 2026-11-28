@@ -180,6 +180,9 @@ fn classify(message: &str) -> SciFormError {
     {
         SciFormError::Numerical(message.to_string())
     } else if lower.contains("coords length")
+        || lower.contains("coords has")
+        || lower.contains("start/end coords")
+        || lower.contains("start/end coordinate")
         || lower.contains("empty geometry")
         || lower.contains("coordinates")
         || lower.contains("non-finite")
@@ -214,6 +217,10 @@ mod tests {
     fn classifies_numerical_and_validation() {
         assert!(SciFormError::from("SCF did not converge").is_numerical());
         assert!(SciFormError::from("coords length 4 != 3 * atoms 2").is_geometry());
+        assert!(
+            SciFormError::from("start/end coords must each have length 27 (3 * n_atoms)")
+                .is_geometry()
+        );
         assert!(
             SciFormError::from("empty geometry: 0 atoms (at least one atom is required)")
                 .is_geometry()

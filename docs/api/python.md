@@ -1830,7 +1830,8 @@ def compute_simplified_neb_path(
 Simplified NEB-like path between two geometries: linear interpolation plus spring-coupled UFF
 gradient relaxation. The configurable-backend variant (`compute_neb_path_with_method`) is
 Rust/WASM only. This is a low-cost exploratory path tool, not a full climbing-image /
-tangent-projected NEB.
+tangent-projected NEB. `n_images` must be an integer in `2..=1000`, `n_iter` an integer ≥ 1;
+empty SMILES, wrong coordinate lengths and non-finite coordinates raise `ValueError`.
 
 > **Deprecated alias:** `simplified_neb_path` → `compute_simplified_neb_path`.
 

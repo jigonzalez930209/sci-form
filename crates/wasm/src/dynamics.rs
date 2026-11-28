@@ -115,11 +115,19 @@ pub fn compute_simplified_neb_path(
     smiles: &str,
     start_coords_json: &str,
     end_coords_json: &str,
-    n_images: usize,
-    n_iter: usize,
+    n_images: f64,
+    n_iter: f64,
     spring_k: f64,
     step_size: f64,
 ) -> String {
+    if !n_images.is_finite() || n_images < 2.0 || n_images.fract() != 0.0 {
+        return json_error("n_images must be an integer >= 2");
+    }
+    if !n_iter.is_finite() || n_iter < 1.0 || n_iter.fract() != 0.0 {
+        return json_error("n_iter must be an integer >= 1");
+    }
+    let n_images = n_images as usize;
+    let n_iter = n_iter as usize;
     let start = match parse_flat_coords(start_coords_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),

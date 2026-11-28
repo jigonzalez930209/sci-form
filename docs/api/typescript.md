@@ -1622,7 +1622,9 @@ function compute_simplified_neb_path(smiles: string, start_coords_json: string, 
 ```
 
 `{"images": [...], "notes": [...]}` — a low-cost exploratory path, not a full
-climbing-image / tangent-projected NEB.
+climbing-image / tangent-projected NEB. `n_images` must be an integer in
+`2..=1000`, `n_iter` an integer ≥ 1; invalid counts, empty SMILES or
+non-finite/mismatched coordinates return `{"error": ...}`.
 
 ### `compute_neb_path_with_method`
 

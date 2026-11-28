@@ -162,11 +162,19 @@ fn compute_simplified_neb_path(
     smiles: &str,
     start_coords: Vec<f64>,
     end_coords: Vec<f64>,
-    n_images: usize,
-    n_iter: usize,
+    n_images: i64,
+    n_iter: i64,
     spring_k: f64,
     step_size: f64,
 ) -> PyResult<NebPathResultPy> {
+    if n_images < 2 || n_images > 1000 {
+        return Err(crate::errors::value_error("n_images must be in 2..=1000"));
+    }
+    if n_iter < 1 {
+        return Err(crate::errors::value_error("n_iter must be >= 1"));
+    }
+    let n_images = n_images as usize;
+    let n_iter = n_iter as usize;
     sci_form_core::compute_simplified_neb_path(
         smiles,
         &start_coords,
@@ -188,7 +196,7 @@ fn compute_simplified_neb_path(
             .collect(),
         notes: r.notes,
     })
-    .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
+    .map_err(crate::errors::core_error)
 }
 
 /// Search conformers with UFF ranking and RMSD clustering.
