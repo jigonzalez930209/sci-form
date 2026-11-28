@@ -308,6 +308,17 @@ def test_dos_multimethod():
 def test_rmsd():
     result = sci_form.rmsd([0, 0, 0, 1, 0, 0], [0, 0, 0, 1, 0, 0])
     assert result.rmsd == pytest.approx(0.0, abs=1e-12)
+    assert sci_form.compute_rmsd(
+        [0, 0, 0, 1, 0, 0], [0, 0, 0, 2, 0, 0]
+    ).rmsd == pytest.approx(0.5, abs=1e-12)
+    for coords, reference in [
+        ([0, 0, 0], [0, 0, 0, 1, 0, 0]),
+        ([0, 0, 0, 1], [0, 0, 0, 1]),
+        ([0, 0, 0, float("nan"), 0, 0], [0, 0, 0, 1, 0, 0]),
+        ([0, 0, 0, 1, 0, 0], [0, 0, 0, float("inf"), 0, 0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_rmsd(coords, reference)
 
 
 def test_rmsd_matrix():
@@ -1231,6 +1242,13 @@ def test_whim_rejects_an_unknown_weighting():
 
 def test_sssr():
     assert len(sci_form.sssr("c1ccccc1").rings) == 1
+    naphthalene = sci_form.compute_sssr("c1ccc2ccccc2c1")
+    assert len(naphthalene.rings) == 2
+    assert all(ring.size == 6 for ring in naphthalene.rings)
+    assert sci_form.compute_sssr("CCO").rings == []
+    for smiles in ("", "not_a_smiles"):
+        with pytest.raises(ValueError):
+            sci_form.compute_sssr(smiles)
 
 
 def test_ecfp_and_tanimoto():

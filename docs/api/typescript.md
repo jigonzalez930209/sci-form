@@ -429,7 +429,8 @@ interface MultiMethodDosResult {
 function compute_rmsd(coords: string, reference: string): string
 ```
 
-Returns `{"rmsd": 0.034281}` (Å). A NaN RMSD is never emitted.
+Returns `{"rmsd": 0.034281}` (Å). Mismatched lengths, partial triplets and
+non-finite coordinates return `{"error": ...}`; a NaN RMSD is never emitted.
 
 ### `compute_rmsd_matrix`
 
@@ -1103,6 +1104,9 @@ interface GbSolvation {
 ```typescript
 function compute_sssr(smiles: string): string
 ```
+
+Empty or malformed SMILES return `{"error": ...}`; acyclic molecules return an
+empty `rings` array.
 
 ```typescript
 interface SssrResult {

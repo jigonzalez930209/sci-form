@@ -21,7 +21,8 @@ flowchart LR
 ```
 
 For naphthalene the result is two six-membered rings; the two fused carbons
-belong to both rings. Acyclic molecules return an empty ring list.
+belong to both rings. Acyclic molecules return an empty ring list. Empty or
+malformed SMILES are errors (`ValueError` in Python, `{"error": ...}` in WASM).
 
 | Surface | Entry point |
 |---|---|

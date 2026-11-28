@@ -468,7 +468,9 @@ print(dos.method, dos.gap)   # 'eht', 6.3626366667205545 eV
 def compute_rmsd(coords: list[float], reference: list[float]) -> AlignmentResult
 ```
 
-Kabsch optimal alignment and RMSD. RMSD in **Å**.
+Kabsch optimal alignment and RMSD. RMSD in **Å**. Both coordinate arrays must
+have the same length, a multiple of three, and finite values; mismatched,
+partial-triplet or non-finite input raises `ValueError`.
 
 ```python
 a = sci_form.embed("CCO", seed=42)
@@ -1407,7 +1409,8 @@ negative or not finite.
 def compute_sssr(smiles: str) -> SssrResult
 ```
 
-Smallest Set of Smallest Rings (Horton) with Hückel aromaticity.
+Smallest Set of Smallest Rings (Horton) with Hückel aromaticity. Empty or
+malformed SMILES raise `ValueError`; acyclic molecules return `rings == []`.
 
 ```python
 r = sci_form.compute_sssr("c1ccc2ccccc2c1")

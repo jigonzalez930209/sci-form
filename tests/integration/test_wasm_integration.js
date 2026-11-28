@@ -2010,6 +2010,33 @@ test('ECFP batch preserves order and validates bit width', () => {
   );
 });
 
+test('RMSD and SSSR validate coordinate and SMILES inputs', () => {
+  const identical = JSON.parse(wasm.compute_rmsd('[0,0,0,1,0,0]', '[0,0,0,1,0,0]'));
+  assert(!identical.error && identical.rmsd === 0, 'identical RMSD');
+  const stretched = JSON.parse(wasm.compute_rmsd('[0,0,0,1,0,0]', '[0,0,0,2,0,0]'));
+  assert(!stretched.error && stretched.rmsd === 0.5, 'stretched RMSD');
+
+  for (const [coords, reference] of [
+    ['[0,0,0]', '[0,0,0,1,0,0]'],
+    ['[0,0,0,1]', '[0,0,0,1]'],
+    ['[0,0,0,1,0,0]', '[]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_rmsd(coords, reference)).error !== undefined,
+      `invalid RMSD input ${coords}/${reference} must be an error`,
+    );
+  }
+
+  const benzene = JSON.parse(wasm.compute_sssr('c1ccccc1'));
+  assert(!benzene.error && benzene.rings.length === 1 && benzene.rings[0].size === 6, 'benzene SSSR');
+  const naphthalene = JSON.parse(wasm.compute_sssr('c1ccc2ccccc2c1'));
+  assert(naphthalene.rings.length === 2 && naphthalene.rings.every((ring) => ring.size === 6), 'naphthalene SSSR');
+  assert(JSON.parse(wasm.compute_sssr('CCO')).rings.length === 0, 'acyclic SSSR');
+  for (const smiles of ['', 'not_a_smiles']) {
+    assert(JSON.parse(wasm.compute_sssr(smiles)).error !== undefined, 'invalid SSSR SMILES');
+  }
+});
+
 test('RMSD matrix, Butina clustering and diversity validate their inputs', () => {
   const a = '[0,0,0,1,0,0,0,1,0]';
   const b = '[0,0,0,1.1,0,0,0,1,0]';

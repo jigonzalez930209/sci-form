@@ -58,8 +58,9 @@ impl AlignmentResult {
 /// `reference`: flat [x0,y0,z0,...] reference structure.
 /// Both must have the same number of atoms.
 ///
-/// A length mismatch yields [`AlignmentResult::INVALID_RMSD`]; use
-/// [`try_compute_rmsd`] to get an explicit error instead.
+/// A length mismatch or a non-finite coordinate yields
+/// [`AlignmentResult::INVALID_RMSD`] (`-1.0`); use [`try_compute_rmsd`] to get
+/// an explicit error instead.
 pub fn compute_rmsd(coords: &[f64], reference: &[f64]) -> f64 {
     align_coordinates(coords, reference).rmsd
 }
@@ -69,8 +70,9 @@ pub fn compute_rmsd(coords: &[f64], reference: &[f64]) -> f64 {
 ///
 /// # Errors
 ///
-/// Returns `Err` if the two coordinate arrays have different lengths, or if
-/// their length is not a multiple of three (a partial `x, y, z` triplet).
+/// Returns `Err` if the two coordinate arrays have different lengths, if
+/// their length is not a multiple of three (a partial `x, y, z` triplet), or
+/// if either array contains a non-finite value.
 pub fn try_compute_rmsd(coords: &[f64], reference: &[f64]) -> Result<f64, String> {
     try_align_coordinates(coords, reference).map(|result| result.rmsd)
 }
@@ -98,12 +100,35 @@ pub fn align_coordinates(coords: &[f64], reference: &[f64]) -> AlignmentResult {
     }
 }
 
+fn validate_finite_coordinates(coords: &[f64], reference: &[f64]) -> Result<(), String> {
+    if let Some((index, value)) = coords
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
+        ));
+    }
+    if let Some((index, value)) = reference
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
+        return Err(format!(
+            "reference coordinate {index} is not finite ({value}); NaN and Inf are not valid coordinates"
+        ));
+    }
+    Ok(())
+}
+
 /// Fallible variant of [`align_coordinates`].
 ///
 /// # Errors
 ///
-/// Returns `Err` if the two coordinate arrays have different lengths, or if
-/// their length is not a multiple of three (a partial `x, y, z` triplet).
+/// Returns `Err` if the two coordinate arrays have different lengths, if
+/// their length is not a multiple of three (a partial `x, y, z` triplet), or
+/// if either array contains a non-finite value.
 pub fn try_align_coordinates(coords: &[f64], reference: &[f64]) -> Result<AlignmentResult, String> {
     if coords.len() != reference.len() {
         return Err(format!(
@@ -118,6 +143,7 @@ pub fn try_align_coordinates(coords: &[f64], reference: &[f64]) -> Result<Alignm
             coords.len()
         ));
     }
+    validate_finite_coordinates(coords, reference)?;
     Ok(align_coordinates_impl(coords, reference))
 }
 
@@ -267,8 +293,9 @@ pub fn align_quaternion(coords: &[f64], reference: &[f64]) -> AlignmentResult {
 ///
 /// # Errors
 ///
-/// Returns `Err` if the two coordinate arrays have different lengths, or if
-/// their length is not a multiple of three (a partial `x, y, z` triplet).
+/// Returns `Err` if the two coordinate arrays have different lengths, if
+/// their length is not a multiple of three (a partial `x, y, z` triplet), or
+/// if either array contains a non-finite value.
 pub fn try_align_quaternion(coords: &[f64], reference: &[f64]) -> Result<AlignmentResult, String> {
     if coords.len() != reference.len() {
         return Err(format!(
@@ -283,6 +310,7 @@ pub fn try_align_quaternion(coords: &[f64], reference: &[f64]) -> Result<Alignme
             coords.len()
         ));
     }
+    validate_finite_coordinates(coords, reference)?;
     Ok(align_quaternion_impl(coords, reference))
 }
 
@@ -519,6 +547,29 @@ mod tests {
         let rotated = vec![0.0, 1.0, 0.0, -1.0, 0.0, 0.0, 0.0, -1.0, 0.0];
         let result = align_quaternion(&rotated, &reference);
         assert!(result.rmsd < 1e-10, "got rmsd = {}", result.rmsd);
+    }
+
+    #[test]
+    fn test_nonfinite_coordinates_are_errors_not_nan_rmsd() {
+        let reference = vec![0.0, 0.0, 0.0, 1.0, 0.0, 0.0];
+        let mut coords = reference.clone();
+        coords[4] = f64::NAN;
+        assert!(try_align_coordinates(&coords, &reference).is_err());
+        assert!(try_align_quaternion(&coords, &reference).is_err());
+        let result = align_coordinates(&coords, &reference);
+        assert_eq!(result.rmsd, AlignmentResult::INVALID_RMSD);
+        assert!(!result.is_valid());
+        assert!(result.error.unwrap().contains("not finite"));
+        assert_eq!(
+            compute_rmsd(&coords, &reference),
+            AlignmentResult::INVALID_RMSD
+        );
+
+        let mut bad_reference = reference.clone();
+        bad_reference[1] = f64::INFINITY;
+        let error = try_align_coordinates(&reference, &bad_reference)
+            .expect_err("infinite reference coordinate must be rejected");
+        assert!(error.contains("reference coordinate"), "{error}");
     }
 
     /// A-H6 regression test: a length mismatch must never be reported as a

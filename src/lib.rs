@@ -3932,6 +3932,11 @@ pub fn compute_rmsd_matrix(conformers: &[Vec<f64>]) -> Vec<Vec<f64>> {
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn compute_sssr(smiles: &str) -> Result<rings::sssr::SssrResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     Ok(rings::sssr::compute_sssr(&mol))
 }
