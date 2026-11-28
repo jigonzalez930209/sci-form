@@ -192,6 +192,8 @@ former `chunks(3)` indexing panicked on a trailing partial triplet.
 | `nucleus` | `&str` | — | Requested isotope label such as `"1H"`, `"13C"`, `"35Cl"`, or `"195Pt"` |
 
 The configured variant additionally accepts `GiaoNmrConfig { charge, multiplicity, max_scf_iterations, use_parallel_eri, allow_basis_fallback }`.
+Negative charges are valid when they leave an even closed-shell electron count; impossible
+charges, zero multiplicity and zero iterations are rejected before the SCF.
 
 The public GIAO wrapper requires exactly `3N` finite coordinates; malformed
 arrays raise `ValueError` in Python and return `{"error": "..."}` in WASM.

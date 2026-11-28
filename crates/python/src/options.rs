@@ -51,6 +51,27 @@ pub(crate) fn usize_from(
     }
 }
 
+/// Read a signed 32-bit `int` from the options mapping.
+pub(crate) fn i32_from(
+    opts: Option<&Bound<'_, PyDict>>,
+    key: &str,
+    fallback: i32,
+) -> PyResult<i32> {
+    match opts.and_then(|d| d.get_item(key).ok().flatten()) {
+        None => Ok(fallback),
+        Some(value) => {
+            let v = value.extract::<i64>().map_err(|e| {
+                PyValueError::new_err(format!("Invalid 'options' value for '{key}': {e}"))
+            })?;
+            i32::try_from(v).map_err(|_| {
+                PyValueError::new_err(format!(
+                    "Invalid 'options' value for '{key}': {v}. Expected a 32-bit integer."
+                ))
+            })
+        }
+    }
+}
+
 /// Read a `str` from the options mapping.
 pub(crate) fn str_from(
     opts: Option<&Bound<'_, PyDict>>,

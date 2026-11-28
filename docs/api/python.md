@@ -1306,7 +1306,10 @@ The public SCF-backed GIAO route for one nucleus. `total_energy_hartree` in **Ha
 `chemical_shifts` in **ppm**, `shieldings` in **ppm**. Coordinates must be exactly `3N`
 finite values; malformed arrays raise `ValueError`. The current public path is restricted to
 singlet closed-shell systems and by default rejects elements that only have the hydrogen-like
-fallback basis in the SCF stack.
+fallback basis in the SCF stack. Negative `charge` values are supported when they leave an
+even electron count (for example O²⁻); `multiplicity` must be ≥ 1 and `max_scf_iter` ≥ 1.
+Impossible charges, zero multiplicity and zero iterations raise `ValueError` instead of being
+silently clamped.
 
 > **Deprecated alias:** `giao_nmr` → `compute_giao_nmr`.
 

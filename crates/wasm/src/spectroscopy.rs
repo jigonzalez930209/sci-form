@@ -292,10 +292,14 @@ pub fn compute_giao_nmr(
     nucleus: &str,
     charge: i32,
     multiplicity: u32,
-    max_scf_iter: usize,
+    max_scf_iter: f64,
     allow_basis_fallback: bool,
     use_parallel_eri: bool,
 ) -> String {
+    if !max_scf_iter.is_finite() || max_scf_iter < 1.0 || max_scf_iter.fract() != 0.0 {
+        return json_error("max_scf_iter must be an integer >= 1");
+    }
+    let max_scf_iter = max_scf_iter as usize;
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),

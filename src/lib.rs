@@ -2621,12 +2621,13 @@ fn preflight_giao_nmr(
         )));
     }
 
-    let system = scf::types::MolecularSystem::from_angstrom(
+    let system = scf::types::MolecularSystem::try_from_angstrom(
         elements,
         positions,
         config.charge,
         config.multiplicity,
-    );
+    )
+    .map_err(SciFormError::from)?;
     if !system.n_electrons().is_multiple_of(2) {
         return Err(SciFormError::validation(format!(
             "The public GIAO NMR API currently supports even-electron closed-shell systems only; got {} electrons.",
@@ -4868,6 +4869,30 @@ mod tests {
             assert!(compute_esp_with_config(&elements, &positions, config).is_err());
         }
         assert!(compute_esp_with_config(&elements, &[], base).is_err());
+    }
+
+    #[test]
+    fn test_giao_nmr_rejects_impossible_charge_and_multiplicity() {
+        let positions = [[0.0, 0.0, 0.0]];
+        for config in [
+            GiaoNmrConfig {
+                charge: 10,
+                ..Default::default()
+            },
+            GiaoNmrConfig {
+                multiplicity: 0,
+                ..Default::default()
+            },
+            GiaoNmrConfig {
+                max_scf_iterations: 0,
+                ..Default::default()
+            },
+        ] {
+            assert!(
+                compute_giao_nmr_configured(&[8], &positions, "17O", &config).is_err(),
+                "invalid GIAO config was accepted: {config:?}"
+            );
+        }
     }
 
     #[test]

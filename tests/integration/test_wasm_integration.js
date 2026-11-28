@@ -2244,6 +2244,20 @@ test('CPM surface and GIAO NMR validate controls', () => {
       'invalid GIAO coordinates',
     );
   }
+  const anion = JSON.parse(
+    wasm.compute_giao_nmr('[8]', '[0,0,0]', '17O', -2, 1, 50, false, false),
+  );
+  assert(!anion.error, `GIAO anion error: ${anion.error}`);
+  assert(anion.charge === -2 && anion.multiplicity === 1, 'GIAO anion charge');
+  assert(Math.abs(anion.total_energy_hartree + 72.31180548524047) < 1e-9, 'GIAO anion energy');
+  for (const [charge, mult, iter] of [[10, 1, 50], [0, 0, 50], [0, 1, 0], [0, 1, -1], [0, 1, 1.5]]) {
+    assert(
+      JSON.parse(
+        wasm.compute_giao_nmr('[8]', '[0,0,0]', '17O', charge, mult, iter, false, false),
+      ).error !== undefined,
+      `invalid GIAO config ${charge}/${mult}/${iter} must be an error`,
+    );
+  }
 });
 
 test('DOS reports the full-precision energy grid', () => {

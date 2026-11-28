@@ -1005,7 +1005,9 @@ function compute_giao_nmr(elements_json: string, coords_flat_json: string, nucle
 ```
 
 The flat coordinate array must be exactly `3N` finite values; otherwise the result is
-`{"error": "..."}`.
+`{"error": "..."}`. `charge` may be negative for a closed-shell anion; `multiplicity` and
+`max_scf_iter` must be integers ≥ 1. Impossible charges, zero multiplicity and fractional or
+negative iteration counts return `{"error": ...}` instead of being clamped/truncated.
 
 ```typescript
 interface GiaoNmrResult {

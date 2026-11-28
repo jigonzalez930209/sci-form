@@ -246,7 +246,7 @@ fn compute_giao_nmr(
     nucleus: &str,
     charge: i32,
     multiplicity: u32,
-    max_scf_iter: usize,
+    max_scf_iter: i64,
     allow_basis_fallback: bool,
     use_parallel_eri: bool,
     options: Option<&Bound<'_, PyDict>>,
@@ -264,10 +264,20 @@ fn compute_giao_nmr(
     crate::options::reject_unknown(options, KEYS)?;
     let nucleus = &crate::options::str_from(options, "nucleus", nucleus)?;
     let nucleus = nucleus.as_str();
-    let charge = crate::options::usize_from(options, "charge", charge.max(0) as usize)? as i32;
-    let multiplicity =
-        crate::options::usize_from(options, "multiplicity", multiplicity as usize)?.max(1) as u32;
-    let max_scf_iter = crate::options::usize_from(options, "max_scf_iter", max_scf_iter)?;
+    let charge = crate::options::i32_from(options, "charge", charge)?;
+    let multiplicity = u32::try_from(crate::options::usize_from(
+        options,
+        "multiplicity",
+        multiplicity as usize,
+    )?)
+    .map_err(|_| crate::errors::value_error("multiplicity is too large"))?;
+    if multiplicity == 0 {
+        return Err(crate::errors::value_error("multiplicity must be >= 1"));
+    }
+    if max_scf_iter < 1 {
+        return Err(crate::errors::value_error("max_scf_iter must be >= 1"));
+    }
+    let max_scf_iter = crate::options::usize_from(options, "max_scf_iter", max_scf_iter as usize)?;
     crate::errors::check_coords_len(&coords, elements.len())?;
     if elements.is_empty() {
         return Err(crate::errors::value_error(
@@ -293,7 +303,7 @@ fn compute_giao_nmr(
 
     sci_form_core::compute_giao_nmr_configured(&elements, &positions, nucleus, &config)
         .map(map_giao_result)
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 #[pyfunction]

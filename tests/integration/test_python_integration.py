@@ -2579,6 +2579,20 @@ def test_giao_nmr_validation_and_water_values():
             [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0],
         )
 
+    anion = sci_form.compute_giao_nmr(
+        [8], [0.0, 0.0, 0.0], nucleus="17O", charge=-2, multiplicity=1, max_scf_iter=50
+    )
+    assert anion.charge == -2 and anion.multiplicity == 1
+    assert anion.total_energy_hartree == pytest.approx(-72.31180548524047, abs=1e-9)
+    for kwargs in [
+        {"charge": 10},
+        {"multiplicity": 0},
+        {"max_scf_iter": 0},
+        {"max_scf_iter": -1},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_giao_nmr([8], [0.0, 0.0, 0.0], nucleus="17O", **kwargs)
+
 
 def test_htst_rate_and_sweep_validation():
     rate = sci_form.compute_htst_rate(0.2, -0.1, 300.0)
