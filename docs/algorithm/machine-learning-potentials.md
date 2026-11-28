@@ -81,8 +81,9 @@ $ sci-form aevs-tm "[8,1,1]" "$WATER"
 ```
 
 The command returns descriptors only; it does not evaluate an ANI-TM energy.
-Empty geometries, coordinate mismatches and elements outside the set are
-rejected. The output is large (176256 floats per atom), so prefer deriving it
+Empty geometries, coordinate mismatches, non-finite coordinates and elements
+outside the set are rejected. The checked Rust entry point also rejects
+malformed `AevParams` (non-positive/non-finite cutoffs or empty parameter lists). The output is large (176256 floats per atom), so prefer deriving it
 once and caching it.
 
 ## Weights

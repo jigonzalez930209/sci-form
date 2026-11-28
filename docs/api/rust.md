@@ -1316,7 +1316,11 @@ pub fn compute_aevs_tm(
 ) -> Vec<Vec<f64>>
 ```
 
-ANI-TM atomic environment vectors over the extended 24-element set.
+ANI-TM atomic environment vectors over the extended 24-element set. The checked
+entry point `ani_tm::compute_aevs_tm_checked` also validates the geometry,
+element set and `AevParams` (finite positive cutoffs and non-empty finite
+parameter lists); the checked default water call returns three rows of
+`176256` finite values.
 
 ### `compute_whim`, `compute_rdf`, `compute_getaway`
 

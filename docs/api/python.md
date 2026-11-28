@@ -732,6 +732,17 @@ rejected with `ValueError`.
 
 > **Deprecated alias:** `ani_calculate` → `compute_ani`.
 
+### `compute_aevs_tm`
+
+```python
+def compute_aevs_tm(elements: list[int], coords: list[float]) -> AniTmAevs
+```
+
+ANI-TM atomic environment vectors over the 24-element set (H, C, N, O, F, Si,
+P, S, Cl, Ti, Cr, Mn, Fe, Co, Ni, Cu, Zn, Br, Ru, Pd, Ag, I, Pt, Au). Each atom
+gets `176256` floats. Empty/non-finite/mismatched `3N` geometry and elements
+outside the ANI-TM set raise `ValueError`.
+
 ### `compute_cisd`
 
 ```python

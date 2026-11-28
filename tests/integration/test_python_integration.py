@@ -720,8 +720,20 @@ def test_ani():
 def test_aevs_tm():
     result = sci_form.compute_aevs_tm(E, C)
     assert result.n_atoms == 3
-    assert result.aev_length > 0
+    assert result.aev_length == 176256
     assert len(result.aevs) == 3
+    assert all(len(row) == result.aev_length for row in result.aevs)
+    assert all(math.isfinite(value) for row in result.aevs for value in row)
+    for element in (0, 2, 119, 104):
+        with pytest.raises(ValueError):
+            sci_form.compute_aevs_tm([element], [0.0, 0.0, 0.0])
+    for elements, coords in [
+        ([], []),
+        ([8, 1, 1], C[:-1]),
+        ([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_aevs_tm(elements, coords)
 
 
 def test_train_random_forest():

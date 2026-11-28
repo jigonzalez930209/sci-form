@@ -96,6 +96,7 @@ pub fn compute_aevs_tm_checked(
     params: &AevParams,
 ) -> Result<Vec<Vec<f64>>, String> {
     crate::validation::validate_geometry(elements, positions)?;
+    params.validate()?;
     if let Some((index, element)) = elements
         .iter()
         .enumerate()
@@ -293,6 +294,31 @@ mod tests {
         let params = default_ani_tm_params();
         assert!(params.radial_cutoff > 5.0);
         assert!(params.angular_cutoff > 3.5);
+    }
+
+    #[test]
+    fn test_ani_tm_checked_validates_elements_and_params() {
+        let water = vec![
+            [0.0, 0.0, 0.117],
+            [0.0, 0.757, -0.469],
+            [0.0, -0.757, -0.469],
+        ];
+        let params = default_ani_tm_params();
+        let aevs = compute_aevs_tm_checked(&[8, 1, 1], &water, &params).unwrap();
+        assert_eq!(aevs.len(), 3);
+        assert_eq!(aevs[0].len(), 176256);
+        assert!(aevs.iter().flatten().all(|value| value.is_finite()));
+        assert!(compute_aevs_tm_checked(&[0], &[[0.0, 0.0, 0.0]], &params).is_err());
+        assert!(compute_aevs_tm_checked(&[26], &[[0.0, 0.0, 0.0]], &params).is_ok());
+        assert!(compute_aevs_tm_checked(&[104], &[[0.0, 0.0, 0.0]], &params).is_err());
+        assert!(compute_aevs_tm_checked(&[], &[], &params).is_err());
+
+        let mut bad = params.clone();
+        bad.radial_cutoff = 0.0;
+        assert!(compute_aevs_tm_checked(&[8, 1, 1], &water, &bad).is_err());
+        let mut bad = params.clone();
+        bad.radial_eta.clear();
+        assert!(compute_aevs_tm_checked(&[8, 1, 1], &water, &bad).is_err());
     }
 
     #[test]

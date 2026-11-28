@@ -690,7 +690,10 @@ interface CisdExcitation {
 function compute_aevs_tm(elements_json: string, coords_flat_json: string): string
 ```
 
-`{"aev_length": number, "aevs": number[][], "n_atoms": number}`.
+`{"aev_length": number, "aevs": number[][], "n_atoms": number}`, with
+`aev_length == 176256` for the default ANI-TM parameters. Empty/non-finite or
+mismatched `3N` geometry and elements outside the ANI-TM set return
+`{"error": ...}`.
 
 ---
 

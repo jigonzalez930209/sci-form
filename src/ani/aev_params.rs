@@ -33,6 +33,45 @@ pub struct AevParams {
 }
 
 impl AevParams {
+    /// Validate the symmetry-function parameters.
+    ///
+    /// # Errors
+    ///
+    /// Rejects non-positive/non-finite cutoffs and empty or non-finite
+    /// parameter lists; a malformed parameter set would otherwise produce
+    /// all-zero or NaN AEVs.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, cutoff) in [
+            ("radial_cutoff", self.radial_cutoff),
+            ("angular_cutoff", self.angular_cutoff),
+        ] {
+            if !cutoff.is_finite() || cutoff <= 0.0 {
+                return Err(format!("{name} must be finite and > 0 (got {cutoff})"));
+            }
+        }
+        let lists: [(&str, &[f64]); 6] = [
+            ("radial_eta", &self.radial_eta),
+            ("radial_rs", &self.radial_rs),
+            ("angular_eta", &self.angular_eta),
+            ("angular_rs", &self.angular_rs),
+            ("angular_zeta", &self.angular_zeta),
+            ("angular_theta_s", &self.angular_theta_s),
+        ];
+        for (name, values) in lists {
+            if values.is_empty() {
+                return Err(format!("{name} must not be empty"));
+            }
+            if let Some((index, value)) = values
+                .iter()
+                .enumerate()
+                .find(|(_, value)| !value.is_finite())
+            {
+                return Err(format!("{name}[{index}] must be finite (got {value})"));
+            }
+        }
+        Ok(())
+    }
+
     /// Dimension of the radial sub-vector per species pair.
     pub fn radial_length(&self) -> usize {
         self.radial_eta.len() * self.radial_rs.len()

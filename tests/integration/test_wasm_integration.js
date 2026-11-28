@@ -2271,6 +2271,31 @@ test('Gasteiger charges validate SMILES and configuration', () => {
   }
 });
 
+test('ANI-TM AEVs validate elements, geometry and length', () => {
+  const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
+  const result = JSON.parse(wasm.compute_aevs_tm('[8,1,1]', water));
+  assert(!result.error, `ANI-TM error: ${result.error}`);
+  assert(result.n_atoms === 3 && result.aev_length === 176256, 'ANI-TM metadata');
+  assert(result.aevs.length === 3, 'ANI-TM rows');
+  assert(result.aevs.every((row) => row.length === 176256), 'ANI-TM row length');
+  assert(Number.isFinite(result.aevs[0][0]) && Number.isFinite(result.aevs[2][176255]), 'ANI-TM finite endpoints');
+
+  for (const [elements, coords] of [
+    ['[0]', '[0,0,0]'],
+    ['[119]', '[0,0,0]'],
+    ['[2]', '[0,0,0]'],
+    ['[104]', '[0,0,0]'],
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]'],
+    ['[8,1,1]', '[0,0,0,0.757,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_aevs_tm(elements, coords)).error !== undefined,
+      `invalid ANI-TM input ${elements}/${coords} must be an error`,
+    );
+  }
+});
+
 test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
   const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));
