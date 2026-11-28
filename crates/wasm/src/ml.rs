@@ -2,18 +2,15 @@
 
 use wasm_bindgen::prelude::*;
 
-/// Predict molecular properties using ML proxy models.
-///
-/// Canonical name matching the Rust root (`sci_form::predict_ml_properties`).
-/// Returns JSON:
-/// `{"logp":…, "molar_refractivity":…, "log_solubility":…, "lipinski_violations":…,
-/// "lipinski_passes":…, "druglikeness":…}`
-#[wasm_bindgen]
-pub fn predict_ml_properties(smiles: &str) -> String {
-    let mol = match sci_form::parse(smiles) {
-        Ok(m) => m,
-        Err(e) => return crate::helpers::json_error(&crate::helpers::smiles_error(&e, smiles)),
-    };
+/// Parse a SMILES string into the element, bond, aromatic-atom and
+/// Gasteiger-charge arrays used by the descriptor models.
+fn parse_ml_molecule(
+    smiles: &str,
+) -> Result<(Vec<u8>, Vec<(usize, usize, u8)>, Vec<bool>, Vec<f64>), String> {
+    if smiles.trim().is_empty() {
+        return Err("empty SMILES: at least one atom is required".to_string());
+    }
+    let mol = sci_form::parse(smiles).map_err(|e| crate::helpers::smiles_error(&e, smiles))?;
     let n = mol.graph.node_count();
     let elements: Vec<u8> = (0..n)
         .map(|i| mol.graph[sci_form::graph::NodeIndex::new(i)].element)
@@ -29,21 +26,48 @@ pub fn predict_ml_properties(smiles: &str) -> String {
                 sci_form::graph::BondOrder::Triple => 3,
                 sci_form::graph::BondOrder::Aromatic => 4,
                 sci_form::graph::BondOrder::Unknown => 1,
-                // `BondOrder` is `#[non_exhaustive]`: a bond order added after
-                // this binding was written falls back to a single bond, the
-                // same conservative choice as `Unknown`.
                 _ => 1,
             };
             (a.index(), b.index(), order)
         })
         .collect();
-    let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &[], &[]);
+    let mut aromatic_atoms = vec![false; n];
+    for edge in mol.graph.edge_indices() {
+        if matches!(mol.graph[edge].order, sci_form::graph::BondOrder::Aromatic) {
+            let (a, b) = mol.graph.edge_endpoints(edge).unwrap();
+            aromatic_atoms[a.index()] = true;
+            aromatic_atoms[b.index()] = true;
+        }
+    }
+    let charges = sci_form::compute_charges(smiles)
+        .map(|result| result.charges)
+        .unwrap_or_default();
+    Ok((elements, bonds, aromatic_atoms, charges))
+}
+
+/// Predict molecular properties using ML proxy models.
+///
+/// Canonical name matching the Rust root (`sci_form::predict_ml_properties`).
+/// Returns JSON:
+/// `{"logp":…, "molar_refractivity":…, "log_solubility":…, "lipinski_violations":…,
+/// "lipinski_passes":…, "druglikeness":…}`
+#[wasm_bindgen]
+pub fn predict_ml_properties(smiles: &str) -> String {
+    let (elements, bonds, aromatic_atoms, charges) = match parse_ml_molecule(smiles) {
+        Ok(value) => value,
+        Err(error) => return crate::helpers::json_error(&error),
+    };
+    let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
     let result = sci_form::predict_ml_properties(&desc);
-    format!(
-        "{{\"logp\":{:.4},\"molar_refractivity\":{:.4},\"log_solubility\":{:.4},\"lipinski_violations\":{},\"lipinski_passes\":{},\"druglikeness\":{:.4}}}",
-        result.logp, result.molar_refractivity, result.log_solubility,
-        result.lipinski.violations, result.lipinski.passes, result.druglikeness
-    )
+    serde_json::json!({
+        "logp": result.logp,
+        "molar_refractivity": result.molar_refractivity,
+        "log_solubility": result.log_solubility,
+        "lipinski_violations": result.lipinski.violations,
+        "lipinski_passes": result.lipinski.passes,
+        "druglikeness": result.druglikeness,
+    })
+    .to_string()
 }
 
 /// Predict molecular properties using ML proxy models.
@@ -61,34 +85,11 @@ pub fn compute_ml_properties(smiles: &str) -> String {
 /// Canonical name matching the Rust root (`sci_form::compute_ml_descriptors`).
 #[wasm_bindgen]
 pub fn compute_ml_descriptors(smiles: &str) -> String {
-    let mol = match sci_form::parse(smiles) {
-        Ok(m) => m,
-        Err(e) => return crate::helpers::json_error(&crate::helpers::smiles_error(&e, smiles)),
+    let (elements, bonds, aromatic_atoms, charges) = match parse_ml_molecule(smiles) {
+        Ok(value) => value,
+        Err(error) => return crate::helpers::json_error(&error),
     };
-    let n = mol.graph.node_count();
-    let elements: Vec<u8> = (0..n)
-        .map(|i| mol.graph[sci_form::graph::NodeIndex::new(i)].element)
-        .collect();
-    let bonds: Vec<(usize, usize, u8)> = mol
-        .graph
-        .edge_indices()
-        .map(|e| {
-            let (a, b) = mol.graph.edge_endpoints(e).unwrap();
-            let order = match mol.graph[e].order {
-                sci_form::graph::BondOrder::Single => 1u8,
-                sci_form::graph::BondOrder::Double => 2,
-                sci_form::graph::BondOrder::Triple => 3,
-                sci_form::graph::BondOrder::Aromatic => 4,
-                sci_form::graph::BondOrder::Unknown => 1,
-                // `BondOrder` is `#[non_exhaustive]`: a bond order added after
-                // this binding was written falls back to a single bond, the
-                // same conservative choice as `Unknown`.
-                _ => 1,
-            };
-            (a.index(), b.index(), order)
-        })
-        .collect();
-    let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &[], &[]);
+    let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
     crate::helpers::serialize_or_error(&desc)
 }
 

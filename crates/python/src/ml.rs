@@ -23,11 +23,19 @@ pub(crate) struct MolecularDescriptorsPy {
     #[pyo3(get)]
     fsp3: f64,
     #[pyo3(get)]
+    total_abs_charge: f64,
+    #[pyo3(get)]
+    max_charge: f64,
+    #[pyo3(get)]
+    min_charge: f64,
+    #[pyo3(get)]
     wiener_index: f64,
     #[pyo3(get)]
     n_rings: usize,
     #[pyo3(get)]
     n_aromatic: usize,
+    #[pyo3(get)]
+    balaban_j: f64,
     #[pyo3(get)]
     sum_electronegativity: f64,
     #[pyo3(get)]
@@ -103,7 +111,7 @@ pub(crate) struct EnsembleResultPy {
 }
 
 /// Elements and (i, j, order) bonds extracted from a SMILES string.
-type MolElementsAndBonds = (Vec<u8>, Vec<(usize, usize, u8)>);
+type MolElementsAndBonds = (Vec<u8>, Vec<(usize, usize, u8)>, Vec<bool>, Vec<f64>);
 
 #[pyclass(name = "WhimDescriptors")]
 #[derive(Clone)]
@@ -231,6 +239,11 @@ impl RegressionModelPy {
 }
 
 fn parse_mol_for_ml(smiles: &str) -> PyResult<MolElementsAndBonds> {
+    if smiles.trim().is_empty() {
+        return Err(crate::errors::value_error(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = sci_form_core::parse(smiles)
         .map_err(|e| crate::errors::value_error(crate::errors::smiles_error(&e, smiles)))?;
     let n = mol.graph.node_count();
@@ -256,13 +269,30 @@ fn parse_mol_for_ml(smiles: &str) -> PyResult<MolElementsAndBonds> {
             (a.index(), b.index(), order)
         })
         .collect();
-    Ok((elements, bonds))
+    let mut aromatic_atoms = vec![false; n];
+    for edge in mol.graph.edge_indices() {
+        if matches!(
+            mol.graph[edge].order,
+            sci_form_core::graph::BondOrder::Aromatic
+        ) {
+            let (a, b) = mol.graph.edge_endpoints(edge).unwrap();
+            aromatic_atoms[a.index()] = true;
+            aromatic_atoms[b.index()] = true;
+        }
+    }
+    // Charge descriptors are optional: Gasteiger parameters do not cover
+    // every element (e.g. transition metals). Keep the topology descriptors
+    // and report zero charge summaries instead of failing the whole call.
+    let charges = sci_form_core::compute_charges(smiles)
+        .map(|result| result.charges)
+        .unwrap_or_default();
+    Ok((elements, bonds, aromatic_atoms, charges))
 }
 
 #[pyfunction]
 fn compute_ml_descriptors(smiles: &str) -> PyResult<MolecularDescriptorsPy> {
-    let (elements, bonds) = parse_mol_for_ml(smiles)?;
-    let desc = sci_form_core::compute_ml_descriptors(&elements, &bonds, &[], &[]);
+    let (elements, bonds, aromatic_atoms, charges) = parse_mol_for_ml(smiles)?;
+    let desc = sci_form_core::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
     Ok(MolecularDescriptorsPy {
         molecular_weight: desc.molecular_weight,
         n_heavy_atoms: desc.n_heavy_atoms,
@@ -272,9 +302,13 @@ fn compute_ml_descriptors(smiles: &str) -> PyResult<MolecularDescriptorsPy> {
         n_hbd: desc.n_hbd,
         n_hba: desc.n_hba,
         fsp3: desc.fsp3,
+        total_abs_charge: desc.total_abs_charge,
+        max_charge: desc.max_charge,
+        min_charge: desc.min_charge,
         wiener_index: desc.wiener_index,
         n_rings: desc.n_rings,
         n_aromatic: desc.n_aromatic,
+        balaban_j: desc.balaban_j,
         sum_electronegativity: desc.sum_electronegativity,
         sum_polarizability: desc.sum_polarizability,
     })
@@ -282,8 +316,8 @@ fn compute_ml_descriptors(smiles: &str) -> PyResult<MolecularDescriptorsPy> {
 
 #[pyfunction]
 fn predict_ml_properties(smiles: &str) -> PyResult<MlPropertyResultPy> {
-    let (elements, bonds) = parse_mol_for_ml(smiles)?;
-    let desc = sci_form_core::compute_ml_descriptors(&elements, &bonds, &[], &[]);
+    let (elements, bonds, aromatic_atoms, charges) = parse_mol_for_ml(smiles)?;
+    let desc = sci_form_core::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
     let result = sci_form_core::predict_ml_properties(&desc);
     Ok(MlPropertyResultPy {
         logp: result.logp,
@@ -301,7 +335,7 @@ fn predict_ml_properties(smiles: &str) -> PyResult<MlPropertyResultPy> {
 /// not depend on a 3D geometry.
 #[pyfunction]
 fn compute_tpsa(smiles: &str) -> PyResult<f64> {
-    let (elements, bonds) = parse_mol_for_ml(smiles)?;
+    let (elements, bonds, _aromatic_atoms, _charges) = parse_mol_for_ml(smiles)?;
     Ok(sci_form_core::compute_tpsa(&elements, &bonds))
 }
 
@@ -312,8 +346,8 @@ fn compute_tpsa(smiles: &str) -> PyResult<f64> {
 /// overall confidence score.
 #[pyfunction]
 fn predict_ensemble(smiles: &str) -> PyResult<EnsembleResultPy> {
-    let (elements, bonds) = parse_mol_for_ml(smiles)?;
-    let result = sci_form_core::predict_ensemble(&elements, &bonds, &[], &[]);
+    let (elements, bonds, aromatic_atoms, charges) = parse_mol_for_ml(smiles)?;
+    let result = sci_form_core::predict_ensemble(&elements, &bonds, &charges, &aromatic_atoms);
     Ok(EnsembleResultPy {
         logp: result.logp,
         logp_std: result.logp_std,

@@ -39,6 +39,54 @@ coordinates.
 | Benzene | 0.00 |
 | Acetic acid | 37.30 |
 
+## ML descriptors and proxy properties
+
+`compute_ml_descriptors(smiles)` builds the graph-only descriptor vector used by
+the property proxies. Charges are Gasteiger–Marsili and aromatic atoms are
+derived from aromatic bonds, so the charge and aromatic fields are populated
+even when the caller only supplies a SMILES.
+
+```mermaid
+flowchart LR
+    A[SMILES] --> B[Molecular graph]
+    B --> C[Gasteiger charges]
+    B --> D[Aromatic bonds]
+    B --> E[Topology: rings, Wiener, Balaban]
+    C --> F[MolecularDescriptors]
+    D --> F
+    E --> F
+    F --> G[predict_ml_properties]
+```
+
+| Field | Meaning |
+|---|---|
+| `molecular_weight`, `n_heavy_atoms`, `n_hydrogens`, `n_bonds` | Composition and graph size |
+| `n_rotatable_bonds` | Single heavy-atom bonds, not in rings |
+| `n_hbd`, `n_hba` | N-H/O-H donors and N/O acceptors |
+| `fsp3` | Fraction of four-coordinate carbons |
+| `total_abs_charge`, `max_charge`, `min_charge` | Gasteiger charge summaries |
+| `wiener_index` | Sum of graph shortest-path distances |
+| `n_rings`, `n_aromatic` | Cycle count and aromatic atoms |
+| `balaban_j` | Bond-order weighted Balaban index |
+| `sum_electronegativity`, `sum_polarizability` | Atomic-property sums |
+
+Gasteiger parameters do not cover every element. For a molecule containing an
+element without parameters (for example `[Fe]`), the charge summaries are
+reported as zero while the topology descriptors remain available; this is a
+documented fallback, not a silent failure of the whole descriptor call.
+
+Measured values:
+
+| Molecule | MW | n_aromatic | total_abs_charge | Balaban J |
+|---|---:|---:|---:|---:|
+| ethanol `CCO` | 46.06900000000002 | 0 | 0.8770485170010166 | 4.1447263667447585 |
+| benzene `c1ccccc1` | 78.11399999999996 | 6 | 0.7473192980309791 | 3.6035674514745475 |
+
+`predict_ml_properties(smiles)` applies the proxy models to those descriptors.
+For benzene the aromatic correction gives logP 1.24057 and molar refractivity
+42.929232; treating the six aromatic atoms as zero would understate both. The
+models are Additive proxies, not trained GNNs or publication-grade predictors.
+
 ## ECFP and Tanimoto
 
 The Extended-Connectivity Fingerprint hashes Morgan-style atom environments:

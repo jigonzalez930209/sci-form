@@ -914,7 +914,11 @@ for the rule table, measured examples and limits.
 def compute_ml_descriptors(smiles: str) -> MolecularDescriptors
 ```
 
-Topology-derived descriptors. No 3D geometry needed.
+Topology-derived descriptors. No 3D geometry needed. Charges are Gasteiger–Marsili
+and aromatic atoms come from aromatic bonds, so `total_abs_charge`, `max_charge`,
+`min_charge` and `n_aromatic` are populated from the SMILES. See
+[ML descriptors and proxy properties](/algorithm/descriptors#ml-descriptors-and-proxy-properties)
+for the field table and measured examples.
 
 > **Deprecated alias:** `ml_descriptors` → `compute_ml_descriptors`.
 

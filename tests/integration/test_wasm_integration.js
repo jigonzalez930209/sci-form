@@ -717,6 +717,43 @@ test('MMFF94 total and breakdown share the geometry contract', () => {
   }
 });
 
+test('ML descriptors use aromatic flags and charges consistently', () => {
+  const ethanol = JSON.parse(wasm.compute_ml_descriptors('CCO'));
+  assert(!ethanol.error, `ML descriptor error: ${ethanol.error}`);
+  assert(Math.abs(ethanol.molecular_weight - 46.06900000000002) < 1e-12, 'ethanol MW');
+  assert(ethanol.n_aromatic === 0 && ethanol.n_rings === 0, 'ethanol topology');
+  assert(Math.abs(ethanol.total_abs_charge - 0.8770485170010166) < 1e-12, 'ethanol charge sum');
+  assert(Math.abs(ethanol.balaban_j - 4.1447263667447585) < 1e-12, 'ethanol Balaban');
+
+  const benzene = JSON.parse(wasm.compute_ml_descriptors('c1ccccc1'));
+  assert(benzene.n_aromatic === 6, `benzene aromatic atoms = ${benzene.n_aromatic}`);
+  assert(benzene.n_rings === 1, 'benzene has one ring');
+  assert(Math.abs(benzene.total_abs_charge - 0.7473192980309791) < 1e-12, 'benzene charge sum');
+  assert(Math.abs(benzene.balaban_j - 3.6035674514745475) < 1e-12, 'benzene Balaban');
+
+  const prediction = JSON.parse(wasm.predict_ml_properties('c1ccccc1'));
+  assert(!prediction.error, `ML prediction error: ${prediction.error}`);
+  assert(Math.abs(prediction.logp - 1.24057) < 1e-9, 'benzene logP');
+  assert(Math.abs(prediction.molar_refractivity - 42.929232) < 1e-9, 'benzene MR');
+  assert(Math.abs(prediction.log_solubility + 1.8458658999999997) < 1e-9, 'benzene solubility');
+  assert(prediction.lipinski_violations === 0 && prediction.lipinski_passes === true, 'benzene Lipinski');
+
+  const iron = JSON.parse(wasm.compute_ml_descriptors('[Fe]'));
+  assert(!iron.error && iron.n_heavy_atoms === 1, 'iron topology survives the charge fallback');
+  assert(iron.total_abs_charge === 0, 'unsupported Gasteiger element falls back to zero charge');
+
+  for (const smiles of ['', '   ', 'Q']) {
+    assert(
+      JSON.parse(wasm.compute_ml_descriptors(smiles)).error !== undefined,
+      `invalid descriptors SMILES '${smiles}' must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.predict_ml_properties(smiles)).error !== undefined,
+      `invalid prediction SMILES '${smiles}' must be an error`,
+    );
+  }
+});
+
 test('CISD water spectrum and n_states validation', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const cisd = JSON.parse(wasm.compute_cisd('[8,1,1]', water, 2));

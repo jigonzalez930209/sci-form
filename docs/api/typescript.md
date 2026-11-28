@@ -1188,6 +1188,8 @@ interface MolecularDescriptors {
 ```
 
 > **Deprecated alias:** `compute_molecular_descriptors` → `compute_ml_descriptors`.
+> See [ML descriptors and proxy properties](/algorithm/descriptors#ml-descriptors-and-proxy-properties)
+> for the field table and measured examples.
 
 ### `predict_ml_properties`
 

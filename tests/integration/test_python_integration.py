@@ -553,6 +553,44 @@ def test_ml_descriptors_and_prediction():
     assert finite(sci_form.ml_descriptors("CCO").molecular_weight)
     assert finite(sci_form.ml_predict("CCO").logp)
 
+    ethanol = sci_form.compute_ml_descriptors("CCO")
+    assert ethanol.molecular_weight == pytest.approx(46.06900000000002, abs=1e-12)
+    assert (ethanol.n_heavy_atoms, ethanol.n_hydrogens, ethanol.n_bonds) == (3, 6, 8)
+    assert ethanol.n_rotatable_bonds == 2
+    assert (ethanol.n_hbd, ethanol.n_hba) == (1, 1)
+    assert ethanol.fsp3 == pytest.approx(1.0, abs=1e-12)
+    assert ethanol.total_abs_charge == pytest.approx(0.8770485170010166, abs=1e-12)
+    assert ethanol.max_charge == pytest.approx(0.2100322802789859, abs=1e-12)
+    assert ethanol.min_charge == pytest.approx(-0.39668550458225543, abs=1e-12)
+    assert ethanol.wiener_index == pytest.approx(82.0, abs=1e-12)
+    assert ethanol.n_rings == 0
+    assert ethanol.n_aromatic == 0
+    assert ethanol.balaban_j == pytest.approx(4.1447263667447585, abs=1e-12)
+
+    benzene = sci_form.compute_ml_descriptors("c1ccccc1")
+    assert benzene.n_aromatic == 6
+    assert benzene.n_rings == 1
+    assert benzene.total_abs_charge == pytest.approx(0.7473192980309791, abs=1e-12)
+    assert benzene.balaban_j == pytest.approx(3.6035674514745475, abs=1e-12)
+    prediction = sci_form.predict_ml_properties("c1ccccc1")
+    assert prediction.logp == pytest.approx(1.24057, abs=1e-9)
+    assert prediction.molar_refractivity == pytest.approx(42.929232, abs=1e-9)
+    assert prediction.log_solubility == pytest.approx(-1.8458658999999997, abs=1e-9)
+    assert prediction.lipinski_violations == 0
+    assert prediction.lipinski_passes is True
+    assert prediction.druglikeness == pytest.approx(1.0, abs=1e-12)
+
+    iron = sci_form.compute_ml_descriptors("[Fe]")
+    assert iron.n_heavy_atoms == 1
+    assert iron.total_abs_charge == 0.0
+    assert finite(sci_form.predict_ml_properties("[Fe]").logp)
+
+    for smiles in ["", "   ", "Q"]:
+        with pytest.raises(ValueError):
+            sci_form.compute_ml_descriptors(smiles)
+        with pytest.raises(ValueError):
+            sci_form.predict_ml_properties(smiles)
+
 
 def test_whim():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
