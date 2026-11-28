@@ -1815,6 +1815,8 @@ function compare_methods(smiles: string, elements: string, coords_flat: string, 
 ```
 
 `{"plan": SystemMethodPlan, "comparisons": MethodComparisonEntry[]}`.
+Per-method failures are rows; empty or non-finite geometry returns
+`{"error": ...}`.
 
 ---
 

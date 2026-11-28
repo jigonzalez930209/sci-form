@@ -77,10 +77,31 @@ pub fn compare_methods(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    serialize_or_error(&sci_form::compare_methods(
-        smiles,
-        &elems,
-        &positions,
-        allow_experimental_eht,
-    ))
+    if elems.is_empty() {
+        return json_error("empty geometry: 0 atoms (at least one atom is required)");
+    }
+    if positions.iter().flatten().any(|value| !value.is_finite()) {
+        return json_error("coordinates must be finite");
+    }
+    let result = sci_form::compare_methods(smiles, &elems, &positions, allow_experimental_eht);
+    let mut value = match serde_json::to_value(&result) {
+        Ok(value) => value,
+        Err(error) => return json_error(&format!("comparison serialization failed: {error}")),
+    };
+    if let Some(rows) = value.get_mut("comparisons").and_then(|v| v.as_array_mut()) {
+        for row in rows {
+            let Some(payload) = row.get("payload").cloned() else {
+                continue;
+            };
+            for key in ["energy_kcal_mol", "homo_energy", "lumo_energy", "gap"] {
+                if let Some(value) = payload.get(key) {
+                    row[key] = value.clone();
+                }
+            }
+            if let Some(level) = payload.get("support").and_then(|s| s.get("level")) {
+                row["support_level"] = level.clone();
+            }
+        }
+    }
+    value.to_string()
 }

@@ -171,6 +171,11 @@ Available entry points:
 - Python: `compare_methods(smiles, elements, coords, allow_experimental_eht=False)`
 - WASM: `compare_methods(smiles, elements_json, coords_json, allow_experimental_eht)`
 
+The result is deliberately per-row: if the UFF SMILES does not match the
+element/coordinate arrays, that row has `status="error"` while the EHT row can
+still succeed. Empty or non-finite geometry, however, is a global input error
+(`ValueError` in Python, `{"error": ...}` in WASM), not a per-method row.
+
 ## Structured Topology Analysis
 
 sci-form now also exposes machine-readable topology analysis for transition-metal centers.

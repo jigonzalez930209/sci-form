@@ -3928,6 +3928,21 @@ def test_compare_methods():
     result = sci_form.compare_methods("CCO", E, C)
     assert len(result.comparisons) >= 2
 
+    methane = sci_form.embed("C", 42)
+    comparison = sci_form.compare_methods(
+        "C", list(methane.elements), list(methane.coords), True
+    )
+    rows = {row.method: row for row in comparison.comparisons}
+    assert rows["uff"].status == "success"
+    assert rows["uff"].energy_kcal_mol == pytest.approx(0.5300345157442865, abs=1e-12)
+    assert rows["eht"].status == "success"
+    assert rows["eht"].gap == pytest.approx(8.6171635221718, abs=1e-12)
+    assert comparison.plan.geometry.recommended == "embed"
+
+    for elements, coords in [([], []), ([6, 1, 1, 1, 1], [float("nan")] * 15)]:
+        with pytest.raises(ValueError):
+            sci_form.compare_methods("C", elements, coords, True)
+
 
 # ─── Submodules ──────────────────────────────────────────────────────────────
 

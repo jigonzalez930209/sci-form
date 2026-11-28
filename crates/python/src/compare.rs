@@ -69,6 +69,14 @@ fn compare_methods(
             "coords length must be 3 * len(elements)",
         ));
     }
+    if elements.is_empty() {
+        return Err(crate::errors::value_error(
+            "empty geometry: 0 atoms (at least one atom is required)",
+        ));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = coords_to_positions(&coords);
     let result =
         sci_form_core::compare_methods(smiles, &elements, &positions, allow_experimental_eht);

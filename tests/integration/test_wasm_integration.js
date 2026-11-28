@@ -782,6 +782,28 @@ test('Stereo analysis validates its coordinate slice', () => {
   );
 });
 
+test('compare_methods reports per-row results and rejects invalid geometry', () => {
+  const methane = JSON.parse(wasm.embed('C', 42));
+  const elements = JSON.stringify(Array.from(methane.elements));
+  const coords = JSON.stringify(methane.coords);
+  const result = JSON.parse(wasm.compare_methods('C', elements, coords, true));
+  assert(!result.error, `compare_methods error: ${result.error}`);
+  const rows = Object.fromEntries(result.comparisons.map((row) => [row.method, row]));
+  assert(rows.uff.status === 'success', `UFF row: ${rows.uff.status}`);
+  assert(Math.abs(rows.uff.energy_kcal_mol - 0.5300345157442865) < 1e-12, 'UFF energy');
+  assert(rows.eht.status === 'success', `EHT row: ${rows.eht.status}`);
+  assert(Math.abs(rows.eht.gap - 8.6171635221718) < 1e-12, 'EHT gap');
+
+  assert(
+    JSON.parse(wasm.compare_methods('C', '[]', '[]', true)).error !== undefined,
+    'empty geometry must be a global error',
+  );
+  assert(
+    JSON.parse(wasm.compare_methods('C', elements, '[NaN,0,0]', true)).error !== undefined,
+    'non-finite coordinates must be a global error',
+  );
+});
+
 test('Graph features use CIP trees and reject empty SMILES', () => {
   const benzene = JSON.parse(wasm.analyze_graph_features('c1ccccc1'));
   assert(!benzene.error, `graph features error: ${benzene.error}`);

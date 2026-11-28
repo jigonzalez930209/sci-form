@@ -1912,7 +1912,9 @@ Recommend a method (and a fallback) per property domain.
 def compare_methods(smiles: str, elements: list[int], coords: list[float], allow_experimental_eht: bool = False) -> MethodComparisonResult
 ```
 
-Compare the available methods on the same system and geometry.
+Compare the available methods on the same system and geometry. Per-method
+failures are reported in each row; empty or non-finite geometry raises
+`ValueError`.
 
 ### Return types
 
