@@ -264,9 +264,19 @@ a force; the BFGS optimizer receives its negative.
 
 `optimize_geometry_eht` feeds the same gradient to the shared BFGS engine and
 returns the optimized positions, the energy at each step and the convergence
-flags. `step_size` is the maximum BFGS step (default 0.2 Å); `max_steps`,
-`grad_threshold` and `energy_threshold` must be positive. The command reports
-`converged` explicitly and still exits 0 for a completed non-converged run.
+flags. `step_size` is the maximum BFGS step (default 0.2 Å, shared by Rust,
+Python and the CLI); `max_steps` must be a finite non-negative integer and
+`grad_threshold`/`energy_threshold` must be finite and positive. Elements must
+be in `1..=118`, coordinates exactly `3N` finite values, and non-finite
+gradients/energies abort the run. The command reports `converged` explicitly
+and still exits 0 for a completed non-converged run.
+
+For the C–C–O fixture `elements=[6,6,8]`,
+`coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3` (default
+`step_size=0.2`), the optimizer returns `energy=752.5049338566063 eV`,
+`rms_gradient=186.4590465586736 eV/Å`, `n_steps=3` and `converged=false`;
+the energy trajectory is `[979.6373699739364, 846.7316238435671,
+794.4753935747987, 752.5049338566063] eV`.
 Because the EHT surface has no electron-electron repulsion, optimized
 geometries are qualitative; use PM3/xTB or UFF for production structures.
 

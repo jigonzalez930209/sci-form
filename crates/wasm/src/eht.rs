@@ -251,7 +251,7 @@ pub fn compute_eht_gradient(elements: &str, coords_flat: &str) -> String {
 pub fn optimize_geometry_eht(
     elements: &str,
     coords_flat: &str,
-    max_steps: usize,
+    max_steps: f64,
     grad_threshold: f64,
     energy_threshold: f64,
     step_size: f64,
@@ -259,6 +259,10 @@ pub fn optimize_geometry_eht(
     let (elems, positions) = match parse_elements_and_positions(elements, coords_flat) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
+    };
+    let max_steps = match crate::helpers::nonnegative_count(max_steps, "max_steps") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
     };
     let config = sci_form::eht::gradients::EhtOptConfig {
         max_steps,

@@ -604,9 +604,15 @@ def optimize_geometry_eht(
 ```
 
 Optimise a geometry on the EHT surface with the shared BFGS engine. Energies in **eV**,
-gradients in **eV/Å**. `step_size` is the maximum BFGS step in Å; `max_steps`,
-`grad_threshold` and `energy_threshold` must be positive. A completed run can
-return `converged=False`.
+gradients in **eV/Å**. `elements` must be in `1..=118`, `coords` must contain exactly `3N`
+finite values, and `max_steps` must be a finite non-negative integer; invalid input raises
+`ValueError`. `step_size` is the maximum BFGS step in Å (default `0.2`); `max_steps`,
+`grad_threshold` and `energy_threshold` must be positive. A completed run can return
+`converged=False`.
+
+For `elements=[6,6,8]`, `coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3`, the
+measured result is `energy=752.5049338566063 eV`, `rms_gradient=186.4590465586736 eV/Å`,
+`n_steps=3`, `converged=False`.
 
 ```python
 opt = sci_form.optimize_geometry_eht(conf.elements, conf.coords)
@@ -1873,7 +1879,11 @@ def optimize_framework(
 
 Optimise a geometry with the shared BFGS engine (UFF backend). `energy` is reported in **eV**
 and `forces` in **eV/Å**; `cell_a`/`cell_b`/`cell_c` enable periodic (minimum-image)
-optimisation. `method` is `bfgs` or `steepest_descent`.
+optimisation. `method` is `bfgs` or `steepest_descent`. `coords` must contain exactly `3N`
+finite values, `max_iter` must be a finite non-negative integer, and `fixed_atoms` indices
+must be non-negative and in range; otherwise `ValueError` is raised. The core also rejects
+an empty geometry, a non-finite energy/force evaluation, or a force count that does not match
+the atom count, so a `NaN` surface cannot be reported as converged.
 
 ### `parse_cif` and `write_cif`
 

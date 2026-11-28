@@ -235,7 +235,7 @@ pub fn optimize_framework(
     smiles: &str,
     coords_flat_json: &str,
     method: &str,
-    max_iter: usize,
+    max_iter: f64,
     force_tol: f64,
     energy_tol: f64,
     max_step: f64,
@@ -268,14 +268,22 @@ pub fn optimize_framework(
         Ok(m) => m,
         Err(e) => return json_error(&e),
     };
+    let max_iter = match crate::helpers::nonnegative_count(max_iter, "max_iter") {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
 
     let fixed_atoms: Vec<usize> = if fixed_atoms_json.is_empty() {
         Vec::new()
     } else {
-        match serde_json::from_str::<Vec<usize>>(fixed_atoms_json) {
+        let values: Vec<i64> = match serde_json::from_str(fixed_atoms_json) {
             Ok(v) => v,
             Err(e) => return json_error(&bad_json("'fixed atoms'", fixed_atoms_json, &e)),
+        };
+        if let Some(&index) = values.iter().find(|&&index| index < 0) {
+            return json_error(&format!("fixed atom index {index} must be non-negative"));
         }
+        values.into_iter().map(|index| index as usize).collect()
     };
 
     let lattice = if cell_json.is_empty() {

@@ -95,8 +95,7 @@ pub(crate) fn parse_elements_and_positions(
     elements: &str,
     coords_flat: &str,
 ) -> Result<(Vec<u8>, Vec<[f64; 3]>), String> {
-    let elems: Vec<u8> =
-        serde_json::from_str(elements).map_err(|e| bad_json_array("'elements'", elements, &e))?;
+    let elems = parse_elements(elements)?;
     let flat: Vec<f64> = serde_json::from_str(coords_flat)
         .map_err(|e| bad_json_array("'coords'", coords_flat, &e))?;
 
@@ -107,6 +106,9 @@ pub(crate) fn parse_elements_and_positions(
             elems.len(),
             elems.len() * 3
         ));
+    }
+    if flat.iter().any(|value| !value.is_finite()) {
+        return Err("coordinates must be finite".to_string());
     }
 
     let positions: Vec<[f64; 3]> = flat
@@ -149,6 +151,14 @@ pub(crate) fn parse_coords_triplets(coords_flat: &str) -> Result<Vec<[f64; 3]>, 
 
 pub(crate) fn parse_elements(elements: &str) -> Result<Vec<u8>, String> {
     serde_json::from_str(elements).map_err(|e| bad_json_array("'elements'", elements, &e))
+}
+
+/// Require a finite, non-negative integer count.
+pub(crate) fn nonnegative_count(value: f64, label: &str) -> Result<usize, String> {
+    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
+        return Err(format!("{label} must be a finite non-negative integer"));
+    }
+    Ok(value as usize)
 }
 
 /// Build the canonical WASM error payload: `{"error": "<message>"}`.

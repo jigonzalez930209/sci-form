@@ -67,9 +67,19 @@ even when `converged` is `false`, so always check that field.
 
 ## Validation and limits
 
+- The geometry must contain at least one atom; `coords` must hold exactly
+  `3N` finite values, and `initial_positions` must match `elements` one-to-one.
 - `max_iter >= 1`; `force_tol`, `energy_tol` and `max_step` must be finite and
   strictly positive.
-- fixed-atom indices must be in `0..n_atoms`.
+- fixed-atom indices must be non-negative integers in `0..n_atoms`.
+- Every energy/force evaluation is checked: the energy must be finite, the
+  force count must equal the atom count and every force component must be
+  finite. A non-finite surface aborts with an error instead of being reported
+  as a converged minimum.
+- Python/WASM accept `max_iter` as a floating value and require a finite
+  non-negative integer; negative or fractional counts raise `ValueError` /
+  return `{"error": ...}` instead of being converted to an unsigned integer or
+  truncated. Values below 1 are then rejected by the core (`max_iter >= 1`).
 - all three lattice lengths are required together; lengths must be > 0,
   angles in (0°, 180°), and the angles must produce a positive cell volume.
 - UFF energy parity with RDKit is tracked by F16 and the force path by F84;

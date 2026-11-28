@@ -660,12 +660,32 @@ def test_eht_gradient():
 
 def test_optimize_geometry_eht():
     result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
-    assert finite(result.energy)
+    assert result.energy == pytest.approx(752.5049338566063, rel=1e-10)
+    assert result.n_steps == 3
+    assert result.converged is False
+    assert result.rms_gradient == pytest.approx(186.4590465586736, rel=1e-10)
     assert len(result.positions) == len(E)
+    assert len(result.energies) == 4
+    assert all(finite(value) for value in result.energies)
+    for kwargs in (
+        {"max_steps": 0},
+        {"max_steps": -1},
+        {"max_steps": 1.5},
+        {"grad_threshold": 0.0},
+        {"energy_threshold": float("nan")},
+        {"step_size": -1.0},
+    ):
+        with pytest.raises(ValueError):
+            sci_form.optimize_geometry_eht(E, C, **kwargs)
+    for elements in ([0, 1, 1], [-1, 1, 1], [300, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.optimize_geometry_eht(elements, C, max_steps=2)
     with pytest.raises(ValueError):
-        sci_form.optimize_geometry_eht(E, C, max_steps=0)
+        sci_form.optimize_geometry_eht(E, C[:-1], max_steps=2)
+    bad_coords = C[:]
+    bad_coords[0] = float("nan")
     with pytest.raises(ValueError):
-        sci_form.optimize_geometry_eht(E, C, step_size=0.0)
+        sci_form.optimize_geometry_eht(E, bad_coords, max_steps=2)
 
 
 def test_eht_or_uff_fallback():
@@ -4615,7 +4635,35 @@ def test_esp_grid_metadata_values_and_buffer_contract():
 
 
 def test_optimize_framework():
-    assert finite(sci_form.optimize_framework("CCO", CCO).energy)
+    coords = list(sci_form.embed("CCO", 42).coords)
+    result = sci_form.optimize_framework("CCO", coords, max_iter=3)
+    assert result.energy == pytest.approx(0.20983819887782174, rel=1e-10)
+    assert result.n_iterations == 3
+    assert result.converged is False
+    assert len(result.positions) == len(coords) // 3
+    assert len(result.forces) == len(result.positions)
+    assert all(finite(value) for value in result.energy_history)
+
+    for kwargs in (
+        {"max_iter": 0},
+        {"max_iter": -1},
+        {"max_iter": 1.5},
+        {"force_tol": 0.0},
+        {"energy_tol": float("nan")},
+        {"max_step": -1.0},
+        {"fixed_atoms": [-1]},
+        {"fixed_atoms": [99]},
+        {"method": "nope"},
+    ):
+        with pytest.raises(ValueError):
+            sci_form.optimize_framework("CCO", coords, **kwargs)
+
+    with pytest.raises(ValueError):
+        sci_form.optimize_framework("CCO", coords[:-1], max_iter=2)
+    bad_coords = coords[:]
+    bad_coords[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.optimize_framework("CCO", bad_coords, max_iter=2)
 
 
 # ─── Reactions and transport ─────────────────────────────────────────────────

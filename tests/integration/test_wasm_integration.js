@@ -1279,6 +1279,58 @@ test('EHT gradient agrees with the Python surface and is translation invariant',
   }
 });
 
+test('Geometry optimizers validate counts and reject non-finite input', () => {
+  const ethanol = JSON.parse(wasm.embed('CCO', 42));
+  const coords = JSON.stringify(ethanol.coords);
+  const fw = JSON.parse(wasm.optimize_framework('CCO', coords, 'bfgs', 3, 0.05, 1e-6, 0.2, '', ''));
+  assert(!fw.error, `framework optimizer error: ${fw.error}`);
+  assert(Math.abs(fw.energy - 0.20983819887782174) < 1e-12, 'framework energy');
+  assert(fw.n_iterations === 3 && fw.converged === false, 'framework iterations');
+  assert(fw.positions.length === 9 && fw.forces.length === 9, 'framework atom counts');
+  for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.optimize_framework('CCO', coords, 'bfgs', bad, 0.05, 1e-6, 0.2, '', '')).error !== undefined,
+      `invalid max_iter ${bad}`,
+    );
+  }
+  for (const [method, forceTol, fixedAtoms] of [
+    ['nope', 0.05, ''],
+    ['bfgs', 0, ''],
+    ['bfgs', 0.05, '[-1]'],
+    ['bfgs', 0.05, '[99]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.optimize_framework('CCO', coords, method, 2, forceTol, 1e-6, 0.2, fixedAtoms, '')).error !== undefined,
+      `invalid framework input ${method}/${forceTol}/${fixedAtoms}`,
+    );
+  }
+
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const eht = JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, 3, 0.01, 1e-6, 0.05));
+  assert(!eht.error, `EHT optimizer error: ${eht.error}`);
+  assert(Math.abs(eht.energy - 74.44567129866206) < 1e-9, 'EHT optimized energy');
+  assert(eht.n_steps === 3 && eht.converged === false, 'EHT iterations');
+  assert(eht.positions.length === 3 && eht.energies.length === 4, 'EHT trajectory');
+  for (const bad of [-1, 1.5, Number.NaN]) {
+    assert(
+      JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, bad, 0.01, 1e-6, 0.05)).error !== undefined,
+      `invalid max_steps ${bad}`,
+    );
+  }
+  for (const [elements, coords, step] of [
+    ['[0,1,1]', water, 0.05],
+    ['[-1,1,1]', water, 0.05],
+    ['[300,1,1]', water, 0.05],
+    ['[8,1,1]', '[0,0,0]', 0.05],
+    ['[8,1,1]', water, 0],
+  ]) {
+    assert(
+      JSON.parse(wasm.optimize_geometry_eht(elements, coords, 2, 0.01, 1e-6, step)).error !== undefined,
+      `invalid EHT optimizer input ${elements}/${coords}/${step}`,
+    );
+  }
+});
+
 test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const pop = JSON.parse(wasm.compute_population('[8,1,1]', water));

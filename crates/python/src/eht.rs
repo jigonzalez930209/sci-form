@@ -153,15 +153,25 @@ fn compute_eht_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<EhtGrad
 
 /// Optimize a geometry on the EHT energy surface with the shared BFGS engine.
 #[pyfunction]
-#[pyo3(signature = (elements, coords, max_steps=200, grad_threshold=0.01, energy_threshold=1e-6, step_size=0.05))]
+#[pyo3(signature = (elements, coords, max_steps=200.0, grad_threshold=0.01, energy_threshold=1e-6, step_size=0.2))]
 fn optimize_geometry_eht(
-    elements: Vec<u8>,
+    elements: Vec<i64>,
     coords: Vec<f64>,
-    max_steps: usize,
+    max_steps: f64,
     grad_threshold: f64,
     energy_threshold: f64,
     step_size: f64,
 ) -> PyResult<EhtOptResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
+    let max_steps = crate::options::nonnegative_usize(max_steps, "max_steps")?;
     if coords.len() != elements.len() * 3 {
         return Err(crate::errors::value_error(
             "coords length must be 3 * len(elements)",

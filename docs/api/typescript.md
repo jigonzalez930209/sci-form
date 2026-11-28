@@ -544,6 +544,10 @@ interface EhtGradient {
 function optimize_geometry_eht(elements: string, coords_flat: string, max_steps: number, grad_threshold: number, energy_threshold: number, step_size: number): string
 ```
 
+`elements` must be in `1..=118`, `coords_flat` must hold exactly `3N` finite values,
+`max_steps` must be a finite non-negative integer and the thresholds must be finite and
+positive; invalid input returns `{"error": ...}`.
+
 ```typescript
 interface EhtOptResult {
   positions: [number, number, number][];  // Å
@@ -1609,6 +1613,10 @@ function optimize_framework(smiles: string, coords_flat_json: string, method: st
 
 `cell_json` optionally enables periodic (minimum-image) optimisation and is the JSON array
 `[a, b, c, alpha, beta, gamma]`. Energies are reported in **eV** and forces in **eV/Å**.
+`coords_flat_json` must hold exactly `3N` finite values, `max_iter` must be a finite
+non-negative integer and `fixed_atoms_json` indices must be non-negative and in range;
+invalid input returns `{"error": ...}`. The core also rejects non-finite energy/force
+evaluations and force/atom count mismatches.
 
 ```typescript
 interface FrameworkOptResult {

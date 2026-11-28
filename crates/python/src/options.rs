@@ -30,6 +30,15 @@ pub(crate) fn f64_from(
 }
 
 /// Read a non-negative `int` from the options mapping.
+pub(crate) fn nonnegative_usize(value: f64, label: &str) -> PyResult<usize> {
+    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
+        return Err(PyValueError::new_err(format!(
+            "{label} must be a finite non-negative integer"
+        )));
+    }
+    Ok(value as usize)
+}
+
 pub(crate) fn usize_from(
     opts: Option<&Bound<'_, PyDict>>,
     key: &str,

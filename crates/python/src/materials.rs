@@ -723,16 +723,16 @@ fn detect_hapticity(
 /// enables periodic (minimum-image) optimization using the given
 /// `(a, b, c, alpha, beta, gamma)` unit cell.
 #[pyfunction]
-#[pyo3(signature = (smiles, coords, method="bfgs", max_iter=200, force_tol=0.05, energy_tol=1e-6, max_step=0.2, fixed_atoms=None, cell_a=None, cell_b=None, cell_c=None, cell_alpha=90.0, cell_beta=90.0, cell_gamma=90.0, options=None))]
+#[pyo3(signature = (smiles, coords, method="bfgs", max_iter=200.0, force_tol=0.05, energy_tol=1e-6, max_step=0.2, fixed_atoms=None, cell_a=None, cell_b=None, cell_c=None, cell_alpha=90.0, cell_beta=90.0, cell_gamma=90.0, options=None))]
 fn optimize_framework(
     smiles: &str,
     coords: Vec<f64>,
     method: &str,
-    max_iter: usize,
+    max_iter: f64,
     force_tol: f64,
     energy_tol: f64,
     max_step: f64,
-    fixed_atoms: Option<Vec<usize>>,
+    fixed_atoms: Option<Vec<i64>>,
     cell_a: Option<f64>,
     cell_b: Option<f64>,
     cell_c: Option<f64>,
@@ -760,11 +760,25 @@ fn optimize_framework(
     crate::options::reject_unknown(options, KEYS)?;
     let method = &crate::options::str_from(options, "method", method)?;
     let method = method.as_str();
-    let max_iter = crate::options::usize_from(options, "max_iter", max_iter)?;
+    let max_iter = crate::options::usize_from(
+        options,
+        "max_iter",
+        crate::options::nonnegative_usize(max_iter, "max_iter")?,
+    )?;
     let force_tol = crate::options::f64_from(options, "force_tol", force_tol)?;
     let energy_tol = crate::options::f64_from(options, "energy_tol", energy_tol)?;
     let max_step = crate::options::f64_from(options, "max_step", max_step)?;
-    let fixed_atoms = crate::options::usize_list_from(options, "fixed_atoms", fixed_atoms)?;
+    let fixed_atoms = fixed_atoms.unwrap_or_default();
+    if let Some(&index) = fixed_atoms.iter().find(|&&index| index < 0) {
+        return Err(crate::errors::value_error(format!(
+            "fixed atom index {index} must be non-negative"
+        )));
+    }
+    let fixed_atoms: Vec<usize> = fixed_atoms
+        .into_iter()
+        .map(|index| index as usize)
+        .collect();
+    let fixed_atoms = crate::options::usize_list_from(options, "fixed_atoms", Some(fixed_atoms))?;
     let cell_a = crate::options::opt_f64_from(options, "cell_a", cell_a)?;
     let cell_b = crate::options::opt_f64_from(options, "cell_b", cell_b)?;
     let cell_c = crate::options::opt_f64_from(options, "cell_c", cell_c)?;

@@ -175,6 +175,14 @@ pub type EnergyForceFn = dyn Fn(&[u8], &[[f64; 3]]) -> Result<(f64, Vec<[f64; 3]
 /// * `initial_positions` - Starting coordinates (Å)
 /// * `energy_force_fn` - Function computing energy and forces
 /// * `config` - Optimization configuration
+///
+/// # Errors
+///
+/// Rejects an empty geometry, a position/atom count mismatch, non-finite
+/// initial coordinates, invalid optimizer settings, and any callback result
+/// whose energy or force components are non-finite or whose force count does
+/// not match the atom count. This prevents a non-finite surface from being
+/// reported as a converged minimum.
 pub fn optimize_framework<F>(
     elements: &[u8],
     initial_positions: &[[f64; 3]],
@@ -184,12 +192,57 @@ pub fn optimize_framework<F>(
 where
     F: Fn(&[u8], &[[f64; 3]]) -> Result<(f64, Vec<[f64; 3]>), String>,
 {
+    if elements.is_empty() {
+        return Err("at least one atom is required".to_string());
+    }
+    if initial_positions.len() != elements.len() {
+        return Err(format!(
+            "initial positions length {} != atoms {}",
+            initial_positions.len(),
+            elements.len()
+        ));
+    }
+    if let Some((index, position)) = initial_positions
+        .iter()
+        .enumerate()
+        .find(|(_, position)| position.iter().any(|value| !value.is_finite()))
+    {
+        return Err(format!(
+            "initial position {index} has non-finite coordinates ({position:?})"
+        ));
+    }
     config.validate(elements.len())?;
+    let checked_energy_force =
+        |els: &[u8], positions: &[[f64; 3]]| -> Result<(f64, Vec<[f64; 3]>), String> {
+            let (energy, forces) = energy_force_fn(els, positions)?;
+            if !energy.is_finite() {
+                return Err(format!("energy is not finite ({energy})"));
+            }
+            if forces.len() != els.len() {
+                return Err(format!(
+                    "forces length {} != atoms {}",
+                    forces.len(),
+                    els.len()
+                ));
+            }
+            if let Some((index, force)) = forces
+                .iter()
+                .enumerate()
+                .find(|(_, force)| force.iter().any(|value| !value.is_finite()))
+            {
+                return Err(format!(
+                    "force {index} has non-finite components ({force:?})"
+                ));
+            }
+            Ok((energy, forces))
+        };
     match config.method {
         OptMethod::SteepestDescent => {
-            optimize_steepest_descent(elements, initial_positions, energy_force_fn, config)
+            optimize_steepest_descent(elements, initial_positions, &checked_energy_force, config)
         }
-        OptMethod::Bfgs => optimize_bfgs(elements, initial_positions, energy_force_fn, config),
+        OptMethod::Bfgs => {
+            optimize_bfgs(elements, initial_positions, &checked_energy_force, config)
+        }
     }
 }
 
@@ -644,6 +697,45 @@ mod tests {
             forces.push([-pos[0], -pos[1], -pos[2]]); // F = -grad(E)
         }
         Ok((energy, forces))
+    }
+
+    #[test]
+    fn optimize_rejects_non_finite_geometry() {
+        let config = FrameworkOptConfig::default();
+        let elements = vec![6u8, 6];
+        let mut initial = vec![[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]];
+        initial[0][1] = f64::NAN;
+        let error = optimize_framework(&elements, &initial, &simple_harmonic_energy, &config)
+            .expect_err("NaN coordinates must be rejected");
+        assert!(error.contains("non-finite"), "{error}");
+        let error = optimize_framework(&elements, &initial[..1], &simple_harmonic_energy, &config)
+            .expect_err("position/atom count mismatch must be rejected");
+        assert!(error.contains("positions length"), "{error}");
+        let error = optimize_framework(&[], &[], &simple_harmonic_energy, &config)
+            .expect_err("empty geometry must be rejected");
+        assert!(error.contains("at least one atom"), "{error}");
+    }
+
+    #[test]
+    fn optimize_rejects_non_finite_energy_or_forces() {
+        let config = FrameworkOptConfig {
+            max_iter: 2,
+            ..Default::default()
+        };
+        let elements = vec![6u8];
+        let initial = vec![[1.0, 0.0, 0.0]];
+        let bad_energy = |_: &[u8], _: &[[f64; 3]]| Ok((f64::NAN, vec![[0.0, 0.0, 0.0]]));
+        let error = optimize_framework(&elements, &initial, &bad_energy, &config)
+            .expect_err("NaN energy must be rejected");
+        assert!(error.contains("energy is not finite"), "{error}");
+        let bad_forces = |_: &[u8], _: &[[f64; 3]]| Ok((0.0, vec![[f64::INFINITY, 0.0, 0.0]]));
+        let error = optimize_framework(&elements, &initial, &bad_forces, &config)
+            .expect_err("infinite forces must be rejected");
+        assert!(error.contains("non-finite components"), "{error}");
+        let short_forces = |_: &[u8], _: &[[f64; 3]]| Ok((0.0, vec![]));
+        let error = optimize_framework(&elements, &initial, &short_forces, &config)
+            .expect_err("force/atom count mismatch must be rejected");
+        assert!(error.contains("forces length"), "{error}");
     }
 
     #[test]

@@ -507,15 +507,6 @@ fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {
     (sum / predictions.len() as f64).sqrt()
 }
 
-fn nonnegative_count(value: f64, label: &str) -> PyResult<usize> {
-    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
-        return Err(crate::errors::value_error(format!(
-            "{label} must be a finite non-negative integer"
-        )));
-    }
-    Ok(value as usize)
-}
-
 /// Train a Random Forest regressor and return its training-set predictions.
 #[pyfunction]
 #[pyo3(signature = (features, targets, n_trees=100.0, max_depth=10.0, min_samples_split=5.0, min_samples_leaf=2.0, sample_fraction=1.0, seed=42, options=None))]
@@ -541,22 +532,25 @@ fn train_random_forest(
         "seed",
     ];
     crate::options::reject_unknown(options, KEYS)?;
-    let n_trees =
-        crate::options::usize_from(options, "n_trees", nonnegative_count(n_trees, "n_trees")?)?;
+    let n_trees = crate::options::usize_from(
+        options,
+        "n_trees",
+        crate::options::nonnegative_usize(n_trees, "n_trees")?,
+    )?;
     let max_depth = crate::options::usize_from(
         options,
         "max_depth",
-        nonnegative_count(max_depth, "max_depth")?,
+        crate::options::nonnegative_usize(max_depth, "max_depth")?,
     )?;
     let min_samples_split = crate::options::usize_from(
         options,
         "min_samples_split",
-        nonnegative_count(min_samples_split, "min_samples_split")?,
+        crate::options::nonnegative_usize(min_samples_split, "min_samples_split")?,
     )?;
     let min_samples_leaf = crate::options::usize_from(
         options,
         "min_samples_leaf",
-        nonnegative_count(min_samples_leaf, "min_samples_leaf")?,
+        crate::options::nonnegative_usize(min_samples_leaf, "min_samples_leaf")?,
     )?;
     let sample_fraction = crate::options::f64_from(options, "sample_fraction", sample_fraction)?;
     let seed = crate::options::usize_from(options, "seed", seed as usize)? as u64;
@@ -622,23 +616,23 @@ fn train_gradient_boosting(
     let n_estimators = crate::options::usize_from(
         options,
         "n_estimators",
-        nonnegative_count(n_estimators, "n_estimators")?,
+        crate::options::nonnegative_usize(n_estimators, "n_estimators")?,
     )?;
     let learning_rate = crate::options::f64_from(options, "learning_rate", learning_rate)?;
     let max_depth = crate::options::usize_from(
         options,
         "max_depth",
-        nonnegative_count(max_depth, "max_depth")?,
+        crate::options::nonnegative_usize(max_depth, "max_depth")?,
     )?;
     let min_samples_split = crate::options::usize_from(
         options,
         "min_samples_split",
-        nonnegative_count(min_samples_split, "min_samples_split")?,
+        crate::options::nonnegative_usize(min_samples_split, "min_samples_split")?,
     )?;
     let min_samples_leaf = crate::options::usize_from(
         options,
         "min_samples_leaf",
-        nonnegative_count(min_samples_leaf, "min_samples_leaf")?,
+        crate::options::nonnegative_usize(min_samples_leaf, "min_samples_leaf")?,
     )?;
     let subsample = crate::options::f64_from(options, "subsample", subsample)?;
     let seed = crate::options::usize_from(options, "seed", seed as usize)? as u64;

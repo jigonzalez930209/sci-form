@@ -216,13 +216,6 @@ fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {
     (sum / predictions.len() as f64).sqrt()
 }
 
-fn count(value: f64, label: &str) -> Result<usize, String> {
-    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
-        return Err(format!("{label} must be a finite non-negative integer"));
-    }
-    Ok(value as usize)
-}
-
 /// Train a Random Forest regressor and return its training-set predictions.
 ///
 /// `features_json`: JSON array of feature vectors; `targets_json`: JSON array
@@ -267,10 +260,10 @@ pub fn train_random_forest(
         ));
     }
     let (n_trees, max_depth, min_samples_split, min_samples_leaf) = match (
-        count(n_trees, "n_trees"),
-        count(max_depth, "max_depth"),
-        count(min_samples_split, "min_samples_split"),
-        count(min_samples_leaf, "min_samples_leaf"),
+        crate::helpers::nonnegative_count(n_trees, "n_trees"),
+        crate::helpers::nonnegative_count(max_depth, "max_depth"),
+        crate::helpers::nonnegative_count(min_samples_split, "min_samples_split"),
+        crate::helpers::nonnegative_count(min_samples_leaf, "min_samples_leaf"),
     ) {
         (Ok(n_trees), Ok(max_depth), Ok(min_samples_split), Ok(min_samples_leaf)) => {
             (n_trees, max_depth, min_samples_split, min_samples_leaf)
@@ -349,10 +342,10 @@ pub fn train_gradient_boosting(
         ));
     }
     let (n_estimators, max_depth, min_samples_split, min_samples_leaf) = match (
-        count(n_estimators, "n_estimators"),
-        count(max_depth, "max_depth"),
-        count(min_samples_split, "min_samples_split"),
-        count(min_samples_leaf, "min_samples_leaf"),
+        crate::helpers::nonnegative_count(n_estimators, "n_estimators"),
+        crate::helpers::nonnegative_count(max_depth, "max_depth"),
+        crate::helpers::nonnegative_count(min_samples_split, "min_samples_split"),
+        crate::helpers::nonnegative_count(min_samples_leaf, "min_samples_leaf"),
     ) {
         (Ok(n_estimators), Ok(max_depth), Ok(min_samples_split), Ok(min_samples_leaf)) => {
             (n_estimators, max_depth, min_samples_split, min_samples_leaf)

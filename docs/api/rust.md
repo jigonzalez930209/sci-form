@@ -1303,7 +1303,10 @@ pub fn optimize_geometry_eht(
 ```
 
 Central-finite-difference gradients on the EHT surface (**eV/Å**) and a BFGS optimisation on
-that surface (energy in **eV**).
+that surface (energy in **eV**). The optimizer rejects empty/mismatched geometries,
+non-finite coordinates, non-finite energies or forces, and invalid `max_steps`/thresholds;
+the Python/WASM wrappers additionally require `max_steps` to be a finite non-negative
+integer and elements in `1..=118`.
 
 ### `compute_aevs_tm`
 
@@ -1420,6 +1423,9 @@ where
 ```
 
 `optimize_framework` reports its energy in **eV** and its forces in **eV/Å**.
+It rejects an empty geometry, a position/atom count mismatch, non-finite initial
+coordinates, and any callback result with a non-finite energy/force component or a
+force count different from the atom count.
 
 ---
 
