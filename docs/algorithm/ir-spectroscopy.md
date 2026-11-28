@@ -125,7 +125,9 @@ The checked entry point `compute_ir_spectrum_broadened` validates `gamma > 0`,
 finite bounds, `wn_max > wn_min` and `n_points >= 2`. The Python/WASM
 `compute_ir_spectrum` wrappers now apply the same validation before calling the
 lower-level Rust function; the bare Rust `compute_ir_spectrum` keeps its
-historical clamp for compatibility.
+historical clamp for compatibility. Python and WASM additionally reject
+negative, fractional or non-finite `n_points` instead of wrapping or truncating
+the grid size.
 
 The Python/WASM vibrational wrappers also reject fewer than two atoms,
 non-finite coordinates and a non-finite/non-positive `step_size` with a

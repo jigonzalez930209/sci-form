@@ -732,8 +732,17 @@ def test_ir_spectrum():
 def test_ir_spectrum_broadened():
     result = sci_form.compute_ir_spectrum_broadened(E, C, gamma=10.0, n_points=200)
     assert len(result.wavenumbers) == 200
+    assert result.wavenumbers[0] == 400.0
+    assert result.wavenumbers[-1] == pytest.approx(3999.9999999999995, abs=1e-12)
+    assert result.gamma == 10.0
+    assert max(result.intensities) == pytest.approx(0.4398296428510253, abs=1e-12)
+    assert len(result.peaks) == 1
+    assert len(result.notes) == 2
     for peak in result.peaks:
         assert isinstance(peak.assignment, str)
+    for n_points in (0, 1, -1):
+        with pytest.raises(ValueError):
+            sci_form.compute_ir_spectrum_broadened(E, C, n_points=n_points)
     with pytest.raises(ValueError):
         sci_form.compute_ir_spectrum_broadened(E, C, gamma=0.0)
     with pytest.raises(ValueError):

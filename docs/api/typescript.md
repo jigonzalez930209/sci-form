@@ -888,7 +888,8 @@ function compute_ir_spectrum_broadened(elements_json: string, coords_flat_json: 
 
 Runs the vibrational analysis internally and broadens the result. `broadening` is `gaussian` or
 `lorentzian`; `step_size` is the finite-difference step in Å (`0.0` uses the engine default);
-`smiles` is required when `method` is `uff` and ignored otherwise.
+`smiles` is required when `method` is `uff` and ignored otherwise. `n_points` must be an
+integer ≥ 2; negative, fractional or non-finite values return `{"error": ...}`.
 
 ### `assign_peaks`
 

@@ -1165,7 +1165,8 @@ the Lorentzian shape, so the typo `gauassian` silently changed the spectrum.
 
 Same as `compute_ir_spectrum` but with a selectable broadening type (`gaussian` or
 `lorentzian`). `step_size` is the finite-difference step in **Å** (`None` uses the engine
-default) and `smiles` is required when `method="uff"`.
+default) and `smiles` is required when `method="uff"`. `n_points` must be an integer ≥ 2;
+zero, one and negative values raise `ValueError`.
 
 ### `assign_peaks`
 

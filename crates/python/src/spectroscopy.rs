@@ -512,7 +512,7 @@ fn compute_ir_spectrum_broadened(
     gamma: f64,
     wn_min: f64,
     wn_max: f64,
-    n_points: usize,
+    n_points: i64,
     broadening: &str,
     step_size: Option<f64>,
     smiles: Option<&str>,
@@ -536,7 +536,10 @@ fn compute_ir_spectrum_broadened(
     let gamma = crate::options::f64_from(options, "gamma", gamma)?;
     let wn_min = crate::options::f64_from(options, "wn_min", wn_min)?;
     let wn_max = crate::options::f64_from(options, "wn_max", wn_max)?;
-    let n_points = crate::options::usize_from(options, "n_points", n_points)?;
+    if n_points < 2 {
+        return Err(crate::errors::value_error("n_points must be >= 2"));
+    }
+    let n_points = crate::options::usize_from(options, "n_points", n_points as usize)?;
     let broadening = &crate::options::str_from(options, "broadening", broadening)?;
     let broadening = broadening.as_str();
     let step_size = crate::options::opt_f64_from(options, "step_size", step_size)?;

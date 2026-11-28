@@ -153,11 +153,15 @@ pub fn compute_ir_spectrum_broadened(
     gamma: f64,
     wn_min: f64,
     wn_max: f64,
-    n_points: usize,
+    n_points: f64,
     broadening: &str,
     step_size: f64,
     smiles: &str,
 ) -> String {
+    if !n_points.is_finite() || n_points < 2.0 || n_points.fract() != 0.0 {
+        return json_error("n_points must be an integer >= 2");
+    }
+    let n_points = n_points as usize;
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),

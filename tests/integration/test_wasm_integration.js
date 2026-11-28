@@ -3720,6 +3720,31 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   }
 });
 
+test('Broadened IR validates n_points and reports the spectrum grid', () => {
+  const elements = JSON.stringify([8, 1, 1]);
+  const coords = JSON.stringify([0, 0, 0, 0.9572, 0, 0, -0.239987, 0.927297, 0]);
+  const r = JSON.parse(
+    wasm.compute_ir_spectrum_broadened(
+      elements, coords, 'eht', 15, 400, 4000, 200, 'lorentzian', 0, '',
+    ),
+  );
+  assert(!r.error, `broadened IR error: ${r.error}`);
+  assert(r.wavenumbers.length === 200 && r.intensities.length === 200, 'IR grid');
+  assert(r.wavenumbers[0] === 400 && Math.abs(r.wavenumbers[199] - 3999.9999999999995) < 1e-12, 'IR range');
+  assert(r.gamma === 15, 'IR gamma');
+  assert(Math.abs(Math.max(...r.intensities) - 5.953541151456876) < 1e-9, 'IR maximum');
+  for (const n of [0, 1, -1, 1.5, Number.NaN]) {
+    assert(
+      JSON.parse(
+        wasm.compute_ir_spectrum_broadened(
+          elements, coords, 'eht', 15, 400, 4000, n, 'lorentzian', 0, '',
+        ),
+      ).error !== undefined,
+      `invalid n_points ${n} must be an error`,
+    );
+  }
+});
+
 test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
