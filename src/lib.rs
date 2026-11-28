@@ -1638,6 +1638,7 @@ pub fn compute_topology_checked(
     positions: &[[f64; 3]],
 ) -> Result<topology::TopologyAnalysisResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     Ok(topology::analyze_topology(elements, positions))
 }
 
@@ -4443,6 +4444,8 @@ mod tests {
         assert!(compute_topology_checked(&[78], &[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]).is_err());
         assert!(compute_topology_checked(&[78], &[[f64::NAN, 0.0, 0.0]]).is_err());
         assert!(compute_topology_checked(&[], &[]).is_err());
+        assert!(compute_topology_checked(&[0], &[[0.0, 0.0, 0.0]]).is_err());
+        assert!(compute_topology_checked(&[119], &[[0.0, 0.0, 0.0]]).is_err());
     }
 
     #[test]

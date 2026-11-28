@@ -1980,6 +1980,12 @@ test('Bond orders and metal coordination topology', () => {
     JSON.parse(wasm.compute_topology('[78]', '[NaN,0,0]')).error !== undefined,
     'NaN topology coordinate must be an error',
   );
+  for (const z of [0, 119]) {
+    assert(
+      JSON.parse(wasm.compute_topology(`[${z}]`, '[0,0,0]')).error !== undefined,
+      `invalid topology Z=${z} must be an error`,
+    );
+  }
 });
 
 test('ECFP batch preserves order and validates bit width', () => {

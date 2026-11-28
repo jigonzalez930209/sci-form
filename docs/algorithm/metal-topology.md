@@ -65,7 +65,7 @@ need to inspect partial data; new external code should use the checked wrapper.
 | Octahedral | CrCl₆ model, 2.30 Å | CN=6, octahedral, score >0.8 |
 | Tetrahedral | ZnCl₄ model, 2.25 Å | CN=4, tetrahedral |
 | Serialization | `TopologyAnalysisResult` | stable JSON, geometry enum + CN |
-| Invalid geometry | length mismatch, NaN | rejected by the checked wrapper |
+| Invalid geometry | length mismatch, NaN, Z=0/119 | rejected by the checked wrapper |
 | No metal | Organic molecule | empty centres + warning |
 
 The classification score is a geometric match, not a quantum stability or

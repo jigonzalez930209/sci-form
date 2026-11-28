@@ -1516,8 +1516,8 @@ centres. See [graph feature analysis](/algorithm/rings-stereo#graph-feature-anal
 def compute_topology(elements: list[int], coords: list[float]) -> TopologyAnalysisResult
 ```
 
-Mismatched lengths, empty geometry and non-finite coordinates raise
-`ValueError`. See [metal coordination topology](/algorithm/metal-topology).
+Mismatched lengths, empty geometry, non-finite coordinates and atomic numbers
+outside `1..=118` raise `ValueError`. See [metal coordination topology](/algorithm/metal-topology).
 
 Metal coordination environments from 3D coordinates: ligand spheres, coordination numbers and a
 geometric guess of the coordination polyhedron.

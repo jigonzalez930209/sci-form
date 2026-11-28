@@ -3094,6 +3094,9 @@ def test_bond_orders_and_metal_topology():
         sci_form.compute_topology([78], [0.0, 0.0, 0.0, 1.0, 0.0, 0.0])
     with pytest.raises(ValueError):
         sci_form.compute_topology([78], [float("nan"), 0.0, 0.0])
+    for invalid_z in (0, 119):
+        with pytest.raises(ValueError):
+            sci_form.compute_topology([invalid_z], [0.0, 0.0, 0.0])
 
 
 def test_ecfp_batch_contract():
