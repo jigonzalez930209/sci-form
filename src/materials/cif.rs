@@ -345,18 +345,37 @@ impl CifStructure {
     ///
     /// # Errors
     ///
-    /// Rejects a degenerate cell, no atoms, elements outside Z=1..=118,
-    /// non-finite coordinates, or occupancies outside `(0, 1]`.
+    /// Rejects a degenerate cell, an empty data block, no atoms, empty or
+    /// duplicate labels, element symbols that disagree with the atomic number,
+    /// elements outside Z=1..=118, non-finite coordinates, or occupancies
+    /// outside `(0, 1]`.
     pub fn validate(&self) -> Result<(), String> {
         self.cell_params.validate()?;
+        if self.data_block.trim().is_empty() {
+            return Err("CIF data block name must not be empty".to_string());
+        }
         if self.atom_sites.is_empty() {
             return Err("CIF contains no atom sites".to_string());
         }
+        let mut labels = std::collections::HashSet::new();
         for site in &self.atom_sites {
+            if site.label.trim().is_empty() {
+                return Err("CIF atom label must not be empty".to_string());
+            }
+            if !labels.insert(site.label.as_str()) {
+                return Err(format!("duplicate CIF atom label '{}'", site.label));
+            }
             if site.atomic_number == 0 || site.atomic_number > 118 {
                 return Err(format!(
                     "atom '{}' has invalid atomic number {}",
                     site.label, site.atomic_number
+                ));
+            }
+            let symbol_z = symbol_to_atomic_number(&site.type_symbol);
+            if symbol_z != site.atomic_number {
+                return Err(format!(
+                    "atom '{}' has type symbol '{}' but atomic number {}",
+                    site.label, site.type_symbol, site.atomic_number
                 ));
             }
             if !site.frac_x.is_finite() || !site.frac_y.is_finite() || !site.frac_z.is_finite() {

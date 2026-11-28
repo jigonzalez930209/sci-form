@@ -4,7 +4,7 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (115)
+## Rust root functions (117)
 
 ```text
 analyze_graph_features
@@ -89,6 +89,7 @@ compute_xps_binding_energies
 compute_xtb
 compute_xtb_gradient
 create_unit_cell
+create_unit_cell_checked
 discover_reaction_network
 discover_template_network
 eht_support
@@ -122,6 +123,7 @@ system_method_plan
 to_canonical_smiles
 version
 write_cif
+write_cif_checked
 ```
 
 ## Python `__all__` (177)

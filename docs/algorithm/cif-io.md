@@ -69,6 +69,8 @@ Na1 Na 0.0 0.0 0.0 1.0
 - `_cell_length_a/b/c` are required; angles default to 90°.
 - Cell lengths must be finite and > 0, angles in (0°, 180°), and the cell
   volume must be positive.
+- The data block name and every atom label must be non-empty and unique; the
+  element symbol must agree with the atomic number.
 - At least one atom site is required. Each site needs a known element symbol
   and a finite fractional/Cartesian coordinate.
 - Occupancy must be finite and in `(0, 1]`.
@@ -77,13 +79,15 @@ Na1 Na 0.0 0.0 0.0 1.0
 - The parser handles a single data block and the common atom-site loop; it is
   not a full CIF dictionary implementation (no symmetry expansion, disorder
   groups, anisotropic displacement parameters or multi-block structures).
-- `write-cif` validates the JSON structure before writing.
+- `write-cif` validates the JSON structure before writing. The Rust
+  `write_cif` helper is the historical unchecked writer; use
+  `write_cif_checked` (or `CifStructure::validate`) for untrusted input.
 
 ## Surfaces
 
 | Surface | Entry point |
 |---|---|
 | CLI | `parse-cif <path|->`, `write-cif <path|->` |
-| Rust | `parse_cif`, `CifStructure::validate`, `write_cif` |
+| Rust | `parse_cif`, `CifStructure::validate`, `write_cif`, `write_cif_checked` |
 | Python | `parse_cif(text)`, `write_cif(structure)` |
 | WASM | `parse_cif(cif_text)`, `write_cif(cif_json)` |

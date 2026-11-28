@@ -3621,6 +3621,14 @@ pub fn compute_redox_potential(
 }
 
 /// Create a periodic unit cell from lattice parameters (a, b, c in Å; α, β, γ in degrees).
+///
+/// # Unchecked contract
+///
+/// This constructor does **not** validate the parameters. It mirrors
+/// [`materials::UnitCell::from_parameters`] and returns a degenerate cell when
+/// a length is non-positive, an angle is outside `(0°, 180°)`, or the angles
+/// produce a non-positive volume. Use [`create_unit_cell_checked`] for
+/// untrusted input; the Python, WASM and CLI wrappers already validate.
 pub fn create_unit_cell(
     a: f64,
     b: f64,
@@ -3637,6 +3645,32 @@ pub fn create_unit_cell(
         beta,
         gamma,
     })
+}
+
+/// Checked variant of [`create_unit_cell`].
+///
+/// # Errors
+///
+/// Rejects non-positive or non-finite lengths, angles outside `(0°, 180°)`,
+/// and angle combinations whose volume factor is not positive.
+pub fn create_unit_cell_checked(
+    a: f64,
+    b: f64,
+    c: f64,
+    alpha: f64,
+    beta: f64,
+    gamma: f64,
+) -> Result<materials::UnitCell, SciFormError> {
+    let parameters = materials::CellParameters {
+        a,
+        b,
+        c,
+        alpha,
+        beta,
+        gamma,
+    };
+    parameters.validate().map_err(SciFormError::validation)?;
+    Ok(materials::UnitCell::from_parameters(&parameters))
 }
 
 /// Assemble a framework crystal structure from node/linker SBUs on a topology.
@@ -3713,8 +3747,28 @@ pub fn parse_cif(input: &str) -> Result<materials::CifStructure, SciFormError> {
 }
 
 /// Write a crystal structure to CIF format string.
+///
+/// # Unchecked contract
+///
+/// This writer does not validate the structure. Call
+/// [`materials::CifStructure::validate`] first (or use
+/// [`write_cif_checked`]) for untrusted input; the CLI/Python/WASM wrappers
+/// already do so. Invalid labels, occupancies or coordinates are serialized
+/// verbatim by this low-level function.
 pub fn write_cif(structure: &materials::CifStructure) -> String {
     materials::cif::write_cif(structure)
+}
+
+/// Checked variant of [`write_cif`].
+///
+/// # Errors
+///
+/// Rejects an empty data block, invalid cell parameters, empty/duplicate atom
+/// labels, symbol/atomic-number mismatches, non-finite/out-of-range fractional
+/// coordinates, and occupancies outside `(0, 1]`.
+pub fn write_cif_checked(structure: &materials::CifStructure) -> Result<String, SciFormError> {
+    structure.validate().map_err(SciFormError::validation)?;
+    Ok(materials::cif::write_cif(structure))
 }
 
 // ─── UHF / ROHF — Open-Shell SCF ──────────────────────────────────────────────
@@ -5152,6 +5206,142 @@ mod tests {
         .unwrap_err();
         assert!(error.is_validation(), "{error}");
         assert!(error.message().contains("max_scf_iter"), "{error}");
+    }
+
+    #[test]
+    fn test_create_unit_cell_checked_and_unchecked_contract() {
+        let cell = create_unit_cell_checked(5.0, 5.0, 5.0, 90.0, 90.0, 90.0).unwrap();
+        assert!((cell.volume() - 125.0).abs() < 1e-12);
+        assert!((cell.lattice[0][0] - 5.0).abs() < 1e-12);
+        assert!((cell.lattice[1][1] - 5.0).abs() < 1e-12);
+        assert!((cell.lattice[2][2] - 5.0).abs() < 1e-12);
+
+        for (a, b, c, alpha, beta, gamma) in [
+            (0.0, 5.0, 5.0, 90.0, 90.0, 90.0),
+            (-5.0, 5.0, 5.0, 90.0, 90.0, 90.0),
+            (f64::NAN, 5.0, 5.0, 90.0, 90.0, 90.0),
+            (5.0, 5.0, 5.0, 0.0, 90.0, 90.0),
+            (5.0, 5.0, 5.0, 180.0, 90.0, 90.0),
+            (5.0, 5.0, 5.0, 179.0, 179.0, 179.0),
+        ] {
+            let error = create_unit_cell_checked(a, b, c, alpha, beta, gamma)
+                .expect_err("invalid cell parameters must be rejected");
+            assert!(error.is_validation(), "{error}");
+        }
+
+        // The historical unchecked constructor keeps its documented
+        // precondition: it returns a degenerate cell instead of an error.
+        let degenerate = create_unit_cell(0.0, 5.0, 5.0, 90.0, 90.0, 90.0);
+        assert!(!degenerate.volume().is_finite() || degenerate.volume() == 0.0);
+    }
+
+    #[test]
+    fn test_write_cif_checked_and_unchecked_contract() {
+        let parameters = materials::CellParameters {
+            a: 5.0,
+            b: 5.0,
+            c: 5.0,
+            alpha: 90.0,
+            beta: 90.0,
+            gamma: 90.0,
+        };
+        let structure = materials::CifStructure {
+            data_block: "test".to_string(),
+            cell: materials::UnitCell::from_parameters(&parameters),
+            cell_params: parameters,
+            space_group_hm: Some("P 1".to_string()),
+            space_group_number: Some(1),
+            atom_sites: vec![materials::CifAtomSite {
+                label: "Na1".to_string(),
+                type_symbol: "Na".to_string(),
+                atomic_number: 11,
+                frac_x: 0.0,
+                frac_y: 0.0,
+                frac_z: 0.0,
+                occupancy: 1.0,
+            }],
+        };
+        let text = write_cif_checked(&structure).unwrap();
+        assert!(text.contains("data_test"));
+        assert!(text.contains("Na1"));
+        let roundtrip = parse_cif(&text).unwrap();
+        assert_eq!(roundtrip.data_block, "test");
+        assert_eq!(roundtrip.atom_sites.len(), 1);
+        assert_eq!(roundtrip.atom_sites[0].type_symbol, "Na");
+
+        let mut empty = structure.clone();
+        empty.atom_sites.clear();
+        assert!(write_cif_checked(&empty).unwrap_err().is_validation());
+        let mut empty_label = structure.clone();
+        empty_label.atom_sites[0].label.clear();
+        assert!(write_cif_checked(&empty_label).unwrap_err().is_validation());
+        let mut duplicate = structure.clone();
+        duplicate.atom_sites.push(structure.atom_sites[0].clone());
+        assert!(write_cif_checked(&duplicate).unwrap_err().is_validation());
+        let mut bad_symbol = structure.clone();
+        bad_symbol.atom_sites[0].type_symbol = "Cl".to_string();
+        assert!(write_cif_checked(&bad_symbol).unwrap_err().is_validation());
+        let mut bad_block = structure.clone();
+        bad_block.data_block.clear();
+        assert!(write_cif_checked(&bad_block).unwrap_err().is_validation());
+        let mut bad_occupancy = structure.clone();
+        bad_occupancy.atom_sites[0].occupancy = 0.0;
+        assert!(write_cif_checked(&bad_occupancy)
+            .unwrap_err()
+            .is_validation());
+        let mut bad_geometry = structure.clone();
+        bad_geometry.atom_sites[0].frac_x = f64::NAN;
+        assert!(write_cif_checked(&bad_geometry)
+            .unwrap_err()
+            .is_validation());
+
+        // The unchecked writer still serializes the structure verbatim.
+        assert!(write_cif(&empty).contains("data_test"));
+    }
+
+    #[test]
+    fn test_semiempirical_single_point_contracts() {
+        let elements = [8u8, 1, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]];
+        let pm3 = compute_pm3(&elements, &positions).unwrap();
+        assert!((pm3.total_energy + 324.89715678977433).abs() < 1e-9);
+        assert!((pm3.gap - 16.386695604044707).abs() < 1e-9);
+        assert!(pm3.total_energy.is_finite() && pm3.gap.is_finite());
+
+        let xtb = compute_xtb(&elements, &positions).unwrap();
+        let gfn2 = compute_gfn2(&elements, &positions).unwrap();
+        assert_eq!(xtb.total_energy, gfn2.total_energy);
+        assert_eq!(xtb.gap, gfn2.gap);
+        assert_eq!(xtb.n_electrons, gfn2.n_electrons);
+        assert_eq!(xtb.mulliken_charges, gfn2.mulliken_charges);
+        assert!((gfn2.total_energy + 137.97214676885812).abs() < 1e-9);
+        assert!((gfn2.gap - 14.519005500733686).abs() < 1e-9);
+
+        let gfn1 = compute_gfn1(&elements, &positions).unwrap();
+        assert!((gfn1.total_energy + 156.9727351187298).abs() < 1e-9);
+        assert!((gfn1.gap - 9.312446105856909).abs() < 1e-9);
+        assert!(gfn1.converged && gfn2.converged);
+
+        let invalid_geometries = [
+            (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
+            (vec![8u8, 1, 1], vec![[0.0, 0.0, 0.0]]),
+            (
+                vec![8u8, 1, 1],
+                vec![[f64::NAN, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]],
+            ),
+        ];
+        for (elements, positions) in invalid_geometries {
+            assert!(compute_pm3(&elements, &positions).is_err());
+            assert!(compute_xtb(&elements, &positions).is_err());
+            assert!(compute_gfn1(&elements, &positions).is_err());
+            assert!(compute_gfn2(&elements, &positions).is_err());
+        }
+        for elements in [[0u8, 1, 1], [119u8, 1, 1]] {
+            assert!(compute_pm3(&elements, &positions).is_err());
+            assert!(compute_xtb(&elements, &positions).is_err());
+            assert!(compute_gfn1(&elements, &positions).is_err());
+            assert!(compute_gfn2(&elements, &positions).is_err());
+        }
     }
 
     #[test]

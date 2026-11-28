@@ -509,9 +509,30 @@ pub fn create_unit_cell(
     a: f64, b: f64, c: f64,
     alpha: f64, beta: f64, gamma: f64,
 ) -> materials::UnitCell
+
+pub fn create_unit_cell_checked(
+    a: f64, b: f64, c: f64,
+    alpha: f64, beta: f64, gamma: f64,
+) -> Result<materials::UnitCell, SciFormError>
 ```
 
 Create a periodic unit cell from lattice parameters (a, b, c in Å; α, β, γ in degrees).
+`create_unit_cell` is the historical **unchecked** constructor: it returns a degenerate cell
+when a length is non-positive, an angle is outside `(0°, 180°)`, or the angles produce a
+non-positive volume. Use `create_unit_cell_checked` for untrusted input; it rejects those
+cases with a validation error. Python, WASM and the CLI validate before constructing.
+
+### `write_cif`
+
+```rust
+pub fn write_cif(structure: &materials::CifStructure) -> String
+pub fn write_cif_checked(structure: &materials::CifStructure) -> Result<String, SciFormError>
+```
+
+`write_cif` is the historical **unchecked** writer and serializes the structure verbatim.
+`write_cif_checked` calls `CifStructure::validate` first and rejects an empty data block,
+empty/duplicate labels, symbol/atomic-number mismatches, invalid cell parameters, non-finite
+coordinates and occupancies outside `(0, 1]`. The CLI, Python and WASM wrappers already validate.
 
 ### `assemble_framework`
 
@@ -1555,7 +1576,8 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_xps_binding_energies` | Compute Koopmans core-level XPS binding energies. |
 | `sci_form::compute_xtb` | Compute a generic xTB single point (electrical structure + total energy). |
 | `sci_form::compute_xtb_gradient` | Compute xTB (GFN2) energy gradients. |
-| `sci_form::create_unit_cell` | Create a periodic unit cell from lattice parameters (a, b, c in Å; α, β, γ in degrees). |
+| `sci_form::create_unit_cell` | Create a periodic unit cell from lattice parameters (a, b, c in Å; α, β, γ in degrees); unchecked, use `create_unit_cell_checked` for validation. |
+| `sci_form::create_unit_cell_checked` | Checked unit-cell constructor; rejects non-positive/non-finite lengths, angles outside (0°, 180°) and non-positive volume. |
 | `sci_form::discover_reaction_network` | Discover a reaction network from explicit rules. |
 | `sci_form::discover_template_network` | Discover a reaction network from serialisable template rules. |
 | `sci_form::eht_support` | Report EHT capability metadata for a given element list. |
@@ -1589,7 +1611,8 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::system_method_plan` | Build a structured method plan with recommendations, fallback paths, and confidence scores. |
 | `sci_form::to_canonical_smiles` | Generate a canonical SMILES string from an input SMILES. |
 | `sci_form::version` | Library version string. |
-| `sci_form::write_cif` | Write a crystal structure to CIF format string. |
+| `sci_form::write_cif` | Write a crystal structure to CIF format string; unchecked, use `write_cif_checked` for validation. |
+| `sci_form::write_cif_checked` | Checked CIF writer; validates the structure before serializing. |
 
 ## Internal Module Reference
 

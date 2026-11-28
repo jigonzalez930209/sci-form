@@ -210,6 +210,14 @@ non-finite energy or gradient component. Water at the standard geometry gives, f
 GFN2-xTB, `E = -137.97181114461645 eV`; both gradients are finite and their
 per-component net is below `1e-3 eV/Å`.
 
+The single-point roots use the same geometry/element contract:
+`compute_pm3`, `compute_xtb`, `compute_gfn1` and `compute_gfn2` reject empty,
+mismatched or non-finite geometries and elements outside their parameter sets.
+At the `[0,0,0, 0.96,0,0, -0.24,0.93,0]` water geometry they return
+`-324.89715678977433` (PM3), `-137.97214676885812` (xTB/GFN2) and
+`-156.9727351187298 eV` (GFN1); `compute_xtb` is numerically identical to
+`compute_gfn2` (same total energy, gap, electron count and Mulliken charges).
+
 ### Python
 
 ```python

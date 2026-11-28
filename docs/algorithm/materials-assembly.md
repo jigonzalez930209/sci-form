@@ -216,6 +216,7 @@ sci-form assemble --topology pcu --a 10.0 --metal 30 --geometry octahedral
 import sci_form
 
 cell = sci_form.create_unit_cell(10.0, 10.0, 10.0, 90.0, 90.0, 90.0)
+# Rust: use create_unit_cell_checked for untrusted parameters.
 print(cell.volume)
 
 # topology, metal (atomic number), geometry, lattice_a, supercell

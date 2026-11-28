@@ -243,6 +243,7 @@ Practical note:
 | Rust | Python | Deprecated Python alias | WASM | CLI | Purpose | Algorithmic basis |
 |------|--------|--------------------------|------|-----|---------|-------------------|
 | `create_unit_cell` | `create_unit_cell` | `unit_cell` | `create_unit_cell` | `cell` | Build a unit cell from lattice parameters | Crystallographic cell tensor construction |
+| `create_unit_cell_checked` | – | – | – | – | Validated unit-cell constructor | Crystallographic cell tensor construction + `CellParameters::validate` |
 | `assemble_framework` | `assemble_framework` | – | `assemble_framework` | `assemble` | Assemble framework structures from topology/SBUs | Topology-guided framework assembly |
 | `assemble_framework_with_linkers` | – | – | – | – | Assemble with one linker per inequivalent edge type | `Topology::edge_types` dispatch |
 | `materials::Topology::from_net` | – | – | – | – | Convert an RCSR `NetData` into a symmetry-expanded assembly graph | pormake `.cgd` expansion |
@@ -256,6 +257,7 @@ Practical note:
 | `materials::geometry_opt::optimize_framework` | `optimize_framework` | – | `optimize_framework` | `optimize-framework` | Optimize a geometry with the shared BFGS engine | BFGS on the UFF surface |
 | `parse_cif` | `parse_cif` | – | `parse_cif` | `parse-cif` | Read a CIF file into a crystal structure | CIF 1.1 tag parser |
 | `write_cif` | `write_cif` | – | `write_cif` | `write-cif` | Write a crystal structure as a CIF file | CIF 1.1 writer |
+| `write_cif_checked` | – | – | – | – | Validated CIF writer | CIF 1.1 writer + `CifStructure::validate` |
 
 ### 10. Stereochemistry, Solvation, Rings, Fingerprints, and Clustering
 
