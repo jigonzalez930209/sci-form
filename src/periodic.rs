@@ -176,10 +176,10 @@ pub fn build_periodic_molecule(
                         };
 
                         if dist < r_sum + pair_tol && dist > 0.4 {
-                            let order = if dist < r_sum * 0.85 {
-                                "DOUBLE"
-                            } else if dist < r_sum * 0.75 {
+                            let order = if dist < r_sum * 0.75 {
                                 "TRIPLE"
+                            } else if dist < r_sum * 0.85 {
+                                "DOUBLE"
                             } else {
                                 "SINGLE"
                             };
@@ -443,6 +443,19 @@ mod tests {
         let frac = vec![[0.0, 0.0, 0.0], [0.5, 0.5, 0.5]];
         let pm = build_periodic_molecule(&elements, &frac, &cell, None);
         assert_eq!(pm.n_atoms, 2);
+    }
+
+    #[test]
+    fn test_periodic_bond_order_uses_shortest_threshold_first() {
+        let cell = UnitCell::cubic(5.0);
+        let elements = vec![6u8, 6];
+        for (fraction, expected) in [(0.20, "TRIPLE"), (0.24, "DOUBLE"), (0.32, "SINGLE")] {
+            let frac = vec![[0.0, 0.0, 0.0], [fraction, 0.0, 0.0]];
+            let pm = build_periodic_molecule(&elements, &frac, &cell, None);
+            assert_eq!(pm.bonds.len(), 1, "fraction {fraction}");
+            assert_eq!(pm.bonds[0].order, expected, "fraction {fraction}");
+            assert!((pm.bonds[0].distance - 5.0 * fraction).abs() < 1e-12);
+        }
     }
 
     #[test]

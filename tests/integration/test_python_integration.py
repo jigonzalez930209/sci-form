@@ -1909,10 +1909,18 @@ def test_periodic_molecule_and_hapticity():
     assert near.cart_coords == [[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]]
     assert len(near.bonds) == 1
     assert near.bonds[0].distance == pytest.approx(1.6, abs=1e-12)
+    assert near.bonds[0].order == "SINGLE"
     zero_tol = sci_form.build_periodic_molecule(
         [6, 6], [[0.0, 0.0, 0.0], [0.32, 0.0, 0.0]], 5, 5, 5, bond_tolerance=0.0
     )
     assert zero_tol.bonds == []
+    for fraction, order in ((0.20, "TRIPLE"), (0.24, "DOUBLE")):
+        short = sci_form.build_periodic_molecule(
+            [6, 6], [[0.0, 0.0, 0.0], [fraction, 0.0, 0.0]], 5, 5, 5
+        )
+        assert len(short.bonds) == 1
+        assert short.bonds[0].order == order
+        assert short.bonds[0].distance == pytest.approx(5.0 * fraction, abs=1e-12)
 
     for args in [
         ([0], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0),

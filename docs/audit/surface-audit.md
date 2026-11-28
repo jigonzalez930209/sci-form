@@ -7,7 +7,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Surface | Audited | Evidence |
 |---|---|---|
 | CLI commands | 120/120 | `docs/audit/functional-audit.md` (96 FIXED, 24 PASS) |
-| Rust root API | 115/115 unique names indexed | `docs/api/rust.md#root-function-index`; 1206 library tests (2 ignored) under the audited feature set |
+| Rust root API | 115/115 unique names indexed | `docs/api/rust.md#root-function-index`; 1207 library tests (2 ignored) under the audited feature set |
 | Python exports | 177 `__all__` entries in the audited feature build | every name resolves; docs table covers all canonical/alias names; 158 integration tests |
 | WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row; 130 Node tests |
 | Documentation pages | 121/121 checked | links, anchors, images and Mermaid syntax machine-checked; 69 algorithm pages in the sidebar; build passes |

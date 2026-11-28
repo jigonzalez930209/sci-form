@@ -824,10 +824,18 @@ test('Periodic molecules validate elements, cells and tolerance sentinel', () =>
     wasm.build_periodic_molecule('[6,6]', '[[0,0,0],[0.32,0,0]]', '[5,5,5,90,90,90]', 0.3),
   );
   assert(near.bonds.length === 1 && Math.abs(near.bonds[0].distance - 1.6) < 1e-12, 'periodic bond');
+  assert(near.bonds[0].order === 'SINGLE', 'long C–C is single');
   const zeroTol = JSON.parse(
     wasm.build_periodic_molecule('[6,6]', '[[0,0,0],[0.32,0,0]]', '[5,5,5,90,90,90]', 0.0),
   );
   assert(zeroTol.bonds.length === 0, 'zero tolerance means no extra tolerance');
+  for (const [fraction, order] of [[0.20, 'TRIPLE'], [0.24, 'DOUBLE']]) {
+    const short = JSON.parse(
+      wasm.build_periodic_molecule('[6,6]', `[[0,0,0],[${fraction},0,0]]`, '[5,5,5,90,90,90]', 0.3),
+    );
+    assert(short.bonds.length === 1 && short.bonds[0].order === order, `bond order ${fraction}`);
+    assert(Math.abs(short.bonds[0].distance - 5 * fraction) < 1e-12, 'bond distance');
+  }
 
   for (const [elements, frac, cell, tol] of [
     ['[0]', '[[0,0,0]]', '[5,5,5,90,90,90]', 0.3],
