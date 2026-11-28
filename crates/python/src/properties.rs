@@ -248,8 +248,14 @@ fn compute_dos(
     sigma: f64,
     e_min: f64,
     e_max: f64,
-    n_points: usize,
+    n_points: i64,
 ) -> PyResult<DosResultPy> {
+    if n_points < 2 {
+        return Err(crate::errors::value_error(format!(
+            "n_points must be >= 2 (got {n_points})"
+        )));
+    }
+    let n_points = n_points as usize;
     if coords.len() != elements.len() * 3 {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",

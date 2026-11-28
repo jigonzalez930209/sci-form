@@ -432,7 +432,9 @@ def compute_dos(
 ```
 
 Total DOS from the EHT orbital energies with Gaussian smearing. Energy axis in **eV**, DOS in
-**1/eV**.
+**1/eV**. `n_points` must be an integer >= 2; negative values raise `ValueError`.
+Empty/non-finite geometry, atomic numbers outside `1..=118` and EHT-unsupported elements
+also raise `ValueError`.
 
 ```python
 dos = sci_form.compute_dos(conf.elements, conf.coords, sigma=0.3, e_min=-30.0, e_max=5.0)

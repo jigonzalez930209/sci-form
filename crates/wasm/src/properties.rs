@@ -79,8 +79,12 @@ pub fn compute_dos(
     sigma: f64,
     e_min: f64,
     e_max: f64,
-    n_points: usize,
+    n_points: f64,
 ) -> String {
+    if !n_points.is_finite() || n_points < 2.0 || n_points.fract() != 0.0 {
+        return json_error("n_points must be an integer >= 2");
+    }
+    let n_points = n_points as usize;
     let (elems, positions) = match parse_elements_and_positions(elements, coords_flat) {
         Ok(v) => v,
         Err(e) => return json_error(&e),

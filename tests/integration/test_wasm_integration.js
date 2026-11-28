@@ -2441,9 +2441,18 @@ test('DOS reports the full-precision energy grid', () => {
     ['[8,1,1]', water, 0.3, 5, -30, 500],
     ['[8,1,1]', water, 0.3, Number.NaN, 5, 500],
     ['[8,1,1]', water, 0.3, -30, 5, 1],
+    ['[8,1,1]', water, 0.3, -30, 5, -1],
+    ['[8,1,1]', water, 0.3, -30, 5, 2.5],
+    ['[8,1,1]', water, 0.3, -30, 5, Number.NaN],
     ['[8,1,1]', water.slice(0, -2), 0.3, -30, 5, 500],
   ]) {
     assert(JSON.parse(wasm.compute_dos(...args)).error !== undefined, 'invalid DOS input');
+  }
+  for (const z of [0, 119, 104]) {
+    assert(
+      JSON.parse(wasm.compute_dos(`[${z}]`, '[0,0,0]', 0.3, -30, 5, 500)).error !== undefined,
+      `invalid DOS element Z=${z} must be an error`,
+    );
   }
 });
 

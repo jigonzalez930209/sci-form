@@ -86,7 +86,7 @@ use sci_form::compute_dos;
 let result = compute_dos(&elements, &positions, 0.3, -30.0, 5.0, 500)?;
 // result.energies: Vec<f64>   (eV)
 // result.total_dos: Vec<f64>  (states/eV)
-// result.pdos: Vec<Vec<f64>>  (empty in this path)
+// result.pdos: Vec<Vec<f64>>  (one row per atom)
 // result.sigma: f64           (eV)
 ```
 
@@ -154,8 +154,11 @@ n_atoms_pdos = 3
 ```
 
 The root validates the window before running EHT, so `sigma <= 0/NaN`,
-`n_points < 2`, non-finite bounds and `e_max <= e_min` fail without a wasted
-SCF solve.
+`n_points < 2` (and a negative, fractional or non-finite `n_points` in the
+bindings), non-finite bounds and `e_max <= e_min` fail without a wasted SCF
+solve. Empty/non-finite geometries and atomic numbers outside `1..=118` are
+rejected; valid elements without EHT parameters (`Z=104`) return an
+unsupported-element error. Python/WASM map these to `ValueError`/`{"error"}`.
 
 ### Other electronic-structure methods
 

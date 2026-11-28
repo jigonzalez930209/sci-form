@@ -251,6 +251,8 @@ def test_dos():
         {"sigma": 0.0},
         {"sigma": -1.0},
         {"sigma": float("nan")},
+        {"n_points": -1},
+        {"n_points": 0},
         {"n_points": 1},
         {"e_min": 5.0, "e_max": -30.0},
         {"e_min": float("nan")},
@@ -260,6 +262,9 @@ def test_dos():
             sci_form.compute_dos([8, 1, 1], water, **kwargs)
     with pytest.raises(ValueError):
         sci_form.compute_dos([8, 1, 1], water[:-1])
+    for invalid_z in (0, 119, 104):
+        with pytest.raises(ValueError):
+            sci_form.compute_dos([invalid_z], [0.0, 0.0, 0.0])
 
 
 def test_dos_multimethod():

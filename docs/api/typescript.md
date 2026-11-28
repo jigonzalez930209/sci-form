@@ -394,6 +394,10 @@ with `compute_esp_grid_info` for the metadata. On invalid arguments it returns a
 function compute_dos(elements: string, coords_flat: string, sigma: number, e_min: number, e_max: number, n_points: number): string
 ```
 
+`n_points` must be an integer >= 2; negative, fractional and non-finite values return
+`{"error": ...}`. Empty/non-finite geometry, atomic numbers outside `1..=118` and
+EHT-unsupported elements are also errors.
+
 ```typescript
 interface DosResult {
   sigma: number;        // eV

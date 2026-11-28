@@ -1936,6 +1936,8 @@ pub fn compute_dos(
     n_points: usize,
 ) -> Result<dos::DosResult, SciFormError> {
     dos::validate_dos_params(sigma, e_min, e_max, n_points)?;
+    validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     let flat: Vec<f64> = positions.iter().flat_map(|p| p.iter().copied()).collect();
 

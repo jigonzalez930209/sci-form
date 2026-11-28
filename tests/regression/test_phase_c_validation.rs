@@ -378,6 +378,22 @@ fn test_dos_pdos_sum_equals_total() {
 }
 
 #[test]
+fn test_dos_rejects_invalid_elements_and_points() {
+    let positions = [[0.0, 0.0, 0.0]];
+    for z in [0u8, 119] {
+        let error = sci_form::compute_dos(&[z], &positions, 0.3, -30.0, 5.0, 100).unwrap_err();
+        assert!(error.is_validation(), "{error}");
+    }
+    let error = sci_form::compute_dos(&[104], &positions, 0.3, -30.0, 5.0, 100).unwrap_err();
+    assert!(error.is_unsupported(), "{error}");
+    assert!(sci_form::compute_dos(&[8, 1, 1], &[], 0.3, -30.0, 5.0, 100).is_err());
+    assert!(sci_form::compute_dos(&[], &[], 0.3, -30.0, 5.0, 100).is_err());
+    assert!(sci_form::compute_dos(&[8], &[[f64::NAN, 0.0, 0.0]], 0.3, -30.0, 5.0, 100).is_err());
+    assert!(sci_form::compute_dos(&[8], &positions, 0.3, -30.0, 5.0, 0).is_err());
+    assert!(sci_form::compute_dos(&[8], &positions, 0.3, -30.0, 5.0, 1).is_err());
+}
+
+#[test]
 fn test_dos_integral_approximation() {
     // Integral of DOS should ~ number of orbitals (each Gaussian integrates to 1)
     let elements = vec![1u8, 1];
