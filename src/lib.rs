@@ -818,17 +818,37 @@ fn unique_sorted_unsupported(elements: &[u8], pred: impl Fn(u8) -> bool) -> Vec<
 pub fn system_capabilities(elements: &[u8]) -> SystemCapabilities {
     let eht_support = eht_support(elements);
     let uff_unsupported = unique_sorted_unsupported(elements, is_uff_element_supported);
+    let has_elements = !elements.is_empty();
+    let valid_elements = elements.iter().all(|&z| (1..=118).contains(&z));
 
     let embed = MethodCapability {
-        available: !elements.is_empty(),
-        confidence: eht::SupportLevel::Experimental,
+        available: has_elements && valid_elements,
+        confidence: if has_elements && valid_elements {
+            eht::SupportLevel::Experimental
+        } else {
+            eht::SupportLevel::Unsupported
+        },
         unsupported_elements: Vec::new(),
-        warnings: vec![
-            "Embed capability is inferred from element presence only; final success still depends on full molecular graph and geometry constraints.".to_string(),
-        ],
+        warnings: if has_elements && valid_elements {
+            vec![
+                "Embed capability is inferred from element presence only; final success still depends on full molecular graph and geometry constraints.".to_string(),
+            ]
+        } else {
+            vec![
+                "Embedding requires at least one atom with an atomic number in 1..=118."
+                    .to_string(),
+            ]
+        },
     };
 
-    let uff = if uff_unsupported.is_empty() {
+    let uff = if !has_elements {
+        MethodCapability {
+            available: false,
+            confidence: eht::SupportLevel::Unsupported,
+            unsupported_elements: Vec::new(),
+            warnings: vec!["UFF requires at least one atom.".to_string()],
+        }
+    } else if uff_unsupported.is_empty() {
         MethodCapability {
             available: true,
             confidence: eht::SupportLevel::Supported,
@@ -847,11 +867,20 @@ pub fn system_capabilities(elements: &[u8]) -> SystemCapabilities {
         }
     };
 
+    let eht_available = has_elements && eht_support.unsupported_elements.is_empty();
     let eht = MethodCapability {
-        available: eht_support.unsupported_elements.is_empty(),
-        confidence: eht_support.level,
+        available: eht_available,
+        confidence: if has_elements {
+            eht_support.level
+        } else {
+            eht::SupportLevel::Unsupported
+        },
         unsupported_elements: eht_support.unsupported_elements.clone(),
-        warnings: eht_support.warnings.clone(),
+        warnings: if has_elements {
+            eht_support.warnings.clone()
+        } else {
+            vec!["EHT requires at least one atom.".to_string()]
+        },
     };
 
     let population = MethodCapability {

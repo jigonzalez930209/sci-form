@@ -1948,7 +1948,9 @@ Estimate the optimal number of workers for a given batch size.
 def system_capabilities(elements: list[int]) -> SystemCapabilities
 ```
 
-Report which core workflows are usable for an element set.
+Report which core workflows are usable for an element set. Empty element
+lists and atomic numbers outside `1..=118` mark the relevant methods
+unavailable; `unsupported_elements` is a `list[int]`.
 
 ### `system_method_plan`
 
@@ -1956,7 +1958,9 @@ Report which core workflows are usable for an element set.
 def system_method_plan(elements: list[int]) -> SystemMethodPlan
 ```
 
-Recommend a method (and a fallback) per property domain.
+Recommend a method (and a fallback) per property domain. For an empty or
+invalid element set the recommendations are `None` and every capability is
+unavailable.
 
 ### `compare_methods`
 

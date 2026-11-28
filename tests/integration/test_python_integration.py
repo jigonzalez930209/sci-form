@@ -4207,8 +4207,30 @@ def test_simplified_neb_path():
 def test_system_capabilities_and_plan():
     capabilities = sci_form.system_capabilities(E)
     assert capabilities.embed.available
+    assert capabilities.uff.unsupported_elements == []
     plan = sci_form.system_method_plan(E)
     assert plan.geometry.recommended is not None
+
+    empty = sci_form.system_capabilities([])
+    for capability in (
+        empty.embed,
+        empty.uff,
+        empty.eht,
+        empty.population,
+        empty.orbital_grid,
+    ):
+        assert capability.available is False
+    empty_plan = sci_form.system_method_plan([])
+    assert empty_plan.geometry.recommended is None
+    assert empty_plan.force_field_energy.recommended is None
+    assert empty_plan.orbitals.recommended is None
+
+    invalid = sci_form.system_capabilities([0])
+    assert invalid.embed.available is False
+    assert invalid.uff.available is False
+    assert invalid.eht.available is False
+    assert invalid.uff.unsupported_elements == [0]
+    assert invalid.eht.unsupported_elements == [0]
 
 
 def test_compare_methods():

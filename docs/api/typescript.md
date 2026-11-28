@@ -1820,6 +1820,9 @@ Heuristic to pick the optimal worker count.
 
 ### `system_capabilities` / `get_system_capabilities`
 
+Empty element arrays and atomic numbers outside `1..=118` mark the affected
+methods unavailable; `unsupported_elements` is a number array.
+
 ```typescript
 function system_capabilities(elements: string): string
 function get_system_capabilities(elements: string): string
@@ -1843,6 +1846,9 @@ interface SystemCapabilities {
 ```
 
 ### `system_method_plan` / `get_system_method_plan`
+
+For an empty or invalid element set, recommendations are `null` and every
+capability is unavailable.
 
 ```typescript
 function system_method_plan(elements: string): string

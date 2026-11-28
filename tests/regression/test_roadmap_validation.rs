@@ -86,6 +86,27 @@ fn phase1_low_confidence_mode_for_metals() {
     assert!(!caps.eht.warnings.is_empty());
 }
 
+#[test]
+fn phase1_capabilities_reject_empty_and_invalid_elements() {
+    let empty = sci_form::system_capabilities(&[]);
+    assert!(!empty.embed.available);
+    assert!(!empty.uff.available);
+    assert!(!empty.eht.available);
+    assert!(!empty.population.available);
+    assert!(!empty.orbital_grid.available);
+    let empty_plan = sci_form::system_method_plan(&[]);
+    assert!(empty_plan.geometry.recommended.is_none());
+    assert!(empty_plan.force_field_energy.recommended.is_none());
+    assert!(empty_plan.orbitals.recommended.is_none());
+
+    let invalid = sci_form::system_capabilities(&[0]);
+    assert!(!invalid.embed.available);
+    assert!(!invalid.uff.available);
+    assert!(!invalid.eht.available);
+    assert_eq!(invalid.uff.unsupported_elements, vec![0]);
+    assert_eq!(invalid.eht.unsupported_elements, vec![0]);
+}
+
 // ─── Phase 2: EHT d-Orbital Extension ───────────────────────────────────────
 
 #[test]

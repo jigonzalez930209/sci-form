@@ -2343,6 +2343,35 @@ test('EHT support metadata and alias agree', () => {
   );
 });
 
+test('System capabilities handle empty and invalid element sets', () => {
+  const organic = JSON.parse(wasm.system_capabilities('[6,1,1,1,1]'));
+  assert(organic.embed.available && organic.uff.available && organic.eht.available, 'organic capabilities');
+  assert(organic.uff.unsupported_elements.length === 0, 'no UFF unsupported elements');
+
+  const empty = JSON.parse(wasm.system_capabilities('[]'));
+  for (const key of ['embed', 'uff', 'eht', 'population', 'orbital_grid']) {
+    assert(empty[key].available === false, `empty ${key} must be unavailable`);
+  }
+  const emptyPlan = JSON.parse(wasm.system_method_plan('[]'));
+  assert(emptyPlan.geometry.recommended === null, 'empty geometry recommendation');
+  assert(emptyPlan.force_field_energy.recommended === null, 'empty UFF recommendation');
+  assert(emptyPlan.orbitals.recommended === null, 'empty orbital recommendation');
+
+  const invalid = JSON.parse(wasm.system_capabilities('[0]'));
+  assert(invalid.embed.available === false && invalid.uff.available === false && invalid.eht.available === false, 'invalid element capabilities');
+  assert(JSON.stringify(invalid.uff.unsupported_elements) === '[0]', 'invalid UFF elements');
+  assert(JSON.stringify(invalid.eht.unsupported_elements) === '[0]', 'invalid EHT elements');
+  assert(
+    JSON.stringify(JSON.parse(wasm.get_system_capabilities('[6,1,1,1,1]'))) === JSON.stringify(organic),
+    'get_system_capabilities alias',
+  );
+  assert(
+    JSON.stringify(JSON.parse(wasm.get_system_method_plan('[6,1,1,1,1]'))) ===
+      JSON.stringify(JSON.parse(wasm.system_method_plan('[6,1,1,1,1]'))),
+    'get_system_method_plan alias',
+  );
+});
+
 test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
   const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));

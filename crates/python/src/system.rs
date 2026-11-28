@@ -97,7 +97,7 @@ pub(crate) struct MethodCapabilityPy {
     #[pyo3(get)]
     confidence: String,
     #[pyo3(get)]
-    unsupported_elements: Vec<u8>,
+    unsupported_elements: Vec<usize>,
     #[pyo3(get)]
     warnings: Vec<String>,
 }
@@ -107,7 +107,7 @@ impl From<sci_form_core::MethodCapability> for MethodCapabilityPy {
         Self {
             available: v.available,
             confidence: format!("{:?}", v.confidence).to_lowercase(),
-            unsupported_elements: v.unsupported_elements,
+            unsupported_elements: v.unsupported_elements.iter().map(|&z| z as usize).collect(),
             warnings: v.warnings,
         }
     }
