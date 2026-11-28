@@ -2322,6 +2322,7 @@ pub fn compute_xtb_gradient(
     positions: &[[f64; 3]],
 ) -> Result<xtb::XtbGradientResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     xtb::compute_xtb_gradient(elements, positions).map_err(SciFormError::from)
 }
 
@@ -5056,6 +5057,39 @@ mod tests {
         assert!(compute_pm3_gradient(&[119], &origin)
             .unwrap_err()
             .is_validation());
+    }
+
+    #[test]
+    fn test_compute_xtb_gradient_water_and_validation() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let result = compute_xtb_gradient(&elements, &positions).unwrap();
+        assert!((result.energy + 137.97181114461645).abs() < 1e-10);
+        assert_eq!(result.gradients.len(), 3);
+        assert!(result
+            .gradients
+            .iter()
+            .flatten()
+            .all(|value| value.is_finite()));
+        for dimension in 0..3 {
+            let net: f64 = result.gradients.iter().map(|g| g[dimension]).sum();
+            assert!(net.abs() < 1e-3, "net gradient {net}");
+        }
+
+        let origin = [[0.0, 0.0, 0.0]];
+        assert!(compute_xtb_gradient(&[0], &origin)
+            .unwrap_err()
+            .is_validation());
+        assert!(compute_xtb_gradient(&[119], &origin)
+            .unwrap_err()
+            .is_validation());
+        assert!(compute_xtb_gradient(&[2], &origin)
+            .unwrap_err()
+            .is_unsupported());
     }
 
     #[test]

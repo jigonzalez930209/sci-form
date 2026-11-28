@@ -1232,10 +1232,24 @@ def test_pm3_gradient():
 
 
 def test_xtb_gradient():
-    result = sci_form.compute_xtb_gradient(E, C)
-    assert len(result.gradients) == len(E)
-    assert finite(result.energy)
+    water = [8, 1, 1]
+    coords = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    result = sci_form.compute_xtb_gradient(water, coords)
+    assert result.energy == pytest.approx(-137.97181114461645, abs=1e-10)
+    assert len(result.gradients) == 3
     assert all(finite(*g) for g in result.gradients)
+    for dimension in range(3):
+        assert abs(sum(g[dimension] for g in result.gradients)) < 1e-3
+
+    generic = sci_form.compute_xtb_gradient(E, C)
+    assert len(generic.gradients) == len(E)
+    assert finite(generic.energy)
+
+    for bad_elements in ([0, 1, 1], [119, 1, 1], [2, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_xtb_gradient(bad_elements, coords)
+    with pytest.raises(ValueError):
+        sci_form.compute_xtb_gradient(water, coords[:-1])
 
 
 def test_uff_energy_breakdown():

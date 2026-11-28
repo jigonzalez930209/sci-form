@@ -376,14 +376,23 @@ fn compute_pm3_gradient(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Pm3Gra
 
 /// Compute the xTB (GFN2) energy gradient (eV/Å per atom).
 #[pyfunction]
-fn compute_xtb_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<XtbGradientResultPy> {
+fn compute_xtb_gradient(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<XtbGradientResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::compute_xtb_gradient(&elements, &positions)
         .map(|r| XtbGradientResultPy {
             gradients: r.gradients,
             energy: r.energy,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 #[pyfunction]

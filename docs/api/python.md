@@ -821,7 +821,7 @@ def compute_xtb_gradient(elements: list[int], coords: list[float]) -> XtbGradien
 ```
 
 xTB energy gradient: warm-started central differences (step 5·10⁻⁴ Å) of the GFN2-xTB energy, the one `compute_xtb`
-returns. Each displaced geometry is warm-started from the reference charges/multipoles. `XtbGradientResult.gradients` is in **eV/Å** per atom and `.energy` in **eV**.
+returns. Each displaced geometry is warm-started from the reference charges/multipoles. `XtbGradientResult.gradients` is in **eV/Å** per atom and `.energy` in **eV**. Raises `ValueError` for malformed geometry, atomic numbers outside `1..=118` or elements without GFN2 parameters; non-finite output is a numerical error.
 
 ### `compute_aevs_tm`
 

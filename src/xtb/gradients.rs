@@ -47,6 +47,11 @@ pub fn compute_xtb_gradient(
             .or_else(|_| solve_gfn2(elements, p))
             .map(|r| r.total_energy)
     })?;
+    if !reference.total_energy.is_finite()
+        || gradients.iter().flatten().any(|value| !value.is_finite())
+    {
+        return Err("xTB gradient produced a non-finite energy or derivative".to_string());
+    }
     Ok(XtbGradientResult {
         gradients,
         energy: reference.total_energy,

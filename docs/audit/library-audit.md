@@ -160,22 +160,22 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-152 | `compute_edl_chart` chart-output invariant (Python/WASM) | FIXED | **Context:** LIB-082 already audited the basic NaN/zero/negative EDL-chart input taxonomy. This follow-up closes the remaining **finite-but-extreme** path. **Behaviour:** the valid 0.2 V/0.1 M chart has two series (`potential`/V and `charge_density`/C·m⁻³), equal x/y lengths, finite values and starts at `[0.20000000000000007, 0.1889214584530636]` V. **Fix:** finite extremes such as `10^6 V` or a `10^300 M` ionic strength produced `inf`/`NaN` charge-density values; Python returned them directly and WASM serialised them as JSON `null`. The wrappers now run `ChartPayload::validate()` and return `ValueError`/`{"error": ...}` when any series is ragged or non-finite. **Docs:** [alpha](/experimental/alpha) documents the whole-chart finiteness contract and corrects the title example to `EDL profile (Gouy-Chapman)`. **Tests:** expanded Python/Node EDL chart tests with series lengths, units, finiteness, deprecated `edl_chart` parity and the `10^6 V`/`10^300 M` rejection cases. |
 | LIB-153 | `assemble_framework` (Rust/Python/WASM) | FIXED | **Behaviour:** the `pcu`/Zn/octahedral/10 Å unit cell has 7 atoms (`[6, 30]`), and `supercell=2` returns 56 atoms (8×). **Fixes:** Python/WASM accepted `metal=0`/`119` and emitted invalid atomic numbers; `lattice_a=0/-10/NaN` produced a singular cell with `null` fractional coordinates; `supercell=0` divided by zero, `-1` aborted WASM, and `1.5` was truncated. Both wrappers now validate `metal` as an integer in `1..=118`, `lattice_a` finite/positive and `supercell` as an integer `>= 1`, route through `assemble_framework_with_linkers_checked` (SBU/cell/topology validation) and cap the replicated structure at **1,000,000 atoms** with a checked `supercell³`/atom-count calculation. The Rust unchecked single-linker entry point keeps its documented precondition; the new `MAX_FRAMEWORK_ATOMS` constant is the shared cap. **Docs:** [materials assembly](/algorithm/materials-assembly) documents the wrapper preflight, the atom cap and the `n³` scaling; Python/TypeScript API pages document the accepted ranges. **Tests:** expanded Python `test_assemble_framework` (valid 7/56 atoms, finite coordinates/elements, invalid metal/cell/supercell/cap) and new Node framework-assembly matrix. |
 | LIB-154 | `compute_pm3_gradient` (Rust/Python/WASM) | FIXED | **Behaviour:** water gives `energy=-324.8987548272898 eV`, `heat_of_formation=-53.234594942110505 kcal/mol`, three finite gradients and a net per-component gradient below `1e-3 eV/Å`. **Fixes:** the root validated only geometry, so `Z=0`/`Z=119` reached the PM3 solver and Python surfaced `RuntimeError`; it now validates `1..=118` before differentiation and maps through `core_error`, so invalid elements are `ValueError`. Python took `elements: Vec<u8>` (`-1`/large values gave `OverflowError` or reached the solver); it now takes signed integers, validates `1..=118` and returns `ValueError`. The core now rejects a non-finite reference energy, heat of formation or any gradient component. **Docs:** [semiempirical gradients](/algorithm/semiempirical-gradients) documents the element/finite-output contract and measured water values; Python/TypeScript pages document the input and error taxonomy. **Tests:** new Rust `test_compute_pm3_gradient_water_and_validation`, expanded Python `test_pm3_gradient` (exact values, net force, invalid elements, length mismatch), expanded Node PM3-gradient matrix. |
+| LIB-155 | `compute_xtb_gradient` (Rust/Python/WASM) | FIXED | **Behaviour:** water gives `energy=-137.97181114461645 eV`, three finite gradients and a net per-component gradient below `1e-3 eV/Å`. **Fixes:** the root validated only geometry, so `Z=0`/`Z=119` reached GFN2 and Python surfaced `RuntimeError`; it now validates `1..=118` and maps through `core_error`, making invalid elements `ValueError` (He remains unsupported). Python took `elements: Vec<u8>` (negative/large values gave `OverflowError`); it now takes signed integers and validates the range. The core rejects a non-finite reference energy or gradient component. **Docs:** [semiempirical gradients](/algorithm/semiempirical-gradients) records the measured GFN2 value and the element/finite-output contract; Python/TypeScript pages document the errors. **Tests:** new Rust `test_compute_xtb_gradient_water_and_validation`, expanded Python `test_xtb_gradient` (exact energy, net force, invalid elements, length mismatch), expanded Node xTB-gradient matrix. |
 
 ## Inventory reconciliation (2026-11-28)
 
 The machine-generated `export-inventory.md` lists 115 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
-the reconciliation queue itself) leaves **12 Rust / 21 Python / 49 WASM**
+the reconciliation queue itself) leaves **11 Rust / 20 Python / 48 WASM**
 names not mentioned verbatim. This is an upper bound: several are deprecated
 aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands already audited
 through the 120-row CLI inventory.
 
-Of the 12 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
+Of the 11 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
 `compute_pm3`, `compute_xtb`, `create_unit_cell`, `write_cif`). The
 library-only canonical candidates still without a dedicated row are:
 
-- `compute_xtb_gradient`
 - `discover_template_network`
 - `predict_ensemble`
 - `predict_ensemble_from_smiles`
@@ -199,6 +199,7 @@ Audited from this queue since the previous reconciliation:
 - LIB-151–LIB-152: `get_*`, validators/chart aliases and EDL chart finiteness.
 - LIB-153: `assemble_framework`.
 - LIB-154: `compute_pm3_gradient`.
+- LIB-155: `compute_xtb_gradient`.
 
 CLI-covered names are not repeated as library-only rows. Chart builders and
 periodic validation helpers keep their existing LIB-076–LIB-083 coverage.

@@ -299,6 +299,24 @@ test('Open-shell SCF and the analytical gradients', () => {
   );
   const water = JSON.stringify([8, 1, 1]);
   const waterCoords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
+  const xtbGrad = JSON.parse(wasm.compute_xtb_gradient(water, waterCoords));
+  assert(!xtbGrad.error, `xTB gradient failed: ${xtbGrad.error}`);
+  assert(Math.abs(xtbGrad.energy + 137.97181114461645) < 1e-10, `xTB gradient energy ${xtbGrad.energy}`);
+  assert(xtbGrad.gradients.length === 3, 'one xTB gradient per atom');
+  assert(xtbGrad.gradients.every((row) => row.every(Number.isFinite)), 'finite xTB gradient rows');
+  for (let dimension = 0; dimension < 3; dimension += 1) {
+    assert(
+      Math.abs(xtbGrad.gradients.reduce((sum, row) => sum + row[dimension], 0)) < 1e-3,
+      `xTB net gradient ${dimension}`,
+    );
+  }
+  for (const badElements of ['[0,1,1]', '[119,1,1]', '[2,1,1]']) {
+    assert(
+      JSON.parse(wasm.compute_xtb_gradient(badElements, waterCoords)).error !== undefined,
+      `invalid xTB gradient elements ${badElements}`,
+    );
+  }
+
   const grad = JSON.parse(wasm.compute_pm3_gradient(water, waterCoords));
   assert(!grad.error, `PM3 gradient failed: ${grad.error}`);
   assert(grad.gradients.length === 3, 'one gradient per atom');
