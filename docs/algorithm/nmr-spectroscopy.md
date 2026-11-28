@@ -22,19 +22,33 @@ For quantum-mechanical shielding, sci-form also exposes a high-level public GIAO
 
 ### HOSE Codes — Chemical Environment Fingerprint
 
-A **HOSE code** encodes the spherical chemical environment around each atom by performing a breadth-first traversal of the molecular graph out to radius $R$ (default 4 bonds):
+A **HOSE code** encodes the spherical chemical environment around each atom by performing a breadth-first traversal of the molecular graph out to radius $R$ (default 4 bonds for shift prediction; the Python `compute_hose_codes` helper defaults to 2):
 
 1. Start at the central atom (sphere 0).
-2. At each sphere $r = 1, 2, \ldots, R$, record the neighbor atoms sorted by atomic number, bond order, and connectivity count.
-3. Concatenate these strings separated by sphere delimiters `(` and `)`.
+2. At each sphere $r = 1, 2, \ldots, R$, collect the unique `bond symbol + element symbol` entries of the frontier and sort them lexicographically.
+3. Join the entries inside a sphere with `,` and separate spheres with `/`.
 
-Example for the **carbonyl carbon** in acetone (CH₃COCH₃):
+Bond symbols are empty for single, `=` for double, `#` for triple and `*` for
+aromatic. Sphere 0 is the central element symbol.
 
+Measured examples:
+
+```text
+Ethanol CCO, R=2:
+  central carbon (atom 1): "C/C,H,O/H"
+  oxygen (atom 2):         "O/C,H/C,H"
+
+Acetone CC(=O)C, R=2:
+  carbonyl carbon (atom 1): "C/=O,C/H"
 ```
-C/C,=O/C,C/H,H,H,H,H,H
-```
 
-Reading: central C → sphere 1 has a single-bonded C and a double-bonded O → sphere 2 has two C atoms → sphere 3 has the six methyl hydrogens. The implementation uses the bond symbols `=`, `#`, `*` and element symbols, with each sphere sorted for determinism.
+The environment string is a compact fingerprint of the graph, not a full
+Weisfeiler–Lehman or NMRShiftDB2 HOSE implementation: it records the unique
+frontier symbols per sphere, not branch connectivity counts.
+
+`max_radius` must be an integer in `1..=100`; empty or malformed SMILES are
+rejected. Python raises `ValueError` and WASM returns `{"error": ...}` for zero,
+negative, fractional, non-finite or oversized radii.
 
 The built-in tables cover common organic environments. For larger coverage, `nmr::HoseDatabase` loads an external JSON/CSV/TSV export from NMRShiftDB2 or SDBS and `predict_chemical_shifts_with_hose_database` replaces ¹H/¹³C values on a longest-prefix match. The database data is not bundled (CC-BY-SA review is external).
 

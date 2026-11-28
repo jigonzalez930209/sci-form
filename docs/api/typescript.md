@@ -1038,6 +1038,8 @@ function compute_hose_codes(smiles: string, max_radius: number): string
 ```
 
 Returns a JSON array of `{atom_index, element, spheres: string[], full_code}`.
+`max_radius` must be an integer in `1..=100`; empty SMILES and invalid radii
+return `{"error": ...}`.
 
 ---
 

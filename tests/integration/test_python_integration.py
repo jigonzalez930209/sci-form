@@ -818,6 +818,19 @@ def test_hose_codes():
     assert len(codes) == 9
     assert all(len(c) == 3 for c in codes)
 
+    exact = sci_form.compute_hose_codes("CCO", 2)
+    assert exact[0] == (0, 6, "C/C,H/H,O")
+    assert exact[1] == (1, 6, "C/C,H,O/H")
+    benzene = sci_form.compute_hose_codes("c1ccccc1", 2)
+    assert len(benzene) == 12
+    assert benzene[0][2] == benzene[1][2] == "C/*C,H/*C,H"
+    for max_radius in (0, -1, 101):
+        with pytest.raises(ValueError):
+            sci_form.compute_hose_codes("CCO", max_radius)
+    for smiles in ("", "   ", "Q"):
+        with pytest.raises(ValueError):
+            sci_form.compute_hose_codes(smiles, 2)
+
 
 def test_stda_uvvis():
     assert len(sci_form.stda_uvvis(E, C).wavelengths_nm) > 0

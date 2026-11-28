@@ -1320,6 +1320,8 @@ def compute_hose_codes(smiles: str, max_radius: int = 2) -> list[tuple[int, int,
 ```
 
 HOSE code fingerprints for all atoms: one `(atom_index, element, full_code)` tuple per atom.
+`max_radius` must be an integer in `1..=100`; empty SMILES and invalid radii raise
+`ValueError`.
 
 > **Deprecated alias:** `hose_codes` → `compute_hose_codes`.
 

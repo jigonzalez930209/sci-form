@@ -176,6 +176,32 @@ test('GB solvation rejects a zero dielectric constant', () => {
 });
 
 // Valid GB/SA water decomposition and Python/WASM numeric parity.
+test('HOSE codes validate max_radius and preserve sphere structure', () => {
+  const ethanol = JSON.parse(wasm.compute_hose_codes('CCO', 2));
+  assert(!ethanol.error, `HOSE error: ${ethanol.error}`);
+  assert(ethanol.length === 9, 'nine HOSE codes');
+  assert(ethanol[0].atom_index === 0 && ethanol[0].element === 6, 'center metadata');
+  assert(ethanol[0].spheres.join('|') === 'C|C,H|H,O', 'sphere split');
+  assert(ethanol[0].full_code === 'C/C,H/H,O', 'full HOSE code');
+
+  const benzene = JSON.parse(wasm.compute_hose_codes('c1ccccc1', 2));
+  assert(benzene.length === 12, 'benzene HOSE codes');
+  assert(benzene[0].full_code === 'C/*C,H/*C,H', 'benzene aromatic code');
+
+  for (const maxRadius of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 101]) {
+    assert(
+      JSON.parse(wasm.compute_hose_codes('CCO', maxRadius)).error !== undefined,
+      `invalid max_radius ${maxRadius} must be an error`,
+    );
+  }
+  for (const smiles of ['', '   ', 'Q']) {
+    assert(
+      JSON.parse(wasm.compute_hose_codes(smiles, 2)).error !== undefined,
+      `invalid HOSE SMILES '${smiles}' must be an error`,
+    );
+  }
+});
+
 test('GB solvation reports the water energy decomposition', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);

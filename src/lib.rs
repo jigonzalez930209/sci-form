@@ -2834,6 +2834,19 @@ pub fn compute_hose_codes(
     smiles: &str,
     max_radius: usize,
 ) -> Result<Vec<nmr::HoseCode>, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
+    if max_radius == 0 {
+        return Err(SciFormError::validation("max_radius must be >= 1"));
+    }
+    if max_radius > 100 {
+        return Err(SciFormError::validation(
+            "max_radius must be <= 100".to_string(),
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     Ok(nmr::hose::generate_hose_codes(&mol, max_radius))
 }
@@ -4893,6 +4906,20 @@ mod tests {
                 "invalid GIAO config was accepted: {config:?}"
             );
         }
+    }
+
+    #[test]
+    fn test_compute_hose_codes_contract() {
+        let codes = compute_hose_codes("CCO", 2).unwrap();
+        assert_eq!(codes.len(), 9);
+        assert_eq!(codes[0].atom_index, 0);
+        assert_eq!(codes[0].element, 6);
+        assert_eq!(codes[0].spheres, vec!["C", "C,H", "H,O"]);
+        assert_eq!(codes[0].full_code, "C/C,H/H,O");
+
+        assert!(compute_hose_codes("", 2).is_err());
+        assert!(compute_hose_codes("CCO", 0).is_err());
+        assert!(compute_hose_codes("CCO", 101).is_err());
     }
 
     #[test]

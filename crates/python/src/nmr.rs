@@ -443,7 +443,11 @@ fn compute_nmr_spectrum(
 
 #[pyfunction]
 #[pyo3(signature = (smiles, max_radius=2))]
-fn compute_hose_codes(smiles: &str, max_radius: usize) -> PyResult<Vec<(usize, u8, String)>> {
+fn compute_hose_codes(smiles: &str, max_radius: i64) -> PyResult<Vec<(usize, u8, String)>> {
+    if max_radius < 1 {
+        return Err(crate::errors::value_error("max_radius must be >= 1"));
+    }
+    let max_radius = max_radius as usize;
     sci_form_core::compute_hose_codes(smiles, max_radius)
         .map(|codes| {
             codes
@@ -451,7 +455,7 @@ fn compute_hose_codes(smiles: &str, max_radius: usize) -> PyResult<Vec<(usize, u
                 .map(|c| (c.atom_index, c.element, c.full_code.clone()))
                 .collect()
         })
-        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
+        .map_err(crate::errors::core_error)
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

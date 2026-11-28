@@ -375,8 +375,11 @@ pub fn compute_nmr_spectrum_with_coords(
 
 /// Generate HOSE codes for all atoms in a molecule.
 #[wasm_bindgen]
-pub fn compute_hose_codes(smiles: &str, max_radius: usize) -> String {
-    match sci_form::compute_hose_codes(smiles, max_radius) {
+pub fn compute_hose_codes(smiles: &str, max_radius: f64) -> String {
+    if !max_radius.is_finite() || max_radius < 1.0 || max_radius.fract() != 0.0 {
+        return json_error("max_radius must be an integer >= 1");
+    }
+    match sci_form::compute_hose_codes(smiles, max_radius as usize) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
     }
