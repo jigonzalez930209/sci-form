@@ -1282,7 +1282,8 @@ code 1. See [MP2](/algorithm/mp2).
 
 ### `pbe0` *(feature `alpha-dft-hybrid`)*
 
-Restricted closed-shell PBE0/3-21G Kohn–Sham DFT with 25 % exact exchange.
+Restricted closed-shell PBE0 Kohn–Sham DFT with 25 % exact exchange, using the
+default Minimal/STO-3G basis. The pKa workflow selects 3-21G separately.
 Energies are in **Hartree** and **eV**.
 
 ```

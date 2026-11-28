@@ -468,18 +468,25 @@ pub fn compute_all_nmr(elements: &str, coords_flat: &str, config_json: &str) -> 
 /// iteration cap; open-shell systems return an error.
 #[cfg(feature = "alpha-dft-hybrid")]
 #[wasm_bindgen]
-pub fn compute_pbe0_energy(elements: &str, coords_flat: &str, max_iterations: usize) -> String {
+pub fn compute_pbe0_energy(elements: &str, coords_flat: &str, max_iterations: f64) -> String {
+    if !max_iterations.is_finite() || max_iterations < 1.0 || max_iterations.fract() != 0.0 {
+        return json_error("max_iterations must be an integer >= 1");
+    }
     let (elems, positions) = match parse_elements_and_positions(elements, coords_flat) {
         Ok(value) => value,
         Err(error) => return json_error(&error),
     };
     let config = sci_form::dft::ks_fock::DftConfig {
         method: sci_form::dft::ks_fock::DftMethod::Pbe0,
-        max_iterations,
+        max_iterations: max_iterations as usize,
         ..Default::default()
     };
     match sci_form::dft::ks_fock::solve_ks_dft(&elems, &positions, &config) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) if result.converged => serialize_or_error(&result),
+        Ok(result) => json_error(&format!(
+            "PBE0 SCF did not converge after {} iterations",
+            result.scf_iterations
+        )),
         Err(error) => json_error(&error),
     }
 }

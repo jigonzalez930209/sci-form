@@ -1548,9 +1548,33 @@ test('PBE0 water converges', () => {
     Math.abs(result.total_energy + 75.2454830117255) < 1e-9,
     `energy = ${result.total_energy}`,
   );
+  for (const maxIterations of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', water, maxIterations)).error !== undefined,
+      `invalid max_iterations ${maxIterations} must be an error`,
+    );
+  }
   assert(
-    JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', water, 0)).error !== undefined,
-    'zero iterations must be an error',
+    JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', water, 1)).error !== undefined,
+    'a non-converged SCF must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pbe0_energy('[8,1,1]', '[0,0,0]', 50)).error !== undefined,
+    'coordinate length mismatch must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_pbe0_energy('[]', '[]', 50)).error !== undefined,
+    'empty geometry must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_pbe0_energy(
+        '[6,1,1,1]',
+        '[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]',
+        50,
+      ),
+    ).error !== undefined,
+    'open-shell PBE0 must be an error',
   );
 });
 

@@ -527,12 +527,15 @@ fn compute_all_nmr(elements: Vec<u8>, coords: Vec<f64>, config_json: &str) -> Py
 fn compute_pbe0_energy(
     elements: Vec<u8>,
     coords: Vec<f64>,
-    max_iterations: usize,
+    max_iterations: i64,
 ) -> PyResult<String> {
+    if max_iterations < 1 {
+        return Err(crate::errors::value_error("max_iterations must be >= 1"));
+    }
     crate::errors::check_coords_len(&coords, elements.len())?;
     let config = sci_form_core::dft::ks_fock::DftConfig {
         method: sci_form_core::dft::ks_fock::DftMethod::Pbe0,
-        max_iterations,
+        max_iterations: max_iterations as usize,
         ..Default::default()
     };
     let result = sci_form_core::dft::ks_fock::solve_ks_dft(
@@ -540,7 +543,25 @@ fn compute_pbe0_energy(
         &coords_to_positions(&coords),
         &config,
     )
-    .map_err(engine_error)?;
+    .map_err(|message| {
+        if message.contains("max_iterations")
+            || message.contains("non-finite")
+            || message.contains("empty geometry")
+            || message.contains("invalid atomic")
+            || message.contains("restricted closed-shell")
+            || message.contains("basis")
+        {
+            crate::errors::value_error(message)
+        } else {
+            engine_error(message)
+        }
+    })?;
+    if !result.converged {
+        return Err(crate::errors::not_converged(format!(
+            "PBE0 SCF did not converge after {} iterations",
+            result.scf_iterations
+        )));
+    }
     to_json(&result)
 }
 

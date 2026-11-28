@@ -62,6 +62,27 @@ PBE0 is available through `DftMethod::Pbe0`; `pbe0`, `pbe-0` and `hybrid` are
 accepted aliases. The variant and its aliases exist only with the
 `alpha-dft-hybrid` feature, which also enables `alpha-dft`.
 
+The standalone Rust/Python/WASM/CLI entry points use
+`DftConfig::default()`, i.e. the **Minimal/STO-3G** Kohn–Sham basis. The
+pKa workflow in [redox and pKa](/algorithm/redox-pka) is a separate path that
+explicitly selects the split-valence 3-21G basis.
+
+For water at
+`[0,0,0, 0.9572,0,0, -0.239987,0.927297,0]` with `max_iterations=50`:
+
+```text
+total_energy = -75.2454830117255 Ha
+gap          = 14.522742631047386 eV
+n_basis      = 7
+n_electrons  = 10
+scf_iterations = 6
+converged    = true
+```
+
+The SCF result is only returned when it converged. A smaller iteration cap is
+an error (`NotConvergedError` in Python, `{error}` in WASM, exit code 1 in the
+CLI), and `max_iterations` must be an integer ≥ 1.
+
 ## Scope
 
 | Capability | Status |

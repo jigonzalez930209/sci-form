@@ -2358,10 +2358,21 @@ def test_pbe0_water_converges():
     assert result["n_basis"] == 7
     assert math.isclose(result["total_energy"], -75.2454830117255, abs_tol=1e-9)
     assert math.isclose(result["gap"], 14.522742631047386, abs_tol=1e-9)
+    for max_iterations in (0, -1):
+        with pytest.raises(ValueError):
+            sci_form.compute_pbe0_energy([8, 1, 1], water, max_iterations)
     with pytest.raises(RuntimeError):
-        sci_form.compute_pbe0_energy([8, 1, 1], water, 0)
+        sci_form.compute_pbe0_energy([8, 1, 1], water, 1)
     with pytest.raises(ValueError):
         sci_form.compute_pbe0_energy([8, 1, 1], [0.0, 0.0], 50)
+    with pytest.raises(ValueError):
+        sci_form.compute_pbe0_energy([], [], 50)
+    broken = water.copy()
+    broken[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_pbe0_energy([8, 1, 1], broken, 50)
+    with pytest.raises(ValueError):
+        sci_form.compute_pbe0_energy([6, 1, 1, 1], [0.0, 0.0, 0.0, 1.09, 0.0, 0.0, -0.36, 1.03, 0.0, -0.36, -0.52, 0.89], 50)
 
 
 def test_cpm_surface_validation_and_values():
