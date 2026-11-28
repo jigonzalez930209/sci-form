@@ -151,7 +151,7 @@ pub fn analyze_eht_support(elements: &[u8]) -> EhtSupport {
 
     EhtSupport {
         level,
-        has_transition_metals: !provisional_elements.is_empty(),
+        has_transition_metals: elements.iter().any(|&z| is_transition_metal(z)),
         supported_elements,
         provisional_elements,
         unsupported_elements,
@@ -1342,5 +1342,16 @@ mod tests {
         assert_eq!(support.provisional_elements, vec![26]);
         assert_eq!(support.unsupported_elements, vec![118]);
         assert_eq!(support.warnings.len(), 2);
+    }
+
+    #[test]
+    fn transition_metal_flag_is_not_set_for_lanthanides() {
+        assert!(analyze_eht_support(&[26]).has_transition_metals);
+        let lanthanum = analyze_eht_support(&[57]);
+        assert!(!lanthanum.has_transition_metals);
+        assert!(lanthanum.provisional_elements.contains(&57));
+        let actinium = analyze_eht_support(&[89]);
+        assert!(!actinium.has_transition_metals);
+        assert!(actinium.provisional_elements.contains(&89));
     }
 }

@@ -501,8 +501,24 @@ def test_eht():
 
 def test_eht_support():
     support = sci_form.eht_support(E)
-    assert len(support.supported_elements) > 0
+    assert support.supported_elements == [6, 8]
+    assert support.provisional_elements == []
+    assert support.unsupported_elements == []
     assert not support.has_transition_metals
+
+    iron = sci_form.eht_support([26, 17, 17])
+    assert iron.level == "experimental"
+    assert iron.has_transition_metals is True
+    assert iron.provisional_elements == [26]
+
+    lanthanum = sci_form.eht_support([57])
+    assert lanthanum.level == "experimental"
+    assert lanthanum.has_transition_metals is False
+    assert lanthanum.provisional_elements == [57]
+
+    unsupported = sci_form.eht_support([118])
+    assert unsupported.level == "unsupported"
+    assert unsupported.unsupported_elements == [118]
 
 
 def test_eht_orbital_mesh():

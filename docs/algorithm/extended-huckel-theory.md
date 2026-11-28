@@ -390,6 +390,25 @@ Invalid geometry is a global error (`ValueError`/`{error}`), not a fallback
 decision. A UFF SMILES/element mismatch is an error because the fallback cannot
 evaluate that geometry.
 
+## Support metadata
+
+`eht_support(elements)` reports the parameter coverage without running an SCF:
+
+| Level | Meaning |
+|---|---|
+| `supported` | Every element has validated EHT parameters |
+| `experimental` | At least one element uses provisional d-block or hydrogenic derived parameters |
+| `unsupported` | At least one element has no EHT parameter set |
+
+`has_transition_metals` is true only for d-block elements
+(`Z = 21–30, 39–48, 72–80`); lanthanides and actinides may produce
+`experimental` parameters but do not set this flag. The per-element arrays are
+sorted and deduplicated: `supported_elements`, `provisional_elements` and
+`unsupported_elements`. Python exposes them as `list[int]`; WASM uses JSON
+number arrays. `get_eht_support` is the legacy alias on Rust/WASM. Empty
+element lists return empty arrays; atomic numbers outside `1..=118` appear as
+unsupported.
+
 ## Capabilities and Limitations
 
 | Property | Value |

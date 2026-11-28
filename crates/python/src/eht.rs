@@ -27,11 +27,11 @@ pub(crate) struct EhtResultPy {
     #[pyo3(get)]
     has_transition_metals: bool,
     #[pyo3(get)]
-    supported_elements: Vec<u8>,
+    supported_elements: Vec<usize>,
     #[pyo3(get)]
-    provisional_elements: Vec<u8>,
+    provisional_elements: Vec<usize>,
     #[pyo3(get)]
-    unsupported_elements: Vec<u8>,
+    unsupported_elements: Vec<usize>,
     #[pyo3(get)]
     warnings: Vec<String>,
 }
@@ -57,11 +57,11 @@ pub(crate) struct EhtSupportPy {
     #[pyo3(get)]
     has_transition_metals: bool,
     #[pyo3(get)]
-    supported_elements: Vec<u8>,
+    supported_elements: Vec<usize>,
     #[pyo3(get)]
-    provisional_elements: Vec<u8>,
+    provisional_elements: Vec<usize>,
     #[pyo3(get)]
-    unsupported_elements: Vec<u8>,
+    unsupported_elements: Vec<usize>,
     #[pyo3(get)]
     warnings: Vec<String>,
 }
@@ -71,9 +71,9 @@ impl From<sci_form_core::eht::EhtSupport> for EhtSupportPy {
         Self {
             level: format!("{:?}", v.level).to_lowercase(),
             has_transition_metals: v.has_transition_metals,
-            supported_elements: v.supported_elements,
-            provisional_elements: v.provisional_elements,
-            unsupported_elements: v.unsupported_elements,
+            supported_elements: v.supported_elements.iter().map(|&z| z as usize).collect(),
+            provisional_elements: v.provisional_elements.iter().map(|&z| z as usize).collect(),
+            unsupported_elements: v.unsupported_elements.iter().map(|&z| z as usize).collect(),
             warnings: v.warnings,
         }
     }
@@ -221,9 +221,24 @@ fn eht_calculate(elements: Vec<u8>, coords: Vec<f64>, k: f64) -> PyResult<EhtRes
             gap: r.gap,
             support_level: format!("{:?}", r.support.level).to_lowercase(),
             has_transition_metals: r.support.has_transition_metals,
-            supported_elements: r.support.supported_elements,
-            provisional_elements: r.support.provisional_elements,
-            unsupported_elements: r.support.unsupported_elements,
+            supported_elements: r
+                .support
+                .supported_elements
+                .iter()
+                .map(|&z| z as usize)
+                .collect(),
+            provisional_elements: r
+                .support
+                .provisional_elements
+                .iter()
+                .map(|&z| z as usize)
+                .collect(),
+            unsupported_elements: r
+                .support
+                .unsupported_elements
+                .iter()
+                .map(|&z| z as usize)
+                .collect(),
             warnings: r.support.warnings,
         }),
         Err(e) => Err(crate::errors::engine_error(e)),

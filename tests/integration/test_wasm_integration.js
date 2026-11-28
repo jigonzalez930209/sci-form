@@ -2320,6 +2320,29 @@ test('GSM barrier refinement validates geometry, method and config', () => {
   }
 });
 
+test('EHT support metadata and alias agree', () => {
+  const organic = JSON.parse(wasm.eht_support('[6,1,1,1,1]'));
+  assert(organic.level === 'supported' && organic.has_transition_metals === false, 'organic support');
+  assert(JSON.stringify(organic.supported_elements) === '[1,6]', 'supported elements');
+  assert(JSON.stringify(organic.unsupported_elements) === '[]', 'no unsupported');
+
+  const iron = JSON.parse(wasm.eht_support('[26,17,17]'));
+  assert(iron.level === 'experimental' && iron.has_transition_metals === true, 'iron support');
+  assert(JSON.stringify(iron.provisional_elements) === '[26]', 'provisional iron');
+
+  const lanthanum = JSON.parse(wasm.eht_support('[57]'));
+  assert(lanthanum.level === 'experimental' && lanthanum.has_transition_metals === false, 'lanthanide support');
+  assert(JSON.stringify(lanthanum.provisional_elements) === '[57]', 'provisional lanthanum');
+
+  const unsupported = JSON.parse(wasm.eht_support('[118]'));
+  assert(unsupported.level === 'unsupported', 'unsupported element level');
+  assert(JSON.stringify(unsupported.unsupported_elements) === '[118]', 'unsupported list');
+  assert(
+    JSON.stringify(JSON.parse(wasm.get_eht_support('[26,17,17]'))) === JSON.stringify(iron),
+    'get_eht_support alias',
+  );
+});
+
 test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
   const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));
