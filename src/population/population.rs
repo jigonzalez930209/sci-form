@@ -80,7 +80,7 @@ fn homo_lumo_from_orbitals(
     if n_orbitals == 0 {
         return (None, None);
     }
-    let n_occupied = n_electrons / 2;
+    let n_occupied = n_electrons.div_ceil(2);
     let homo_idx = if n_occupied > 0 {
         (n_occupied - 1).min(n_orbitals - 1)
     } else {
@@ -941,6 +941,31 @@ mod tests {
             "unexpected warnings: {:?}",
             pop.warnings
         );
+    }
+
+    #[test]
+    fn test_population_odd_electron_frontier_matches_eht() {
+        for elems in [[5u8], [7u8]] {
+            let pos = [[0.0, 0.0, 0.0]];
+            let eht = crate::eht::solve_eht(&elems, &pos, None).unwrap();
+            assert_ne!(eht.n_electrons % 2, 0, "expected an odd-electron atom");
+            let pop = compute_population_with_orbitals(
+                &elems,
+                &pos,
+                &eht.coefficients,
+                &eht.energies,
+                eht.n_electrons,
+            );
+            assert_eq!(pop.homo_energy, Some(eht.homo_energy), "Z={}", elems[0]);
+            assert_eq!(pop.lumo_energy, Some(eht.lumo_energy), "Z={}", elems[0]);
+            assert!(
+                (pop.gap.unwrap() - eht.gap).abs() < 1e-12,
+                "Z={}: gap {} vs {}",
+                elems[0],
+                pop.gap.unwrap(),
+                eht.gap
+            );
+        }
     }
 
     #[test]

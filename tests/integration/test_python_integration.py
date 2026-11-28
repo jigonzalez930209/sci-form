@@ -152,8 +152,50 @@ def test_population():
     assert len(result.mulliken_charges) == 3
     assert finite(*result.mulliken_charges)
     assert len(result.mulliken_populations) > len(result.mulliken_charges)
+
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    pop = sci_form.compute_population([8, 1, 1], water)
+    assert pop.mulliken_charges == pytest.approx(
+        [-1.172140982427667, 0.5860704912138248, 0.5860704912138263], abs=1e-12
+    )
+    assert pop.lowdin_charges == pytest.approx(
+        [-1.0926415761622188, 0.5463207880810946, 0.5463207880810956], abs=1e-12
+    )
+    assert pop.mulliken_populations == pytest.approx(
+        [
+            1.866270587878781,
+            2.0000000000000027,
+            1.546976159313931,
+            1.758894235234952,
+            0.4139295087861751,
+            0.41392950878617374,
+        ],
+        abs=1e-12,
+    )
+    assert pop.total_charge_mulliken == pytest.approx(0.0, abs=1e-12)
+    assert pop.total_charge_lowdin == pytest.approx(0.0, abs=1e-12)
+    assert pop.charge_conservation_error < 1e-12
+    assert pop.homo_energy == pytest.approx(-14.800000000000024, abs=1e-12)
+    assert pop.lumo_energy == pytest.approx(-8.43736333327947, abs=1e-12)
+    assert pop.gap == pytest.approx(6.3626366667205545, abs=1e-12)
+
+    eht = sci_form.solve_eht([5], [0.0, 0.0, 0.0])
+    boron = sci_form.compute_population([5], [0.0, 0.0, 0.0])
+    assert eht.n_electrons == 3
+    assert boron.homo_energy == pytest.approx(eht.homo_energy, abs=1e-12)
+    assert boron.lumo_energy == pytest.approx(eht.lumo_energy, abs=1e-12)
+    assert boron.gap == pytest.approx(eht.gap, abs=1e-12)
+
     with pytest.raises(ValueError):
         sci_form.compute_population([8, 1], [0.0, 0.0])
+    with pytest.raises(ValueError):
+        sci_form.compute_population([], [])
+    broken = water.copy()
+    broken[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_population([8, 1, 1], broken)
+    with pytest.raises(ValueError):
+        sci_form.compute_population([2], [0.0, 0.0, 0.0])
 
 
 def test_dipole_returns_finite_3_vector():

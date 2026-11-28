@@ -8,7 +8,7 @@ Given the density matrix $P$ and overlap matrix $S$ from the EHT solution, popul
 
 ## Mulliken Population Analysis
 
-<SvgDiagram src="/svg/population-mulliken.svg" alt="Mulliken analysis of water: PS diagonal summed per atom gives populations 7.168 / 0.416 and charges −1.168 / +0.584." />
+<SvgDiagram src="/svg/population-mulliken.svg" alt="Mulliken analysis of water: PS diagonal summed per atom gives populations 7.172 / 0.414 and charges −1.172 / +0.586." />
 
 ### Density Matrix
 
@@ -45,7 +45,7 @@ This follows from $\text{Tr}(PS) = N_{\text{electrons}}$.
 
 ## Löwdin Population Analysis
 
-<SvgDiagram src="/svg/population-lowdin.svg" alt="Löwdin analysis: S^1/2 P S^1/2 diagonal gives water charges O −1.096 and H +0.548." />
+<SvgDiagram src="/svg/population-lowdin.svg" alt="Löwdin analysis: S^1/2 P S^1/2 diagonal gives water charges O −1.093 and H +0.546." />
 
 ### Symmetric Orthogonalization
 
@@ -77,6 +77,26 @@ $$
 | Orbital populations | Can be negative | Always $0 \leq \tilde{P}_{\mu\mu} \leq 2$ |
 | Overlap handling | Splits 50/50 between atoms | Orthogonalizes first |
 | Rotational invariance | No | Yes |
+
+## Measured example
+
+For the water geometry
+`[0,0,0.1173, 0,0.7572,-0.4692, 0,-0.7572,-0.4692]`:
+
+```text
+Mulliken charges = [-1.172140982427667, 0.5860704912138248, 0.5860704912138263]
+Löwdin charges   = [-1.0926415761622188, 0.5463207880810946, 0.5463207880810956]
+Mulliken AO pops = [1.866270587878781, 2.0000000000000027, 1.546976159313931,
+                    1.758894235234952, 0.4139295087861751, 0.41392950878617374]
+charge error     = 1.6e-14
+HOMO / LUMO      = -14.800000000000024 / -8.43736333327947 eV
+gap              = 6.3626366667205545 eV
+```
+
+For odd-electron references, the SOMO is counted once in the density and the
+frontier indices use `ceil(N/2)`, matching the EHT solver. A boron atom, for
+example, reports the three degenerate p orbitals as HOMO/LUMO with zero gap
+instead of mislabelling the 2s orbital as the HOMO.
 
 ## API
 

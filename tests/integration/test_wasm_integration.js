@@ -731,6 +731,42 @@ test('CISD water spectrum and n_states validation', () => {
   );
 });
 
+test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const pop = JSON.parse(wasm.compute_population('[8,1,1]', water));
+  assert(!pop.error, `population error: ${pop.error}`);
+  assert(pop.num_atoms === 3, 'three atoms');
+  assert(Math.abs(pop.mulliken_charges[0] + 1.172140982427667) < 1e-9, 'Mulliken O');
+  assert(Math.abs(pop.mulliken_charges[1] - 0.5860704912138248) < 1e-9, 'Mulliken H');
+  assert(Math.abs(pop.lowdin_charges[0] + 1.0926415761622188) < 1e-9, 'Löwdin O');
+  assert(Math.abs(pop.lowdin_charges[1] - 0.5463207880810946) < 1e-9, 'Löwdin H');
+  assert(Math.abs(pop.total_charge_mulliken) < 1e-9, 'Mulliken charge conservation');
+  assert(Math.abs(pop.total_charge_lowdin) < 1e-9, 'Löwdin charge conservation');
+  assert(pop.charge_conservation_error < 1e-9, 'charge error');
+  assert(Math.abs(pop.homo_energy + 14.800000000000024) < 1e-9, 'HOMO');
+  assert(Math.abs(pop.lumo_energy + 8.43736333327947) < 1e-9, 'LUMO');
+  assert(Math.abs(pop.gap - 6.3626366667205545) < 1e-9, 'gap');
+
+  const eht = JSON.parse(wasm.solve_eht('[5]', '[0,0,0]', 1.75));
+  const boron = JSON.parse(wasm.compute_population('[5]', '[0,0,0]'));
+  assert(eht.n_electrons === 3, 'boron has three valence electrons');
+  assert(Math.abs(boron.homo_energy - eht.homo_energy) < 1e-12, 'odd-electron HOMO');
+  assert(Math.abs(boron.lumo_energy - eht.lumo_energy) < 1e-12, 'odd-electron LUMO');
+  assert(Math.abs(boron.gap - eht.gap) < 1e-12, 'odd-electron gap');
+
+  for (const [elements, coords] of [
+    ['[8,1]', '[0,0]'],
+    ['[]', '[]'],
+    ['[2]', '[0,0,0]'],
+    ['[8,1,1]', '[0,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_population(elements, coords)).error !== undefined,
+      `invalid population input ${elements} ${coords} must be an error`,
+    );
+  }
+});
+
 test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
   const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);
