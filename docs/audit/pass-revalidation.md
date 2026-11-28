@@ -1,11 +1,12 @@
 # PASS-row revalidation
 
-Generated 2026-11-28 22:22 UTC by `scripts/audit/revalidate_pass_rows.py`.
+Generated 2026-11-28 22:29 UTC by `scripts/audit/revalidate_pass_rows.py`.
 
 Each `PASS` row in the LIB and CLI audits is run individually here; the
 script exits non-zero on the first failing row. The CLI commands are the
 exact examples from `crates/cli/src/catalog.tsv`, executed with the built
-`target/numeric/sci-form` binary.
+`target/numeric/sci-form` binary, and their output is parsed and compared
+with the values published in `functional-audit.md`.
 
 ## LIB PASS rows
 
@@ -21,33 +22,36 @@ exact examples from `crates/cli/src/catalog.tsv`, executed with the built
 | LIB-171 | parse_smiles / eht_volumetric_grid_info (WASM) | `node with SCI_FORM_TEST_FILTER='SMILES parsing and volumetric grid extents report stable payloads'` | PASS | `Using WASM package: crates/wasm/pkg-node/sci_form_wasm.js` |
 | LIB-171 | compute_neb_path_with_method / neb single point (WASM) | `node with SCI_FORM_TEST_FILTER='NEB single-point energy and gradient validate input'` | PASS | `Using WASM package: crates/wasm/pkg-node/sci_form_wasm.js` |
 | LIB-171 | compute_neb_path_with_method (WASM) | `node with SCI_FORM_TEST_FILTER='Configurable NEB validates image and iteration counts'` | PASS | `Using WASM package: crates/wasm/pkg-node/sci_form_wasm.js` |
-| LIB-176–LIB-179 | compute_pm3 / compute_xtb / compute_gfn1 / compute_gfn2 (Rust) | `cargo test --lib test_semiempirical_single_point_contracts` | PASS | `running 1 test` |
+| LIB-176 | compute_pm3 (Rust) | `cargo test --lib test_compute_pm3_single_point` | PASS | `running 1 test` |
+| LIB-177 | compute_xtb (Rust) | `cargo test --lib test_compute_xtb_matches_gfn2` | PASS | `running 1 test` |
+| LIB-178 | compute_gfn1 (Rust) | `cargo test --lib test_compute_gfn1_single_point` | PASS | `running 1 test` |
+| LIB-179 | compute_gfn2 (Rust) | `cargo test --lib test_compute_gfn2_single_point` | PASS | `running 1 test` |
 
 ## CLI PASS rows
 
 | Row | Command / check | Result | Output |
 |---|---|---|---|---|
-| CLI-001 | `embed` | PASS | `{` |
-| CLI-005 | `canonical-smiles` | PASS | `FC(Cl)(Br)I` |
-| CLI-006 | `sssr` | PASS | `{` |
-| CLI-007 | `stereo` | PASS | `{` |
-| CLI-009 | `charges-configured` | PASS | `{` |
-| CLI-010 | `tpsa` | PASS | `20.23` |
-| CLI-011 | `ecfp` | PASS | `{` |
-| CLI-012 | `ecfp-batch` | PASS | `[` |
-| CLI-013 | `tanimoto` | PASS | `{"tanimoto": 0.333333}` |
-| CLI-014 | `rmsd` | PASS | `{"rmsd":0.000000,"rotation":[[1.0000000000000002, 0.0, 2.220446049250313e-16], [2.220446049250313e-16, 1.0000000000000002, 0.0], [2.2204460492503136e-16, 4.930380657631324e-32, 1.0…` |
-| CLI-019 | `eht` | PASS | `{` |
-| CLI-020 | `pm3` | PASS | `{` |
-| CLI-021 | `xtb` | PASS | `{` |
-| CLI-022 | `gfn1` | PASS | `{` |
-| CLI-023 | `gfn2` | PASS | `{` |
-| CLI-025 | `uhf` | PASS | `{` |
-| CLI-037 | `xtb-gradient` | PASS | `{` |
-| CLI-042 | `uff-breakdown` | PASS | `[` |
-| CLI-043 | `mmff94-breakdown` | PASS | `[` |
-| CLI-055 | `extract-kinetics-diagnostics` | PASS | `{"is_steady_state":false,"mass_conservation_error":2.220446049250313e-16,"max_population":0.9800069400037741,"max_rate_of_change":7.94623340044654e-6,"total_population":1.000000000…` |
-| CLI-056 | `solve-microkinetic-network` | PASS | `{"converged":false,"diagnostics":{"is_steady_state":false,"mass_conservation_error":0.0,"max_population":0.9800069400033228,"max_rate_of_change":0.00020007488134299312,"total_popul…` |
-| CLI-069 | `all-space-groups` | PASS | `[` |
-| CLI-095 | `trajectory-chart` | PASS | `{"series":[{"label":"E(path)","series_id":"path_energy","x":[0.0,1.0,2.0,3.0,4.0],"x_unit":"node","y":[6.993048432903878,5.971110190928622,6.993048432903878,5.971110190928622,6.993…` |
-| CLI-096 | `reaction-coordinate-chart` | PASS | `{"series":[{"label":"E(rc)","series_id":"reaction_coordinate","x":[0.0,0.10000000000000005,0.2000000000000001,0.30000000000000016,0.4000000000000002],"x_unit":"A","y":[6.9930484329…` |
+| CLI-001 | `embed` | PASS | `published value asserted` |
+| CLI-005 | `canonical-smiles` | PASS | `published value asserted` |
+| CLI-006 | `sssr` | PASS | `published value asserted` |
+| CLI-007 | `stereo` | PASS | `published value asserted` |
+| CLI-009 | `charges-configured` | PASS | `published value asserted` |
+| CLI-010 | `tpsa` | PASS | `published value asserted` |
+| CLI-011 | `ecfp` | PASS | `published value asserted` |
+| CLI-012 | `ecfp-batch` | PASS | `published value asserted` |
+| CLI-013 | `tanimoto` | PASS | `published value asserted` |
+| CLI-014 | `rmsd` | PASS | `published value asserted` |
+| CLI-019 | `eht` | PASS | `published value asserted` |
+| CLI-020 | `pm3` | PASS | `published value asserted` |
+| CLI-021 | `xtb` | PASS | `published value asserted` |
+| CLI-022 | `gfn1` | PASS | `published value asserted` |
+| CLI-023 | `gfn2` | PASS | `published value asserted` |
+| CLI-025 | `uhf` | PASS | `published value asserted` |
+| CLI-037 | `xtb-gradient` | PASS | `published value asserted` |
+| CLI-042 | `uff-breakdown` | PASS | `published value asserted` |
+| CLI-043 | `mmff94-breakdown` | PASS | `published value asserted` |
+| CLI-055 | `extract-kinetics-diagnostics` | PASS | `published value asserted` |
+| CLI-056 | `solve-microkinetic-network` | PASS | `published value asserted` |
+| CLI-069 | `all-space-groups` | PASS | `published value asserted` |
+| CLI-095 | `trajectory-chart` | PASS | `published value asserted` |
+| CLI-096 | `reaction-coordinate-chart` | PASS | `published value asserted` |

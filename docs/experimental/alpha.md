@@ -1451,6 +1451,10 @@ case reports `neb_converged=true` with finite frames. Tightening the threshold
 or disabling endpoint relaxation can leave `neb_converged=false`; inspect the
 three convergence fields rather than assuming success.
 
+This surface is formally **excluded from quantitative reaction-path
+validation** under [EXC-001](/audit/scope-exclusions); use a dedicated NEB/DFT
+workflow for production barriers.
+
 ### Rust
 
 ```rust

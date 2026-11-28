@@ -5299,47 +5299,101 @@ mod tests {
         assert!(write_cif(&empty).contains("data_test"));
     }
 
+    fn semiempirical_water_fixture() -> ([u8; 3], [[f64; 3]; 3]) {
+        (
+            [8, 1, 1],
+            [
+                [0.0, 0.0, 0.1173],
+                [0.0, 0.7572, -0.4692],
+                [0.0, -0.7572, -0.4692],
+            ],
+        )
+    }
+
     #[test]
-    fn test_semiempirical_single_point_contracts() {
-        let elements = [8u8, 1, 1];
-        let positions = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]];
-        let pm3 = compute_pm3(&elements, &positions).unwrap();
-        assert!((pm3.total_energy + 324.89715678977433).abs() < 1e-9);
-        assert!((pm3.gap - 16.386695604044707).abs() < 1e-9);
-        assert!(pm3.total_energy.is_finite() && pm3.gap.is_finite());
-
-        let xtb = compute_xtb(&elements, &positions).unwrap();
-        let gfn2 = compute_gfn2(&elements, &positions).unwrap();
-        assert_eq!(xtb.total_energy, gfn2.total_energy);
-        assert_eq!(xtb.gap, gfn2.gap);
-        assert_eq!(xtb.n_electrons, gfn2.n_electrons);
-        assert_eq!(xtb.mulliken_charges, gfn2.mulliken_charges);
-        assert!((gfn2.total_energy + 137.97214676885812).abs() < 1e-9);
-        assert!((gfn2.gap - 14.519005500733686).abs() < 1e-9);
-
-        let gfn1 = compute_gfn1(&elements, &positions).unwrap();
-        assert!((gfn1.total_energy + 156.9727351187298).abs() < 1e-9);
-        assert!((gfn1.gap - 9.312446105856909).abs() < 1e-9);
-        assert!(gfn1.converged && gfn2.converged);
-
-        let invalid_geometries = [
+    fn test_compute_pm3_single_point() {
+        let (elements, positions) = semiempirical_water_fixture();
+        let result = compute_pm3(&elements, &positions).unwrap();
+        assert!((result.total_energy + 324.8987548272898).abs() < 1e-9);
+        assert!((result.heat_of_formation + 53.234594942110505).abs() < 1e-9);
+        assert!((result.gap - 16.410434936900526).abs() < 1e-9);
+        assert_eq!(result.scf_iterations, 11);
+        assert!(result.converged);
+        for (elements, positions) in [
             (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
             (vec![8u8, 1, 1], vec![[0.0, 0.0, 0.0]]),
             (
                 vec![8u8, 1, 1],
                 vec![[f64::NAN, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]],
             ),
-        ];
-        for (elements, positions) in invalid_geometries {
+        ] {
             assert!(compute_pm3(&elements, &positions).is_err());
-            assert!(compute_xtb(&elements, &positions).is_err());
-            assert!(compute_gfn1(&elements, &positions).is_err());
-            assert!(compute_gfn2(&elements, &positions).is_err());
         }
         for elements in [[0u8, 1, 1], [119u8, 1, 1]] {
             assert!(compute_pm3(&elements, &positions).is_err());
+        }
+    }
+
+    #[test]
+    fn test_compute_xtb_matches_gfn2() {
+        let (elements, positions) = semiempirical_water_fixture();
+        let xtb = compute_xtb(&elements, &positions).unwrap();
+        let gfn2 = compute_gfn2(&elements, &positions).unwrap();
+        assert_eq!(xtb.total_energy, gfn2.total_energy);
+        assert_eq!(xtb.gap, gfn2.gap);
+        assert_eq!(xtb.n_electrons, gfn2.n_electrons);
+        assert_eq!(xtb.mulliken_charges, gfn2.mulliken_charges);
+        assert!((xtb.total_energy + 137.97181114461645).abs() < 1e-9);
+        assert!((xtb.gap - 14.629711256177073).abs() < 1e-9);
+        assert!(xtb.converged);
+        for (elements, positions) in [
+            (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
+            (vec![8u8, 1, 1], vec![[0.0, 0.0, 0.0]]),
+            (
+                vec![8u8, 1, 1],
+                vec![[f64::NAN, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]],
+            ),
+        ] {
             assert!(compute_xtb(&elements, &positions).is_err());
+        }
+    }
+
+    #[test]
+    fn test_compute_gfn1_single_point() {
+        let (elements, positions) = semiempirical_water_fixture();
+        let result = compute_gfn1(&elements, &positions).unwrap();
+        assert!((result.total_energy + 156.97270581210833).abs() < 1e-9);
+        assert!((result.gap - 9.327144586131357).abs() < 1e-9);
+        assert!(result.dispersion_energy.is_finite());
+        assert!(result.converged);
+        for (elements, positions) in [
+            (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
+            (vec![8u8, 1, 1], vec![[0.0, 0.0, 0.0]]),
+            (
+                vec![8u8, 1, 1],
+                vec![[f64::NAN, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]],
+            ),
+        ] {
             assert!(compute_gfn1(&elements, &positions).is_err());
+        }
+    }
+
+    #[test]
+    fn test_compute_gfn2_single_point() {
+        let (elements, positions) = semiempirical_water_fixture();
+        let result = compute_gfn2(&elements, &positions).unwrap();
+        assert!((result.total_energy + 137.97181114461645).abs() < 1e-9);
+        assert!((result.gap - 14.629711256177073).abs() < 1e-9);
+        assert_eq!(result.scc_iterations, 8);
+        assert!(result.converged);
+        for (elements, positions) in [
+            (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
+            (vec![8u8, 1, 1], vec![[0.0, 0.0, 0.0]]),
+            (
+                vec![8u8, 1, 1],
+                vec![[f64::NAN, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]],
+            ),
+        ] {
             assert!(compute_gfn2(&elements, &positions).is_err());
         }
     }

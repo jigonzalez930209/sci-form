@@ -146,12 +146,227 @@ def lib_rows() -> list[tuple[str, str, str, bool, str]]:
             *node_check("Configurable NEB validates image and iteration counts"),
         ),
         (
-            "LIB-176–LIB-179",
-            "compute_pm3 / compute_xtb / compute_gfn1 / compute_gfn2 (Rust)",
-            "cargo test --lib test_semiempirical_single_point_contracts",
-            *rust_check("test_semiempirical_single_point_contracts"),
+            "LIB-176",
+            "compute_pm3 (Rust)",
+            "cargo test --lib test_compute_pm3_single_point",
+            *rust_check("test_compute_pm3_single_point"),
+        ),
+        (
+            "LIB-177",
+            "compute_xtb (Rust)",
+            "cargo test --lib test_compute_xtb_matches_gfn2",
+            *rust_check("test_compute_xtb_matches_gfn2"),
+        ),
+        (
+            "LIB-178",
+            "compute_gfn1 (Rust)",
+            "cargo test --lib test_compute_gfn1_single_point",
+            *rust_check("test_compute_gfn1_single_point"),
+        ),
+        (
+            "LIB-179",
+            "compute_gfn2 (Rust)",
+            "cargo test --lib test_compute_gfn2_single_point",
+            *rust_check("test_compute_gfn2_single_point"),
         ),
     ]
+
+
+
+def _close(value, expected, tol=1e-6):
+    assert abs(float(value) - expected) <= tol, f"{value} != {expected}"
+
+
+def _check_embed(value):
+    assert value["num_atoms"] == 9, value["num_atoms"]
+    assert len(value["coords"]) == 27, len(value["coords"])
+    assert value["elements"][:3] == [6, 6, 8], value["elements"][:3]
+
+
+def _check_sssr(value):
+    assert len(value["rings"]) == 2, len(value["rings"])
+    assert sorted(int(ring["size"]) for ring in value["rings"]) == [6, 6]
+    assert value["atom_ring_count"][3] == 2
+
+
+def _check_stereo(value):
+    assert value["n_stereocenters"] == 1
+    assert value["n_double_bonds"] == 0
+    assert value["stereocenters"][0]["configuration"] is None
+
+
+def _check_charges(value):
+    assert value["iterations"] == 12
+    assert value["converged"] is False
+    assert len(value["charges"]) == 9
+    _close(value["total_charge"], 0.0, 1e-12)
+
+
+def _check_ecfp(value):
+    assert value["n_bits"] == 2048
+    assert value["radius"] == 2
+    assert value["on_bits"] and value["raw_features"]
+
+
+def _check_ecfp_batch(value):
+    assert len(value) == 2
+    for record in value:
+        assert record["n_bits"] == 2048 and record["radius"] == 2
+        assert record["on_bits"] == sorted(set(record["on_bits"]))
+        assert record["raw_features"]
+
+
+def _check_rmsd(value):
+    _close(value["rmsd"], 0.0, 1e-6)
+    assert len(value["rotation"]) == 3 and all(len(row) == 3 for row in value["rotation"])
+
+
+def _check_eht(value):
+    assert value["n_electrons"] == 8
+    _close(value["homo_energy"], -14.800000000000024)
+    _close(value["lumo_energy"], -8.43736333327947)
+    _close(value["gap"], 6.3626366667205545)
+
+
+def _check_pm3(value):
+    _close(value["total_energy"], -324.8987548272898, 1e-9)
+    _close(value["heat_of_formation"], -53.234594942110505, 1e-9)
+    _close(value["gap"], 16.410434936900526, 1e-9)
+    assert value["scf_iterations"] == 11 and value["converged"]
+
+
+def _check_xtb(value):
+    _close(value["total_energy"], -137.97181114461645, 1e-9)
+    _close(value["gap"], 14.629711256177073, 1e-9)
+    assert value["converged"]
+
+
+def _check_gfn1(value):
+    _close(value["total_energy"], -156.97270581210833, 1e-9)
+    _close(value["gap"], 9.327144586131357, 1e-9)
+    assert value["converged"]
+
+
+def _check_gfn2(value):
+    _close(value["total_energy"], -137.97181114461645, 1e-9)
+    _close(value["gap"], 14.629711256177073, 1e-9)
+    assert value["converged"]
+
+
+def _check_uhf(value):
+    _close(value["total_energy"], -39.06969115534437, 1e-9)
+    _close(value["gap_ev"], 18.89786868022439, 1e-9)
+    _close(value["s2_expectation"], 0.7586289855325434, 1e-9)
+    assert value["scf_iterations"] == 33 and value["converged"]
+
+
+def _check_xtb_gradient(value):
+    _close(value["energy"], -137.97181114461645, 1e-9)
+    assert len(value["gradients"]) == 3
+    for axis in range(3):
+        assert abs(sum(vector[axis] for vector in value["gradients"])) < 1e-6
+
+
+def _check_uff_breakdown(value):
+    terms = {name: float(amount) for name, amount in value}
+    _close(terms["bond"], 0.5979784639429583)
+    _close(terms["angle"], 5.446583632606365)
+    _close(terms["torsion"], 0.021754201971758553)
+    _close(terms["vdw"], 0.926732134382798)
+    _close(sum(terms.values()), 6.993048432903878)
+
+
+def _check_mmff94_breakdown(value):
+    terms = {name: float(amount) for name, amount in value}
+    _close(terms["bond"], 1.3913486280932996)
+    _close(terms["angle"], 3.1273972497932854)
+    _close(terms["stretch_bend"], -0.7329293668360718)
+    _close(terms["torsion"], -2.21633624454027)
+    _close(terms["vdw"], 0.7559088091148465)
+    _close(sum(terms.values()), 2.3253890756250906)
+
+
+def _check_diagnostics(value):
+    assert value["is_steady_state"] is False
+    _close(value["mass_conservation_error"], 2.220446049250313e-16, 1e-18)
+    _close(value["max_population"], 0.9800069400037741, 1e-15)
+    _close(value["max_rate_of_change"], 7.94623340044654e-6, 1e-15)
+    _close(value["total_population"], 1.0000000000000002, 1e-15)
+
+
+def _check_network(value):
+    assert value["n_steps"] == 5 and value["n_steps_requested"] == 5
+    assert value["n_rates"] == 1
+    _close(value["final_time_s"], 0.001, 1e-12)
+    _close(sum(value["final_populations"]), 1.0, 1e-12)
+
+
+def _check_space_groups(value):
+    assert len(value) == 230
+    assert value[0] == [1, "P 1"] and value[-1] == [230, "I a -3 d"]
+
+
+def _check_trajectory(value):
+    ids = [series["series_id"] for series in value["series"]]
+    assert ids == ["path_energy", "path_distance"], ids
+    assert all(len(series["x"]) == 5 for series in value["series"])
+    _close(value["series"][0]["y"][0], 6.993048432903878)
+
+
+def _check_reaction_coordinate(value):
+    ids = [series["series_id"] for series in value["series"]]
+    assert ids == ["reaction_coordinate"], ids
+    series = value["series"][0]
+    assert len(series["x"]) == 5
+    _close(series["x"][0], 0.0)
+    _close(series["x"][-1], 0.4)
+    _close(series["y"][0], 6.993048432903878)
+
+
+CLI_VALUE_CHECKS = {
+    "embed": _check_embed,
+    "sssr": _check_sssr,
+    "stereo": _check_stereo,
+    "charges-configured": _check_charges,
+    "ecfp": _check_ecfp,
+    "ecfp-batch": _check_ecfp_batch,
+    "rmsd": _check_rmsd,
+    "eht": _check_eht,
+    "pm3": _check_pm3,
+    "xtb": _check_xtb,
+    "gfn1": _check_gfn1,
+    "gfn2": _check_gfn2,
+    "uhf": _check_uhf,
+    "xtb-gradient": _check_xtb_gradient,
+    "uff-breakdown": _check_uff_breakdown,
+    "mmff94-breakdown": _check_mmff94_breakdown,
+    "extract-kinetics-diagnostics": _check_diagnostics,
+    "solve-microkinetic-network": _check_network,
+    "all-space-groups": _check_space_groups,
+    "trajectory-chart": _check_trajectory,
+    "reaction-coordinate-chart": _check_reaction_coordinate,
+}
+
+
+def check_cli(command: str, output: str) -> tuple[bool, str]:
+    text = output.strip()
+    try:
+        if command == "canonical-smiles":
+            assert text == "FC(Cl)(Br)I", text
+        elif command == "tpsa":
+            _close(float(text), 20.23, 1e-9)
+        elif command == "tanimoto":
+            value = json.loads(text)
+            _close(value["tanimoto"], 0.333333, 1e-6)
+        else:
+            value = json.loads(text)
+            checker = CLI_VALUE_CHECKS.get(command)
+            if checker is None:
+                raise AssertionError(f"no value checker for {command}")
+            checker(value)
+        return True, "published value asserted"
+    except Exception as error:  # noqa: BLE001 - report the exact failed assertion
+        return False, str(error)
 
 
 def cli_pass_rows() -> list[tuple[str, str, str, bool, str]]:
@@ -179,7 +394,11 @@ def cli_pass_rows() -> list[tuple[str, str, str, bool, str]]:
             continue
         command_line = placed.replace("sci-form", binary)
         code, output = run(command_line)
-        checks.append((row_id, command, command_line, code == 0 and bool(output), one_line(output)))
+        if code != 0:
+            checks.append((row_id, command, command_line, False, one_line(output)))
+            continue
+        ok, detail = check_cli(command, output)
+        checks.append((row_id, command, command_line, ok, detail))
     return checks
 
 
@@ -210,7 +429,8 @@ def main() -> int:
         "Each `PASS` row in the LIB and CLI audits is run individually here; the",
         "script exits non-zero on the first failing row. The CLI commands are the",
         "exact examples from `crates/cli/src/catalog.tsv`, executed with the built",
-        "`target/numeric/sci-form` binary.",
+        "`target/numeric/sci-form` binary, and their output is parsed and compared",
+        "with the values published in `functional-audit.md`.",
         "",
         "## LIB PASS rows",
         "",
