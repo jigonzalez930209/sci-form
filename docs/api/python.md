@@ -1909,6 +1909,13 @@ def pack_conformers(results: list[ConformerResult]) -> RecordBatch
 Pack conformer results into sci-form's columnar (Arrow-like) format for efficient transfer. This
 is **not** the Apache Arrow IPC format.
 
+`num_rows` is the number of conformers (one row per result, including failed ones with
+`success = 0`), not the total atom count. The columns are `success` (int), `num_atoms`
+(int), `time_ms` (float), `coords` (flat `3 * total_atoms` floats, shape
+`[total_atoms, 3]`) and `elements` (flat atomic numbers, shape `[total_atoms]`). A result
+whose `num_atoms` does not match `len(coords) / 3` or `len(elements)` raises
+`ValueError` instead of being silently dropped.
+
 ### `split_worker_tasks`
 
 ```python

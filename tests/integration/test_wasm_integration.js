@@ -2320,6 +2320,60 @@ test('GSM barrier refinement validates geometry, method and config', () => {
   }
 });
 
+test('Conformer batches report molecule rows and validate shapes', () => {
+  const first = JSON.parse(wasm.embed('CCO', 42));
+  const second = JSON.parse(wasm.embed('C', 42));
+  const batch = JSON.parse(wasm.pack_conformers(JSON.stringify([first, second])));
+  assert(batch.num_rows === 2, 'one row per conformer');
+  assert(batch.schema.length === 5, 'five columns');
+  assert(
+    JSON.stringify(batch.schema.map((column) => column.name)) ===
+      JSON.stringify(['success', 'num_atoms', 'time_ms', 'coords', 'elements']),
+    'column order',
+  );
+  assert(
+    JSON.stringify(batch.int_columns[1].values) === '[9,5]',
+    'atom counts',
+  );
+  assert(batch.float_columns[1].values.length === 3 * (9 + 5), 'flat coords');
+  assert(
+    JSON.stringify(batch.float_columns[1].shape) === '[14,3]',
+    'coords shape',
+  );
+  assert(batch.uint8_columns[0].values.length === 14, 'flat elements');
+  assert(
+    JSON.stringify(JSON.parse(wasm.pack_batch_arrow(JSON.stringify([first])))) ===
+      JSON.stringify(JSON.parse(wasm.pack_conformers(JSON.stringify([first])))),
+    'pack_batch_arrow alias',
+  );
+
+  const failed = JSON.parse(wasm.embed_batch('CCO\nnot_a_smiles', 42));
+  const failedBatch = JSON.parse(wasm.pack_conformers(JSON.stringify(failed)));
+  assert(failedBatch.num_rows === 2, 'failed conformers keep their row');
+  assert(JSON.stringify(failedBatch.int_columns[0].values) === '[1,0]', 'success flags');
+  assert(JSON.stringify(failedBatch.int_columns[1].values) === '[9,0]', 'failed atom count');
+
+  const empty = JSON.parse(wasm.pack_conformers('[]'));
+  assert(empty.num_rows === 0 && empty.schema.length === 5, 'empty batch');
+
+  const malformed = JSON.parse(JSON.stringify(first));
+  malformed.coords = malformed.coords.slice(0, 3);
+  assert(
+    JSON.parse(wasm.pack_conformers(JSON.stringify([malformed]))).error !== undefined,
+    'ragged coords are an error',
+  );
+  malformed.coords = first.coords;
+  malformed.elements = first.elements.slice(0, 2);
+  assert(
+    JSON.parse(wasm.pack_conformers(JSON.stringify([malformed]))).error !== undefined,
+    'ragged elements are an error',
+  );
+  assert(
+    JSON.parse(wasm.pack_conformers('not json')).error !== undefined,
+    'invalid JSON is an error',
+  );
+});
+
 test('Worker splitting handles empty batches and validates counts', () => {
   const empty = JSON.parse(wasm.split_worker_tasks('[]', 4, 42));
   assert(Array.isArray(empty) && empty.length === 0, 'empty worker batch');

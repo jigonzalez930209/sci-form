@@ -26,7 +26,7 @@ pub(crate) struct RecordBatchPy {
 }
 
 #[pyfunction]
-fn pack_conformers(results: Vec<ConformerResult>) -> RecordBatchPy {
+fn pack_conformers(results: Vec<ConformerResult>) -> PyResult<RecordBatchPy> {
     let core_results: Vec<sci_form_core::ConformerResult> = results
         .iter()
         .map(|r| sci_form_core::ConformerResult {
@@ -39,7 +39,8 @@ fn pack_conformers(results: Vec<ConformerResult>) -> RecordBatchPy {
             time_ms: r.time_ms,
         })
         .collect();
-    let batch = sci_form_core::transport::pack_conformers(&core_results);
+    let batch = sci_form_core::transport::pack_conformers(&core_results)
+        .map_err(crate::errors::core_error)?;
     let mut float_data = std::collections::HashMap::new();
     let mut int_data = std::collections::HashMap::new();
     let mut uint8_data = std::collections::HashMap::new();
@@ -53,7 +54,7 @@ fn pack_conformers(results: Vec<ConformerResult>) -> RecordBatchPy {
     for c in &batch.uint8_columns {
         uint8_data.insert(c.name.clone(), c.values.clone());
     }
-    RecordBatchPy {
+    Ok(RecordBatchPy {
         num_rows: batch.num_rows,
         num_columns: batch.num_columns(),
         byte_size: batch.byte_size(),
@@ -61,7 +62,7 @@ fn pack_conformers(results: Vec<ConformerResult>) -> RecordBatchPy {
         float_data,
         int_data,
         uint8_data,
-    }
+    })
 }
 
 #[pyfunction]

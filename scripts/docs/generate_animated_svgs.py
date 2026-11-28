@@ -3044,37 +3044,43 @@ def diagram_transport_arrow() -> None:
     slug = "transport-arrow"
     begin(slug)
     b = [element_defs(slug)]
-    b.append(text(450, 30, "pack_conformers: water rows → contiguous typed columns", size=15, weight=700))
-    rows = [(x, y, z, -0.0, el) for (x, y, z), el in zip(WATER_XYZ, [8, 1, 1])]
-    # left: JSON rows
+    b.append(text(450, 30, "pack_conformers: one conformer result → five typed columns", size=15, weight=700))
+    # left: one ConformerResult JSON object (water)
     b.append(rect(24, 50, 330, 300, rx=14, sw=1.3))
-    b.append(text(40, 74, "row-oriented (JSON)", size=11.5, weight=700, anchor="start"))
-    for i, (x, y, z, e, el) in enumerate(rows):
-        yy = 100 + i * 66
-        b.append(rect(40, yy, 298, 54, rx=8, fill="var(--sf-card2)", sw=0.8))
-        b.append(text(52, yy + 22, f'{{"x":{x:.3f},"y":{y:.3f},', size=9.5, weight=500, anchor="start", mono=True))
-        b.append(text(52, yy + 40, f' "z":{z:.1f},"energy":…,"element":{el}}}', size=9.5, weight=500, anchor="start", mono=True))
-    b.append(text(189, 316, "parse every field, objects scattered in heap", size=9.5, fill="var(--sf-muted)", weight=450))
-    b.append(text(189, 334, "GPU upload needs copy + repack", size=9.5, fill="var(--sf-rose)", weight=600))
+    b.append(text(40, 74, "ConformerResult (JSON)", size=11.5, weight=700, anchor="start"))
+    b.append(rect(40, 96, 298, 120, rx=8, fill="var(--sf-card2)", sw=0.8))
+    b.append(text(52, 118, '{"smiles":"O","num_atoms":3,', size=9.5, weight=500, anchor="start", mono=True))
+    b.append(text(52, 136, ' "coords":[x0,y0,z0, … 6 more],', size=9.5, weight=500, anchor="start", mono=True))
+    b.append(text(52, 154, ' "elements":[8,1,1],', size=9.5, weight=500, anchor="start", mono=True))
+    b.append(text(52, 172, ' "error":null,"time_ms":1.2}', size=9.5, weight=500, anchor="start", mono=True))
+    b.append(rect(40, 232, 298, 92, rx=8, fill="var(--sf-card2)", sw=0.8))
+    b.append(text(52, 254, "each result = one batch row", size=10, weight=600, anchor="start"))
+    b.append(text(52, 274, "failed results keep the row, success = 0", size=9.2, weight=450, anchor="start", fill="var(--sf-muted)"))
+    b.append(text(52, 294, "ragged shapes raise Validation", size=9.2, weight=450, anchor="start", fill="var(--sf-rose)"))
+    b.append(text(52, 314, "no silent row dropping", size=9.2, weight=600, anchor="start", fill="var(--sf-rose)"))
     b.append(arrow_between(360, 200, 396, 200, color="var(--sf-accent)"))
-    # right: columns
+    # right: five columns
     x = 404
     b.append(rect(x, 50, 472, 300, rx=14, sw=1.3))
-    b.append(text(x + 16, 74, "RecordBatch, num_rows = 3", size=11.5, weight=700, anchor="start"))
-    cols = [("x", "Float64", [r[0] for r in rows], "var(--sf-accent)"), ("y", "Float64", [r[1] for r in rows], "var(--sf-accent2)"),
-            ("z", "Float64", [r[2] for r in rows], "var(--sf-violet)"), ("energy", "Float64", ["E", "E", "E"], "var(--sf-warm)"), ("element", "Uint8", [8, 1, 1], "var(--sf-rose)")]
-    for i, (name, typ, vals, col) in enumerate(cols):
+    b.append(text(x + 16, 74, "RecordBatch, num_rows = 1", size=11.5, weight=700, anchor="start"))
+    cols = [
+        ("success", "Int32", ["1"], "var(--sf-accent)", "4 B"),
+        ("num_atoms", "Int32", ["3"], "var(--sf-accent2)", "4 B"),
+        ("time_ms", "Float64", ["1.2"], "var(--sf-warm)", "8 B"),
+        ("coords", "Float64", [f"{WATER_XYZ[0][0]:+.3f}", f"{WATER_XYZ[0][1]:+.3f}", f"{WATER_XYZ[0][2]:+.3f}", "…6"], "var(--sf-violet)", "72 B"),
+        ("elements", "Uint8", ["8", "1", "1"], "var(--sf-rose)", "3 B"),
+    ]
+    for i, (name, typ, vals, col, nbytes) in enumerate(cols):
         yy = 92 + i * 44
         b.append(text(x + 16, yy + 20, name, size=10.5, fill=col, weight=700, anchor="start"))
         b.append(text(x + 16, yy + 34, typ, size=8.5, fill="var(--sf-muted)", weight=500, anchor="start"))
         bw = 84 if typ == "Float64" else 40
         for j, v in enumerate(vals):
-            b.append(rect(x + 92 + j * (bw + 2), yy + 6, bw, 28, rx=3, fill=col, stroke="none", opacity=0.25))
-            b.append(text(x + 92 + j * (bw + 2) + bw / 2, yy + 24, f"{v:+.3f}" if isinstance(v, float) else str(v), size=9.5, weight=600, mono=True))
-        nbytes = 8 * 3 if typ == "Float64" else 3
-        b.append(text(x + 456, yy + 24, f"{nbytes} B", size=9, fill="var(--sf-muted)", anchor="end", mono=True))
-    b.append(text(x + 236, 328, "each column = one contiguous buffer → Float64Array / Uint8Array, zero-copy", size=9.5, fill="var(--sf-accent2)", weight=600))
-    write(slug, 900, 366, "".join(b), label="Water conformer rows as JSON objects versus the RecordBatch produced by pack_conformers: five contiguous typed columns x, y, z, energy (Float64) and element (Uint8).")
+            b.append(rect(x + 100 + j * (bw + 3), yy + 6, bw, 28, rx=3, fill=col, stroke="none", opacity=0.25))
+            b.append(text(x + 100 + j * (bw + 3) + bw / 2, yy + 24, str(v), size=9.2, weight=600, mono=True))
+        b.append(text(x + 456, yy + 24, nbytes, size=9, fill="var(--sf-muted)", anchor="end", mono=True))
+    b.append(text(x + 16, 328, "coords shape [total_atoms, 3] · elements shape [total_atoms]", size=9, fill="var(--sf-muted)", weight=500, anchor="start"))
+    write(slug, 900, 366, "".join(b), label="One water ConformerResult as JSON versus the RecordBatch produced by pack_conformers: num_rows 1 and five typed columns success, num_atoms, time_ms, coords with shape 3 by 3, and elements with shape 3.")
 
 
 def diagram_transport_chunked() -> None:
@@ -3096,25 +3102,25 @@ def diagram_transport_chunked() -> None:
     b.append(text(450, 168, "coordinates chunk by atoms: 1000 atoms = 3000 f64 values", size=9.5, fill="var(--sf-muted)", weight=500))
     # split / merge
     b.append(rect(24, 194, 852, 230, rx=14, sw=1.3))
-    b.append(text(40, 218, "split_batch: 200 SMILES, max_workers = 8 → n_workers = min(8, ⌈200/64⌉) = 4", size=11.5, weight=700, anchor="start"))
-    wc = ["var(--sf-accent)", "var(--sf-accent2)", "var(--sf-violet)", "var(--sf-warm)"]
+    b.append(text(40, 218, "split_batch: 200 SMILES, 2 workers → contiguous chunks of 100", size=11.5, weight=700, anchor="start"))
+    wc = ["var(--sf-accent)", "var(--sf-accent2)"]
     for i in range(16):
-        b.append(rect(40 + i * 24, 238, 20, 20, rx=4, fill=wc[i % 4], stroke="none", opacity=0.75))
+        b.append(rect(40 + i * 24, 238, 20, 20, rx=4, fill=wc[i // 8], stroke="none", opacity=0.75))
         b.append(text(50 + i * 24, 252, str(i), size=8, fill="#fff", weight=700))
-    b.append(text(434, 252, "… item i → worker i mod 4 (round-robin)", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
-    for k in range(4):
-        cx = 120 + k * 160
-        b.append(rect(cx - 60, 284, 120, 64, rx=10, fill="var(--sf-card2)", stroke=wc[k], sw=1.4))
+    b.append(text(434, 252, "items 0–99 → worker 0, 100–199 → worker 1", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
+    for k in range(2):
+        cx = 200 + k * 240
+        b.append(rect(cx - 90, 284, 180, 64, rx=10, fill="var(--sf-card2)", stroke=wc[k], sw=1.4))
         b.append(text(cx, 306, f"worker {k}", size=10.5, fill=wc[k], weight=700))
-        b.append(text(cx, 324, f"items {k}, {k+4}, {k+8}, …", size=9, weight=500, mono=True))
-        b.append(text(cx, 340, "50 items", size=9, fill="var(--sf-muted)", weight=450))
+        b.append(text(cx, 324, f"items {k * 100}–{k * 100 + 99}", size=9, weight=500, mono=True))
+        b.append(text(cx, 340, "100 items", size=9, fill="var(--sf-muted)", weight=450))
         b.append(connector(f"M{cx},348 L{cx},{372 + k * 8} L736,{372 + k * 8}", color=wc[k], delay=0.3 * k))
     b.append(rect(740, 284, 120, 120, rx=10, fill="var(--sf-soft)", stroke="var(--sf-accent2)", sw=1.4))
     b.append(text(800, 316, "merge_results", size=10.5, fill="var(--sf-accent2)", weight=700))
     b.append(text(800, 336, "sort by task_id", size=9.5, weight=500))
     b.append(text(800, 354, "→ original order", size=9.5, weight=500))
     b.append(text(800, 384, "0, 1, 2, 3, …", size=9.5, fill="var(--sf-muted)", weight=500, mono=True))
-    write(slug, 900, 440, "".join(b), label="The water ESP grid of 2912 values streamed as three chunks of 1000, 1000 and 912, and 200 SMILES split round-robin over four workers then merged back by task id.")
+    write(slug, 900, 440, "".join(b), label="The water ESP grid of 2912 values streamed as three chunks of 1000, 1000 and 912, and 200 SMILES split into two contiguous chunks of 100, processed by two workers and merged back by task id.")
 
 
 # Real sci-form outputs used by the spectroscopy diagrams.

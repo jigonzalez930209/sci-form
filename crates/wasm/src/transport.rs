@@ -18,8 +18,10 @@ pub fn pack_batch_arrow(results_json: &str) -> String {
             ))
         }
     };
-    let batch = sci_form::transport::pack_conformers(&results);
-    crate::helpers::serialize_or_error(&batch)
+    match sci_form::transport::pack_conformers(&results) {
+        Ok(batch) => crate::helpers::serialize_or_error(&batch),
+        Err(error) => crate::helpers::json_error(error.message()),
+    }
 }
 
 /// Pack a batch of conformer results into sci-form's columnar format.

@@ -187,13 +187,38 @@ impl RecordBatch {
 
 /// Pack conformer results into a columnar batch (Arrow-like layout).
 ///
-/// Columns: elements (u8), coords_x/y/z (f64), success (i32), time_ms (f64)
-pub fn pack_conformers(results: &[crate::ConformerResult]) -> RecordBatch {
-    // Validate shape consistency: coords.len() == num_atoms * 3, elements.len() == num_atoms
-    let results: Vec<&crate::ConformerResult> = results
-        .iter()
-        .filter(|r| r.coords.len() == r.num_atoms * 3 && r.elements.len() == r.num_atoms)
-        .collect();
+/// Columns: `success` (i32), `num_atoms` (i32), `time_ms` (f64), `coords`
+/// (f64, shape `[total_atoms, 3]`) and `elements` (u8, shape `[total_atoms]`).
+///
+/// `num_rows` is the number of conformers, not the number of atoms. The
+/// per-conformer columns hold one value per row; `coords` and `elements`
+/// are atom-major payload columns whose leading dimension is
+/// `sum(num_atoms)`. Failed conformers (with an `error`) are packed as
+/// zero-atom rows with `success = 0`.
+///
+/// # Errors
+///
+/// Returns [`SciFormError::Validation`](crate::SciFormError::Validation) when
+/// a result is internally inconsistent (`coords.len() != 3 * num_atoms` or
+/// `elements.len() != num_atoms`). Such a row cannot be represented without
+/// silently dropping data.
+pub fn pack_conformers(
+    results: &[crate::ConformerResult],
+) -> Result<RecordBatch, crate::SciFormError> {
+    for (index, result) in results.iter().enumerate() {
+        let expected_coords = result.num_atoms.saturating_mul(3);
+        if result.coords.len() != expected_coords || result.elements.len() != result.num_atoms {
+            return Err(crate::SciFormError::validation(format!(
+                "Conformer {index} ('{}') has inconsistent shape: num_atoms {}, coords {}, elements {}. Expected coords {} and elements {}.",
+                result.smiles,
+                result.num_atoms,
+                result.coords.len(),
+                result.elements.len(),
+                expected_coords,
+                result.num_atoms
+            )));
+        }
+    }
 
     let n = results.len();
     let mut batch = RecordBatch::new();
@@ -227,8 +252,11 @@ pub fn pack_conformers(results: &[crate::ConformerResult]) -> RecordBatch {
         .flat_map(|r| r.elements.iter().copied())
         .collect();
     batch.add_uint8("elements", all_elements, vec![total_atoms]);
+    // `add_*` records each column's leading shape dimension; the conformer
+    // row count is what the batch-level row count means.
+    batch.num_rows = n;
 
-    batch
+    Ok(batch)
 }
 
 /// Pack an ESP grid into a columnar batch (Arrow-like layout).
@@ -246,6 +274,9 @@ pub fn pack_esp_grid(grid: &crate::esp::EspGrid) -> RecordBatch {
         grid.dims.iter().map(|&d| d as i32).collect(),
         vec![3],
     );
+    // One row per voxel; `add_*` would otherwise leave the row count at the
+    // leading dimension of the last-added three-element `dims` column.
+    batch.num_rows = grid.values.len();
 
     batch
 }
@@ -262,6 +293,9 @@ pub fn pack_dos(dos: &crate::dos::DosResult) -> RecordBatch {
     // PDOS flattened: [atom0_point0, atom0_point1, ..., atom1_point0, ...]
     let flat_pdos: Vec<f64> = dos.pdos.iter().flat_map(|p| p.iter().copied()).collect();
     batch.add_float64("pdos", flat_pdos, vec![n_atoms, n_points]);
+    // One row per energy point; `add_*` would otherwise leave the row count
+    // at the atom count of the PDOS column.
+    batch.num_rows = n_points;
 
     batch
 }
@@ -301,9 +335,69 @@ mod tests {
             error: None,
             time_ms: 1.5,
         }];
-        let batch = pack_conformers(&results);
+        let batch = pack_conformers(&results).expect("consistent conformer");
         assert_eq!(batch.num_columns(), 5);
+        assert_eq!(batch.num_rows, 1);
         assert!(batch.byte_size() > 0);
+    }
+
+    #[test]
+    fn test_pack_conformers_rejects_inconsistent_shapes() {
+        let mut result = crate::ConformerResult {
+            smiles: "C".to_string(),
+            num_atoms: 2,
+            coords: vec![0.0; 6],
+            elements: vec![6, 1],
+            bonds: vec![],
+            error: None,
+            time_ms: 1.0,
+        };
+        result.coords.pop();
+        let error = pack_conformers(&[result]).expect_err("short coords");
+        assert!(error.is_validation());
+        assert!(error.message().contains("inconsistent shape"), "{error}");
+
+        let result = crate::ConformerResult {
+            smiles: "C".to_string(),
+            num_atoms: 2,
+            coords: vec![0.0; 6],
+            elements: vec![6],
+            bonds: vec![],
+            error: None,
+            time_ms: 1.0,
+        };
+        let error = pack_conformers(&[result]).expect_err("short elements");
+        assert!(error.is_validation());
+    }
+
+    #[test]
+    fn test_pack_conformers_rows_and_atom_payload() {
+        let make = |num_atoms: usize, error: Option<&str>| crate::ConformerResult {
+            smiles: "C".to_string(),
+            num_atoms,
+            coords: vec![0.0; num_atoms * 3],
+            elements: vec![6; num_atoms],
+            bonds: vec![],
+            error: error.map(str::to_string),
+            time_ms: 1.0,
+        };
+        let batch = pack_conformers(&[make(5, None), make(9, Some("boom"))]).expect("packed");
+        assert_eq!(batch.num_rows, 2);
+        assert_eq!(batch.num_columns(), 5);
+        assert_eq!(
+            batch
+                .schema
+                .iter()
+                .map(|c| c.name.as_str())
+                .collect::<Vec<_>>(),
+            vec!["success", "num_atoms", "time_ms", "coords", "elements"]
+        );
+        assert_eq!(batch.int_columns[0].values, vec![1, 0]);
+        assert_eq!(batch.int_columns[1].values, vec![5, 9]);
+        assert_eq!(batch.float_columns[1].values.len(), 14 * 3);
+        assert_eq!(batch.float_columns[1].shape, vec![14, 3]);
+        assert_eq!(batch.uint8_columns[0].values.len(), 14);
+        assert_eq!(batch.uint8_columns[0].shape, vec![14]);
     }
 
     #[test]
@@ -316,6 +410,22 @@ mod tests {
         };
         let batch = pack_esp_grid(&grid);
         assert_eq!(batch.float_columns[0].values.len(), 27);
+        assert_eq!(batch.num_rows, 27);
+        assert_eq!(batch.schema[0].shape, vec![3, 3, 3]);
+    }
+
+    #[test]
+    fn test_pack_dos_rows_are_energy_points() {
+        let dos = crate::dos::DosResult {
+            energies: vec![-1.0, 0.0, 1.0, 2.0],
+            total_dos: vec![0.1, 0.2, 0.3, 0.4],
+            pdos: vec![vec![0.1, 0.2, 0.3, 0.4], vec![0.0, 0.1, 0.1, 0.0]],
+            sigma: 0.3,
+        };
+        let batch = pack_dos(&dos);
+        assert_eq!(batch.num_rows, 4);
+        assert_eq!(batch.float_columns[2].shape, vec![2, 4]);
+        assert_eq!(batch.float_columns[2].values.len(), 8);
     }
 
     #[test]

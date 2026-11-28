@@ -1781,13 +1781,19 @@ Pack a JSON array of conformer results into sci-form's columnar (Arrow-like) for
 **not** the Apache Arrow IPC format — it is a JSON serialisation of sci-form's own columnar
 layout.
 
+`num_rows` is the number of conformers (failed results keep a row with `success: 0`), not
+the total atom count. The columns are `success` (Int32), `num_atoms` (Int32), `time_ms`
+(Float64), `coords` (Float64, shape `[total_atoms, 3]`) and `elements` (Uint8, shape
+`[total_atoms]`). A result whose `num_atoms` does not match its coordinate or element
+array returns `{"error": ...}` instead of silently dropping the row.
+
 ```typescript
 interface RecordBatch {
   num_rows: number;
-  schema: { name: string; dtype: string }[];
-  float_columns: Record<string, number[]>;
-  int_columns: Record<string, number[]>;
-  uint8_columns: Record<string, number[]>;
+  schema: { name: string; dtype: 'Float64' | 'Int32' | 'Uint8'; shape: number[] }[];
+  float_columns: { name: string; values: number[]; shape: number[] }[];
+  int_columns: { name: string; values: number[]; shape: number[] }[];
+  uint8_columns: { name: string; values: number[]; shape: number[] }[];
 }
 ```
 

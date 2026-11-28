@@ -4188,7 +4188,32 @@ def test_smirks_roundtrip():
 
 
 def test_transport():
-    batch = sci_form.pack_conformers([sci_form.embed("CCO", seed=42)])
+    results = [sci_form.embed("CCO", seed=42), sci_form.embed("C", seed=42)]
+    batch = sci_form.pack_conformers(results)
+    assert batch.column_names == ["success", "num_atoms", "time_ms", "coords", "elements"]
+    assert batch.num_rows == 2
+    assert batch.num_columns == 5
+    assert batch.int_data["num_atoms"] == [9, 5]
+    assert batch.int_data["success"] == [1, 1]
+    assert len(batch.float_data["coords"]) == 3 * (9 + 5)
+    assert len(batch.uint8_data["elements"]) == 14
+    assert batch.byte_size == (
+        2 * 8 + 3 * (9 + 5) * 8 + 2 * 4 + 2 * 4 + (9 + 5)
+    )
+
+    failed = sci_form.embed_batch(["CCO", "not_a_smiles"])
+    failed_batch = sci_form.pack_conformers(failed)
+    assert failed_batch.num_rows == 2
+    assert failed_batch.int_data["success"] == [1, 0]
+    assert failed_batch.int_data["num_atoms"] == [9, 0]
+    assert len(failed_batch.float_data["coords"]) == 27
+    assert len(failed_batch.uint8_data["elements"]) == 9
+
+    empty = sci_form.pack_conformers([])
+    assert empty.num_rows == 0
+    assert empty.column_names == ["success", "num_atoms", "time_ms", "coords", "elements"]
+    assert empty.float_data == {"coords": [], "time_ms": []}
+
     assert "coords" in batch.column_names
     tasks = sci_form.split_worker_tasks(["CCO", "CCC"], 4, 42)
     assert len(tasks) >= 1
