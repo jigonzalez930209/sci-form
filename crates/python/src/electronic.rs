@@ -354,7 +354,16 @@ fn compute_rohf(
 
 /// Compute the PM3 energy gradient (eV/Å per atom).
 #[pyfunction]
-fn compute_pm3_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Pm3GradientResultPy> {
+fn compute_pm3_gradient(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Pm3GradientResultPy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::compute_pm3_gradient(&elements, &positions)
         .map(|r| Pm3GradientResultPy {
@@ -362,7 +371,7 @@ fn compute_pm3_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Pm3Grad
             energy: r.energy,
             heat_of_formation: r.heat_of_formation,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 /// Compute the xTB (GFN2) energy gradient (eV/Å per atom).

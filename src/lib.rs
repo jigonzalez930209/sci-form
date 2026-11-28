@@ -2200,6 +2200,7 @@ pub fn compute_pm3_gradient(
     positions: &[[f64; 3]],
 ) -> Result<pm3::Pm3GradientResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     pm3::compute_pm3_gradient(elements, positions).map_err(SciFormError::from)
 }
 
@@ -5024,6 +5025,37 @@ mod tests {
         .unwrap_err();
         assert!(error.is_validation(), "{error}");
         assert!(error.message().contains("max_scf_iter"), "{error}");
+    }
+
+    #[test]
+    fn test_compute_pm3_gradient_water_and_validation() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let result = compute_pm3_gradient(&elements, &positions).unwrap();
+        assert!(result.energy.is_finite());
+        assert!(result.heat_of_formation.is_finite());
+        assert_eq!(result.gradients.len(), 3);
+        assert!(result
+            .gradients
+            .iter()
+            .flatten()
+            .all(|value| value.is_finite()));
+        for dimension in 0..3 {
+            let net: f64 = result.gradients.iter().map(|g| g[dimension]).sum();
+            assert!(net.abs() < 1e-3, "net gradient {net}");
+        }
+
+        let origin = [[0.0, 0.0, 0.0]];
+        assert!(compute_pm3_gradient(&[0], &origin)
+            .unwrap_err()
+            .is_validation());
+        assert!(compute_pm3_gradient(&[119], &origin)
+            .unwrap_err()
+            .is_validation());
     }
 
     #[test]

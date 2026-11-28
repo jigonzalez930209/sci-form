@@ -60,6 +60,12 @@ pub fn compute_pm3_gradient(
             solve_pm3(elements, p).map(|r| r.total_energy)
         })?
     };
+    if !reference.total_energy.is_finite()
+        || !reference.heat_of_formation.is_finite()
+        || gradients.iter().flatten().any(|value| !value.is_finite())
+    {
+        return Err("PM3 gradient produced a non-finite energy or derivative".to_string());
+    }
     Ok(Pm3GradientResult {
         gradients,
         energy: reference.total_energy,

@@ -728,7 +728,7 @@ function compute_pm3_gradient(elements: string, coords_flat: string): string
 function compute_xtb_gradient(elements: string, coords_flat: string): string
 ```
 
-Energy gradients in **eV/Å** per atom. PM3 uses the stationary-density (Pulay-free) form: fixed-density integral rebuilds, no SCF per displaced coordinate. xTB uses warm-started central differences (5·10⁻⁴ Å) of the GFN2-xTB energy. `compute_pm3_gradient` returns `{gradients: [[x, y, z], ...], energy, heat_of_formation}` (`energy` in eV, `heat_of_formation` in kcal/mol); `compute_xtb_gradient` returns `{gradients, energy}` (eV). On failure the payload is `{"error": "..."}`.
+Energy gradients in **eV/Å** per atom. PM3 uses the stationary-density (Pulay-free) form: fixed-density integral rebuilds, no SCF per displaced coordinate. xTB uses warm-started central differences (5·10⁻⁴ Å) of the GFN2-xTB energy. `compute_pm3_gradient` returns `{gradients: [[x, y, z], ...], energy, heat_of_formation}` (`energy` in eV, `heat_of_formation` in kcal/mol); `compute_xtb_gradient` returns `{gradients, energy}` (eV). Atomic numbers must be in `1..=118`; malformed geometry, unsupported elements and non-finite output return `{"error": "..."}`.
 
 ## Force fields
 

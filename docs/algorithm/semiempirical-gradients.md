@@ -203,7 +203,11 @@ let xtb = compute_xtb_gradient(&elements, &positions)?;   // XtbGradientResult
 | | `energy: f64` | eV (the GFN2 total energy) |
 
 Both functions validate the geometry first (length mismatch, non-finite
-coordinate, empty system).
+coordinate, empty system) and require atomic numbers in `1..=118`. PM3 then
+checks the SCF at the reference and displaced geometries and rejects any
+non-finite energy or gradient component. Water at the standard geometry gives
+`E = -324.8987548272898 eV`, `ΔH_f = -53.234594942110505 kcal/mol` and finite
+gradients whose per-component net is below `1e-3 eV/Å`.
 
 ### Python
 

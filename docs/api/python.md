@@ -810,8 +810,9 @@ def compute_pm3_gradient(elements: list[int], coords: list[float]) -> Pm3Gradien
 PM3 energy gradient: stationary-density (Pulay-free) differentiation of the energy `compute_pm3` returns (fixed-density integral rebuild, no SCF per displacement), so
 the two are consistent by construction. `Pm3GradientResult.gradients` is in **eV/Å** (one `[x, y, z]`
 per atom), `.energy` in **eV** and `.heat_of_formation` in **kcal/mol**. Cost: 6·N integral rebuilds plus one SCF. Raises
-`ValueError` for a malformed geometry, `NotConvergedError` / `RuntimeError` when the SCF fails at the
-reference or at any displaced geometry.
+`ValueError` for a malformed geometry or atomic numbers outside `1..=118`,
+`NotConvergedError` / `RuntimeError` when the SCF fails at the reference or at
+any displaced geometry, and a numerical error for non-finite output.
 
 ### `compute_xtb_gradient`
 

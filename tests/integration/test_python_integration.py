@@ -1210,10 +1210,25 @@ def test_uhf_and_rohf_reject_invalid_multiplicity_and_geometry():
 
 
 def test_pm3_gradient():
-    result = sci_form.compute_pm3_gradient(E, C)
-    assert len(result.gradients) == len(E)
-    assert finite(result.energy, result.heat_of_formation)
+    water = [8, 1, 1]
+    coords = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    result = sci_form.compute_pm3_gradient(water, coords)
+    assert len(result.gradients) == 3
+    assert result.energy == pytest.approx(-324.8987548272898, abs=1e-9)
+    assert result.heat_of_formation == pytest.approx(-53.234594942110505, abs=1e-9)
     assert all(finite(*g) for g in result.gradients)
+    for dimension in range(3):
+        assert abs(sum(g[dimension] for g in result.gradients)) < 1e-3
+
+    generic = sci_form.compute_pm3_gradient(E, C)
+    assert len(generic.gradients) == len(E)
+    assert finite(generic.energy, generic.heat_of_formation)
+
+    for bad_elements in ([0, 1, 1], [119, 1, 1]):
+        with pytest.raises(ValueError):
+            sci_form.compute_pm3_gradient(bad_elements, coords)
+    with pytest.raises(ValueError):
+        sci_form.compute_pm3_gradient(water, coords[:-1])
 
 
 def test_xtb_gradient():

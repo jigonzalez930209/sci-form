@@ -302,6 +302,24 @@ test('Open-shell SCF and the analytical gradients', () => {
   const grad = JSON.parse(wasm.compute_pm3_gradient(water, waterCoords));
   assert(!grad.error, `PM3 gradient failed: ${grad.error}`);
   assert(grad.gradients.length === 3, 'one gradient per atom');
+  assert(Number.isFinite(grad.energy) && Number.isFinite(grad.heat_of_formation), 'finite PM3 gradient scalars');
+  assert(grad.gradients.every((row) => row.every(Number.isFinite)), 'finite PM3 gradient rows');
+  for (let dimension = 0; dimension < 3; dimension += 1) {
+    assert(
+      Math.abs(grad.gradients.reduce((sum, row) => sum + row[dimension], 0)) < 1e-3,
+      `PM3 net gradient ${dimension}`,
+    );
+  }
+  for (const badElements of ['[0,1,1]', '[119,1,1]']) {
+    assert(
+      JSON.parse(wasm.compute_pm3_gradient(badElements, waterCoords)).error !== undefined,
+      `invalid PM3 gradient elements ${badElements}`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_pm3_gradient(water, '[0,0]')).error !== undefined,
+    'PM3 gradient coordinate length mismatch',
+  );
   console.log(`    UHF E = ${uhf.total_energy.toFixed(4)} Ha, ROHF E = ${rohf.total_energy.toFixed(4)} Ha`);
 });
 
