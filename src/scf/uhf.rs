@@ -188,6 +188,49 @@ impl Default for UhfConfig {
     }
 }
 
+impl UhfConfig {
+    /// Validate the SCF controls before any matrix or integral is built.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message for a zero iteration budget, non-positive or
+    /// non-finite convergence thresholds, a non-finite level shift, or a
+    /// damping factor outside `[0, 1]`.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.max_iterations == 0 {
+            return Err("max_iterations must be >= 1".to_string());
+        }
+        if !self.energy_threshold.is_finite() || self.energy_threshold <= 0.0 {
+            let detail = if self.energy_threshold.is_finite() {
+                format!(" (got {})", self.energy_threshold)
+            } else {
+                String::new()
+            };
+            return Err(format!("energy_threshold must be finite and > 0{detail}"));
+        }
+        if !self.density_threshold.is_finite() || self.density_threshold <= 0.0 {
+            let detail = if self.density_threshold.is_finite() {
+                format!(" (got {})", self.density_threshold)
+            } else {
+                String::new()
+            };
+            return Err(format!("density_threshold must be finite and > 0{detail}"));
+        }
+        if !self.level_shift.is_finite() {
+            return Err("level_shift must be finite".to_string());
+        }
+        if !self.damping.is_finite() || !(0.0..=1.0).contains(&self.damping) {
+            let detail = if self.damping.is_finite() {
+                format!(" (got {})", self.damping)
+            } else {
+                String::new()
+            };
+            return Err(format!("damping must be finite and in [0, 1]{detail}"));
+        }
+        Ok(())
+    }
+}
+
 /// Build single-spin density matrix: P^σ_μν = Σ_{k ∈ occ_σ} C^σ_μk · C^σ_νk
 fn build_spin_density(coefficients: &DMatrix<f64>, n_occ: usize) -> DMatrix<f64> {
     let n = coefficients.nrows();
@@ -505,10 +548,12 @@ fn run_uhf_loop(
 ///
 /// # Errors
 ///
-/// Returns `Err` if the molecular system fails validation — a non-finite
-/// coordinate, or a charge/multiplicity combination that is inconsistent
-/// with the real electron count.
+/// Returns `Err` if the configuration controls are invalid (see
+/// [`UhfConfig::validate`]) or if the molecular system fails validation — a
+/// non-finite coordinate, or a charge/multiplicity combination that is
+/// inconsistent with the real electron count.
 pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult, String> {
+    config.validate()?;
     // Reject a geometry with non-finite coordinates and a charge/multiplicity
     // combination that does not match the real electron count *before* any
     // matrix is built (an inconsistent `charge` used to underflow the
@@ -755,6 +800,8 @@ pub fn run_rohf(system: &MolecularSystem) -> Result<UhfResult, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::UhfConfig;
+
     #[test]
     fn reported_energy_is_the_energy_of_the_reported_densities() {
         // H2+ doublet: the DIIS-extrapolated Fock matrices must not enter E.
@@ -787,6 +834,58 @@ mod tests {
             result.total_energy,
             expected
         );
+    }
+
+    #[test]
+    fn uhf_config_validation_rejects_invalid_controls() {
+        let elements = [6u8, 1, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.09, 0.0, 0.0],
+            [-0.36, 1.03, 0.0],
+            [-0.36, -0.52, 0.89],
+        ];
+        let base = UhfConfig::default();
+        let invalid = [
+            UhfConfig {
+                max_iterations: 0,
+                ..base.clone()
+            },
+            UhfConfig {
+                energy_threshold: 0.0,
+                ..base.clone()
+            },
+            UhfConfig {
+                energy_threshold: f64::NAN,
+                ..base.clone()
+            },
+            UhfConfig {
+                density_threshold: -1.0,
+                ..base.clone()
+            },
+            UhfConfig {
+                level_shift: f64::INFINITY,
+                ..base.clone()
+            },
+            UhfConfig {
+                damping: -0.1,
+                ..base.clone()
+            },
+            UhfConfig {
+                damping: 1.1,
+                ..base.clone()
+            },
+        ];
+        for config in invalid {
+            let error =
+                crate::compute_uhf_configured(&elements, &positions, 0, 2, &config).unwrap_err();
+            assert!(error.is_validation(), "{error}");
+        }
+
+        let configured = crate::compute_uhf_configured(&elements, &positions, 0, 2, &base).unwrap();
+        let reference = crate::compute_uhf(&elements, &positions, 0, 2).unwrap();
+        assert!(configured.converged);
+        assert!((configured.total_energy - reference.total_energy).abs() < 1e-10);
     }
 
     #[test]

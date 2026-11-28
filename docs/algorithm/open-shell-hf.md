@@ -106,13 +106,33 @@ $ sci-form rohf "[6,1,1,1]" "$CH3" --multiplicity 2
   be non-empty.
 - unsupported elements return an error with exit code 1.
 
+## Configurable UHF/ROHF (`UhfConfig`)
+
+The Rust-only `compute_uhf_configured` entry point accepts an explicit
+`scf::uhf::UhfConfig`. `run_uhf` calls `UhfConfig::validate` before building the
+basis, so invalid controls fail as validation errors instead of returning a
+non-converged result or corrupting the DIIS history:
+
+| Field | Contract |
+|---|---|
+| `max_iterations` | integer ≥ 1 |
+| `energy_threshold` | finite and > 0 (Hartree) |
+| `density_threshold` | finite and > 0 (RMS density change) |
+| `level_shift` | finite (Hartree; 0 disables) |
+| `damping` | finite and in `[0, 1]` (0 disables) |
+| `diis_size` | 0 disables DIIS; any other value is the subspace size |
+| `use_parallel_eri`, `rohf` | booleans |
+
+The default configuration reproduces `compute_uhf` exactly. Python and WASM do
+not expose the config object; they use the default controls.
+
 ## Surfaces
 
 | Surface | Entry point |
 |---|---|
 | CLI | `sci-form uhf "<elements>" "<coords>" --charge 0 --multiplicity 2` |
 | CLI | `sci-form rohf "<elements>" "<coords>" --charge 0 --multiplicity 2` |
-| Rust | `compute_uhf`, `compute_rohf` |
+| Rust | `compute_uhf`, `compute_rohf`, `compute_uhf_configured` |
 | Python | `compute_uhf`, `compute_rohf` |
 
 ## Validation

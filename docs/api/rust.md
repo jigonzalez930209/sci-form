@@ -1397,6 +1397,13 @@ let cif_text = sci_form::write_cif(&structure);
 `UhfResult` carries the dense matrices; `UhfResult::summary()` returns the
 scalar part of the result (the same payload the JSON bindings return).
 
+`compute_uhf_configured` accepts an explicit `scf::uhf::UhfConfig`.
+`UhfConfig::validate` (called by `run_uhf`) requires `max_iterations >= 1`,
+finite positive energy/density thresholds, a finite `level_shift`, and
+`damping` in `[0, 1]`; invalid controls return a validation error before the
+basis or integrals are built. Python/WASM expose only the default-control
+`compute_uhf`/`compute_rohf` entry points.
+
 ---
 
 ## Root function index
