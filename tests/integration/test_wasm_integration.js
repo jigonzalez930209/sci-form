@@ -3720,6 +3720,38 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   }
 });
 
+test('Configurable NEB validates image and iteration counts', () => {
+  const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const path = JSON.parse(
+    wasm.compute_neb_path_with_method('CCO', coords, coords, 3, 1, 0.1, 0.01, 'uff'),
+  );
+  assert(!path.error, `NEB error: ${path.error}`);
+  assert(path.images.length === 3, 'three NEB images');
+  assert(path.images.every((image) => Number.isFinite(image.potential_energy_kcal_mol)), 'finite NEB energies');
+  assert(path.notes.length === 2, 'NEB notes');
+
+  for (const [images, iter] of [[1, 1], [-1, 1], [1.5, 1], [1001, 1], [3, 0], [3, -1], [3, 1.5]]) {
+    assert(
+      JSON.parse(
+        wasm.compute_neb_path_with_method('CCO', coords, coords, images, iter, 0.1, 0.01, 'uff'),
+      ).error !== undefined,
+      `invalid NEB counts ${images}/${iter} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(
+      wasm.compute_neb_path_with_method('', coords, coords, 3, 1, 0.1, 0.01, 'uff'),
+    ).error !== undefined,
+    'empty NEB SMILES must be an error',
+  );
+  assert(
+    JSON.parse(
+      wasm.compute_neb_path_with_method('CCO', coords, coords, 3, 1, 0.1, 0.01, 'nope'),
+    ).error !== undefined,
+    'invalid NEB backend must be an error',
+  );
+});
+
 test('Broadened IR validates n_points and reports the spectrum grid', () => {
   const elements = JSON.stringify([8, 1, 1]);
   const coords = JSON.stringify([0, 0, 0, 0.9572, 0, 0, -0.239987, 0.927297, 0]);

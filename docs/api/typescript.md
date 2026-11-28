@@ -1631,6 +1631,8 @@ function compute_neb_path_with_method(smiles: string, start_coords_json: string,
 ```
 
 `method` is `uff`, `mmff94`, `pm3`, `xtb`, `gfn1`, `gfn2` or `hf3c`.
+`n_images` must be an integer in `2..=1000`; `n_iter` must be an integer ≥ 1;
+empty SMILES and invalid counts return `{"error": ...}`.
 
 ### `neb_single_point_energy` / `neb_energy_and_gradient`
 

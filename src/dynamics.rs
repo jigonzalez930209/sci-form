@@ -431,6 +431,41 @@ pub fn simulate_velocity_verlet_uff(
     })
 }
 
+/// Maximum number of NEB images accepted by the simplified path drivers.
+const MAX_NEB_IMAGES: usize = 1000;
+
+fn validate_simplified_neb_request(
+    smiles: &str,
+    n_images: usize,
+    n_iter: usize,
+    spring_k: f64,
+    step_size: f64,
+) -> Result<(), String> {
+    if smiles.trim().is_empty() {
+        return Err("empty SMILES: at least one atom is required".to_string());
+    }
+    if n_images < 2 {
+        return Err("n_images must be >= 2".to_string());
+    }
+    if n_images > MAX_NEB_IMAGES {
+        return Err(format!(
+            "n_images must be <= {MAX_NEB_IMAGES} (got {n_images})"
+        ));
+    }
+    if n_iter == 0 {
+        return Err("n_iter must be > 0".to_string());
+    }
+    if !step_size.is_finite() || step_size <= 0.0 {
+        return Err(format!(
+            "step_size must be finite and > 0 (got {step_size})"
+        ));
+    }
+    if !spring_k.is_finite() || spring_k < 0.0 {
+        return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
+    }
+    Ok(())
+}
+
 /// Build a simplified NEB-like path using linear interpolation and spring-coupled relaxation.
 ///
 /// `spring_k` is in **kcal/(mol·Å²)**, `step_size` in **Å** and the returned
@@ -454,20 +489,7 @@ pub fn compute_simplified_neb_path(
     spring_k: f64,
     step_size: f64,
 ) -> Result<NebPathResult, String> {
-    if n_images < 2 {
-        return Err("n_images must be >= 2".to_string());
-    }
-    if n_iter == 0 {
-        return Err("n_iter must be > 0".to_string());
-    }
-    if !step_size.is_finite() || step_size <= 0.0 {
-        return Err(format!(
-            "step_size must be finite and > 0 (got {step_size})"
-        ));
-    }
-    if !spring_k.is_finite() || spring_k < 0.0 {
-        return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
-    }
+    validate_simplified_neb_request(smiles, n_images, n_iter, spring_k, step_size)?;
 
     let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
@@ -774,20 +796,7 @@ pub fn compute_simplified_neb_path_configurable(
     method: &str,
 ) -> Result<NebPathResult, String> {
     let backend = NebBackend::from_method(method)?;
-    if n_images < 2 {
-        return Err("n_images must be >= 2".to_string());
-    }
-    if n_iter == 0 {
-        return Err("n_iter must be > 0".to_string());
-    }
-    if !step_size.is_finite() || step_size <= 0.0 {
-        return Err(format!(
-            "step_size must be finite and > 0 (got {step_size})"
-        ));
-    }
-    if !spring_k.is_finite() || spring_k < 0.0 {
-        return Err(format!("spring_k must be finite and >= 0 (got {spring_k})"));
-    }
+    validate_simplified_neb_request(smiles, n_images, n_iter, spring_k, step_size)?;
 
     let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
@@ -2273,5 +2282,22 @@ mod tests {
                 atomic_mass_amu(z)
             );
         }
+    }
+
+    #[test]
+    fn test_simplified_neb_request_validation() {
+        let coords = vec![0.0; 6];
+        let validate = |smiles: &str, images: usize, iter: usize, spring: f64, step: f64| {
+            super::compute_simplified_neb_path_configurable(
+                smiles, &coords, &coords, images, iter, spring, step, "uff",
+            )
+            .is_err()
+        };
+        assert!(validate("", 2, 1, 0.0, 0.1));
+        assert!(validate("C", 1, 1, 0.0, 0.1));
+        assert!(validate("C", 1001, 1, 0.0, 0.1));
+        assert!(validate("C", 2, 0, 0.0, 0.1));
+        assert!(validate("C", 2, 1, -1.0, 0.1));
+        assert!(validate("C", 2, 1, 0.0, 0.0));
     }
 }

@@ -1828,7 +1828,8 @@ def compute_simplified_neb_path(
 ```
 
 Simplified NEB-like path between two geometries: linear interpolation plus spring-coupled UFF
-gradient relaxation. This is a low-cost exploratory path tool, not a full climbing-image /
+gradient relaxation. The configurable-backend variant (`compute_neb_path_with_method`) is
+Rust/WASM only. This is a low-cost exploratory path tool, not a full climbing-image /
 tangent-projected NEB.
 
 > **Deprecated alias:** `simplified_neb_path` → `compute_simplified_neb_path`.
