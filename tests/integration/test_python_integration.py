@@ -117,6 +117,15 @@ def test_parse():
 
 def test_canonical_smiles_is_order_independent():
     assert sci_form.to_canonical_smiles("OCC") == sci_form.to_canonical_smiles("CCO")
+    assert sci_form.to_canonical_smiles("C(F)(Cl)(Br)I") == "FC(Cl)(Br)I"
+    assert sci_form.to_canonical_smiles("[Na+].[Cl-]") == "[Cl-].[Na+]"
+    assert (
+        sci_form.to_canonical_smiles("[Cl-].[Na+]")
+        == "[Cl-].[Na+]"
+    )
+    for smiles in ("", "   ", "Q", "C1CC"):
+        with pytest.raises(ValueError):
+            sci_form.to_canonical_smiles(smiles)
 
 
 # ─── Charges, surface, electrostatics ────────────────────────────────────────

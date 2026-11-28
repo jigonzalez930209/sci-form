@@ -50,6 +50,11 @@ implicit hydrogens and silently change the species:
 - Idempotent: canonicalising a canonical string returns the same string.
 - Independent of input atom order.
 - Preserves the element composition, bond multiset and radical/charge state.
+- **All disconnected fragments survive.** Salts such as `[Na+].[Cl-]` are
+  canonicalised component by component and joined with `.` in lexicographic
+  order (`[Cl-].[Na+]`), instead of keeping only the largest fragment.
+- Every atomic number in `1..=118` has a SMILES symbol; unknown values are not
+  silently rendered as `?`.
 - Distinct species (for example HO₂ and H₂O₂) never collapse to the same
   string.
 
@@ -58,11 +63,14 @@ implicit hydrogens and silently change the species:
 | Surface | Entry point |
 |---|---|
 | CLI | `sci-form canonical-smiles "<SMILES>"` |
-| Rust | `sci_form::canonical_smiles::to_canonical_smiles(&molecule)` |
+| Rust | `sci_form::canonical_smiles::to_canonical_smiles(&molecule)`, `to_canonical_smiles_all(&molecule)` |
 | Python | `sci_form.to_canonical_smiles(smiles)` |
+| WASM | `to_canonical_smiles(smiles)` (JSON-quoted result) |
 
 ## Validation
 
 `tests/rdkit_chem_parity.rs` (F83) checks round-trip, idempotence and input-order
 invariance on 36 molecules. `radical_species_survive_template_roundtrip` checks
 the composition and bond-count identity of radicals and closed-shell species.
+The audit regression also covers the `[Na+].[Cl-]` ↔ `[Cl-].[Na+]` salt pair,
+all 118 element symbols and empty/malformed input.

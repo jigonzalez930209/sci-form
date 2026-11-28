@@ -269,7 +269,7 @@ The `atoms` array matches the payload of Python's `parse()`.
 function to_canonical_smiles(smiles: string): string
 ```
 
-Returns the canonical SMILES as a plain string, e.g. `"BrC(Cl)(F)I"`.
+Returns a JSON-quoted canonical SMILES string (e.g. `"\"FC(Cl)(Br)I\""`). All disconnected fragments are preserved and joined with `.` in lexicographic order, e.g. `"[Cl-].[Na+]"`. Empty or malformed SMILES return `{"error": ...}`.
 
 ---
 

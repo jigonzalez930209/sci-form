@@ -69,6 +69,16 @@ test('Version', () => {
   console.log(`    version: ${v}`);
 });
 
+test('Canonical SMILES preserves fragments and validates input', () => {
+  assert(JSON.parse(wasm.to_canonical_smiles('CCO')) === JSON.parse(wasm.to_canonical_smiles('OCC')), 'order independence');
+  assert(JSON.parse(wasm.to_canonical_smiles('C(F)(Cl)(Br)I')) === 'FC(Cl)(Br)I', 'halogen ordering');
+  assert(JSON.parse(wasm.to_canonical_smiles('[Na+].[Cl-]')) === '[Cl-].[Na+]', 'salt fragments');
+  assert(JSON.parse(wasm.to_canonical_smiles('[Cl-].[Na+]')) === '[Cl-].[Na+]', 'salt order independence');
+  for (const smiles of ['', '   ', 'Q', 'C1CC']) {
+    assert(JSON.parse(wasm.to_canonical_smiles(smiles)).error !== undefined, `invalid canonical SMILES '${smiles}'`);
+  }
+});
+
 test('Single embed - ethanol', () => {
   const r = JSON.parse(wasm.embed('CCO', 42));
   assert(!r.error, `Embed failed: ${r.error}`);

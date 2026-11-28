@@ -164,27 +164,28 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-156 | `discover_template_network` / template-network discovery (Rust/Python/WASM) | FIXED | **Behaviour:** the `C → CC` template network returns species `[C, CC]`, one edge with `barrier_ev=0.05`, and `discover_template_network` is byte-identical to the compatibility `discover_reaction_network` JSON on Python/WASM. Rule `OCC` is canonicalised to `CCO`. **Fixes:** an empty initial species (`""` or whitespace) was accepted and produced a network whose only species was `"smiles":""`; empty rule reactant/product SMILES were also accepted. `TemplateNetworkConfig::discover` now rejects empty/whitespace initial species and rule SMILES, duplicate rule names and non-empty-rule-name violations before BFS. Added `MAX_NETWORK_DEPTH=64` and `MAX_NETWORK_SPECIES=100_000` caps so a huge JSON configuration cannot request unbounded BFS memory. Python and WASM gained the canonical `discover_template_network` export (the JSON config is a `TemplateNetworkConfig`) while keeping `discover_reaction_network` as the compatibility name. **Docs:** [reaction networks](/algorithm/reaction-networks) documents the empty/duplicate/cap contract and both export names; Python/TypeScript feature tables list the canonical alias. **Tests:** new Rust `template_config_rejects_empty_species_duplicate_names_and_caps`, expanded Python reaction-network test (alias equality, empty species/rule SMILES, duplicate names, depth/species caps) and Node template-network matrix. |
 | LIB-157 | `predict_ensemble` / `predict_ensemble_from_smiles` (Rust/Python/WASM) | FIXED | **Behaviour:** ethanol returns `logp=-0.5850213822006243`, `logp_std=0.9045703967460684`, `log_solubility=0.3749356707863932`, `tpsa=20.23`, acidic pKa `13.371400000000001`, no basic pKa, `bbb_permeable=true`, `bbb_score=0.8`, `confidence=0.6834003611388759` and all Veber flags true. **Fixes:** WASM `predict_ensemble("")` parsed an empty molecule and returned a zero-feature ensemble (`logp=-0.9333…`) while Python raised `ValueError`; `predict_ensemble_from_smiles` now rejects empty/whitespace SMILES. Added `ml::predict_ensemble_checked` for untrusted Rust arrays: non-empty elements, `Z=1..=118`, in-range non-self bonds, bond orders `1..=4`, charges/aromatic flags empty or exactly `N`, all finite; non-finite predictions are rejected. Python now routes through the checked entry point and maps core errors with `core_error`. **Docs:** [property ensemble](/algorithm/property-ensemble) documents the input/finiteness contract, the unchecked legacy entry point and the proxy-model caveat; Python API documents empty/malformed SMILES. **Tests:** new Rust `test_predict_ensemble_from_smiles_values_and_empty` and `checked_ensemble_rejects_invalid_arrays_and_non_finite_output`, expanded Python `test_predict_ensemble` and Node ensemble matrix (exact fields, empty/invalid SMILES). |
 | LIB-158 | `predict_nmr_shifts` (Rust/Python/WASM) | FIXED | **Behaviour:** ethanol returns 6 ¹H shifts (`0.9, 0.9, 0.9, 2.0120000000000005, 2.0120000000000005, 2.5` ppm) and 2 ¹³C shifts (`20.0`, `36.900000000000006` ppm), with environments/confidences (`sp3_methyl`, 0.75, etc.) and finite values. **Fixes:** empty/whitespace SMILES parsed as an empty molecule and returned an empty result with notes on Python/WASM; `predict_nmr_shifts` and the HOSE variant now reject it. Added finite/range validation for every shift (`shift_ppm`, `confidence` in `0..1`, atom index inside the molecule) and applied it to the per-nucleus path too. **Docs:** [NMR spectroscopy](/algorithm/nmr-spectroscopy) records the empty/finite contract and measured ethanol values; Python/TypeScript pages document the errors. **Tests:** new Rust `test_predict_nmr_shifts_values_and_empty`, expanded Python `test_nmr_shifts` and new Node all-nuclei shift matrix. |
+| LIB-159 | `to_canonical_smiles` (Rust/Python/WASM) | FIXED | **Behaviour:** `CCO`/`OCC` canonicalise to `OCC`; `C(F)(Cl)(Br)I` to `FC(Cl)(Br)I`; the salt pair `[Na+].[Cl-]` and `[Cl-].[Na+]` both canonicalise to `[Cl-].[Na+]`; empty/whitespace/malformed SMILES are rejected. **Fixes:** the root used `Molecule::from_smiles`, which keeps only the largest fragment, so salts silently lost atoms (`[Na+].[Cl-]` → `[Cl-]`); it now parses with `from_smiles_all` and uses the new `canonical_smiles::to_canonical_smiles_all`, which canonicalises every connected component and joins them in lexicographic order. Empty SMILES previously returned `""`; it is now a parse error. The canonical writer only had symbols for 13 elements and emitted `?` for Na and most of the periodic table; `element_symbol` now covers all `1..=118`. **Docs:** [canonical SMILES](/algorithm/canonical-smiles) documents fragment preservation, the 118-element symbol table and both Rust entry points; Python/TypeScript examples now show the measured `FC(Cl)(Br)I` and `[Cl-].[Na+]` output (WASM returns a JSON-quoted string). **Tests:** new Rust `all_supported_atomic_numbers_have_a_symbol`, `all_fragments_survive_canonicalisation`, `test_to_canonical_smiles_preserves_fragments_and_rejects_empty`, expanded Python canonical test and new Node canonical matrix. |
 
 ## Inventory reconciliation (2026-11-28)
 
 The machine-generated `export-inventory.md` lists 115 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
-the reconciliation queue itself) leaves **7 Rust / 18 Python / 46 WASM**
+the reconciliation queue itself) leaves **6 Rust / 17 Python / 45 WASM**
 names not mentioned verbatim. This is an upper bound: several are deprecated
 aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands already audited
 through the 120-row CLI inventory.
 
-Of the 7 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
-`compute_pm3`, `compute_xtb`, `create_unit_cell`, `write_cif`). The
-library-only canonical candidates still without a dedicated row are:
+All six remaining Rust names are CLI-covered (`compute_gfn1`,
+`compute_gfn2`, `compute_pm3`, `compute_xtb`, `create_unit_cell`,
+`write_cif`); there are no library-only Rust candidates left in the text-level
+queue.
 
-- `to_canonical_smiles`
-
-Python names not mentioned verbatim are mostly the corresponding wrappers or
-aliases (`compute_xtb_gradient`, `predict_ensemble`, `predict_nmr_shifts`,
-`to_canonical_smiles`, `compute_arrhenius_chart`, `compute_gcs_profile`, the
-space-group helpers, the training helpers and CLI-covered entry points).
+Python names not mentioned verbatim are the chart/periodic helper wrappers
+(`compute_arrhenius_chart`, `compute_gcs_profile`, `build_periodic_molecule`,
+the space-group helpers), the training helpers (`train_gradient_boosting`,
+`train_random_forest`), CLI-covered chemistry entry points and
+`extract_kinetics_diagnostics`/`optimize_*`.
 WASM names not mentioned verbatim are dominated by historical spellings:
 `*_seed64`, `*_typed`, `*_wasm`, `eht_or_uff_fallback`, `embed_coords*`,
 `eht_orbital_grid*`, `parse_smiles` and the space-group/periodic wrappers.
@@ -202,6 +203,7 @@ Audited from this queue since the previous reconciliation:
 - LIB-156: `discover_template_network` / template-network discovery.
 - LIB-157: `predict_ensemble` / `predict_ensemble_from_smiles`.
 - LIB-158: `predict_nmr_shifts`.
+- LIB-159: `to_canonical_smiles`.
 
 CLI-covered names are not repeated as library-only rows. Chart builders and
 periodic validation helpers keep their existing LIB-076–LIB-083 coverage.

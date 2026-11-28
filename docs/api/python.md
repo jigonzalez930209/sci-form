@@ -234,7 +234,8 @@ def to_canonical_smiles(smiles: str) -> str
 ```
 
 ```python
-print(sci_form.to_canonical_smiles("C(F)(Cl)(Br)I"))  # BrC(Cl)(F)I
+print(sci_form.to_canonical_smiles("C(F)(Cl)(Br)I"))  # FC(Cl)(Br)I
+print(sci_form.to_canonical_smiles("[Na+].[Cl-]"))      # [Cl-].[Na+]
 ```
 
 ### Return types

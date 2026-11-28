@@ -3948,8 +3948,13 @@ pub fn compute_esp_grid(
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn to_canonical_smiles(smiles: &str) -> Result<String, SciFormError> {
-    let mol = graph::Molecule::from_smiles(smiles)?;
-    Ok(canonical_smiles::to_canonical_smiles(&mol))
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
+    let mol = graph::Molecule::from_smiles_all(smiles)?;
+    Ok(canonical_smiles::to_canonical_smiles_all(&mol))
 }
 
 // ─── Stereochemistry API ─────────────────────────────────────────────────────
@@ -5197,6 +5202,15 @@ mod tests {
         assert!(predict_nmr_shifts("").unwrap_err().is_parse());
         assert!(predict_nmr_shifts("   ").unwrap_err().is_parse());
         assert!(predict_nmr_shifts("Q").unwrap_err().is_parse());
+    }
+
+    #[test]
+    fn test_to_canonical_smiles_preserves_fragments_and_rejects_empty() {
+        assert_eq!(to_canonical_smiles("OCC").unwrap(), "OCC");
+        assert_eq!(to_canonical_smiles("[Na+].[Cl-]").unwrap(), "[Cl-].[Na+]");
+        assert_eq!(to_canonical_smiles("[Cl-].[Na+]").unwrap(), "[Cl-].[Na+]");
+        assert!(to_canonical_smiles("").unwrap_err().is_parse());
+        assert!(to_canonical_smiles("   ").unwrap_err().is_parse());
     }
 
     #[test]

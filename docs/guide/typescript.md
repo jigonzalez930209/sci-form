@@ -166,7 +166,7 @@ console.log(`Atoms: ${info.num_atoms}, Bonds: ${info.num_bonds}`);
 
 ### `to_canonical_smiles(smiles) → string`
 
-Returns the canonical SMILES as a plain string, e.g. `"BrC(Cl)(F)I"`.
+Returns a JSON-quoted canonical SMILES string, e.g. `"\"FC(Cl)(Br)I\""`. Salts keep all fragments (`"[Cl-].[Na+]"`).
 
 ### `version() → string`
 
