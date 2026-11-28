@@ -768,7 +768,9 @@ def compute_rohf(elements: list[int], coords: list[float], charge: int = 0, mult
 ```
 
 Restricted open-shell Hartree-Fock: the same spatial orbitals for both spins, so the
-spin contamination is zero by construction.
+spin contamination is zero by construction. The HOMO is the singly occupied
+orbital and the LUMO is the next spatial orbital, so `gap_ev` is the SOMO–LUMO
+gap; invalid charge/multiplicity combinations raise `ValueError`.
 
 ### `compute_pm3_gradient`
 

@@ -330,7 +330,7 @@ fn compute_uhf(
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::compute_uhf(&elements, &positions, charge, multiplicity)
         .map(UhfResultPy::from_core)
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 /// Run a Restricted Open-shell Hartree-Fock (ROHF) calculation.
@@ -349,7 +349,7 @@ fn compute_rohf(
     let positions = validate_coords(&elements, &coords)?;
     sci_form_core::compute_rohf(&elements, &positions, charge, multiplicity)
         .map(UhfResultPy::from_core)
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 /// Compute the PM3 energy gradient (eV/Å per atom).

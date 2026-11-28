@@ -180,6 +180,7 @@ fn classify(message: &str) -> SciFormError {
     {
         SciFormError::Numerical(message.to_string())
     } else if lower.contains("coords length")
+        || lower.contains("empty geometry")
         || lower.contains("coordinates")
         || lower.contains("non-finite")
         || lower.contains("nan")
@@ -189,6 +190,8 @@ fn classify(message: &str) -> SciFormError {
         || lower.contains("invalid")
         || lower.contains("requires")
         || lower.contains("mismatch")
+        || lower.contains("multiplicity")
+        || lower.contains("incompatible with")
     {
         SciFormError::Validation(message.to_string())
     } else {
@@ -211,7 +214,15 @@ mod tests {
     fn classifies_numerical_and_validation() {
         assert!(SciFormError::from("SCF did not converge").is_numerical());
         assert!(SciFormError::from("coords length 4 != 3 * atoms 2").is_geometry());
+        assert!(
+            SciFormError::from("empty geometry: 0 atoms (at least one atom is required)")
+                .is_geometry()
+        );
         assert!(SciFormError::from("n_samples must be > 0").is_validation());
+        assert!(SciFormError::from(
+            "multiplicity=20 is incompatible with 9 electrons (need N±(M-1) even, 0 <= M-1 <= N)"
+        )
+        .is_validation());
     }
 
     #[test]

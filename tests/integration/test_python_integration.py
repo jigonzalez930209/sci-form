@@ -860,12 +860,26 @@ def test_rohf_open_shell_scf():
     ]
     result = sci_form.compute_rohf(CH3, CH3_COORDS, 0, 2)
     assert result.converged
-    assert finite(result.total_energy)
+    assert result.total_energy == pytest.approx(-39.066274183948494, abs=1e-9)
+    assert result.electronic_energy + result.nuclear_repulsion == pytest.approx(
+        result.total_energy, abs=1e-10
+    )
+    assert result.s2_expectation == pytest.approx(0.75, abs=1e-12)
+    assert result.spin_contamination == pytest.approx(0.0, abs=1e-12)
+    assert (result.n_alpha, result.n_beta, result.n_basis) == (5, 4, 8)
+    assert result.homo_energy == pytest.approx(-0.05274290209831729, abs=1e-12)
+    assert result.lumo_energy == pytest.approx(0.7230371688184877, abs=1e-12)
+    assert result.gap_ev == pytest.approx(21.110051151657142, abs=1e-9)
+    assert result.gap_ev == pytest.approx(
+        (result.lumo_energy - result.homo_energy) * 27.211386245988, abs=1e-9
+    )
 
 
-def test_uhf_rejects_an_impossible_multiplicity():
+def test_uhf_and_rohf_reject_invalid_multiplicity_and_geometry():
     # A methyl radical has 9 electrons: a singlet (multiplicity 1) is
-    # impossible, and a multiplicity of 0 does not exist.
+    # impossible, and a multiplicity of 0 does not exist. Multiplicity 10
+    # passes the electron-count parity check but needs 9 alpha electrons for
+    # only 8 spatial orbitals; it must be an error, not a panic.
     CH3 = [6, 1, 1, 1]
     CH3_COORDS = [
         0.0, 0.0, 0.0,
@@ -873,10 +887,18 @@ def test_uhf_rejects_an_impossible_multiplicity():
         -0.36, 1.03, 0.0,
         -0.36, -0.52, 0.89,
     ]
-    with pytest.raises((ValueError, RuntimeError)):
-        sci_form.compute_uhf(CH3, CH3_COORDS, 0, 1)
-    with pytest.raises((ValueError, RuntimeError)):
-        sci_form.compute_uhf(CH3, CH3_COORDS, 0, 0)
+    for fn in (sci_form.compute_uhf, sci_form.compute_rohf):
+        for multiplicity in (0, 1, 10, 20):
+            with pytest.raises(ValueError):
+                fn(CH3, CH3_COORDS, 0, multiplicity)
+        with pytest.raises(ValueError):
+            fn(CH3, CH3_COORDS, 10, 2)
+        with pytest.raises(ValueError):
+            fn([], [], 0, 2)
+        broken = CH3_COORDS.copy()
+        broken[0] = float("nan")
+        with pytest.raises(ValueError):
+            fn(CH3, broken, 0, 2)
 
 
 def test_pm3_gradient():

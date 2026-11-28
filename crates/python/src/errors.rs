@@ -136,6 +136,19 @@ pub(crate) fn engine_error(message: impl Into<String>) -> PyErr {
     }
 }
 
+/// Map a structured core error to the Python exception taxonomy.
+///
+/// Parse, validation, geometry and unsupported-input failures are the
+/// caller's responsibility (`ValueError`); numerical failures keep the
+/// engine classification, including `NotConvergedError`.
+pub(crate) fn core_error(error: sci_form_core::SciFormError) -> PyErr {
+    if error.is_parse() || error.is_validation() || error.is_geometry() || error.is_unsupported() {
+        value_error(error.message())
+    } else {
+        engine_error(error.message())
+    }
+}
+
 /// Canonical message for a coordinate array whose length is wrong.
 pub(crate) fn coords_length_error(what: &str, got: usize, expected: usize) -> String {
     format!("Invalid {what} length {got}. Expected {expected} values (3 per atom).")

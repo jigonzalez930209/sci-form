@@ -1453,7 +1453,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_rmsd` | Compute RMSD between two coordinate sets after Kabsch alignment. |
 | `sci_form::compute_rmsd_matrix` | Compute all-pairs RMSD matrix for a set of conformers. |
 | `sci_form::compute_roa_spectrum` | Compute ROA screening intensities from Raman activities and the VCD magnetic term. |
-| `sci_form::compute_rohf` | Run a Restricted Open-shell Hartree-Fock (ROHF) calculation. |
+| `sci_form::compute_rohf` | Run a Restricted Open-shell Hartree-Fock (ROHF) calculation. HOMO is the SOMO and LUMO is the next spatial orbital. |
 | `sci_form::compute_sasa` | Compute solvent-accessible surface area from SMILES + 3D coordinates. |
 | `sci_form::compute_simplified_neb_path` | Build a simplified NEB path between two geometries. |
 | `sci_form::compute_simplified_neb_path_configurable` | Build a simplified NEB path using a configurable energy backend. |

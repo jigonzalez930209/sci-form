@@ -522,6 +522,12 @@ pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult
     // Build basis
     let basis = BasisSet::sto3g(&system.atomic_numbers, &system.positions_bohr);
     let n_basis = basis.n_basis;
+    if n_alpha > n_basis || n_beta > n_basis {
+        return Err(format!(
+            "multiplicity={} requires {} alpha and {} beta electrons but the STO-3G basis has only {} spatial orbitals",
+            system.multiplicity, n_alpha, n_beta, n_basis
+        ));
+    }
 
     // One-electron matrices
     let core = CoreMatrices::build(&basis, &system.atomic_numbers, &system.positions_bohr);
@@ -625,33 +631,52 @@ pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult
     let e_total = e_elec + e_nuc;
 
     // HOMO/LUMO
-    let homo_a = if n_alpha > 0 {
-        e_alpha[n_alpha - 1]
+    let (homo, lumo) = if config.rohf {
+        // Alpha and beta share one spatial orbital set after the canonical
+        // projection. The SOMO is the highest occupied spatial orbital; the
+        // LUMO is the next spatial orbital, not the beta "LUMO" (which is the
+        // same SOMO and used to make the reported gap collapse to zero).
+        let homo = if n_alpha > 0 {
+            e_alpha[n_alpha - 1]
+        } else {
+            f64::NEG_INFINITY
+        };
+        let lumo = if n_alpha < n_basis {
+            Some(e_alpha[n_alpha])
+        } else {
+            None
+        };
+        (homo, lumo)
     } else {
-        f64::NEG_INFINITY
-    };
-    let homo_b = if n_beta > 0 {
-        e_beta[n_beta - 1]
-    } else {
-        f64::NEG_INFINITY
-    };
-    let homo = homo_a.max(homo_b);
+        let homo_a = if n_alpha > 0 {
+            e_alpha[n_alpha - 1]
+        } else {
+            f64::NEG_INFINITY
+        };
+        let homo_b = if n_beta > 0 {
+            e_beta[n_beta - 1]
+        } else {
+            f64::NEG_INFINITY
+        };
+        let homo = homo_a.max(homo_b);
 
-    let lumo_a = if n_alpha < n_basis {
-        Some(e_alpha[n_alpha])
-    } else {
-        None
-    };
-    let lumo_b = if n_beta < n_basis {
-        Some(e_beta[n_beta])
-    } else {
-        None
-    };
-    let lumo = match (lumo_a, lumo_b) {
-        (Some(a), Some(b)) => Some(a.min(b)),
-        (Some(a), None) => Some(a),
-        (None, Some(b)) => Some(b),
-        _ => None,
+        let lumo_a = if n_alpha < n_basis {
+            Some(e_alpha[n_alpha])
+        } else {
+            None
+        };
+        let lumo_b = if n_beta < n_basis {
+            Some(e_beta[n_beta])
+        } else {
+            None
+        };
+        let lumo = match (lumo_a, lumo_b) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            _ => None,
+        };
+        (homo, lumo)
     };
     let gap = lumo.map(|l| (l - homo) * HARTREE_TO_EV).unwrap_or(0.0);
 

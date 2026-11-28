@@ -685,7 +685,8 @@ function compute_rohf(elements: string, coords_flat: string, charge: number, mul
 ```
 
 Unrestricted and restricted open-shell Hartree-Fock. The energies are in
-**Hartree**, the gap in **eV**. The dense matrices of the result are not part
+**Hartree**, the gap in **eV**. For ROHF the HOMO is the SOMO and the LUMO is
+the next spatial orbital. The dense matrices of the result are not part
 of the payload; the scalar results, the orbital energies and the Mulliken
 charges are.
 

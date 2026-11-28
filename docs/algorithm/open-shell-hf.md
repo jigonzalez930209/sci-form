@@ -40,6 +40,26 @@ Fock matrices and the energy. Consequently:
 The projected ROHF is not a full separate open-shell SCF loop; it is a
 canonical projection of the converged UHF solution.
 
+### CH₃ frontier
+
+The methyl radical at the test geometry
+`C=(0,0,0), H=(1.09,0,0), H=(-0.36,1.03,0), H=(-0.36,-0.52,0.89)` gives:
+
+| Quantity | UHF | ROHF |
+|---|---:|---:|
+| total energy (Ha) | −39.06969115534437 | −39.066274183948494 |
+| ⟨S²⟩ | 0.7586289855325434 | 0.75 |
+| spin contamination | 0.008628985532543432 | ≈0 |
+| HOMO (Ha) | −0.396405444094244 | −0.05274290209831729 |
+| LUMO (Ha) | 0.29807842046854216 | 0.7230371688184877 |
+| gap (eV) | 18.89786868022439 | 21.110051151657142 |
+| nα / nβ | 5 / 4 | 5 / 4 |
+
+In ROHF both spins share the spatial orbitals, so the HOMO is the singly
+occupied SOMO and the LUMO is the next spatial orbital. It is **not** the
+β-spin "LUMO", which is the same SOMO; using that value previously collapsed
+the reported gap to zero.
+
 ## Example
 
 ```bash
@@ -66,7 +86,10 @@ $ sci-form uhf "[6,1,1,1]" "$CH3" --multiplicity 2
 
 ```bash
 $ sci-form rohf "[6,1,1,1]" "$CH3" --multiplicity 2
-# total_energy = -39.0663, s2_expectation = 0.75, spin_contamination = 0
+# total_energy = -39.066274183948494
+# s2_expectation = 0.75, spin_contamination = 0
+# homo_energy = -0.05274290209831729, lumo_energy = 0.7230371688184877
+# gap_ev = 21.110051151657142
 ```
 
 ## Input validation
@@ -74,7 +97,13 @@ $ sci-form rohf "[6,1,1,1]" "$CH3" --multiplicity 2
 - `multiplicity >= 1`.
 - `multiplicity` must be compatible with the electron count
   (`N ± (M−1)` even and `M−1 <= N`).
-- coordinates must contain three values per atom.
+- the implied number of α and β electrons cannot exceed the number of spatial
+  orbitals in the STO-3G basis. A high-spin multiplicity that passes the
+  electron-count parity check but needs more α electrons than basis functions
+  is rejected (`ValueError` in Python, `{error}` in WASM) instead of indexing
+  past the orbital matrix.
+- coordinates must contain three finite values per atom and the molecule must
+  be non-empty.
 - unsupported elements return an error with exit code 1.
 
 ## Surfaces

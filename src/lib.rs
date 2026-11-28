@@ -4823,5 +4823,23 @@ mod tests {
         assert!((rohf.s2_expectation - 0.75).abs() < 1e-8);
         assert!(rohf.total_energy >= uhf.total_energy - 1e-8);
         assert!((rohf.total_energy - uhf.total_energy).abs() > 1e-6);
+
+        // The ROHF frontier must use the SOMO, not the beta "LUMO" (which is
+        // the same spatial orbital and previously collapsed the gap to zero).
+        let lumo = rohf.lumo_energy.expect("ROHF must have a virtual orbital");
+        assert!(lumo > rohf.homo_energy);
+        assert!(rohf.gap_ev > 1.0, "ROHF gap = {}", rohf.gap_ev);
+        assert!(
+            (rohf.gap_ev - (lumo - rohf.homo_energy) * crate::scf::constants::HARTREE_TO_EV).abs()
+                < 1e-9
+        );
+
+        // A high-spin multiplicity whose alpha count exceeds the spatial
+        // basis must be a validation error, not a matrix panic.
+        for multiplicity in [10u32, 20] {
+            let error = compute_rohf(&elements, &positions, 0, multiplicity).unwrap_err();
+            assert!(error.is_validation(), "{error}");
+            assert!(compute_uhf(&elements, &positions, 0, multiplicity).is_err());
+        }
     }
 }

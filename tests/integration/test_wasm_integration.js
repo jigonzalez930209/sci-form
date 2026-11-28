@@ -212,6 +212,31 @@ test('Open-shell SCF and the analytical gradients', () => {
   assert(uhf.total_energy < 0, `UHF energy = ${uhf.total_energy}`);
   const rohf = JSON.parse(wasm.compute_rohf(ch3, ch3Coords, 0, 2));
   assert(!rohf.error, `ROHF failed: ${rohf.error}`);
+  assert(Math.abs(rohf.total_energy + 39.066274183948494) < 1e-9, 'ROHF energy');
+  assert(Math.abs(rohf.s2_expectation - 0.75) < 1e-12, 'ROHF S²');
+  assert(Math.abs(rohf.spin_contamination) < 1e-12, 'ROHF spin contamination');
+  assert(rohf.n_alpha === 5 && rohf.n_beta === 4 && rohf.n_basis === 8, 'ROHF occupations');
+  assert(Math.abs(rohf.homo_energy + 0.05274290209831729) < 1e-12, 'ROHF HOMO/SOMO');
+  assert(Math.abs(rohf.lumo_energy - 0.7230371688184877) < 1e-12, 'ROHF LUMO');
+  assert(Math.abs(rohf.gap_ev - 21.110051151657142) < 1e-9, 'ROHF SOMO-LUMO gap');
+  for (const multiplicity of [0, 1, 10, 20]) {
+    assert(
+      JSON.parse(wasm.compute_uhf(ch3, ch3Coords, 0, multiplicity)).error !== undefined,
+      `UHF multiplicity ${multiplicity} must be an error`,
+    );
+    assert(
+      JSON.parse(wasm.compute_rohf(ch3, ch3Coords, 0, multiplicity)).error !== undefined,
+      `ROHF multiplicity ${multiplicity} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_rohf(ch3, ch3Coords, 10, 2)).error !== undefined,
+    'ROHF impossible charge must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_rohf('[]', '[]', 0, 2)).error !== undefined,
+    'ROHF empty geometry must be an error',
+  );
   const water = JSON.stringify([8, 1, 1]);
   const waterCoords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
   const grad = JSON.parse(wasm.compute_pm3_gradient(water, waterCoords));
