@@ -1144,6 +1144,12 @@ def test_tpsa():
     # Ethanol: one hydroxyl (20.23 Å² for the OH fragment set).
     assert sci_form.compute_tpsa("CCO") == pytest.approx(20.23, abs=0.01)
     assert sci_form.compute_tpsa("CCCC") == pytest.approx(0.0, abs=0.01)
+    assert sci_form.compute_tpsa("CS") == pytest.approx(38.8, abs=0.01)
+    assert sci_form.compute_tpsa("OP(=O)(O)O") == pytest.approx(87.57, abs=0.01)
+    with pytest.raises(ValueError):
+        sci_form.compute_tpsa("")
+    with pytest.raises(ValueError):
+        sci_form.compute_tpsa("not_a_smiles")
 
 
 def test_predict_ensemble():

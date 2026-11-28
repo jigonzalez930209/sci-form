@@ -1236,8 +1236,9 @@ function predict_ml_properties(smiles: string): string
 function compute_tpsa(smiles: string): string
 ```
 
-Topological polar surface area in **Å²** (Ertl fragment contributions). It is a
-topological property: no 3D geometry is needed.
+Topological polar surface area in **Å²** (Ertl fragment contributions over N,
+O, P and S). It is a topological property: no 3D geometry is needed. Empty or
+malformed SMILES return `{"error": ...}`.
 
 ### `predict_ensemble`
 

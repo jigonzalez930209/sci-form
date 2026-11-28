@@ -236,6 +236,11 @@ test('GB solvation rejects a charge vector of the wrong length', () => {
 test('TPSA and the ensemble prediction', () => {
   const tpsa = JSON.parse(wasm.compute_tpsa('CCO'));
   assert(Math.abs(tpsa.tpsa - 20.23) < 0.01, `TPSA = ${tpsa.tpsa}`);
+  assert(Math.abs(JSON.parse(wasm.compute_tpsa('CS')).tpsa - 38.8) < 0.01, 'sulfur TPSA');
+  assert(Math.abs(JSON.parse(wasm.compute_tpsa('OP(=O)(O)O')).tpsa - 87.57) < 0.01, 'phosphorus TPSA');
+  for (const smiles of ['', 'not_a_smiles']) {
+    assert(JSON.parse(wasm.compute_tpsa(smiles)).error !== undefined, 'invalid TPSA SMILES');
+  }
   const ensemble = JSON.parse(wasm.predict_ensemble('CCO'));
   assert(typeof ensemble.logp === 'number', 'missing logp');
   assert(ensemble.confidence >= 0 && ensemble.confidence <= 1, 'confidence out of range');

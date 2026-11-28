@@ -941,8 +941,9 @@ Lipinski / ADME proxy prediction.
 def compute_tpsa(smiles: str) -> float
 ```
 
-Topological polar surface area in **Å²** (Ertl fragment contributions). It is a
-topological property: no 3D geometry is needed.
+Topological polar surface area in **Å²** (Ertl fragment contributions over N,
+O, P and S). It is a topological property: no 3D geometry is needed. Empty or
+malformed SMILES raise `ValueError`.
 
 ### `predict_ensemble`
 

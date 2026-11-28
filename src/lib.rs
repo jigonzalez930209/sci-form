@@ -2953,6 +2953,19 @@ pub fn compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
     ml::compute_tpsa(elements, bonds)
 }
 
+/// Compute TPSA with element/bond validation.
+///
+/// # Errors
+///
+/// Returns `Err` for an empty element list, atomic numbers outside `1..=118`,
+/// out-of-range/self bonds, or bond orders outside `1..=4`.
+pub fn compute_tpsa_checked(
+    elements: &[u8],
+    bonds: &[(usize, usize, u8)],
+) -> Result<f64, SciFormError> {
+    ml::try_compute_tpsa(elements, bonds).map_err(SciFormError::validation)
+}
+
 /// Compute the Topological Polar Surface Area (TPSA) in Å², from a SMILES.
 ///
 /// The bond list is derived from the molecular graph, so no 3D geometry is
@@ -2962,8 +2975,13 @@ pub fn compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
 ///
 /// Returns `Err` when the SMILES string cannot be parsed.
 pub fn compute_tpsa_from_smiles(smiles: &str) -> Result<f64, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let (elements, bonds, _) = elements_and_bonds(smiles)?;
-    Ok(ml::compute_tpsa(&elements, &bonds))
+    ml::try_compute_tpsa(&elements, &bonds).map_err(SciFormError::validation)
 }
 
 /// The elements and the bond list of a molecule, derived from its graph.

@@ -29,8 +29,8 @@ hydroxyl hydrogen about +0.210 e. `charges` uses the converging default;
 
 ## TPSA
 
-TPSA sums tabulated polar-fragment contributions (Ertl et al.) over N and O
-atoms and their attached hydrogens. It is reported in Å² and needs no 3D
+TPSA sums tabulated polar-fragment contributions (Ertl et al.) over N, O, P
+and S atoms and their attached hydrogens. It is reported in Å² and needs no 3D
 coordinates.
 
 | Molecule | TPSA (Å²) |
@@ -38,6 +38,13 @@ coordinates.
 | Ethanol | 20.23 |
 | Benzene | 0.00 |
 | Acetic acid | 37.30 |
+| Methanethiol (`CS`) | 38.80 |
+| Phosphoric acid (`OP(=O)(O)O`) | 87.57 |
+
+`compute_tpsa_from_smiles` rejects empty/whitespace or malformed SMILES.
+The raw Rust `compute_tpsa(elements, bonds)` is the tolerant low-level helper;
+`compute_tpsa_checked` validates non-empty elements (`1..=118`), bond indices,
+self-bonds and bond orders `1..=4`.
 
 ## ML descriptors and proxy properties
 
@@ -120,7 +127,9 @@ give 0, and the metric is symmetric.
 ## Validation
 
 - Gasteiger charges sum to zero and match the RDKit fixture (F21).
-- TPSA reproduces the Ertl fragment values above.
+- TPSA reproduces the Ertl fragment values above for N, O, P and S.
+  Empty/malformed SMILES are errors; the raw Rust helper is tolerant and the
+  checked variant rejects invalid elements/bonds.
 - ECFP is deterministic for a fixed radius and bit width; Tanimoto is 1 for
   identical molecules and 0 for disjoint fingerprints.
 - `compute_ecfp` and `compute_ecfp_batch` require `0 <= radius <= 100` and

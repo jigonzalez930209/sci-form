@@ -146,11 +146,52 @@ fn tpsa_contribution(z: u8, env: &TpsaEnvironment) -> f64 {
     }
 }
 
+/// Compute TPSA from elements and bond connectivity, validating the graph.
+///
+/// # Errors
+///
+/// Returns a message for an empty element list, an atomic number outside
+/// `1..=118`, a bond index outside the element list, a self-bond, or a bond
+/// order outside `1..=4`.
+pub fn try_compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> Result<f64, String> {
+    if elements.is_empty() {
+        return Err("elements must not be empty".to_string());
+    }
+    if let Some((index, &z)) = elements
+        .iter()
+        .enumerate()
+        .find(|(_, &z)| z == 0 || z > 118)
+    {
+        return Err(format!(
+            "element {index} has atomic number {z} outside 1..=118"
+        ));
+    }
+    let n = elements.len();
+    for (index, &(i, j, order)) in bonds.iter().enumerate() {
+        if i >= n || j >= n {
+            return Err(format!(
+                "bond {index} references atom {} or {} but only {n} atoms exist",
+                i, j
+            ));
+        }
+        if i == j {
+            return Err(format!("bond {index} is a self-bond on atom {i}"));
+        }
+        if !(1..=4).contains(&order) {
+            return Err(format!(
+                "bond {index} has order {order}; expected 1, 2, 3 or 4"
+            ));
+        }
+    }
+    Ok(compute_tpsa(elements, bonds))
+}
+
 /// Compute TPSA from elements and bond connectivity.
 ///
 /// Uses the Ertl fragment-based TPSA calculation.  The bond-order encoding
 /// of the `bonds` argument is 1 = single, 2 = double, 3 = triple,
-/// 4 = aromatic.
+/// 4 = aromatic. This raw entry point ignores out-of-range bonds/elements for
+/// compatibility; use [`try_compute_tpsa`] for validated input.
 pub fn compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
     let n = elements.len();
     let mut adj: Vec<Vec<usize>> = vec![vec![]; n];
@@ -598,6 +639,21 @@ mod tests {
             "Carboxylic acid should have pKa"
         );
     }
+    #[test]
+    fn tpsa_checked_validates_elements_and_bonds() {
+        assert!(try_compute_tpsa(&[], &[]).is_err());
+        assert!(try_compute_tpsa(&[0], &[]).is_err());
+        assert!(try_compute_tpsa(&[119], &[]).is_err());
+        assert!(try_compute_tpsa(&[8, 1], &[(0, 2, 1)]).is_err());
+        assert!(try_compute_tpsa(&[8, 1], &[(0, 0, 1)]).is_err());
+        assert!(try_compute_tpsa(&[8, 1], &[(0, 1, 0)]).is_err());
+        let oh = try_compute_tpsa(&[6, 8, 1], &[(0, 1, 1), (1, 2, 1)]).unwrap();
+        assert!((oh - 20.23).abs() < 1e-9);
+        assert!((crate::compute_tpsa_from_smiles("CCO").unwrap() - 20.23).abs() < 1e-9);
+        assert!(crate::compute_tpsa_from_smiles("").is_err());
+        assert!(crate::compute_tpsa_checked(&[6], &[(0, 1, 1)]).is_err());
+    }
+
     #[test]
     fn ethanol_has_no_basic_centre() {
         let result = crate::predict_ensemble_from_smiles("CCO").unwrap();
