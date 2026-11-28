@@ -146,29 +146,38 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-138 | `evaluate_mlip` / `MlipOnnx` (Rust) | FIXED | **Behaviour:** the callback MLIP fixture answers `1.0 eV` and `evaluate_mlip` returns `23.060548867 kcal/mol` with both force components converted; the toy ONNX checkpoint returns energy `1.0` and two zero force vectors. **Fixes:** `evaluate_mlip` delegated to any `MlipModel` without revalidating its manifest/geometry or result, so a hand-written model could return NaN energy, a short force array or missing declared stress; it now validates the manifest (`1..=118`, cutoff, licence), non-empty finite `3N` geometry, element coverage, finite energy, one finite force vector per atom and the stress contract. `MlipOnnx::evaluate` now also rejects non-finite tensor energy/forces. **Docs:** [MLIP](/algorithm/mlip) documents the root entry-point checks and ONNX finite-output contract; Rust API row updated. **Tests:** new `root_wrapper_validates_manifest_geometry_and_result` covering missing coverage, invalid geometry, invalid manifest, NaN energy, short forces and NaN force; existing EV-unit and ONNX toy/cell tests remain. |
 | LIB-139 | `refine_barrier_with_gsm` (Rust/Python/WASM) | FIXED | **Behaviour:** H₂ UFF (0.74→1.20 Å, `max_nodes=3`, `max_iter=2`, `step_size=0.1`) gives barrier `0.05800377327557044 eV` / `1.337598848091681 kcal/mol`, TS `1.8233085007320669 kcal/mol`, 3 nodes and 276 evaluations. **Fixes:** the function checked only equal/non-empty flat lengths; it now validates `GsmConfig`, parses the backend name, rejects empty/malformed SMILES and requires exact finite `3N` reactant/product coordinates. Backend evaluation errors are captured and returned instead of being folded into an infinite energy, and non-finite/non-physical activation or TS energies are rejected. Python now maps parse/validation/geometry/unsupported failures with `core_error` (`ValueError`), while genuine numerical/backend failures remain engine errors. **Docs:** [reaction networks](/algorithm/reaction-networks) documents the preflight and the measured H₂ values. **Tests:** new Rust `refine_barrier_validates_inputs_and_returns_finite`, new Python `test_refine_barrier_with_gsm_contract`, new Node GSM-refinement matrix. |
 
-## Remaining library-only candidates
+## Inventory reconciliation (2026-11-28)
 
-The next library-only rows are taken from `export-inventory.md`, in order:
-the remaining `beta_*`/`alpha_*` research exports and the remaining
-documentation/reference pages. SCF GSM backends other than PM3 remain
-unmeasured. `compute_reaction_dynamics` remains BLOCKED on the atom-mapping
-defect recorded in LIB-010.
+The machine-generated `export-inventory.md` lists 115 Rust root functions,
+177 Python names and 240 WASM exports. A text-level diff against the LIB,
+CLI and surface registries leaves **20 Rust / 32 Python / 69 WASM** names not
+mentioned verbatim. This is an upper bound on the remaining queue: many are
+deprecated aliases, `*_seed64`/`*_typed`/`*_wasm` variants, or commands already
+audited through the 120-row CLI inventory.
 
-A text-level reconciliation of the inventory against the LIB/CLI/surface audit
-files (2026-11-27) leaves 46 Rust, 49 Python and 88 WASM names not mentioned
-verbatim. Many are aliases or have CLI coverage; the first unmentioned
-library-only candidates after LIB-105 are:
+Canonical library-only candidates still to audit individually (check the CLI
+catalog and surface audit before opening a row):
 
-- `analyze_stereo` (topology path; validation of the raw coordinate slice)
-- `assemble_framework_with_linkers`
-- `compare_methods`
-- `compute_eht_or_uff_fallback`
-- `compute_esp_with_config`
-- `compute_gb_solvation`
-- `compute_giao_nmr_configured`
-- `compute_hose_codes`
-- `compute_ir_spectrum_broadened`
-- `compute_simplified_neb_path_configurable`
+- Metadata/planning: `eht_support`, `get_eht_support`, `system_capabilities`,
+  `get_system_capabilities`, `system_method_plan`, `get_system_method_plan`.
+- Zero-copy/worker helpers: `embed_coords_into`, `estimate_workers`,
+  `pack_conformers`, `pack_batch_arrow`, `split_worker_tasks`.
+- SMIRKS: `parse_smirks`, `apply_smirks`.
+- Reweighting: `reweight_free_energy_correlated`.
+- Electronic/materials extras: `compute_hf3c_custom`, `webgpu_status`,
+  `compute_pka_relative`, `compute_redox_potential_relative`.
+- WASM aliases/wrappers whose core implementation was audited but the wrapper
+  itself not exercised: `neb_single_point_energy`, `neb_energy_and_gradient`,
+  `compute_neb_path_with_method`, `compute_molecular_descriptors`,
+  `compute_ml_properties`, `search_conformers_with_uff_seed64`,
+  `pack_chart_payload_wasm`.
 
-Treat this as a queue, not a claim that every name is unaudited: check the CLI
-catalog and the surface audit before opening a new LIB row.
+CLI-covered names are not repeated as library-only rows: `compute_gfn1`,
+`compute_gfn2`, `compute_hf3c`, `compute_pm3`, `compute_xtb` and their
+gradients, `create_unit_cell`, `write_cif`, the space-group helpers,
+`optimize_framework`, `optimize_geometry_eht`, `extract_kinetics_diagnostics`,
+`validate_electron_count`, chart builders and the periodic validation helpers.
+
+The first canonical name from this queue was audited as **LIB-139**
+(`refine_barrier_with_gsm`), including its Python/WASM adapters. `compute_reaction_dynamics`
+remains **BLOCKED** under LIB-010 pending graph-isomorphism atom mapping.
