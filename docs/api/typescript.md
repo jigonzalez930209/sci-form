@@ -854,7 +854,9 @@ function compute_vibrational_analysis_uff(smiles: string, elements_json: string,
 ```
 
 The same payload with `method: "UFF"` — the fast analytical-Hessian path, useful for
-interactive IR previews.
+interactive IR previews. `elements` must match the SMILES atom order, `coords` must contain
+exactly `3N` finite values, and `step_size` must be finite and > 0 (`0.0` selects the engine
+default). Invalid SMILES or mismatched elements/geometry return `{"error": ...}`.
 
 ### `compute_ir_spectrum`
 

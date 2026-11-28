@@ -3835,6 +3835,36 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
             [8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]
         )
 
+    uff = sci_form.compute_vibrational_analysis(
+        [8, 1, 1], water, method="uff", smiles="O"
+    )
+    assert uff.method == "UFF"
+    assert uff.n_atoms == 3
+    assert uff.n_real_modes == 3
+    assert uff.elements == [8, 1, 1]
+    assert uff.n_imaginary_modes == 0
+    real = [mode for mode in uff.modes if mode.is_real]
+    assert [mode.frequency_cm1 for mode in real] == pytest.approx(
+        [1757.4598999427346, 3706.0462968790475, 3759.6865897106463], abs=1e-9
+    )
+    assert [mode.ir_intensity for mode in real] == pytest.approx(
+        [53.54736588595092, 38.67119987475052, 60.185558680804775], abs=1e-9
+    )
+    for elements, coords, smiles in [
+        ([6, 6, 6], water, "O"),
+        ([8, 1, 1], water, "not_a_smiles"),
+        ([8, 1], water[:6], "O"),
+        ([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0], "O"),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_vibrational_analysis(
+                elements, coords, method="uff", smiles=smiles
+            )
+    with pytest.raises(ValueError):
+        sci_form.compute_vibrational_analysis(
+            [8, 1, 1], water, method="uff", smiles="O", step_size=0.0
+        )
+
     spectrum = sci_form.compute_ir_spectrum([8, 1, 1], water)
     assert len(spectrum.wavenumbers) == 1000
     assert spectrum.wavenumbers[0] == pytest.approx(400.0)

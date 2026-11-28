@@ -121,6 +121,13 @@ where $\gamma$ is the half-width at half-maximum (HWHM) in cm⁻¹.
 | `wn_max` | `f64` | — | High-wavenumber limit (cm⁻¹) |
 | `n_points` | `usize` | — | Grid resolution (≥ 2) |
 
+The UFF path (`compute_vibrational_analysis_uff`, and `method="uff"` in Python/WASM)
+requires at least two atoms, a valid SMILES, an `elements` array in the same atom order
+as that SMILES, and exactly `3N` finite coordinates. A non-positive or non-finite
+`step_size` is rejected. The UFF Hessian is built from the pre-relaxed geometry; if the
+analytical Hessian retains significant imaginary modes, the core falls back to a
+numerical UFF Hessian and records that in `notes`.
+
 The checked entry point `compute_ir_spectrum_broadened` validates `gamma > 0`,
 finite bounds, `wn_max > wn_min` and `n_points >= 2`. The Python/WASM
 `compute_ir_spectrum` wrappers now apply the same validation before calling the

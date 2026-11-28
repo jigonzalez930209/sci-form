@@ -332,6 +332,20 @@ fn test_ir_custom_step_size() {
 }
 
 #[test]
+fn test_ir_vibrational_analysis_uff_validates_smiles_elements_and_geometry() {
+    let (elems, pos) = water_molecule();
+    assert!(sci_form::compute_vibrational_analysis_uff("O", &[6, 6, 6], &pos, None).is_err());
+    assert!(sci_form::compute_vibrational_analysis_uff("O", &[8, 1], &pos[..2], None).is_err());
+    assert!(
+        sci_form::compute_vibrational_analysis_uff("not_a_smiles", &elems, &pos, None).is_err()
+    );
+    let mut bad = pos.clone();
+    bad[0][0] = f64::NAN;
+    assert!(sci_form::compute_vibrational_analysis_uff("O", &elems, &bad, None).is_err());
+    assert!(sci_form::compute_vibrational_analysis_uff("O", &elems, &pos, Some(0.0)).is_err());
+}
+
+#[test]
 fn test_ir_vibrational_analysis_uff_water() {
     let (elems, pos) = water_molecule();
     let analysis = sci_form::compute_vibrational_analysis_uff("O", &elems, &pos, None)

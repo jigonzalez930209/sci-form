@@ -660,6 +660,27 @@ println!("Strongest: {:.1} cm⁻¹  ({:.1} km/mol)",
 
 ---
 
+### `compute_vibrational_analysis_uff`
+
+```rust
+pub fn compute_vibrational_analysis_uff(
+    smiles: &str,
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    step_size: Option<f64>,
+) -> Result<ir::VibrationalAnalysis, SciFormError>
+```
+
+Fast UFF path: relaxes the geometry with UFF, builds the analytical Hessian by
+gradient differences, and falls back to a numerical UFF Hessian (recording a
+note) if significant imaginary modes remain. `elements` must match the SMILES
+atom order and `positions` must hold exactly `3N` finite coordinates; otherwise
+the call fails before any Hessian work. Water at the regression geometry gives
+three real modes at `1757.4598999427346`, `3706.0462968790475` and
+`3759.6865897106463` cm⁻¹.
+
+---
+
 ### `compute_ir_spectrum`
 
 ```rust

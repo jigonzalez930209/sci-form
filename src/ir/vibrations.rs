@@ -843,14 +843,38 @@ pub fn compute_vibrational_analysis_uff(
     positions: &[[f64; 3]],
     step_size: Option<f64>,
 ) -> Result<VibrationalAnalysis, String> {
-    let n_atoms = elements.len();
     let delta = step_size.unwrap_or(0.005);
     if !delta.is_finite() || delta <= 0.0 {
         return Err(format!("step_size must be finite and > 0 Å (got {delta})"));
     }
 
+    let molecule = crate::graph::Molecule::from_smiles(smiles)?;
+    let n_atoms = molecule.graph.node_count();
     if n_atoms < 2 {
         return Err("Need at least 2 atoms for vibrational analysis".to_string());
+    }
+    if elements.len() != n_atoms {
+        return Err(format!(
+            "elements length {} != SMILES atom count {n_atoms}",
+            elements.len()
+        ));
+    }
+    let smiles_elements: Vec<u8> = (0..n_atoms)
+        .map(|index| molecule.graph[petgraph::graph::NodeIndex::new(index)].element)
+        .collect();
+    if elements != smiles_elements.as_slice() {
+        return Err(format!(
+            "elements {elements:?} do not match the SMILES atom sequence {smiles_elements:?}"
+        ));
+    }
+    if positions.len() != n_atoms {
+        return Err(format!(
+            "positions length {} != SMILES atom count {n_atoms}",
+            positions.len()
+        ));
+    }
+    if positions.iter().flatten().any(|value| !value.is_finite()) {
+        return Err("positions must be finite".to_string());
     }
 
     let relaxed_positions = relax_uff_geometry(smiles, positions)?;

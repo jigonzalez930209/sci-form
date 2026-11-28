@@ -59,9 +59,13 @@ pub(crate) struct VibrationalAnalysisPy {
     #[pyo3(get)]
     n_atoms: usize,
     #[pyo3(get)]
+    elements: Vec<usize>,
+    #[pyo3(get)]
     modes: Vec<VibrationalModePy>,
     #[pyo3(get)]
     n_real_modes: usize,
+    #[pyo3(get)]
+    n_imaginary_modes: usize,
     #[pyo3(get)]
     zpve_ev: f64,
     #[pyo3(get)]
@@ -352,6 +356,7 @@ fn compute_vibrational_analysis(
     analysis
         .map(|r| VibrationalAnalysisPy {
             n_atoms: r.n_atoms,
+            elements: r.elements.iter().map(|&z| z as usize).collect(),
             modes: r
                 .modes
                 .iter()
@@ -363,11 +368,12 @@ fn compute_vibrational_analysis(
                 })
                 .collect(),
             n_real_modes: r.n_real_modes,
+            n_imaginary_modes: r.n_imaginary_modes,
             zpve_ev: r.zpve_ev,
             method: r.method.clone(),
             notes: r.notes.clone(),
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(|error| crate::errors::core_error(sci_form_core::SciFormError::from(error)))
 }
 
 #[pyfunction]

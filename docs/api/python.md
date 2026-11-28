@@ -1105,6 +1105,10 @@ def compute_vibrational_analysis(
 Numerical Hessian (`6N` energy evaluations) plus diagonalisation; translation/rotation modes are
 projected out. Frequencies in **cm⁻¹**, IR intensities in **km/mol**, `zpve_ev` in **eV**.
 
+With `method="uff"`, `smiles` is required; `elements` must match the SMILES atom order and
+`coords` must contain exactly `3N` finite values. Invalid SMILES, mismatched elements/geometry
+and a non-positive or non-finite `step_size` raise `ValueError`.
+
 ```python
 vib = sci_form.compute_vibrational_analysis(conf.elements, conf.coords, method="xtb")
 print(vib.n_real_modes, vib.zpve_ev)

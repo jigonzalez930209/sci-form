@@ -3632,6 +3632,35 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
     'vibrational coordinate mismatch',
   );
 
+  const uff = JSON.parse(wasm.compute_vibrational_analysis_uff('O', '[8,1,1]', water, 0));
+  assert(!uff.error, `UFF vibrational error: ${uff.error}`);
+  assert(uff.method === 'UFF' && uff.n_atoms === 3 && uff.n_real_modes === 3, 'UFF vibrational payload');
+  assert(JSON.stringify(uff.elements) === '[8,1,1]' && uff.n_imaginary_modes === 0, 'UFF vibrational metadata');
+  const uffReal = uff.modes.filter((mode) => mode.is_real);
+  const uffExpected = [1757.4598999427346, 3706.0462968790475, 3759.6865897106463];
+  assert(uffReal.length === uffExpected.length, 'UFF real mode count');
+  for (let i = 0; i < uffExpected.length; i += 1) {
+    assert(
+      Math.abs(uffReal[i].frequency_cm1 - uffExpected[i]) < 1e-9,
+      `UFF frequency ${i}: ${uffReal[i].frequency_cm1}`,
+    );
+  }
+  for (const [smiles, elements, coords] of [
+    ['O', '[6,6,6]', water],
+    ['not_a_smiles', '[8,1,1]', water],
+    ['O', '[8,1,1]', water.slice(0, -2)],
+    ['O', '[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_vibrational_analysis_uff(smiles, elements, coords, 0)).error !== undefined,
+      `invalid UFF vibrational input ${smiles}/${elements} must be an error`,
+    );
+  }
+  assert(
+    JSON.parse(wasm.compute_vibrational_analysis_uff('O', '[8,1,1]', water, -0.005)).error !== undefined,
+    'negative UFF step must be an error',
+  );
+
   const spectrum = JSON.parse(wasm.compute_ir_spectrum(JSON.stringify(analysis), 15, 400, 4000, 1000));
   assert(!spectrum.error, `IR error: ${spectrum.error}`);
   assert(spectrum.wavenumbers.length === 1000 && spectrum.intensities.length === 1000, 'IR grid');
