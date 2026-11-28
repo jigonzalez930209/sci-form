@@ -1255,6 +1255,29 @@ def test_ecfp_and_tanimoto():
     a = sci_form.ecfp("CCO")
     assert a.n_bits > 0
     assert sci_form.tanimoto(a, a) == pytest.approx(1.0)
+    assert sci_form.compute_tanimoto(a, a) == pytest.approx(1.0)
+
+    wide = sci_form.compute_ecfp("CCO", n_bits=1024)
+    deeper = sci_form.compute_ecfp("CCO", radius=3, n_bits=2048)
+    with pytest.raises(ValueError):
+        sci_form.compute_tanimoto(a, wide)
+    with pytest.raises(ValueError):
+        sci_form.compute_tanimoto(a, deeper)
+    for kwargs in [
+        {"n_bits": 63},
+        {"n_bits": -1},
+        {"n_bits": (1 << 20) + 1},
+        {"radius": -1},
+        {"radius": 101},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_ecfp("CCO", **kwargs)
+    with pytest.raises(ValueError):
+        sci_form.compute_ecfp("")
+    with pytest.raises(ValueError):
+        sci_form.compute_ecfp_batch([""])
+    with pytest.raises(ValueError):
+        sci_form.compute_ecfp_batch(["CCO"], n_bits=63)
 
 
 def test_ecfp_batch():
@@ -3077,9 +3100,9 @@ def test_ecfp_batch_contract():
     assert [fp.on_bits for fp in replay] == [fp.on_bits for fp in batch]
     assert sci_form.compute_ecfp_batch([], 2, 1024) == []
     for n_bits in (0, 63):
-        with pytest.raises(RuntimeError):
+        with pytest.raises(ValueError):
             sci_form.compute_ecfp_batch(["CCO"], 2, n_bits)
-    with pytest.raises((ValueError, RuntimeError)):
+    with pytest.raises(ValueError):
         sci_form.compute_ecfp_batch(["not_a_smiles"], 2, 1024)
 
 

@@ -2008,6 +2008,32 @@ test('ECFP batch preserves order and validates bit width', () => {
     JSON.parse(wasm.compute_ecfp_batch('["not_a_smiles"]', 2, 1024)).error !== undefined,
     'invalid SMILES must be an error',
   );
+  assert(
+    JSON.parse(wasm.compute_ecfp_batch('[""]', 2, 1024)).error !== undefined,
+    'empty SMILES must be an error',
+  );
+
+  for (const [radius, bits] of [[-1, 1024], [1.5, 1024], [2, 63], [2, -1], [101, 1024]]) {
+    assert(
+      JSON.parse(wasm.compute_ecfp('CCO', radius, bits)).error !== undefined,
+      `invalid ECFP params ${radius}/${bits} must be an error`,
+    );
+  }
+  assert(JSON.parse(wasm.compute_ecfp('', 2, 1024)).error !== undefined, 'empty ECFP SMILES');
+  assert(
+    JSON.parse(wasm.compute_tanimoto(JSON.stringify(single), JSON.stringify(single))).tanimoto === 1,
+    'self Tanimoto',
+  );
+  const wide = JSON.parse(wasm.compute_ecfp('CCO', 2, 2048));
+  assert(
+    JSON.parse(wasm.compute_tanimoto(JSON.stringify(single), JSON.stringify(wide))).error !== undefined,
+    'different n_bits must not be compared',
+  );
+  const deeper = JSON.parse(wasm.compute_ecfp('CCO', 3, 1024));
+  assert(
+    JSON.parse(wasm.compute_tanimoto(JSON.stringify(single), JSON.stringify(deeper))).error !== undefined,
+    'different radii must not be compared',
+  );
 });
 
 test('RMSD and SSSR validate coordinate and SMILES inputs', () => {

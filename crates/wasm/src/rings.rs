@@ -15,11 +15,25 @@ pub fn compute_sssr(smiles: &str) -> String {
     }
 }
 
+fn ecfp_params(radius: f64, n_bits: f64) -> Result<(usize, usize), String> {
+    if !radius.is_finite() || radius < 0.0 || radius.fract() != 0.0 {
+        return Err("radius must be an integer >= 0".to_string());
+    }
+    if !n_bits.is_finite() || n_bits < 64.0 || n_bits.fract() != 0.0 {
+        return Err("n_bits must be an integer >= 64".to_string());
+    }
+    Ok((radius as usize, n_bits as usize))
+}
+
 /// Compute ECFP fingerprint for a SMILES string.
 ///
 /// radius=2 → ECFP4. Returns JSON `ECFPFingerprint`.
 #[wasm_bindgen]
-pub fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> String {
+pub fn compute_ecfp(smiles: &str, radius: f64, n_bits: f64) -> String {
+    let (radius, n_bits) = match ecfp_params(radius, n_bits) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     match sci_form::compute_ecfp(smiles, radius, n_bits) {
         Ok(fp) => serialize_or_error(&fp),
         Err(e) => json_error(&e),
@@ -31,7 +45,11 @@ pub fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> String {
 /// `smiles_list_json`: JSON array of SMILES strings.
 /// Returns a JSON array of `ECFPFingerprint` objects, in input order.
 #[wasm_bindgen]
-pub fn compute_ecfp_batch(smiles_list_json: &str, radius: usize, n_bits: usize) -> String {
+pub fn compute_ecfp_batch(smiles_list_json: &str, radius: f64, n_bits: f64) -> String {
+    let (radius, n_bits) = match ecfp_params(radius, n_bits) {
+        Ok(value) => value,
+        Err(error) => return json_error(&error),
+    };
     let smiles: Vec<String> = match serde_json::from_str(smiles_list_json) {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'smiles list'", smiles_list_json, &e)),
@@ -56,8 +74,10 @@ pub fn compute_tanimoto(fp1_json: &str, fp2_json: &str) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'fp2'", fp2_json, &e)),
     };
-    let t = sci_form::compute_tanimoto(&fp1, &fp2);
-    format!("{{\"tanimoto\":{t}}}")
+    match sci_form::rings::ecfp::try_compute_tanimoto(&fp1, &fp2) {
+        Ok(t) => serde_json::json!({ "tanimoto": t }).to_string(),
+        Err(error) => json_error(&error),
+    }
 }
 
 /// Butina clustering on conformers (flat coordinate arrays in JSON).

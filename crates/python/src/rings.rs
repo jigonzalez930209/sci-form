@@ -74,7 +74,18 @@ pub(crate) struct ECFPFingerprintPy {
 /// radius=2 → ECFP4, radius=3 → ECFP6. n_bits is the folded vector length.
 #[pyfunction]
 #[pyo3(signature = (smiles, radius=2, n_bits=2048))]
-fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> PyResult<ECFPFingerprintPy> {
+fn compute_ecfp(smiles: &str, radius: i64, n_bits: i64) -> PyResult<ECFPFingerprintPy> {
+    if radius < 0 {
+        return Err(crate::errors::value_error("radius must be >= 0"));
+    }
+    if n_bits < sci_form_core::rings::ecfp::MIN_ECFP_BITS as i64 {
+        return Err(crate::errors::value_error(format!(
+            "n_bits must be >= {}",
+            sci_form_core::rings::ecfp::MIN_ECFP_BITS
+        )));
+    }
+    let radius = radius as usize;
+    let n_bits = n_bits as usize;
     sci_form_core::compute_ecfp(smiles, radius, n_bits)
         .map(|fp| {
             let on_bits: Vec<usize> = fp.on_bits.iter().copied().collect();
@@ -88,7 +99,7 @@ fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> PyResult<ECFPFing
                 inner: fp,
             }
         })
-        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
+        .map_err(|error| crate::errors::core_error(sci_form_core::SciFormError::from(error)))
 }
 
 /// Compute ECFP fingerprints for a batch of SMILES strings.
@@ -99,9 +110,20 @@ fn compute_ecfp(smiles: &str, radius: usize, n_bits: usize) -> PyResult<ECFPFing
 #[pyo3(signature = (smiles_list, radius=2, n_bits=2048))]
 fn compute_ecfp_batch(
     smiles_list: Vec<String>,
-    radius: usize,
-    n_bits: usize,
+    radius: i64,
+    n_bits: i64,
 ) -> PyResult<Vec<ECFPFingerprintPy>> {
+    if radius < 0 {
+        return Err(crate::errors::value_error("radius must be >= 0"));
+    }
+    if n_bits < sci_form_core::rings::ecfp::MIN_ECFP_BITS as i64 {
+        return Err(crate::errors::value_error(format!(
+            "n_bits must be >= {}",
+            sci_form_core::rings::ecfp::MIN_ECFP_BITS
+        )));
+    }
+    let radius = radius as usize;
+    let n_bits = n_bits as usize;
     let refs: Vec<&str> = smiles_list.iter().map(|s| s.as_str()).collect();
     sci_form_core::compute_ecfp_batch(&refs, radius, n_bits)
         .map(|fps| {
@@ -120,15 +142,16 @@ fn compute_ecfp_batch(
                 })
                 .collect()
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(|error| crate::errors::core_error(sci_form_core::SciFormError::from(error)))
 }
 
 /// Compute Tanimoto similarity between two ECFP fingerprints.
 ///
 /// Returns a float in [0.0, 1.0].
 #[pyfunction]
-fn compute_tanimoto(fp1: &ECFPFingerprintPy, fp2: &ECFPFingerprintPy) -> f64 {
-    sci_form_core::compute_tanimoto(&fp1.inner, &fp2.inner)
+fn compute_tanimoto(fp1: &ECFPFingerprintPy, fp2: &ECFPFingerprintPy) -> PyResult<f64> {
+    sci_form_core::rings::ecfp::try_compute_tanimoto(&fp1.inner, &fp2.inner)
+        .map_err(crate::errors::value_error)
 }
 
 // ─── Clustering ─────────────────────────────────────────────────────────────

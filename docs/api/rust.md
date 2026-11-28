@@ -1130,7 +1130,7 @@ pub fn compute_ecfp(
 ) -> Result<rings::ecfp::ECFPFingerprint, SciFormError>
 ```
 
-Extended-Connectivity Fingerprint (Morgan algorithm) with configurable radius and bit-vector size.
+Extended-Connectivity Fingerprint (Morgan algorithm) with configurable radius and bit-vector size. `radius` must be in `0..=100` and `n_bits` in `64..=1,048,576`; empty/whitespace SMILES and invalid controls return `Err`.
 
 ```rust
 pub struct ECFPFingerprint {
@@ -1155,7 +1155,7 @@ pub fn compute_tanimoto(
 ) -> f64
 ```
 
-Jaccard-Tanimoto similarity: $T = |A \cap B| / |A \cup B|$. Returns 1.0 for identical fingerprints, 0.0 for disjoint.
+Jaccard-Tanimoto similarity: $T = |A \cap B| / |A \cup B|$. Returns 1.0 for identical fingerprints, 0.0 for disjoint. This legacy entry point does not check compatibility; use `rings::ecfp::try_compute_tanimoto` to reject fingerprints with different radii or `n_bits` (and malformed on-bits).
 
 **Example:**
 
@@ -1163,7 +1163,7 @@ Jaccard-Tanimoto similarity: $T = |A \cap B| / |A \cup B|$. Returns 1.0 for iden
 let fp_benz = sci_form::compute_ecfp("c1ccccc1", 2, 2048).unwrap();
 let fp_tol  = sci_form::compute_ecfp("Cc1ccccc1", 2, 2048).unwrap();
 let t = sci_form::compute_tanimoto(&fp_benz, &fp_tol);
-println!("Tanimoto benzene/toluene: {:.3}", t);  // ~0.5–0.7
+println!("Tanimoto benzene/toluene: {:.3}", t);  // 0.333
 ```
 
 ---

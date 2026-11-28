@@ -1123,6 +1123,10 @@ interface SssrResult {
 function compute_ecfp(smiles: string, radius: number, n_bits: number): string
 ```
 
+`radius` must be an integer in `0..=100` and `n_bits` an integer in
+`64..=1,048,576`; empty/whitespace SMILES and invalid controls return
+`{"error": ...}`.
+
 ```typescript
 interface ECFPFingerprint {
   n_bits: number;
@@ -1138,8 +1142,9 @@ interface ECFPFingerprint {
 function compute_ecfp_batch(smiles_list_json: string, radius: number, n_bits: number): string
 ```
 
-Returns a JSON array of `ECFPFingerprint`, in input order. `n_bits ≥ 64`; an
-empty list returns `[]` and any invalid SMILES returns an error object.
+Returns a JSON array of `ECFPFingerprint`, in input order. The same `radius`
+and `n_bits` range applies; an empty list returns `[]` and empty/invalid SMILES
+return an error object.
 
 ### `compute_tanimoto`
 
@@ -1147,7 +1152,8 @@ empty list returns `[]` and any invalid SMILES returns an error object.
 function compute_tanimoto(fp1_json: string, fp2_json: string): string
 ```
 
-Returns `{"tanimoto": 0.333333}`.
+Returns `{"tanimoto": 0.333333}`. Both fingerprints must use the same `radius`
+and `n_bits`; mismatched or malformed fingerprints return `{"error": ...}`.
 
 ### `butina_cluster`
 

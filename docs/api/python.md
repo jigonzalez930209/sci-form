@@ -1426,6 +1426,8 @@ def compute_ecfp(smiles: str, radius: int = 2, n_bits: int = 2048) -> ECFPFinger
 ```
 
 Extended-Connectivity Fingerprint (Morgan). `radius=2` is ECFP4, `radius=3` is ECFP6.
+`radius` must be in `0..=100` and `n_bits` in `64..=1,048,576`; empty/whitespace
+SMILES and invalid controls raise `ValueError`.
 
 > **Deprecated alias:** `ecfp` → `compute_ecfp`.
 
@@ -1435,8 +1437,9 @@ Extended-Connectivity Fingerprint (Morgan). `radius=2` is ECFP4, `radius=3` is E
 def compute_ecfp_batch(smiles_list: list[str], radius: int = 2, n_bits: int = 2048) -> list[ECFPFingerprint]
 ```
 
-Batch ECFP generation, in input order. `n_bits ≥ 64`; an empty list returns an
-empty list and any invalid SMILES rejects the batch.
+Batch ECFP generation, in input order. `radius` and `n_bits` follow the same
+`0..=100` / `64..=1,048,576` contract; an empty list returns an empty list and
+any empty or invalid SMILES rejects the batch with `ValueError`.
 
 ### `compute_tanimoto`
 
@@ -1445,6 +1448,8 @@ def compute_tanimoto(fp1: ECFPFingerprint, fp2: ECFPFingerprint) -> float
 ```
 
 Jaccard-Tanimoto similarity `T = |A ∩ B| / |A ∪ B|`, dimensionless in `[0, 1]`.
+Both fingerprints must use the same `radius` and `n_bits`; mismatched or
+malformed fingerprints raise `ValueError`.
 
 > **Deprecated alias:** `tanimoto` → `compute_tanimoto`.
 

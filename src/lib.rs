@@ -3947,6 +3947,12 @@ pub fn compute_ecfp(
     radius: usize,
     n_bits: usize,
 ) -> Result<rings::ecfp::ECFPFingerprint, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
+    rings::ecfp::validate_ecfp_params(radius, n_bits).map_err(SciFormError::validation)?;
     let mol = graph::Molecule::from_smiles(smiles)?;
     Ok(rings::ecfp::compute_ecfp(&mol, radius, n_bits))
 }
@@ -3957,10 +3963,11 @@ pub fn compute_ecfp_batch(
     radius: usize,
     n_bits: usize,
 ) -> Result<Vec<rings::ecfp::ECFPFingerprint>, SciFormError> {
-    if n_bits < 64 {
-        return Err(SciFormError::validation(
-            "n_bits must be >= 64 for ECFP fingerprints",
-        ));
+    rings::ecfp::validate_ecfp_params(radius, n_bits).map_err(SciFormError::validation)?;
+    if let Some(smiles) = smiles_list.iter().find(|smiles| smiles.trim().is_empty()) {
+        return Err(SciFormError::parse(format!(
+            "empty SMILES: at least one atom is required (got {smiles:?})"
+        )));
     }
     let mols: Result<Vec<_>, _> = smiles_list
         .iter()
@@ -3975,6 +3982,9 @@ pub fn compute_ecfp_batch(
 /// The Tanimoto (Jaccard) coefficient of two bit vectors is
 /// `|A ∩ B| / |A ∪ B|`; the returned similarity is dimensionless and lies in
 /// `[0, 1]`, with `1.0` meaning identical fingerprints.
+/// Fingerprints with different widths or radii are not comparable; use
+/// [`rings::ecfp::try_compute_tanimoto`] to reject them explicitly. This
+/// legacy entry point keeps the raw Jaccard value for compatibility.
 pub fn compute_tanimoto(
     fp1: &rings::ecfp::ECFPFingerprint,
     fp2: &rings::ecfp::ECFPFingerprint,

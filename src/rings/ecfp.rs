@@ -164,6 +164,66 @@ pub fn compute_ecfp(mol: &Molecule, radius: usize, n_bits: usize) -> ECFPFingerp
     }
 }
 
+/// Minimum folded fingerprint width.
+pub const MIN_ECFP_BITS: usize = 64;
+/// Maximum folded fingerprint width (1,048,576 bits).
+pub const MAX_ECFP_BITS: usize = 1 << 20;
+/// Maximum Morgan refinement radius accepted by the public entry points.
+pub const MAX_ECFP_RADIUS: usize = 100;
+
+/// Validate the public ECFP controls.
+///
+/// # Errors
+///
+/// Returns a message when `radius > 100`, `n_bits < 64`, or
+/// `n_bits > 1,048,576`.
+pub fn validate_ecfp_params(radius: usize, n_bits: usize) -> Result<(), String> {
+    if radius > MAX_ECFP_RADIUS {
+        return Err(format!(
+            "radius must be <= {MAX_ECFP_RADIUS} (got {radius})"
+        ));
+    }
+    if n_bits < MIN_ECFP_BITS {
+        return Err(format!("n_bits must be >= {MIN_ECFP_BITS} (got {n_bits})"));
+    }
+    if n_bits > MAX_ECFP_BITS {
+        return Err(format!("n_bits must be <= {MAX_ECFP_BITS} (got {n_bits})"));
+    }
+    Ok(())
+}
+
+/// Tanimoto similarity with fingerprint compatibility checks.
+///
+/// # Errors
+///
+/// Returns a message when the fingerprints use different radii or widths, or
+/// when a fingerprint is malformed (width outside the public range or an
+/// on-bit outside `0..n_bits`).
+pub fn try_compute_tanimoto(fp1: &ECFPFingerprint, fp2: &ECFPFingerprint) -> Result<f64, String> {
+    if fp1.n_bits != fp2.n_bits {
+        return Err(format!(
+            "cannot compare fingerprints with different n_bits: {} vs {}",
+            fp1.n_bits, fp2.n_bits
+        ));
+    }
+    if fp1.radius != fp2.radius {
+        return Err(format!(
+            "cannot compare fingerprints with different radii: {} vs {}",
+            fp1.radius, fp2.radius
+        ));
+    }
+    validate_ecfp_params(fp1.radius, fp1.n_bits)?;
+    for (label, fp) in [("fp1", fp1), ("fp2", fp2)] {
+        if let Some(&bit) = fp.on_bits.iter().find(|&&bit| bit >= fp.n_bits) {
+            return Err(format!(
+                "{label} has an on-bit {bit} outside 0..{}",
+                fp.n_bits
+            ));
+        }
+    }
+    Ok(compute_tanimoto(fp1, fp2))
+}
+
 /// Compute ECFP fingerprints for a batch of molecules in parallel.
 ///
 /// Uses rayon when the `parallel` feature is enabled.
@@ -202,6 +262,33 @@ pub fn compute_tanimoto(fp1: &ECFPFingerprint, fp2: &ECFPFingerprint) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ecfp_params_and_tanimoto_compatibility_are_validated() {
+        assert!(validate_ecfp_params(2, 1024).is_ok());
+        assert!(validate_ecfp_params(0, 64).is_ok());
+        assert!(validate_ecfp_params(101, 1024).is_err());
+        assert!(validate_ecfp_params(2, 63).is_err());
+        assert!(validate_ecfp_params(2, MAX_ECFP_BITS + 1).is_err());
+
+        let mol = Molecule::from_smiles("CCO").unwrap();
+        let small = compute_ecfp(&mol, 2, 1024);
+        let large = compute_ecfp(&mol, 2, 2048);
+        assert!(try_compute_tanimoto(&small, &small).is_ok());
+        assert!(try_compute_tanimoto(&small, &large).is_err());
+        let wider_radius = compute_ecfp(&mol, 3, 1024);
+        assert!(try_compute_tanimoto(&small, &wider_radius).is_err());
+
+        let mut malformed = small.clone();
+        malformed.on_bits.insert(1024);
+        assert!(try_compute_tanimoto(&malformed, &small).is_err());
+
+        assert!(crate::compute_ecfp("", 2, 1024).is_err());
+        assert!(crate::compute_ecfp("CCO", 101, 1024).is_err());
+        assert!(crate::compute_ecfp("CCO", 2, 63).is_err());
+        assert!(crate::compute_ecfp_batch(&["CCO"], 2, 63).is_err());
+        assert!(crate::compute_ecfp_batch(&[""], 2, 1024).is_err());
+    }
 
     #[test]
     fn test_ecfp_benzene() {
