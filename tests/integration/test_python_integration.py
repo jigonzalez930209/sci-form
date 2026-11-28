@@ -1378,12 +1378,18 @@ def test_frontier_and_fukui():
         for coords in [water[:-1], water + [1.0], []]:
             with pytest.raises(ValueError):
                 fn([8, 1, 1], coords)
+        for invalid_z in (0, 119, 104):
+            with pytest.raises(ValueError):
+                fn([invalid_z], [0.0, 0.0, 0.0])
 
 
 def test_reactivity_ranking():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     ranking = sci_form.compute_reactivity_ranking([8, 1, 1], water)
     assert len(ranking.nucleophilic_attack_sites) == 3
+    for invalid_z in (0, 119, 104):
+        with pytest.raises(ValueError):
+            sci_form.compute_reactivity_ranking([invalid_z], [0.0, 0.0, 0.0])
     assert len(ranking.electrophilic_attack_sites) == 3
     assert [site.atom_index for site in ranking.nucleophilic_attack_sites] == [2, 1, 0]
     for coords in [water[:-1], water + [1.0], []]:

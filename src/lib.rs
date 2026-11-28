@@ -1492,6 +1492,7 @@ pub fn compute_frontier_descriptors(
     positions: &[[f64; 3]],
 ) -> Result<reactivity::FrontierDescriptors, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(reactivity::compute_frontier_descriptors(
         elements,
@@ -1509,6 +1510,7 @@ pub fn compute_fukui_descriptors(
     positions: &[[f64; 3]],
 ) -> Result<reactivity::FukuiDescriptors, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(reactivity::compute_fukui_descriptors(
         elements,
@@ -1526,6 +1528,7 @@ pub fn compute_reactivity_ranking(
     positions: &[[f64; 3]],
 ) -> Result<reactivity::ReactivityRanking, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     let fukui = reactivity::compute_fukui_descriptors(elements, positions, &eht_result);
     let pop = population::compute_population(

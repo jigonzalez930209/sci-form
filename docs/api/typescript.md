@@ -1320,7 +1320,8 @@ without EHT parameters return `{"error": ...}`.
 function compute_frontier_descriptors(elements: string, coords_flat: string): string
 ```
 
-`coords_flat` must be exactly `3N` finite values; otherwise the result is `{"error": "..."}`.
+`coords_flat` must be exactly `3N` finite values and atomic numbers must lie in
+`1..=118`; otherwise the result is `{"error": "..."}`.
 
 `{num_atoms, homo_atom_contributions, lumo_atom_contributions, dual_descriptor, homo_energy
 (eV), lumo_energy (eV), gap (eV)}`.
@@ -1331,7 +1332,8 @@ function compute_frontier_descriptors(elements: string, coords_flat: string): st
 function compute_fukui_descriptors(elements: string, coords_flat: string): string
 ```
 
-Same exact-`3N` finite coordinate contract as `compute_frontier_descriptors`.
+Same exact-`3N` finite-coordinate and `1..=118` element contract as
+`compute_frontier_descriptors`.
 
 `{num_atoms, f_plus, f_minus, f_radical, dual_descriptor, condensed, homo_energy, lumo_energy,
 gap, validity_notes}`.

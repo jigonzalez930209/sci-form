@@ -2197,6 +2197,15 @@ test('Reactivity and ML descriptors agree and validate geometry', () => {
       assert(JSON.parse(call()).error !== undefined, 'invalid geometry must be an error');
     }
   }
+  for (const z of [0, 119, 104]) {
+    for (const call of [
+      () => wasm.compute_frontier_descriptors(`[${z}]`, '[0,0,0]'),
+      () => wasm.compute_fukui_descriptors(`[${z}]`, '[0,0,0]'),
+      () => wasm.compute_reactivity_ranking(`[${z}]`, '[0,0,0]'),
+    ]) {
+      assert(JSON.parse(call()).error !== undefined, `invalid reactivity Z=${z} must be an error`);
+    }
+  }
   for (const args of [
     ['[8,1,1]', water, '', 0, 12, 128],
     ['[8,1,1]', water, '', 100, 0, 128],

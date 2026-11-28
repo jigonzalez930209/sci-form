@@ -102,7 +102,7 @@ fn compute_fukui_descriptors(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Fu
             num_atoms: r.num_atoms,
             validity_notes: r.validity_notes,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 #[pyfunction]
@@ -133,7 +133,7 @@ fn compute_reactivity_ranking(
                 notes: r.notes,
             }
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

@@ -1550,7 +1550,8 @@ def compute_frontier_descriptors(elements: list[int], coords: list[float]) -> Fr
 ```
 
 HOMO/LUMO atom contributions and the dual descriptor. Energies in **eV**.
-`coords` must be exactly `3 × len(elements)` finite values; otherwise `ValueError` is raised.
+`coords` must be exactly `3 × len(elements)` finite values and atomic numbers
+must lie in `1..=118`; otherwise `ValueError` is raised.
 
 > **Deprecated alias:** `frontier_descriptors` → `compute_frontier_descriptors`.
 
@@ -1560,8 +1561,9 @@ HOMO/LUMO atom contributions and the dual descriptor. Energies in **eV**.
 def compute_fukui_descriptors(elements: list[int], coords: list[float]) -> FukuiDescriptors
 ```
 
-Condensed Fukui functions f⁺, f⁻, f⁰. Energies in **eV**. The same exact-`3N` finite
-coordinate contract as `compute_frontier_descriptors` applies.
+Condensed Fukui functions f⁺, f⁻, f⁰. Energies in **eV**. The same exact-`3N`
+finite-coordinate and `1..=118` element contract as `compute_frontier_descriptors`
+applies.
 
 > **Deprecated alias:** `fukui_descriptors` → `compute_fukui_descriptors`.
 
@@ -1572,7 +1574,8 @@ def compute_reactivity_ranking(elements: list[int], coords: list[float]) -> Reac
 ```
 
 Ranked atomic sites for nucleophilic, electrophilic and radical attack. The scores are empirical
-composites, not calibrated kinetic barriers. Invalid coordinate arrays raise `ValueError`.
+composites, not calibrated kinetic barriers. Invalid coordinate arrays, atomic
+numbers outside `1..=118` and EHT-unsupported elements raise `ValueError`.
 
 > **Deprecated alias:** `reactivity_ranking` → `compute_reactivity_ranking`.
 

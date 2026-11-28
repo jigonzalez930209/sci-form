@@ -166,7 +166,7 @@ fn compute_frontier_descriptors(
             gap: r.gap,
             num_atoms: r.num_atoms,
         })
-        .map_err(crate::errors::engine_error)
+        .map_err(crate::errors::core_error)
 }
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {

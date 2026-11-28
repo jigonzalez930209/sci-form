@@ -296,6 +296,12 @@ fn phase3_frontier_descriptors_exist() {
     // LUMO contributions should sum to ~1
     let lumo_sum: f64 = result.lumo_atom_contributions.iter().sum();
     assert!((lumo_sum - 1.0).abs() < 1e-6);
+
+    for invalid in [[0u8], [119u8]] {
+        assert!(sci_form::compute_frontier_descriptors(&invalid, &[[0.0, 0.0, 0.0]]).is_err());
+        assert!(sci_form::compute_fukui_descriptors(&invalid, &[[0.0, 0.0, 0.0]]).is_err());
+        assert!(sci_form::compute_reactivity_ranking(&invalid, &[[0.0, 0.0, 0.0]]).is_err());
+    }
 }
 
 #[test]
