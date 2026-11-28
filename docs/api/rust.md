@@ -871,7 +871,7 @@ pub fn predict_nmr_couplings(
 ) -> Result<Vec<nmr::JCoupling>, SciFormError>
 ```
 
-Predict $^2$J, $^3$J, and $^4$J H–H coupling constants. Pass 3D positions for Karplus dihedral-angle evaluation; pass `&[]` for topology-based free-rotation averages.
+Predict $^2$J, $^3$J, and $^4$J H–H coupling constants. Pass 3D positions for Karplus dihedral-angle evaluation; pass `&[]` for topology-based free-rotation averages. An empty or malformed SMILES is an error, and a non-empty positions slice must contain exactly one finite triplet per atom.
 
 Each `JCoupling` has `h1_index`, `h2_index`, `j_hz`, `n_bonds`, `coupling_type`.
 

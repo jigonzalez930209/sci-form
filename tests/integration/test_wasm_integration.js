@@ -2207,6 +2207,26 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   const couplings = JSON.parse(wasm.predict_nmr_couplings('O', water));
   assert(!couplings.error && couplings.length === 1, 'NMR couplings');
 
+  const topology = JSON.parse(wasm.predict_nmr_couplings('CCO', '[]'));
+  assert(topology.length === 15 && Math.abs(topology[0].j_hz - 12) < 1e-12, 'topology couplings');
+  assert(Math.abs(topology[2].j_hz - 7) < 1e-12 && topology[2].n_bonds === 3, 'topology 3J');
+  const ethanolCoords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
+  const geometry = JSON.parse(wasm.predict_nmr_couplings('CCO', ethanolCoords));
+  assert(geometry.length === 15, '3D couplings');
+  assert(Math.abs(geometry[2].j_hz - 2.2869886806) < 1e-9, '3D first vicinal');
+  assert(Math.abs(geometry[3].j_hz - 10.259108667554) < 1e-9, '3D second vicinal');
+  for (const [smiles, coords] of [
+    ['', '[]'],
+    ['not_a_smiles', '[]'],
+    ['CCO', '[0,0,0]'],
+    ['CCO', '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.predict_nmr_couplings(smiles, coords)).error !== undefined,
+      `invalid coupling input ${smiles}/${coords} must be an error`,
+    );
+  }
+
   for (const coords of [
     '[0,0,0,0.9572,0,0,-0.239987,0.927297]',
     '[0,0,0,0.9572,0,0,-0.239987,0.927297,0,1]',

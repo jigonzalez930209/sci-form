@@ -535,6 +535,25 @@ fn test_nmr_couplings_without_3d() {
 }
 
 #[test]
+fn test_nmr_couplings_contract_and_empty_smiles() {
+    let topology = sci_form::predict_nmr_couplings("CCO", &[]).unwrap();
+    assert_eq!(topology.len(), 15);
+    assert!((topology[0].j_hz - 12.0).abs() < 1e-12);
+    assert!((topology[2].j_hz - 7.0).abs() < 1e-12);
+    assert_eq!(topology[2].n_bonds, 3);
+
+    let (_, positions) = embed_smiles("CCO");
+    let geometry = sci_form::predict_nmr_couplings("CCO", &positions).unwrap();
+    assert_eq!(geometry.len(), 15);
+    assert!((geometry[2].j_hz - 2.2869886806).abs() < 1e-9);
+    assert!((geometry[3].j_hz - 10.259108667554).abs() < 1e-9);
+
+    assert!(sci_form::predict_nmr_couplings("", &[]).is_err());
+    assert!(sci_form::predict_nmr_couplings("not_a_smiles", &[]).is_err());
+    assert!(sci_form::predict_nmr_couplings("CCO", &positions[..1]).is_err());
+}
+
+#[test]
 fn test_nmr_spectrum_h1_ethanol() {
     let spectrum = sci_form::compute_nmr_spectrum("CCO", "1H", 0.02, 0.0, 12.0, 1000)
         .expect("¹H NMR spectrum should succeed for ethanol");

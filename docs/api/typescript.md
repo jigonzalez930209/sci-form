@@ -960,7 +960,9 @@ function predict_nmr_couplings(smiles: string, coords_flat_json: string): string
 ```
 
 Returns a JSON array of `{h1_index, h2_index, j_hz, n_bonds, coupling_type}` — couplings in
-**Hz**. Pass `"[]"` for the topology-only free-rotation average.
+**Hz**. Pass `"[]"` for the topology-only free-rotation average. A non-empty
+coordinate array must contain exactly `3N` finite values; empty/malformed SMILES,
+mismatched lengths and non-finite coordinates return `{"error": ...}`.
 
 ### `compute_ensemble_j_couplings`
 

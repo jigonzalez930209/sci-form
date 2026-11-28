@@ -1250,7 +1250,10 @@ def predict_nmr_couplings(smiles: str, coords: list[float] = []) -> list[JCoupli
 
 J-coupling constants in **Hz**. With 3D coordinates the Karplus relation is used for ³J;
 topology only gives free-rotation averages. Parameterised pathways: H-C-C-H
-(Altona-Sundaralingam), H-C-N-H (Bystrov), H-C-O-H, H-C-S-H.
+(Altona-Sundaralingam), H-C-N-H (Bystrov), H-C-O-H, H-C-S-H. The coordinate array
+must contain exactly `3N` finite values when non-empty; an empty list selects
+the topology-only mode. Empty/malformed SMILES and wrong or non-finite
+coordinates raise `ValueError`.
 
 ```python
 cc = sci_form.embed("CC")

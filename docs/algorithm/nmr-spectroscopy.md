@@ -150,6 +150,16 @@ flowchart LR
 ```
 
 
+### Per-molecule J-couplings (`predict_nmr_couplings`)
+
+`predict_nmr_couplings` accepts an optional flat 3D coordinate array. `&[]`
+selects the documented topology-only free-rotation mode; any non-empty array
+must contain exactly one finite `[x, y, z]` triplet per atom. Empty or malformed
+SMILES and mismatched/non-finite coordinates are errors (`ValueError` in
+Python, `{"error": ...}` in WASM). For ethanol, topology-only gives 15 couplings
+(first geminal `12.0 Hz`, first vicinal `7.0 Hz`), while the embedded geometry
+gives first vicinal couplings `2.2869886806` and `10.259108667554 Hz`.
+
 When 3D coordinates are available, the actual H–C–C–H dihedral angle $\phi$ is computed from the positions. When only topology is available, a **free-rotation average** is used:
 
 $$

@@ -2550,12 +2550,23 @@ pub fn predict_nmr_shifts_for_nucleus(
 
 /// Predict J-coupling constants for a molecule.
 ///
-/// If positions are provided, uses Karplus equation for 3D-dependent ³J values.
-/// Otherwise uses topological estimates.
+/// If positions are provided, uses the Karplus equation for 3D-dependent ³J
+/// values. Otherwise uses topological free-rotation estimates. Passing an
+/// empty positions slice is the documented topology-only mode.
+///
+/// # Errors
+///
+/// Returns `Err` for an empty or malformed SMILES, or when a non-empty
+/// positions slice does not contain exactly one finite `[x, y, z]` per atom.
 pub fn predict_nmr_couplings(
     smiles: &str,
     positions: &[[f64; 3]],
 ) -> Result<Vec<nmr::JCoupling>, SciFormError> {
+    if smiles.is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     if !positions.is_empty() {
         let elements: Vec<u8> = (0..mol.graph.node_count())

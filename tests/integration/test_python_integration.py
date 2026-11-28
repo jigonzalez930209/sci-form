@@ -791,8 +791,22 @@ def test_nmr_shifts_for_nucleus_contract():
 
 def test_nmr_couplings():
     assert len(sci_form.nmr_couplings("CCO", CCO)) > 0
+    topology = sci_form.predict_nmr_couplings("CCO")
+    assert len(topology) == 15
+    assert topology[0].j_hz == pytest.approx(12.0, abs=1e-12)
+    assert topology[2].j_hz == pytest.approx(7.0, abs=1e-12)
+    geometry = sci_form.predict_nmr_couplings("CCO", sci_form.embed("CCO", 42).coords)
+    assert len(geometry) == 15
+    assert geometry[2].j_hz == pytest.approx(2.2869886806, abs=1e-9)
+    assert geometry[3].j_hz == pytest.approx(10.259108667554, abs=1e-9)
+
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     assert len(sci_form.predict_nmr_couplings("O", water)) == 1
+    for smiles in ("", "not_a_smiles"):
+        with pytest.raises(ValueError):
+            sci_form.predict_nmr_couplings(smiles)
+    with pytest.raises(ValueError):
+        sci_form.predict_nmr_couplings("CCO", [0.0, 0.0, 0.0])
     for coords in [water[:-1], water + [1.0], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
         with pytest.raises(ValueError):
             sci_form.predict_nmr_couplings("O", coords)
