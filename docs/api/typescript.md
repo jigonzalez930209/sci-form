@@ -503,7 +503,11 @@ function compute_eht_or_uff_fallback(smiles: string, elements: string, coords_fl
 function eht_or_uff_fallback(smiles: string, elements: string, coords_flat: string, allow_experimental_eht: boolean): string
 ```
 
-Returns `{"mode": "eht" | "uff", "result": {...}}`.
+Returns `{"mode": "eht" | "uff_fallback", "result": {...}}` for EHT plus the
+flattened `energies`, `n_electrons`, `homo_index`, `lumo_index`,
+`homo_energy`, `lumo_energy`, `gap`, `support_level` and `warnings`. The
+fallback payload has `energy_kcal_mol`, `reason`, `support_level` and
+`warnings`.
 
 ### `compute_eht_gradient`
 

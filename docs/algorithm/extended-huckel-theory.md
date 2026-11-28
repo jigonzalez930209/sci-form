@@ -369,6 +369,27 @@ The mesh is a marching-cubes isosurface, not a quantitative orbital density;
 
 ---
 
+## EHT/UFF fallback
+
+`compute_eht_or_uff_fallback` chooses the electronic workflow from the EHT
+support level:
+
+| Support | `allow_experimental_eht` | Mode |
+|---|---|---|
+| supported | any | `eht` |
+| experimental | true | `eht` |
+| experimental | false | `uff_fallback` |
+| unsupported | any | `uff_fallback` |
+
+The fallback mode reports a UFF energy in kcal/mol and the support metadata.
+The EHT mode reports orbital energies, HOMO/LUMO/gap and the same support
+metadata. Python returns a flat dictionary; WASM keeps the core `result` object
+but also exposes the flattened fields.
+
+Invalid geometry is a global error (`ValueError`/`{error}`), not a fallback
+decision. A UFF SMILES/element mismatch is an error because the fallback cannot
+evaluate that geometry.
+
 ## Capabilities and Limitations
 
 | Property | Value |

@@ -782,6 +782,33 @@ test('Stereo analysis validates its coordinate slice', () => {
   );
 });
 
+test('EHT/UFF fallback reports flattened EHT fields and support', () => {
+  const methane = JSON.parse(wasm.embed('C', 42));
+  const elements = JSON.stringify(Array.from(methane.elements));
+  const coords = JSON.stringify(methane.coords);
+  const eht = JSON.parse(wasm.compute_eht_or_uff_fallback('C', elements, coords, true));
+  assert(!eht.error, `EHT fallback error: ${eht.error}`);
+  assert(eht.mode === 'eht' && eht.support_level === 'supported', 'EHT mode/support');
+  assert(Math.abs(eht.gap - 8.6171635221718) < 1e-12, 'EHT fallback gap');
+  assert(Array.isArray(eht.energies) && eht.n_electrons > 0, 'flattened EHT fields');
+
+  const fallback = JSON.parse(wasm.compute_eht_or_uff_fallback('[Fe]', '[26]', '[0,0,0]', false));
+  assert(fallback.mode === 'uff_fallback', `fallback mode ${fallback.mode}`);
+  assert(fallback.support_level === 'experimental', 'fallback support level');
+  assert(fallback.energy_kcal_mol === 0, 'fallback energy');
+  const iron = JSON.parse(wasm.compute_eht_or_uff_fallback('[Fe]', '[26]', '[0,0,0]', true));
+  assert(iron.mode === 'eht' && iron.support_level === 'experimental', 'experimental EHT mode');
+
+  assert(
+    JSON.parse(wasm.compute_eht_or_uff_fallback('[Fe]', '[]', '[]', true)).error !== undefined,
+    'empty geometry must be an error',
+  );
+  assert(
+    JSON.parse(wasm.compute_eht_or_uff_fallback('[Fe]', '[26]', '[NaN,0,0]', true)).error !== undefined,
+    'non-finite geometry must be an error',
+  );
+});
+
 test('compare_methods reports per-row results and rejects invalid geometry', () => {
   const methane = JSON.parse(wasm.embed('C', 42));
   const elements = JSON.stringify(Array.from(methane.elements));

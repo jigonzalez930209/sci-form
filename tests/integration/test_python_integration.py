@@ -541,9 +541,30 @@ def test_optimize_geometry_eht():
 
 
 def test_eht_or_uff_fallback():
-    result = sci_form.eht_or_uff_fallback("CCO", E, C)
-    assert result["mode"] in ("eht", "uff")
+    methane = sci_form.embed("C", 42)
+    result = sci_form.eht_or_uff_fallback(
+        "C", list(methane.elements), list(methane.coords), True
+    )
+    assert result["mode"] == "eht"
+    assert result["support_level"] == "supported"
+    assert result["gap"] == pytest.approx(8.6171635221718, abs=1e-12)
     assert finite(result["homo_energy"], result["lumo_energy"], result["gap"])
+
+    fallback = sci_form.compute_eht_or_uff_fallback(
+        "[Fe]", [26], [0.0, 0.0, 0.0], False
+    )
+    assert fallback["mode"] == "uff_fallback"
+    assert fallback["support_level"] == "experimental"
+    assert fallback["energy_kcal_mol"] == 0.0
+    assert "experimental mode is disabled" in fallback["reason"]
+
+    iron = sci_form.compute_eht_or_uff_fallback("[Fe]", [26], [0.0, 0.0, 0.0], True)
+    assert iron["mode"] == "eht"
+    assert iron["support_level"] == "experimental"
+
+    for elements, coords in [([], []), ([26], [float("nan"), 0.0, 0.0])]:
+        with pytest.raises(ValueError):
+            sci_form.compute_eht_or_uff_fallback("[Fe]", elements, coords, True)
 
 
 # ─── ML, descriptors and ANI ─────────────────────────────────────────────────

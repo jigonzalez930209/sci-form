@@ -154,11 +154,54 @@ pub fn compute_eht_or_uff_fallback(
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    match sci_form::compute_eht_or_uff_fallback(smiles, &elems, &positions, allow_experimental_eht)
-    {
-        Ok(result) => serialize_or_error(&result),
-        Err(e) => json_error(&e),
+    let result = match sci_form::compute_eht_or_uff_fallback(
+        smiles,
+        &elems,
+        &positions,
+        allow_experimental_eht,
+    ) {
+        Ok(result) => result,
+        Err(error) => return json_error(&error),
+    };
+    let mut value = match serde_json::to_value(&result) {
+        Ok(value) => value,
+        Err(error) => return json_error(&format!("workflow serialization failed: {error}")),
+    };
+    if value.get("mode").and_then(|mode| mode.as_str()) == Some("eht") {
+        if let Some(result) = value.get("result").cloned() {
+            for key in [
+                "energies",
+                "n_electrons",
+                "homo_index",
+                "lumo_index",
+                "homo_energy",
+                "lumo_energy",
+                "gap",
+            ] {
+                if let Some(field) = result.get(key) {
+                    value[key] = field.clone();
+                }
+            }
+            if let Some(support) = result.get("support") {
+                if let Some(level) = support.get("level") {
+                    value["support_level"] = level.clone();
+                }
+                if let Some(warnings) = support.get("warnings") {
+                    value["warnings"] = warnings.clone();
+                }
+            }
+        }
+    } else {
+        if let Some(support) = value.get("support").cloned() {
+            if let Some(level) = support.get("level") {
+                value["support_level"] = level.clone();
+            }
+            if let Some(warnings) = support.get("warnings") {
+                value["warnings"] = warnings.clone();
+            }
+        }
     }
+    value.to_string()
 }
 
 /// Generate an orbital isosurface mesh from EHT.

@@ -555,9 +555,10 @@ def compute_eht_or_uff_fallback(
 ```
 
 Run EHT when the element set is supported, otherwise fall back to UFF. The returned mapping has
-a `mode` key (`"eht"` or `"uff"`) plus the method payload; for the EHT path the payload carries
-the orbital energies in **eV**, `homo_energy`, `lumo_energy`, `gap`, `n_electrons`,
-`homo_index`, `lumo_index`, `support_level` and `warnings`.
+a `mode` key (`"eht"` or `"uff_fallback"`) plus the method payload; for the EHT path the payload
+carries the orbital energies in **eV**, `homo_energy`, `lumo_energy`, `gap`, `n_electrons`,
+`homo_index`, `lumo_index`, `support_level` and `warnings`. The fallback path carries
+`energy_kcal_mol`, `reason`, `support_level` and `warnings`.
 
 ```python
 out = sci_form.compute_eht_or_uff_fallback("CCO", conf.elements, conf.coords)
