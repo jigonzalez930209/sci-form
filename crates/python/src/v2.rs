@@ -83,7 +83,7 @@ fn compute_epr_hyperfine(
 fn compute_mp2_energy(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<String> {
     crate::errors::check_coords_len(&coords, elements.len())?;
     let result = sci_form_core::compute_mp2_energy(&elements, &coords_to_positions(&coords))
-        .map_err(engine_error)?;
+        .map_err(crate::errors::core_error)?;
     to_json(&result)
 }
 

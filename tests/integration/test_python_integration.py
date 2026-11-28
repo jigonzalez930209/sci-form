@@ -1949,10 +1949,23 @@ def test_epr_mp2_and_xps_report_the_expected_scales():
         mp2["correlation_energy_hartree"], -0.03552066349518875, abs_tol=1e-9
     )
     assert (mp2["n_basis"], mp2["n_occupied"], mp2["n_virtual"]) == (7, 5, 2)
-    with pytest.raises(RuntimeError):
-        sci_form.compute_mp2_energy([2], [0.0, 0.0, 0.0])
-    with pytest.raises(ValueError):
-        sci_form.compute_mp2_energy([8, 1, 1], [0.0, 0.0])
+    assert mp2["total_energy_hartree"] == pytest.approx(-74.99849834743068, abs=1e-9)
+    assert mp2["correlation_energy_kcal_mol"] == pytest.approx(
+        -22.28955286823825, abs=1e-9
+    )
+    assert len(mp2["notes"]) == 3
+    for elements, coords in [
+        ([2], [0.0, 0.0, 0.0]),
+        ([], []),
+        ([8, 1, 1], [0.0, 0.0]),
+        ([8, 1, 1], [float("nan")] + water[1:]),
+        (
+            [6, 1, 1, 1],
+            [0.0, 0.0, 0.0, 1.09, 0.0, 0.0, -0.36, 1.03, 0.0, -0.36, -0.52, 0.89],
+        ),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_mp2_energy(elements, coords)
 
     methane = [
         0.0, 0.0, 0.0,

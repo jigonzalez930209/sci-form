@@ -1118,10 +1118,21 @@ test('EPR, MP2 and XPS bindings report the expected scales', () => {
     Math.abs(mp2.correlation_energy_hartree + 0.03552066349518875) < 1e-9,
     'MP2 correlation',
   );
-  assert(
-    JSON.parse(wasm.compute_mp2_energy('[2]', '[0,0,0]')).error !== undefined,
-    'He has no virtual orbital',
-  );
+  assert(Math.abs(mp2.correlation_energy_kcal_mol + 22.28955286823825) < 1e-9, 'MP2 kcal');
+  assert(Math.abs(mp2.total_energy_hartree + 74.99849834743068) < 1e-9, 'MP2 total');
+  assert(mp2.n_basis === 7 && mp2.n_occupied === 5 && mp2.n_virtual === 2, 'MP2 dimensions');
+  for (const [elements, coords] of [
+    ['[2]', '[0,0,0]'],
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0]'],
+    ['[8,1,1]', '[NaN,0,0,0.9572,0,0,-0.239987,0.927297,0]'],
+    ['[6,1,1,1]', '[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_mp2_energy(elements, coords)).error !== undefined,
+      `invalid MP2 input ${elements} ${coords} must be an error`,
+    );
+  }
 
   const methane = '[0,0,0,0.629,0.629,0.629,0.629,-0.629,-0.629,-0.629,0.629,-0.629,-0.629,-0.629,0.629]';
   const xps = JSON.parse(

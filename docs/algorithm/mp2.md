@@ -57,6 +57,21 @@ println!("Total= {:.6} Ha", result.total_energy_hartree);
 | `total_energy_hartree` | HF + MP2 |
 | `n_basis`, `n_occupied`, `n_virtual` | Orbital dimensions |
 
+For water at the test geometry:
+
+```text
+hf_energy_hartree          = -74.96297768393549
+correlation_energy_hartree = -0.03552066349518875
+correlation_energy_kcal_mol= -22.28955286823825
+total_energy_hartree       = -74.99849834743068
+n_basis / n_occupied / n_virtual = 7 / 5 / 2
+```
+
+The Python binding returns the JSON encoding of `Mp2Result`, like the CLI and
+WASM. Invalid geometry, an odd/closed-shell-incompatible electron count and a
+basis with no virtual orbital are `ValueError`/`{error}`; an RHF
+non-convergence remains `NotConvergedError`/`{error}`.
+
 ## Scope
 
 | Capability | Status |
