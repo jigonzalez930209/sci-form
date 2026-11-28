@@ -242,6 +242,23 @@ let result = run_multi_opes(&potential, &initial_coords, &masses, &config)?;
 
 `reweight_free_energy_2d` builds the reweighted surface directly from a trace.
 
+### Validation and limits
+
+`run_multi_opes` requires non-empty `initial_coords` and `masses_amu` of equal
+length, finite coordinates and finite positive masses. The configuration must
+have finite positive `sigma_x`/`sigma_y`, `bias_factor > 1`, positive finite
+temperature and time step, non-negative friction, non-zero `pace_steps`,
+`max_steps` and `trace_stride`, at least two bins per axis, finite grid bounds
+with `max > min`, positive regularization and at least one flow iteration.
+The initial potential energy and both CV values must be finite; a non-finite
+trajectory or free-energy surface is a numerical error.
+
+Both dense surfaces use `nx × ny` bins. The product is checked for overflow and
+capped at **4,194,304 points** (about 32 MiB per `f64` surface). The same limit
+applies to `reweight_free_energy_2d`, which also rejects empty traces,
+non-finite CV/bias values and reweighting weights that overflow. The simulation
+is deterministic for a fixed `seed`.
+
 ## Reweighting
 
 `reweight_free_energy` converts a biased CV trace into an unbiased histogram.

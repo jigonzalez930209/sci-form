@@ -19,6 +19,46 @@ use crate::error::SciFormError;
 const AMU_ANGFS2_TO_KCAL_MOL: f64 = 2_390.057_361_533_49;
 const R_GAS_KCAL_MOLK: f64 = 0.001_987_204_258_640_83;
 
+/// Maximum number of bins in a 2D OPES/reweighting surface.
+///
+/// Both surfaces are dense `nx * ny` arrays; the cap prevents a malformed
+/// configuration from overflowing the multiplication or allocating without
+/// bound. 4,194,304 points is roughly 32 MiB per f64 surface.
+const MAX_GRID_POINTS: usize = 1 << 22;
+
+fn validate_grid(
+    x_min: f64,
+    x_max: f64,
+    nx: usize,
+    y_min: f64,
+    y_max: f64,
+    ny: usize,
+) -> Result<usize, SciFormError> {
+    if nx < 2 || ny < 2 {
+        return Err(SciFormError::validation("grid bins must be >= 2"));
+    }
+    if !x_min.is_finite()
+        || !x_max.is_finite()
+        || x_max <= x_min
+        || !y_min.is_finite()
+        || !y_max.is_finite()
+        || y_max <= y_min
+    {
+        return Err(SciFormError::validation(
+            "grid maxima must be finite and greater than minima",
+        ));
+    }
+    let points = nx
+        .checked_mul(ny)
+        .ok_or_else(|| SciFormError::validation("grid dimensions overflow usize"))?;
+    if points > MAX_GRID_POINTS {
+        return Err(SciFormError::validation(format!(
+            "grid has {points} points; maximum is {MAX_GRID_POINTS}"
+        )));
+    }
+    Ok(points)
+}
+
 /// Configuration for 2D OPES.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MultiOpesConfig {
@@ -122,20 +162,14 @@ impl MultiOpesConfig {
                 "pace_steps, max_steps and trace_stride must be >= 1",
             ));
         }
-        if self.x_bins < 2 || self.y_bins < 2 {
-            return Err(SciFormError::validation("grid bins must be >= 2"));
-        }
-        if !self.x_min.is_finite()
-            || !self.x_max.is_finite()
-            || self.x_max <= self.x_min
-            || !self.y_min.is_finite()
-            || !self.y_max.is_finite()
-            || self.y_max <= self.y_min
-        {
-            return Err(SciFormError::validation(
-                "grid maxima must be finite and greater than minima",
-            ));
-        }
+        validate_grid(
+            self.x_min,
+            self.x_max,
+            self.x_bins,
+            self.y_min,
+            self.y_max,
+            self.y_bins,
+        )?;
         if !self.regularization.is_finite() || self.regularization <= 0.0 {
             return Err(SciFormError::validation(
                 "regularization must be finite and > 0",
@@ -270,6 +304,20 @@ pub fn run_multi_opes<P: Potential>(
             "coords and masses must be non-empty and of equal length",
         ));
     }
+    if initial_coords.iter().any(|value| !value.is_finite()) {
+        return Err(SciFormError::validation(
+            "initial coordinates must be finite",
+        ));
+    }
+    if let Some((index, mass)) = masses_amu
+        .iter()
+        .enumerate()
+        .find(|(_, mass)| !mass.is_finite() || **mass <= 0.0)
+    {
+        return Err(SciFormError::validation(format!(
+            "mass {index} must be finite and > 0 (got {mass})"
+        )));
+    }
     let mut x = initial_coords.to_vec();
     let mut rng = StdRng::seed_from_u64(config.seed);
     let mut v = vec![0.0; n_coords];
@@ -285,10 +333,20 @@ pub fn run_multi_opes<P: Potential>(
     let kbt = R_GAS_KCAL_MOLK * config.temperature_k;
     let friction_fs_inv = config.friction_ps_inv * 1e-3;
     let mut cv = [config.cv_x.value(&x)?, config.cv_y.value(&x)?];
+    if !cv.iter().all(|value| value.is_finite()) {
+        return Err(SciFormError::validation(
+            "collective variables must be finite at the initial coordinates",
+        ));
+    }
     let mut max_density = config.regularization;
     let mut flow_residual = 0.0;
     let mut flow_converged = true;
     let mut potential_energy = potential.energy(&x);
+    if !potential_energy.is_finite() {
+        return Err(SciFormError::validation(
+            "potential energy must be finite at the initial coordinates",
+        ));
+    }
     trace.push(MultiTracePoint {
         step: 0,
         cv,
@@ -373,6 +431,16 @@ pub fn run_multi_opes<P: Potential>(
             temperature_k: config.temperature_k,
         },
     )?;
+    if !free_energy.values.iter().all(|value| value.is_finite())
+        || !reweighted_free_energy
+            .values
+            .iter()
+            .all(|value| value.is_finite())
+    {
+        return Err(SciFormError::numerical(
+            "2D OPES produced a non-finite free-energy surface",
+        ));
+    }
     Ok(MultiOpesResult {
         cv_x: config.cv_x.clone(),
         cv_y: config.cv_y.clone(),
@@ -399,20 +467,28 @@ pub fn reweight_free_energy_2d(
     if trace.is_empty() {
         return Err(SciFormError::validation("cannot reweight an empty trace"));
     }
-    if config.nx < 2
-        || config.ny < 2
-        || config.x_max <= config.x_min
-        || config.y_max <= config.y_min
-    {
-        return Err(SciFormError::validation("invalid 2D reweighting grid"));
-    }
+    let grid_points = validate_grid(
+        config.x_min,
+        config.x_max,
+        config.nx,
+        config.y_min,
+        config.y_max,
+        config.ny,
+    )?;
     if !config.temperature_k.is_finite() || config.temperature_k <= 0.0 {
         return Err(SciFormError::validation("temperature must be positive"));
+    }
+    if let Some((index, _)) = trace.iter().enumerate().find(|(_, point)| {
+        !point.cv.iter().all(|value| value.is_finite()) || !point.bias_kcal_mol.is_finite()
+    }) {
+        return Err(SciFormError::validation(format!(
+            "trace point {index} must have finite CV values and bias"
+        )));
     }
     let kbt = R_GAS_KCAL_MOLK * config.temperature_k;
     let dx = (config.x_max - config.x_min) / (config.nx - 1) as f64;
     let dy = (config.y_max - config.y_min) / (config.ny - 1) as f64;
-    let mut weights = vec![0.0f64; config.nx * config.ny];
+    let mut weights = vec![0.0f64; grid_points];
     for point in trace {
         let ix = ((point.cv[0] - config.x_min) / dx)
             .round()
@@ -420,7 +496,13 @@ pub fn reweight_free_energy_2d(
         let iy = ((point.cv[1] - config.y_min) / dy)
             .round()
             .clamp(0.0, (config.ny - 1) as f64) as usize;
-        weights[iy * config.nx + ix] += (point.bias_kcal_mol / kbt).exp();
+        let increment = (point.bias_kcal_mol / kbt).exp();
+        if !increment.is_finite() {
+            return Err(SciFormError::numerical(
+                "reweighting weight overflowed; lower the bias or raise the temperature",
+            ));
+        }
+        weights[iy * config.nx + ix] += increment;
     }
     let maximum = weights
         .iter()
@@ -617,17 +699,182 @@ mod tests {
             ..MultiOpesConfig::default()
         };
         let result = run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, 1.0], &config).unwrap();
+        assert_eq!(result.trace.len(), 201);
+        assert_eq!(result.kernels.len(), 40);
+        assert!(!result.flow_converged);
         assert!(!result.kernels.is_empty());
         assert!(result
             .trace
             .iter()
-            .all(|point| point.cv.iter().all(|v| v.is_finite())));
-        assert!(result.free_energy.values.iter().any(|v| v.is_finite()));
+            .all(|point| point.cv.iter().all(|v| v.is_finite())
+                && point.potential_kcal_mol.is_finite()
+                && point.bias_kcal_mol.is_finite()));
+        assert!(result.free_energy.values.iter().all(|v| v.is_finite()));
         assert!(result
             .reweighted_free_energy
             .values
             .iter()
-            .any(|v| v.is_finite()));
+            .all(|v| v.is_finite()));
+        assert!(result.final_coords.iter().all(|v| v.is_finite()));
+        assert!(result.final_cv.iter().all(|v| v.is_finite()));
+
+        let replay = run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, 1.0], &config).unwrap();
+        assert_eq!(result.final_coords, replay.final_coords);
+        assert_eq!(result.trace.len(), replay.trace.len());
+    }
+
+    #[test]
+    fn multi_opes_rejects_invalid_coordinates_masses_and_config() {
+        let base = MultiOpesConfig::default();
+        assert!(run_multi_opes(&Harmonic2D, &[0.0, f64::NAN], &[1.0, 1.0], &base).is_err());
+        assert!(run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, 0.0], &base).is_err());
+        assert!(run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, -1.0], &base).is_err());
+        assert!(run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, f64::NAN], &base).is_err());
+
+        struct NonFinitePotential;
+        impl Potential for NonFinitePotential {
+            fn energy(&self, _coords: &[f64]) -> f64 {
+                f64::NAN
+            }
+            fn gradient(&self, _coords: &[f64], gradient: &mut [f64]) {
+                gradient.fill(0.0);
+            }
+        }
+        assert!(run_multi_opes(&NonFinitePotential, &[0.0, 0.0], &[1.0, 1.0], &base).is_err());
+
+        let invalid_configs = [
+            MultiOpesConfig {
+                sigma_x: 0.0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                sigma_y: f64::NAN,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                bias_factor: 1.0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                temperature_k: 0.0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                dt_fs: f64::INFINITY,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                friction_ps_inv: -1.0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                pace_steps: 0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                max_steps: 0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                trace_stride: 0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                x_bins: 1,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                y_bins: 1,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                x_min: f64::NAN,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                y_max: f64::INFINITY,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                regularization: 0.0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                flow_iterations: 0,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                x_bins: 4_096,
+                y_bins: 4_096,
+                ..base.clone()
+            },
+            MultiOpesConfig {
+                x_bins: usize::MAX,
+                y_bins: 2,
+                ..base.clone()
+            },
+        ];
+        for config in invalid_configs {
+            let error = run_multi_opes(&Harmonic2D, &[0.0, 0.0], &[1.0, 1.0], &config)
+                .expect_err("invalid config must be rejected");
+            assert!(error.is_validation(), "{error}");
+        }
+    }
+
+    #[test]
+    fn reweight_free_energy_2d_rejects_bad_grid_and_trace() {
+        let config = MultiReweightConfig {
+            x_min: 0.0,
+            x_max: 1.0,
+            nx: 3,
+            y_min: 0.0,
+            y_max: 1.0,
+            ny: 3,
+            temperature_k: 300.0,
+        };
+        let point = MultiTracePoint {
+            step: 0,
+            cv: [0.0, 0.0],
+            potential_kcal_mol: 0.0,
+            bias_kcal_mol: 0.0,
+        };
+        for bad in [
+            MultiReweightConfig {
+                x_min: f64::NAN,
+                ..config.clone()
+            },
+            MultiReweightConfig {
+                y_max: f64::INFINITY,
+                ..config.clone()
+            },
+            MultiReweightConfig {
+                nx: 1,
+                ..config.clone()
+            },
+            MultiReweightConfig {
+                nx: usize::MAX,
+                ny: 2,
+                ..config.clone()
+            },
+            MultiReweightConfig {
+                nx: 4_096,
+                ny: 4_096,
+                ..config.clone()
+            },
+        ] {
+            assert!(reweight_free_energy_2d(&[point.clone()], &bad).is_err());
+        }
+
+        let bad_cv = MultiTracePoint {
+            cv: [0.0, f64::NAN],
+            ..point.clone()
+        };
+        assert!(reweight_free_energy_2d(&[bad_cv], &config).is_err());
+        let bad_bias = MultiTracePoint {
+            bias_kcal_mol: f64::MAX,
+            ..point.clone()
+        };
+        assert!(reweight_free_energy_2d(&[bad_bias], &config).is_err());
     }
 
     #[test]
