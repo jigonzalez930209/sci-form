@@ -104,3 +104,8 @@ There is no dedicated CLI command. Empty or malformed SMILES are rejected.
 - `C(F)(Cl)(Br)I` has one tetrahedral centre with CIP priorities
   I > Br > Cl > F; topology-only reports no configuration, and a tetrahedral
   coordinate set reports `S`.
+- `C[C@H](F)Cl` from the embedded geometry reports centre 1 as `S`.
+- The coordinate slice is either empty (topology only) or exactly `3N` finite
+  values. Truncated, extra or non-finite coordinates are rejected instead of
+  producing a partial configuration or panicking. `ValueError` is raised in
+  Python and `{"error": ...}` is returned by WASM.

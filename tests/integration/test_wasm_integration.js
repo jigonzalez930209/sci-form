@@ -750,6 +750,38 @@ test('GETAWAY uses the checked path and validates max_lag', () => {
   }
 });
 
+test('Stereo analysis validates its coordinate slice', () => {
+  const smiles = 'C[C@H](F)Cl';
+  const conf = JSON.parse(wasm.embed(smiles, 42));
+  assert(!conf.error, `stereo embed error: ${conf.error}`);
+  const stereo = JSON.parse(wasm.analyze_stereo(smiles, JSON.stringify(conf.coords)));
+  assert(!stereo.error, `stereo analysis error: ${stereo.error}`);
+  assert(stereo.n_stereocenters === 1, 'one stereocentre');
+  assert(stereo.stereocenters[0].configuration === 'S', 'S configuration');
+
+  const topology = JSON.parse(wasm.analyze_stereo(smiles, '[]'));
+  assert(!topology.error && topology.stereocenters[0].configuration === null, 'topology-only config');
+
+  assert(
+    JSON.parse(wasm.analyze_stereo(smiles, JSON.stringify(conf.coords.slice(0, -1)))).error !== undefined,
+    'truncated coords must be an error',
+  );
+  assert(
+    JSON.parse(wasm.analyze_stereo(smiles, JSON.stringify([...conf.coords, 0]))).error !== undefined,
+    'extra coords must be an error',
+  );
+  const nanCoords = conf.coords.slice();
+  nanCoords[0] = null;
+  assert(
+    JSON.parse(wasm.analyze_stereo(smiles, JSON.stringify(nanCoords))).error !== undefined,
+    'non-finite coords must be an error',
+  );
+  assert(
+    JSON.parse(wasm.analyze_stereo('', '[]')).error !== undefined,
+    'empty SMILES must be an error',
+  );
+});
+
 test('Graph features use CIP trees and reject empty SMILES', () => {
   const benzene = JSON.parse(wasm.analyze_graph_features('c1ccccc1'));
   assert(!benzene.error, `graph features error: ${benzene.error}`);

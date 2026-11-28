@@ -1352,6 +1352,10 @@ inferred_tetrahedral_centers}}`. Inferred centres use CIP substituent trees; see
 function analyze_stereo(smiles: string, coords_flat: string): string
 ```
 
+A non-empty `coords_flat` must contain exactly `3N` finite values; truncated,
+extra or non-finite arrays return `{"error": ...}`. An empty array gives the
+topology-only result.
+
 ```typescript
 interface StereoAnalysis {
   stereocenters: {

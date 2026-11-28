@@ -1172,6 +1172,24 @@ def test_butina_cluster_and_filter_diverse():
 def test_stereo_analysis():
     assert sci_form.stereo_analysis("C[C@H](F)Cl").n_stereocenters == 1
 
+    smiles = "C[C@H](F)Cl"
+    coords = list(sci_form.embed(smiles, 42).coords)
+    result = sci_form.analyze_stereo(smiles, coords)
+    assert result.n_stereocenters == 1
+    assert result.stereocenters[0].configuration == "S"
+    topology = sci_form.analyze_stereo(smiles, [])
+    assert topology.stereocenters[0].configuration is None
+
+    for broken in [coords[:-1], coords + [0.0]]:
+        with pytest.raises(ValueError):
+            sci_form.analyze_stereo(smiles, broken)
+    nan_coords = coords.copy()
+    nan_coords[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.analyze_stereo(smiles, nan_coords)
+    with pytest.raises(ValueError):
+        sci_form.analyze_stereo("", [])
+
 
 def test_graph_features():
     features = sci_form.graph_features("c1ccccc1")

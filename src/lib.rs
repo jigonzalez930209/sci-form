@@ -3733,8 +3733,26 @@ pub fn analyze_stereo(
     smiles: &str,
     coords: &[f64],
 ) -> Result<stereo::StereoAnalysis, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
-    let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    let n = mol.graph.node_count();
+    if !coords.is_empty() {
+        let elements: Vec<u8> = (0..n)
+            .map(|i| mol.graph[graph::NodeIndex::new(i)].element)
+            .collect();
+        crate::validation::validate_flat_geometry(&elements, coords)
+            .map_err(SciFormError::geometry)?;
+    }
+    let positions: Vec<[f64; 3]> = coords
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|c| [c[0], c[1], c[2]])
+        .collect();
     Ok(stereo::analyze_stereo(&mol, &positions))
 }
 
@@ -4191,6 +4209,28 @@ mod tests {
             6
         );
         assert_eq!(analysis.aromaticity.aromatic_bonds.len(), 6);
+    }
+
+    #[test]
+    fn test_analyze_stereo_validates_the_coordinate_slice() {
+        let smiles = "C[C@H](F)Cl";
+        let conf = embed(smiles, 42);
+        assert!(conf.error.is_none());
+        let result = analyze_stereo(smiles, &conf.coords).unwrap();
+        assert_eq!(result.n_stereocenters, 1);
+        assert_eq!(result.stereocenters[0].configuration.as_deref(), Some("S"));
+
+        let topology = analyze_stereo(smiles, &[]).unwrap();
+        assert_eq!(topology.stereocenters[0].configuration, None);
+
+        assert!(analyze_stereo(smiles, &conf.coords[..conf.coords.len() - 1]).is_err());
+        let mut extra = conf.coords.clone();
+        extra.push(0.0);
+        assert!(analyze_stereo(smiles, &extra).is_err());
+        let mut broken = conf.coords.clone();
+        broken[0] = f64::NAN;
+        assert!(analyze_stereo(smiles, &broken).is_err());
+        assert!(analyze_stereo("", &[]).is_err());
     }
 
     #[test]

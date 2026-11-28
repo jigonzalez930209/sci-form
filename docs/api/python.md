@@ -1465,6 +1465,8 @@ def analyze_stereo(smiles: str, coords: list[float] = []) -> StereoAnalysis
 
 Assign CIP priorities and determine R/S at stereocenters and E/Z at double bonds. With an
 empty `coords` the analysis is topology-only and `configuration` stays `None`.
+A non-empty `coords` must contain exactly `3N` finite values; truncated, extra
+or non-finite arrays raise `ValueError`.
 
 > **Deprecated alias:** `stereo_analysis` → `analyze_stereo`.
 
