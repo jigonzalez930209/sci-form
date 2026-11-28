@@ -4820,6 +4820,57 @@ mod tests {
         assert!(g.dims[0] > 0 && g.dims[1] > 0 && g.dims[2] > 0);
     }
     #[test]
+    fn test_compute_esp_with_config_applies_min_distance_and_validates() {
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        let elements = [8u8, 1];
+        let base = esp::EspGridConfig {
+            spacing: 0.1,
+            padding: 0.0,
+            min_distance: 0.05,
+        };
+        let close = compute_esp_with_config(&elements, &positions, base).unwrap();
+        let far = compute_esp_with_config(
+            &elements,
+            &positions,
+            esp::EspGridConfig {
+                min_distance: 0.5,
+                ..base
+            },
+        )
+        .unwrap();
+        assert_eq!(close.dims, far.dims);
+        let difference = close
+            .values
+            .iter()
+            .zip(far.values.iter())
+            .map(|(a, b)| (a - b).abs())
+            .fold(0.0f64, f64::max);
+        assert!(difference > 0.1, "min_distance did not change the grid");
+
+        for config in [
+            esp::EspGridConfig {
+                spacing: 0.0,
+                ..base
+            },
+            esp::EspGridConfig {
+                padding: -1.0,
+                ..base
+            },
+            esp::EspGridConfig {
+                min_distance: 0.0,
+                ..base
+            },
+            esp::EspGridConfig {
+                min_distance: f64::NAN,
+                ..base
+            },
+        ] {
+            assert!(compute_esp_with_config(&elements, &positions, config).is_err());
+        }
+        assert!(compute_esp_with_config(&elements, &[], base).is_err());
+    }
+
+    #[test]
     fn embed_diverse_preserves_errors_for_invalid_smiles() {
         let results = embed_diverse("not_a_smiles", 3, 1.0, 42);
         assert_eq!(results.len(), 3);

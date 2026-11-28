@@ -52,6 +52,36 @@ pub struct EspGrid {
 }
 ```
 
+## Explicit grid configuration
+
+The Rust entry point `compute_esp_with_config(elements, positions, config)` takes
+an explicit `EspGridConfig`:
+
+```rust
+use sci_form::esp::{EspGridConfig, DEFAULT_ESP_MIN_DISTANCE};
+
+let grid = sci_form::compute_esp_with_config(
+    &elements,
+    &positions,
+    EspGridConfig {
+        spacing: 0.5,
+        padding: 2.0,
+        min_distance: DEFAULT_ESP_MIN_DISTANCE,
+    },
+)?;
+```
+
+- `spacing` must be finite and > 0 Å;
+- `padding` must be finite and >= 0 Å;
+- `min_distance` must be finite and > 0 Å; it clamps the `1/r` singularity at
+  each nucleus.
+
+`compute_esp` is the convenience wrapper with the default `min_distance`. The
+CLI and Python/WASM grid wrappers expose `spacing`/`padding` but not the
+`min_distance` field; use the Rust config for that control. Config metadata is
+validated before the EHT population solve, and the grid size is capped at
+`2^30` points.
+
 ## Parallel Grid Evaluation
 
 The full 3D grid can involve millions of points. sci-form evaluates grid points in parallel using **Rayon** when the `parallel` feature is enabled:
