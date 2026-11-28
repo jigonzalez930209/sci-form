@@ -1914,10 +1914,11 @@ sci-form getaway [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | Option | Default | Description |
 |--------|---------|-------------|
 | `--bonds <JSON>` | *absent* | JSON array of `[i, j]` bond pairs; when absent bonds are perceived from the geometry |
-| `--max-lag <N>` | `8` | Maximum topological distance for the autocorrelations (≥ 1) |
+| `--max-lag <N>` | `8` | Maximum topological distance for the autocorrelations (integer `1..=10000`) |
 
 At least two finite coordinates are required; bond indices must be in range
-and cannot be self-bonds.
+and cannot be self-bonds. Invalid `max_lag` values are rejected before the
+autocorrelation arrays are allocated.
 
 ```bash
 $ sci-form getaway "[8,1,1]" "$WATER"

@@ -46,6 +46,8 @@ pub struct GetawayDescriptors {
 /// Rejects empty geometries, coordinate mismatches, fewer than two atoms,
 /// non-finite coordinates, `max_lag == 0`, and bond indices outside
 /// `0..n_atoms` or self-bonds.
+const MAX_GETAWAY_LAG: usize = 10_000;
+
 pub fn compute_getaway_checked(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -58,6 +60,11 @@ pub fn compute_getaway_checked(
     }
     if max_lag == 0 {
         return Err("max_lag must be >= 1".to_string());
+    }
+    if max_lag > MAX_GETAWAY_LAG {
+        return Err(format!(
+            "max_lag must be <= {MAX_GETAWAY_LAG} (got {max_lag})"
+        ));
     }
     for &(a, b) in bonds {
         if a == b {
@@ -334,5 +341,20 @@ mod tests {
         let g = compute_getaway(&[], &[], &[], 8);
         assert!(g.leverages.is_empty());
         assert_eq!(g.hat_total, 0.0);
+    }
+
+    #[test]
+    fn test_getaway_checked_rejects_bad_lag_and_bonds() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        assert!(compute_getaway_checked(&elements, &positions, &[], 0).is_err());
+        assert!(compute_getaway_checked(&elements, &positions, &[], 10_001).is_err());
+        assert!(compute_getaway_checked(&elements, &positions, &[(0, 0)], 8).is_err());
+        assert!(compute_getaway_checked(&elements, &positions, &[(0, 5)], 8).is_err());
+        assert!(compute_getaway_checked(&elements, &positions, &[], 8).is_ok());
     }
 }

@@ -175,8 +175,12 @@ pub fn compute_getaway(
     elements_json: &str,
     coords_flat_json: &str,
     bonds_json: &str,
-    max_lag: usize,
+    max_lag: f64,
 ) -> String {
+    if !max_lag.is_finite() || max_lag < 1.0 || max_lag.fract() != 0.0 {
+        return crate::helpers::json_error("max_lag must be an integer >= 1");
+    }
+    let max_lag = max_lag as usize;
     let (elements, positions) =
         match crate::helpers::parse_elements_and_positions(elements_json, coords_flat_json) {
             Ok(v) => v,
@@ -194,9 +198,10 @@ pub fn compute_getaway(
             }
         }
     };
-    crate::helpers::serialize_or_error(&sci_form::ml::getaway::compute_getaway(
-        &elements, &positions, &bonds, max_lag,
-    ))
+    match sci_form::ml::getaway::compute_getaway_checked(&elements, &positions, &bonds, max_lag) {
+        Ok(result) => crate::helpers::serialize_or_error(&result),
+        Err(error) => crate::helpers::json_error(&error),
+    }
 }
 
 fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {

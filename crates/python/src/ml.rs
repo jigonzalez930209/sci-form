@@ -448,8 +448,16 @@ fn compute_getaway(
     elements: Vec<u8>,
     coords: Vec<f64>,
     bonds: Option<Vec<Vec<usize>>>,
-    max_lag: usize,
+    max_lag: i64,
 ) -> PyResult<GetawayDescriptorsPy> {
+    if max_lag < 1 {
+        return Err(crate::errors::value_error("max_lag must be >= 1"));
+    }
+    let max_lag = max_lag as usize;
+    crate::errors::check_coords_len(&coords, elements.len())?;
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
     let positions = crate::system::coords_to_positions(&coords);
     let bond_list = match bonds {
         Some(b) => {
@@ -468,13 +476,6 @@ fn compute_getaway(
         }
         None => crate::system::perceive_bonds(&elements, &positions, 0.3),
     };
-    if coords.len() != elements.len() * 3 {
-        return Err(crate::errors::value_error(format!(
-            "coords length {} != elements.len() * 3 = {}",
-            coords.len(),
-            elements.len() * 3
-        )));
-    }
     let d = sci_form_core::ml::getaway::compute_getaway_checked(
         &elements, &positions, &bond_list, max_lag,
     )

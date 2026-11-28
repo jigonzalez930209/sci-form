@@ -1252,7 +1252,7 @@ function compute_getaway(elements_json: string, coords_flat_json: string, bonds_
 ```
 
 `bonds_json` is a JSON array of `[i, j]` pairs; pass `""` to perceive the bonds from the
-geometry. Returns `{leverages, hat_autocorrelation, r_autocorrelation, hat_total, r_total,
+geometry. `max_lag` must be an integer in `1..=10000`. Returns `{leverages, hat_autocorrelation, r_autocorrelation, hat_total, r_total,
 h_information, h_max, h_mean, max_lag}`.
 
 ### `train_random_forest`

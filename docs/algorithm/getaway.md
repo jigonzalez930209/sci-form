@@ -47,10 +47,10 @@ $$
 R_k = \sum_{d_{ij}=k}\frac{\sqrt{h_{ii}h_{jj}}}{r_{ij}}.
 $$
 
-`hat_total` and `r_total` are the corresponding sums over all bonded pairs
-of $|H_{ij}|$ and $|H_{ij}|/r_{ij}$. Topological distances come from a BFS over
-the bond list; when `--bonds` is omitted the CLI perceives bonds from the
-geometry.
+`hat_total` and `r_total` are the corresponding sums over **all atom pairs with a
+finite topological distance** of $|H_{ij}|$ and $|H_{ij}|/r_{ij}$. Topological
+distances come from a BFS over the bond list; when `--bonds` is omitted the CLI
+perceives bonds from the geometry.
 
 ## Example
 
@@ -72,14 +72,36 @@ $ sci-form getaway "[8,1,1]" "$WATER"
 Water is planar; all three atoms lie on the rank-2 influence matrix and share
 the same leverage. Lags beyond the largest topological distance are zero.
 
+```python
+import sci_form
+
+water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+d = sci_form.compute_getaway([8, 1, 1], water)
+print(d.hat_total, d.leverages)
+```
+
+```typescript
+import { compute_getaway } from 'sci-form-wasm';
+
+const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+const d = JSON.parse(compute_getaway('[8,1,1]', water, '', 8));
+console.log(d.hat_total, d.leverages);
+```
+
 ## Validation and limits
 
 - At least two atoms are required; coordinates must be finite and match the
   element count.
-- `max_lag >= 1`; bond indices must lie in `0..n_atoms` and cannot be
-  self-bonds.
-- Empty geometries and mismatches are rejected by `compute_getaway_checked`
-  in the CLI, Python and WASM surfaces.
+- `max_lag` must be an integer in `1..=10000`; the cap prevents an
+  unbounded autocorrelation allocation from a malformed request.
+- Bond indices must lie in `0..n_atoms` and cannot be self-bonds.
+- Empty geometries, mismatches, self-bonds, out-of-range bonds and invalid
+  `max_lag` are rejected by `compute_getaway_checked` in the CLI, Python and
+  WASM surfaces. WASM returns `{"error": ...}`, never an all-zero descriptor.
+
+All surfaces use the checked core path. Python rejects negative `max_lag` with
+`ValueError`; WASM rejects zero, negative, fractional, `NaN` and infinite
+values.
 - The descriptor is a shape/topology summary, not an experimental observable.
   No external GETAWAY gate is in-tree; compare within the same bond perception
   and `max_lag`.

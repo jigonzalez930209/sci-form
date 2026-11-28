@@ -990,7 +990,8 @@ def compute_getaway(
 ```
 
 GETAWAY 3D molecular descriptors. When `bonds` is `None` the bonds are perceived from the
-geometry.
+geometry. `max_lag` must be an integer in `1..=10000`; invalid geometry, bonds or
+`max_lag` values raise `ValueError`.
 
 ### `train_random_forest`
 

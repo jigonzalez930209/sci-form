@@ -631,6 +631,40 @@ def test_getaway():
     getaway = sci_form.compute_getaway(E, C)
     assert finite(getaway.hat_total, getaway.r_total, getaway.h_mean)
 
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    result = sci_form.compute_getaway([8, 1, 1], water)
+    assert result.leverages == pytest.approx(
+        [0.6666666666666666, 0.6666666666666666, 0.6666666666666666], abs=1e-12
+    )
+    assert result.hat_autocorrelation == pytest.approx(
+        [1.3333333333333333, 0.6666666666666666, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        abs=1e-12,
+    )
+    assert result.r_autocorrelation == pytest.approx(
+        [1.3921145418283023, 0.4402183483007572, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        abs=1e-12,
+    )
+    assert result.hat_total == pytest.approx(1.0, abs=1e-12)
+    assert result.r_total == pytest.approx(0.9161664450645297, abs=1e-12)
+    assert result.h_information == pytest.approx(1.0986122886681096, abs=1e-12)
+    assert result.h_max == pytest.approx(0.6666666666666666, abs=1e-12)
+    assert result.h_mean == pytest.approx(0.6666666666666666, abs=1e-12)
+    assert result.max_lag == 8
+
+    for max_lag in (0, -1, 10001):
+        with pytest.raises(ValueError):
+            sci_form.compute_getaway([8, 1, 1], water, max_lag=max_lag)
+    for bonds in ([[0, 0]], [[0, 5]]):
+        with pytest.raises(ValueError):
+            sci_form.compute_getaway([8, 1, 1], water, bonds=bonds)
+    for elements, coords in [([], []), ([8, 1, 1], water[:-1])]:
+        with pytest.raises(ValueError):
+            sci_form.compute_getaway(elements, coords)
+    broken = water.copy()
+    broken[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_getaway([8, 1, 1], broken)
+
 
 def test_ani():
     result = sci_form.ani_calculate(E, C)

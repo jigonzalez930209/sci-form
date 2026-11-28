@@ -717,6 +717,39 @@ test('MMFF94 total and breakdown share the geometry contract', () => {
   }
 });
 
+test('GETAWAY uses the checked path and validates max_lag', () => {
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const g = JSON.parse(wasm.compute_getaway('[8,1,1]', water, '', 8));
+  assert(!g.error, `GETAWAY error: ${g.error}`);
+  assert(g.leverages.length === 3, 'three leverages');
+  assert(Math.abs(g.hat_total - 1.0) < 1e-12, 'GETAWAY HAT total');
+  assert(Math.abs(g.r_total - 0.9161664450645297) < 1e-12, 'GETAWAY R total');
+  assert(Math.abs(g.h_information - 1.0986122886681096) < 1e-12, 'GETAWAY information');
+  assert(g.max_lag === 8, 'GETAWAY max_lag echo');
+
+  for (const maxLag of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 10001]) {
+    assert(
+      JSON.parse(wasm.compute_getaway('[8,1,1]', water, '', maxLag)).error !== undefined,
+      `invalid max_lag ${maxLag} must be an error`,
+    );
+  }
+  for (const bonds of ['[[0,0]]', '[[0,5]]']) {
+    assert(
+      JSON.parse(wasm.compute_getaway('[8,1,1]', water, bonds, 8)).error !== undefined,
+      `invalid GETAWAY bonds ${bonds} must be an error`,
+    );
+  }
+  for (const [elements, coords] of [
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_getaway(elements, coords, '', 8)).error !== undefined,
+      `invalid GETAWAY geometry ${elements} ${coords} must be an error`,
+    );
+  }
+});
+
 test('ML descriptors use aromatic flags and charges consistently', () => {
   const ethanol = JSON.parse(wasm.compute_ml_descriptors('CCO'));
   assert(!ethanol.error, `ML descriptor error: ${ethanol.error}`);
