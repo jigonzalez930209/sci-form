@@ -296,6 +296,8 @@ await initThreadPool(navigator.hardwareConcurrency ?? 4);
 
 const gpuStatus = JSON.parse(await init_webgpu());
 console.log(gpuStatus);
+// No navigator.gpu: initialized=false, gpu_available=false, backend="CPU-fallback",
+// error="WebGPU is unavailable: navigator.gpu is missing ..." (no abort).
 
 const esp = JSON.parse(
   await compute_esp_grid_accelerated(elements, coords, 0.3, 3.0, 'hybrid')

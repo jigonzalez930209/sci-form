@@ -15,6 +15,7 @@ use wgpu::util::DeviceExt;
 
 thread_local! {
     static WEBGPU_RUNTIME: RefCell<Option<WebGpuRuntime>> = const { RefCell::new(None) };
+    static WEBGPU_LAST_ERROR: RefCell<Option<String>> = const { RefCell::new(None) };
 }
 
 #[derive(Clone)]
@@ -46,7 +47,27 @@ pub fn parse_execution_mode(mode: &str) -> Result<WasmExecutionMode, String> {
     }
 }
 
+fn webgpu_api_available() -> bool {
+    let Ok(navigator) = js_sys::Reflect::get(&js_sys::global(), &JsValue::from_str("navigator"))
+    else {
+        return false;
+    };
+    if navigator.is_undefined() || navigator.is_null() {
+        return false;
+    }
+    let Ok(gpu) = js_sys::Reflect::get(&navigator, &JsValue::from_str("gpu")) else {
+        return false;
+    };
+    !gpu.is_undefined() && !gpu.is_null()
+}
+
 async fn create_runtime() -> Result<WebGpuRuntime, String> {
+    if !webgpu_api_available() {
+        return Err(
+            "WebGPU is unavailable: navigator.gpu is missing in this JavaScript environment"
+                .to_string(),
+        );
+    }
     let instance = wgpu::Instance::default();
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
@@ -89,11 +110,19 @@ pub(crate) async fn ensure_runtime() -> Result<WebGpuRuntime, String> {
         return Ok(runtime);
     }
 
-    let runtime = create_runtime().await?;
-    WEBGPU_RUNTIME.with(|slot| {
-        *slot.borrow_mut() = Some(runtime.clone());
-    });
-    Ok(runtime)
+    match create_runtime().await {
+        Ok(runtime) => {
+            WEBGPU_LAST_ERROR.with(|slot| *slot.borrow_mut() = None);
+            WEBGPU_RUNTIME.with(|slot| {
+                *slot.borrow_mut() = Some(runtime.clone());
+            });
+            Ok(runtime)
+        }
+        Err(error) => {
+            WEBGPU_LAST_ERROR.with(|slot| *slot.borrow_mut() = Some(error.clone()));
+            Err(error)
+        }
+    }
 }
 
 pub(crate) async fn try_runtime() -> Option<WebGpuRuntime> {
@@ -274,47 +303,50 @@ pub(crate) async fn run_compute_async(
     })
 }
 
+fn runtime_status_json(runtime: &WebGpuRuntime) -> String {
+    serde_json::json!({
+        "initialized": true,
+        "backend": runtime.backend,
+        "gpu_available": true,
+        "max_storage_buffer_size": runtime.max_storage_buffer_size,
+        "max_workgroup_size_x": runtime.max_workgroup_size_x,
+        "max_workgroup_size_y": runtime.max_workgroup_size_y,
+        "max_workgroup_invocations": runtime.max_workgroup_invocations,
+        "error": null,
+    })
+    .to_string()
+}
+
+fn fallback_status_json(error: Option<&str>) -> String {
+    serde_json::json!({
+        "initialized": false,
+        "backend": "CPU-fallback",
+        "gpu_available": false,
+        "error": error,
+    })
+    .to_string()
+}
+
+/// Current WebGPU runtime status.
+///
+/// `gpu_available` means a runtime is initialized and usable now, not that the
+/// browser/hardware exposes an adapter. Call [`init_webgpu`] to probe. The
+/// last initialization error is retained so a later `webgpu_status()` can
+/// explain a failed/fallback state.
 pub fn current_status_json() -> String {
     if let Some(runtime) = WEBGPU_RUNTIME.with(|slot| slot.borrow().clone()) {
-        serde_json::json!({
-            "initialized": true,
-            "backend": runtime.backend,
-            "gpu_available": true,
-            "max_storage_buffer_size": runtime.max_storage_buffer_size,
-            "max_workgroup_size_x": runtime.max_workgroup_size_x,
-            "max_workgroup_size_y": runtime.max_workgroup_size_y,
-            "max_workgroup_invocations": runtime.max_workgroup_invocations,
-        })
-        .to_string()
+        runtime_status_json(&runtime)
     } else {
-        serde_json::json!({
-            "initialized": false,
-            "backend": "CPU-fallback",
-            "gpu_available": false,
-        })
-        .to_string()
+        let error = WEBGPU_LAST_ERROR.with(|slot| slot.borrow().clone());
+        fallback_status_json(error.as_deref())
     }
 }
 
 #[wasm_bindgen]
 pub async fn init_webgpu() -> String {
     match ensure_runtime().await {
-        Ok(runtime) => serde_json::json!({
-            "initialized": true,
-            "backend": runtime.backend,
-            "gpu_available": true,
-            "max_storage_buffer_size": runtime.max_storage_buffer_size,
-            "max_workgroup_size_x": runtime.max_workgroup_size_x,
-            "max_workgroup_size_y": runtime.max_workgroup_size_y,
-            "max_workgroup_invocations": runtime.max_workgroup_invocations,
-        })
-        .to_string(),
-        Err(err) => serde_json::json!({
-            "initialized": false,
-            "gpu_available": false,
-            "error": err,
-        })
-        .to_string(),
+        Ok(runtime) => runtime_status_json(&runtime),
+        Err(_) => current_status_json(),
     }
 }
 

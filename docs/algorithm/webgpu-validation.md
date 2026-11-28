@@ -128,6 +128,29 @@ The WASM package does expose a WebGPU runtime (`crates/wasm/src/webgpu.rs`):
 - `webgpu_status()` — current runtime status as a JSON string
 - `WasmExecutionMode` — `auto` | `cpu` | `gpu` | `hybrid`, parsed by `parse_execution_mode`
 
+The status shape is stable:
+
+```json
+{"initialized":true,"backend":"BrowserWebGpu","gpu_available":true,
+ "max_storage_buffer_size":134217728,"max_workgroup_size_x":256,
+ "max_workgroup_size_y":256,"max_workgroup_invocations":256,"error":null}
+```
+
+Before initialisation, or after a failed initialisation, the fallback is:
+
+```json
+{"initialized":false,"backend":"CPU-fallback","gpu_available":false,"error":null}
+```
+
+`gpu_available` describes the **current runtime**, not the hardware: it is
+false until `init_webgpu()` succeeds. A failed initialisation stores its error,
+so a later synchronous `webgpu_status()` returns the same `error` string; a
+retry can re-probe. In Node (no `navigator.gpu`) `init_webgpu()` returns the
+fallback with `"error":"WebGPU is unavailable: navigator.gpu is missing in this
+JavaScript environment"` instead of aborting the WASM instance. The export is
+WASM-only: Python and the Rust root API do not expose `webgpu_status`; native
+callers probe with `GpuContext::try_create`.
+
 The accelerated surfaces that accept an `execution_mode` argument are:
 
 | Export | Module |

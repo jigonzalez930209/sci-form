@@ -183,7 +183,15 @@ async fn compute_esp_grid_wasm_accelerated(
         ));
     };
 
-    let (origin, dims) = esp_grid_geometry(positions, spacing, padding);
+    let (origin, dims) = sci_form::esp::esp_grid_metadata_checked(
+        elements,
+        positions,
+        sci_form::esp::EspGridConfig {
+            spacing,
+            padding,
+            ..Default::default()
+        },
+    )?;
     if mode == WasmExecutionMode::Hybrid && dims[0] >= 2 {
         let gpu_x = ((dims[0] * 2) / 3).max(1).min(dims[0] - 1);
         let cpu_origin = [origin[0] + gpu_x as f64 * spacing, origin[1], origin[2]];

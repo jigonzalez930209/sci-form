@@ -48,6 +48,17 @@ function test(name, fn) {
   }
 }
 
+async function testAsync(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`  [PASS] ${name}`);
+  } catch (e) {
+    failed++;
+    console.log(`  [FAIL] ${name}: ${e.message}`);
+  }
+}
+
 console.log('='.repeat(60));
 console.log('sci-form WASM/TypeScript Integration Tests');
 console.log('='.repeat(60));
@@ -4430,7 +4441,38 @@ test('A misspelled line shape is an error, not a silent Lorentzian', () => {
   assert(r.error.includes('gaussian'), `the error must name the line shapes: ${r.error}`);
 });
 
-console.log('='.repeat(60));
-console.log(`Results: ${passed} passed, ${failed} failed`);
-console.log('='.repeat(60));
-process.exit(failed > 0 ? 1 : 0);
+(async () => {
+  await testAsync('WebGPU status reports fallback and retains init errors', async () => {
+    if (typeof wasm.webgpu_status !== 'function') {
+      console.log('    [SKIP] experimental-gpu is not compiled into this WASM package');
+      return;
+    }
+    const before = JSON.parse(wasm.webgpu_status());
+    assert(before.initialized === false, 'status before init must be uninitialized');
+    assert(before.gpu_available === false, 'status before init must not claim a GPU');
+    assert(before.backend === 'CPU-fallback', `fallback backend: ${before.backend}`);
+    assert(before.error === null, 'no error before init');
+
+    const initialized = JSON.parse(await wasm.init_webgpu());
+    assert(initialized.initialized === false, 'Node has no navigator.gpu');
+    assert(initialized.gpu_available === false, 'Node must use CPU fallback');
+    assert(initialized.backend === 'CPU-fallback', 'fallback backend after failure');
+    assert(
+      typeof initialized.error === 'string' && initialized.error.includes('navigator.gpu'),
+      `init error: ${initialized.error}`,
+    );
+
+    const after = JSON.parse(wasm.webgpu_status());
+    assert(after.initialized === false && after.gpu_available === false, 'fallback after init');
+    assert(after.error === initialized.error, 'status must retain the init error');
+
+    const retry = JSON.parse(await wasm.init_webgpu());
+    assert(retry.error === initialized.error, 'retry must report the same adapter error');
+    assert(JSON.stringify(retry) === JSON.stringify(after), 'retry status is stable');
+  });
+
+  console.log('='.repeat(60));
+  console.log(`Results: ${passed} passed, ${failed} failed`);
+  console.log('='.repeat(60));
+  process.exit(failed > 0 ? 1 : 0);
+})();

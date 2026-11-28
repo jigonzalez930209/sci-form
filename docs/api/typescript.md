@@ -1954,7 +1954,7 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `compute_pbe0_energy` | `alpha-dft-hybrid` |
 | `active_nmr_isotopes`, `compute_all_nmr` | `alpha-nmr-all` |
 | `compute_dft` | `alpha-dft` |
-| `webgpu_status` | `experimental-gpu` |
+| `webgpu_status`, `init_webgpu` | `experimental-gpu` |
 | `alpha_*`, `beta_*` research functions | the matching `alpha-*` / `beta-*` features |
 
 ### Enhanced-sampling reweighting
@@ -1965,6 +1965,33 @@ result string. Invalid configs, empty traces, non-finite CV/bias values and
 weight overflow/underflow return `{"error": ...}`. `reweight_free_energy_correlated`
 needs at least two blocks (`block_size < trace length`); it reports
 `standard_error` per bin (kcal/mol), `n_blocks` and `block_size`.
+
+### `webgpu_status` / `init_webgpu`
+
+```typescript
+function webgpu_status(): string
+function init_webgpu(): Promise<string>
+```
+
+Both return JSON. `init_webgpu()` probes `navigator.gpu`; without it (Node,
+older browsers, blocked GPU) it returns the CPU-fallback status with an `error`
+string instead of throwing or aborting. `webgpu_status()` is synchronous and
+retains the last initialisation error.
+
+```typescript
+interface WebGpuStatus {
+  initialized: boolean;
+  backend: string;             // "CPU-fallback" or the adapter backend
+  gpu_available: boolean;      // current runtime, not a hardware probe
+  max_storage_buffer_size?: number;
+  max_workgroup_size_x?: number;
+  max_workgroup_size_y?: number;
+  max_workgroup_invocations?: number;
+  error: string | null;
+}
+```
+
+This export is WASM-only; Python and the Rust root API have no equivalent.
 
 ---
 
