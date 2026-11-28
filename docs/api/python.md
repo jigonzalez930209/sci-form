@@ -726,7 +726,9 @@ def compute_ani(elements: list[int], coords: list[float]) -> AniResult
 
 ANI neural-network potential for H, C, N, O, F, S, Cl. `energy` and `atomic_energies` are in
 **Hartree**, `forces` in **Hartree/Å**. The bundled weights are *test* weights, so the energies
-are not physically meaningful ANI-2x energies.
+are not physically meaningful ANI-2x energies. The geometry must be a non-empty finite
+`3N` array with atomic numbers in `1..=118`; elements outside the ANI species set are
+rejected with `ValueError`.
 
 > **Deprecated alias:** `ani_calculate` → `compute_ani`.
 

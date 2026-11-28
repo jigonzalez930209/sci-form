@@ -3764,6 +3764,7 @@ pub fn compute_ani(
     positions: &[[f64; 3]],
 ) -> Result<ani::AniResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     ani::api::compute_ani_test(elements, positions).map_err(SciFormError::from)
 }
 
@@ -3780,6 +3781,7 @@ pub fn compute_ani_with_models(
     models: &std::collections::HashMap<u8, ani::nn::FeedForwardNet>,
 ) -> Result<ani::AniResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     ani::compute_ani(elements, positions, config, models).map_err(SciFormError::from)
 }
 

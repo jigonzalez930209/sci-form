@@ -2271,6 +2271,30 @@ test('Gasteiger charges validate SMILES and configuration', () => {
   }
 });
 
+test('ANI validates geometry and element coverage', () => {
+  const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
+  const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));
+  assert(!ani.error, `ANI error: ${ani.error}`);
+  assert(Math.abs(ani.energy - 0.24130339982580346) < 1e-12, 'ANI energy');
+  assert(ani.forces.length === 3 && ani.atomic_energies.length === 3, 'ANI payload');
+  assert(ani.forces.every((force) => force.every(Number.isFinite)), 'ANI forces finite');
+
+  for (const [elements, coords] of [
+    ['[0]', '[0,0,0]'],
+    ['[119]', '[0,0,0]'],
+    ['[2]', '[0,0,0]'],
+    ['[104]', '[0,0,0]'],
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]'],
+    ['[8,1,1]', '[0,0,0,0.757,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_ani(elements, coords)).error !== undefined,
+      `invalid ANI input ${elements}/${coords} must be an error`,
+    );
+  }
+});
+
 test('NMR spectrum validates triplets, window and nucleus', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const spectrum = JSON.parse(

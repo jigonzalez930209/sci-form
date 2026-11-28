@@ -641,6 +641,10 @@ interface Hf3cResult {
 function compute_ani(elements_json: string, coords_flat_json: string): string
 ```
 
+The geometry must be a non-empty finite `3N` array with atomic numbers in
+`1..=118`; elements outside the ANI species set (H, C, N, O, F, S, Cl) return
+`{"error": ...}`.
+
 ```typescript
 interface AniResult {
   energy: number;             // Hartree

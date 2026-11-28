@@ -712,8 +712,9 @@ def test_ani():
     assert finite(result.energy)
     for element in (9, 16, 17):
         assert finite(sci_form.compute_ani([element], [0.0, 0.0, 0.0]).energy)
-    with pytest.raises(ValueError):
-        sci_form.compute_ani([2], [0.0, 0.0, 0.0])
+    for element in (0, 2, 119, 104):
+        with pytest.raises(ValueError):
+            sci_form.compute_ani([element], [0.0, 0.0, 0.0])
 
 
 def test_aevs_tm():
