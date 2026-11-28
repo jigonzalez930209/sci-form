@@ -61,6 +61,19 @@ shifts, short data rows and unparseable counts. A hand-built database can call
 `validate()`; `lookup` ignores malformed records pushed directly. An empty
 database keeps the built-in shifts and adds a note.
 
+### Per-nucleus lookup
+
+`predict_nmr_shifts_for_nucleus` accepts any label from
+`NmrNucleus::supported_labels`, case-insensitively and in either mass-number
+order (`13C`, `C13`), plus element names (`carbon`) and aliases (`proton`).
+The lookup filters atoms by atomic number, so a valid nucleus with no matching
+atom returns an empty list rather than an error. Empty or malformed SMILES and
+unknown nucleus labels are errors (`ValueError` in Python, `{"error": ...}` in
+WASM). Isotope abundances are not modeled: `2H`, `13C`, `35Cl` and the other
+isotope labels report relative shifts for every atom of that element. The
+isotope labels use the documented relative offsets and lower confidence for
+quadrupolar/less-common nuclei.
+
 ### Chemical Shift Prediction
 
 The predicted shift for atom $i$ is a combination of:

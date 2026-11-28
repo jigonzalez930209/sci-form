@@ -1230,11 +1230,15 @@ cover the whole registry.
 ### `predict_nmr_shifts_for_nucleus`
 
 ```python
-def predict_nmr_shifts_for_nucleus(smiles: str, nucleus: str) -> NucleusShiftSeries
+def predict_nmr_shifts_for_nucleus(smiles: str, nucleus: str) -> list[ChemicalShift]
 ```
 
 Shifts for one requested nucleus, including the expanded registry (`2H`, `35Cl`, `79Br`,
-`195Pt`, `207Pb`, …).
+`195Pt`, `207Pb`, …). The nucleus label is case-insensitive and accepts either mass-number
+order (`13C`, `C13`), element names (`carbon`) and aliases (`proton`). A valid nucleus with
+no matching atom returns an empty list; an empty/malformed SMILES or an unknown nucleus
+raises `ValueError`. Isotope abundances are not modeled: `2H` reports a relative shift for
+every hydrogen position.
 
 > **Deprecated alias:** `nmr_shifts_for_nucleus` → `predict_nmr_shifts_for_nucleus`.
 

@@ -762,6 +762,33 @@ def test_nmr_shifts():
     assert len(result.c_shifts) > 0
 
 
+def test_nmr_shifts_for_nucleus_contract():
+    h = sci_form.predict_nmr_shifts_for_nucleus("CCO", "1H")
+    assert isinstance(h, list) and len(h) == 6
+    assert h[0].shift_ppm == pytest.approx(0.9, abs=1e-12)
+    assert h[0].environment == "sp3_methyl"
+
+    carbon = sci_form.predict_nmr_shifts_for_nucleus("CCO", "13C")
+    assert [shift.shift_ppm for shift in carbon] == pytest.approx([20.0, 36.9], abs=1e-12)
+
+    deuterium = sci_form.predict_nmr_shifts_for_nucleus("CCO", "2H")
+    assert len(deuterium) == 6
+    assert deuterium[0].shift_ppm == pytest.approx(0.95, abs=1e-12)
+    assert deuterium[0].environment.endswith("_relative")
+    assert len(sci_form.predict_nmr_shifts_for_nucleus("CCO", "proton")) == 6
+    assert sci_form.predict_nmr_shifts_for_nucleus("CCO", "35Cl") == []
+
+    chlorine = sci_form.predict_nmr_shifts_for_nucleus("[Cl]", "35Cl")
+    assert len(chlorine) == 1
+    assert chlorine[0].shift_ppm == pytest.approx(-25.5, abs=1e-12)
+
+    for smiles in ("", "not_a_smiles"):
+        with pytest.raises(ValueError):
+            sci_form.predict_nmr_shifts_for_nucleus(smiles, "1H")
+    with pytest.raises(ValueError):
+        sci_form.predict_nmr_shifts_for_nucleus("CCO", "nope")
+
+
 def test_nmr_couplings():
     assert len(sci_form.nmr_couplings("CCO", CCO)) > 0
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]

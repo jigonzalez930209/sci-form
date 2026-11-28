@@ -774,6 +774,11 @@ pub fn predict_nmr_shifts_for_nucleus(
 
 Predict shifts for one specific nucleus. This is the direct entry point for the expanded registry, including nuclei such as `2H`, `35Cl`, `79Br`, `195Pt`, and `207Pb`.
 
+`nucleus` is case-insensitive and accepts either mass-number order (`13C`/`C13`), element
+names (`carbon`) and aliases (`proton`). An empty or malformed SMILES and an unknown nucleus
+return `Err`; a valid nucleus with no matching atom returns an empty vector. Isotope
+abundances are not modeled, so `2H` returns a relative shift for every hydrogen position.
+
 The fast path remains most accurate for ¹H and ¹³C. Other nuclei are screening-level relative estimates intended to show rough trend and neighborhood sensitivity.
 
 ```rust

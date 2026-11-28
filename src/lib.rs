@@ -2524,10 +2524,25 @@ pub fn predict_nmr_shifts_with_hose_database(
 }
 
 /// Predict chemical shifts for a specific NMR nucleus from SMILES.
+///
+/// `nucleus` accepts the labels listed by [`nmr::NmrNucleus::supported_labels`]
+/// (for example `"1H"`, `"13C"`, `"35Cl"`, `"195Pt"`), in either mass-number
+/// order and case-insensitively.
+///
+/// # Errors
+///
+/// Returns `Err` for an empty or malformed SMILES, or for a nucleus label that
+/// is not supported. A valid nucleus with no matching atom in the molecule
+/// returns an empty vector.
 pub fn predict_nmr_shifts_for_nucleus(
     smiles: &str,
     nucleus: &str,
 ) -> Result<Vec<nmr::ChemicalShift>, SciFormError> {
+    if smiles.is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let nucleus = parse_nmr_nucleus(nucleus)?;
     Ok(nmr::predict_chemical_shifts_for_nucleus(&mol, nucleus))

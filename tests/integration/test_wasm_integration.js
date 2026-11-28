@@ -2235,6 +2235,30 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   }
 });
 
+test('NMR shifts for one nucleus validate labels and SMILES', () => {
+  const h = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '1H'));
+  assert(Array.isArray(h) && h.length === 6, 'H shifts');
+  assert(Math.abs(h[0].shift_ppm - 0.9) < 1e-12 && h[0].environment === 'sp3_methyl', 'H shift payload');
+
+  const carbon = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '13C'));
+  assert(carbon.length === 2 && Math.abs(carbon[0].shift_ppm - 20) < 1e-12, 'C shifts');
+
+  const deuterium = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '2H'));
+  assert(deuterium.length === 6 && Math.abs(deuterium[0].shift_ppm - 0.95) < 1e-12, 'D shifts');
+  assert(deuterium[0].environment.endsWith('_relative'), 'D environment');
+
+  const chlorine = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('[Cl]', '35Cl'));
+  assert(chlorine.length === 1 && Math.abs(chlorine[0].shift_ppm + 25.5) < 1e-12, 'Cl shifts');
+  assert(JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '35Cl')).length === 0, 'absent nucleus');
+
+  for (const [smiles, nucleus] of [['', '1H'], ['not_a_smiles', '1H'], ['CCO', 'nope'], ['CCO', '']]) {
+    assert(
+      JSON.parse(wasm.predict_nmr_shifts_for_nucleus(smiles, nucleus)).error !== undefined,
+      `invalid nucleus lookup ${smiles}/${nucleus} must be an error`,
+    );
+  }
+});
+
 test('CPM surface and GIAO NMR validate controls', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const surface = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, -5.5, -3.5, 10, 78.5));

@@ -781,6 +781,42 @@ fn test_nmr_shifts_for_expanded_nuclei() {
 }
 
 #[test]
+fn test_nmr_shifts_for_nucleus_contract_and_empty_smiles() {
+    let h = sci_form::predict_nmr_shifts_for_nucleus("CCO", "1H").unwrap();
+    assert_eq!(h.len(), 6);
+    assert!((h[0].shift_ppm - 0.9).abs() < 1e-12);
+    assert_eq!(h[0].environment, "sp3_methyl");
+
+    let carbon = sci_form::predict_nmr_shifts_for_nucleus("CCO", "13C").unwrap();
+    assert_eq!(carbon.len(), 2);
+    assert!((carbon[0].shift_ppm - 20.0).abs() < 1e-12);
+    assert!((carbon[1].shift_ppm - 36.9).abs() < 1e-12);
+
+    let deuterium = sci_form::predict_nmr_shifts_for_nucleus("CCO", "2H").unwrap();
+    assert_eq!(deuterium.len(), 6);
+    assert!((deuterium[0].shift_ppm - 0.95).abs() < 1e-12);
+    assert!(deuterium[0].environment.ends_with("_relative"));
+    assert!(
+        sci_form::predict_nmr_shifts_for_nucleus("CCO", "proton")
+            .unwrap()
+            .len()
+            == 6
+    );
+
+    let chlorine = sci_form::predict_nmr_shifts_for_nucleus("[Cl]", "35Cl").unwrap();
+    assert_eq!(chlorine.len(), 1);
+    assert!((chlorine[0].shift_ppm + 25.5).abs() < 1e-12);
+    assert!(sci_form::predict_nmr_shifts_for_nucleus("CCO", "35Cl")
+        .unwrap()
+        .is_empty());
+
+    for smiles in ["", "not_a_smiles"] {
+        assert!(sci_form::predict_nmr_shifts_for_nucleus(smiles, "1H").is_err());
+    }
+    assert!(sci_form::predict_nmr_shifts_for_nucleus("CCO", "nope").is_err());
+}
+
+#[test]
 fn test_nmr_cerium_has_no_shift() {
     let result = sci_form::predict_nmr_shifts("[Ce]").expect("Ce SMILES should parse");
     assert!(

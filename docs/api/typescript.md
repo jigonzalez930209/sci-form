@@ -947,7 +947,11 @@ function predict_nmr_shifts_for_nucleus(smiles: string, nucleus: string): string
 ```
 
 Returns a JSON array of `ChemicalShift` for the requested nucleus — `2H`, `35Cl`, `79Br`,
-`195Pt`, `207Pb`, …
+`195Pt`, `207Pb`, …. Labels are case-insensitive and accept either order (`13C`/`C13`),
+element names (`carbon`) and aliases (`proton`). A valid nucleus with no matching atom
+returns `[]`; empty/malformed SMILES or an unknown nucleus returns `{"error": ...}`.
+Isotope abundances are not modeled, so `2H` reports a relative shift for every hydrogen
+position.
 
 ### `predict_nmr_couplings`
 
