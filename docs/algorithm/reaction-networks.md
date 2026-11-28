@@ -205,6 +205,17 @@ WASM returns `{"error": "..."}`. Deserialized template rules are canonicalised
 before matching, so `OCC` matches the canonical `CCO` species and an invalid
 fragment is rejected instead of silently producing no match.
 
+### Template-network validation
+
+`TemplateNetworkConfig::discover` (also exported on the JSON surfaces as
+`discover_template_network`, with `discover_reaction_network` kept as a
+compatibility name) rejects empty initial-species SMILES, empty rule
+reactant/product SMILES, duplicate rule names, a non-finite/negative barrier,
+a non-positive prefactor, and empty rule lists. `max_depth` is capped at **64**
+and `max_species` at **100,000**; larger values are validation errors rather
+than unbounded BFS allocations. Rule SMILES are canonicalised before matching,
+so `OCC` and `CCO` are the same reactant.
+
 ## Limitations
 
 - Template rules are explicit; `SmirksRule` supports one-component mapped

@@ -2568,6 +2568,9 @@ def test_reaction_network_discovery_validates_rules():
     }
     network = json.loads(sci_form.discover_reaction_network(json.dumps(config)))
     assert [s["smiles"] for s in network["species"]] == ["C", "CC"]
+    assert json.loads(
+        sci_form.discover_template_network(json.dumps(config))
+    ) == network
     assert len(network["edges"]) == 1
     assert network["edges"][0]["barrier_ev"] == 0.05
 
@@ -2578,6 +2581,8 @@ def test_reaction_network_discovery_validates_rules():
         {**config["rules"][0], "prefactor_s_inv": 0.0},
         {**config["rules"][0], "reactants": ["Q"]},
         {**config["rules"][0], "products": ["Q"]},
+        {**config["rules"][0], "reactants": [""]},
+        {**config["rules"][0], "products": ["   "]},
     ]:
         with pytest.raises(ValueError):
             sci_form.discover_reaction_network(
@@ -2588,9 +2593,15 @@ def test_reaction_network_discovery_validates_rules():
         {"rules": []},
         {"max_depth": 0},
         {"max_species": 0},
+        {"initial_species": [""]},
+        {"rules": [config["rules"][0], config["rules"][0]]},
+        {"max_depth": 65},
+        {"max_species": 100_001},
     ]:
         with pytest.raises(ValueError):
             sci_form.discover_reaction_network(json.dumps({**config, **patch}))
+        with pytest.raises(ValueError):
+            sci_form.discover_template_network(json.dumps({**config, **patch}))
     with pytest.raises(ValueError):
         sci_form.discover_reaction_network("notjson")
 

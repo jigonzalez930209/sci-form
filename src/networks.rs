@@ -20,6 +20,11 @@ use crate::graph::Molecule;
 use crate::kinetics::{ElementaryStep, ThermodynamicState};
 use crate::kmc::{KmcConfig, KmcSpecies, KmcStep};
 
+/// Upper bound on BFS depth accepted by network discovery.
+pub const MAX_NETWORK_DEPTH: usize = 64;
+/// Upper bound on the number of discovered species.
+pub const MAX_NETWORK_SPECIES: usize = 100_000;
+
 /// A discovery rule.
 pub trait ReactionRule {
     /// Stable rule name.
@@ -100,6 +105,15 @@ impl TemplateRule {
         if reactants.is_empty() || products.is_empty() {
             return Err(SciFormError::validation(
                 "a rule needs at least one reactant and one product",
+            ));
+        }
+        if reactants
+            .iter()
+            .chain(products)
+            .any(|smiles| smiles.trim().is_empty())
+        {
+            return Err(SciFormError::validation(
+                "rule reactant and product SMILES must not be empty",
             ));
         }
         if !barrier_ev.is_finite() || barrier_ev < 0.0 {
@@ -454,6 +468,37 @@ impl TemplateNetworkConfig {
     /// as `OCC` matches the canonical `CCO` species and an invalid SMILES
     /// fragment is rejected instead of silently never matching.
     pub fn discover(&self) -> Result<ReactionNetwork, SciFormError> {
+        let mut names = HashSet::with_capacity(self.rules.len());
+        for rule in &self.rules {
+            if rule.name.trim().is_empty() {
+                return Err(SciFormError::validation("rule name must not be empty"));
+            }
+            if !names.insert(rule.name.as_str()) {
+                return Err(SciFormError::validation(format!(
+                    "duplicate rule name '{}'",
+                    rule.name
+                )));
+            }
+            if rule
+                .reactants
+                .iter()
+                .chain(rule.products.iter())
+                .any(|smiles| smiles.trim().is_empty())
+            {
+                return Err(SciFormError::validation(
+                    "rule reactant and product SMILES must not be empty",
+                ));
+            }
+        }
+        if self
+            .initial_species
+            .iter()
+            .any(|smiles| smiles.trim().is_empty())
+        {
+            return Err(SciFormError::validation(
+                "initial species SMILES must not be empty",
+            ));
+        }
         let mut rules: Vec<Box<dyn ReactionRule>> = Vec::with_capacity(self.rules.len());
         for rule in &self.rules {
             let reactants = rule
@@ -498,6 +543,27 @@ pub fn discover_reaction_network(
     if config.max_depth == 0 || config.max_species == 0 {
         return Err(SciFormError::validation(
             "max_depth and max_species must be >= 1",
+        ));
+    }
+    if config.max_depth > MAX_NETWORK_DEPTH {
+        return Err(SciFormError::validation(format!(
+            "max_depth {} exceeds the maximum {MAX_NETWORK_DEPTH}",
+            config.max_depth
+        )));
+    }
+    if config.max_species > MAX_NETWORK_SPECIES {
+        return Err(SciFormError::validation(format!(
+            "max_species {} exceeds the maximum {MAX_NETWORK_SPECIES}",
+            config.max_species
+        )));
+    }
+    if config
+        .initial_species
+        .iter()
+        .any(|smiles| smiles.trim().is_empty())
+    {
+        return Err(SciFormError::validation(
+            "initial species SMILES must not be empty",
         ));
     }
     for rule in &config.rules {
@@ -812,6 +878,45 @@ mod tests {
             };
             assert!(broken.discover().is_err());
         }
+    }
+
+    #[test]
+    fn template_config_rejects_empty_species_duplicate_names_and_caps() {
+        let rule = TemplateRule::new("r", &["C"], &["CC"], 0.1, None).unwrap();
+        let base = TemplateNetworkConfig {
+            initial_species: vec!["C".into()],
+            rules: vec![rule.clone()],
+            max_depth: 1,
+            max_species: 10,
+        };
+
+        for config in [
+            TemplateNetworkConfig {
+                initial_species: vec!["".into()],
+                ..base.clone()
+            },
+            TemplateNetworkConfig {
+                initial_species: vec!["   ".into()],
+                ..base.clone()
+            },
+            TemplateNetworkConfig {
+                rules: vec![rule.clone(), rule.clone()],
+                ..base.clone()
+            },
+            TemplateNetworkConfig {
+                max_depth: MAX_NETWORK_DEPTH + 1,
+                ..base.clone()
+            },
+            TemplateNetworkConfig {
+                max_species: MAX_NETWORK_SPECIES + 1,
+                ..base.clone()
+            },
+        ] {
+            assert!(config.discover().is_err());
+        }
+
+        assert!(TemplateRule::new("r", &[""], &["CC"], 0.1, None).is_err());
+        assert!(TemplateRule::new("r", &["C"], &["  "], 0.1, None).is_err());
     }
 
     #[test]

@@ -2158,7 +2158,7 @@ These functions are exposed by the Python package when the matching Cargo featur
 | 3D-RISM | `alpha-rism` | `solve_3d_rism` | — |
 | GCMC | always built | `compute_gcmc_isotherm` | — |
 | kMC | always built | `run_kinetic_monte_carlo` | — |
-| Reaction networks | always built | `discover_reaction_network`, `refine_barrier_with_gsm` | — |
+| Reaction networks | always built | `discover_reaction_network`, `discover_template_network`, `refine_barrier_with_gsm` | — |
 | Conformal/active learning | always built | `conformal_calibrate`, `active_learning_propose` | — |
 | PBE0 | `alpha-dft-hybrid` | `compute_pbe0_energy` | — |
 | All-nuclide NMR | `alpha-nmr-all` | `active_nmr_isotopes`, `compute_all_nmr` | — |

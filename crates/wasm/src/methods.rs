@@ -129,6 +129,11 @@ pub fn discover_reaction_network(config_json: &str) -> String {
     }
 }
 
+/// Canonical alias of [`discover_reaction_network`] for template-rule JSON.
+#[wasm_bindgen]
+pub fn discover_template_network(config_json: &str) -> String {
+    discover_reaction_network(config_json)
+}
 #[cfg(feature = "alpha-raman")]
 /// Raman activities from the response polarizability and UFF modes.
 #[wasm_bindgen]

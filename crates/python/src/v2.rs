@@ -281,6 +281,13 @@ fn compute_gcmc_isotherm(
 ///
 /// `config_json` is the serialized `TemplateNetworkConfig`. Returns
 /// `ReactionNetwork` as JSON.
+/// Canonical alias of [`discover_reaction_network`] for the template-rule
+/// configuration.
+#[pyfunction]
+fn discover_template_network(config_json: &str) -> PyResult<String> {
+    discover_reaction_network(config_json)
+}
+
 #[pyfunction]
 fn discover_reaction_network(config_json: &str) -> PyResult<String> {
     let config: sci_form_core::networks::TemplateNetworkConfig =
@@ -583,6 +590,7 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_qmmm_energy, m)?)?;
     m.add_function(wrap_pyfunction!(compute_gcmc_isotherm, m)?)?;
     m.add_function(wrap_pyfunction!(discover_reaction_network, m)?)?;
+    m.add_function(wrap_pyfunction!(discover_template_network, m)?)?;
     m.add_function(wrap_pyfunction!(run_kinetic_monte_carlo, m)?)?;
     m.add_function(wrap_pyfunction!(refine_barrier_with_gsm, m)?)?;
     m.add_function(wrap_pyfunction!(run_uff_metadynamics, m)?)?;

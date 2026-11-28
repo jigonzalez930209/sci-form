@@ -1957,7 +1957,7 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `solve_3d_rism` | `alpha-rism` |
 | `compute_gcmc_isotherm` | always built |
 | `run_kinetic_monte_carlo` | always built |
-| `discover_reaction_network`, `refine_barrier_with_gsm` | always built |
+| `discover_reaction_network`, `discover_template_network`, `refine_barrier_with_gsm` | always built |
 | `conformal_calibrate`, `active_learning_propose` | always built |
 | `compute_pbe0_energy` | `alpha-dft-hybrid` |
 | `active_nmr_isotopes`, `compute_all_nmr` | `alpha-nmr-all` |

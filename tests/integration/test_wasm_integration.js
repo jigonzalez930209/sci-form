@@ -1601,12 +1601,19 @@ test('Reaction-network discovery validates deserialized rules', () => {
   };
   const network = JSON.parse(wasm.discover_reaction_network(JSON.stringify(config)));
   assert(network.species.length === 2, `species = ${network.species.length}`);
+  assert(
+    JSON.stringify(JSON.parse(wasm.discover_template_network(JSON.stringify(config)))) ===
+      JSON.stringify(network),
+    'discover_template_network alias',
+  );
   assert(network.edges[0].barrier_ev === 0.05, 'barrier');
   for (const rule of [
     { ...config.rules[0], barrier_ev: -1 },
     { ...config.rules[0], reactants: [] },
     { ...config.rules[0], products: [] },
     { ...config.rules[0], prefactor_s_inv: 0 },
+    { ...config.rules[0], reactants: [''] },
+    { ...config.rules[0], products: ['   '] },
   ]) {
     const result = JSON.parse(
       wasm.discover_reaction_network(JSON.stringify({ ...config, rules: [rule] })),
@@ -1618,6 +1625,10 @@ test('Reaction-network discovery validates deserialized rules', () => {
     { rules: [] },
     { max_depth: 0 },
     { max_species: 0 },
+    { initial_species: [''] },
+    { rules: [config.rules[0], config.rules[0]] },
+    { max_depth: 65 },
+    { max_species: 100001 },
   ]) {
     assert(
       JSON.parse(
@@ -1642,10 +1653,12 @@ test('Reaction-network discovery validates deserialized rules', () => {
       'invalid SMILES in a rule must be an error',
     );
   }
-  assert(
-    JSON.parse(wasm.discover_reaction_network('notjson')).error !== undefined,
-    'invalid JSON must be an error',
-  );
+  for (const fn of ['discover_reaction_network', 'discover_template_network']) {
+    assert(
+      JSON.parse(wasm[fn]('notjson')).error !== undefined,
+      `${fn} invalid JSON must be an error`,
+    );
+  }
 });
 
 test('Raman, VCD and ROA report finite modes', () => {

@@ -161,22 +161,22 @@ regression test. Python/WASM parity is noted where the binding exists.
 | LIB-153 | `assemble_framework` (Rust/Python/WASM) | FIXED | **Behaviour:** the `pcu`/Zn/octahedral/10 Å unit cell has 7 atoms (`[6, 30]`), and `supercell=2` returns 56 atoms (8×). **Fixes:** Python/WASM accepted `metal=0`/`119` and emitted invalid atomic numbers; `lattice_a=0/-10/NaN` produced a singular cell with `null` fractional coordinates; `supercell=0` divided by zero, `-1` aborted WASM, and `1.5` was truncated. Both wrappers now validate `metal` as an integer in `1..=118`, `lattice_a` finite/positive and `supercell` as an integer `>= 1`, route through `assemble_framework_with_linkers_checked` (SBU/cell/topology validation) and cap the replicated structure at **1,000,000 atoms** with a checked `supercell³`/atom-count calculation. The Rust unchecked single-linker entry point keeps its documented precondition; the new `MAX_FRAMEWORK_ATOMS` constant is the shared cap. **Docs:** [materials assembly](/algorithm/materials-assembly) documents the wrapper preflight, the atom cap and the `n³` scaling; Python/TypeScript API pages document the accepted ranges. **Tests:** expanded Python `test_assemble_framework` (valid 7/56 atoms, finite coordinates/elements, invalid metal/cell/supercell/cap) and new Node framework-assembly matrix. |
 | LIB-154 | `compute_pm3_gradient` (Rust/Python/WASM) | FIXED | **Behaviour:** water gives `energy=-324.8987548272898 eV`, `heat_of_formation=-53.234594942110505 kcal/mol`, three finite gradients and a net per-component gradient below `1e-3 eV/Å`. **Fixes:** the root validated only geometry, so `Z=0`/`Z=119` reached the PM3 solver and Python surfaced `RuntimeError`; it now validates `1..=118` before differentiation and maps through `core_error`, so invalid elements are `ValueError`. Python took `elements: Vec<u8>` (`-1`/large values gave `OverflowError` or reached the solver); it now takes signed integers, validates `1..=118` and returns `ValueError`. The core now rejects a non-finite reference energy, heat of formation or any gradient component. **Docs:** [semiempirical gradients](/algorithm/semiempirical-gradients) documents the element/finite-output contract and measured water values; Python/TypeScript pages document the input and error taxonomy. **Tests:** new Rust `test_compute_pm3_gradient_water_and_validation`, expanded Python `test_pm3_gradient` (exact values, net force, invalid elements, length mismatch), expanded Node PM3-gradient matrix. |
 | LIB-155 | `compute_xtb_gradient` (Rust/Python/WASM) | FIXED | **Behaviour:** water gives `energy=-137.97181114461645 eV`, three finite gradients and a net per-component gradient below `1e-3 eV/Å`. **Fixes:** the root validated only geometry, so `Z=0`/`Z=119` reached GFN2 and Python surfaced `RuntimeError`; it now validates `1..=118` and maps through `core_error`, making invalid elements `ValueError` (He remains unsupported). Python took `elements: Vec<u8>` (negative/large values gave `OverflowError`); it now takes signed integers and validates the range. The core rejects a non-finite reference energy or gradient component. **Docs:** [semiempirical gradients](/algorithm/semiempirical-gradients) records the measured GFN2 value and the element/finite-output contract; Python/TypeScript pages document the errors. **Tests:** new Rust `test_compute_xtb_gradient_water_and_validation`, expanded Python `test_xtb_gradient` (exact energy, net force, invalid elements, length mismatch), expanded Node xTB-gradient matrix. |
+| LIB-156 | `discover_template_network` / template-network discovery (Rust/Python/WASM) | FIXED | **Behaviour:** the `C → CC` template network returns species `[C, CC]`, one edge with `barrier_ev=0.05`, and `discover_template_network` is byte-identical to the compatibility `discover_reaction_network` JSON on Python/WASM. Rule `OCC` is canonicalised to `CCO`. **Fixes:** an empty initial species (`""` or whitespace) was accepted and produced a network whose only species was `"smiles":""`; empty rule reactant/product SMILES were also accepted. `TemplateNetworkConfig::discover` now rejects empty/whitespace initial species and rule SMILES, duplicate rule names and non-empty-rule-name violations before BFS. Added `MAX_NETWORK_DEPTH=64` and `MAX_NETWORK_SPECIES=100_000` caps so a huge JSON configuration cannot request unbounded BFS memory. Python and WASM gained the canonical `discover_template_network` export (the JSON config is a `TemplateNetworkConfig`) while keeping `discover_reaction_network` as the compatibility name. **Docs:** [reaction networks](/algorithm/reaction-networks) documents the empty/duplicate/cap contract and both export names; Python/TypeScript feature tables list the canonical alias. **Tests:** new Rust `template_config_rejects_empty_species_duplicate_names_and_caps`, expanded Python reaction-network test (alias equality, empty species/rule SMILES, duplicate names, depth/species caps) and Node template-network matrix. |
 
 ## Inventory reconciliation (2026-11-28)
 
 The machine-generated `export-inventory.md` lists 115 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
-the reconciliation queue itself) leaves **11 Rust / 20 Python / 48 WASM**
+the reconciliation queue itself) leaves **10 Rust / 19 Python / 47 WASM**
 names not mentioned verbatim. This is an upper bound: several are deprecated
 aliases, `*_seed64`/`*_typed`/`*_wasm` spellings, or commands already audited
 through the 120-row CLI inventory.
 
-Of the 11 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
+Of the 10 Rust names, six are CLI-covered (`compute_gfn1`, `compute_gfn2`,
 `compute_pm3`, `compute_xtb`, `create_unit_cell`, `write_cif`). The
 library-only canonical candidates still without a dedicated row are:
 
-- `discover_template_network`
 - `predict_ensemble`
 - `predict_ensemble_from_smiles`
 - `predict_nmr_shifts`
@@ -200,6 +200,7 @@ Audited from this queue since the previous reconciliation:
 - LIB-153: `assemble_framework`.
 - LIB-154: `compute_pm3_gradient`.
 - LIB-155: `compute_xtb_gradient`.
+- LIB-156: `discover_template_network` / template-network discovery.
 
 CLI-covered names are not repeated as library-only rows. Chart builders and
 periodic validation helpers keep their existing LIB-076–LIB-083 coverage.

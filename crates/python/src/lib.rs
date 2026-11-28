@@ -367,6 +367,7 @@ pub(crate) const __ALL_EXPERIMENTAL__: &[&str] = &[
     "compute_qmmm_energy",
     "compute_gcmc_isotherm",
     "discover_reaction_network",
+    "discover_template_network",
     "run_kinetic_monte_carlo",
     "refine_barrier_with_gsm",
     "run_uff_metadynamics",
