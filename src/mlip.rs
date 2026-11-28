@@ -413,6 +413,73 @@ mod tests {
         assert!((result.forces_kcal_mol_per_angstrom[1][1] - 23.060_548_867).abs() < 1e-12);
     }
 
+    struct RawModel {
+        manifest: MlipManifest,
+        energy: f64,
+        forces: Vec<[f64; 3]>,
+    }
+
+    impl MlipModel for RawModel {
+        fn manifest(&self) -> &MlipManifest {
+            &self.manifest
+        }
+
+        fn evaluate(
+            &self,
+            _elements: &[u8],
+            _positions_angstrom: &[[f64; 3]],
+            _cell: Option<&[[f64; 3]; 3]>,
+        ) -> Result<MlipResult, SciFormError> {
+            Ok(MlipResult {
+                energy_kcal_mol: self.energy,
+                forces_kcal_mol_per_angstrom: self.forces.clone(),
+                stress_kcal_mol_per_angstrom3: None,
+                model: self.manifest.name.clone(),
+            })
+        }
+    }
+
+    #[test]
+    fn root_wrapper_validates_manifest_geometry_and_result() {
+        let model = lj_model();
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        assert!(crate::evaluate_mlip(&model, &[8, 1], &positions, None).is_ok());
+        assert!(crate::evaluate_mlip(&model, &[6, 1], &positions, None).is_err());
+        assert!(crate::evaluate_mlip(&model, &[8, 1], &positions[..1], None).is_err());
+        assert!(crate::evaluate_mlip(&model, &[], &[], None).is_err());
+        assert!(crate::evaluate_mlip(&model, &[0, 1], &positions, None).is_err());
+
+        let mut bad_manifest = manifest();
+        bad_manifest.cutoff_angstrom = 0.0;
+        let bad_manifest_model = RawModel {
+            manifest: bad_manifest,
+            energy: 0.0,
+            forces: vec![[0.0; 3]; 2],
+        };
+        assert!(crate::evaluate_mlip(&bad_manifest_model, &[8, 1], &positions, None).is_err());
+
+        let nan_model = RawModel {
+            manifest: manifest(),
+            energy: f64::NAN,
+            forces: vec![[0.0; 3]; 2],
+        };
+        assert!(crate::evaluate_mlip(&nan_model, &[8, 1], &positions, None).is_err());
+
+        let short_model = RawModel {
+            manifest: manifest(),
+            energy: 0.0,
+            forces: vec![[0.0; 3]],
+        };
+        assert!(crate::evaluate_mlip(&short_model, &[8, 1], &positions, None).is_err());
+
+        let nan_force_model = RawModel {
+            manifest: manifest(),
+            energy: 0.0,
+            forces: vec![[f64::NAN, 0.0, 0.0], [0.0; 3]],
+        };
+        assert!(crate::evaluate_mlip(&nan_force_model, &[8, 1], &positions, None).is_err());
+    }
+
     #[test]
     fn invalid_cells_are_rejected() {
         let model = lj_model();

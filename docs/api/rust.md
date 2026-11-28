@@ -1557,7 +1557,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::embed_batch` | Batch-embed multiple SMILES in parallel. |
 | `sci_form::embed_batch` | Batch-embed multiple SMILES sequentially (no rayon dependency). |
 | `sci_form::embed_diverse` | Generate multiple conformers for a SMILES and filter by Butina RMSD clustering. |
-| `sci_form::evaluate_mlip` | Evaluate a user-supplied MLIP model through the documented contract. |
+| `sci_form::evaluate_mlip` | Evaluate a user-supplied MLIP model through the documented contract; validates manifest, geometry, coverage and finite results. |
 | `sci_form::get_eht_support` |  |
 | `sci_form::get_system_capabilities` |  |
 | `sci_form::get_system_method_plan` |  |

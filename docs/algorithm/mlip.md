@@ -23,6 +23,15 @@ flowchart LR
     G --> H[MlipResult]
 ```
 
+## Root entry point
+
+`evaluate_mlip(model, elements, positions, cell)` validates the model manifest,
+the non-empty finite `3N` geometry, atomic numbers (`1..=118`) and element
+coverage before delegation. It then rejects a non-finite energy, a force array
+whose length is not `N` or contains a non-finite component, a non-finite stress
+tensor, and a manifest that declares stress when the model returns none.
+`MlipOnnx::evaluate` applies the same finite checks to its tensor outputs.
+
 ## Contract
 
 A model evaluates

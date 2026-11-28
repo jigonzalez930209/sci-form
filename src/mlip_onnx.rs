@@ -135,6 +135,14 @@ impl MlipModel for MlipOnnx {
                 n * 3
             )));
         }
+        if !energy_values[0].is_finite() {
+            return Err(SciFormError::numerical("the ONNX energy is not finite"));
+        }
+        if force_values.iter().any(|value| !value.is_finite()) {
+            return Err(SciFormError::numerical(
+                "the ONNX forces contain a non-finite value",
+            ));
+        }
 
         let factor = self.manifest.energy_unit.to_kcal_mol();
         let (force_chunks, _) = force_values.as_chunks::<3>();

@@ -3706,7 +3706,48 @@ pub fn evaluate_mlip(
     positions_angstrom: &[[f64; 3]],
     cell: Option<&[[f64; 3]; 3]>,
 ) -> Result<mlip::MlipResult, SciFormError> {
-    model.evaluate(elements, positions_angstrom, cell)
+    let manifest = model.manifest();
+    manifest.validate()?;
+    validation::validate_geometry(elements, positions_angstrom)?;
+    validation::validate_atomic_numbers(elements)?;
+    if !manifest.covers(elements) {
+        let missing: Vec<u8> = elements
+            .iter()
+            .copied()
+            .filter(|z| !manifest.elements.contains(z))
+            .collect();
+        return Err(SciFormError::unsupported(format!(
+            "model '{}' does not cover element(s) {missing:?}",
+            manifest.name
+        )));
+    }
+    let result = model.evaluate(elements, positions_angstrom, cell)?;
+    if !result.energy_kcal_mol.is_finite() {
+        return Err(SciFormError::numerical("MLIP energy is not finite"));
+    }
+    if result.forces_kcal_mol_per_angstrom.len() != elements.len()
+        || result
+            .forces_kcal_mol_per_angstrom
+            .iter()
+            .any(|force| force.iter().any(|value| !value.is_finite()))
+    {
+        return Err(SciFormError::numerical(
+            "MLIP forces must contain one finite vector per atom",
+        ));
+    }
+    if let Some(stress) = result.stress_kcal_mol_per_angstrom3 {
+        if stress
+            .iter()
+            .any(|row| row.iter().any(|value| !value.is_finite()))
+        {
+            return Err(SciFormError::numerical("MLIP stress is not finite"));
+        }
+    } else if manifest.supports_stress {
+        return Err(SciFormError::numerical(
+            "MLIP manifest declares stress but the model returned none",
+        ));
+    }
+    Ok(result)
 }
 
 /// Run two-dimensional OPES with self-consistent kernel weights.
