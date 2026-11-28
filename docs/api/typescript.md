@@ -297,6 +297,8 @@ function compute_charges_configured(
 ```
 
 Same `ChargeResult` payload with an explicit convergence configuration.
+`max_iter` must be an integer >= 1; empty/whitespace or malformed SMILES and
+negative/fractional/non-finite `max_iter` return `{"error": ...}`.
 
 ### `compute_sasa`
 

@@ -2262,11 +2262,11 @@ test('Gasteiger charges validate SMILES and configuration', () => {
   assert(configured.iterations === 6 && configured.converged === false, 'configured iterations');
   assert(Math.abs(configured.charges[0] + 0.04182525705714308) < 1e-12, 'configured first charge');
 
-  for (const smiles of ['Q', 'C(', 'C1CC']) {
+  for (const smiles of ['', '   ', 'Q', 'C(', 'C1CC']) {
     assert(JSON.parse(wasm.compute_charges(smiles)).error !== undefined, `bad SMILES ${smiles}`);
     assert(JSON.parse(wasm.compute_charges_configured(smiles, 6, 0.5, 1e-10)).error !== undefined, `bad configured SMILES ${smiles}`);
   }
-  for (const args of [[0, 0.5, 1e-10], [6, 0, 1e-10], [6, 1.5, 1e-10], [6, Number.NaN, 1e-10], [6, 0.5, -1], [6, 0.5, Number.NaN]]) {
+  for (const args of [[-1, 0.5, 1e-10], [1.5, 0.5, 1e-10], [Number.NaN, 0.5, 1e-10], [0, 0.5, 1e-10], [6, 0, 1e-10], [6, 1.5, 1e-10], [6, Number.NaN, 1e-10], [6, 0.5, -1], [6, 0.5, Number.NaN]]) {
     assert(JSON.parse(wasm.compute_charges_configured('CCO', ...args)).error !== undefined, 'invalid Gasteiger config');
   }
 });

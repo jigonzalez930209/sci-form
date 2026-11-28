@@ -109,12 +109,15 @@ pub fn compute_dos(
 #[wasm_bindgen]
 pub fn compute_charges_configured(
     smiles: &str,
-    max_iter: usize,
+    max_iter: f64,
     initial_damping: f64,
     convergence_threshold: f64,
 ) -> String {
+    if !max_iter.is_finite() || max_iter < 1.0 || max_iter.fract() != 0.0 {
+        return json_error("max_iter must be an integer >= 1");
+    }
     let config = sci_form::charges::gasteiger::GasteigerConfig {
-        max_iter,
+        max_iter: max_iter as usize,
         initial_damping,
         convergence_threshold,
     };

@@ -1326,6 +1326,11 @@ pub fn parse(smiles: &str) -> Result<graph::Molecule, SciFormError> {
 /// assert!(charges.total_charge.abs() < 1e-6);
 /// ```
 pub fn compute_charges(smiles: &str) -> Result<charges::gasteiger::ChargeResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let n = mol.graph.node_count();
     let elements: Vec<u8> = (0..n)
@@ -4026,6 +4031,11 @@ pub fn compute_charges_configured(
     smiles: &str,
     config: &charges::gasteiger::GasteigerConfig,
 ) -> Result<charges::gasteiger::ChargeResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
     let mol = graph::Molecule::from_smiles(smiles)?;
     let n = mol.graph.node_count();
     let elements: Vec<u8> = (0..n)

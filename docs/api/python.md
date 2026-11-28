@@ -290,8 +290,8 @@ print(result.total_charge)  # -2.8e-17 e
 print(result.iterations, result.converged)  # 30 True
 ```
 
-Malformed SMILES (`Q`, `C(`, `C1CC`) raise `ValueError` with the offending
-fragment and position.
+Empty/whitespace or malformed SMILES (`""`, `Q`, `C(`, `C1CC`) raise `ValueError`
+with the offending fragment and position.
 
 > **Deprecated alias:** `charges` → `compute_charges`.
 
@@ -307,8 +307,9 @@ def compute_charges_configured(
 ```
 
 The same solver with an explicit convergence configuration: `max_iter` electronegativity
-equalisation sweeps, `initial_damping` the first damping factor (halved every iteration) and
-`convergence_threshold` the maximum charge-transfer convergence criterion.
+equalisation sweeps (integer ≥ 1), `initial_damping` the first damping factor (halved every
+iteration) and `convergence_threshold` the maximum charge-transfer convergence criterion.
+Empty/whitespace or malformed SMILES and negative/zero `max_iter` raise `ValueError`.
 
 ```python
 result = sci_form.compute_charges_configured("CCO", max_iter=12, initial_damping=0.7)

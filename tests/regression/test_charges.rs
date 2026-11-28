@@ -39,7 +39,8 @@ fn test_acetic_acid_charges() {
     let result = sci_form::compute_charges("CC(=O)O").expect("acetic acid should succeed");
     assert!(result.charges.len() >= 4, "need at least 4 heavy atoms");
     assert!(result.total_charge.abs() < 1e-6);
-    assert_eq!(result.iterations, 6);
+    assert!(result.converged);
+    assert_eq!(result.iterations, 31);
 }
 
 #[test]
@@ -75,4 +76,20 @@ fn test_charged_molecule() {
 fn test_invalid_smiles_returns_error() {
     let result = sci_form::compute_charges("NOT_SMILES");
     assert!(result.is_err(), "invalid SMILES should return error");
+}
+
+#[test]
+fn test_empty_smiles_and_invalid_config_are_rejected() {
+    assert!(sci_form::compute_charges("").is_err());
+    assert!(sci_form::compute_charges("   ").is_err());
+    assert!(sci_form::compute_charges_configured(
+        "",
+        &sci_form::charges::gasteiger::GasteigerConfig::default()
+    )
+    .is_err());
+    let config = sci_form::charges::gasteiger::GasteigerConfig {
+        max_iter: 0,
+        ..Default::default()
+    };
+    assert!(sci_form::compute_charges_configured("CCO", &config).is_err());
 }

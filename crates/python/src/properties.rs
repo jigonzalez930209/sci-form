@@ -180,12 +180,17 @@ fn compute_charges(smiles: &str) -> PyResult<ChargeResultPy> {
 #[pyo3(signature = (smiles, max_iter=6, initial_damping=0.5, convergence_threshold=1e-10))]
 fn compute_charges_configured(
     smiles: &str,
-    max_iter: usize,
+    max_iter: i64,
     initial_damping: f64,
     convergence_threshold: f64,
 ) -> PyResult<ChargeResultPy> {
+    if max_iter < 1 {
+        return Err(crate::errors::value_error(format!(
+            "max_iter must be >= 1 (got {max_iter})"
+        )));
+    }
     let config = sci_form_core::charges::gasteiger::GasteigerConfig {
-        max_iter,
+        max_iter: max_iter as usize,
         initial_damping,
         convergence_threshold,
     };

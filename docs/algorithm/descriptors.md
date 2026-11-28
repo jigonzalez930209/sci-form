@@ -126,7 +126,9 @@ give 0, and the metric is symmetric.
 
 ## Validation
 
-- Gasteiger charges sum to zero and match the RDKit fixture (F21).
+- Gasteiger charges sum to zero and match the RDKit fixture (F21). Empty/whitespace
+  SMILES are parse errors; `compute_charges_configured` requires an integer
+  `max_iter >= 1` and finite `initial_damping` in `(0, 1]`.
 - TPSA reproduces the Ertl fragment values above for N, O, P and S.
   Empty/malformed SMILES are errors; the raw Rust helper is tolerant and the
   checked variant rejects invalid elements/bonds.

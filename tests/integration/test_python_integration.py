@@ -103,7 +103,7 @@ def test_charges():
     assert sci_form.charges("CCO").total_charge == pytest.approx(
         result.total_charge, abs=1e-15
     )
-    for smiles in ["Q", "C(", "C1CC"]:
+    for smiles in ["", "   ", "Q", "C(", "C1CC"]:
         with pytest.raises(ValueError):
             sci_form.compute_charges(smiles)
 
@@ -118,6 +118,7 @@ def test_charges_configured():
     assert longer.iterations == 12
     assert longer.charges[0] == pytest.approx(-0.04183848615477239, abs=1e-12)
     for kwargs in [
+        {"max_iter": -1},
         {"max_iter": 0},
         {"initial_damping": 0.0},
         {"initial_damping": 1.5},
@@ -127,8 +128,9 @@ def test_charges_configured():
     ]:
         with pytest.raises(ValueError):
             sci_form.compute_charges_configured("CCO", **kwargs)
-    with pytest.raises(ValueError):
-        sci_form.compute_charges_configured("C1CC")
+    for smiles in ("", "   ", "C1CC"):
+        with pytest.raises(ValueError):
+            sci_form.compute_charges_configured(smiles)
 
 
 def test_sasa():
