@@ -1833,7 +1833,11 @@ def build_periodic_molecule(
 ```
 
 Build a periodic molecular graph from fractional coordinates and a unit cell. `frac_coords` is a
-list of `[x, y, z]` triples; the lattice lengths are in **Å**.
+list of `[x, y, z]` triples; the lattice lengths are in **Å**. `bond_tolerance` is the extra
+bonding tolerance in Å: omitted/`None` uses the engine default of `0.3 Å`, while `0.0` disables
+the extra tolerance. Every element must be in `1..=118`, every coordinate must be a finite
+triple, and the cell must be finite with a non-degenerate volume; otherwise `ValueError` is
+raised.
 
 ### `detect_hapticity`
 

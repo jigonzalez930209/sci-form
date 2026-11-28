@@ -1585,9 +1585,11 @@ function build_periodic_molecule(elements_json: string, frac_coords_json: string
 ```
 
 `frac_coords_json` is a JSON array of `[x, y, z]` triples and `cell_json` the JSON array
-`[a, b, c, alpha, beta, gamma]` (Å, degrees). `bond_tolerance` is extra bonding tolerance in
-Å (`0.0` = engine default). Returns
-`{elements, frac_coords, cart_coords, bonds, cell, n_atoms}`.
+`[a, b, c, alpha, beta, gamma]` (Å, degrees). `bond_tolerance` is the extra bonding tolerance in
+Å and is required on this surface: `0.0` disables the extra tolerance, while the Rust/Python
+default of `0.3 Å` is passed explicitly. Every element must be in `1..=118`, every coordinate a
+finite triple, and the cell finite with a non-degenerate volume; invalid input returns
+`{"error": ...}`. Returns `{elements, frac_coords, cart_coords, bonds, cell, n_atoms}`.
 
 ### `detect_hapticity`
 

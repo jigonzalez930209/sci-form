@@ -580,11 +580,12 @@ fn all_space_groups() -> Vec<SpaceGroupEntryPy> {
 ///
 /// `frac_coords` is a list of `[x, y, z]` fractional triples; the cell uses
 /// the same `(a, b, c, alpha, beta, gamma)` parameters as [`create_unit_cell`].
-/// `bond_tolerance` is the extra bonding tolerance in Å (default 0.3).
+/// `bond_tolerance` is the extra bonding tolerance in Å: `None` uses the
+/// engine default of 0.3 Å, while `0.0` disables the extra tolerance.
 #[pyfunction]
 #[pyo3(signature = (elements, frac_coords, a, b, c, alpha=90.0, beta=90.0, gamma=90.0, bond_tolerance=None, options=None))]
 fn build_periodic_molecule(
-    elements: Vec<u8>,
+    elements: Vec<i64>,
     frac_coords: Vec<Vec<f64>>,
     a: f64,
     b: f64,
@@ -595,6 +596,15 @@ fn build_periodic_molecule(
     bond_tolerance: Option<f64>,
     options: Option<&Bound<'_, PyDict>>,
 ) -> PyResult<PeriodicMoleculePy> {
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return Err(crate::errors::value_error(format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        )));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     // The optional `options` mapping overrides the positional arguments
     // (blocker C-M3).
     const KEYS: &[&str] = &["a", "b", "c", "alpha", "beta", "gamma", "bond_tolerance"];

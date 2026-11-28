@@ -1828,7 +1828,32 @@ def test_space_groups():
 
 
 def test_periodic_molecule_and_hapticity():
-    assert sci_form.build_periodic_molecule([6], [[0.5, 0.5, 0.5]], 10, 10, 10).n_atoms == 1
+    one = sci_form.build_periodic_molecule([6], [[0.5, 0.5, 0.5]], 10, 10, 10)
+    assert one.n_atoms == 1
+    assert one.cart_coords == [[5.0, 5.0, 5.0]]
+
+    near = sci_form.build_periodic_molecule(
+        [6, 6], [[0.0, 0.0, 0.0], [0.32, 0.0, 0.0]], 5, 5, 5
+    )
+    assert near.cart_coords == [[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]]
+    assert len(near.bonds) == 1
+    assert near.bonds[0].distance == pytest.approx(1.6, abs=1e-12)
+    zero_tol = sci_form.build_periodic_molecule(
+        [6, 6], [[0.0, 0.0, 0.0], [0.32, 0.0, 0.0]], 5, 5, 5, bond_tolerance=0.0
+    )
+    assert zero_tol.bonds == []
+
+    for args in [
+        ([0], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0),
+        ([119], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0),
+        ([6], [[0.0, 0.0]], 5.0, 5.0, 5.0),
+        ([6, 6], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0),
+        ([6], [[0.0, 0.0, 0.0]], 0.0, 5.0, 5.0),
+        ([6], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0, -0.1),
+        ([6], [[0.0, 0.0, 0.0]], 5.0, 5.0, 5.0, float("nan")),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.build_periodic_molecule(*args)
     ring = [value for i in range(1, 11) for value in (i * 1.2, 0.0, 0.0)]
     analysis = sci_form.detect_hapticity([26] + [6] * 10, [0.0, 0.0, 0.0] + ring)
     assert analysis.n_interactions >= 0

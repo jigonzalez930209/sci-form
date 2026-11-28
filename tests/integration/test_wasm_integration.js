@@ -647,6 +647,35 @@ test('EDL profiles are potential-based for every model', () => {
   }
 });
 
+test('Periodic molecules validate elements, cells and tolerance sentinel', () => {
+  const one = JSON.parse(wasm.build_periodic_molecule('[6]', '[[0.5,0.5,0.5]]', '[10,10,10,90,90,90]', 0.3));
+  assert(one.n_atoms === 1 && JSON.stringify(one.cart_coords[0]) === '[5,5,5]', 'periodic cart coords');
+
+  const near = JSON.parse(
+    wasm.build_periodic_molecule('[6,6]', '[[0,0,0],[0.32,0,0]]', '[5,5,5,90,90,90]', 0.3),
+  );
+  assert(near.bonds.length === 1 && Math.abs(near.bonds[0].distance - 1.6) < 1e-12, 'periodic bond');
+  const zeroTol = JSON.parse(
+    wasm.build_periodic_molecule('[6,6]', '[[0,0,0],[0.32,0,0]]', '[5,5,5,90,90,90]', 0.0),
+  );
+  assert(zeroTol.bonds.length === 0, 'zero tolerance means no extra tolerance');
+
+  for (const [elements, frac, cell, tol] of [
+    ['[0]', '[[0,0,0]]', '[5,5,5,90,90,90]', 0.3],
+    ['[119]', '[[0,0,0]]', '[5,5,5,90,90,90]', 0.3],
+    ['[6]', '[[0,0]]', '[5,5,5,90,90,90]', 0.3],
+    ['[6,6]', '[[0,0,0]]', '[5,5,5,90,90,90]', 0.3],
+    ['[6]', '[[0,0,0]]', '[0,5,5,90,90,90]', 0.3],
+    ['[6]', '[[0,0,0]]', '[5,5,5,90,90,90]', -0.1],
+    ['[6]', '[[0,0,0]]', '[5,5,5,90,90,90]', Number.NaN],
+  ]) {
+    assert(
+      JSON.parse(wasm.build_periodic_molecule(elements, frac, cell, tol)).error !== undefined,
+      `invalid periodic molecule ${elements}/${frac}/${cell}/${tol}`,
+    );
+  }
+});
+
 test('Space-group lookups cover all 230 ITC groups', () => {
   const first = JSON.parse(wasm.space_group_by_number(1));
   assert(first.number === 1 && first.symbol === 'P 1', 'group 1');

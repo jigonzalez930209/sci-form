@@ -137,7 +137,8 @@ pub fn all_space_groups() -> String {
 /// Build a periodic molecular graph from fractional coordinates and a unit cell.
 ///
 /// `cell_json`: JSON array `[a, b, c, alpha, beta, gamma]` (Å, degrees).
-/// `bond_tolerance`: extra bonding tolerance in Å (0 = default 0.3).
+/// `bond_tolerance`: extra bonding tolerance in Å; `0` disables the extra
+/// tolerance (the Rust default of 0.3 Å is not applied on this surface).
 #[wasm_bindgen]
 pub fn build_periodic_molecule(
     elements_json: &str,
@@ -145,10 +146,19 @@ pub fn build_periodic_molecule(
     cell_json: &str,
     bond_tolerance: f64,
 ) -> String {
-    let elements: Vec<u8> = match serde_json::from_str(elements_json) {
+    let elements: Vec<i64> = match serde_json::from_str(elements_json) {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
+    if let Some(&element) = elements
+        .iter()
+        .find(|&&element| !(1..=118).contains(&element))
+    {
+        return json_error(&format!(
+            "Invalid 'elements' value {element}. Supported atomic numbers: 1..=118."
+        ));
+    }
+    let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
     let frac_coords: Vec<[f64; 3]> = match serde_json::from_str(frac_coords_json) {
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'fractional coords'", frac_coords_json, &e)),
@@ -174,11 +184,10 @@ pub fn build_periodic_molecule(
             "bond_tolerance must be finite and >= 0 Å (got {bond_tolerance})"
         ));
     }
-    let tolerance = if bond_tolerance == 0.0 {
-        None
-    } else {
-        Some(bond_tolerance)
-    };
+    // An explicit 0 means "no extra tolerance", matching the Python wrapper
+    // and the CLI's `--bond-tolerance 0`; the Rust `None` default (0.3 Å) is
+    // not reachable through this JSON surface.
+    let tolerance = Some(bond_tolerance);
     match sci_form::periodic::build_periodic_molecule_checked(
         &elements,
         &frac_coords,
