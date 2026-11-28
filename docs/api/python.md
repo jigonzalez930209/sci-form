@@ -197,8 +197,10 @@ def embed_coords_into(smiles: str, coords: "numpy.ndarray", seed: int = 42) -> i
 
 Embed a SMILES and write the coordinates **straight into a caller-owned buffer** instead of
 copying them across the Python boundary. `coords` must be a writable, C-contiguous
-`float64` array of length `3 * num_atoms`; otherwise a `ValueError` is raised and the buffer
-is left untouched. Returns the number of atoms written.
+`float64` buffer (NumPy array, `array('d')` or memoryview) of length `3 * num_atoms`;
+read-only, non-contiguous, integer, float32 and wrong-length buffers raise `ValueError`.
+The buffer is left untouched on any error. `seed` is an unsigned 64-bit seed. Returns the
+number of atoms written.
 
 ```python
 import numpy as np, sci_form

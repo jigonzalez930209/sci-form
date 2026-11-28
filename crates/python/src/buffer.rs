@@ -85,7 +85,12 @@ impl F64Buffer {
             let ptr = uninit.as_mut_ptr();
             let flags = PYBUF_WRITABLE | PYBUF_FORMAT;
             if PyObject_GetBuffer(obj.as_ptr(), ptr, flags) != 0 {
-                return Err(PyErr::fetch(obj.py()));
+                // A read-only, non-contiguous or otherwise incompatible
+                // exporter raises BufferError; the public contract calls
+                // this caller input, so surface a ValueError with the
+                // original diagnostic instead of leaking an unexpected
+                // Python exception type.
+                return Err(PyValueError::new_err(PyErr::fetch(obj.py()).to_string()));
             }
             uninit.assume_init()
         };

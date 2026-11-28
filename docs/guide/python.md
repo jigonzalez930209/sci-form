@@ -66,7 +66,8 @@ for r in results:
 ### `embed_coords_into(smiles, coords, seed=42) → int` — zero copy
 
 Embed straight into a caller-owned NumPy buffer instead of copying the coordinates across the
-Python boundary.
+Python boundary. The buffer must be writable and C-contiguous `float64` with exactly
+`3 * num_atoms` elements; invalid buffers raise `ValueError` and are left untouched.
 
 ```python
 import numpy as np, sci_form

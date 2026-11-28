@@ -62,6 +62,35 @@ def test_embed():
     assert all(len(p) == 3 for p in positions)
 
 
+def test_embed_coords_into_zero_copy_contract():
+    from array import array
+
+    buffer = array("d", [0.0]) * 27
+    n_atoms = sci_form.embed_coords_into("CCO", buffer, seed=42)
+    assert n_atoms == 9
+    assert buffer[0] == pytest.approx(-0.8930637240409851, abs=1e-12)
+    assert buffer[1] == pytest.approx(0.06926389038562775, abs=1e-12)
+    assert buffer[2] == pytest.approx(0.06360100954771042, abs=1e-12)
+
+    short = array("d", [7.0]) * 26
+    with pytest.raises(ValueError):
+        sci_form.embed_coords_into("CCO", short, seed=42)
+    assert all(value == 7.0 for value in short)
+
+    readonly = memoryview(buffer).toreadonly()
+    with pytest.raises(ValueError):
+        sci_form.embed_coords_into("CCO", readonly, seed=42)
+    with pytest.raises(ValueError):
+        sci_form.embed_coords_into("CCO", array("f", [0.0]) * 27, seed=42)
+    with pytest.raises(ValueError):
+        sci_form.embed_coords_into("CCO", memoryview(buffer)[::2], seed=42)
+
+    untouched = array("d", [3.0]) * 27
+    with pytest.raises(ValueError):
+        sci_form.embed_coords_into("not_a_smiles", untouched, seed=42)
+    assert all(value == 3.0 for value in untouched)
+
+
 def test_embed_batch():
     results = sci_form.embed_batch(["CCO", "CCC"], seed=42)
     assert len(results) == 2
