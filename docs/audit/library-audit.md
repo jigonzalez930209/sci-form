@@ -188,7 +188,7 @@ regression test. Python/WASM parity is noted where the binding exists.
 
 ## Inventory reconciliation (2026-11-28)
 
-The machine-generated `export-inventory.md` lists 117 Rust root functions,
+The machine-generated `export-inventory.md` lists 120 Rust root functions,
 177 Python names and 240 WASM exports. A strict diff against the LIB rows,
 the CLI catalogue and the surface audit (excluding names that appear only in
 the reconciliation queue itself) leaves **0 Rust / 0 Python / 0 WASM**

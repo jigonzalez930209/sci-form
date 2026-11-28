@@ -4,13 +4,14 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (117)
+## Rust root functions (120)
 
 ```text
 analyze_graph_features
 analyze_stereo
 assemble_framework
 assemble_framework_with_linkers
+assemble_framework_with_linkers_checked
 butina_cluster
 compare_methods
 compute_alpb_solvation
@@ -75,6 +76,7 @@ compute_tanimoto
 compute_topology
 compute_topology_checked
 compute_tpsa
+compute_tpsa_checked
 compute_tpsa_from_smiles
 compute_uff_energy
 compute_uff_energy_breakdown
@@ -96,6 +98,7 @@ eht_support
 embed
 embed_batch
 embed_diverse
+embed_diverse_checked
 evaluate_mlip
 get_eht_support
 get_system_capabilities
