@@ -1139,6 +1139,47 @@ def test_reactivity_ranking():
             sci_form.compute_reactivity_ranking([8, 1, 1], coords)
 
 
+def test_d4_dispersion_energy_and_config_validation():
+    if not hasattr(sci_form, "compute_d4_energy"):
+        pytest.skip("the experimental-d4 feature is not built into this wheel")
+    water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    result = sci_form.compute_d4_energy([8, 1, 1], water)
+    assert result.e2_body == pytest.approx(-0.00035654274698183484, abs=1e-15)
+    assert result.e3_body == 0.0
+    assert result.total_energy == pytest.approx(-0.00035654274698183484, abs=1e-15)
+    assert result.total_kcal_mol == pytest.approx(-0.22373395163958412, abs=1e-12)
+    assert result.coordination_numbers == pytest.approx(
+        [1.61115652116297, 0.8055782605814851, 0.8055782605814851], abs=1e-12
+    )
+
+    three_body = sci_form.compute_d4_energy([8, 1, 1], water, three_body=True)
+    assert three_body.e3_body == pytest.approx(1.5051867516949722e-10, abs=1e-18)
+    assert three_body.total_energy == pytest.approx(
+        -0.0003565425964631597, abs=1e-15
+    )
+    assert three_body.total_kcal_mol == pytest.approx(-0.22373385718768943, abs=1e-12)
+
+    for kwargs in [
+        {"s6": float("nan")},
+        {"s6": -1.0},
+        {"s8": float("inf")},
+        {"a1": float("nan")},
+        {"a2": -1.0},
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_d4_energy([8, 1, 1], water, **kwargs)
+
+    for elements, coords in [
+        ([], []),
+        ([8, 1, 1], water[:-1]),
+        ([8, 1, 1], [float("nan")] + water[1:]),
+        ([0], [0.0, 0.0, 0.0]),
+        ([119], [0.0, 0.0, 0.0]),
+    ]:
+        with pytest.raises(ValueError):
+            sci_form.compute_d4_energy(elements, coords)
+
+
 def test_uvvis_and_empirical_pka():
     assert len(sci_form.uvvis_spectrum(E, C).peaks) > 0
 

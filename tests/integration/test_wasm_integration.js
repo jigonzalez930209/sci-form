@@ -820,6 +820,49 @@ test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', (
   }
 });
 
+test('D4 dispersion validates config and reports water terms', () => {
+  if (typeof wasm.compute_d4_energy !== 'function') {
+    console.log('    D4 feature not built; skipping');
+    return;
+  }
+  const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
+  const d4 = JSON.parse(wasm.compute_d4_energy('[8,1,1]', water, 1.0, 0.95, 0.45, 4.0, false));
+  assert(!d4.error, `D4 error: ${d4.error}`);
+  assert(Math.abs(d4.e2_body + 0.00035654274698183484) < 1e-15, 'D4 two-body');
+  assert(d4.e3_body === 0.0, 'D4 three-body off');
+  assert(Math.abs(d4.total_kcal_mol + 0.22373395163958412) < 1e-12, 'D4 kcal');
+  assert(d4.coordination_numbers.length === 3, 'three coordination numbers');
+
+  const atm = JSON.parse(wasm.compute_d4_energy('[8,1,1]', water, 1.0, 0.95, 0.45, 4.0, true));
+  assert(Math.abs(atm.e3_body - 1.5051867516949722e-10) < 1e-18, 'D4 ATM');
+  assert(Math.abs(atm.total_kcal_mol + 0.22373385718768943) < 1e-12, 'D4 ATM kcal');
+
+  for (const [s6, s8, a1, a2] of [
+    [Number.NaN, 0.95, 0.45, 4.0],
+    [-1, 0.95, 0.45, 4.0],
+    [1, Number.POSITIVE_INFINITY, 0.45, 4.0],
+    [1, 0.95, Number.NaN, 4.0],
+    [1, 0.95, 0.45, -1],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_d4_energy('[8,1,1]', water, s6, s8, a1, a2, false)).error !== undefined,
+      `invalid D4 config ${s6},${s8},${a1},${a2} must be an error`,
+    );
+  }
+  for (const [elements, coords] of [
+    ['[]', '[]'],
+    ['[8,1,1]', '[0,0,0]'],
+    ['[0]', '[0,0,0]'],
+    ['[119]', '[0,0,0]'],
+  ]) {
+    assert(
+      JSON.parse(wasm.compute_d4_energy(elements, coords, 1, 0.95, 0.45, 4, false)).error !==
+        undefined,
+      `invalid D4 geometry ${elements} ${coords} must be an error`,
+    );
+  }
+});
+
 test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', () => {
   const acetic = JSON.parse(wasm.compute_empirical_pka('CC(=O)O'));
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);

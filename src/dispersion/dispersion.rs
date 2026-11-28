@@ -34,6 +34,30 @@ impl Default for D4Config {
     }
 }
 
+impl D4Config {
+    /// Validate the damping and scaling parameters.
+    ///
+    /// Negative or non-finite factors change the sign of the dispersion
+    /// energy or produce `NaN`/`Inf`; they are never physical.
+    pub fn validate(&self) -> Result<(), String> {
+        for (name, value) in [
+            ("s6", self.s6),
+            ("s8", self.s8),
+            ("a1", self.a1),
+            ("a2", self.a2),
+            ("s9", self.s9),
+        ] {
+            if !value.is_finite() {
+                return Err(format!("{name} must be finite (got {value})"));
+            }
+            if value < 0.0 {
+                return Err(format!("{name} must be >= 0 (got {value})"));
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Result of D4 dispersion calculation.
 ///
 /// Energy terms are in Hartree; `total_kcal_mol` provides the
@@ -88,7 +112,7 @@ pub fn compute_d4_energy(elements: &[u8], positions: &[[f64; 3]], config: &D4Con
     };
 
     let total = e2 + e3;
-    let hartree_to_kcal = 627.509;
+    let hartree_to_kcal = crate::scf::constants::HARTREE_TO_KCAL;
 
     D4Result {
         e2_body: e2,
@@ -109,6 +133,7 @@ pub fn compute_d4_energy_checked(
     positions: &[[f64; 3]],
     config: &D4Config,
 ) -> Result<D4Result, String> {
+    config.validate()?;
     crate::validation::validate_geometry(elements, positions)?;
     if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
         return Err(format!("D4 supports elements Z=1..=118; got Z={element}"));
@@ -157,6 +182,41 @@ mod tests {
             "D4 energy should be negative: {}",
             result.total_energy
         );
+    }
+
+    #[test]
+    fn test_d4_checked_rejects_invalid_config() {
+        let elements = [6, 6];
+        let pos = [[0.0, 0.0, 0.0], [3.5, 0.0, 0.0]];
+        let bad = [
+            D4Config {
+                s6: f64::NAN,
+                ..Default::default()
+            },
+            D4Config {
+                s8: f64::INFINITY,
+                ..Default::default()
+            },
+            D4Config {
+                a1: -0.1,
+                ..Default::default()
+            },
+            D4Config {
+                a2: -1.0,
+                ..Default::default()
+            },
+            D4Config {
+                s9: f64::NAN,
+                ..Default::default()
+            },
+        ];
+        for config in bad {
+            assert!(
+                compute_d4_energy_checked(&elements, &pos, &config).is_err(),
+                "invalid D4 config accepted: {config:?}"
+            );
+        }
+        assert!(compute_d4_energy_checked(&elements, &pos, &D4Config::default()).is_ok());
     }
 
     #[test]

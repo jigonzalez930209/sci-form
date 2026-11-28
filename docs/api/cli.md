@@ -2390,11 +2390,12 @@ sci-form d4 [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--three-body` | off | Include the three-body ATM term |
 
 ```bash
+$ WATER='[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
 $ sci-form d4 "[8,1,1]" "$WATER"
-{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":0.0,"total_energy":-0.00035654274698183484,"total_kcal_mol":-0.22373378261582422}
+{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":0.0,"total_energy":-0.00035654274698183484,"total_kcal_mol":-0.22373395163958412}
 
 $ sci-form d4 "[8,1,1]" "$WATER" --three-body
-{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":1.5051867516949722e-10,"total_energy":-0.0003565425964631597,"total_kcal_mol":-0.22373368816400088}
+{"coordination_numbers":[1.61115652116297,0.8055782605814851,0.8055782605814851],"e2_body":-0.00035654274698183484,"e3_body":1.5051867516949722e-10,"total_energy":-0.0003565425964631597,"total_kcal_mol":-0.22373385718768943}
 ```
 
 Energies are in Hartree (`total_kcal_mol` in kcal/mol), and the model is the
