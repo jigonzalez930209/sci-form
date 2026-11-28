@@ -3720,6 +3720,38 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   }
 });
 
+test('NEB backend availability follows element parameter coverage', () => {
+  const flags = (elements) => {
+    const rows = JSON.parse(wasm.list_neb_backends(elements));
+    assert(!rows.error, `list_neb_backends error: ${rows.error}`);
+    return Object.fromEntries(rows.map((row) => [row.method, row.available]));
+  };
+
+  const complete = flags('[6,1,1,8]');
+  for (const method of ['uff', 'mmff94', 'pm3', 'xtb', 'gfn1', 'gfn2', 'hf3c']) {
+    assert(complete[method] === true, `${method} should be available for CH3OH`);
+  }
+
+  const silicon = flags('[14]');
+  assert(silicon.uff && silicon.mmff94 && silicon.pm3 && silicon.xtb && silicon.gfn1 && silicon.gfn2, 'Si coverage');
+  assert(silicon.hf3c === false, 'HF-3c has no Si basis');
+
+  const iron = flags('[26]');
+  assert(iron.mmff94 === true, 'MMFF94 types Fe ions');
+  assert(iron.hf3c === false, 'HF-3c has no Fe basis');
+
+  for (const method of ['uff', 'mmff94', 'pm3', 'xtb', 'gfn1', 'gfn2', 'hf3c']) {
+    assert(flags('[92]')[method] === false, `${method} must be unavailable for uranium`);
+  }
+
+  for (const invalid of ['[]', '[0]', '[119]', '[255]']) {
+    assert(
+      JSON.parse(wasm.list_neb_backends(invalid)).error !== undefined,
+      `invalid elements ${invalid} must be an error`,
+    );
+  }
+});
+
 test('NEB single-point energy and gradient validate input', () => {
   const coords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
   const energy = JSON.parse(wasm.neb_single_point_energy('uff', 'CCO', coords));

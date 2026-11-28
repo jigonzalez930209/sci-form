@@ -212,53 +212,68 @@ pub fn compute_md_trajectory_with_method_seed64(
 
 /// List available NEB backend methods for a given set of elements.
 ///
+/// `available` means that every element in the input has parameters for that
+/// backend. It does not guarantee SCF convergence; a supported composition can
+/// still fail for an individual geometry.
+///
 /// Returns JSON array of `{"method": string, "available": bool, "note": string}`.
+/// Empty element lists and atomic numbers outside `1..=118` are rejected.
 #[wasm_bindgen]
 pub fn list_neb_backends(elements_json: &str) -> String {
     let elements = match parse_elements(elements_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
+    if elements.is_empty() {
+        return json_error("elements must contain at least one atomic number");
+    }
+    if let Some(&z) = elements.iter().find(|&&z| z == 0 || z > 118) {
+        return json_error(&format!("atomic number {z} is out of range 1..=118"));
+    }
 
-    let has_transition_metals = elements
-        .iter()
-        .any(|&z| matches!(z, 22 | 24..=30 | 44 | 46 | 47 | 78 | 79));
+    let all = |supported: fn(u8) -> bool| elements.iter().all(|&z| supported(z));
+    let uff = all(sci_form::forcefield::atom_typer::is_uff_supported);
+    let mmff94 = all(sci_form::forcefield::mmff94::is_mmff94_supported);
+    let pm3 = all(sci_form::pm3::is_pm3_supported);
+    let gfn2 = all(sci_form::xtb::gfn2_params::is_gfn2_supported);
+    let gfn1 = all(|z| sci_form::xtb::gfn1_params::get_gfn1_params(z).is_some());
+    let hf3c = all(sci_form::hf::hf3c_supports_element);
 
     let backends = vec![
         serde_json::json!({
             "method": "uff",
-            "available": true,
+            "available": uff,
             "note": "Universal Force Field — fastest, broadest element coverage"
         }),
         serde_json::json!({
             "method": "mmff94",
-            "available": !has_transition_metals,
-            "note": "MMFF94 — organic molecules only"
+            "available": mmff94,
+            "note": "MMFF94 — organic molecules and Fe ions only"
         }),
         serde_json::json!({
             "method": "pm3",
-            "available": true,
+            "available": pm3,
             "note": "PM3 semi-empirical SCF"
         }),
         serde_json::json!({
             "method": "xtb",
-            "available": true,
+            "available": gfn2,
             "note": "GFN2-xTB tight-binding (compute_xtb)"
         }),
         serde_json::json!({
             "method": "gfn1",
-            "available": true,
+            "available": gfn1,
             "note": "GFN1-xTB with D3 dispersion"
         }),
         serde_json::json!({
             "method": "gfn2",
-            "available": true,
+            "available": gfn2,
             "note": "GFN2-xTB with D4 dispersion — most accurate"
         }),
         serde_json::json!({
             "method": "hf3c",
-            "available": !has_transition_metals,
-            "note": "HF-3c minimal-basis Hartree-Fock — slowest, most accurate"
+            "available": hf3c,
+            "note": "HF-3c minimal-basis Hartree-Fock — H, C, N, O, F, P, S, Cl only"
         }),
     ];
 

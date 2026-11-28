@@ -1656,6 +1656,11 @@ function list_neb_backends(elements_json: string): string
 ```
 
 Returns a JSON array of `{"method": string, "available": bool, "note": string}`.
+`available` is true only when every requested element has parameters for that
+backend (UFF types; MMFF94 H/C/N/O/F/Si/P/S/Cl/Br/I/Fe; the PM3, GFN1 and GFN2
+tables; HF-3c H/C/N/O/F/P/S/Cl). An empty array, an atomic number outside
+`1..=118`, or malformed JSON returns `{"error": ...}`. Availability is parameter
+coverage, not an SCF convergence guarantee.
 
 ### `search_conformers_with_uff`
 

@@ -777,6 +777,15 @@ pub fn assign_mmff94_type(
     }
 }
 
+/// Whether the MMFF94 atom typer has a non-`Unknown` type for `z`.
+///
+/// The set follows the element arms of [`assign_mmff94_type_smarts`]: H, C, N,
+/// O, F, Si, P, S, Cl, Br, I and Fe (Fe²⁺/Fe³⁺). Boron and the elements outside
+/// the MMFF94 parameterization are not supported.
+pub fn is_mmff94_supported(z: u8) -> bool {
+    matches!(z, 1 | 6 | 7 | 8 | 9 | 14 | 15 | 16 | 17 | 26 | 35 | 53)
+}
+
 /// Assign MMFF94 types for all atoms in a molecule.
 ///
 /// Returns a vector of atom types parallel to the atom indices.
@@ -3223,6 +3232,16 @@ mod tests {
         assert_eq!(types[2], 7, "carbonyl oxygen");
         assert_eq!(types[3], 6, "hydroxyl oxygen");
         assert_eq!(types[7], 24, "acid hydrogen");
+    }
+
+    #[test]
+    fn test_mmff94_support_matches_the_typer_table() {
+        for z in [1u8, 6, 7, 8, 9, 14, 15, 16, 17, 26, 35, 53] {
+            assert!(is_mmff94_supported(z), "Z={z} should be supported");
+        }
+        for z in [0u8, 2, 5, 10, 11, 18, 22, 28, 34, 54, 92, 119, 255] {
+            assert!(!is_mmff94_supported(z), "Z={z} should not be supported");
+        }
     }
 
     #[test]

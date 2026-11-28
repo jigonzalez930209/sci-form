@@ -148,6 +148,34 @@ pub fn atom_has_conjugated_bond(mol: &Molecule, idx: usize) -> bool {
         .any(|e| flags[e.id().index()] && (e.source() == node || e.target() == node))
 }
 
+/// Whether the UFF typer has a real atom type for `z`.
+///
+/// Elements outside this set currently fall back to a carbon type in
+/// [`assign_uff_type`], so callers that need an honest availability answer
+/// (for example `list_neb_backends`) must use this predicate instead.
+pub fn is_uff_supported(z: u8) -> bool {
+    matches!(
+        z,
+        1 | 5
+            | 6
+            | 7
+            | 8
+            | 9
+            | 14
+            | 15
+            | 16
+            | 17
+            | 22..=30
+            | 32..=35
+            | 42
+            | 46
+            | 47
+            | 50..=53
+            | 78
+            | 79
+    )
+}
+
 /// Assign a UFF atom type label following RDKit's `getAtomLabel`.
 pub fn assign_uff_type(
     element: u8,
@@ -243,5 +271,22 @@ pub fn assign_uff_type(
         78 => "Pt4+2",
         79 => "Au4+3",
         _ => "C_3",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_uff_supported;
+
+    #[test]
+    fn uff_support_matches_the_typer_table() {
+        for z in [1u8, 5, 6, 7, 8, 9, 14, 15, 16, 17, 22, 26, 35, 53, 78, 79] {
+            assert!(is_uff_supported(z), "Z={z} should be supported");
+        }
+        for z in [
+            0u8, 2, 10, 11, 12, 13, 18, 19, 20, 36, 54, 92, 118, 119, 255,
+        ] {
+            assert!(!is_uff_supported(z), "Z={z} should not be supported");
+        }
     }
 }

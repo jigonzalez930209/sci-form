@@ -84,6 +84,11 @@ one gradient triple per atom in input order.
   backend energy and a gradient whose length is not `3 × n_atoms`.
 - WASM takes `n_images`/`n_iter` as numbers and rejects negative, fractional,
   `NaN` and infinite values with `{"error": ...}` instead of wrapping them.
+- `list_neb_backends` marks a backend available only when **every** element has
+  parameters for it: UFF atom types, MMFF94 (H, C, N, O, F, Si, P, S, Cl, Br, I,
+  Fe), the PM3 table, the GFN1/GFN2 tables, and HF-3c (H, C, N, O, F, P, S, Cl).
+  Empty element lists and atomic numbers outside `1..=118` are errors.
+  Availability is parameter coverage, not a promise that an SCF will converge.
 - Python exposes the UFF-only `compute_simplified_neb_path`; the configurable
   backend selector and the single-point energy/gradient queries are Rust/WASM/CLI
   only.
@@ -101,4 +106,4 @@ one gradient triple per atom in input order.
 | CLI | `simplified-neb-path`, `neb-energy`, `neb-gradient` |
 | Rust | `compute_simplified_neb_path_configurable`, `neb_backend_energy_kcal`, `neb_backend_energy_and_gradient` |
 | Python | `compute_simplified_neb_path` (UFF) |
-| WASM | `compute_neb_path_with_method`, `compute_simplified_neb_path`, `neb_single_point_energy`, `neb_energy_and_gradient` |
+| WASM | `compute_neb_path_with_method`, `compute_simplified_neb_path`, `neb_single_point_energy`, `neb_energy_and_gradient`, `list_neb_backends` |

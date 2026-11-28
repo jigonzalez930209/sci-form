@@ -151,6 +151,14 @@ fn hf_basis_to_gpu_basis(basis: &super::basis::BasisSet) -> crate::scf::basis::B
     }
 }
 
+/// Atomic numbers for which this HF-3c backend has an STO-3G basis.
+///
+/// The list is the single source of truth for both the HF-3c and CISD entry
+/// points; elements outside it are rejected before any integral work starts.
+pub fn hf3c_supports_element(z: u8) -> bool {
+    matches!(z, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17)
+}
+
 /// Run a complete HF-3c calculation.
 ///
 /// `positions` are Cartesian coordinates in Ångström and `elements` the
@@ -170,7 +178,7 @@ pub fn solve_hf3c(
 ) -> Result<Hf3cResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
     for &element in elements {
-        if !matches!(element, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17) {
+        if !hf3c_supports_element(element) {
             return Err(format!(
                 "HF-3c supports H, C, N, O, F, P, S and Cl; element Z={element} has no STO-3G basis in this backend"
             ));
@@ -488,7 +496,7 @@ pub fn compute_cisd_from_geometry(
 ) -> Result<CisdGeometryResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
     for &element in elements {
-        if !matches!(element, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17) {
+        if !hf3c_supports_element(element) {
             return Err(format!(
                 "CISD supports H, C, N, O, F, P, S and Cl; element Z={element} has no STO-3G basis in this backend"
             ));
