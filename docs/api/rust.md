@@ -1499,6 +1499,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::analyze_stereo` | Analyze stereochemistry: detect chiral centers (R/S) and E/Z double bonds. |
 | `sci_form::assemble_framework` | Assemble a framework crystal structure from node/linker SBUs on a topology. |
 | `sci_form::assemble_framework_with_linkers` | Assemble a framework with one linker SBU per inequivalent edge type. The checked variant is `assemble_framework_with_linkers_checked`. |
+| `sci_form::assemble_framework_with_linkers_checked` | Validated linker-per-edge framework assembly; rejects bad SBU arrays, elements, positions, topology nodes and singular cells. |
 | `sci_form::butina_cluster` | Cluster conformers using Butina (Taylor-Butina) algorithm based on RMSD. |
 | `sci_form::compare_methods` | Compare multiple supported methods on the same geometry/system. |
 | `sci_form::compute_alpb_solvation` | Compute ALPB (Analytical Linearized Poisson-Boltzmann) solvation energy. |
@@ -1563,6 +1564,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_topology` | Compute structured topology analysis for transition-metal coordination environments. |
 | `sci_form::compute_topology_checked` | Checked topology analysis that rejects invalid geometry before classification. |
 | `sci_form::compute_tpsa` | Compute Topological Polar Surface Area (TPSA) in Å². The raw helper is tolerant; `compute_tpsa_checked` validates the graph. |
+| `sci_form::compute_tpsa_checked` | Validated TPSA from elements and bonds; rejects unknown elements, out-of-range/self bonds and invalid bond orders. |
 | `sci_form::compute_tpsa_from_smiles` | Compute the Topological Polar Surface Area (TPSA) in Å², from a SMILES. |
 | `sci_form::compute_uff_energy` | Compute UFF force field energy for a molecule. |
 | `sci_form::compute_uff_energy_breakdown` | Per-term-type UFF energy breakdown (kcal/mol) for a molecule. |
@@ -1585,6 +1587,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::embed_batch` | Batch-embed multiple SMILES in parallel. |
 | `sci_form::embed_batch` | Batch-embed multiple SMILES sequentially (no rayon dependency). |
 | `sci_form::embed_diverse` | Generate multiple conformers for a SMILES and filter by Butina RMSD clustering. |
+| `sci_form::embed_diverse_checked` | Validated multi-conformer embedding; rejects non-positive/infinite cutoffs and non-finite conformers. |
 | `sci_form::evaluate_mlip` | Evaluate a user-supplied MLIP model through the documented contract; validates manifest, geometry, coverage and finite results. |
 | `sci_form::get_eht_support` |  |
 | `sci_form::get_system_capabilities` |  |
