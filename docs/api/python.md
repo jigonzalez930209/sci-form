@@ -1115,6 +1115,9 @@ def train_random_forest(
 ```
 
 Train a Random Forest regressor and return its training-set predictions.
+Counts must be non-negative integers; fractional/negative values raise
+`ValueError`. The default four-sample example returns constant predictions
+`[1.505, …]` with RMSE `1.118045169033881`.
 
 ### `train_gradient_boosting`
 
@@ -1134,6 +1137,9 @@ def train_gradient_boosting(
 ```
 
 Train a Gradient Boosting regressor and return its training-set predictions.
+Counts must be non-negative integers; fractional/negative values raise
+`ValueError`. The default four-sample example returns `[1.510925865628068, …]`
+with RMSE `1.1180873733924923`.
 
 ### Return types
 

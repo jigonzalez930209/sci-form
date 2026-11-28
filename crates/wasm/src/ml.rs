@@ -216,6 +216,13 @@ fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {
     (sum / predictions.len() as f64).sqrt()
 }
 
+fn count(value: f64, label: &str) -> Result<usize, String> {
+    if !value.is_finite() || value < 0.0 || value.fract() != 0.0 {
+        return Err(format!("{label} must be a finite non-negative integer"));
+    }
+    Ok(value as usize)
+}
+
 /// Train a Random Forest regressor and return its training-set predictions.
 ///
 /// `features_json`: JSON array of feature vectors; `targets_json`: JSON array
@@ -225,10 +232,10 @@ fn rmse(predictions: &[f64], targets: &[f64]) -> f64 {
 pub fn train_random_forest(
     features_json: &str,
     targets_json: &str,
-    n_trees: usize,
-    max_depth: usize,
-    min_samples_split: usize,
-    min_samples_leaf: usize,
+    n_trees: f64,
+    max_depth: f64,
+    min_samples_split: f64,
+    min_samples_leaf: f64,
     sample_fraction: f64,
     seed: u64,
 ) -> String {
@@ -259,6 +266,20 @@ pub fn train_random_forest(
             targets.len()
         ));
     }
+    let (n_trees, max_depth, min_samples_split, min_samples_leaf) = match (
+        count(n_trees, "n_trees"),
+        count(max_depth, "max_depth"),
+        count(min_samples_split, "min_samples_split"),
+        count(min_samples_leaf, "min_samples_leaf"),
+    ) {
+        (Ok(n_trees), Ok(max_depth), Ok(min_samples_split), Ok(min_samples_leaf)) => {
+            (n_trees, max_depth, min_samples_split, min_samples_leaf)
+        }
+        (Err(error), _, _, _)
+        | (_, Err(error), _, _)
+        | (_, _, Err(error), _)
+        | (_, _, _, Err(error)) => return crate::helpers::json_error(&error),
+    };
     let config = sci_form::ml::advanced_models::RandomForestConfig {
         n_trees,
         tree_config: sci_form::ml::advanced_models::TreeConfig {
@@ -292,11 +313,11 @@ pub fn train_random_forest(
 pub fn train_gradient_boosting(
     features_json: &str,
     targets_json: &str,
-    n_estimators: usize,
+    n_estimators: f64,
     learning_rate: f64,
-    max_depth: usize,
-    min_samples_split: usize,
-    min_samples_leaf: usize,
+    max_depth: f64,
+    min_samples_split: f64,
+    min_samples_leaf: f64,
     subsample: f64,
     seed: u64,
 ) -> String {
@@ -327,6 +348,20 @@ pub fn train_gradient_boosting(
             targets.len()
         ));
     }
+    let (n_estimators, max_depth, min_samples_split, min_samples_leaf) = match (
+        count(n_estimators, "n_estimators"),
+        count(max_depth, "max_depth"),
+        count(min_samples_split, "min_samples_split"),
+        count(min_samples_leaf, "min_samples_leaf"),
+    ) {
+        (Ok(n_estimators), Ok(max_depth), Ok(min_samples_split), Ok(min_samples_leaf)) => {
+            (n_estimators, max_depth, min_samples_split, min_samples_leaf)
+        }
+        (Err(error), _, _, _)
+        | (_, Err(error), _, _)
+        | (_, _, Err(error), _)
+        | (_, _, _, Err(error)) => return crate::helpers::json_error(&error),
+    };
     let config = sci_form::ml::advanced_models::GradientBoostingConfig {
         n_estimators,
         learning_rate,

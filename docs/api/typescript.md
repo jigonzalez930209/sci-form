@@ -1329,6 +1329,10 @@ function train_gradient_boosting(features_json: string, targets_json: string, n_
 
 `{"model_type": "gradient_boosting", "n_estimators", "n_samples", "predictions", "train_rmse"}`.
 
+For both trainers, counts must be finite non-negative integers;
+fractional/negative/`NaN`/infinite values return `{"error": ...}`. `seed` is a
+JavaScript `bigint`.
+
 ---
 
 ## Reactivity and topology

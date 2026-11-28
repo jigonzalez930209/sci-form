@@ -847,13 +847,40 @@ def test_aevs_tm():
 
 def test_train_random_forest():
     model = sci_form.train_random_forest([[0.0], [1.0], [2.0], [3.0]], [0.0, 1.0, 2.0, 3.0])
+    assert model.model_type == "random_forest"
+    assert model.n_estimators == 100 and model.n_samples == 4
+    assert model.predictions == pytest.approx([1.505] * 4, abs=1e-12)
+    assert model.train_rmse == pytest.approx(1.118045169033881, abs=1e-12)
     assert finite(model.train_rmse)
-    assert len(model.predictions) == 4
+    for kwargs in (
+        {"n_trees": -1},
+        {"n_trees": 1.5},
+        {"max_depth": -1},
+        {"max_depth": 1.5},
+        {"min_samples_split": 1.0},
+        {"min_samples_leaf": -1},
+    ):
+        with pytest.raises(ValueError):
+            sci_form.train_random_forest([[0.0], [1.0]], [0.0, 1.0], **kwargs)
 
 
 def test_train_gradient_boosting():
     model = sci_form.train_gradient_boosting([[0.0], [1.0], [2.0], [3.0]], [0.0, 1.0, 2.0, 3.0])
+    assert model.model_type == "gradient_boosting"
+    assert model.n_estimators == 100 and model.n_samples == 4
+    assert model.predictions == pytest.approx([1.510925865628068] * 4, abs=1e-12)
+    assert model.train_rmse == pytest.approx(1.1180873733924923, abs=1e-12)
     assert finite(model.train_rmse)
+    for kwargs in (
+        {"n_estimators": -1},
+        {"n_estimators": 1.5},
+        {"max_depth": -1},
+        {"max_depth": 1.5},
+        {"min_samples_split": 1.0},
+        {"min_samples_leaf": -1},
+    ):
+        with pytest.raises(ValueError):
+            sci_form.train_gradient_boosting([[0.0], [1.0]], [0.0, 1.0], **kwargs)
 
 
 # ─── Spectroscopy, IR and NMR ────────────────────────────────────────────────

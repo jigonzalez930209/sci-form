@@ -277,6 +277,34 @@ test('TPSA and the ensemble prediction', () => {
   console.log(`    TPSA = ${tpsa.tpsa} Å², logP = ${ensemble.logp.toFixed(3)}`);
 });
 
+test('Tree regressors validate counts and return training predictions', () => {
+  const features = '[[0],[1],[2],[3]]';
+  const targets = '[0,1,2,3]';
+  const rf = JSON.parse(wasm.train_random_forest(features, targets, 100, 10, 5, 2, 1.0, 42n));
+  assert(rf.model_type === 'random_forest' && rf.n_estimators === 100 && rf.n_samples === 4, 'RF metadata');
+  assert(rf.predictions.every((value) => Math.abs(value - 1.505) < 1e-12), 'RF predictions');
+  assert(Math.abs(rf.train_rmse - 1.118045169033881) < 1e-12, 'RF RMSE');
+
+  const gb = JSON.parse(wasm.train_gradient_boosting(features, targets, 100, 0.1, 5, 5, 2, 0.8, 42n));
+  assert(gb.model_type === 'gradient_boosting' && gb.n_estimators === 100 && gb.n_samples === 4, 'GB metadata');
+  assert(
+    gb.predictions.every((value) => Math.abs(value - 1.510925865628068) < 1e-12),
+    'GB predictions',
+  );
+  assert(Math.abs(gb.train_rmse - 1.1180873733924923) < 1e-12, 'GB RMSE');
+
+  for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    assert(
+      JSON.parse(wasm.train_random_forest(features, targets, bad, 10, 5, 2, 1.0, 42n)).error !== undefined,
+      `invalid RF n_trees ${bad}`,
+    );
+    assert(
+      JSON.parse(wasm.train_gradient_boosting(features, targets, bad, 0.1, 5, 5, 2, 0.8, 42n)).error !== undefined,
+      `invalid GB n_estimators ${bad}`,
+    );
+  }
+});
+
 test('Open-shell SCF and the analytical gradients', () => {
   const ch3 = JSON.stringify([6, 1, 1, 1]);
   const ch3Coords = JSON.stringify([

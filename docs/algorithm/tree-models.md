@@ -52,7 +52,12 @@ of stages. The CLI reports the final training RMSE.
 | seed | `--seed` (u64) | `--seed` (u64) |
 
 Both commands reject empty/ragged feature matrices, mismatched target counts
-and non-finite values before training.
+and non-finite values before training. The Python/WASM wrappers also require
+every count (`n_trees`/`n_estimators`, `max_depth`, `min_samples_split`,
+`min_samples_leaf`) to be a finite non-negative integer; fractional, negative,
+`NaN` or infinite counts return `ValueError`/`{"error": ...}` instead of being
+truncated by an unsigned conversion. The checked core applies the tighter
+per-parameter minima shown above.
 
 ## Example
 
