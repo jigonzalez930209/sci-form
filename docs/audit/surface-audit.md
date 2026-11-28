@@ -10,7 +10,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Rust root API | 120/120 unique names indexed | `docs/api/rust.md#root-function-index`; 1211 library tests (2 ignored) under the audited feature set |
 | Python exports | 177 `__all__` entries in the audited feature build | every name resolves; docs table covers all canonical/alias names; 158 integration tests |
 | WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row; 130 Node tests |
-| Documentation pages | 121/121 checked | links, anchors, images and Mermaid syntax machine-checked; 69 algorithm pages in the sidebar; build passes |
+| Documentation pages | 122/122 checked | links, anchors, images and Mermaid syntax machine-checked; 69 algorithm pages in the sidebar; build passes |
 
 ## Documentation pages
 
@@ -87,6 +87,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/xps.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/audit/export-inventory.md` | PASS | generated name inventory; links checked. |
 | `docs/audit/library-audit.md` | PASS | audit registry; reconciled against export inventory and CLI catalogue. |
+| `docs/audit/pass-revalidation.md` | PASS | generated per-row execution log for the LIB/CLI PASS rows; 0 failures. |
 | `docs/audit/surface-audit.md` | PASS | this inventory; links checked. |
 | `docs/api/cli.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/api/complete-supported-reference.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |

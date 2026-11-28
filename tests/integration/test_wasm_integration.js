@@ -32,12 +32,18 @@ const wasm = require(wasmPath);
 
 let passed = 0;
 let failed = 0;
+const TEST_FILTER = process.env.SCI_FORM_TEST_FILTER || '';
+
+function selected(name) {
+  return !TEST_FILTER || name.includes(TEST_FILTER);
+}
 
 function assert(condition, msg) {
   if (!condition) throw new Error(msg);
 }
 
 function test(name, fn) {
+  if (!selected(name)) return;
   try {
     fn();
     passed++;
@@ -49,6 +55,7 @@ function test(name, fn) {
 }
 
 async function testAsync(name, fn) {
+  if (!selected(name)) return;
   try {
     await fn();
     passed++;
