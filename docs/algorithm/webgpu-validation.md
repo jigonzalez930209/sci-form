@@ -1,34 +1,51 @@
 # WebGPU Validation
 
-::: warning Status
-The **browser harness that earlier versions of this page described does not exist in this repository**. The page has been rewritten to state plainly what is runnable today, what is a documented gap, and where the WebGPU path *is* actually validated.
+::: tip Status
+The browser harness is **present** at `crates/wasm/examples/vite-webgpu-hybrid/`.
+It builds the web WASM package with `experimental-gpu`, runs CPU/hybrid/GPU
+comparisons and fills `window.__SCI_FORM_WEBGPU_REPORT__` for the Playwright
+runner.
 :::
 
-## What exists today
+## Artifacts
 
 | Artifact | Path | State |
 |----------|------|-------|
 | WASM WebGPU runtime | `crates/wasm/src/webgpu.rs` | Present |
-| Browser benchmark harness | `crates/wasm/examples/vite-webgpu-hybrid/` | **Missing from the repository** |
-| Playwright runner | `tests/integration/test_webgpu_harness.js` | Present, but depends on the missing harness |
-| Report comparison tool | `tests/integration/compare_webgpu_reports.js` | Present and runnable |
+| Browser benchmark harness | `crates/wasm/examples/vite-webgpu-hybrid/` | Present |
+| Playwright runner | `tests/integration/test_webgpu_harness.js` | Present |
+| Report comparison tool | `tests/integration/compare_webgpu_reports.js` | Present |
 | Regression policy | `tests/fixtures/webgpu_regression_policy.json` | Present |
 
-## The missing harness is a documented gap
+## Running the harness
 
-`crates/wasm/examples/vite-webgpu-hybrid/` is referenced by three npm scripts in the root `package.json`:
-
-```json
-"webgpu:benchmark:dev":     "npm --prefix crates/wasm/examples/vite-webgpu-hybrid run benchmark:dev",
-"webgpu:benchmark:build":   "npm --prefix crates/wasm/examples/vite-webgpu-hybrid run build",
-"webgpu:benchmark:preview": "npm --prefix crates/wasm/examples/vite-webgpu-hybrid run benchmark:preview"
+```bash
+npm run webgpu:benchmark:build     # web WASM + Vite production build
+npm run webgpu:test                # build, preview, Playwright, write report
+npm run webgpu:test -- --allow-no-webgpu --allow-skips
 ```
 
-None of these directory exists in git, so all three commands fail immediately. There is no `benchmark.html`, no `src/benchmark.js` and no `src/benchmarkCases.js` — the files that earlier revisions of this page pointed at.
+On distributions where the bundled Playwright Chromium is unsupported, set
+`SCI_FORM_CHROMIUM=/usr/bin/google-chrome` (or another installed Chromium) to
+use the system browser.
 
-For the same reason `npm run webgpu:test` cannot work: it runs `tests/integration/test_webgpu_harness.js`, whose first action is to run `npm --prefix <harnessDir> run build` on the missing directory. The runner itself is fine — it launches Chromium with WebGPU flags, waits for `window.__SCI_FORM_WEBGPU_REPORT__` and writes the JSON artifact to disk — but it has nothing to serve.
+The harness runs the ESP grid and the EHT HOMO orbital grid on water and benzene
+(`profile=smoke`; the density grid is included in the full profile). Each
+operation is measured against its CPU reference and compared numerically.
+Without a WebGPU adapter the CPU reference still runs and hybrid/GPU
+comparisons are reported as `skip` with the CPU-fallback note.
 
-**No browser benchmark numbers are claimed anywhere in this repository, and none are reproducible from it.** This page deliberately does not publish GPU-vs-CPU timings from a browser run.
+Measured on Chrome 158 / `BrowserWebGpu` with `iterations=3`:
+
+| Case / operation | Max abs difference | RMS difference |
+|---|---|---|
+| water / ESP grid | `1.13e-6` | finite |
+| benzene / ESP grid | `3.35e-7` | finite |
+| water / orbital grid | `1.19e-7` | finite |
+| benzene / orbital grid | `2.46e-7` | finite |
+
+All 12 comparisons passed in that run. Timings are not published as a
+performance claim; use the report JSON and `webgpu:compare` to track them.
 
 ## What *is* runnable
 
@@ -59,7 +76,7 @@ The policy file:
 }
 ```
 
-The two input reports still have to come from somewhere else, because the harness that would produce them is missing.
+Generate them with `npm run webgpu:test`; the report path defaults to `build/webgpu/latest-report.json`.
 
 ## Where the WebGPU path is actually covered
 
@@ -169,15 +186,17 @@ cd crates/wasm
 
 The CI `wasm` job builds exactly this configuration (`WASM_WEB_FEATURES: parallel experimental-gpu …`) and verifies the resulting Node.js package, but it does not execute the accelerated paths in a browser.
 
-## If the harness is restored
+## Report contract
 
-The runner and the comparison tool are still in place, so restoring the harness is a matter of adding back the directory with:
+The report contains `webgpu` (`initialized`, `error`, `status`), a `summary`
+(`passed`, `completed`, `skipped`, `failed`) and one entry per case. Each case
+has `operations`, and each operation has `comparisons` with `status`
+(`pass` / `fail` / `skip`), `backend`, `cpuMeanMs`, `modeMeanMs`,
+`speedupVsCpu`, `maxAbsDiff`, `rmsDiff` and `note`. The harness writes the
+report to `window.__SCI_FORM_WEBGPU_REPORT__`; the Playwright runner stores it
+and `webgpu:compare` checks it against the regression policy.
 
-- `benchmark.html` — the harness page that fills `window.__SCI_FORM_WEBGPU_REPORT__`
-- `src/benchmark.js` — the harness logic
-- `src/benchmarkCases.js` — the shared molecular cases
-- a `package.json` exposing `build`, `preview` and `benchmark:dev` scripts
-
-The report contract the runner expects is: for each case, for each operation, a list of comparisons with `status` (`pass` / `fail` / `skip`), `backend`, `cpuMeanMs`, `modeMeanMs`, `maxAbsDiff` and `rmsDiff`, plus a `summary` block with `passed`, `completed` and `skipped` counters and a `webgpu` block with `initialized` and `error`.
-
-Until then, treat the browser harness as a **documented gap** and the Rust-side GPU-vs-CPU gates as the coverage that actually runs.
+The WASM ESP GPU path uses the same `DEFAULT_ESP_MIN_DISTANCE` clamp as the CPU
+reference and the WGSL shader; the harness caught and fixed a missing uniform
+that previously left the nuclear singularity unclamped (max abs difference
+`2.65` before the fix).

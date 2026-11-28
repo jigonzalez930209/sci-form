@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>sci-form WebGPU hybrid benchmark</title>
+    <style>
+      body { font-family: system-ui, sans-serif; margin: 2rem; color: #1f2933; }
+      h1 { font-size: 1.35rem; }
+      #status { white-space: pre-wrap; background: #f4f6f8; padding: 1rem; border-radius: .5rem; }
+      .note { color: #52606d; max-width: 70ch; }
+      table { border-collapse: collapse; margin-top: 1rem; }
+      th, td { border: 1px solid #d9e2ec; padding: .35rem .6rem; text-align: left; }
+    </style>
+  </head>
+  <body>
+    <h1>sci-form WebGPU hybrid benchmark</h1>
+    <p class="note">
+      Runs the CPU reference and the hybrid/GPU accelerated WASM paths on water and
+      benzene, compares the grids, and fills
+      <code>window.__SCI_FORM_WEBGPU_REPORT__</code> for the Playwright runner.
+    </p>
+    <pre id="status">starting…</pre>
+    <div id="results"></div>
+    <script type="module" src="/src/benchmark.js"></script>
+  </body>
+</html>

@@ -111,6 +111,9 @@ function startPreviewServer(port) {
     {
       cwd: rootDir,
       stdio: ['ignore', 'pipe', 'pipe'],
+      // Put the preview server in its own process group so the npm wrapper
+      // and the Vite child are removed together when the run finishes.
+      detached: true,
     }
   );
 
@@ -165,6 +168,7 @@ function collectStatuses(report) {
 async function collectHarnessReport(url, timeoutMs) {
   const browser = await chromium.launch({
     headless: true,
+    executablePath: process.env.SCI_FORM_CHROMIUM || undefined,
     args: [
       '--enable-unsafe-webgpu',
       '--ignore-gpu-blocklist',
@@ -230,7 +234,12 @@ async function main() {
     }
   } finally {
     if (preview) {
-      preview.kill('SIGTERM');
+      try {
+        process.kill(-preview.pid, 'SIGTERM');
+      } catch (_error) {
+        preview.kill('SIGTERM');
+      }
+      preview.unref();
     }
   }
 }

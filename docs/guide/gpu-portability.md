@@ -211,14 +211,15 @@ That closes the hybrid path end to end:
 - `hybrid` mode to split work between both for volumetric kernels and
   experimental paths.
 
-**About the browser example:** there is no minimal example in the repository.
-The `crates/wasm/examples/vite-webgpu-hybrid/` folder that earlier versions of
-this document linked **does not exist in git**, and the npm scripts
-`webgpu:benchmark:dev`, `webgpu:benchmark:build` and `webgpu:benchmark:preview`
-point at it, so they fail. The same applies to `npm run webgpu:test`, which
-needs that folder to build the harness that Playwright drives.
+**About the browser example:** the minimal example is present at
+`crates/wasm/examples/vite-webgpu-hybrid/`. The npm scripts
+`webgpu:benchmark:dev`, `webgpu:benchmark:build`, `webgpu:benchmark:preview`
+and `webgpu:test` are runnable; on a machine without a WebGPU adapter use
+`npm run webgpu:test -- --allow-no-webgpu --allow-skips`. Set
+`SCI_FORM_CHROMIUM` to use a system Chromium when the bundled Playwright
+browser is unavailable. See [WebGPU validation](/algorithm/webgpu-validation).
 
-What does exist and is reproducible:
+What is reproducible:
 
 - the WASM package with the `experimental-gpu` feature compiled (step 1 above);
 - the `init_webgpu()` and `webgpu_status()` exports;

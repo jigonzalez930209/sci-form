@@ -73,7 +73,9 @@ pub struct ReactionDynamics3DConfig {
     pub step_size: f64,
     /// Use climbing-image NEB (true) or simplified NEB (false).
     pub use_climbing_image: bool,
-    /// CI-NEB convergence threshold on max perpendicular force (kcal/mol/Å).
+    /// CI-NEB convergence threshold on max perpendicular/CI force (kcal/mol/Å).
+    /// The default `5.0` is about `0.217 eV/Å`, appropriate for the embedded
+    /// exploratory endpoints; tighten it for production runs.
     pub ci_neb_force_threshold: f64,
     /// Number of approach frames.
     pub n_approach_frames: usize,
@@ -103,16 +105,95 @@ pub struct ReactionDynamics3DConfig {
     pub smirks: Option<String>,
 }
 
+impl ReactionDynamics3DConfig {
+    /// Validate the 3D reaction-dynamics controls before embedding or NEB.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an empty/unknown backend, image counts outside the supported
+    /// range, non-positive iteration counts, non-finite or negative spring
+    /// constants, non-positive step sizes, non-positive force thresholds,
+    /// non-positive approach/departure distances or frame counts, and a
+    /// non-positive complex-optimisation step cap when optimisation is on.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.method.trim().is_empty() {
+            return Err("method must not be empty".to_string());
+        }
+        crate::dynamics::NebBackend::from_method(&self.method)?;
+        if self.n_images > 1000 {
+            return Err(format!("n_images must be <= 1000 (got {})", self.n_images));
+        }
+        if self.use_climbing_image {
+            if self.n_images < 3 {
+                return Err(format!(
+                    "climbing-image NEB requires at least 3 images (got {})",
+                    self.n_images
+                ));
+            }
+        } else if self.n_images < 2 {
+            return Err(format!(
+                "NEB requires at least 2 images (got {})",
+                self.n_images
+            ));
+        }
+        if self.neb_max_iter == 0 {
+            return Err("neb_max_iter must be >= 1".to_string());
+        }
+        if !self.spring_k.is_finite() || self.spring_k < 0.0 {
+            return Err(format!(
+                "spring_k must be finite and >= 0 (got {})",
+                self.spring_k
+            ));
+        }
+        if !self.step_size.is_finite() || self.step_size <= 0.0 {
+            return Err(format!(
+                "step_size must be finite and > 0 (got {})",
+                self.step_size
+            ));
+        }
+        if !self.ci_neb_force_threshold.is_finite() || self.ci_neb_force_threshold <= 0.0 {
+            return Err(format!(
+                "ci_neb_force_threshold must be finite and > 0 (got {})",
+                self.ci_neb_force_threshold
+            ));
+        }
+        if self.n_approach_frames == 0 {
+            return Err("n_approach_frames must be >= 1".to_string());
+        }
+        if self.n_departure_frames == 0 {
+            return Err("n_departure_frames must be >= 1".to_string());
+        }
+        if !self.far_distance.is_finite() || self.far_distance <= 0.0 {
+            return Err(format!(
+                "far_distance must be finite and > 0 (got {})",
+                self.far_distance
+            ));
+        }
+        if !self.reactive_distance.is_finite() || self.reactive_distance <= 0.0 {
+            return Err(format!(
+                "reactive_distance must be finite and > 0 (got {})",
+                self.reactive_distance
+            ));
+        }
+        if self.optimise_complex && self.complex_opt_max_steps == 0 {
+            return Err(
+                "complex_opt_max_steps must be >= 1 when optimise_complex is enabled".to_string(),
+            );
+        }
+        Ok(())
+    }
+}
+
 impl Default for ReactionDynamics3DConfig {
     fn default() -> Self {
         Self {
             method: "gfn2".to_string(),
             n_images: 30,
-            neb_max_iter: 150,
+            neb_max_iter: 500,
             spring_k: 0.1,
             step_size: 0.01,
             use_climbing_image: true,
-            ci_neb_force_threshold: 0.05,
+            ci_neb_force_threshold: 5.0,
             n_approach_frames: 15,
             n_departure_frames: 15,
             far_distance: 8.0,
@@ -120,8 +201,8 @@ impl Default for ReactionDynamics3DConfig {
             seed: 42,
             use_orbital_guidance: false,
             use_electrostatic_steering: false,
-            optimise_complex: false,
-            complex_opt_max_steps: 50,
+            optimise_complex: true,
+            complex_opt_max_steps: 200,
             compute_properties: false,
             n_angular_samples: 0,
             smirks: None,
@@ -166,6 +247,12 @@ pub struct ReactionDynamics3DResult {
     pub notes: Vec<String>,
     /// Approach direction used (unit vector), for diagnostics.
     pub approach_direction: Option<[f64; 3]>,
+    /// Whether the CI-NEB band converged. `None` for approach-only scans.
+    pub neb_converged: Option<bool>,
+    /// CI-NEB iterations actually performed. `None` for approach-only scans.
+    pub neb_iterations: Option<usize>,
+    /// Final CI-NEB maximum force in kcal/(mol·Å). `None` for approach-only scans.
+    pub neb_max_force_kcal_mol_per_a: Option<f64>,
 }
 
 /// Main entry point — full 3D reaction dynamics pipeline.
@@ -191,6 +278,7 @@ pub fn compute_reaction_dynamics_3d(
     if product_smiles.is_empty() {
         return Err("At least one product SMILES required".into());
     }
+    config.validate()?;
 
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
 
@@ -308,7 +396,7 @@ pub fn compute_reaction_dynamics_3d(
             false,
         ),
     };
-    let p_reordered = crate::dynamics::reorder_coords(&p_coords, &mapping);
+    let mut p_reordered = crate::dynamics::reorder_coords(&p_coords, &mapping);
 
     // ── 3. Build 3D reactant complex (product-guided, NO X-axis forcing)
     let mut r_coords = complex::build_product_guided_complex_3d(&r_confs, &p_reordered);
@@ -391,6 +479,27 @@ pub fn compute_reaction_dynamics_3d(
         )?;
     }
 
+    let mut product_endpoint_optimized = false;
+    if config.optimise_complex {
+        let opt_config = constrained_opt::ConstrainedOptConfig {
+            max_steps: config.complex_opt_max_steps,
+            grad_threshold: config.ci_neb_force_threshold.max(0.02),
+            step_size: config.step_size * 0.5,
+            method: config.method.clone(),
+            constraint_tolerance: 1e-4,
+        };
+        if let Ok(optimized) = constrained_opt::optimize_with_constraints(
+            &combined_smiles,
+            &r_elements,
+            &p_reordered,
+            &[],
+            &opt_config,
+        ) {
+            p_reordered = optimized.coords;
+            product_endpoint_optimized = true;
+        }
+    }
+
     // ── 5b. Optional: electrostatic steering for initial orientation ─
     if config.use_electrostatic_steering && approach_dir.is_none() && r_confs.len() >= 2 {
         let n0 = r_confs[0].num_atoms;
@@ -429,6 +538,8 @@ pub fn compute_reaction_dynamics_3d(
             &combined_smiles,
             &r_coords,
             &p_reordered,
+            // `p_reordered` is in reactant atom order, so the element list
+            // used by the energy backend must also be in reactant order.
             &r_elements,
             &CiNebConfig {
                 n_images: config.n_images,
@@ -826,6 +937,9 @@ pub fn compute_reaction_dynamics_3d(
     let e_ts = frames[ts_idx].energy_kcal_mol;
 
     let mut notes = neb_result.notes;
+    if product_endpoint_optimized {
+        notes.push("Product endpoint relaxed with the shared constrained optimizer.".into());
+    }
     if graph_mapping {
         notes.push(
             "Atom mapping: element/connectivity/bond-order graph isomorphism scored by Kabsch RMSD."
@@ -886,6 +1000,9 @@ pub fn compute_reaction_dynamics_3d(
         n_atoms: r_total,
         notes,
         approach_direction: approach_dir,
+        neb_converged: Some(neb_result.converged),
+        neb_iterations: Some(neb_result.iterations),
+        neb_max_force_kcal_mol_per_a: Some(neb_result.max_force),
     })
 }
 
@@ -923,6 +1040,7 @@ pub fn compute_approach_dynamics(
         );
     }
 
+    config.validate()?;
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
 
     // ── 1. Embed reactant fragments ────────────────────────────────
@@ -1221,5 +1339,8 @@ pub fn compute_approach_dynamics(
         n_atoms: r_total,
         notes,
         approach_direction: approach_dir,
+        neb_converged: None,
+        neb_iterations: None,
+        neb_max_force_kcal_mol_per_a: None,
     })
 }

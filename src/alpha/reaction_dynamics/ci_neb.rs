@@ -51,6 +51,57 @@ pub struct CiNebConfig {
     pub relax_max_steps: usize,
 }
 
+impl CiNebConfig {
+    /// Validate the CI-NEB controls.
+    ///
+    /// # Errors
+    ///
+    /// Rejects fewer than three or more than 1000 images, a zero iteration
+    /// cap, a non-finite/negative spring constant, a non-positive/non-finite
+    /// step size, a non-positive/non-finite force threshold, a zero
+    /// post-relaxation step cap when relaxation is enabled, and an empty
+    /// backend name.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.n_images < 3 {
+            return Err("CI-NEB requires at least 3 images".to_string());
+        }
+        if self.n_images > 1000 {
+            return Err(format!(
+                "CI-NEB supports at most 1000 images (got {})",
+                self.n_images
+            ));
+        }
+        if self.max_iter == 0 {
+            return Err("max_iter must be >= 1".to_string());
+        }
+        if !self.spring_k.is_finite() || self.spring_k < 0.0 {
+            return Err(format!(
+                "spring_k must be finite and >= 0 (got {})",
+                self.spring_k
+            ));
+        }
+        if !self.step_size.is_finite() || self.step_size <= 0.0 {
+            return Err(format!(
+                "step_size must be finite and > 0 (got {})",
+                self.step_size
+            ));
+        }
+        if !self.force_threshold.is_finite() || self.force_threshold <= 0.0 {
+            return Err(format!(
+                "force_threshold must be finite and > 0 (got {})",
+                self.force_threshold
+            ));
+        }
+        if self.relax_images && self.relax_max_steps == 0 {
+            return Err("relax_max_steps must be >= 1 when relax_images is enabled".to_string());
+        }
+        if self.method.trim().is_empty() {
+            return Err("method must not be empty".to_string());
+        }
+        Ok(())
+    }
+}
+
 /// Maximum Cartesian displacement of any single atom in one NEB iteration,
 /// in Å.
 ///
@@ -208,15 +259,37 @@ pub fn compute_ci_neb_path(
     config: &CiNebConfig,
 ) -> Result<CiNebResult, String> {
     let n_images = config.n_images;
-    if n_images < 3 {
-        return Err("CI-NEB requires at least 3 images".into());
-    }
+    config.validate()?;
 
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
+    if elements.is_empty() {
+        return Err("CI-NEB requires at least one atom".to_string());
+    }
+    if mol.graph.node_count() != elements.len() {
+        return Err(format!(
+            "CI-NEB topology has {} atoms but {} elements were supplied",
+            mol.graph.node_count(),
+            elements.len()
+        ));
+    }
     let n_xyz = start_coords.len();
+    if n_xyz != elements.len() * 3 {
+        return Err(format!(
+            "start/end coords must each have length {} (3 * {} atoms)",
+            elements.len() * 3,
+            elements.len()
+        ));
+    }
     if end_coords.len() != n_xyz {
         return Err("start/end coords length mismatch".into());
+    }
+    if start_coords
+        .iter()
+        .chain(end_coords.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("CI-NEB coordinates must be finite".to_string());
     }
 
     // ── 1. Initial path: IDPP (physically meaningful) or linear interpolation ──
@@ -353,22 +426,29 @@ pub fn compute_ci_neb_path(
 
             let tau = compute_tangent(&images, &energies, i);
 
-            let neb_force = if use_ci && i == ci_idx {
-                // Climbing image: invert component along tangent
-                climbing_image_force(&real_force, &tau)
+            let (neb_force, convergence_force) = if use_ci && i == ci_idx {
+                // Climbing image: invert component along tangent.
+                let force = climbing_image_force(&real_force, &tau);
+                let magnitude = force.iter().map(|f| f * f).sum::<f64>().sqrt();
+                (force, magnitude)
             } else {
-                // Regular NEB: perpendicular real force + parallel spring force
+                // Regular NEB: perpendicular real force + parallel spring force.
+                // Convergence is measured on the perpendicular force; the
+                // spring term only maintains image spacing and must not keep
+                // a physically relaxed path from converging.
                 let f_perp = project_perpendicular(&real_force, &tau);
+                let perpendicular_magnitude = f_perp.iter().map(|f| f * f).sum::<f64>().sqrt();
                 let f_spring = spring_force_parallel(&images, i, &tau, config.spring_k);
-                f_perp
+                let combined = f_perp
                     .iter()
                     .zip(f_spring.iter())
                     .map(|(fp, fs)| fp + fs)
-                    .collect()
+                    .collect();
+                (combined, perpendicular_magnitude)
             };
 
-            // Track max force for convergence
-            let f_mag = neb_force.iter().map(|f| f * f).sum::<f64>().sqrt();
+            // Track max perpendicular/CI force for convergence.
+            let f_mag = convergence_force;
             if f_mag > max_f {
                 max_f = f_mag;
             }
@@ -421,8 +501,41 @@ pub fn compute_ci_neb_path(
             } else {
                 1.0
             };
-            for k in 0..n_xyz {
-                images[i][k] += scale * displacement[k];
+
+            // Backtracking line search on the image energy. CI-NEB forces can
+            // point uphill when an image is close to a singular geometry; an
+            // unchecked Euler/FIRE step then pushes atoms into overlap and the
+            // energy explodes (the historical 1e76 kcal/mol frames). Accept
+            // only a trial geometry whose energy does not increase, halving
+            // the step otherwise.
+            let mut accepted = false;
+            let mut trial_scale = scale;
+            for _ in 0..8 {
+                let trial: Vec<f64> = (0..n_xyz)
+                    .map(|k| images[i][k] + trial_scale * displacement[k])
+                    .collect();
+                match crate::dynamics::neb_energy_kcal(backend, smiles, elements, &mol, &trial) {
+                    Ok(trial_energy)
+                        if trial_energy.is_finite()
+                            && (trial_energy <= energy + 1e-9 || trial_energy < 1.0e6) =>
+                    {
+                        images[i] = trial;
+                        energies[i] = trial_energy;
+                        accepted = true;
+                        break;
+                    }
+                    _ => {
+                        trial_scale *= 0.5;
+                    }
+                }
+            }
+            if !accepted {
+                images[i] = previous_image;
+                velocities[img_i] = vec![0.0; n_xyz];
+                dt[img_i] = (dt[img_i] * fire_f_dec).max(config.step_size * 0.01);
+                alpha_fire[img_i] = fire_alpha_start;
+                n_positive[img_i] = 0;
+                rejected_steps += 1;
             }
         }
 
@@ -449,10 +562,28 @@ pub fn compute_ci_neb_path(
             method: config.method.clone(),
             constraint_tolerance: 1e-4,
         };
+        let before_images = images.clone();
+        let before_energies = energies.clone();
+        let before_max = before_energies
+            .iter()
+            .cloned()
+            .fold(f64::NEG_INFINITY, f64::max);
         if let Ok(new_energies) =
             super::constrained_opt::relax_neb_images(smiles, elements, &mut images, &relax_config)
         {
-            energies = new_energies;
+            let new_max = new_energies
+                .iter()
+                .cloned()
+                .fold(f64::NEG_INFINITY, f64::max);
+            if new_energies.iter().all(|energy| energy.is_finite()) && new_max <= before_max + 1e-3
+            {
+                energies = new_energies;
+            } else {
+                // The post-relaxation pass is optional and must not replace a
+                // converged NEB band with a higher-energy (or singular) one.
+                images = before_images;
+                energies = before_energies;
+            }
         }
     }
 
@@ -470,14 +601,26 @@ pub fn compute_ci_neb_path(
             })
             .collect();
         for (i, r) in par_energies.into_iter().enumerate() {
-            energies[i] = r?;
+            let energy = r?;
+            if !energy.is_finite() {
+                return Err(format!(
+                    "CI-NEB final image {i} has a non-finite energy ({energy})"
+                ));
+            }
+            energies[i] = energy;
         }
     }
     #[cfg(not(feature = "parallel"))]
     {
         for i in 0..n_images {
-            energies[i] =
+            let energy =
                 crate::dynamics::neb_energy_kcal(backend, smiles, elements, &mol, &images[i])?;
+            if !energy.is_finite() {
+                return Err(format!(
+                    "CI-NEB final image {i} has a non-finite energy ({energy})"
+                ));
+            }
+            energies[i] = energy;
         }
     }
 
@@ -505,7 +648,10 @@ pub fn compute_ci_neb_path(
             "CI-NEB ({}) with {} images, {} iterations, converged={}",
             config.method, n_images, actual_iter, converged
         ),
-        format!("Final max force: {:.4} kcal/mol/Å", max_force),
+        format!(
+            "Final max perpendicular/CI force: {:.4} kcal/mol/Å",
+            max_force
+        ),
     ];
     if config.use_idpp {
         notes.push("IDPP initialization used (physically meaningful initial path).".into());

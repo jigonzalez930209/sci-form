@@ -1433,13 +1433,23 @@ approached along the reactive axis), **CI-NEB images** (the transition state
 is located by a climbing-image NEB) and **departure frames** (the product
 separates from the reactive complex).
 
-> **This module is not a validated reaction path.** The frames are always
-> finite — a divergent path used to produce `NaN` and is now rejected — but
-> the CI-NEB frequently does not converge (`notes` reports
-> `converged=false` and the final maximum force), and the energies of the
-> images are computed with the *reactant* topology. Treat the result as a
-> geometric exploration of the path, not as a reaction energy. The
+> **This module is not a parity-validated reaction path.** It is
+> self-consistency-tested against its own CPU path, not against ASE NEB. The
+> frames are kept finite: config and coordinate validation run before any
+> embedding, CI-NEB rejects non-finite energies, and a post-NEB relaxation
+> that raises the band energy is discarded. The result now exposes
+> `neb_converged`, `neb_iterations` and
+> `neb_max_force_kcal_mol_per_a`; `converged=false` is an explicit answer, not
+> a hidden note. Energies still use the *reactant* topology, so treat the
+> result as a geometric exploration, not as a reaction energy. The
 > `alpha_modules_info` entry point lists the modules the binary contains.
+
+The default config (`500` NEB iterations, `5.0 kcal/mol/Å` threshold,
+`optimise_complex=true` with `200` endpoint-relaxation steps) relaxes both
+endpoints before the band search; the measured `CCO → OCC` self-consistency
+case reports `neb_converged=true` with finite frames. Tightening the threshold
+or disabling endpoint relaxation can leave `neb_converged=false`; inspect the
+three convergence fields rather than assuming success.
 
 ### Rust
 

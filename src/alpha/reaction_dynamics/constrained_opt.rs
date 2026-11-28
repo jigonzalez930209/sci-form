@@ -104,7 +104,14 @@ pub fn optimize_with_constraints(
     config: &ConstrainedOptConfig,
 ) -> Result<ConstrainedOptResult, String> {
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
+    if mol.graph.node_count() != elements.len() {
+        return Err(format!(
+            "topology has {} atoms but {} elements were supplied",
+            mol.graph.node_count(),
+            elements.len()
+        ));
+    }
     let n_xyz = initial_coords.len();
 
     let mut x = initial_coords.to_vec();
@@ -623,7 +630,14 @@ pub fn relax_neb_images(
     config: &ConstrainedOptConfig,
 ) -> Result<Vec<f64>, String> {
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
+    if mol.graph.node_count() != elements.len() {
+        return Err(format!(
+            "topology has {} atoms but {} elements were supplied",
+            mol.graph.node_count(),
+            elements.len()
+        ));
+    }
     let n_images = images.len();
     let n_xyz = images[0].len();
 

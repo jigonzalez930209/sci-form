@@ -291,6 +291,8 @@ async fn compute_esp_grid_webgpu_slice(
                     UniformValue::U32(dims[1] as u32),
                     UniformValue::U32(dims[2] as u32),
                     UniformValue::U32(positions.len() as u32),
+                    UniformValue::F32(sci_form::esp::DEFAULT_ESP_MIN_DISTANCE as f32),
+                    UniformValue::F32(0.0),
                 ]),
             },
             ComputeBindingDescriptor {
@@ -357,9 +359,10 @@ fn esp_value_at_index(
         let dy = ry - position[1];
         let dz = rz - position[2];
         let dist = (dx * dx + dy * dy + dz * dz).sqrt();
-        if dist < 0.01 {
-            continue;
-        }
+        // Match the CPU reference and the WGSL shader: clamp the nuclear
+        // singularity at `DEFAULT_ESP_MIN_DISTANCE` instead of dropping the
+        // atom (which produced a visible hybrid/GPU mismatch near nuclei).
+        let dist = dist.max(sci_form::esp::DEFAULT_ESP_MIN_DISTANCE);
         phi += charges[atom_index] / (dist * (1.0 / 0.529177));
     }
 

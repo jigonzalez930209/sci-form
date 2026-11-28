@@ -82,7 +82,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/algorithm/validation.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/vcd-roa.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/algorithm/web-transport.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/algorithm/webgpu-validation.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/algorithm/webgpu-validation.md` | FIXED | reviewed and corrected during this audit (harness, report contract and accelerated ESP parity). |
 | `docs/algorithm/whim.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/algorithm/xps.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/audit/export-inventory.md` | PASS | generated name inventory; links checked. |
@@ -113,7 +113,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/experimental/sdr.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/guide/cli.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/guide/getting-started.md` | PASS | links/anchors/images checked; API references checked against source. |
-| `docs/guide/gpu-portability.md` | PASS | links/anchors/images checked; API references checked against source. |
+| `docs/guide/gpu-portability.md` | FIXED | reviewed and corrected during this audit (harness, report contract and accelerated ESP parity). |
 | `docs/guide/live-examples.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/guide/metal-eht-validity.md` | PASS | links/anchors/images checked; API references checked against source. |
 | `docs/guide/migration-1.0.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |

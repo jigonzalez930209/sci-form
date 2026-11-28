@@ -1,0 +1,10 @@
+{
+  "name": "sci-form-webgpu-hybrid-benchmark",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "benchmark:dev": "bash ../../build.sh --web-only --web-features \"experimental-gpu\" && node ../../../../node_modules/vite/bin/vite.js",
+    "build": "bash ../../build.sh --web-only --web-features \"experimental-gpu\" && node ../../../../node_modules/vite/bin/vite.js build",
+    "preview": "node ../../../../node_modules/vite/bin/vite.js preview"
+  }
+}

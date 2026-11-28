@@ -843,13 +843,11 @@ cd crates/wasm
 
 ### Vite reference setup
 
-> **Known gap:** earlier versions linked a minimal example in
-> `crates/wasm/examples/vite-webgpu-hybrid/`; that directory is **not present**
-> in the repository. See [WebGPU validation](/algorithm/webgpu-validation) for
-> the current artifact state. The headers below document what a replacement
-> Vite setup must provide.
-
-A Vite setup needs both development and preview headers:
+The minimal example lives in
+`crates/wasm/examples/vite-webgpu-hybrid/` and is exercised by
+`npm run webgpu:test`. See [WebGPU validation](/algorithm/webgpu-validation)
+for the report contract. A Vite setup needs both development and preview
+headers:
 
 ```javascript
 server: {
