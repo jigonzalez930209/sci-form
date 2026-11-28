@@ -843,10 +843,13 @@ cd crates/wasm
 
 ### Vite reference setup
 
-There is a minimal working example in
-[crates/wasm/examples/vite-webgpu-hybrid](https://github.com/jigonzalez930209/sci-form/tree/main/crates/wasm/examples/vite-webgpu-hybrid).
+> **Known gap:** earlier versions linked a minimal example in
+> `crates/wasm/examples/vite-webgpu-hybrid/`; that directory is **not present**
+> in the repository. See [WebGPU validation](/algorithm/webgpu-validation) for
+> the current artifact state. The headers below document what a replacement
+> Vite setup must provide.
 
-Its `vite.config.mjs` sets both development and preview headers:
+A Vite setup needs both development and preview headers:
 
 ```javascript
 server: {
