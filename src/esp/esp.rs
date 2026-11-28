@@ -156,6 +156,23 @@ pub fn esp_grid_metadata(
     Ok((origin, dims))
 }
 
+/// Validate elements/positions and return the ESP grid metadata.
+///
+/// # Errors
+///
+/// Rejects mismatched element/position counts, empty or non-finite
+/// geometries, atomic numbers outside `1..=118`, invalid grid settings and
+/// grids larger than `MAX_ESP_GRID_POINTS`.
+pub fn esp_grid_metadata_checked(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: EspGridConfig,
+) -> Result<([f64; 3], [usize; 3]), String> {
+    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_atomic_numbers(elements)?;
+    esp_grid_metadata(positions, config)
+}
+
 /// Evaluate the ESP values on a grid, clamping the distance to each nucleus.
 #[allow(clippy::too_many_arguments)]
 fn evaluate_esp_values(
@@ -632,6 +649,20 @@ mod tests {
             vec![8, 1, 1],
             vec![[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]],
         )
+    }
+
+    #[test]
+    fn test_esp_grid_metadata_checked_validates_elements() {
+        let (elems, pos) = water_molecule();
+        let config = EspGridConfig {
+            spacing: 0.5,
+            padding: 2.0,
+            min_distance: DEFAULT_ESP_MIN_DISTANCE,
+        };
+        assert!(esp_grid_metadata_checked(&elems, &pos, config).is_ok());
+        assert!(esp_grid_metadata_checked(&[0, 1, 1], &pos, config).is_err());
+        assert!(esp_grid_metadata_checked(&[119, 1, 1], &pos, config).is_err());
+        assert!(esp_grid_metadata_checked(&elems, &pos[..2], config).is_err());
     }
 
     #[test]

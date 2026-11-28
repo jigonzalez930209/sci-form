@@ -197,7 +197,8 @@ const values = compute_esp_grid_typed(elementsJson, coordsJson, 0.5, 3.0);
 ```
 
 `compute_esp`, `compute_esp_grid_info` and the Python wrappers reject the same
-invalid spacing, padding, geometry and oversized-grid configurations. The
+invalid spacing, padding, geometry, atomic numbers (`1..=118`) and
+oversized-grid configurations. The
 typed WASM entry point cannot return an error object: it returns an empty
 `Float64Array` on failure, so call `compute_esp_grid_info` first when the
 reason matters.

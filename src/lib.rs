@@ -1903,8 +1903,9 @@ pub fn compute_esp_with_config(
     positions: &[[f64; 3]],
     config: esp::EspGridConfig,
 ) -> Result<esp::EspGrid, SciFormError> {
-    // Reject an impossible grid before running the EHT population analysis.
-    esp::esp::esp_grid_metadata(positions, config)?;
+    // Reject invalid geometry/elements and an impossible grid before the EHT
+    // population analysis.
+    esp::esp::esp_grid_metadata_checked(elements, positions, config)?;
     let pop = compute_population(elements, positions)?;
     let (grid, _report) = gpu::esp_grid_gpu::compute_esp_grid_with_report(
         elements,

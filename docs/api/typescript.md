@@ -371,8 +371,9 @@ function compute_esp_grid_info(elements: string, coords_flat: string, spacing: n
 ```
 
 Returns `{"dims": [...], "origin": [...], "spacing": ...}` — the grid metadata without the
-values. The same spacing/padding/geometry validation as `compute_esp_grid` applies; an invalid
-configuration returns `{"error": "..."}` instead of a degenerate `dims` array.
+values. The same spacing/padding/geometry and `1..=118` element validation as
+`compute_esp_grid` applies; an invalid configuration returns `{"error": "..."}`
+instead of a degenerate `dims` array.
 
 ### `compute_esp_grid_typed`
 

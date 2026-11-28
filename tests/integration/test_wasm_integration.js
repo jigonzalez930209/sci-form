@@ -3884,6 +3884,8 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
     ['[]', '[]', 0.5, 2],
     ['[8,1,1]', '[0,0,0,1,0,0]', 0.5, 2],
     ['[8,1,1]', '[0,0,0,NaN,0,0,-0.24,0.93,0]', 0.5, 2],
+    ['[0,1,1]', water, 0.5, 2],
+    ['[119,1,1]', water, 0.5, 2],
   ]) {
     assert(
       JSON.parse(wasm.compute_esp(...args)).error !== undefined,

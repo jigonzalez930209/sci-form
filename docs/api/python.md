@@ -382,7 +382,7 @@ def compute_esp_grid(elements: list[int], coords: list[float], spacing: float = 
 
 Electrostatic potential on a 3D grid, in **Hartree/e**. `spacing` and `padding` are in Å.
 `spacing` must be finite and > 0, `padding` finite and >= 0, and the geometry must be a
-non-empty finite 3N array; invalid values raise `ValueError`.
+non-empty finite 3N array with atomic numbers in `1..=118`; invalid values raise `ValueError`.
 
 ```python
 esp = sci_form.compute_esp_grid(conf.elements, conf.coords, spacing=1.0, padding=2.0)

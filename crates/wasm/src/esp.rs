@@ -71,7 +71,7 @@ pub fn compute_esp_grid_info(
     spacing: f64,
     padding: f64,
 ) -> String {
-    let (_, positions) = match parse_elements_and_positions(elements, coords_flat) {
+    let (elems, positions) = match parse_elements_and_positions(elements, coords_flat) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
@@ -80,7 +80,7 @@ pub fn compute_esp_grid_info(
         padding,
         min_distance: sci_form::esp::DEFAULT_ESP_MIN_DISTANCE,
     };
-    match sci_form::esp::esp_grid_metadata(&positions, config) {
+    match sci_form::esp::esp_grid_metadata_checked(&elems, &positions, config) {
         Ok((origin, dims)) => grid_info_json(origin, spacing, dims),
         Err(e) => json_error(&e),
     }
