@@ -1,6 +1,14 @@
 # Exhaustive audit report
 
-**Status:** complete · **Date:** 2026-11-29 · **Branch:** `release/v2.2`
+**Audit status:** complete · **Date:** 2026-11-29 · **Branch:** `release/v2.2`
+
+> **Audit complete does not mean Wave C is ready to publish.** The audit
+> verifies that the implemented surfaces behave as documented. Wave C features
+> are still `alpha-*` prototypes targeted at the v2.3 band; they have not
+> passed the promotion gate in
+> [the v2 roadmap](/v2-roadmap#_8-2-promotion-gate) and must not be shipped as
+> stable 2.2/2.3 APIs yet. The current published version is `2.2.0`; Wave C is
+> developed on `feat/wave-c`, not on this release branch.
 
 This is the consolidated entry point for the function-by-function audit of
 sci-form. The raw evidence is intentionally kept in three registries:
@@ -216,6 +224,39 @@ python scripts/validation/ase_neb_reference.py --calculator pm3 \
 # Docs
 npm run docs:build
 ```
+
+## Release readiness: Wave C
+
+The audit and the release decision are separate gates. The audit says the
+prototypes are testable and their current contracts are documented. The
+roadmap says they are not promoted.
+
+| Candidate | Current state | Still required before promotion |
+|---|---|---|
+| V2-01 Hybrid DFT | Restricted PBE0 prototype | unrestricted/range-separated DFT, gradients, PySCF parity |
+| V2-02 RI-MP2 | Conventional MP2 prototype | RI, SCS/SOS, local correlation, parity |
+| V2-06 XPS/XANES | Koopmans XPS prototype | ΔSCF, XANES, benchmarks |
+| V2-07 3D-RISM | OZ/KH core + solvent models | real solvent, excess chemical potential, benchmark |
+| V2-15 All-nuclide NMR | registry + driver | SCF reuse, basis/ECP coverage, benchmarks |
+
+Additional release blockers:
+
+- `docs/v2-roadmap.md` records that **no Wave C candidate has a row in
+  `reports/validation/summary.json`** yet; adding the oracle gate is part of
+  promotion.
+- There is no `docs/release-checklist-2.3.md` and the workspace version is
+  still `2.2.0`.
+- The Wave C code lives on `feat/wave-c`; the current branch is
+  `release/v2.2`.
+- The promotion gate requires an oracle with written tolerance/confidence,
+  a documented failure mode, Rust/Python/CLI examples, docs + diagram +
+  validation row, a reproducible benchmark, and no regression.
+- The audit report therefore marks Wave C as **audit-complete, not
+  release-ready**.
+
+If the goal is an **alpha/pre-release snapshot** rather than a stable
+promotion, that is a separate release decision; it still needs a versioned
+checklist, a wheel/WASM/npm build and an explicit “alpha” label.
 
 ## Boundaries and non-claims
 
