@@ -48,7 +48,12 @@ step "CI / release feature lists agree" python3 scripts/check_feature_parity.py
 # ── 2. Rust ────────────────────────────────────────────────────────────────
 step "cargo fmt" cargo fmt --all -- --check
 step "clippy -D warnings" cargo clippy --workspace --all-targets --features "$RUST_FEATS" -- -D warnings
-step "rust tests (workspace, release)" cargo test --workspace --exclude sci-form-python --all-targets --release --no-fail-fast --features "$RUST_FEATS"
+# Cargo runs test binaries one at a time; many integration binaries contain a
+# single expensive test. Run the built binaries in a bounded pool instead.
+step "rust tests (workspace, release)" python3 scripts/run_test_binaries_parallel.py \
+  --jobs "${SCI_FORM_TEST_JOBS:-8}" --threads "${SCI_FORM_TEST_THREADS:-3}" \
+  -- cargo test --workspace --exclude sci-form-python \
+  --tests --release --no-fail-fast --features "$RUST_FEATS"
 step "doctests" cargo test --doc --release --features "$RUST_FEATS"
 step "CLI guide with every command compiled in" cargo test --release -p sci-form-cli --features "$CLI_FEATS" --test guide --target-dir "$WORK/clifull"
 if $HEAVY; then

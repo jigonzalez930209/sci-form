@@ -64,8 +64,8 @@ affected candidates from the promoted set. The alpha-inclusive release does
 - [x] Version `2.3.0` in `Cargo.toml`, CLI, Python, WASM, `pyproject.toml`
       and `package.json`.
 - [x] Changelog section `v2.3.0` listing every wave and the six gaps.
-- [ ] Release notes state “alpha-inclusive; V2-01…V2-15 are experimental
-      unless explicitly promoted”.
+- [x] Release notes state “alpha-inclusive; V2-01…V2-15 are experimental
+      unless explicitly promoted” (CHANGELOG + README).
 - [x] `alpha-v2` enabled in CI, Python, WASM and release workflows; feature
       parity check green.
 - [ ] All V2 modules compile and are reachable on Rust, Python, WASM and CLI
@@ -73,7 +73,12 @@ affected candidates from the promoted set. The alpha-inclusive release does
 - [x] `v2_validation` and `v21_validation` run and record every F-row.
 - [x] The six gaps are present in `target/validation` and in the release
       notes; no gap is reported as PASS.
-- [ ] `scripts/release-check.sh` passes for the release commit.
+- [ ] `scripts/release-check.sh` passes for the release commit. The Rust test
+      binaries run in a bounded pool (`SCI_FORM_TEST_JOBS`, default 8, x `SCI_FORM_TEST_THREADS`, default 3; `--tests`, so benches/examples are clippy-only); the
+      `sci_form` lib binary runs alone so timing-sensitive tests are not
+      distorted by concurrent binaries.
+- [x] `cargo fmt`, full-workspace `clippy -D warnings`, feature parity and
+      documentation build pass.
 - [ ] Python wheel, WASM package, CLI package and docs build from that commit.
 - [ ] Tag `v2.3.0` and publish after the local gate stamp.
 

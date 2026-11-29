@@ -530,6 +530,9 @@ Then creates a `vX.Y.Z` git tag, which triggers the [release workflow](.github/w
 The workflow refuses to publish a tag that does not match the manifest
 versions, so a mismatch fails fast instead of shipping mislabelled artefacts.
 Before tagging, walk through the [release checklist](docs/release-checklist-2.3.md).
+The local gate builds the test binaries once and runs them in a bounded pool
+(`SCI_FORM_TEST_JOBS`, default 8, x `SCI_FORM_TEST_THREADS`, default 3); set it to 1 to reproduce the historical
+serial execution.
 
 **Required repository secrets:**
 

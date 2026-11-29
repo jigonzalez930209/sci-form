@@ -218,6 +218,10 @@ export default defineConfig({
               text: 'Cross-library plan',
               link: '/validation/cross-library-validation.es',
             },
+            {
+              text: 'Release checklist 2.3',
+              link: '/release-checklist-2.3',
+            },
           ],
         },
       ],

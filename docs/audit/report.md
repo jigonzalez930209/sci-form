@@ -1,14 +1,15 @@
 # Exhaustive audit report
 
-**Audit status:** complete · **Date:** 2026-11-29 · **Branch:** `release/v2.2`
+**Audit status:** complete · **Date:** 2026-11-29 · **Release candidate:** `2.3.0` on `release/v2.3`
 
-> **Audit complete does not mean Wave C is ready to publish.** The audit
-> verifies that the implemented surfaces behave as documented. Wave C features
-> are still `alpha-*` prototypes targeted at the v2.3 band; they have not
-> passed the promotion gate in
-> [the v2 roadmap](/v2-roadmap#_8-2-promotion-gate) and must not be shipped as
-> stable 2.2/2.3 APIs yet. The current published version is `2.2.0`; Wave C is
-> developed on `feat/wave-c`, not on this release branch.
+> **Audit complete does not mean every Wave C candidate is stable.** The audit
+> verifies that the implemented surfaces behave as documented. The 2.3.0
+> release candidate ships all three waves together as an **alpha-inclusive**
+> release: the six scientific gaps below remain explicit, and the candidates
+> that have not passed the promotion gate in
+> [the v2 roadmap](/v2-roadmap#_8-2-promotion-gate) stay experimental. The
+> current published version is `2.2.0`; `2.3.0` is prepared on
+> `release/v2.3`.
 
 This is the consolidated entry point for the function-by-function audit of
 sci-form. The raw evidence is intentionally kept in three registries:
@@ -244,15 +245,17 @@ Additional release blockers:
 - `docs/v2-roadmap.md` records that **no Wave C candidate has a row in
   `reports/validation/summary.json`** yet; adding the oracle gate is part of
   promotion.
-- There is no `docs/release-checklist-2.3.md` and the workspace version is
-  still `2.2.0`.
-- The Wave C code lives on `feat/wave-c`; the current branch is
-  `release/v2.2`.
+- The release candidate checklist is
+  [release-checklist-2.3](./release-checklist-2.3); the workspace is at
+  `2.3.0` on `release/v2.3`.
+- The six gaps mean this is an alpha-inclusive release, not a blanket stable
+  promotion. F82 (GSM Müller-Brown path choice) is a known alpha limitation
+  and is ignored in the default gate.
 - The promotion gate requires an oracle with written tolerance/confidence,
   a documented failure mode, Rust/Python/CLI examples, docs + diagram +
   validation row, a reproducible benchmark, and no regression.
-- The audit report therefore marks Wave C as **audit-complete, not
-  release-ready**.
+- The audit report therefore marks the code as **audit-complete** and the
+  release candidate as **alpha-inclusive, not a blanket stable promotion**.
 
 If the goal is an **alpha/pre-release snapshot** rather than a stable
 promotion, that is a separate release decision; it still needs a versioned

@@ -19,7 +19,7 @@ fn coordinate_length_failures_are_geometry_errors() {
     let error = sci_form::compute_mmff94_energy("CCO", &[0.0; 8])
         .expect_err("mismatched coordinates must fail");
     assert!(error.is_geometry(), "expected Geometry, got {error:?}");
-    assert!(error.to_string().contains("coords length"));
+    assert!(error.to_string().contains("coords has 8 values"));
 }
 
 #[test]
