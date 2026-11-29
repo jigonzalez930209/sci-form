@@ -69,7 +69,7 @@ pub fn compute_irc(
     config: &IrcConfig,
 ) -> Result<IrcResult, String> {
     let _n_xyz = ts_coords.len();
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let backend = crate::dynamics::NebBackend::from_method(&config.method)?;
 
     // 1. Compute numerical Hessian at the TS

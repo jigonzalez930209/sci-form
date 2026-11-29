@@ -203,7 +203,7 @@ fn probe_neb_barrier(
     }
 
     // Evaluate energy at each image (parallelized)
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let backend = crate::dynamics::NebBackend::from_method(method)?;
 
     #[cfg(feature = "parallel")]

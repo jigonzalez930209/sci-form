@@ -47,6 +47,8 @@ fn hydration_config() -> ReactionDynamics3DConfig {
         compute_properties: false,
         n_angular_samples: 0,
         smirks: None,
+        fixed_start_coords: None,
+        fixed_end_coords: None,
     }
 }
 

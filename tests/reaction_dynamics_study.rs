@@ -82,6 +82,8 @@ fn run_one(case: &ReactionCase) -> ReactionOutcome {
         compute_properties: false,
         n_angular_samples: 0,
         smirks: case.smirks.map(|s| s.to_string()),
+        fixed_start_coords: None,
+        fixed_end_coords: None,
     };
 
     match compute_reaction_dynamics_3d(&case.reactants, &case.products, &config) {

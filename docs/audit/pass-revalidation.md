@@ -1,6 +1,6 @@
 # PASS-row revalidation
 
-Generated 2026-11-28 22:29 UTC by `scripts/audit/revalidate_pass_rows.py`.
+Generated 2026-11-29 15:36 UTC by `scripts/audit/revalidate_pass_rows.py`.
 
 Each `PASS` row in the LIB and CLI audits is run individually here; the
 script exits non-zero on the first failing row. The CLI commands are the

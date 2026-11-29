@@ -919,6 +919,18 @@ print(sci_form.compute_uff_energy("CCO", conf.coords))   # 6.993048...
 
 > **Deprecated alias:** `uff_energy` → `compute_uff_energy`.
 
+### `compute_uff_gradient`
+
+```python
+def compute_uff_gradient(smiles: str, coords: list[float]) -> tuple[float, list[float]]
+```
+
+Returns `(energy, gradient)` for the same UFF surface: energy in **kcal/mol** and the
+Cartesian gradient in **kcal/mol/Å** (`gradient[3*i + k]` is `dE/dx` for atom `i`). The
+wrapper validates the SMILES, the exact `3N` coordinate length and finiteness; invalid input
+raises `ValueError`. The analytic gradient matches central differences of
+`compute_uff_energy` (used by the ASE NEB reference for the 3D reaction path).
+
 ### `compute_uff_energy_with_aromatic_heuristics`
 
 ```python

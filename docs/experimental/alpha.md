@@ -34,7 +34,7 @@ are summarized here because they are the ones that still need a decision.
 |---|---|---|---|---|
 | Density functional theory | PySCF 2.14.0, STO-3G, SVWN/PBE | total energy 7.2e-5 Ha; gap 9.7e-3 eV | 6 small molecules (H₂, H₂O, CH₄, NH₃, N₂, CO) | target is 1e-5 Ha; `coulomb_energy` is zero; ECP is not fitted; no exact exchange |
 | Machine-learned force field | independent NumPy Behler-Parrinello oracle | AEV exact; energy 5.1e-14; force 6.4e-6 | tiny networks; 8 molecules; two parameter sets | no trained production weights; no MD17/SPICE; the ANI engine has no external gate |
-| Reaction dynamics | self-consistency and analytic frames | frame and energy invariants only | small 3D paths | no ASE NEB parity for the full path |
+| Reaction dynamics | ASE 3.30 NEB (`improvedtangent` + FIRE) on the shared UFF energy/gradient | butane torsion barrier 3.232 vs 3.249 kcal/mol; absolute difference 0.017 kcal/mol | one same-topology conformational path with minimised endpoints | approach/departure frames and topology-changing paths have no external barrier reference |
 
 The promoted modules keep their detailed gates in the core documentation and in
 the [validation report](/validation/scientific-validation).
@@ -1433,27 +1433,50 @@ approached along the reactive axis), **CI-NEB images** (the transition state
 is located by a climbing-image NEB) and **departure frames** (the product
 separates from the reactive complex).
 
-> **This module is not a parity-validated reaction path.** It is
-> self-consistency-tested against its own CPU path, not against ASE NEB. The
-> frames are kept finite: config and coordinate validation run before any
-> embedding, CI-NEB rejects non-finite energies, and a post-NEB relaxation
-> that raises the band energy is discarded. The result now exposes
-> `neb_converged`, `neb_iterations` and
-> `neb_max_force_kcal_mol_per_a`; `converged=false` is an explicit answer, not
-> a hidden note. Energies still use the *reactant* topology, so treat the
-> result as a geometric exploration, not as a reaction energy. The
-> `alpha_modules_info` entry point lists the modules the binary contains.
+> **The CI-NEB reaction segment has an external parity gate.** For
+> same-topology conformational paths with minimised endpoints, the Rust
+> CI-NEB is compared against ASE 3.30 (`improvedtangent` + FIRE) on the same
+> UFF energy and analytic gradient. The butane torsion fixture reports a
+> barrier of **3.232 kcal/mol** from Rust versus **3.249 kcal/mol** from ASE
+> (absolute difference **0.017 kcal/mol**, gate `0.05`), with endpoint
+> forces of `0.0029` and `0.0053 kcal/mol/Å`. The approach and departure
+> frames are geometric scans and are validated for frame/energy invariants,
+> not for barrier parity. Every CI-NEB image uses the reactant topology, so
+> connectivity-changing reactions remain exploratory and are covered by
+> [EXC-002](/audit/scope-exclusions).
 
 The default config (`500` NEB iterations, `5.0 kcal/mol/Å` threshold,
-`optimise_complex=true` with `1000` endpoint-relaxation steps and a `0.05 kcal/mol/Å` endpoint force threshold) relaxes both
-endpoints with the shared constrained optimizer before the band search; the measured `CCO → OCC` self-consistency
-case reports `neb_converged=true` with finite frames. Tightening the threshold
-or disabling endpoint relaxation can leave `neb_converged=false`; inspect the
+`optimise_complex=true` with `1000` endpoint-relaxation steps, a
+`0.02 kcal/mol/Å` RMS-gradient threshold and a `0.02 Å` endpoint step)
+relaxes both endpoints with the shared constrained optimizer before the band
+search; the measured `CCO → OCC` self-consistency case reports
+`neb_converged=true` with finite frames. Tightening the threshold or
+disabling endpoint relaxation can leave `neb_converged=false`; inspect the
 three convergence fields rather than assuming success.
 
-This surface is formally **excluded from quantitative reaction-path
-validation** under [EXC-001](/audit/scope-exclusions); use a dedicated NEB/DFT
-workflow for production barriers.
+### Quantitative ASE NEB gate
+
+The regression is `reaction_dynamics_3d_matches_ase_butane_reference` in
+`tests/alpha_reaction_dynamics_3d.rs`. It loads
+`tests/fixtures/reaction_dynamics_3d/butane_torsion_ase.json`, checks that
+both ASE-minimised endpoints have a force below `0.01 kcal/mol/Å`, fixes them
+through `fixed_start_coords`/`fixed_end_coords`, and requires the Rust
+barrier to stay within `0.05 kcal/mol` of the stored ASE value. Regenerate
+the fixture (ASE is a development-only dependency) with:
+
+```bash
+python scripts/validation/ase_neb_reference.py \
+  --out tests/fixtures/reaction_dynamics_3d/butane_torsion_ase.json
+```
+
+`fixed_start_coords` and `fixed_end_coords` must be supplied together and
+must each contain exactly `3N` finite values in reactant atom order (the
+product array is the mapped product geometry in that same order); they bypass
+endpoint embedding and relaxation, which is what makes the external comparison
+reproducible.
+`reaction_dynamics_3d_endpoint_relaxation_reaches_ase_minimum` separately
+checks that the pipeline's endpoint optimiser walks a perturbed butane
+endpoint back to within `1e-3 kcal/mol` of the ASE minimum.
 
 ### Rust
 
@@ -1473,11 +1496,18 @@ for frame in &result.frames {
 }
 ```
 
+`compute_approach_dynamics(&["[Cl-]", "CBr"], &config)` runs the same
+embedding and reactive-site machinery without products and returns only
+`phase = "approach"` frames ordered from `far_distance` to
+`reactive_distance`. Its `reaction_energy_kcal_mol` is always `0.0`, and the
+`neb_*` fields are `None`. The scan is covered by
+`approach_dynamics_contract`; see [EXC-001](/audit/scope-exclusions).
+
 ### Python, WASM / TypeScript and CLI
 
 **Not exposed.** The 3D reaction path is expensive (the NEB needs `6·N` SCF runs
-per gradient with the GFN2, PM3 and GFN1 backends) and is not a validated reaction
-path, so it is available **only from the Rust core**. There is no
+per gradient with the GFN2, PM3 and GFN1 backends) and its parity gate uses
+Rust-side fixtures, so it is available **only from the Rust core**. There is no
 `sci_form.alpha.compute_reaction_dynamics_3d`, no `sci-form-wasm/alpha` entry
 and no `reaction-dynamics3d` CLI command. The stable, cheap
 `compute_reaction_dynamics` (1D reaction coordinate) and the simplified NEB

@@ -80,6 +80,8 @@ one gradient triple per atom in input order.
 - `spring_k` must be finite and ≥ 0; `step_size` finite and > 0.
 - Empty or malformed SMILES and unknown backends are rejected by the path
   builders, `neb-energy` and `neb-gradient`.
+- Multi-fragment SMILES (for example `[Cl-].CBr`) are evaluated with every
+  disconnected component; the coordinate array must cover all atoms.
 - Single-point energy and gradient reject non-finite coordinates, a non-finite
   backend energy and a gradient whose length is not `3 × n_atoms`.
 - WASM takes `n_images`/`n_iter` as numbers and rejects negative, fractional,
@@ -93,8 +95,10 @@ one gradient triple per atom in input order.
   backend selector and the single-point energy/gradient queries are Rust/WASM/CLI
   only.
 - The backend gradients are the same validated gradients used by
-  `pm3-gradient`, `xtb-gradient` and the force fields; there is no separate
-  CI-NEB or transition-state gate.
+  `pm3-gradient`, `xtb-gradient` and the force fields; the **simplified** NEB
+  has no separate CI-NEB or transition-state gate. The Rust-only 3D CI-NEB
+  does have an ASE NEB parity gate for same-topology paths; see
+  [reaction dynamics](/experimental/alpha#quantitative-ase-neb-gate).
 - No climbing image, no tangent projection, no TS optimization, no
   reparameterization by arc length.
 - Absolute energies are backend-specific and may be shifted arbitrarily.

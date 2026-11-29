@@ -396,6 +396,35 @@ def test_uff_energy():
         sci_form.compute_uff_energy("not_a_smiles", CCO)
 
 
+def test_uff_gradient_matches_energy_and_finite_difference():
+    coords = list(sci_form.embed("CCO", 42).coords)
+    energy, gradient = sci_form.compute_uff_gradient("CCO", coords)
+    assert energy == pytest.approx(sci_form.compute_uff_energy("CCO", coords), abs=1e-12)
+    assert len(gradient) == len(coords)
+    assert all(math.isfinite(value) for value in gradient)
+
+    # Central difference of the energy surface must match the analytic gradient.
+    step = 1e-5
+    for index in (0, 3, 12):
+        plus = list(coords)
+        minus = list(coords)
+        plus[index] += step
+        minus[index] -= step
+        numeric = (
+            sci_form.compute_uff_energy("CCO", plus)
+            - sci_form.compute_uff_energy("CCO", minus)
+        ) / (2.0 * step)
+        assert gradient[index] == pytest.approx(numeric, abs=1e-4)
+
+    for args in [("CCO", [0.0, 0.0, 0.0]), ("not_a_smiles", coords)]:
+        with pytest.raises(ValueError):
+            sci_form.compute_uff_gradient(*args)
+    bad = list(coords)
+    bad[0] = float("nan")
+    with pytest.raises(ValueError):
+        sci_form.compute_uff_gradient("CCO", bad)
+
+
 def test_uff_aromatic_heuristic_and_geometry_validation():
     coords = list(sci_form.embed("c1ccccc1", 42).coords)
     result = sci_form.compute_uff_energy_with_aromatic_heuristics("c1ccccc1", coords)

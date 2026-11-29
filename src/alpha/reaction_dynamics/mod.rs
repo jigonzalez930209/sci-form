@@ -13,9 +13,14 @@
 //!
 //! **Alpha** — early research tier. Gated behind the `alpha-reaction-dynamics`
 //! feature flag. The validation gate is
-//! `tests/alpha_reaction_dynamics_3d.rs`; the subsystem is currently
-//! self-consistency-only (no parity with the ASE NEB reference) and is
-//! therefore **not** promoted — see [`crate::experimental_status`].
+//! `tests/alpha_reaction_dynamics_3d.rs`: the CI-NEB reaction segment is
+//! parity-validated against ASE 3.30 on the shared UFF surface for
+//! same-topology conformational paths with minimised endpoints. Approach and
+//! departure frames remain geometric scans, and connectivity-changing paths
+//! still use the reactant topology on every image; those boundaries are
+//! recorded as EXC-001/EXC-002 in `docs/audit/scope-exclusions.md`. The
+//! subsystem is therefore **not** promoted — see
+//! [`crate::experimental_status`].
 //!
 //! # Units
 //!
@@ -103,6 +108,18 @@ pub struct ReactionDynamics3DConfig {
     /// When provided, reactive sites are identified from SMIRKS atom maps
     /// instead of relying solely on geometric/electronic heuristics.
     pub smirks: Option<String>,
+    /// Optional explicit reactant endpoint coordinates (flat `3N`, Å).
+    ///
+    /// Both `fixed_start_coords` and `fixed_end_coords` must be supplied
+    /// together. They bypass embedded endpoint placement for reproducibility
+    /// and external-reference validation. Coordinates must follow the
+    /// reactant atom order; the product array is the mapped product geometry
+    /// in that same order.
+    #[serde(default)]
+    pub fixed_start_coords: Option<Vec<f64>>,
+    /// Optional explicit product endpoint coordinates (flat `3N`, Å).
+    #[serde(default)]
+    pub fixed_end_coords: Option<Vec<f64>>,
 }
 
 impl ReactionDynamics3DConfig {
@@ -180,6 +197,11 @@ impl ReactionDynamics3DConfig {
                 "complex_opt_max_steps must be >= 1 when optimise_complex is enabled".to_string(),
             );
         }
+        if self.fixed_start_coords.is_some() != self.fixed_end_coords.is_some() {
+            return Err(
+                "fixed_start_coords and fixed_end_coords must be supplied together".to_string(),
+            );
+        }
         Ok(())
     }
 }
@@ -206,6 +228,8 @@ impl Default for ReactionDynamics3DConfig {
             compute_properties: false,
             n_angular_samples: 0,
             smirks: None,
+            fixed_start_coords: None,
+            fixed_end_coords: None,
         }
     }
 }
@@ -333,6 +357,24 @@ pub fn compute_reaction_dynamics_3d(
             "Atom count mismatch: {} reactant vs {} product atoms",
             r_total, p_total
         ));
+    }
+    for (label, coords) in [
+        ("fixed_start_coords", config.fixed_start_coords.as_deref()),
+        ("fixed_end_coords", config.fixed_end_coords.as_deref()),
+    ] {
+        if let Some(coords) = coords {
+            if coords.len() != r_total * 3 {
+                return Err(format!(
+                    "{label} must have {} values (3 * {} atoms), got {}",
+                    r_total * 3,
+                    r_total,
+                    coords.len()
+                ));
+            }
+            if coords.iter().any(|value| !value.is_finite()) {
+                return Err(format!("{label} must contain finite coordinates"));
+            }
+        }
     }
 
     let r_elements: Vec<u8> = r_confs
@@ -479,8 +521,8 @@ pub fn compute_reaction_dynamics_3d(
         )?;
         let opt_config = constrained_opt::ConstrainedOptConfig {
             max_steps: config.complex_opt_max_steps,
-            grad_threshold: 0.05,
-            step_size: config.step_size * 0.5,
+            grad_threshold: 0.02,
+            step_size: config.step_size.max(0.02),
             method: config.method.clone(),
             constraint_tolerance: 1e-4,
         };
@@ -499,8 +541,8 @@ pub fn compute_reaction_dynamics_3d(
     if config.optimise_complex {
         let opt_config = constrained_opt::ConstrainedOptConfig {
             max_steps: config.complex_opt_max_steps,
-            grad_threshold: 0.05,
-            step_size: config.step_size * 0.5,
+            grad_threshold: 0.02,
+            step_size: config.step_size.max(0.02),
             method: config.method.clone(),
             constraint_tolerance: 1e-4,
         };
@@ -546,6 +588,14 @@ pub fn compute_reaction_dynamics_3d(
         approach_dir = Some(result.best_direction);
         // Rebuild complex with the best direction
         complex::orient_fragment_along_direction(&mut r_coords, n0, r_total, result.best_direction);
+    }
+
+    if let (Some(start), Some(end)) = (
+        config.fixed_start_coords.as_ref(),
+        config.fixed_end_coords.as_ref(),
+    ) {
+        r_coords = start.clone();
+        p_reordered = end.clone();
     }
 
     // ── 7. NEB (climbing-image or simplified) ──────────────────────
@@ -599,7 +649,7 @@ pub fn compute_reaction_dynamics_3d(
         }
     };
 
-    let mol = crate::graph::Molecule::from_smiles(&combined_smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(&combined_smiles)?;
 
     // Constrained optimisation config for approach/departure relaxation
     let relax_config = constrained_opt::ConstrainedOptConfig {
@@ -953,6 +1003,9 @@ pub fn compute_reaction_dynamics_3d(
     let e_ts = frames[ts_idx].energy_kcal_mol;
 
     let mut notes = neb_result.notes;
+    if config.fixed_start_coords.is_some() {
+        notes.push("Explicit fixed reaction endpoints supplied by the caller.".into());
+    }
     if product_endpoint_optimized {
         notes.push("Product endpoint relaxed with the shared constrained optimizer.".into());
     }
@@ -1217,8 +1270,8 @@ pub fn compute_approach_dynamics(
             crate::dynamics::slide_molecules(&r_coords, &r_mol_ranges, alpha, config.far_distance);
         approach_raw.push(coords);
     }
-    // Reverse so frames[0] = far (reactants separated), frames[na-1] = contact
-    approach_raw.reverse();
+    // Frames are already ordered far -> contact: `frames[0]` is the separated
+    // reactant pair and `frames[na-1]` sits at `reactive_distance`.
 
     let relax_config = constrained_opt::ConstrainedOptConfig {
         max_steps: config.complex_opt_max_steps.min(30),
@@ -1252,7 +1305,9 @@ pub fn compute_approach_dynamics(
     });
 
     // ── 6. Evaluate frame energies ─────────────────────────────────
-    let mol = crate::graph::Molecule::from_smiles(&combined_smiles)?;
+    // Multi-fragment scans must keep every fragment in the topology; the
+    // single-fragment parser drops all but the first disconnected component.
+    let mol = crate::graph::Molecule::from_smiles_all(&combined_smiles)?;
 
     #[cfg(feature = "parallel")]
     let mut frames: Vec<ReactionFrame3D> = {
@@ -1336,7 +1391,6 @@ pub fn compute_approach_dynamics(
         .unwrap_or(0);
 
     let e_first = frames.first().map(|f| f.energy_kcal_mol).unwrap_or(0.0);
-    let e_last = frames.last().map(|f| f.energy_kcal_mol).unwrap_or(0.0);
     let e_ts = frames.get(ts_idx).map(|f| f.energy_kcal_mol).unwrap_or(0.0);
 
     notes.push(format!(
@@ -1350,7 +1404,9 @@ pub fn compute_approach_dynamics(
         elements: r_elements,
         ts_frame_index: ts_idx,
         activation_energy_kcal_mol: (e_ts - e_first).max(0.0),
-        reaction_energy_kcal_mol: e_last - e_first,
+        // No product is known for an approach-only scan, so there is no
+        // reaction energy to report (see the public doc comment).
+        reaction_energy_kcal_mol: 0.0,
         method: config.method.clone(),
         n_atoms: r_total,
         notes,

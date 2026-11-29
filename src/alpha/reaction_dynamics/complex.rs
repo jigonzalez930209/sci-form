@@ -369,7 +369,7 @@ pub fn optimize_reactive_complex(
     method: &str,
 ) -> Result<Vec<f64>, String> {
     let backend = crate::dynamics::NebBackend::from_method(method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_xyz = coords.len();
     let mut x = coords.to_vec();
 
@@ -435,7 +435,7 @@ pub fn optimize_reactive_complex_global(
     method: &str,
 ) -> Result<(Vec<f64>, f64), String> {
     let backend = crate::dynamics::NebBackend::from_method(method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let elements: Vec<u8> = if r_elements.len() == mol.graph.node_count() {
         r_elements.to_vec()
     } else {
@@ -604,7 +604,7 @@ mod global_orientation_tests {
 
     fn relaxed_energy(smiles: &str, coords: &[f64], elements: &[u8]) -> f64 {
         let backend = crate::dynamics::NebBackend::from_method("uff").unwrap();
-        let mol = crate::graph::Molecule::from_smiles(smiles).unwrap();
+        let mol = crate::graph::Molecule::from_smiles_all(smiles).unwrap();
         let relaxed = optimize_reactive_complex(smiles, coords, elements, 20, "uff").unwrap();
         crate::dynamics::neb_energy_kcal(backend, smiles, elements, &mol, &relaxed).unwrap()
     }

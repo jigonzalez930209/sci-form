@@ -127,6 +127,7 @@ pub(crate) const __ALL__: &[&str] = &[
     "compute_uff_energy",
     "compute_uff_energy_with_aromatic_heuristics",
     "compute_uff_energy_breakdown",
+    "compute_uff_gradient",
     "compute_mmff94_energy",
     "compute_mmff94_energy_breakdown",
     "compute_empirical_pka",

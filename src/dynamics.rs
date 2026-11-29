@@ -923,7 +923,7 @@ pub fn neb_backend_energy_kcal(method: &str, smiles: &str, coords: &[f64]) -> Re
         return Err("empty SMILES: at least one atom is required".to_string());
     }
     let backend = NebBackend::from_method(method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
     validate_neb_coords(coords, n_xyz)?;
@@ -962,7 +962,7 @@ pub fn neb_backend_energy_and_gradient(
         return Err("empty SMILES: at least one atom is required".to_string());
     }
     let backend = NebBackend::from_method(method)?;
-    let mol = crate::graph::Molecule::from_smiles(smiles)?;
+    let mol = crate::graph::Molecule::from_smiles_all(smiles)?;
     let n_atoms = mol.graph.node_count();
     let n_xyz = n_atoms * 3;
     validate_neb_coords(coords, n_xyz)?;
@@ -2611,6 +2611,27 @@ mod tests {
             .unwrap_err()
             .contains("empty SMILES"));
         assert!(super::neb_backend_energy_and_gradient("uff", "CCO", &coords).is_ok());
+    }
+
+    #[test]
+    fn test_neb_backend_multi_fragment_single_point() {
+        let anion = crate::embed("[Cl-]", 42);
+        let substrate = crate::embed("CBr", 42);
+        let mut coords = anion.coords.clone();
+        for atom in substrate.coords.chunks(3) {
+            coords.extend_from_slice(&[atom[0] + 5.0, atom[1], atom[2]]);
+        }
+        let energy = super::neb_backend_energy_kcal("uff", "[Cl-].CBr", &coords).unwrap();
+        assert!(energy.is_finite(), "multi-fragment UFF energy {energy}");
+        assert!(energy.abs() < 100.0, "multi-fragment UFF energy {energy}");
+        let (gradient_energy, gradient) =
+            super::neb_backend_energy_and_gradient("uff", "[Cl-].CBr", &coords).unwrap();
+        assert_eq!(gradient.len(), coords.len());
+        assert!((gradient_energy - energy).abs() < 1e-9);
+        assert!(gradient.iter().all(|value| value.is_finite()));
+        // The old single-fragment parser silently kept only `CBr` (5 atoms) and
+        // rejected the 18 coordinates; the full parser must accept the complex.
+        assert!(super::neb_backend_energy_kcal("uff", "CBr", &coords).is_err());
     }
 
     #[test]

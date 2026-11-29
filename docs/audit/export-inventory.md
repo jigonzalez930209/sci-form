@@ -129,7 +129,7 @@ write_cif
 write_cif_checked
 ```
 
-## Python `__all__` (177)
+## Python `__all__` (178)
 
 ```text
 active_learning_propose
@@ -246,6 +246,7 @@ compute_trajectory_chart
 compute_uff_energy
 compute_uff_energy_breakdown
 compute_uff_energy_with_aromatic_heuristics
+compute_uff_gradient
 compute_uhf
 compute_uv_vis_spectrum
 compute_vcd_spectrum

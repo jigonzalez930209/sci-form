@@ -49,6 +49,36 @@ fn compute_uff_energy(smiles: &str, coords: Vec<f64>) -> PyResult<f64> {
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
 
+/// UFF energy and its Cartesian gradient (kcal/mol, kcal/mol/Å).
+///
+/// The gradient is the derivative of the same UFF surface used by
+/// [`compute_uff_energy`]; `gradient[3*i + k]` is dE/dx for atom `i`.
+#[pyfunction]
+fn compute_uff_gradient(smiles: &str, coords: Vec<f64>) -> PyResult<(f64, Vec<f64>)> {
+    let mol = sci_form_core::parse(smiles)
+        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))?;
+    let n_atoms = mol.graph.node_count();
+    if coords.len() != n_atoms * 3 {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != 3 * atoms {}",
+            coords.len(),
+            n_atoms
+        )));
+    }
+    if coords.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::value_error("coordinates must be finite"));
+    }
+    let force_field = sci_form_core::forcefield::builder::build_uff_force_field(&mol);
+    let mut gradient = vec![0.0; coords.len()];
+    let energy = force_field.compute_system_energy_and_gradients(&coords, &mut gradient);
+    if !energy.is_finite() || gradient.iter().any(|value| !value.is_finite()) {
+        return Err(crate::errors::engine_error(
+            "UFF energy or gradient is not finite",
+        ));
+    }
+    Ok((energy, gradient))
+}
+
 /// Per-term-type UFF energy breakdown (kcal/mol).
 ///
 /// The terms are `bond`, `angle`, `torsion`, `inversion` and `vdw` (plus any
@@ -113,6 +143,7 @@ fn compute_mmff94_energy(smiles: &str, coords: Vec<f64>) -> PyResult<f64> {
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_uff_energy, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_uff_gradient, m)?)?;
     m.add_function(wrap_pyfunction!(compute_uff_energy_breakdown, m)?)?;
     m.add_function(wrap_pyfunction!(compute_mmff94_energy_breakdown, m)?)?;
     m.add_function(wrap_pyfunction!(

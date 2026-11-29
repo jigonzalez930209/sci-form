@@ -1045,6 +1045,8 @@ fn run_reaction_pipeline(
         compute_properties: false,
         n_angular_samples: 0,
         smirks: smirks.map(|s| s.to_string()),
+        fixed_start_coords: None,
+        fixed_end_coords: None,
     };
 
     let result = compute_reaction_dynamics_3d(reactants, products, &config);
@@ -1213,6 +1215,8 @@ fn reaction_smirks_integration_with_pipeline() {
         compute_properties: false,
         n_angular_samples: 0,
         smirks: Some("[Cl-:1].[C:2][Br:3]>>[Cl:1][C:2].[Br-:3]".to_string()),
+        fixed_start_coords: None,
+        fixed_end_coords: None,
     };
 
     let result = compute_reaction_dynamics_3d(&["[Cl-]", "CBr"], &["ClC", "[Br-]"], &config);
@@ -1413,12 +1417,39 @@ fn reaction_dynamics_3d_validates_config_before_embedding() {
 
     let redundant_images = ReactionDynamics3DConfig {
         n_images: 1001,
-        ..base
+        ..base.clone()
     };
     assert!(
         compute_reaction_dynamics_3d(&["CCO"], &["OCC"], &redundant_images)
             .unwrap_err()
             .contains("1000")
+    );
+
+    let only_start = ReactionDynamics3DConfig {
+        fixed_start_coords: Some(vec![0.0; 27]),
+        ..base.clone()
+    };
+    assert!(
+        compute_reaction_dynamics_3d(&["CCO"], &["OCC"], &only_start)
+            .unwrap_err()
+            .contains("supplied together")
+    );
+    let wrong_length = ReactionDynamics3DConfig {
+        fixed_start_coords: Some(vec![0.0; 3]),
+        fixed_end_coords: Some(vec![0.0; 3]),
+        ..base.clone()
+    };
+    let error = compute_reaction_dynamics_3d(&["CCO"], &["OCC"], &wrong_length).unwrap_err();
+    assert!(error.contains("must have 27"), "{error}");
+    let non_finite = ReactionDynamics3DConfig {
+        fixed_start_coords: Some(vec![f64::NAN; 27]),
+        fixed_end_coords: Some(vec![0.0; 27]),
+        ..base
+    };
+    assert!(
+        compute_reaction_dynamics_3d(&["CCO"], &["OCC"], &non_finite)
+            .unwrap_err()
+            .contains("finite")
     );
 }
 
@@ -1547,4 +1578,256 @@ fn ci_neb_validates_config_and_geometry_before_optimization() {
             .unwrap_err()
             .contains("topology")
     );
+}
+
+#[test]
+fn reaction_dynamics_3d_matches_ase_butane_reference() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../tests/fixtures/reaction_dynamics_3d/butane_torsion_ase.json"
+    ))
+    .unwrap();
+    let start: Vec<f64> = fixture["start_coords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let end: Vec<f64> = fixture["end_coords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let reference = fixture["ase_barrier_kcal_mol"].as_f64().unwrap();
+    let reference_energies = fixture["ase_energies"].as_array().unwrap();
+    let reference_start = reference_energies.first().unwrap().as_f64().unwrap();
+    let reference_end = reference_energies.last().unwrap().as_f64().unwrap();
+
+    for coords in [&start, &end] {
+        let (_, gradient) =
+            sci_form::dynamics::neb_backend_energy_and_gradient("uff", "CCCC", coords).unwrap();
+        let max_force = gradient
+            .iter()
+            .fold(0.0f64, |maximum, value| maximum.max(value.abs()));
+        assert!(max_force < 0.01, "ASE-minimised endpoint force {max_force}");
+    }
+
+    let config = ReactionDynamics3DConfig {
+        method: "uff".into(),
+        n_images: 7,
+        neb_max_iter: 1000,
+        spring_k: 0.1,
+        step_size: 0.01,
+        use_climbing_image: true,
+        ci_neb_force_threshold: 1.0,
+        n_approach_frames: 1,
+        n_departure_frames: 1,
+        optimise_complex: false,
+        fixed_start_coords: Some(start.clone()),
+        fixed_end_coords: Some(end.clone()),
+        ..Default::default()
+    };
+    let result = compute_reaction_dynamics_3d(&["CCCC"], &["CCCC"], &config).unwrap();
+    let reaction: Vec<_> = result
+        .frames
+        .iter()
+        .filter(|frame| frame.phase == "reaction")
+        .collect();
+    let first = reaction.first().unwrap();
+    let last = reaction.last().unwrap();
+    assert_eq!(
+        first.coords, start,
+        "fixed start endpoint must be preserved"
+    );
+    assert_eq!(last.coords, end, "fixed end endpoint must be preserved");
+    assert!(
+        (first.energy_kcal_mol - reference_start).abs() < 1e-9,
+        "start energy {} vs ASE {reference_start}",
+        first.energy_kcal_mol
+    );
+    assert!(
+        (last.energy_kcal_mol - reference_end).abs() < 1e-9,
+        "end energy {} vs ASE {reference_end}",
+        last.energy_kcal_mol
+    );
+    let barrier = reaction
+        .iter()
+        .map(|frame| frame.energy_kcal_mol)
+        .fold(f64::NEG_INFINITY, f64::max)
+        - first.energy_kcal_mol;
+    assert_eq!(result.neb_converged, Some(true));
+    assert!(
+        (barrier - reference).abs() < 0.05,
+        "3D barrier {barrier:.5} vs ASE reference {reference:.5} kcal/mol"
+    );
+}
+
+#[test]
+fn reaction_dynamics_3d_endpoint_relaxation_reaches_ase_minimum() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../tests/fixtures/reaction_dynamics_3d/butane_torsion_ase.json"
+    ))
+    .unwrap();
+    let elements: Vec<u8> = fixture["elements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_u64().unwrap() as u8)
+        .collect();
+    let start: Vec<f64> = fixture["start_coords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let reference_energy = fixture["ase_energies"]
+        .as_array()
+        .unwrap()
+        .first()
+        .unwrap()
+        .as_f64()
+        .unwrap();
+
+    // Displace the ASE-minimised endpoint by a deterministic ~0.05 Å pattern so the
+    // optimiser has to walk back to the same minimum.
+    let mut perturbed = start.clone();
+    for (index, value) in perturbed.iter_mut().enumerate() {
+        *value += 0.05 * (((index + 1) as f64) * 0.7).sin();
+    }
+    let config = ConstrainedOptConfig {
+        max_steps: 1000,
+        grad_threshold: 0.02,
+        step_size: 0.02,
+        method: "uff".into(),
+        constraint_tolerance: 1e-4,
+    };
+    let result = optimize_with_constraints("CCCC", &elements, &perturbed, &[], &config).unwrap();
+    assert!(
+        result.converged,
+        "endpoint relaxation did not converge in {} steps (RMS gradient {})",
+        result.n_steps, result.grad_norm
+    );
+    assert!(result.grad_norm < 0.02, "RMS gradient {}", result.grad_norm);
+    assert!(
+        (result.energy - reference_energy).abs() < 1e-3,
+        "endpoint energy {:.6} vs ASE minimum {reference_energy:.6} kcal/mol",
+        result.energy
+    );
+    let (_, gradient) =
+        sci_form::dynamics::neb_backend_energy_and_gradient("uff", "CCCC", &result.coords).unwrap();
+    let max_force = gradient
+        .iter()
+        .fold(0.0f64, |maximum, value| maximum.max(value.abs()));
+    assert!(max_force < 0.1, "endpoint max force {max_force}");
+}
+
+#[test]
+fn approach_dynamics_contract() {
+    let config = ReactionDynamics3DConfig {
+        method: "uff".into(),
+        n_approach_frames: 6,
+        far_distance: 9.0,
+        reactive_distance: 2.0,
+        n_images: 3,
+        optimise_complex: false,
+        ..Default::default()
+    };
+    let result = compute_approach_dynamics(&["[Cl-]", "CBr"], &config).unwrap();
+    assert_eq!(result.frames.len(), 6);
+    assert_eq!(result.neb_converged, None);
+    assert_eq!(result.neb_iterations, None);
+    assert_eq!(result.neb_max_force_kcal_mol_per_a, None);
+    assert!(result.activation_energy_kcal_mol.is_finite());
+    assert_eq!(result.reaction_energy_kcal_mol, 0.0);
+    assert_eq!(result.n_atoms, result.elements.len());
+
+    let mut separations = Vec::with_capacity(result.frames.len());
+    for (index, frame) in result.frames.iter().enumerate() {
+        assert_eq!(frame.index, index);
+        assert_eq!(frame.phase, "approach");
+        assert_eq!(frame.coords.len(), result.n_atoms * 3);
+        assert!(frame.energy_kcal_mol.is_finite());
+        assert!(frame.coords.iter().all(|value| value.is_finite()));
+        let separation = frame.coords[3..]
+            .chunks(3)
+            .map(|atom| {
+                ((atom[0] - frame.coords[0]).powi(2)
+                    + (atom[1] - frame.coords[1]).powi(2)
+                    + (atom[2] - frame.coords[2]).powi(2))
+                .sqrt()
+            })
+            .fold(f64::INFINITY, f64::min);
+        separations.push(separation);
+    }
+    assert!(
+        separations.first().unwrap() > separations.last().unwrap(),
+        "approach frames must bring the fragments closer: {separations:?}"
+    );
+    assert!(
+        *separations.last().unwrap() > 1.5,
+        "final approach frames must not overlap: {separations:?}"
+    );
+    assert!(
+        separations.windows(2).all(|pair| pair[1] <= pair[0] + 1e-6),
+        "approach separation must not increase: {separations:?}"
+    );
+    assert!(
+        result
+            .frames
+            .iter()
+            .all(|frame| frame.energy_kcal_mol.abs() < 100.0),
+        "approach energies must stay on the UFF surface"
+    );
+
+    let error = compute_approach_dynamics(&["CCO"], &config).unwrap_err();
+    assert!(error.contains("at least 2"), "{error}");
+    let invalid = ReactionDynamics3DConfig {
+        n_images: 1,
+        ..config
+    };
+    let error = compute_approach_dynamics(&["[Cl-]", "CBr"], &invalid).unwrap_err();
+    assert!(error.contains("images"), "{error}");
+}
+
+#[test]
+fn multi_fragment_frame_energies_use_the_full_topology() {
+    let config = ReactionDynamics3DConfig {
+        method: "uff".into(),
+        n_images: 5,
+        neb_max_iter: 5,
+        spring_k: 0.1,
+        step_size: 0.005,
+        use_climbing_image: true,
+        ci_neb_force_threshold: 50.0,
+        n_approach_frames: 3,
+        n_departure_frames: 3,
+        far_distance: 6.0,
+        reactive_distance: 2.0,
+        optimise_complex: false,
+        compute_properties: false,
+        ..Default::default()
+    };
+    let result = compute_reaction_dynamics_3d(&["[Cl-]", "CBr"], &["ClC", "[Br-]"], &config)
+        .expect("multi-fragment path");
+    let mol = sci_form::graph::Molecule::from_smiles_all("[Cl-].CBr").unwrap();
+    let backend = sci_form::dynamics::NebBackend::from_method("uff").unwrap();
+    for frame in &result.frames {
+        let mut gradient = vec![0.0; frame.coords.len()];
+        let energy = sci_form::dynamics::neb_energy_and_gradient(
+            backend,
+            "[Cl-].CBr",
+            &result.elements,
+            &mol,
+            &frame.coords,
+            &mut gradient,
+        )
+        .unwrap();
+        assert!(
+            (energy - frame.energy_kcal_mol).abs() < 1e-9,
+            "{} frame {} energy {} != full-topology {energy}",
+            frame.phase,
+            frame.index,
+            frame.energy_kcal_mol
+        );
+    }
 }
