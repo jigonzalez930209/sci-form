@@ -352,6 +352,7 @@ pub async fn compute_cpm_charges_accelerated(
         dielectric,
         max_iter: 100,
         charge_tol: 1e-6,
+        mu_per_atom: None,
     };
 
     let mode = match webgpu::parse_execution_mode(execution_mode) {

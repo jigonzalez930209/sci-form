@@ -246,7 +246,7 @@ Additional release blockers:
   `reports/validation/summary.json`** yet; adding the oracle gate is part of
   promotion.
 - The release candidate checklist is
-  [release-checklist-2.3](./release-checklist-2.3); the workspace is at
+  [release-checklist-2.3](/release-checklist-2.3); the workspace is at
   `2.3.0` on `release/v2.3`.
 - The six gaps mean this is an alpha-inclusive release, not a blanket stable
   promotion. F82 (GSM Müller-Brown path choice) is a known alpha limitation
