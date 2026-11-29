@@ -1,6 +1,8 @@
 # Release checklist `2.3.0` — waves A, B and C together
 
-**Status: release candidate, not tagged.** This checklist freezes the scope
+**Status: release candidate, not tagged.** Branch `release/v2.3`; manifests
+at `2.3.0`; clippy and validation suites green; six scientific gaps remain
+explicitly alpha. This checklist freezes the scope
 for a single `2.3.0` release containing every V2 wave. It is deliberately
 split into two decisions:
 
@@ -58,18 +60,18 @@ affected candidates from the promoted set. The alpha-inclusive release does
 
 ## Alpha-inclusive release checks
 
-- [ ] Freeze `release/v2.3` from the audited `release/v2.2` head.
-- [ ] Version `2.3.0` in `Cargo.toml`, CLI, Python, WASM, `pyproject.toml`
+- [x] Freeze `release/v2.3` from the audited `release/v2.2` head.
+- [x] Version `2.3.0` in `Cargo.toml`, CLI, Python, WASM, `pyproject.toml`
       and `package.json`.
-- [ ] Changelog section `v2.3.0` listing every wave and the six gaps.
+- [x] Changelog section `v2.3.0` listing every wave and the six gaps.
 - [ ] Release notes state “alpha-inclusive; V2-01…V2-15 are experimental
       unless explicitly promoted”.
-- [ ] `alpha-v2` enabled in CI, Python, WASM and release workflows; feature
+- [x] `alpha-v2` enabled in CI, Python, WASM and release workflows; feature
       parity check green.
 - [ ] All V2 modules compile and are reachable on Rust, Python, WASM and CLI
       where documented.
-- [ ] `v2_validation` and `v21_validation` run and record every F-row.
-- [ ] The six gaps are present in `target/validation` and in the release
+- [x] `v2_validation` and `v21_validation` run and record every F-row.
+- [x] The six gaps are present in `target/validation` and in the release
       notes; no gap is reported as PASS.
 - [ ] `scripts/release-check.sh` passes for the release commit.
 - [ ] Python wheel, WASM package, CLI package and docs build from that commit.

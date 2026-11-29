@@ -11,16 +11,17 @@ Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and 
 [![npm](https://img.shields.io/npm/v/sci-form-wasm)](https://www.npmjs.com/package/sci-form-wasm)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migration-2.0.md) · [Migrating to 1.0 (historical)](docs/guide/migration-1.0.md) · [Release checklist](docs/release-checklist-2.2.md) · [TESTING.md](TESTING.md) · [Roadmap: v2.x feature roadmap](docs/v2-roadmap.md) · [Dynamics & reactivity](docs/dynamics_reactivity_roadmap.md)
+See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migration-2.0.md) · [Migrating to 1.0 (historical)](docs/guide/migration-1.0.md) · [Release checklist](docs/release-checklist-2.3.md) · [TESTING.md](TESTING.md) · [Roadmap: v2.x feature roadmap](docs/v2-roadmap.md) · [Dynamics & reactivity](docs/dynamics_reactivity_roadmap.md)
 
-> **Status: 2.2.0 — stable CLI/API plus the v2 research surfaces.**
+> **Status: 2.3.0 — stable CLI/API plus the complete v2 alpha-inclusive release.**
 > The 2.0 baseline removed panics on malformed input and made force-field
 > results reproducible. 2.1 promoted GCMC, reaction networks and kMC to core;
-> 2.2 adds the alpha-tested v2 candidates: PBE0/MP2, EPR/XPS, Raman/VCD/ROA,
-> QM/MM, pKa/redox, FEP/BAR/MBAR, metadynamics/OPES, 3D-RISM, all-nuclide NMR,
-> periodic KPM/RandNLA adapters and conformal active learning. These are
-> screening implementations with the limits documented on their algorithm
-> pages. Read the [2.0 migration guide](docs/guide/migration-2.0.md) before
+> 2.2 promoted enhanced sampling and active learning. 2.3 ships all three v2
+> waves together — PBE0/MP2, EPR/XPS, Raman/VCD/ROA, QM/MM, pKa/redox,
+> FEP/BAR/MBAR, metadynamics/OPES, 3D-RISM, all-nuclide NMR, periodic
+> KPM/RandNLA adapters and conformal active learning. The candidates that have
+> not passed their L3/L4 promotion gate remain clearly labelled experimental;
+> see the [2.3 release checklist](docs/release-checklist-2.3.md). Read the [2.0 migration guide](docs/guide/migration-2.0.md) before
 > upgrading from 1.x; the [1.0 guide](docs/guide/migration-1.0.md) remains for
 > the 0.15 → 1.0 step.
 
@@ -98,7 +99,7 @@ See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migr
 - **230 space groups** — full ITC space group library with equivalent position generation
 - **CIF import/export** — parse and write CIF 1.1 crystallographic files with uncertainty notation support
 
-### v2.2 research & electrochemistry
+### v2.3 research & electrochemistry
 - **Electrochemistry** — explicit-pair pKa/redox cycles, EDL profiles and capacitance scans
 - **Free energy & sampling** — FEP/BAR/MBAR, well-tempered metadynamics, OPES, GCMC and Gillespie kMC
 - **Quantum extensions** — PBE0/3-21G, conventional MP2, mechanical-embedding QM/MM, EPR hyperfine, XPS and 3D-RISM
@@ -121,7 +122,7 @@ See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migr
 [dependencies]
 sci-form = "1.0"
 # For parallel batch + ESP:
-sci-form = { version = "2.2", features = ["parallel"] }
+sci-form = { version = "2.3", features = ["parallel"] }
 ```
 
 ```rust
@@ -508,7 +509,7 @@ cargo clippy --all-targets -- -D warnings
 Use the provided bump script. It updates all version strings, commits, tags, and pushes:
 
 ```bash
-# Auto-increment patch (2.2.0 → 2.2.1)
+# Auto-increment patch (2.3.0 → 2.3.1)
 ./scripts/bump_version.sh
 
 # Set a specific version
@@ -528,7 +529,7 @@ Then creates a `vX.Y.Z` git tag, which triggers the [release workflow](.github/w
 
 The workflow refuses to publish a tag that does not match the manifest
 versions, so a mismatch fails fast instead of shipping mislabelled artefacts.
-Before tagging, walk through the [release checklist](docs/release-checklist-2.2.md).
+Before tagging, walk through the [release checklist](docs/release-checklist-2.3.md).
 
 **Required repository secrets:**
 

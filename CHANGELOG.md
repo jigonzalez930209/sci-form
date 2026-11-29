@@ -6,6 +6,52 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## v2.3.0 - 2026-11-29
+
+### Release scope
+
+- **Alpha-inclusive release of the complete v2 portfolio.** Waves A, B and C
+  ship together with `alpha-v2` enabled in the published Rust, Python, WASM
+  and CLI artefacts. Existing core promotions remain V2-10/V2-14 (2.2) and
+  V2-11/V2-12 (2.1).
+- The six scientific gaps listed in the
+  [2.3 release checklist](docs/release-checklist-2.3.md) remain open; those
+  candidates stay experimental and are not advertised as stable methods.
+- Full audit report: [docs/audit/report.md](docs/audit/report.md).
+
+### Included V2 surfaces
+
+- V2-01 PBE0 hybrid DFT, V2-02 MP2, V2-03 QM/MM, V2-04 EPR, V2-05
+  Raman/VCD/ROA, V2-06 XPS, V2-07 3D-RISM, V2-08 pKa/redox, V2-09
+  FEP/BAR/MBAR, V2-10 enhanced sampling, V2-11 GCMC, V2-12 reaction
+  networks/kMC, V2-13 universal MLIP, V2-14 active learning, V2-15
+  all-nuclide NMR.
+- `alpha-v2` is enabled in CI, Python and WASM release builds; feature parity
+  is checked by `scripts/check_feature_parity.py`.
+
+### Validation
+
+- `v2_validation`: 15 passed, including F101-F115.
+- `v21_validation`: 17 passed, 1 ignored, including F116-F135.
+- Recorded gaps: F103 electrostatic embedding, F105 coupled polarizability,
+  F108/F117 pKa, F121 multisite empty-box loading, F130 Raman positions.
+- Audit gates: 120 CLI, 182 library rows, 123 content pages, PASS
+  revalidation 14 + 24 with 0 failures.
+- 3D reaction dynamics: butane UFF and connectivity-changing PM3 ASE NEB
+  gates; approach/departure geometric contracts.
+
+### Known limitations
+
+- V2-01/02/06/07/15 are L2 prototypes; unrestricted/range-separated DFT,
+  RI/local MP2, ΔSCF/XANES, real-solvent RISM and SCF-reuse NMR remain
+  pending.
+- V2-03 is mechanical embedding by default; electrostatic embedding is not
+  implemented.
+- V2-05 uses uncoupled polarizability and UFF frequencies.
+- V2-08 remains a screening protocol; V2-11 multisite empty-box loading is
+  20.75 % above the ideal limit.
+- OPES supports at most two collective variables in this release.
+
 ## v2.2.0 - 2026-11-25
 
 ### Promoted to core
