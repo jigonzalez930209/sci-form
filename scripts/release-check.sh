@@ -99,7 +99,7 @@ step "python wheel + pytest + smirks" python_tests
 wasm_tests() {
   (cd crates/wasm && bash build.sh --web-features "$WASM_WEB" --node-features "$WASM_NODE" && bash build.sh --docs-only --node-features "$WASM_NODE") >"$WORK/wasm.log" 2>&1 || { tail -20 "$WORK/wasm.log"; return 1; }
   node tests/integration/test_wasm_integration.js || return 1
-  node scripts/test-live-examples.mjs | tail -4 || return 1
+  node scripts/test-live-examples.mjs || return 1
   # the published package, installed by name, as a user would
   (cd crates/wasm/pkg && npm pack --pack-destination "$WORK" >/dev/null) && mkdir "$WORK/npmt" && (cd "$WORK/npmt" && npm init -y >/dev/null && npm install --no-audit --no-fund "$WORK"/sci-form-wasm-*.tgz >/dev/null && node -e "const s=require('sci-form-wasm'); const r=JSON.parse(s.embed('CCO',42)); if(r.num_atoms!==9) throw new Error('npm package broken'); console.log('npm package ok')")
 }

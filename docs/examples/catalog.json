@@ -73,7 +73,7 @@
   "id": "compute_bond_orders",
   "group": "Structures & conformers",
   "title": "Bond orders",
-  "about": "Bond orders from the Extended Hückel density.",
+  "about": "Bond orders from the Extended H\u00fcckel density.",
   "code": "return sci.compute_bond_orders(elements, coords);"
  },
  {
@@ -107,7 +107,7 @@
  {
   "id": "compute_charges",
   "group": "Charges, fingerprints & descriptors",
-  "title": "Gasteiger–Marsili charges",
+  "title": "Gasteiger\u2013Marsili charges",
   "about": "Partial charges from electronegativity equalisation on the graph.",
   "code": "return sci.compute_charges(\"CCO\");"
  },
@@ -199,7 +199,7 @@
   "id": "compute_tpsa",
   "group": "Charges, fingerprints & descriptors",
   "title": "Topological polar surface area",
-  "about": "Polar surface in Å² from fragment contributions.",
+  "about": "Polar surface in \u00c5\u00b2 from fragment contributions.",
   "code": "return sci.compute_tpsa(\"CCO\");"
  },
  {
@@ -214,7 +214,7 @@
   "group": "Charges, fingerprints & descriptors",
   "title": "RDF descriptors",
   "about": "Radial distribution function descriptor of the geometry.",
-  "code": "return sci.compute_rdf(elements, coords, \"[]\", 100.0, 8.0, 20);"
+  "code": "return sci.compute_rdf(elements, coords, \"\", 100.0, 8.0, 20);"
  },
  {
   "id": "compute_getaway",
@@ -283,7 +283,7 @@
   "id": "optimize_geometry_eht",
   "group": "Force fields & optimisation",
   "title": "Optimise on the EHT surface",
-  "about": "Geometry optimisation with Extended Hückel forces.",
+  "about": "Geometry optimisation with Extended H\u00fcckel forces.",
   "code": "return sci.optimize_geometry_eht(waterEl, waterCo, 20, 0.05, 1e-6, 0.1);"
  },
  {
@@ -297,21 +297,21 @@
   "id": "compute_pm3_gradient",
   "group": "Force fields & optimisation",
   "title": "PM3 gradient",
-  "about": "Central differences of the PM3 energy: it always matches the reported energy (eV/Å).",
+  "about": "Central differences of the PM3 energy: it always matches the reported energy (eV/\u00c5).",
   "code": "return sci.compute_pm3_gradient(waterEl, waterCo);"
  },
  {
   "id": "compute_xtb_gradient",
   "group": "Force fields & optimisation",
   "title": "xTB (GFN2) gradient",
-  "about": "Central differences of the GFN2 energy (eV/Å).",
+  "about": "Central differences of the GFN2 energy (eV/\u00c5).",
   "code": "return sci.compute_xtb_gradient(waterEl, waterCo);"
  },
  {
   "id": "eht_calculate",
   "group": "Quantum chemistry",
-  "title": "Extended Hückel theory",
-  "about": "Orbital energies, HOMO/LUMO and gap from a minimal-basis Hückel model.",
+  "title": "Extended H\u00fcckel theory",
+  "about": "Orbital energies, HOMO/LUMO and gap from a minimal-basis H\u00fcckel model.",
   "code": "return sci.eht_calculate(elements, coords, 1.75);"
  },
  {
@@ -353,7 +353,7 @@
   "id": "compute_hf3c",
   "group": "Quantum chemistry",
   "title": "HF-3c",
-  "about": "Minimal-basis Hartree–Fock with the three corrections (D3, gCP, SRB).",
+  "about": "Minimal-basis Hartree\u2013Fock with the three corrections (D3, gCP, SRB).",
   "code": "return sci.compute_hf3c(waterEl, waterCo);"
  },
  {
@@ -366,7 +366,7 @@
  {
   "id": "compute_uhf",
   "group": "Quantum chemistry",
-  "title": "Unrestricted Hartree–Fock",
+  "title": "Unrestricted Hartree\u2013Fock",
   "about": "Open-shell SCF: the methyl radical as a doublet.",
   "code": "return sci.compute_uhf(\"[6,1,1,1]\", \"[0,0,0,1.09,0,0,-0.36,1.03,0,-0.36,-0.52,0.89]\", 0, 2);"
  },
@@ -387,8 +387,8 @@
  {
   "id": "compute_dft",
   "group": "Quantum chemistry",
-  "title": "Kohn–Sham DFT",
-  "about": "SVWN or PBE Kohn–Sham on a valence basis (energies in Hartree).",
+  "title": "Kohn\u2013Sham DFT",
+  "about": "SVWN or PBE Kohn\u2013Sham on a valence basis (energies in Hartree).",
   "code": "return sci.compute_dft(waterEl, waterCo, \"svwn\");"
  },
  {
@@ -471,7 +471,7 @@
  {
   "id": "compute_population",
   "group": "Electronic properties & solvation",
-  "title": "Mulliken & Löwdin charges",
+  "title": "Mulliken & L\u00f6wdin charges",
   "about": "Atomic populations from the EHT density.",
   "code": "return sci.compute_population(elements, coords);"
  },
@@ -535,7 +535,7 @@
   "id": "compute_sasa",
   "group": "Electronic properties & solvation",
   "title": "Solvent-accessible surface",
-  "about": "Shrake–Rupley SASA in Å², total and per atom.",
+  "about": "Shrake\u2013Rupley SASA in \u00c5\u00b2, total and per atom.",
   "code": "return sci.compute_sasa(elements, coords, 1.4);"
  },
  {
@@ -585,20 +585,20 @@
   "group": "Spectra",
   "title": "Assign IR peaks to groups",
   "about": "Matches peaks to functional groups through group-frequency tables.",
-  "code": "return sci.assign_peaks(\"[3400, 2950, 1050]\", \"[1.0, 0.6, 0.8]\", elements, \"[]\");"
+  "code": "return sci.assign_peaks(\"[3400, 2950, 1050]\", \"[1.0, 0.6, 0.8]\", elements, \"\");"
  },
  {
   "id": "compute_stda_uvvis",
   "group": "Spectra",
-  "title": "UV–Vis (sTDA)",
+  "title": "UV\u2013Vis (sTDA)",
   "about": "Excitation energies and oscillator strengths, broadened.",
   "code": "return sci.compute_stda_uvvis(waterEl, waterCo, 0.3, 1.0, 12.0, 60, \"gaussian\");"
  },
  {
   "id": "compute_uv_vis_spectrum",
   "group": "Spectra",
-  "title": "UV–Vis from EHT",
-  "about": "Quick UV–Vis estimate from EHT orbital energies.",
+  "title": "UV\u2013Vis from EHT",
+  "about": "Quick UV\u2013Vis estimate from EHT orbital energies.",
   "code": "return sci.compute_uv_vis_spectrum(elements, coords, 0.3, 1.0, 12.0, 60);"
  },
  {
@@ -611,8 +611,8 @@
  {
   "id": "compute_nmr_spectrum",
   "group": "Spectra",
-  "title": "NMR spectrum (¹H)",
-  "about": "Lorentzian-broadened ¹H spectrum predicted from HOSE codes.",
+  "title": "NMR spectrum (\u00b9H)",
+  "about": "Lorentzian-broadened \u00b9H spectrum predicted from HOSE codes.",
   "code": "return sci.compute_nmr_spectrum(\"CCO\", \"1H\", 0.02, 0, 12, 100);"
  },
  {
@@ -626,21 +626,21 @@
   "id": "predict_nmr_shifts",
   "group": "Spectra",
   "title": "NMR shifts",
-  "about": "Predicted ¹H chemical shifts per atom.",
+  "about": "Predicted \u00b9H chemical shifts per atom.",
   "code": "return sci.predict_nmr_shifts(\"CCO\");"
  },
  {
   "id": "predict_nmr_shifts_for_nucleus",
   "group": "Spectra",
   "title": "NMR shifts for a nucleus",
-  "about": "Same for ¹³C.",
+  "about": "Same for \u00b9\u00b3C.",
   "code": "return sci.predict_nmr_shifts_for_nucleus(\"CCO\", \"13C\");"
  },
  {
   "id": "predict_nmr_couplings",
   "group": "Spectra",
   "title": "NMR J-couplings",
-  "about": "Karplus-type ³J couplings from the geometry.",
+  "about": "Karplus-type \u00b3J couplings from the geometry.",
   "code": "return sci.predict_nmr_couplings(smiles, coords);"
  },
  {
@@ -767,7 +767,7 @@
   "group": "Reactions, paths & kinetics",
   "title": "Elementary-step analysis",
   "about": "GSM + MBH + HTST analysis of one step (reactant/product geometries).",
-  "code": "const a = J(JSON.parse(sci.embed_coords(smiles, 1)).coords); return sci.analyze_gsm_mbh_htst_step(smiles, a, a, \"uff\", 298.15, 1.0);"
+  "code": "const a = JSON.parse(sci.embed_coords(\"CC\", 1)).coords; const b = JSON.parse(sci.embed_coords(\"CC\", 2)).coords; return sci.analyze_gsm_mbh_htst_step(\"CC\", J(a), J(b), \"uff\", 298.15, 1.0);"
  },
  {
   "id": "extract_kinetics_diagnostics",
@@ -794,7 +794,7 @@
   "id": "create_unit_cell",
   "group": "Crystals & materials",
   "title": "Unit cell",
-  "about": "Lattice vectors, volume and parameters from a, b, c, α, β, γ.",
+  "about": "Lattice vectors, volume and parameters from a, b, c, \u03b1, \u03b2, \u03b3.",
   "code": "return sci.create_unit_cell(5.0, 5.0, 5.0, 90, 90, 90);"
  },
  {
@@ -815,7 +815,7 @@
   "id": "detect_hapticity",
   "group": "Crystals & materials",
   "title": "Hapticity",
-  "about": "Finds η-bonded rings in organometallic complexes.",
+  "about": "Finds \u03b7-bonded rings in organometallic complexes.",
   "code": "return sci.detect_hapticity(elements, coords, \"[]\");"
  },
  {
@@ -829,7 +829,7 @@
   "id": "space_group_by_symbol",
   "group": "Crystals & materials",
   "title": "Space group by symbol",
-  "about": "Look up a group by its Hermann–Mauguin symbol.",
+  "about": "Look up a group by its Hermann\u2013Mauguin symbol.",
   "code": "return sci.space_group_by_symbol(\"P1\");"
  },
  {
@@ -850,7 +850,7 @@
   "id": "write_cif",
   "group": "Crystals & materials",
   "title": "Write a CIF",
-  "about": "Round trip: CIF text → structure → CIF text.",
+  "about": "Round trip: CIF text \u2192 structure \u2192 CIF text.",
   "code": "const s = sci.parse_cif(\"data_test\\n_cell_length_a 5.0\\n_cell_length_b 5.0\\n_cell_length_c 5.0\\n_cell_angle_alpha 90\\n_cell_angle_beta 90\\n_cell_angle_gamma 90\\nloop_\\n_atom_site_label\\n_atom_site_type_symbol\\n_atom_site_fract_x\\n_atom_site_fract_y\\n_atom_site_fract_z\\n_atom_site_occupancy\\nNa1 Na 0.0 0.0 0.0 1.0\\n\"); return sci.write_cif(s);"
  },
  {
@@ -885,7 +885,7 @@
   "id": "compute_edl_profile",
   "group": "Electrochemistry, periodic systems & charts",
   "title": "Double-layer potential profile",
-  "about": "Potential versus distance from an electrode (Helmholtz, Gouy–Chapman or GCS).",
+  "about": "Potential versus distance from an electrode (Helmholtz, Gouy\u2013Chapman or GCS).",
   "code": "return sci.compute_edl_profile(0.1, \"gouy-chapman\", 0.1, 298.15, 20, 20);"
  },
  {
@@ -898,14 +898,14 @@
  {
   "id": "compute_gouy_chapman_profile",
   "group": "Electrochemistry, periodic systems & charts",
-  "title": "Gouy–Chapman layer",
+  "title": "Gouy\u2013Chapman layer",
   "about": "The diffuse-layer model.",
   "code": "return sci.compute_gouy_chapman_profile(0.05, 0.1);"
  },
  {
   "id": "compute_gcs_profile",
   "group": "Electrochemistry, periodic systems & charts",
-  "title": "Gouy–Chapman–Stern",
+  "title": "Gouy\u2013Chapman\u2013Stern",
   "about": "A Stern layer in series with the diffuse layer.",
   "code": "return sci.compute_gcs_profile(0.05, 0.1, 3.0);"
  },
@@ -934,7 +934,7 @@
   "id": "compute_kmesh",
   "group": "Electrochemistry, periodic systems & charts",
   "title": "k-point mesh",
-  "about": "A Monkhorst–Pack mesh of the Brillouin zone with its weights.",
+  "about": "A Monkhorst\u2013Pack mesh of the Brillouin zone with its weights.",
   "code": "return sci.compute_kmesh(\"[2,2,2]\", \"monkhorst-pack\");"
  },
  {
@@ -948,7 +948,7 @@
   "id": "bloch_phase",
   "group": "Electrochemistry, periodic systems & charts",
   "title": "Bloch phase",
-  "about": "The phase factor exp(i k·T) of a lattice translation.",
+  "about": "The phase factor exp(i k\u00b7T) of a lattice translation.",
   "code": "return sci.bloch_phase(0.5, 0, 0, 1, 0, 0);"
  },
  {
@@ -976,8 +976,8 @@
   "id": "solve_periodic_randnla",
   "group": "Electrochemistry, periodic systems & charts",
   "title": "Randomised periodic solver",
-  "about": "Nyström/RandNLA solution of the periodic eigenproblem.",
-  "code": "return sci.solve_periodic_randnla(J([{matrix:[[-1.0,-0.2],[-0.2,-0.6]],translation:[0,0,0]},{matrix:[[-0.3,0],[0,-0.2]],translation:[1,0,0]},{matrix:[[-0.3,0],[0,-0.2]],translation:[-1,0,0]}]), J([{matrix:[[1,0],[0,1]],translation:[0,0,0]}]), 2, \"[2,1,1]\", \"monkhorst-pack\", null);"
+  "about": "Nystr\u00f6m/RandNLA solution of the periodic eigenproblem.",
+  "code": "return sci.solve_periodic_randnla(J([{matrix:[[-1.0,-0.2],[-0.2,-0.6]],translation:[0,0,0]},{matrix:[[-0.3,0],[0,-0.2]],translation:[1,0,0]},{matrix:[[-0.3,0],[0,-0.2]],translation:[-1,0,0]}]), J([{matrix:[[1,0],[0,1]],translation:[0,0,0]},{matrix:[[1,0],[0,1]],translation:[1,0,0]},{matrix:[[1,0],[0,1]],translation:[-1,0,0]}]), 2, \"[2,1,1]\", \"monkhorst-pack\", null);"
  },
  {
   "id": "bz_integrate_scalar",
