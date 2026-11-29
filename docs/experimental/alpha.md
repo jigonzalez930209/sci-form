@@ -1445,8 +1445,8 @@ separates from the reactive complex).
 > `alpha_modules_info` entry point lists the modules the binary contains.
 
 The default config (`500` NEB iterations, `5.0 kcal/mol/Å` threshold,
-`optimise_complex=true` with `200` endpoint-relaxation steps) relaxes both
-endpoints before the band search; the measured `CCO → OCC` self-consistency
+`optimise_complex=true` with `1000` endpoint-relaxation steps and a `0.05 kcal/mol/Å` endpoint force threshold) relaxes both
+endpoints with the shared constrained optimizer before the band search; the measured `CCO → OCC` self-consistency
 case reports `neb_converged=true` with finite frames. Tightening the threshold
 or disabling endpoint relaxation can leave `neb_converged=false`; inspect the
 three convergence fields rather than assuming success.

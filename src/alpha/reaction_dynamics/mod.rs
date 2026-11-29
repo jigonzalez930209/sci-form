@@ -202,7 +202,7 @@ impl Default for ReactionDynamics3DConfig {
             use_orbital_guidance: false,
             use_electrostatic_steering: false,
             optimise_complex: true,
-            complex_opt_max_steps: 200,
+            complex_opt_max_steps: 1000,
             compute_properties: false,
             n_angular_samples: 0,
             smirks: None,
@@ -477,13 +477,29 @@ pub fn compute_reaction_dynamics_3d(
             config.complex_opt_max_steps,
             &config.method,
         )?;
+        let opt_config = constrained_opt::ConstrainedOptConfig {
+            max_steps: config.complex_opt_max_steps,
+            grad_threshold: 0.05,
+            step_size: config.step_size * 0.5,
+            method: config.method.clone(),
+            constraint_tolerance: 1e-4,
+        };
+        if let Ok(optimized) = constrained_opt::optimize_with_constraints(
+            &combined_smiles,
+            &r_elements,
+            &r_coords,
+            &[],
+            &opt_config,
+        ) {
+            r_coords = optimized.coords;
+        }
     }
 
     let mut product_endpoint_optimized = false;
     if config.optimise_complex {
         let opt_config = constrained_opt::ConstrainedOptConfig {
             max_steps: config.complex_opt_max_steps,
-            grad_threshold: config.ci_neb_force_threshold.max(0.02),
+            grad_threshold: 0.05,
             step_size: config.step_size * 0.5,
             method: config.method.clone(),
             constraint_tolerance: 1e-4,
