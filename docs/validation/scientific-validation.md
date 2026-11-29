@@ -1,5 +1,9 @@
 # Scientific validation
 
+> The function-by-function audit is separate from this method-level matrix:
+> see the [exhaustive audit report](/audit/report) for the 120 CLI commands,
+> 182 library rows, 123 documentation pages and the 3D ASE gates.
+
 This page is the quantitative companion to the
 [cross-library validation plan](./cross-library-validation.es.md). It answers
 four questions for each method:
