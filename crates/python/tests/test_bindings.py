@@ -145,10 +145,11 @@ def test_cpm_charges_computes_at_the_standard_electrode_potential():
     assert result.mu_ev == pytest.approx(-4.44)
     assert len(result.charges) == 3
     assert result.converged in (True, False)
-    # The beta variant is a different, three-field object.
+    # The beta variant exposes the same validated CpmResult fields.
     beta = sci_form.beta_compute_cpm_charges(E, C)
-    assert hasattr(beta, "energy")
-    assert not hasattr(beta, "mu_ev")
+    assert beta.energy == pytest.approx(beta.grand_potential)
+    assert beta.mu_ev == pytest.approx(-4.44)
+    assert len(beta.charges) == 3
 
 
 # ─── C-C4: the alignment path never returns NaN ────────────────────────────
@@ -316,11 +317,11 @@ def test_unknown_method_is_a_value_error():
     assert "not-a-method" in str(excinfo.value)
 
 
-def test_engine_failure_is_a_runtime_error():
-    """A failure inside the engine is a `RuntimeError`, not a `ValueError`."""
-    with pytest.raises(RuntimeError) as excinfo:
+def test_missing_giao_nucleus_is_a_value_error():
+    """A missing nucleus is input validation, not an engine failure."""
+    with pytest.raises(ValueError) as excinfo:
         sci_form.compute_giao_nmr([35], [0.0, 0.0, 0.0])
-    assert not isinstance(excinfo.value, ValueError)
+    assert "nucleus" in str(excinfo.value).lower()
 
 
 # ─── C-H9: the error message style ─────────────────────────────────────────

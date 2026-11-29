@@ -129,5 +129,10 @@ scripts/release.sh 2.3.0
 - V2-05 uses uncoupled polarizability and UFF frequencies.
 - V2-08 remains a screening protocol.
 - V2-11 multisite empty-box loading is 20.75 % above the ideal limit.
+- F82 (`alpha_gsm_validation::f82_ts_matches_ase_neb`) is a known alpha
+  limitation: the growing-string search selects the higher Müller-Brown
+  saddle (barrier 140.76 vs the ASE reference 106.03). It is ignored in the
+  default release gate and is **not** part of the stable promotion set; the
+  five curved-well GSM/NEB checks still pass.
 - The 3D reaction dynamics scope is documented separately in
   [scope boundaries](./audit/scope-exclusions).
