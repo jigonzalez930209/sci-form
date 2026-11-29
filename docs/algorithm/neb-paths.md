@@ -82,6 +82,9 @@ one gradient triple per atom in input order.
   builders, `neb-energy` and `neb-gradient`.
 - Multi-fragment SMILES (for example `[Cl-].CBr`) are evaluated with every
   disconnected component; the coordinate array must cover all atoms.
+- Connectivity-changing paths need a topology-independent backend (`pm3`,
+  `gfn1`, `gfn2`, `xtb` or `hf3c`). UFF and MMFF carry one fixed topology and
+  are rejected by the 3D reaction path for bond-order/connectivity changes.
 - Single-point energy and gradient reject non-finite coordinates, a non-finite
   backend energy and a gradient whose length is not `3 × n_atoms`.
 - WASM takes `n_images`/`n_iter` as numbers and rejects negative, fractional,
@@ -97,7 +100,8 @@ one gradient triple per atom in input order.
 - The backend gradients are the same validated gradients used by
   `pm3-gradient`, `xtb-gradient` and the force fields; the **simplified** NEB
   has no separate CI-NEB or transition-state gate. The Rust-only 3D CI-NEB
-  does have an ASE NEB parity gate for same-topology paths; see
+  does have ASE NEB parity gates for same-topology UFF paths and a
+  connectivity-changing PM3 path; see
   [reaction dynamics](/experimental/alpha#quantitative-ase-neb-gate).
 - No climbing image, no tangent projection, no TS optimization, no
   reparameterization by arc length.

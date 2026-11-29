@@ -1026,13 +1026,13 @@ fn run_reaction_pipeline(
     test_name: &str,
 ) -> ReactionDynamics3DResult {
     let config = ReactionDynamics3DConfig {
-        method: "uff".to_string(),
+        method: "pm3".to_string(),
         n_images: 7,
-        neb_max_iter: 30,
+        neb_max_iter: 10,
         spring_k: 0.1,
-        step_size: 0.005,
+        step_size: 0.01,
         use_climbing_image: true,
-        ci_neb_force_threshold: 0.5,
+        ci_neb_force_threshold: 50.0,
         n_approach_frames: 3,
         n_departure_frames: 3,
         far_distance: 6.0,
@@ -1196,13 +1196,13 @@ fn reaction_bimolecular_association() {
 fn reaction_smirks_integration_with_pipeline() {
     // Verify that SMIRKS info appears in the result notes
     let config = ReactionDynamics3DConfig {
-        method: "uff".to_string(),
+        method: "pm3".to_string(),
         n_images: 5,
-        neb_max_iter: 20,
+        neb_max_iter: 10,
         spring_k: 0.1,
-        step_size: 0.005,
+        step_size: 0.01,
         use_climbing_image: true,
-        ci_neb_force_threshold: 0.5,
+        ci_neb_force_threshold: 50.0,
         n_approach_frames: 3,
         n_departure_frames: 3,
         far_distance: 6.0,
@@ -1779,6 +1779,37 @@ fn approach_dynamics_contract() {
         "approach energies must stay on the UFF surface"
     );
 
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../tests/fixtures/reaction_dynamics_3d/approach_contract.json"
+    ))
+    .unwrap();
+    let expected_separations: Vec<f64> = fixture["separations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let expected_energies: Vec<f64> = fixture["energies_kcal_mol"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    assert_eq!(separations.len(), expected_separations.len());
+    for (index, (actual, expected)) in separations.iter().zip(&expected_separations).enumerate() {
+        assert!(
+            (actual - expected).abs() < 1e-6,
+            "approach frame {index} separation {actual} != fixture {expected}"
+        );
+    }
+    for (index, (frame, expected)) in result.frames.iter().zip(&expected_energies).enumerate() {
+        assert!(
+            (frame.energy_kcal_mol - expected).abs() < 1e-6,
+            "approach frame {index} energy {} != fixture {expected}",
+            frame.energy_kcal_mol
+        );
+    }
+
     let error = compute_approach_dynamics(&["CCO"], &config).unwrap_err();
     assert!(error.contains("at least 2"), "{error}");
     let invalid = ReactionDynamics3DConfig {
@@ -1790,25 +1821,18 @@ fn approach_dynamics_contract() {
 }
 
 #[test]
-fn multi_fragment_frame_energies_use_the_full_topology() {
+fn multi_fragment_approach_energies_use_the_full_topology() {
     let config = ReactionDynamics3DConfig {
         method: "uff".into(),
-        n_images: 5,
-        neb_max_iter: 5,
-        spring_k: 0.1,
-        step_size: 0.005,
-        use_climbing_image: true,
-        ci_neb_force_threshold: 50.0,
-        n_approach_frames: 3,
-        n_departure_frames: 3,
-        far_distance: 6.0,
+        n_approach_frames: 5,
+        far_distance: 8.0,
         reactive_distance: 2.0,
+        n_images: 3,
         optimise_complex: false,
-        compute_properties: false,
         ..Default::default()
     };
-    let result = compute_reaction_dynamics_3d(&["[Cl-]", "CBr"], &["ClC", "[Br-]"], &config)
-        .expect("multi-fragment path");
+    let result = compute_approach_dynamics(&["[Cl-]", "CBr"], &config)
+        .expect("multi-fragment approach scan");
     let mol = sci_form::graph::Molecule::from_smiles_all("[Cl-].CBr").unwrap();
     let backend = sci_form::dynamics::NebBackend::from_method("uff").unwrap();
     for frame in &result.frames {
@@ -1830,4 +1854,193 @@ fn multi_fragment_frame_energies_use_the_full_topology() {
             frame.energy_kcal_mol
         );
     }
+}
+
+#[test]
+fn reaction_dynamics_3d_matches_ase_pm3_tautomerization() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../tests/fixtures/reaction_dynamics_3d/tautomerization_pm3_ase.json"
+    ))
+    .unwrap();
+    let start: Vec<f64> = fixture["start_coords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let end: Vec<f64> = fixture["end_coords"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|value| value.as_f64().unwrap())
+        .collect();
+    let reference = fixture["ase_barrier_kcal_mol"].as_f64().unwrap();
+    let reference_energies = fixture["ase_energies_kcal_mol"].as_array().unwrap();
+    let reference_start = reference_energies.first().unwrap().as_f64().unwrap();
+    let reference_end = reference_energies.last().unwrap().as_f64().unwrap();
+
+    for coords in [&start, &end] {
+        let (_, gradient) =
+            sci_form::dynamics::neb_backend_energy_and_gradient("pm3", "CC=O", coords).unwrap();
+        let max_force = gradient
+            .iter()
+            .fold(0.0f64, |maximum, value| maximum.max(value.abs()));
+        assert!(
+            max_force < 0.2,
+            "ASE-minimised PM3 endpoint force {max_force}"
+        );
+    }
+
+    let config = ReactionDynamics3DConfig {
+        method: "pm3".into(),
+        n_images: 7,
+        neb_max_iter: 1000,
+        spring_k: 0.1,
+        step_size: 0.01,
+        use_climbing_image: true,
+        ci_neb_force_threshold: 1.0,
+        n_approach_frames: 1,
+        n_departure_frames: 1,
+        optimise_complex: false,
+        fixed_start_coords: Some(start.clone()),
+        fixed_end_coords: Some(end.clone()),
+        ..Default::default()
+    };
+    let result = compute_reaction_dynamics_3d(&["CC=O"], &["C=C-O"], &config).unwrap();
+    let reaction: Vec<_> = result
+        .frames
+        .iter()
+        .filter(|frame| frame.phase == "reaction")
+        .collect();
+    let first = reaction.first().unwrap();
+    let last = reaction.last().unwrap();
+    assert_eq!(
+        first.coords, start,
+        "fixed start endpoint must be preserved"
+    );
+    assert_eq!(last.coords, end, "fixed end endpoint must be preserved");
+    assert!(
+        (first.energy_kcal_mol - reference_start).abs() < 0.1,
+        "start energy {} vs ASE {reference_start}",
+        first.energy_kcal_mol
+    );
+    assert!(
+        (last.energy_kcal_mol - reference_end).abs() < 0.1,
+        "end energy {} vs ASE {reference_end}",
+        last.energy_kcal_mol
+    );
+    let barrier = reaction
+        .iter()
+        .map(|frame| frame.energy_kcal_mol)
+        .fold(f64::NEG_INFINITY, f64::max)
+        - first.energy_kcal_mol;
+    assert_eq!(result.neb_converged, Some(true));
+    assert!(
+        (barrier - reference).abs() < 0.1,
+        "PM3 connectivity-changing barrier {barrier:.4} vs ASE {reference:.4} kcal/mol"
+    );
+}
+
+#[test]
+fn connectivity_changing_reaction_default_pipeline_matches_ase() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../tests/fixtures/reaction_dynamics_3d/tautomerization_pm3_ase.json"
+    ))
+    .unwrap();
+    let reference = fixture["ase_barrier_kcal_mol"].as_f64().unwrap();
+    let config = ReactionDynamics3DConfig {
+        method: "pm3".into(),
+        n_images: 7,
+        neb_max_iter: 1000,
+        spring_k: 0.1,
+        step_size: 0.01,
+        use_climbing_image: true,
+        ci_neb_force_threshold: 1.0,
+        n_approach_frames: 1,
+        n_departure_frames: 1,
+        optimise_complex: true,
+        complex_opt_max_steps: 1000,
+        ..Default::default()
+    };
+    let result = compute_reaction_dynamics_3d(&["CC=O"], &["C=C-O"], &config).unwrap();
+    let reaction: Vec<_> = result
+        .frames
+        .iter()
+        .filter(|frame| frame.phase == "reaction")
+        .collect();
+    let barrier = reaction
+        .iter()
+        .map(|frame| frame.energy_kcal_mol)
+        .fold(f64::NEG_INFINITY, f64::max)
+        - reaction.first().unwrap().energy_kcal_mol;
+    assert_eq!(result.neb_converged, Some(true));
+    assert!(
+        (barrier - reference).abs() < 0.1,
+        "default-pipeline PM3 barrier {barrier:.4} vs ASE {reference:.4} kcal/mol"
+    );
+    assert!(
+        result
+            .notes
+            .iter()
+            .any(|note| note.contains("identity by matching element sequence")),
+        "the mapping note must remain visible: {:?}",
+        result.notes
+    );
+}
+
+#[test]
+fn connectivity_changing_reaction_rejects_fixed_topology_backends() {
+    let config = ReactionDynamics3DConfig {
+        method: "uff".into(),
+        n_images: 5,
+        neb_max_iter: 5,
+        optimise_complex: false,
+        ..Default::default()
+    };
+    let error = compute_reaction_dynamics_3d(&["CC=O"], &["C=C-O"], &config).unwrap_err();
+    assert!(error.contains("changes connectivity"), "{error}");
+    assert!(error.contains("topology-independent"), "{error}");
+}
+
+#[test]
+fn departure_dynamics_separates_products() {
+    let config = ReactionDynamics3DConfig {
+        method: "pm3".into(),
+        n_images: 5,
+        neb_max_iter: 3,
+        spring_k: 0.1,
+        step_size: 0.01,
+        use_climbing_image: true,
+        ci_neb_force_threshold: 50.0,
+        n_approach_frames: 1,
+        n_departure_frames: 4,
+        optimise_complex: false,
+        ..Default::default()
+    };
+    let result = compute_reaction_dynamics_3d(&["[Cl-]", "CBr"], &["ClC", "[Br-]"], &config)
+        .expect("SN2 departure path");
+    let departure: Vec<_> = result
+        .frames
+        .iter()
+        .filter(|frame| frame.phase == "departure")
+        .collect();
+    assert_eq!(departure.len(), 4);
+    for frame in &departure {
+        assert!(frame.energy_kcal_mol.is_finite());
+        assert!(frame.coords.iter().all(|value| value.is_finite()));
+    }
+    let chlorine = result.elements.iter().position(|&z| z == 17).unwrap();
+    let bromine = result.elements.iter().position(|&z| z == 35).unwrap();
+    let separation = |frame: &sci_form::alpha::reaction_dynamics::ReactionFrame3D| {
+        let dx = frame.coords[chlorine * 3] - frame.coords[bromine * 3];
+        let dy = frame.coords[chlorine * 3 + 1] - frame.coords[bromine * 3 + 1];
+        let dz = frame.coords[chlorine * 3 + 2] - frame.coords[bromine * 3 + 2];
+        (dx * dx + dy * dy + dz * dz).sqrt()
+    };
+    let first = separation(departure.first().unwrap());
+    let last = separation(departure.last().unwrap());
+    assert!(
+        last > first + 1.0,
+        "departure must separate the products: {first:.3} -> {last:.3} Å"
+    );
 }

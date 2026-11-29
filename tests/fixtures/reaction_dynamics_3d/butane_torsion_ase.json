@@ -1,5 +1,7 @@
 {
   "smiles": "CCCC",
+  "product_smiles": null,
+  "calculator": "uff",
   "elements": [
     6,
     6,
@@ -104,8 +106,19 @@
     0.9655332454053819,
     -1.6295257760559512
   ],
+  "ase_barrier": 3.248789188473581,
   "ase_barrier_kcal_mol": 3.248789188473581,
   "ase_energies": [
+    2.910941413741381,
+    2.985189497150956,
+    4.687249055462392,
+    6.159730602214962,
+    4.958221722605879,
+    2.9798292983974517,
+    2.9109415181208935
+  ],
+  "ase_energy_unit": "kcal/mol",
+  "ase_energies_kcal_mol": [
     2.910941413741381,
     2.985189497150956,
     4.687249055462392,
@@ -119,9 +132,10 @@
   "spring_k": 0.1,
   "step_size": 0.01,
   "max_iter": 1000,
-  "force_threshold": 1.0,
+  "force_threshold": 0.05,
   "endpoint_max_forces": [
     0.0029079091756922804,
     0.005253184483262285
-  ]
+  ],
+  "product_mapping": null
 }

@@ -137,7 +137,8 @@ fn v1_reaction_dynamics_does_not_repeat_the_departure_frame() {
 #[test]
 fn v1_reaction_dynamics_departure_frames_differ_when_there_are_two_products() {
     let mut config = hydration_config();
-    config.method = "uff".to_string();
+    // Elimination changes connectivity, so use a topology-independent backend.
+    config.method = "pm3".to_string();
     config.n_images = 5;
     config.neb_max_iter = 5;
 

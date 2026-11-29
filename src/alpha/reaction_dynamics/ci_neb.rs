@@ -226,6 +226,30 @@ fn spring_force_parallel(images: &[Vec<f64>], i: usize, tau: &[f64], spring_k: f
     tau.iter().map(|t| spring_mag * t).collect()
 }
 
+/// Half spring energy of one adjacent image pair, `0.5 k |x_b - x_a|²`.
+fn pair_spring_energy(a: &[f64], b: &[f64], spring_k: f64) -> f64 {
+    0.5 * spring_k
+        * a.iter()
+            .zip(b.iter())
+            .map(|(x, y)| (y - x) * (y - x))
+            .sum::<f64>()
+}
+
+/// Shortest interatomic distance in a flat `3N` geometry.
+fn minimum_interatomic_distance(coords: &[f64]) -> f64 {
+    let n = coords.len() / 3;
+    let mut minimum = f64::INFINITY;
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let dx = coords[i * 3] - coords[j * 3];
+            let dy = coords[i * 3 + 1] - coords[j * 3 + 1];
+            let dz = coords[i * 3 + 2] - coords[j * 3 + 2];
+            minimum = minimum.min((dx * dx + dy * dy + dz * dz).sqrt());
+        }
+    }
+    minimum
+}
+
 /// Climbing image force: F_CI = F_real - 2*(F_real·tau)*tau
 fn climbing_image_force(real_force: &[f64], tau: &[f64]) -> Vec<f64> {
     let dot: f64 = real_force.iter().zip(tau.iter()).map(|(f, t)| f * t).sum();
@@ -502,12 +526,25 @@ pub fn compute_ci_neb_path(
                 1.0
             };
 
-            // Backtracking line search on the image energy. CI-NEB forces can
-            // point uphill when an image is close to a singular geometry; an
-            // unchecked Euler/FIRE step then pushes atoms into overlap and the
-            // energy explodes (the historical 1e76 kcal/mol frames). Accept
-            // only a trial geometry whose energy does not increase, halving
-            // the step otherwise.
+            // Band-objective line search. A regular NEB step is the
+            // (negative) gradient of `sum(E_i) + 0.5 k sum|x_{i+1}-x_i|²`, so
+            // accept a trial only when that objective decreases. Using the
+            // image's own energy rejects legitimate moves where a barrier
+            // image climbs while its neighbours relax (the historical PM3
+            // tautomerisation path stalled at ~50 kcal/mol while the correct
+            // barrier is ~12.6 kcal/mol).
+            //
+            // The climbing image is different: its modified force deliberately
+            // pushes it uphill along the tangent, so a band-objective test
+            // would reject every step. Accept a bounded energy rise and let
+            // the backtracking loop shrink pathological steps.
+            const MAX_CLIMBING_IMAGE_ENERGY_RISE: f64 = 50.0;
+            // Semi-empirical SCFs can return a spuriously low finite energy
+            // when two atoms overlap. Reject such trial geometries outright;
+            // the shortest real bond (H2) is ~0.74 Å.
+            const MIN_TRIAL_ATOM_DISTANCE: f64 = 0.60;
+            let old_local_spring = pair_spring_energy(&images[i - 1], &images[i], config.spring_k)
+                + pair_spring_energy(&images[i], &images[i + 1], config.spring_k);
             let mut accepted = false;
             let mut trial_scale = scale;
             for _ in 0..8 {
@@ -517,17 +554,26 @@ pub fn compute_ci_neb_path(
                 match crate::dynamics::neb_energy_kcal(backend, smiles, elements, &mol, &trial) {
                     Ok(trial_energy)
                         if trial_energy.is_finite()
-                            && (trial_energy <= energy + 1e-9 || trial_energy < 1.0e6) =>
+                            && minimum_interatomic_distance(&trial) >= MIN_TRIAL_ATOM_DISTANCE =>
                     {
-                        images[i] = trial;
-                        energies[i] = trial_energy;
-                        accepted = true;
-                        break;
+                        let accept = if use_ci && i == ci_idx {
+                            trial_energy <= energy + MAX_CLIMBING_IMAGE_ENERGY_RISE
+                        } else {
+                            let new_local_spring =
+                                pair_spring_energy(&images[i - 1], &trial, config.spring_k)
+                                    + pair_spring_energy(&trial, &images[i + 1], config.spring_k);
+                            (trial_energy - energy) + (new_local_spring - old_local_spring) <= 1e-9
+                        };
+                        if accept {
+                            images[i] = trial;
+                            energies[i] = trial_energy;
+                            accepted = true;
+                            break;
+                        }
                     }
-                    _ => {
-                        trial_scale *= 0.5;
-                    }
+                    _ => {}
                 }
+                trial_scale *= 0.5;
             }
             if !accepted {
                 images[i] = previous_image;
@@ -545,11 +591,6 @@ pub fn compute_ci_neb_path(
         if max_force < config.force_threshold && iter >= ci_start_iter {
             converged = true;
             break;
-        }
-
-        // ── Periodic image redistribution (every 20 iterations) ──
-        if iter > 0 && iter % 20 == 0 {
-            redistribute_images(&mut images, n_images);
         }
     }
 
@@ -674,56 +715,4 @@ pub fn compute_ci_neb_path(
         max_force,
         notes,
     })
-}
-
-/// Redistribute images to maintain roughly equal spacing along the path.
-///
-/// Computes the total arc length, then redistributes images at equal
-/// intervals using cubic interpolation.
-fn redistribute_images(images: &mut [Vec<f64>], n_images: usize) {
-    if n_images < 3 {
-        return;
-    }
-    let n_xyz = images[0].len();
-
-    // Compute cumulative arc lengths
-    let mut arc = vec![0.0f64; n_images];
-    for i in 1..n_images {
-        let d: f64 = (0..n_xyz)
-            .map(|k| (images[i][k] - images[i - 1][k]).powi(2))
-            .sum::<f64>()
-            .sqrt();
-        arc[i] = arc[i - 1] + d;
-    }
-
-    let total_len = arc[n_images - 1];
-    if total_len < 1e-10 {
-        return;
-    }
-
-    // Target positions at equal arc-length intervals
-    let old_images = images.to_vec();
-
-    for i in 1..(n_images - 1) {
-        let target_s = total_len * i as f64 / (n_images - 1) as f64;
-
-        // Find bracket in old arc lengths
-        let j = match arc.iter().position(|&s| s >= target_s) {
-            Some(j) if j > 0 => j,
-            _ => continue,
-        };
-
-        let s0 = arc[j - 1];
-        let s1 = arc[j];
-        let ds = s1 - s0;
-        if ds < 1e-12 {
-            continue;
-        }
-        let t = (target_s - s0) / ds;
-
-        // Linear interpolation between neighbouring old images
-        for k in 0..n_xyz {
-            images[i][k] = (1.0 - t) * old_images[j - 1][k] + t * old_images[j][k];
-        }
-    }
 }

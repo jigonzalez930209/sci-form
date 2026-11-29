@@ -7,7 +7,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | Surface | Audited | Evidence |
 |---|---|---|
 | CLI commands | 120/120 | `docs/audit/functional-audit.md` (96 FIXED, 24 PASS) |
-| Rust root API | 120/120 unique names indexed | `docs/api/rust.md#root-function-index`; 1277 library tests (3 ignored) under the audited feature set |
+| Rust root API | 120/120 unique names indexed | `docs/api/rust.md#root-function-index`; 1279 library tests (3 ignored) under the audited feature set |
 | Python exports | 178 `__all__` entries in the audited feature build | every name resolves; docs table covers all canonical/alias names; 159 integration tests |
 | WASM exports | 240 exports | every name defined; TypeScript tables cover canonical names + alpha/beta generic row; 130 Node tests |
 | Documentation pages | 123/123 checked | links, anchors, images and Mermaid syntax machine-checked; 69 algorithm pages in the sidebar; build passes |
@@ -88,7 +88,7 @@ Inventory of the public surfaces beyond the 120 CLI commands.
 | `docs/audit/export-inventory.md` | PASS | generated name inventory; links checked. |
 | `docs/audit/library-audit.md` | PASS | audit registry; reconciled against export inventory and CLI catalogue. |
 | `docs/audit/pass-revalidation.md` | PASS | generated per-row execution log for the LIB/CLI PASS rows; 0 failures. |
-| `docs/audit/scope-exclusions.md` | FIXED | formal EXC-001/EXC-002 boundaries for approach/departure frames and connectivity-changing 3D paths; the same-topology CI-NEB segment has an ASE NEB parity gate. |
+| `docs/audit/scope-exclusions.md` | FIXED | no active exclusions; same-topology UFF and connectivity-changing PM3 CI-NEB segments have ASE NEB parity gates, and approach/departure frames have quantified geometric-contract fixtures. |
 | `docs/audit/surface-audit.md` | PASS | this inventory; links checked. |
 | `docs/api/cli.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |
 | `docs/api/complete-supported-reference.md` | FIXED | reviewed and corrected during this audit (stale status/version, wrapper claims, missing CLI/API section or broken anchors). |

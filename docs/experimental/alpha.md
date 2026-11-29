@@ -34,7 +34,7 @@ are summarized here because they are the ones that still need a decision.
 |---|---|---|---|---|
 | Density functional theory | PySCF 2.14.0, STO-3G, SVWN/PBE | total energy 7.2e-5 Ha; gap 9.7e-3 eV | 6 small molecules (H₂, H₂O, CH₄, NH₃, N₂, CO) | target is 1e-5 Ha; `coulomb_energy` is zero; ECP is not fitted; no exact exchange |
 | Machine-learned force field | independent NumPy Behler-Parrinello oracle | AEV exact; energy 5.1e-14; force 6.4e-6 | tiny networks; 8 molecules; two parameter sets | no trained production weights; no MD17/SPICE; the ANI engine has no external gate |
-| Reaction dynamics | ASE 3.30 NEB (`improvedtangent` + FIRE) on the shared UFF energy/gradient | butane torsion barrier 3.232 vs 3.249 kcal/mol; absolute difference 0.017 kcal/mol | one same-topology conformational path with minimised endpoints | approach/departure frames and topology-changing paths have no external barrier reference |
+| Reaction dynamics | ASE 3.30 NEB (`improvedtangent` + FIRE) on the shared UFF and PM3 surfaces | butane 3.232 vs 3.249 kcal/mol (0.017); PM3 tautomerisation 12.631 vs 12.670 kcal/mol (0.038) | one same-topology conformational path and one connectivity-changing path, both with minimised endpoints | approach/departure frames are validated by geometric contract, not as barrier references |
 
 The promoted modules keep their detailed gates in the core documentation and in
 the [validation report](/validation/scientific-validation).
@@ -1433,17 +1433,33 @@ approached along the reactive axis), **CI-NEB images** (the transition state
 is located by a climbing-image NEB) and **departure frames** (the product
 separates from the reactive complex).
 
-> **The CI-NEB reaction segment has an external parity gate.** For
-> same-topology conformational paths with minimised endpoints, the Rust
-> CI-NEB is compared against ASE 3.30 (`improvedtangent` + FIRE) on the same
-> UFF energy and analytic gradient. The butane torsion fixture reports a
-> barrier of **3.232 kcal/mol** from Rust versus **3.249 kcal/mol** from ASE
-> (absolute difference **0.017 kcal/mol**, gate `0.05`), with endpoint
-> forces of `0.0029` and `0.0053 kcal/mol/Å`. The approach and departure
-> frames are geometric scans and are validated for frame/energy invariants,
-> not for barrier parity. Every CI-NEB image uses the reactant topology, so
-> connectivity-changing reactions remain exploratory and are covered by
-> [EXC-002](/audit/scope-exclusions).
+> **The CI-NEB reaction segment has two external parity gates.** For
+> same-topology conformational paths, the Rust CI-NEB is compared against ASE
+> 3.30 (`improvedtangent` + FIRE) on the shared UFF energy and analytic
+> gradient: the butane torsion fixture reports **3.232 vs 3.249 kcal/mol**
+> (absolute difference **0.017**, gate `0.05`). For a connectivity-changing
+> path, PM3 supplies a topology-independent surface: `CC=O -> C=C-O` reports
+> **12.631 vs 12.670 kcal/mol** (absolute difference **0.038**, gate `0.1`).
+> UFF/MMFF are rejected for connectivity changes because they carry one fixed
+> topology; PM3, GFN1/GFN2, xTB and HF-3c describe both sides. The approach
+> and departure frames are geometric scans; they are validated against their
+> frame/energy contract, not as transition-state barriers. See
+> [scope boundaries](/audit/scope-exclusions).
+
+```mermaid
+flowchart LR
+    A[Reactant fragments] --> B[Embed + atom map]
+    B --> C{Same bonding topology?}
+    C -- yes --> D[UFF / MMFF / PM3]
+    C -- no --> E[PM3, GFN1/2, xTB or HF-3c]
+    D --> F[Minimise endpoints]
+    E --> F
+    F --> G[CI-NEB: IDPP + band forces]
+    G --> H[Approach / reaction / departure frames]
+    H --> I{neb_converged?}
+    I -- true --> J[Report barrier under the ASE gate]
+    I -- false --> K[Exploratory path only]
+```
 
 The default config (`500` NEB iterations, `5.0 kcal/mol/Å` threshold,
 `optimise_complex=true` with `1000` endpoint-relaxation steps, a
@@ -1478,6 +1494,26 @@ reproducible.
 checks that the pipeline's endpoint optimiser walks a perturbed butane
 endpoint back to within `1e-3 kcal/mol` of the ASE minimum.
 
+### Connectivity-changing reactions
+
+`reaction_dynamics_3d_matches_ase_pm3_tautomerization` validates the
+`CC=O -> C=C-O` tautomerisation with fixed ASE-minimised endpoints, and
+`connectivity_changing_reaction_default_pipeline_matches_ase` repeats it
+through the default endpoint-relaxation and atom-mapping path. Regenerate the
+PM3 fixture with:
+
+```bash
+python scripts/validation/ase_neb_reference.py --calculator pm3 \
+  --reactant 'CC=O' --product 'C=C-O' --product-mapping '0,1,2,5,3,4,6' \
+  --out tests/fixtures/reaction_dynamics_3d/tautomerization_pm3_ase.json
+```
+
+For a connectivity-changing reaction, write the product SMILES in the same
+element order as the reactant (the default mapping is then the identity), or
+supply `fixed_start_coords`/`fixed_end_coords` in reactant atom order. UFF and
+MMFF return the explicit error `Reaction changes connectivity or bond order`
+instead of producing a path with the wrong product topology.
+
 ### Rust
 
 ```rust
@@ -1501,7 +1537,10 @@ embedding and reactive-site machinery without products and returns only
 `phase = "approach"` frames ordered from `far_distance` to
 `reactive_distance`. Its `reaction_energy_kcal_mol` is always `0.0`, and the
 `neb_*` fields are `None`. The scan is covered by
-`approach_dynamics_contract`; see [EXC-001](/audit/scope-exclusions).
+`approach_dynamics_contract`, which also pins the exact fixture energies and
+separations. Departure frames are covered by
+`departure_dynamics_separates_products`; see
+[scope boundaries](/audit/scope-exclusions).
 
 ### Python, WASM / TypeScript and CLI
 

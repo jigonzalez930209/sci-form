@@ -1792,6 +1792,22 @@ fn build_reaction_complex(
 /// - `"Element Z={z}: {n} in reactants vs {m} in products"` when an element
 ///   occurs a different number of times on the two sides.
 /// - Any error raised while matching the atom pairs.
+/// Map product atoms to reactant atom indices when a labelled graph
+/// isomorphism is unavailable (a connectivity- or bond-order-changing
+/// reaction).
+///
+/// If the two element sequences match, the identity mapping is returned; this
+/// is the normal way a product SMILES is written and avoids permuting
+/// chemically equivalent hydrogens. Otherwise the product is Kabsch-aligned to
+/// the reactant on its heavy atoms, heavy atoms are matched by element and
+/// distance, and hydrogens are kept on the same parent heavy atom when
+/// possible. The mapping is a heuristic fallback, not a substitute for
+/// explicit endpoints or a SMIRKS atom map.
+///
+/// # Errors
+///
+/// Returns `Err` for an atom-count/element-count mismatch, a coordinate array
+/// that is not exactly `3N`, non-finite coordinates, or an incomplete mapping.
 pub fn map_atoms_greedy(
     r_elements: &[u8],
     r_coords: &[f64],
@@ -1806,55 +1822,176 @@ pub fn map_atoms_greedy(
             p_elements.len(),
         ));
     }
-
-    // Group indices by element
-    let mut r_by_elem: std::collections::HashMap<u8, Vec<usize>> = std::collections::HashMap::new();
-    let mut p_by_elem: std::collections::HashMap<u8, Vec<usize>> = std::collections::HashMap::new();
-    for i in 0..n {
-        r_by_elem.entry(r_elements[i]).or_default().push(i);
-        p_by_elem.entry(p_elements[i]).or_default().push(i);
+    if r_coords.len() != n * 3 || p_coords.len() != n * 3 {
+        return Err(format!(
+            "coordinate length mismatch: reactant {} / product {} values for {n} atoms",
+            r_coords.len(),
+            p_coords.len()
+        ));
+    }
+    if r_coords
+        .iter()
+        .chain(p_coords.iter())
+        .any(|value| !value.is_finite())
+    {
+        return Err("coordinates must be finite for atom mapping".to_string());
     }
 
-    let mut mapping = vec![0usize; n];
+    // When both SMILES use the same element sequence, treat the product atom
+    // order as the intended correspondence. This is the normal way a
+    // connectivity-changing reaction is written (e.g. `CC=O -> C=C-O`), and it
+    // avoids an arbitrary distance permutation of chemically equivalent
+    // hydrogens. Reactions whose product SMILES uses a different order should
+    // supply explicit `fixed_end_coords` (or a same-topology graph mapping).
+    if r_elements == p_elements {
+        return Ok((0..n).collect());
+    }
+
+    // Otherwise align the product's heavy-atom frame to the reactant before
+    // matching by distance; an arbitrary embedding orientation would map the
+    // transferring H to a different atom and create a high-barrier path.
+    let aligned_product =
+        align_product_for_distance_mapping(r_elements, p_elements, r_coords, p_coords);
+
+    let mut mapping = vec![usize::MAX; n];
     let mut used_p = vec![false; n];
 
-    for (&elem, r_indices) in &r_by_elem {
-        let p_indices = p_by_elem
-            .get(&elem)
-            .ok_or_else(|| format!("Element Z={} present in reactants but not products", elem,))?;
-        if r_indices.len() != p_indices.len() {
+    let r_heavy: Vec<usize> = (0..n).filter(|&index| r_elements[index] != 1).collect();
+    let p_heavy: Vec<usize> = (0..n).filter(|&index| p_elements[index] != 1).collect();
+    if r_heavy.len() != p_heavy.len() {
+        return Err("hydrogen/heavy-atom counts differ between reactants and products".to_string());
+    }
+
+    // Heavy atoms: element-preserving greedy matching after alignment.
+    let mut heavy_elements: Vec<u8> = r_heavy.iter().map(|&index| r_elements[index]).collect();
+    heavy_elements.sort_unstable();
+    heavy_elements.dedup();
+    for element in heavy_elements {
+        let rs: Vec<usize> = r_heavy
+            .iter()
+            .copied()
+            .filter(|&index| r_elements[index] == element)
+            .collect();
+        let ps: Vec<usize> = p_heavy
+            .iter()
+            .copied()
+            .filter(|&index| p_elements[index] == element)
+            .collect();
+        if rs.len() != ps.len() {
             return Err(format!(
-                "Element Z={}: {} in reactants vs {} in products",
-                elem,
-                r_indices.len(),
-                p_indices.len(),
+                "Element Z={element}: {} in reactants vs {} in products",
+                rs.len(),
+                ps.len()
             ));
         }
-
-        // Build distance pairs and sort by distance
-        let mut pairs: Vec<(usize, usize, f64)> = Vec::new();
-        for &ri in r_indices {
-            for &pi in p_indices {
-                let dx = r_coords[ri * 3] - p_coords[pi * 3];
-                let dy = r_coords[ri * 3 + 1] - p_coords[pi * 3 + 1];
-                let dz = r_coords[ri * 3 + 2] - p_coords[pi * 3 + 2];
-                pairs.push((ri, pi, dx * dx + dy * dy + dz * dz));
+        for (ri, pi, _) in sorted_atom_pairs(&rs, &ps, r_coords, &aligned_product) {
+            if mapping[ri] == usize::MAX && !used_p[pi] {
+                mapping[ri] = pi;
+                used_p[pi] = true;
             }
-        }
-        pairs.sort_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal));
-
-        let mut used_r = vec![false; n];
-        for (ri, pi, _) in pairs {
-            if used_r[ri] || used_p[pi] {
-                continue;
-            }
-            mapping[ri] = pi;
-            used_r[ri] = true;
-            used_p[pi] = true;
         }
     }
 
+    let r_hydrogens: Vec<usize> = (0..n).filter(|&index| r_elements[index] == 1).collect();
+    let p_hydrogens: Vec<usize> = (0..n).filter(|&index| p_elements[index] == 1).collect();
+    if r_hydrogens.len() != p_hydrogens.len() {
+        return Err(format!(
+            "Element Z=1: {} in reactants vs {} in products",
+            r_hydrogens.len(),
+            p_hydrogens.len()
+        ));
+    }
+
+    // Hydrogens: keep them on the same heavy atom whenever possible. Only the
+    // hydrogens whose parent changes (the reactive ones) are matched globally.
+    if !r_hydrogens.is_empty() {
+        if !r_heavy.is_empty() {
+            let r_parent: std::collections::HashMap<usize, usize> = r_hydrogens
+                .iter()
+                .filter_map(|&h| nearest_heavy_parent(r_coords, h, &r_heavy).map(|p| (h, p)))
+                .collect();
+            let p_parent: std::collections::HashMap<usize, usize> = p_hydrogens
+                .iter()
+                .filter_map(|&h| nearest_heavy_parent(p_coords, h, &p_heavy).map(|p| (h, p)))
+                .collect();
+
+            for &ri in &r_heavy {
+                let pj = mapping[ri];
+                if pj == usize::MAX || !used_p[pj] {
+                    continue;
+                }
+                let rs: Vec<usize> = r_hydrogens
+                    .iter()
+                    .copied()
+                    .filter(|h| r_parent.get(h) == Some(&ri) && mapping[*h] == usize::MAX)
+                    .collect();
+                let ps: Vec<usize> = p_hydrogens
+                    .iter()
+                    .copied()
+                    .filter(|h| p_parent.get(h) == Some(&pj) && !used_p[*h])
+                    .collect();
+                for (rh, ph, _) in sorted_atom_pairs(&rs, &ps, r_coords, &aligned_product) {
+                    if mapping[rh] == usize::MAX && !used_p[ph] {
+                        mapping[rh] = ph;
+                        used_p[ph] = true;
+                    }
+                }
+            }
+        }
+
+        let rs: Vec<usize> = r_hydrogens
+            .iter()
+            .copied()
+            .filter(|&h| mapping[h] == usize::MAX)
+            .collect();
+        let ps: Vec<usize> = p_hydrogens
+            .iter()
+            .copied()
+            .filter(|&h| !used_p[h])
+            .collect();
+        for (rh, ph, _) in sorted_atom_pairs(&rs, &ps, r_coords, &aligned_product) {
+            if mapping[rh] == usize::MAX && !used_p[ph] {
+                mapping[rh] = ph;
+                used_p[ph] = true;
+            }
+        }
+    }
+
+    if mapping.iter().any(|&index| index == usize::MAX) {
+        return Err("atom mapping is incomplete".to_string());
+    }
     Ok(mapping)
+}
+
+fn atom_distance_sq(a: &[f64], ai: usize, b: &[f64], bi: usize) -> f64 {
+    let dx = a[ai * 3] - b[bi * 3];
+    let dy = a[ai * 3 + 1] - b[bi * 3 + 1];
+    let dz = a[ai * 3 + 2] - b[bi * 3 + 2];
+    dx * dx + dy * dy + dz * dz
+}
+
+fn sorted_atom_pairs(
+    rs: &[usize],
+    ps: &[usize],
+    r_coords: &[f64],
+    p_coords: &[f64],
+) -> Vec<(usize, usize, f64)> {
+    let mut pairs = Vec::with_capacity(rs.len() * ps.len());
+    for &ri in rs {
+        for &pi in ps {
+            pairs.push((ri, pi, atom_distance_sq(r_coords, ri, p_coords, pi)));
+        }
+    }
+    pairs.sort_by(|a, b| a.2.partial_cmp(&b.2).unwrap_or(std::cmp::Ordering::Equal));
+    pairs
+}
+
+fn nearest_heavy_parent(coords: &[f64], hydrogen: usize, heavy: &[usize]) -> Option<usize> {
+    heavy.iter().copied().min_by(|&a, &b| {
+        atom_distance_sq(coords, hydrogen, coords, a)
+            .partial_cmp(&atom_distance_sq(coords, hydrogen, coords, b))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
 }
 
 fn bond_order_code(order: &crate::graph::BondOrder) -> u8 {
@@ -2121,6 +2258,77 @@ pub fn map_atoms_isomorphic(
          labels; the 1D path requires the same bonding topology"
             .to_string()
     })
+}
+
+/// Superpose the product onto the reactant using heavy atoms in input order.
+///
+/// Returns a copy of `p_coords` rotated and translated so that its non-hydrogen
+/// frame matches `r_coords`. If there are fewer than three heavy atoms or the
+/// alignment fails, the original product coordinates are returned unchanged.
+pub(crate) fn align_product_for_distance_mapping(
+    r_elements: &[u8],
+    p_elements: &[u8],
+    r_coords: &[f64],
+    p_coords: &[f64],
+) -> Vec<f64> {
+    if r_coords.len() != p_coords.len() || r_coords.len() % 3 != 0 {
+        return p_coords.to_vec();
+    }
+    let mut heavy: Vec<usize> = r_elements
+        .iter()
+        .enumerate()
+        .filter_map(|(index, &element)| (element != 1).then_some(index))
+        .collect();
+    if heavy.len() < 3 {
+        heavy = (0..r_elements.len()).collect();
+    }
+    let r_heavy_elements: Vec<u8> = heavy.iter().map(|&index| r_elements[index]).collect();
+    let p_heavy_elements: Vec<u8> = heavy
+        .iter()
+        .filter_map(|&index| p_elements.get(index).copied())
+        .collect();
+    if r_heavy_elements != p_heavy_elements {
+        return p_coords.to_vec();
+    }
+    if heavy.len() < 3 {
+        return p_coords.to_vec();
+    }
+    let r_heavy: Vec<f64> = heavy
+        .iter()
+        .flat_map(|&index| r_coords[index * 3..index * 3 + 3].iter().copied())
+        .collect();
+    let p_heavy: Vec<f64> = heavy
+        .iter()
+        .flat_map(|&index| p_coords[index * 3..index * 3 + 3].iter().copied())
+        .collect();
+    let alignment = crate::alignment::align_coordinates(&p_heavy, &r_heavy);
+    if !alignment.is_valid() {
+        return p_coords.to_vec();
+    }
+    let centroid = |coords: &[f64]| {
+        let n = (coords.len() / 3).max(1) as f64;
+        [
+            coords.iter().step_by(3).sum::<f64>() / n,
+            coords.iter().skip(1).step_by(3).sum::<f64>() / n,
+            coords.iter().skip(2).step_by(3).sum::<f64>() / n,
+        ]
+    };
+    let p_center = centroid(&p_heavy);
+    let r_center = centroid(&r_heavy);
+    let rotation = alignment.rotation;
+    let mut aligned = vec![0.0; p_coords.len()];
+    for atom in 0..(p_coords.len() / 3) {
+        let x = p_coords[atom * 3] - p_center[0];
+        let y = p_coords[atom * 3 + 1] - p_center[1];
+        let z = p_coords[atom * 3 + 2] - p_center[2];
+        aligned[atom * 3] =
+            rotation[0][0] * x + rotation[0][1] * y + rotation[0][2] * z + r_center[0];
+        aligned[atom * 3 + 1] =
+            rotation[1][0] * x + rotation[1][1] * y + rotation[1][2] * z + r_center[1];
+        aligned[atom * 3 + 2] =
+            rotation[2][0] * x + rotation[2][1] * y + rotation[2][2] * z + r_center[2];
+    }
+    aligned
 }
 
 /// Reorder product coords into reactant atom order using `mapping`.
@@ -2611,6 +2819,49 @@ mod tests {
             .unwrap_err()
             .contains("empty SMILES"));
         assert!(super::neb_backend_energy_and_gradient("uff", "CCO", &coords).is_ok());
+    }
+
+    #[test]
+    fn test_map_atoms_greedy_connectivity_change_uses_element_order() {
+        let reactant = crate::embed("CC=O", 42);
+        let product = crate::embed("C=C-O", 42);
+        let mapping = super::map_atoms_greedy(
+            &reactant.elements,
+            &reactant.coords,
+            &product.elements,
+            &product.coords,
+        )
+        .unwrap();
+        assert_eq!(mapping, (0..reactant.elements.len()).collect::<Vec<_>>());
+        assert_eq!(mapping[6], 6, "the aldehyde H must map to the O-H");
+        assert!(super::map_atoms_greedy(
+            &reactant.elements,
+            &reactant.coords[..3],
+            &product.elements,
+            &product.coords
+        )
+        .unwrap_err()
+        .contains("coordinate length"));
+    }
+
+    #[test]
+    fn test_map_atoms_greedy_reordered_product_preserves_elements() {
+        let reactant = crate::embed("CC=O", 42);
+        let product = crate::embed("O=CC", 42);
+        let mapping = super::map_atoms_greedy(
+            &reactant.elements,
+            &reactant.coords,
+            &product.elements,
+            &product.coords,
+        )
+        .unwrap();
+        assert_eq!(mapping.len(), reactant.elements.len());
+        for (ri, pi) in mapping.iter().enumerate() {
+            assert_eq!(
+                reactant.elements[ri], product.elements[*pi],
+                "atom {ri} mapped to a different element"
+            );
+        }
     }
 
     #[test]

@@ -48,7 +48,7 @@ not a vague "not finished" label.
 | **Kohn-Sham density functional theory** | `alpha-dft` | Energy error is 7.2e-5 Ha vs PySCF (target 1e-5), `coulomb_energy` is still zero, and the ECP path is not fitted |
 | **Machine-learned force field** | `alpha-mlff` | Descriptors and gradients match a NumPy oracle, but there are no trained production weights and no MD17/SPICE benchmark |
 | **Mobile Block Hessian** | `beta-mbh` | Stretch test 1.3e-5 SI; the experimental reference is ±2 cm⁻¹ (Ghysels) and global-minimum integration is not covered |
-| **Reaction dynamics** | `alpha-reaction-dynamics` | ASE NEB parity covers same-topology conformational paths with minimised endpoints (butane barrier 3.232 vs 3.249 kcal/mol); approach/departure frames and connectivity-changing paths remain outside the quantitative gate |
+| **Reaction dynamics** | `alpha-reaction-dynamics` | ASE NEB parity covers same-topology UFF paths (butane 3.232 vs 3.249 kcal/mol) and a connectivity-changing PM3 path (tautomerisation 12.631 vs 12.670 kcal/mol); UFF/MMFF reject connectivity changes; approach/departure frames remain geometric scans |
 
 ## Plain-language names
 

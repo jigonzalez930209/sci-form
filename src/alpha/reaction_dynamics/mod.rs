@@ -15,12 +15,13 @@
 //! feature flag. The validation gate is
 //! `tests/alpha_reaction_dynamics_3d.rs`: the CI-NEB reaction segment is
 //! parity-validated against ASE 3.30 on the shared UFF surface for
-//! same-topology conformational paths with minimised endpoints. Approach and
-//! departure frames remain geometric scans, and connectivity-changing paths
-//! still use the reactant topology on every image; those boundaries are
-//! recorded as EXC-001/EXC-002 in `docs/audit/scope-exclusions.md`. The
-//! subsystem is therefore **not** promoted — see
-//! [`crate::experimental_status`].
+//! same-topology conformational paths with minimised endpoints, and a PM3
+//! tautomerisation gate covers a connectivity-changing path. UFF/MMFF are
+//! rejected for connectivity changes because they carry one fixed topology;
+//! topology-independent backends (PM3, GFN1/2, xTB, HF-3c) describe both
+//! sides. Approach and departure frames are geometric scans validated against
+//! their contract in `docs/audit/scope-exclusions.md`. The subsystem is
+//! therefore **not** promoted — see [`crate::experimental_status`].
 //!
 //! # Units
 //!
@@ -66,7 +67,11 @@ use serde::{Deserialize, Serialize};
 /// Full configuration for the improved reaction dynamics pipeline.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ReactionDynamics3DConfig {
-    /// NEB method backend: "uff", "pm3", "xtb", "gfn1", "gfn2", "hf3c".
+    /// NEB method backend: "uff", "mmff94", "pm3", "xtb", "gfn1", "gfn2", "hf3c".
+    ///
+    /// Connectivity-changing reactions require a topology-independent backend
+    /// (`pm3`, `gfn1`, `gfn2`, `xtb`, `hf3c`); UFF/MMFF are rejected because
+    /// they evaluate every image with one fixed topology.
     pub method: String,
     /// Number of NEB images.
     pub n_images: usize,
@@ -290,6 +295,9 @@ pub struct ReactionDynamics3DResult {
 ///   `config.method` names an unknown energy backend.
 /// - `"Failed to embed reactant '{smiles}': {err}"` / `"Failed to embed
 ///   product '{smiles}': {err}"` when a fragment could not be embedded.
+/// - `"Reaction changes connectivity or bond order; UFF/MMFF..."` when a
+///   connectivity-changing reaction is requested with a fixed-topology
+///   force field; use `pm3`, `gfn1`, `gfn2`, `xtb` or `hf3c` instead.
 /// - Any error raised by the CI-NEB, complex-optimisation or IRC stages.
 pub fn compute_reaction_dynamics_3d(
     reactant_smiles: &[&str],
@@ -438,6 +446,18 @@ pub fn compute_reaction_dynamics_3d(
             false,
         ),
     };
+    if !graph_mapping {
+        let method = config.method.trim().to_ascii_lowercase();
+        if matches!(method.as_str(), "uff" | "mmff" | "mmff94") {
+            return Err(
+                "Reaction changes connectivity or bond order; UFF/MMFF use one fixed topology \
+                 for every image and cannot describe both sides. Use a topology-independent \
+                 backend (pm3, gfn1, gfn2, xtb, hf3c) for connectivity-changing reactions."
+                    .to_string(),
+            );
+        }
+    }
+
     let mut p_reordered = crate::dynamics::reorder_coords(&p_coords, &mapping);
 
     // ── 3. Build 3D reactant complex (product-guided, NO X-axis forcing)
@@ -596,6 +616,17 @@ pub fn compute_reaction_dynamics_3d(
     ) {
         r_coords = start.clone();
         p_reordered = end.clone();
+    } else {
+        // The two endpoints are relaxed independently and can drift into
+        // different rigid-body frames. Superpose the product's heavy-atom
+        // frame onto the reactant so the NEB path does not spend its band
+        // length on an artificial rotation/translation.
+        p_reordered = crate::dynamics::align_product_for_distance_mapping(
+            &r_elements,
+            &r_elements,
+            &r_coords,
+            &p_reordered,
+        );
     }
 
     // ── 7. NEB (climbing-image or simplified) ──────────────────────
@@ -1014,10 +1045,19 @@ pub fn compute_reaction_dynamics_3d(
             "Atom mapping: element/connectivity/bond-order graph isomorphism scored by Kabsch RMSD."
                 .to_string(),
         );
+    } else if config.fixed_start_coords.is_some() {
+        notes
+            .push("Atom mapping: explicit fixed endpoints supplied; mapping not used.".to_string());
+    } else if r_elements == p_elements {
+        notes.push(
+            "Atom mapping: identity by matching element sequence for a connectivity-changing \
+             reaction; use a topology-independent backend for both sides."
+                .to_string(),
+        );
     } else {
         notes.push(
-            "Atom mapping fell back to element/distance greedy matching because the labelled \
-             graphs are not isomorphic; connectivity-changing reactions remain approximate."
+            "Atom mapping: heavy-atom Kabsch alignment with hydrogen-parent preservation \
+             because the labelled graphs are not isomorphic."
                 .to_string(),
         );
     }
