@@ -37,6 +37,7 @@ pub struct RdfDescriptors {
 /// * `beta` - Gaussian smoothing factor (default: 100 Å⁻²)
 /// * `r_max` - Maximum radius (default: 12.0 Å)
 /// * `n_points` - Number of sampling points (default: 128)
+///
 /// Checked RDF descriptor calculation for external surfaces.
 ///
 /// # Errors

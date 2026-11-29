@@ -441,8 +441,8 @@ fn run_uhf_loop(
         scf_iter = iteration + 1;
 
         // Build Fock matrices
-        let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
-        let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
+        let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, eris);
+        let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, eris);
 
         // Pulay SCF gradient from the freshly built Fock matrices. It must be
         // measured before DIIS extrapolation: an extrapolated Fock matrix need
@@ -516,8 +516,8 @@ fn run_uhf_loop(
     }
 
     // Report the energy and Fock matrices of the returned densities.
-    let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
-    let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
+    let f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, eris);
+    let f_beta = build_uhf_fock(h_core, &p_total, &p_beta, eris);
     e_total = uhf_electronic_energy(&p_alpha, &p_beta, h_core, &f_alpha, &f_beta) + e_nuc;
 
     UhfLoopState {

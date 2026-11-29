@@ -203,7 +203,7 @@ pub fn solve_hf3c(
 
     // Count electrons before any integral work: the backend is closed-shell.
     let n_electrons: usize = elements.iter().map(|&z| z as usize).sum();
-    if n_electrons % 2 != 0 {
+    if !n_electrons.is_multiple_of(2) {
         return Err(format!(
             "unsupported open-shell electron count {n_electrons}: the HF-3c backend is closed-shell; use compute_rohf or compute_uhf for radicals"
         ));
@@ -631,7 +631,7 @@ pub fn compute_cisd_from_geometry(
             "STO-3G basis is not available for this composition (n_basis={n_basis}, electrons={n_electrons})"
         ));
     }
-    if n_electrons % 2 != 0 {
+    if !n_electrons.is_multiple_of(2) {
         return Err(format!(
             "CISD requires a closed-shell even electron count (got {n_electrons}); odd-electron radicals need ROHF/UHF"
         ));

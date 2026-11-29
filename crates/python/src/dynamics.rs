@@ -167,7 +167,7 @@ fn compute_simplified_neb_path(
     spring_k: f64,
     step_size: f64,
 ) -> PyResult<NebPathResultPy> {
-    if n_images < 2 || n_images > 1000 {
+    if !(2..=1000).contains(&n_images) {
         return Err(crate::errors::value_error("n_images must be in 2..=1000"));
     }
     if n_iter < 1 {

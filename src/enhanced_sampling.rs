@@ -1937,7 +1937,7 @@ mod tests {
             temperature_k: 300.0,
             block_size: 1,
         };
-        let error = reweight_free_energy(&[point.clone()], &too_many_bins).unwrap_err();
+        let error = reweight_free_energy(std::slice::from_ref(&point), &too_many_bins).unwrap_err();
         assert!(error.is_validation(), "{error}");
         assert!(error.message().contains("maximum"), "{error}");
 

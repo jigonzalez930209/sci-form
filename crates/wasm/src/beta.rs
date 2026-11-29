@@ -210,7 +210,7 @@ pub fn beta_compute_mbh_frequencies(
             .iter()
             .map(|r| (r.atoms.clone(), r.is_aromatic))
             .collect(),
-        Err(error) => return json_error(&smiles_error(&error.to_string(), smiles)),
+        Err(error) => return json_error(&smiles_error(error.as_ref(), smiles)),
     };
 
     let config = MbhConfig::default();

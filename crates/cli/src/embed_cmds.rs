@@ -319,7 +319,7 @@ pub fn cmd_filter_diverse(conformers: &str, rmsd_cutoff: f64) {
         fail("--rmsd-cutoff must be finite and > 0");
     }
     let length = list[0].len();
-    if length == 0 || length % 3 != 0 {
+    if length == 0 || !length.is_multiple_of(3) {
         fail("each conformer must be a non-empty flat xyz array (length multiple of 3)");
     }
     if list.iter().any(|conformer| conformer.len() != length) {

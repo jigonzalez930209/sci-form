@@ -621,7 +621,7 @@ pub fn cmd_arrhenius_chart(temperatures_str: &str, rates_str: &str) {
         std::process::exit(1);
     }
     if temps.is_empty() {
-        crate::format::fail("Temperature and rate arrays must not be empty".to_string());
+        crate::format::fail("Temperature and rate arrays must not be empty");
     }
     if let Some(temperature) = temps
         .iter()
@@ -666,7 +666,7 @@ pub fn cmd_thermal_prop_chart(
         std::process::exit(1);
     });
     if temperatures.is_empty() {
-        crate::format::fail("temperatures must not be empty".to_string());
+        crate::format::fail("temperatures must not be empty");
     }
     let step = ElementaryStep {
         step_id: "thermal".to_string(),
@@ -710,7 +710,7 @@ pub fn cmd_phase_portrait_chart(network: Option<&str>, n_steps: usize) {
     use sci_form::kinetics::solve_microkinetic_network;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
     if n_steps < 2 {
-        crate::format::fail("n-steps must be at least 2".to_string());
+        crate::format::fail("n-steps must be at least 2");
     }
     let mut config = microkinetic_config(network, n_steps);
     config.n_frames = n_steps;
@@ -768,11 +768,11 @@ pub fn cmd_band_structure_chart(
     use sci_form::periodic_linear::*;
     use sci_form::render_bridge::band_structure_chart;
     if n_kpoints_per_segment == 0 {
-        crate::format::fail("n-kpoints-per-segment must be at least 1".to_string());
+        crate::format::fail("n-kpoints-per-segment must be at least 1");
     }
     let (elems, flat, positions) = parse_elems_coords(elements, coords);
     if elems.is_empty() {
-        crate::format::fail("at least one atom is required".to_string());
+        crate::format::fail("at least one atom is required");
     }
     if flat.len() != elems.len() * 3 {
         crate::format::fail(format!(
@@ -833,7 +833,7 @@ pub fn cmd_dos_chart(energies_str: &str, dos_str: &str) {
         std::process::exit(1);
     });
     if energies.is_empty() {
-        crate::format::fail("energies and DOS values must not be empty".to_string());
+        crate::format::fail("energies and DOS values must not be empty");
     }
     if energies.len() != dos_values.len() {
         crate::format::fail(format!(
@@ -852,7 +852,7 @@ pub fn cmd_dos_chart(energies_str: &str, dos_str: &str) {
         ));
     }
     if energies.windows(2).any(|pair| pair[1] <= pair[0]) {
-        crate::format::fail("energies must be strictly increasing".to_string());
+        crate::format::fail("energies must be strictly increasing");
     }
     if let Some(value) = dos_values.iter().find(|value| **value < 0.0) {
         crate::format::fail(format!("DOS values must be non-negative (got {value})"));
@@ -1007,7 +1007,7 @@ fn symmetric_eigenvalues(matrix: &nalgebra::DMatrix<f64>) -> Vec<f64> {
 pub fn cmd_kpoint_path_chart(n_points_per_segment: usize) {
     use sci_form::periodic_linear::kpath_standard;
     if n_points_per_segment == 0 {
-        crate::format::fail("n-points-per-segment must be at least 1".to_string());
+        crate::format::fail("n-points-per-segment must be at least 1");
     }
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
     let path = kpath_standard(n_points_per_segment);
@@ -1054,11 +1054,11 @@ pub fn cmd_fermi_surface_chart(
     use sci_form::periodic_linear::fermi_surface_from_bands;
     use sci_form::render_bridge::{ChartPayload, ChartSeries};
     if n_kx < 2 || n_ky < 2 {
-        crate::format::fail("n-kx and n-ky must be at least 2".to_string());
+        crate::format::fail("n-kx and n-ky must be at least 2");
     }
     if let Some(energy) = fermi_energy_ev {
         if !energy.is_finite() {
-            crate::format::fail("fermi-energy-ev must be finite".to_string());
+            crate::format::fail("fermi-energy-ev must be finite");
         }
     }
     let parsed = parse_blocks(blocks);
@@ -1328,7 +1328,7 @@ pub fn cmd_solve_periodic_randnla(
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_bloch_phase(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i32) {
     if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
-        crate::format::fail("k coordinates must be finite".to_string());
+        crate::format::fail("k coordinates must be finite");
     }
     let (cos_theta, sin_theta) = sci_form::kmesh::bloch_phase([k_x, k_y, k_z], [t_x, t_y, t_z]);
     println!(
@@ -1346,7 +1346,7 @@ pub fn cmd_bloch_phase(k_x: f64, k_y: f64, k_z: f64, t_x: i32, t_y: i32, t_z: i3
 #[cfg(feature = "alpha-periodic-linear")]
 pub fn cmd_build_bloch_hamiltonian(blocks: &str, k_x: f64, k_y: f64, k_z: f64) {
     if !k_x.is_finite() || !k_y.is_finite() || !k_z.is_finite() {
-        crate::format::fail("k coordinates must be finite".to_string());
+        crate::format::fail("k coordinates must be finite");
     }
     let parsed = parse_blocks(blocks);
     let refs = as_core_refs(&parsed);
@@ -1375,7 +1375,7 @@ pub fn cmd_assemble_periodic_operators(
     use sci_form::periodic_linear::{monkhorst_pack_mesh, KMeshConfig};
     let hamiltonian_blocks = parse_blocks(hamiltonian_blocks);
     if hamiltonian_blocks.is_empty() {
-        crate::format::fail("At least one real-space Hamiltonian block is required".to_string());
+        crate::format::fail("At least one real-space Hamiltonian block is required");
     }
     // `--overlap-blocks` omitted means "no overlap operator" (blocker C-M5).
     let overlap_blocks = match overlap_blocks {
@@ -1383,7 +1383,7 @@ pub fn cmd_assemble_periodic_operators(
         Some(raw) => {
             let blocks = parse_blocks(raw);
             if blocks.is_empty() {
-                crate::format::fail("Overlap blocks were supplied but are empty".to_string());
+                crate::format::fail("Overlap blocks were supplied but are empty");
             }
             blocks
         }

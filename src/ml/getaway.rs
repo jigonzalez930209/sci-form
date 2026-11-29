@@ -39,6 +39,7 @@ pub struct GetawayDescriptors {
 /// * `positions` - 3D coordinates
 /// * `bonds` - Bond list as (atom_i, atom_j) pairs
 /// * `max_lag` - Maximum topological distance for autocorrelation (default: 8)
+///
 /// Checked GETAWAY descriptor calculation for external surfaces.
 ///
 /// # Errors

@@ -396,10 +396,10 @@ mod tests {
 
     #[test]
     fn ev_units_are_converted_at_the_boundary() {
-        let mut eV_manifest = manifest();
-        eV_manifest.energy_unit = MlipEnergyUnit::Ev;
+        let mut ev_manifest = manifest();
+        ev_manifest.energy_unit = MlipEnergyUnit::Ev;
         let model = CallbackMlip::new(
-            eV_manifest,
+            ev_manifest,
             |_elements: &[u8], _positions: &[[f64; 3]], _cell: Option<&[[f64; 3]; 3]>| {
                 Ok((1.0, vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], None))
             },

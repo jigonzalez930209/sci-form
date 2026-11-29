@@ -144,7 +144,7 @@ pub fn compute_aevs_checked(
     }
     params.validate()?;
     let aevs = compute_aevs(elements, positions, params);
-    if aevs.len() != n || aevs.iter().any(|aev| aev.len() == 0) {
+    if aevs.len() != n || aevs.iter().any(|aev| aev.is_empty()) {
         return Err("AEV computation returned an incomplete descriptor".into());
     }
     if aevs

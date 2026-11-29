@@ -5471,7 +5471,7 @@ mod tests {
         assert!((result.tpsa - 20.23).abs() < 1e-12);
         assert!((result.pka_acidic.unwrap() - 13.371400000000001).abs() < 1e-12);
         assert_eq!(result.pka_basic, None);
-        assert_eq!(result.bbb_permeable, true);
+        assert!(result.bbb_permeable);
         assert!((result.bbb_score - 0.8).abs() < 1e-12);
         assert!((result.confidence - 0.6834003611388759).abs() < 1e-12);
         assert!(result.veber.passes);
@@ -5660,14 +5660,25 @@ mod tests {
     fn ensemble_j_couplings_validate_their_inputs() {
         let coords = embed("CCO", 42).coords;
         assert!(compute_ensemble_j_couplings("CCO", &[], &[0.0], 298.15).is_err());
-        assert!(
-            compute_ensemble_j_couplings("CCO", &[coords.clone()], &[0.0, 1.0], 298.15).is_err()
-        );
+        assert!(compute_ensemble_j_couplings(
+            "CCO",
+            std::slice::from_ref(&coords),
+            &[0.0, 1.0],
+            298.15
+        )
+        .is_err());
         assert!(compute_ensemble_j_couplings("CCO", &[vec![0.0, 0.0]], &[0.0], 298.15).is_err());
-        assert!(compute_ensemble_j_couplings("CCO", &[coords.clone()], &[0.0], 0.0).is_err());
         assert!(
-            compute_ensemble_j_couplings("CCO", &[coords.clone()], &[f64::NAN], 298.15).is_err()
+            compute_ensemble_j_couplings("CCO", std::slice::from_ref(&coords), &[0.0], 0.0)
+                .is_err()
         );
+        assert!(compute_ensemble_j_couplings(
+            "CCO",
+            std::slice::from_ref(&coords),
+            &[f64::NAN],
+            298.15
+        )
+        .is_err());
         for broken in [
             coords[..coords.len() - 3].to_vec(),
             [coords.clone(), vec![1.0, 2.0, 3.0]].concat(),

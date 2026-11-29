@@ -1792,6 +1792,7 @@ fn build_reaction_complex(
 /// - `"Element Z={z}: {n} in reactants vs {m} in products"` when an element
 ///   occurs a different number of times on the two sides.
 /// - Any error raised while matching the atom pairs.
+///
 /// Map product atoms to reactant atom indices when a labelled graph
 /// isomorphism is unavailable (a connectivity- or bond-order-changing
 /// reaction).
@@ -1957,7 +1958,7 @@ pub fn map_atoms_greedy(
         }
     }
 
-    if mapping.iter().any(|&index| index == usize::MAX) {
+    if mapping.contains(&usize::MAX) {
         return Err("atom mapping is incomplete".to_string());
     }
     Ok(mapping)
@@ -2271,7 +2272,7 @@ pub(crate) fn align_product_for_distance_mapping(
     r_coords: &[f64],
     p_coords: &[f64],
 ) -> Vec<f64> {
-    if r_coords.len() != p_coords.len() || r_coords.len() % 3 != 0 {
+    if r_coords.len() != p_coords.len() || !r_coords.len().is_multiple_of(3) {
         return p_coords.to_vec();
     }
     let mut heavy: Vec<usize> = r_elements

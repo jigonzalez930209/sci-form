@@ -156,7 +156,7 @@ pub fn cmd_assemble(topology: &str, a: f64, metal: u8, geometry: &str, supercell
         ));
     }
     if supercell == 0 {
-        fail("Assemble error: supercell must be >= 1".to_string());
+        fail("Assemble error: supercell must be >= 1");
     }
     let geom = match geometry {
         "linear" => sci_form::materials::CoordinationGeometry::Linear,

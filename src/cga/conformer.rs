@@ -91,7 +91,7 @@ pub fn apply_motor_to_subtree_checked(
     indices: &[usize],
     motor: &Motor,
 ) -> Result<Vec<f64>, String> {
-    if coords.is_empty() || coords.len() % 3 != 0 {
+    if coords.is_empty() || !coords.len().is_multiple_of(3) {
         return Err(format!(
             "coords length must be a non-zero multiple of 3 (got {})",
             coords.len()

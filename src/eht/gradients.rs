@@ -330,8 +330,10 @@ mod tests {
     }
     #[test]
     fn test_eht_optimization_config_is_validated() {
-        let mut config = EhtOptConfig::default();
-        config.max_steps = 0;
+        let config = EhtOptConfig {
+            max_steps: 0,
+            ..Default::default()
+        };
         assert!(config.validate().is_err());
         let config = EhtOptConfig {
             grad_threshold: 0.0,

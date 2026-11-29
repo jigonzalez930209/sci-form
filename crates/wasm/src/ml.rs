@@ -2,11 +2,12 @@
 
 use wasm_bindgen::prelude::*;
 
-/// Parse a SMILES string into the element, bond, aromatic-atom and
-/// Gasteiger-charge arrays used by the descriptor models.
-fn parse_ml_molecule(
-    smiles: &str,
-) -> Result<(Vec<u8>, Vec<(usize, usize, u8)>, Vec<bool>, Vec<f64>), String> {
+/// Element, bond, aromatic-atom and Gasteiger-charge arrays used by the
+/// descriptor models.
+type MlMolecule = (Vec<u8>, Vec<(usize, usize, u8)>, Vec<bool>, Vec<f64>);
+
+/// Parse a SMILES string into the arrays used by the descriptor models.
+fn parse_ml_molecule(smiles: &str) -> Result<MlMolecule, String> {
     if smiles.trim().is_empty() {
         return Err("empty SMILES: at least one atom is required".to_string());
     }

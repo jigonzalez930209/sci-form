@@ -308,8 +308,8 @@ mod tests {
         assert_eq!(butina_cluster_checked(&[], 1.0).unwrap().n_clusters, 0);
 
         for cutoff in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            assert!(butina_cluster_checked(&[a.clone()], cutoff).is_err());
-            assert!(filter_diverse_conformers_checked(&[a.clone()], cutoff).is_err());
+            assert!(butina_cluster_checked(std::slice::from_ref(&a), cutoff).is_err());
+            assert!(filter_diverse_conformers_checked(std::slice::from_ref(&a), cutoff).is_err());
         }
     }
 

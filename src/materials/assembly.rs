@@ -913,21 +913,34 @@ mod tests {
         let linker = Sbu::linear_linker(&[6], 1.0, "short");
         let topo = Topology::pcu();
         let cell = UnitCell::cubic(10.0);
-        assert!(
-            assemble_framework_with_linkers_checked(&node, &[linker.clone()], &topo, &cell).is_ok()
-        );
+        assert!(assemble_framework_with_linkers_checked(
+            &node,
+            std::slice::from_ref(&linker),
+            &topo,
+            &cell
+        )
+        .is_ok());
 
         let mut bad = node.clone();
         bad.positions.pop();
-        let error = assemble_framework_with_linkers_checked(&bad, &[linker.clone()], &topo, &cell)
-            .unwrap_err();
+        let error = assemble_framework_with_linkers_checked(
+            &bad,
+            std::slice::from_ref(&linker),
+            &topo,
+            &cell,
+        )
+        .unwrap_err();
         assert!(error.contains("elements"), "{error}");
 
         let mut bad_position = node.clone();
         bad_position.positions[0][0] = f64::NAN;
-        let error =
-            assemble_framework_with_linkers_checked(&bad_position, &[linker.clone()], &topo, &cell)
-                .unwrap_err();
+        let error = assemble_framework_with_linkers_checked(
+            &bad_position,
+            std::slice::from_ref(&linker),
+            &topo,
+            &cell,
+        )
+        .unwrap_err();
         assert!(error.contains("non-finite"), "{error}");
 
         let singular = UnitCell::new([[0.0; 3]; 3]);

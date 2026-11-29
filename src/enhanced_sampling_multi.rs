@@ -862,7 +862,7 @@ mod tests {
                 ..config.clone()
             },
         ] {
-            assert!(reweight_free_energy_2d(&[point.clone()], &bad).is_err());
+            assert!(reweight_free_energy_2d(std::slice::from_ref(&point), &bad).is_err());
         }
 
         let bad_cv = MultiTracePoint {

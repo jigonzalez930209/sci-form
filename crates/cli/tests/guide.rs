@@ -3209,9 +3209,7 @@ fn network_discovery_validates_deserialized_rules() {
     let rule = "{\"name\":\"C1\",\"reactants\":[\"C\"],\"products\":[\"CC\"],\"barrier_ev\":0.05}";
     for config in [
         "{\"initial_species\":[],\"rules\":[],\"max_depth\":1,\"max_species\":10}".to_string(),
-        format!(
-            "{{\"initial_species\":[\"C\"],\"rules\":[],\"max_depth\":1,\"max_species\":10}}"
-        ),
+        "{\"initial_species\":[\"C\"],\"rules\":[],\"max_depth\":1,\"max_species\":10}".to_string(),
         format!(
             "{{\"initial_species\":[\"C\"],\"rules\":[{rule}],\"max_depth\":0,\"max_species\":10}}"
         ),

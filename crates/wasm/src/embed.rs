@@ -235,7 +235,7 @@ mod tests {
     /// C-C1: the failure payload of `embed` must be valid JSON.
     #[test]
     fn embed_failure_is_a_valid_json_error_payload() {
-        let payload = embed("INVALID_XYZ", 42);
+        let payload = embed("INVALID_XYZ", 42.0);
         let parsed: serde_json::Value =
             serde_json::from_str(&payload).expect("the error payload must be valid JSON");
         let message = parsed
@@ -248,7 +248,7 @@ mod tests {
     /// C-C1: a successful embed carries the conformer, not an error.
     #[test]
     fn embed_success_carries_the_conformer() {
-        let payload = embed("CCO", 42);
+        let payload = embed("CCO", 42.0);
         let parsed: serde_json::Value = serde_json::from_str(&payload).expect("valid JSON");
         assert!(
             parsed.get("error").map(|v| v.is_null()).unwrap_or(true),
