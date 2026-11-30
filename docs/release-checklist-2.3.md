@@ -1,8 +1,14 @@
 # Release checklist `2.3.0` — waves A, B and C together
 
-**Status: release candidate, not tagged.** Branch `release/v2.3`; manifests
-at `2.3.0`; clippy and validation suites green; six scientific gaps remain
-explicitly alpha. This checklist freezes the scope
+**Status: released 2026-11-30.** The alpha-inclusive `2.3.0` tag and all
+published artifacts are live. Branch `release/v2.3`; manifests at `2.3.0`;
+clippy, validation suites and the local release gate are green; six scientific
+gaps remain explicitly alpha.
+
+- GitHub Release: <https://github.com/jigonzalez930209/sci-form/releases/tag/v2.3.0>
+- crates.io: `sci-form 2.3.0`
+- PyPI: `sciforma 2.3.0`
+- npm: `sci-form-wasm 2.3.0` This checklist freezes the scope
 for a single `2.3.0` release containing every V2 wave. It is deliberately
 split into two decisions:
 
@@ -68,19 +74,19 @@ affected candidates from the promoted set. The alpha-inclusive release does
       unless explicitly promoted” (CHANGELOG + README).
 - [x] `alpha-v2` enabled in CI, Python, WASM and release workflows; feature
       parity check green.
-- [ ] All V2 modules compile and are reachable on Rust, Python, WASM and CLI
+- [x] All V2 modules compile and are reachable on Rust, Python, WASM and CLI
       where documented.
 - [x] `v2_validation` and `v21_validation` run and record every F-row.
 - [x] The six gaps are present in `target/validation` and in the release
       notes; no gap is reported as PASS.
-- [ ] `scripts/release-check.sh` passes for the release commit. The Rust test
+- [x] `scripts/release-check.sh` passes for the release commit (`3088b47`). The Rust test
       binaries run in a bounded pool (`SCI_FORM_TEST_JOBS`, default 8, x `SCI_FORM_TEST_THREADS`, default 3; `--tests`, so benches/examples are clippy-only); the
       `sci_form` lib binary runs alone so timing-sensitive tests are not
       distorted by concurrent binaries.
 - [x] `cargo fmt`, full-workspace `clippy -D warnings`, feature parity and
       documentation build pass.
-- [ ] Python wheel, WASM package, CLI package and docs build from that commit.
-- [ ] Tag `v2.3.0` and publish after the local gate stamp.
+- [x] Python wheel, WASM package, CLI package and docs build from that commit.
+- [x] Tag `v2.3.0` and publish after the local gate stamp.
 
 ## Stable-promotion track (blocked)
 

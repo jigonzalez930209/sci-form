@@ -1,6 +1,6 @@
 # Exhaustive audit report
 
-**Audit status:** complete · **Date:** 2026-11-29 · **Release candidate:** `2.3.0` on `release/v2.3`
+**Audit status:** complete · **Release:** `2.3.0` published 2026-11-30 · **Tag commit:** `3088b47`
 
 > **Audit complete does not mean every Wave C candidate is stable.** The audit
 > verifies that the implemented surfaces behave as documented. The 2.3.0
@@ -8,8 +8,8 @@
 > release: the six scientific gaps below remain explicit, and the candidates
 > that have not passed the promotion gate in
 > [the v2 roadmap](/v2-roadmap#_8-2-promotion-gate) stay experimental. The
-> current published version is `2.2.0`; `2.3.0` is prepared on
-> `release/v2.3`.
+> current published version is `2.3.0`, released from tag `v2.3.0`
+> (commit `3088b47`).
 
 This is the consolidated entry point for the function-by-function audit of
 sci-form. The raw evidence is intentionally kept in three registries:
@@ -255,7 +255,7 @@ Additional release blockers:
   a documented failure mode, Rust/Python/CLI examples, docs + diagram +
   validation row, a reproducible benchmark, and no regression.
 - The audit report therefore marks the code as **audit-complete** and the
-  release candidate as **alpha-inclusive, not a blanket stable promotion**.
+  published release as **alpha-inclusive, not a blanket stable promotion**.
 
 If the goal is an **alpha/pre-release snapshot** rather than a stable
 promotion, that is a separate release decision; it still needs a versioned
