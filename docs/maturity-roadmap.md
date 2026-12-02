@@ -1,130 +1,130 @@
-# Roadmap de Madurez para `sci-form`
+# Maturity Roadmap for `sci-form`
 
-## Diagnóstico de partida: ¿En qué escalón está hoy?
+## Starting Diagnosis: Where Does `sci-form` Stand Today?
 
-En una escala de madurez de 5 niveles para software científico *open source*, **`sci-form` (v2.3.x)** se ubica actualmente en el **Escalón 2 ("Suite técnica avanzada, ecosistema naciente")**:
+On a 5-stage maturity scale for open-source scientific software, **`sci-form` (v2.3.x)** currently sits at **Stage 2 ("Advanced technical suite, nascent ecosystem")**:
 
-* **Fortalezas ya logradas:** implementación en Rust puro sin dependencias C++, cuatro superficies sincronizadas (Rust, Python, WASM, CLI), errores tipados (`SciFormError`), determinismo en campos de fuerza, ejemplos interactivos en WASM y una campaña de validación automatizada contra oráculos externos (`122/129` en PASS).
-* **Cuello de botella principal:** la librería creció muy rápido en **amplitud funcional** (ETKDG, MMFF94, EHT, PM3, xTB, HF-3c, CISD, RMN, periodicidad, OPES, ANI), pero todavía arrastra deuda de **enfoque, modularidad, ergonomía de API y credibilidad/adopción externa**.
+* **Strengths already achieved:** pure-Rust implementation with zero C++ dependencies, four synchronized surfaces (Rust, Python, WASM, CLI), typed errors (`SciFormError`), deterministic force fields, interactive WASM examples, and an automated validation campaign against external oracles (`122/129` PASS in the baseline campaign).
+* **Primary bottleneck:** the library grew very rapidly in **functional breadth** (ETKDG, MMFF94, EHT, PM3, xTB, HF-3c, CISD, NMR, periodicity, OPES, ANI), but still carries debt in **focus, modularity, API ergonomics, and external credibility/adoption**.
 
-El principio rector de este roadmap es claro: **dejar de agregar métodos nuevos temporalmente** y concentrar el esfuerzo en consolidar, modularizar, validar y hacer adoptables los que ya existen. En química computacional, 3 módulos impecables generan mucha más adopción que 15 módulos desiguales.
-
----
-
-## Escalón 2 -> 3 (Siguiente escalón inmediato): Consolidación, Enfoque y Ergonomía
-**Horizonte sugerido:** 1 a 3 meses | **Objetivo:** Que un usuario externo pueda instalar `sci-form`, confiar en sus resultados y usarlo sin sorpresas ni fricción.
-
-### 1. Frontera estricta entre `stable` y `experimental`
-* **Aislar módulos incompletos:** mover detrás de *feature flags* opt-in (p. ej., `experimental-ml`, `experimental-reaxff`) todo aquello que no tenga nivel de producción: el módulo `ani` con pesos de prueba, ReaxFF sin parser `ffield` completo ni gradientes analíticos, y las partes pendientes de RMN/UV-Vis.
-* **Matriz de estabilidad pública:** publicar en el `README` y en `docs.rs` una tabla explícita por módulo con tres estados (`Stable`, `Beta`, `Experimental`), indicando exactitud esperada y casos de uso válidos.
-
-### 2. Cierre y transparencia del suite de validación
-* **Resolver las 7 filas no-PASS (`122/129` -> `129/129`):** corregir las discrepancias reales frente a oráculos (RDKit, `tblite`, PySCF, MOPAC, LAMMPS) o documentar con rigor físico por qué una tolerancia difiere.
-* **Reporte público de errores:** generar automáticamente en cada release una página en la documentación con métricas cuantitativas ($\text{MAE}$, $\text{RMSE}$, error máximo y tasa de convergencia) desglosadas por método y familia química.
-
-### 3. Unificación de ergonomía en la API de Rust
-* **Eliminar la ambigüedad de coordenadas:** hoy coexisten arreglos planos `[x0, y0, z0, ...]` y matrices `[[x, y, z]; N]`. Introducir un tipo ligero *zero-cost* (p. ej., `CoordsRef<'a>` / `Geometry`) con conversiones `From` para que cualquier función acepte ambos formatos de forma homogénea.
-* **Consistencia de unidades:** eliminar la advertencia de "unidades no uniformes". Estandarizar una convención interna única (por ejemplo, $\mathrm{\AA}$ y $\text{eV}$ o unidades atómicas) o devolver estructuras tipadas con métodos de conversión explícitos (`energy.as_ev()`, `energy.as_hartree()`, `energy.as_kcal_mol()`).
-
-### 4. Interoperabilidad real en Python y resolución de marca
-* **Resolver la colisión de nombre `sciforma`:** el paquete en PyPI colisiona directamente en buscadores con Microsoft `SciForma`. Evaluar migrar a un nombre inequívoco y alineado con el crate (por ejemplo, `sci-form` o `sciform-rs`), dejando `sciforma` como paquete de transición con aviso de deprecación.
-* **Publicación sincronizada de *wheels*:** asegurar en CI (`maturin`) la publicación automática en PyPI de *wheels* precompilados para Linux (`manylinux`), macOS (`arm64` / `x86_64`) y Windows en cada tag de versión.
-* **Puentes nativos con el ecosistema científico Python:**
-  * Intercambio *zero-copy* directo con arrays de **NumPy** (`numpy.ndarray`).
-  * Conversores bidireccionales con **RDKit** (`from_rdkit_mol` / `to_rdkit_mol`).
-  * Integración directa con **ASE** (`from_ase_atoms` / `to_ase_atoms`) y una clase `SciFormCalculator(ase.calculators.calculator.Calculator)` para usar `sci-form` dentro de flujos ya existentes de optimización y dinámica.
-
-**Criterio de salida del Escalón 3:** Un investigador o desarrollador puede instalar el paquete en Rust, Python o JS en la última versión sin compilar desde fuente, entender en 2 minutos qué módulos son confiables y conectarlo con RDKit/ASE/NumPy en menos de 10 líneas de código.
+The guiding principle of this roadmap is clear: **temporarily stop adding new quantum or force-field methods** and concentrate effort on consolidating, modularizing, validating, and making adoptable what already exists. In computational chemistry, 3 rock-solid modules generate far more adoption than 15 uneven ones.
 
 ---
 
-## Escalón 3 -> 4: Arquitectura Modular y Precisión Competitiva (`v3.0`)
-**Horizonte sugerido:** 3 a 6 meses | **Objetivo:** Escalar la arquitectura para mantener bajos tiempos de compilación, bundles WASM livianos y un rendimiento físico competitivo en optimización y dinámica.
+## Stage 2 → 3 (Immediate Next Step): Consolidation, Focus & Ergonomics
+**Suggested horizon:** 1 to 3 months | **Goal:** An external user can install `sci-form`, trust its results, and use it without surprises or friction.
 
-### 1. Descomposición del monolito en un Cargo Workspace
-Dividir el crate único en sub-crates cohesivos detrás de un crate fachada `sci-form`:
+### 1. Strict boundary between `stable` and `experimental`
+* **Isolate incomplete modules:** move everything that is not production-ready behind opt-in feature flags (e.g., `experimental-ani`, `experimental-reaxff`): the `ani` module with test weights, ReaxFF without a complete `ffield` parser or analytical gradients, and pending parts of NMR/UV-Vis.
+* **Public stability matrix:** publish an explicit table per module in `README.md` and `docs.rs` with three tiers (`Stable`, `Beta`, `Experimental`), stating expected accuracy and valid use cases.
 
-| Sub-crate | Responsabilidad | Beneficio principal |
+### 2. Validation suite closure and transparency
+* **Resolve the non-PASS baseline rows (`122/129` → `129/129`):** fix real discrepancies against oracles (RDKit, `tblite`, PySCF, MOPAC, LAMMPS) or document with physical rigor why a tolerance differs.
+* **Public error report:** automatically generate a documentation page on every release with quantitative metrics ($\text{MAE}$, $\text{RMSE}$, max error, and convergence rate) broken down by method and chemical family.
+
+### 3. Unified ergonomics in the Rust API
+* **Eliminate coordinate ambiguity:** flat arrays `[x0, y0, z0, ...]` and matrices `[[x, y, z]; N]` currently coexist. Introduce a lightweight zero-cost type (e.g., `CoordsRef<'a>` / `Geometry`) with `From` conversions so functions accept both formats uniformly.
+* **Unit consistency:** eliminate the "units are not uniform" caveat. Standardize a single internal convention (defaulting to $\text{eV}$ for `Energy`, with Å for lengths) and return typed structures with explicit conversion methods (`energy.as_ev()`, `energy.as_hartree()`, `energy.as_kcal_mol()`, `energy.as_kj_mol()`, or user-selectable `EnergyUnit`).
+
+### 4. Real Python interoperability and brand resolution
+* **Resolve the `sciforma` naming collision:** the PyPI package collides directly in search engines with Microsoft `SciForma`. Migrate to an unambiguous name aligned with the crate (`sci-form-rs`), keeping `sciforma` as a transition shim package with a deprecation warning.
+* **Synchronized wheel publishing:** ensure CI (`maturin`) automatically publishes prebuilt wheels to PyPI for Linux (`manylinux` `x86_64` / `aarch64`), macOS (`arm64` / `x86_64`), and Windows (`x86_64`) on every version tag.
+* **Native bridges to the Python scientific ecosystem:**
+  * Direct zero-copy exchange with **NumPy** arrays (`numpy.ndarray`).
+  * Bidirectional converters with **RDKit** (`from_rdkit_mol` / `to_rdkit_mol`).
+  * Direct integration with **ASE** (`from_ase_atoms` / `to_ase_atoms`) and a `SciFormCalculator(ase.calculators.calculator.Calculator)` class to plug `sci-form` into existing optimization and dynamics workflows.
+
+**Stage 3 exit criterion:** A researcher or developer can install the latest version in Rust, Python, or JS without compiling from source, understand in 2 minutes which modules are reliable, and connect it to RDKit/ASE/NumPy in under 10 lines of code.
+
+---
+
+## Stage 3 → 4: Modular Architecture & Competitive Accuracy (`v3.0`)
+**Suggested horizon:** 3 to 6 months | **Goal:** Scale the architecture to keep compile times low, WASM bundles lightweight, and physical performance competitive in optimization and dynamics.
+
+### 1. Monolith decomposition into a Cargo Workspace
+Split the single crate into cohesive sub-crates behind a `sci-form` facade crate:
+
+| Sub-crate | Responsibility | Primary Benefit |
 | :--- | :--- | :--- |
-| `sci-form-core` | Grafos moleculares, SMILES/SMARTS/SMIRKS, estereoquímica, tipos base e IO | Compilación ultrarrápida para herramientas ligeras |
-| `sci-form-conformer` | ETKDG, geometría de distancias, alineamiento Kabsch, $\text{RMSD}$ | Núcleo estable y enfocado para quimioinformática |
-| `sci-form-ff` | UFF, MMFF94, cargas clásicas (Gasteiger, EEQ), optimizadores L-BFGS/FIRE | Binario WASM compacto sin código cuántico |
-| `sci-form-qm` | EHT, PM3, xTB (GFN0/1/2), UHF/ROHF, DFT-D4, ESP/DOS/PDOS | Auditoría numérica y pruebas aisladas |
-| `sci-form-spectroscopy` | IR/Hessiano, RMN, UV-Vis, termoquímica RRHO | Evolución independiente de propiedades |
-| `sci-form-dynamics` | MD, NEB, GSM, metadynamics, OPES | Desacoplamiento entre motores de energía y *samplers* |
+| `sci-form-core` | Molecular graphs, SMILES/SMARTS/SMIRKS, stereochemistry, base types (`geometry`, `units`) & IO | Ultra-fast compilation for lightweight tools |
+| `sci-form-conformer` | ETKDG, distance geometry, Kabsch alignment, $\text{RMSD}$ | Focused, stable core for cheminformatics |
+| `sci-form-ff` | UFF, MMFF94, classical charges (Gasteiger, EEQ), L-BFGS/FIRE optimizers | Compact WASM binary without quantum code |
+| `sci-form-qm` | EHT, PM3, xTB (GFN0/1/2), UHF/ROHF, DFT-D4, ESP/DOS/PDOS | Isolated numerical auditing and testing |
+| `sci-form-spectroscopy` | IR/Hessian, NMR, UV-Vis, RRHO thermochemistry | Independent evolution of property pipelines |
+| `sci-form-dynamics` | MD, NEB, GSM, metadynamics, OPES | Decoupling between energy engines and samplers |
 
-* **Deduplicación con `xtalforge`:** dado que la parte cristalográfica ya evolucionó hacia `xtalforge`, definir una frontera clara (o consumir `xtalforge-core` como dependencia opcional) para no duplicar mantenimiento en sistemas periódicos y *frameworks*.
+* **Deduplication with `xtalforge`:** since crystallographic work has evolved into `xtalforge`, define a clear boundary (or consume `xtalforge-core` as an optional dependency) to avoid duplicating maintenance on periodic systems and frameworks.
 
-### 2. Mejoras científicas y numéricas de alto impacto
-* **Gradientes analíticos para xTB (GFN1/GFN2):** reemplazar las diferencias finitas centrales (*warm-started*) por gradientes analíticos. Esto reduce el costo computacional de $O(6N)$ evaluaciones a $O(1)$ por paso, habilitando optimizaciones de geometría y dinámica molecular verdaderamente útiles frente a `tblite`/`xtb`.
-* **IO químico estándar completo:** lectura y escritura robusta y tolerante de formatos estándar de la industria: SDF/MOL (V2000 y V3000), PDB, mmCIF, XYZ extendido y compatibilidad con **QCSchema (JSON)** para interoperar con el ecosistema QCElemental/QCEngine.
-* **Potenciales ML listos para producción:** eliminar por completo pesos de juguete del repositorio principal y soportar inferencia mediante carga externa de modelos entrenados (`.safetensors` o ONNX vía `ort`/`tract`), separando arquitectura de pesos.
+### 2. High-impact scientific and numerical improvements
+* **Analytical gradients for xTB (GFN1/GFN2):** replace warm-started central finite differences with analytical gradients. This reduces computational cost from $O(6N)$ evaluations to $O(1)$ per step, enabling genuinely competitive geometry optimizations and molecular dynamics against `tblite`/`xtb`.
+* **Complete standard chemical IO:** robust, tolerant readers and writers for industry-standard formats: SDF/MOL (V2000 and V3000), PDB, mmCIF, extended XYZ, and **QCSchema (JSON)** compatibility to interoperate with QCElemental/QCEngine.
+* **Production-ready ML potentials:** completely remove toy weights from the main repository and support inference via external trained models (`.safetensors` or ONNX via `ort`/`tract`), cleanly separating architecture from weights.
 
-### 3. WASM de nivel profesional
-* **Cero serialización JSON en rutas calientes:** migrar toda la superficie WASM remanente de strings JSON hacia `Float64Array` / `Uint8Array` y vistas directas a la memoria lineal de WebAssembly.
-* **Bundles modulares y ligeros:** ofrecer perfiles de compilación WASM separados (por ejemplo, `@sci-form/conformer` por debajo de $300\text{--}500\text{ KB}$ comprimido con Brotli, frente a un bundle completo con QM).
-* **Paralelismo en navegador:** soporte opcional de `wasm-bindgen-rayon` (Web Workers + `SharedArrayBuffer`) con degradación elegante automática a un solo hilo cuando los encabezados COOP/COEP no estén disponibles.
+### 3. Professional-grade WASM
+* **Zero JSON serialization on hot paths:** migrate remaining WASM surfaces from JSON strings to `Float64Array` / `Uint8Array` and direct views into WebAssembly linear memory.
+* **Modular, lightweight bundles:** provide separate WASM build profiles (e.g., `@sci-form/conformer` under $300\text{--}500\text{ KB}$ Brotli-compressed, alongside a full QM bundle).
+* **In-browser parallelism:** optional `wasm-bindgen-rayon` support (Web Workers + `SharedArrayBuffer`) with automatic graceful degradation to single-threaded execution when COOP/COEP headers are unavailable.
 
-**Criterio de salida del Escalón 4:** `sci-form` compila por módulos según necesidad, ejecuta optimizaciones xTB con gradientes analíticos a velocidad competitiva, lee/escribe SDF/PDB/QCSchema y ofrece un paquete WASM liviano sin cuello de botella de JSON.
-
----
-
-## Escalón 4 -> 5: Credibilidad Científica, Difusión y Comunidad
-**Horizonte sugerido:** 6 a 12 meses | **Objetivo:** Pasar de un proyecto de autor a una herramienta verificada, citada y usada por terceros independientes.
-
-### 1. Benchmarks públicos y reproducibles
-Crear un repositorio dedicado (`sci-form-benchmarks`) con scripts Docker/CI reproducibles que comparen `sci-form` de forma transparente frente a referentes consolidados:
-* **Generación 3D y campos de fuerza:** `sci-form` vs. RDKit y OpenBabel sobre **GDB-20** y **GEOM-Drugs** (velocidad en moléculas/s, memoria pico, tasa de fallo, distribución de $\text{RMSD}$ y energías relativas).
-* **Métodos semiempíricos / tight-binding:** `sci-form` vs. `xtb`/`tblite` y MOPAC sobre subconjuntos estándar (**S66**, **GMTKN55**, complejos orgánicos y organometálicos).
-* **Web / WASM:** tiempo de *cold-start*, tamaño del bundle y latencia en navegador frente a alternativas JS/WASM (como `RDKit.js` / `OpenChemLib`).
-
-### 2. Validación revisada por pares y citabilidad
-* Agregar archivo `CITATION.cff` en la raíz del repositorio e integrar entregas automáticas con **Zenodo** para emitir un DOI citable en cada release mayor.
-* Preparar y enviar un manuscrito al **Journal of Open Source Software (JOSS)** (que evalúa específicamente calidad de código, documentación, pruebas y reproducibilidad) y, en una fase posterior con benchmarks completos, al *Journal of Cheminformatics*.
-
-### 3. Posicionamiento alrededor de la ventaja diferencial única
-El mayor diferencial competitivo de `sci-form` frente a gigantes como RDKit, PySCF u ORCA es **ejecutar química 3D y estructura electrónica 100% del lado del cliente en el navegador y en un solo binario Rust sin C++**.
-* **Showcase interactivo insignia:** evolucionar los *live examples* actuales hacia un "Playground Molecular 3D" memorable: pegar un SMILES o dibujar una molécula -> generar confórmeros -> optimizar con MMFF94/xTB -> renderizar superficie ESP/orbitales HOMO-LUMO en tiempo real sin servidor.
-* **Lanzamiento dirigido:** presentar ese playground junto a los benchmarks en *Show HN* (Hacker News), `r/rust`, `r/comp_chem`, MatterModeling StackExchange y foros de quimioinformática, pidiendo explícitamente *issues* de moléculas difíciles o casos límite reales.
-
-### 4. Infraestructura para contribuidores externos
-* Redactar `CONTRIBUTING.md`, guía de arquitectura interna (`ARCHITECTURE.md`), `SECURITY.md` y política explícita de SemVer y MSRV (*Minimum Supported Rust Version*).
-* Mantener un backlog curado de tareas etiquetadas como `good first issue` (parsers, tests de regresión en moléculas complejas, ejemplos en Python/TS) para reducir la barrera de entrada de los primeros contribuidores.
-
-**Criterio de salida del Escalón 5:** Al menos una publicación revisada por pares (JOSS), benchmarks reproducibles públicos, usuarios externos abriendo *issues*/PRs reales y proyectos independientes (ajenos al autor) dependiendo de `sci-form`.
+**Stage 4 exit criterion:** `sci-form` compiles modularly on demand, runs xTB optimizations with analytical gradients at competitive speed, reads/writes SDF/PDB/QCSchema, and ships a lightweight WASM package without JSON bottlenecks.
 
 ---
 
-## Escalón 5 (Sistema Maduro y Usable en Producción)
-**Horizonte sugerido:** 12+ meses | **Objetivo:** Confiabilidad de grado industrial y académico a largo plazo.
+## Stage 4 → 5: Scientific Credibility, Outreach & Community
+**Suggested horizon:** 6 to 12 months | **Goal:** Transition from an author-led project to a verified tool cited and used by independent third parties.
 
-### 1. Robustez ante entradas hostiles y casos límite (*Fuzzing*)
-* Integrar fuzzing continuo (`cargo-fuzz` / OSS-Fuzz) sobre todos los parsers (SMILES, SMARTS, SMIRKS, SDF, CIF) y sobre entradas geométricas patológicas (átomos superpuestos a distancia $0$, cadenas de miles de átomos, valencias inusuales, cargas extremas) garantizando cero *panics* y consumo acotado de memoria.
+### 1. Public, reproducible benchmarks
+Create a dedicated repository (`sci-form-benchmarks`) with reproducible Docker/CI scripts transparently comparing `sci-form` against established references:
+* **3D generation & force fields:** `sci-form` vs. RDKit and OpenBabel on **GDB-20** and **GEOM-Drugs** (throughput in molecules/s, peak memory, failure rate, $\text{RMSD}$ distribution, and relative energies).
+* **Semi-empirical / tight-binding methods:** `sci-form` vs. `xtb`/`tblite` and MOPAC on standard subsets (**S66**, **GMTKN55**, organic and organometallic complexes).
+* **Web / WASM:** cold-start time, bundle size, and in-browser latency vs. JS/WASM alternatives (such as `RDKit.js` / `OpenChemLib`).
 
-### 2. Rendimiento a gran escala y aceleración de hardware
-* Soporte opcional de álgebra lineal acelerada (`faer` en Rust puro, o backends BLAS/LAPACK como OpenBLAS/Accelerate mediante *feature flags*) para que las diagonalizaciones en SCF/xTB escalen bien en sistemas con $N > 500$ funciones de base.
-* Pruebas continuas de regresión de rendimiento (benchmarks en CI con alertas ante degradaciones $> 5\%$) y pruebas de estabilidad numérica entre arquitecturas (`x86_64` y `aarch64`).
+### 2. Peer-reviewed validation & citability
+* Add a `CITATION.cff` file at the repository root and integrate automated **Zenodo** deposits to mint a citable DOI on every major release.
+* Prepare and submit a manuscript to the **Journal of Open Source Software (JOSS)** (which specifically evaluates code quality, documentation, tests, and reproducibility), followed later by a benchmarked paper in the *Journal of Cheminformatics*.
 
-### 3. Gobernanza, seguridad y ciclo de vida (LTS)
-* Auditoría automatizada de dependencias y licencias (`cargo-audit`, `cargo-deny`), artefactos firmados y procedencia verificable (SLSA) en GitHub Releases.
-* Política de ramas estables / LTS (parches de seguridad y correcciones críticas retroportados sin romper la API pública).
-* **Bus Factor $> 1$:** consolidar al menos 2 o 3 mantenedores activos con permisos de revisión y publicación en áreas complementarias (núcleo químico, métodos cuánticos y bindings Python/WASM).
+### 3. Positioning around the unique competitive advantage
+`sci-form`'s strongest differentiator against giants like RDKit, PySCF, or ORCA is **running 3D chemistry and electronic structure 100% client-side in the browser and in a single pure-Rust binary without C++**.
+* **Flagship interactive showcase:** evolve the current live examples into a memorable "3D Molecular Playground": paste a SMILES or draw a molecule → generate conformers → optimize with MMFF94/xTB → render ESP surfaces / HOMO-LUMO orbitals in real time with zero backend server.
+* **Targeted launch:** present the playground alongside the benchmarks on *Show HN* (Hacker News), `r/rust`, `r/comp_chem`, MatterModeling StackExchange, and cheminformatics forums, explicitly inviting issues with hard molecules and real-world edge cases.
+
+### 4. Infrastructure for external contributors
+* Author `CONTRIBUTING.md`, internal architecture guide (`ARCHITECTURE.md`), `SECURITY.md`, and explicit SemVer + MSRV (*Minimum Supported Rust Version*) policies.
+* Maintain a curated backlog of `good first issue` tasks (parsers, regression tests on complex molecules, Python/TS examples) to lower the barrier for first-time contributors.
+
+**Stage 5 exit criterion:** At least one peer-reviewed publication (JOSS), public reproducible benchmarks, external users opening real issues/PRs, and independent third-party projects depending on `sci-form`.
 
 ---
 
-## Resumen Ejecutivo: Escalera de KPIs
+## Stage 5 (Mature, Production-Grade System)
+**Suggested horizon:** 12+ months | **Goal:** Long-term academic and industrial-grade reliability.
 
-| Escalón | Foco Principal | Hitos Clave | KPIs de Éxito (Criterio de Paso) |
+### 1. Robustness against hostile inputs & edge cases (*Fuzzing*)
+* Integrate continuous fuzzing (`cargo-fuzz` / OSS-Fuzz) across all parsers (SMILES, SMARTS, SMIRKS, SDF, CIF) and pathological geometric inputs (overlapping atoms at distance $0$, chains of thousands of atoms, unusual valences, extreme charges), guaranteeing zero panics and bounded memory usage.
+
+### 2. Large-scale performance & hardware acceleration
+* Optional accelerated linear algebra (`faer` in pure Rust, or BLAS/LAPACK backends such as OpenBLAS/Accelerate via feature flags) so SCF/xTB diagonalizations scale cleanly on systems with $N > 500$ basis functions.
+* Continuous performance regression tests (CI benchmarks alerting on $> 5\%$ regressions) and numerical stability checks across architectures (`x86_64` and `aarch64`).
+
+### 3. Governance, security & lifecycle (LTS)
+* Automated dependency and license auditing (`cargo-audit`, `cargo-deny`), signed artifacts, and verifiable provenance (SLSA) on GitHub Releases.
+* Stable/LTS branch policy (security patches and critical fixes backported without breaking the public API).
+* **Bus Factor $> 1$:** establish at least 2–3 active maintainers with review and release permissions across complementary areas (chemical core, quantum methods, and Python/WASM bindings).
+
+---
+
+## Executive Summary: KPI Ladder
+
+| Stage | Primary Focus | Key Milestones | Success KPIs (Gate Criteria) |
 | :--- | :--- | :--- | :--- |
-| **2 -> 3** *(Inmediato)* | Confianza y ergonomía | Separar `stable`/`experimental`, cerrar `129/129` tests, API homogénea, puente NumPy/RDKit/ASE, marca Python | 0 módulos con pesos de prueba en el build por defecto; wheels en PyPI sincronizados; matriz MAE/RMSE publicada |
-| **3 -> 4** *(Arquitectura)* | Modularidad y física competitiva | Workspace de sub-crates, gradientes analíticos en xTB, IO SDF/PDB/QCSchema, WASM sin JSON | Bundle WASM conformer $< 500\text{ KB}$; optimización xTB competitiva con `tblite`; tiempos de compilación reducidos $> 40\%$ |
-| **4 -> 5** *(Adopción)* | Credibilidad y comunidad | Benchmarks reproducibles, paper JOSS + DOI, Playground WASM insignia, guía de contribuidores | Paper aceptado; $\ge 5$ proyectos externos dependientes; primeros PRs y *issues* de terceros |
-| **5** *(Madurez)* | Grado producción | Fuzzing continuo, BLAS/faer opcional, política LTS, SLSA, múltiples mantenedores | 0 *panics* en fuzzing continuo; SemVer estricto sin roturas silenciosas; Bus Factor $\ge 2$ |
+| **2 → 3** *(Immediate)* | Trust & ergonomics | Separate `stable`/`experimental`, close `129/129` tests, uniform API, NumPy/RDKit/ASE bridges, Python brand (`sci-form-rs`) | 0 modules with test weights in default build; synchronized PyPI wheels; published MAE/RMSE matrix |
+| **3 → 4** *(Architecture)* | Modularity & competitive physics | Sub-crate workspace, analytical xTB gradients, SDF/PDB/QCSchema IO, JSON-free WASM | Conformer WASM bundle $< 500\text{ KB}$; xTB optimization competitive with `tblite`; compile times cut $> 40\%$ |
+| **4 → 5** *(Adoption)* | Credibility & community | Reproducible benchmarks, JOSS paper + DOI, flagship WASM Playground, contributor guide | Paper accepted; $\ge 5$ external dependent projects; third-party PRs and issues |
+| **5** *(Maturity)* | Production grade | Continuous fuzzing, optional BLAS/`faer`, LTS policy, SLSA, multiple maintainers | 0 panics in continuous fuzzing; strict SemVer without silent breaks; Bus Factor $\ge 2$ |
 
 ---
 
-## Qué evitar durante el recorrido (Antipatrones)
+## What to Avoid Along the Way (Anti-patterns)
 
-1. **No expandir la matriz de métodos cuánticos todavía:** agregar DFT completo, métodos post-HF adicionales o nuevos campos de fuerza antes de tener gradientes analíticos en xTB y el workspace modular solo multiplicará la superficie de mantenimiento.
-2. **No forzar paridad 1:1 de funciones experimentales en los 4 targets:** exigir que cada función experimental exista al instante en Rust, Python, WASM y CLI frena la iteración. Conviene mantener paridad estricta en los 4 targets **solo para la API estable**.
-3. **No competir frontalmente donde ya existen estándares inamovibles:** intentar desplazar a ORCA o PySCF en cálculos ab initio de publicación es una batalla innecesaria; el terreno donde `sci-form` puede liderar es **screening rápido en Rust/Python + química computacional client-side en WASM sin C++**.
+1. **Do not expand the quantum method matrix yet:** adding full DFT, additional post-HF methods, or new force fields before having analytical xTB gradients and the modular workspace will only multiply maintenance surface.
+2. **Do not force 1:1 parity of experimental functions across all 4 targets:** requiring every experimental function to exist immediately in Rust, Python, WASM, and CLI slows iteration. Maintain strict 4-target parity **only for the stable API**.
+3. **Do not compete head-on where immovable standards already exist:** trying to displace ORCA or PySCF in publication-grade ab initio calculations is an unnecessary battle; the territory `sci-form` can lead is **fast screening in Rust/Python + client-side computational chemistry in WASM without C++**.
