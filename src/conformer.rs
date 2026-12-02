@@ -808,11 +808,9 @@ fn break_allene_coplanarity(mol: &Molecule, coords: &mut DMatrix<f64>) {
             let (sin_a, cos_a) = angle.sin_cos();
             for &sub in &nbs_b {
                 let idx = sub.index();
-                let r = nalgebra::Vector3::new(
-                    coords[(idx, 0)],
-                    coords[(idx, 1)],
-                    coords[(idx, 2)],
-                ) - pb;
+                let r =
+                    nalgebra::Vector3::new(coords[(idx, 0)], coords[(idx, 1)], coords[(idx, 2)])
+                        - pb;
                 let rot = r * cos_a + u.cross(&r) * sin_a + u * u.dot(&r) * (1.0 - cos_a);
                 let p_new = pb + rot;
                 coords[(idx, 0)] = p_new.x;

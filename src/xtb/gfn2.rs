@@ -114,9 +114,16 @@ pub struct Gfn2WarmStart {
     pub atomic_quadrupoles: Vec<[f64; 6]>,
 }
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// GFN2-xTB calculation result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Gfn2Result {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV).
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -1205,6 +1212,7 @@ fn solve_gfn2_inner(
         .collect();
 
     Ok(Gfn2Result {
+        energy_unit: default_energy_unit_ev(),
         orbital_energies: orb_ev,
         electronic_energy: e_elec_ha * EV_PER_HARTREE,
         repulsive_energy: e_rep * EV_PER_HARTREE,

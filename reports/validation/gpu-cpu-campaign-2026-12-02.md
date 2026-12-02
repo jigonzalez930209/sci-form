@@ -6,39 +6,39 @@
 
 | Molécula | Método | CPU (s) | GPU (s) | Speed-up | max abs Δ | max rel Δ | conv CPU/GPU |
 |---|---|---|---|---|---|---|---|
-| water | pm3 | 0.003 | 0.003 | 1.04x | 0.000e+00 | 0.000e+00 | True/True |
-| water | gfn2 | 0.004 | 0.003 | 1.09x | 0.000e+00 | 0.000e+00 | True/True |
-| water | hf3c | 0.020 | 0.552 | 0.04x | 1.814e-06 | 1.897e-06 | True/False |
-| water | eht | 0.004 | 0.003 | 1.20x | 0.000e+00 | 0.000e+00 | — |
-| methane | pm3 | 0.003 | 0.003 | 1.00x | 0.000e+00 | 0.000e+00 | True/True |
-| methane | gfn2 | 0.004 | 0.004 | 1.04x | 0.000e+00 | 0.000e+00 | True/True |
-| methane | hf3c | 0.026 | 0.557 | 0.05x | 1.220e-06 | 1.035e-06 | True/False |
-| methane | eht | 0.003 | 0.003 | 0.97x | 0.000e+00 | 0.000e+00 | — |
-| benzene | pm3 | 0.010 | 0.010 | 0.99x | 0.000e+00 | 0.000e+00 | True/True |
-| benzene | gfn2 | 0.008 | 0.008 | 1.02x | 0.000e+00 | 0.000e+00 | True/True |
-| benzene | hf3c | 2.010 | 4.602 | 0.44x | 5.936e-06 | 2.097e-05 | True/False |
-| benzene | eht | 0.005 | 0.005 | 1.01x | 0.000e+00 | 0.000e+00 | — |
-| pyridine | pm3 | 0.010 | 0.011 | 0.96x | 0.000e+00 | 0.000e+00 | True/True |
-| pyridine | gfn2 | 0.008 | 0.008 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
-| pyridine | hf3c | 1.988 | 4.189 | 0.47x | 8.941e-06 | 2.241e-05 | True/False |
-| pyridine | eht | 0.004 | 0.004 | 1.02x | 0.000e+00 | 0.000e+00 | — |
-| bromomethane | pm3 | 0.007 | 0.007 | 1.03x | 0.000e+00 | 0.000e+00 | True/True |
-| bromomethane | gfn2 | 0.004 | 0.004 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
-| bromomethane | eht | 0.003 | 0.003 | 0.99x | 0.000e+00 | 0.000e+00 | — |
-| iodomethane | pm3 | 0.007 | 0.006 | 1.11x | 0.000e+00 | 0.000e+00 | True/True |
-| iodomethane | gfn2 | 0.004 | 0.004 | 0.99x | 0.000e+00 | 0.000e+00 | True/True |
-| iodomethane | eht | 0.002 | 0.002 | 1.03x | 0.000e+00 | 0.000e+00 | — |
-| bromobenzene | pm3 | 0.246 | 0.759 | 0.32x | 5.112e-03 | 6.035e-07 | False/False |
-| bromobenzene | gfn2 | 0.014 | 0.012 | 1.17x | 0.000e+00 | 0.000e+00 | True/True |
-| bromobenzene | eht | 0.005 | 0.005 | 0.98x | 0.000e+00 | 0.000e+00 | — |
-| iodobenzene | pm3 | 0.258 | 0.788 | 0.33x | 2.354e-03 | 3.654e-06 | False/False |
-| iodobenzene | gfn2 | 0.013 | 0.012 | 1.07x | 0.000e+00 | 0.000e+00 | True/True |
-| iodobenzene | eht | 0.005 | 0.005 | 0.93x | 0.000e+00 | 0.000e+00 | — |
-| 1-bromopropane | pm3 | 0.034 | 0.391 | 0.09x | 1.979e-03 | 1.549e-04 | True/True |
-| 1-bromopropane | gfn2 | 0.009 | 0.008 | 1.18x | 0.000e+00 | 0.000e+00 | True/True |
-| 1-bromopropane | eht | 0.004 | 0.005 | 0.87x | 0.000e+00 | 0.000e+00 | — |
-| naphthalene | pm3 | 0.024 | 0.024 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
-| naphthalene | gfn2 | 0.017 | 0.016 | 1.04x | 0.000e+00 | 0.000e+00 | True/True |
+| water | pm3 | 0.003 | 0.004 | 0.92x | 0.000e+00 | 0.000e+00 | True/True |
+| water | gfn2 | 0.004 | 0.004 | 0.95x | 0.000e+00 | 0.000e+00 | True/True |
+| water | hf3c | 0.033 | 0.032 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
+| water | eht | 0.003 | 0.003 | 1.01x | 0.000e+00 | 0.000e+00 | — |
+| methane | pm3 | 0.003 | 0.003 | 0.99x | 0.000e+00 | 0.000e+00 | True/True |
+| methane | gfn2 | 0.004 | 0.004 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
+| methane | hf3c | 0.059 | 0.057 | 1.04x | 0.000e+00 | 0.000e+00 | True/True |
+| methane | eht | 0.003 | 0.003 | 1.03x | 0.000e+00 | 0.000e+00 | — |
+| benzene | pm3 | 0.011 | 0.010 | 1.10x | 0.000e+00 | 0.000e+00 | True/True |
+| benzene | gfn2 | 0.008 | 0.008 | 0.97x | 0.000e+00 | 0.000e+00 | True/True |
+| benzene | hf3c | 2.092 | 2.379 | 0.88x | 1.021e-07 | 1.843e-07 | True/True |
+| benzene | eht | 0.004 | 0.004 | 1.05x | 0.000e+00 | 0.000e+00 | — |
+| pyridine | pm3 | 0.009 | 0.010 | 0.89x | 0.000e+00 | 0.000e+00 | True/True |
+| pyridine | gfn2 | 0.008 | 0.007 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
+| pyridine | hf3c | 1.972 | 2.404 | 0.82x | 6.406e-10 | 2.055e-09 | True/True |
+| pyridine | eht | 0.004 | 0.003 | 1.03x | 0.000e+00 | 0.000e+00 | — |
+| bromomethane | pm3 | 0.003 | 0.003 | 1.02x | 0.000e+00 | 0.000e+00 | True/True |
+| bromomethane | gfn2 | 0.005 | 0.005 | 1.00x | 0.000e+00 | 0.000e+00 | True/True |
+| bromomethane | eht | 0.003 | 0.003 | 0.98x | 0.000e+00 | 0.000e+00 | — |
+| iodomethane | pm3 | 0.004 | 0.004 | 1.00x | 0.000e+00 | 0.000e+00 | True/True |
+| iodomethane | gfn2 | 0.005 | 0.005 | 1.07x | 0.000e+00 | 0.000e+00 | True/True |
+| iodomethane | eht | 0.003 | 0.003 | 0.99x | 0.000e+00 | 0.000e+00 | — |
+| bromobenzene | pm3 | 0.014 | 0.013 | 1.11x | 0.000e+00 | 0.000e+00 | True/True |
+| bromobenzene | gfn2 | 0.011 | 0.012 | 0.92x | 0.000e+00 | 0.000e+00 | True/True |
+| bromobenzene | eht | 0.005 | 0.005 | 1.07x | 0.000e+00 | 0.000e+00 | — |
+| iodobenzene | pm3 | 0.013 | 0.013 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
+| iodobenzene | gfn2 | 0.012 | 0.012 | 1.00x | 0.000e+00 | 0.000e+00 | True/True |
+| iodobenzene | eht | 0.005 | 0.005 | 1.01x | 0.000e+00 | 0.000e+00 | — |
+| 1-bromopropane | pm3 | 0.008 | 0.007 | 1.04x | 0.000e+00 | 0.000e+00 | True/True |
+| 1-bromopropane | gfn2 | 0.008 | 0.008 | 1.01x | 0.000e+00 | 0.000e+00 | True/True |
+| 1-bromopropane | eht | 0.004 | 0.004 | 1.00x | 0.000e+00 | 0.000e+00 | — |
+| naphthalene | pm3 | 0.023 | 0.023 | 0.98x | 0.000e+00 | 0.000e+00 | True/True |
+| naphthalene | gfn2 | 0.017 | 0.015 | 1.10x | 0.000e+00 | 0.000e+00 | True/True |
 | naphthalene | eht | 0.007 | 0.007 | 1.00x | 0.000e+00 | 0.000e+00 | — |
 
 ## Detalle por campo
@@ -53,10 +53,10 @@
 | water | gfn2 | electronic_energy | -138.66941 | -138.66941 | 0.000e+00 | 0.000e+00 |
 | water | gfn2 | homo_energy | -12.096119 | -12.096119 | 0.000e+00 | 0.000e+00 |
 | water | gfn2 | gap | 13.171449 | 13.171449 | 0.000e+00 | 0.000e+00 |
-| water | hf3c | energy | -74.791406 | -74.791406 | 1.833e-12 | 2.451e-14 |
-| water | hf3c | hf_energy | -74.962932 | -74.962932 | 1.833e-12 | 2.445e-14 |
-| water | hf3c | homo_energy | -0.38653742 | -0.38653708 | 3.481e-07 | 9.007e-07 |
-| water | hf3c | gap | 0.95632092 | 0.95632273 | 1.814e-06 | 1.897e-06 |
+| water | hf3c | energy | -74.791406 | -74.791406 | 0.000e+00 | 0.000e+00 |
+| water | hf3c | hf_energy | -74.962932 | -74.962932 | 0.000e+00 | 0.000e+00 |
+| water | hf3c | homo_energy | -0.38653742 | -0.38653742 | 0.000e+00 | 0.000e+00 |
+| water | hf3c | gap | 0.95632092 | 0.95632092 | 0.000e+00 | 0.000e+00 |
 | water | eht | homo_energy | -14.8 | -14.8 | 0.000e+00 | 0.000e+00 |
 | water | eht | gap | 5.8389141 | 5.8389141 | 0.000e+00 | 0.000e+00 |
 | methane | pm3 | heat_of_formation | -11.961016 | -11.961016 | 0.000e+00 | 0.000e+00 |
@@ -67,10 +67,10 @@
 | methane | gfn2 | electronic_energy | -115.20428 | -115.20428 | 0.000e+00 | 0.000e+00 |
 | methane | gfn2 | homo_energy | -12.562951 | -12.562951 | 0.000e+00 | 0.000e+00 |
 | methane | gfn2 | gap | 16.056181 | 16.056181 | 0.000e+00 | 0.000e+00 |
-| methane | hf3c | energy | -39.430258 | -39.430258 | 6.160e-12 | 1.562e-13 |
-| methane | hf3c | hf_energy | -39.724021 | -39.724021 | 6.160e-12 | 1.551e-13 |
-| methane | hf3c | homo_energy | -0.50123048 | -0.50123039 | 9.595e-08 | 1.914e-07 |
-| methane | hf3c | gap | 1.1784897 | 1.1784909 | 1.220e-06 | 1.035e-06 |
+| methane | hf3c | energy | -39.430258 | -39.430258 | 0.000e+00 | 0.000e+00 |
+| methane | hf3c | hf_energy | -39.724021 | -39.724021 | 0.000e+00 | 0.000e+00 |
+| methane | hf3c | homo_energy | -0.50123048 | -0.50123048 | 0.000e+00 | 0.000e+00 |
+| methane | hf3c | gap | 1.1784897 | 1.1784897 | 0.000e+00 | 0.000e+00 |
 | methane | eht | homo_energy | -14.317256 | -14.317256 | 0.000e+00 | 0.000e+00 |
 | methane | eht | gap | 8.6171635 | 8.6171635 | 0.000e+00 | 0.000e+00 |
 | benzene | pm3 | heat_of_formation | 25.632744 | 25.632744 | 0.000e+00 | 0.000e+00 |
@@ -81,10 +81,10 @@
 | benzene | gfn2 | electronic_energy | -440.74119 | -440.74119 | 0.000e+00 | 0.000e+00 |
 | benzene | gfn2 | homo_energy | -10.951949 | -10.951949 | 0.000e+00 | 0.000e+00 |
 | benzene | gfn2 | gap | 4.93375 | 4.93375 | 0.000e+00 | 0.000e+00 |
-| benzene | hf3c | energy | -226.22902 | -226.22902 | 1.963e-09 | 8.675e-12 |
-| benzene | hf3c | hf_energy | -227.88822 | -227.88822 | 1.963e-09 | 8.612e-12 |
-| benzene | hf3c | homo_energy | -0.28301385 | -0.28300791 | 5.936e-06 | 2.097e-05 |
-| benzene | hf3c | gap | 0.55380644 | 0.55380316 | 3.286e-06 | 5.934e-06 |
+| benzene | hf3c | energy | -226.22902 | -226.22902 | 4.889e-12 | 2.161e-14 |
+| benzene | hf3c | hf_energy | -227.88822 | -227.88822 | 4.889e-12 | 2.145e-14 |
+| benzene | hf3c | homo_energy | -0.28301385 | -0.2830139 | 5.183e-08 | 1.832e-07 |
+| benzene | hf3c | gap | 0.55380644 | 0.55380655 | 1.021e-07 | 1.843e-07 |
 | benzene | eht | homo_energy | -11.938192 | -11.938192 | 0.000e+00 | 0.000e+00 |
 | benzene | eht | gap | 1.1936118 | 1.1936118 | 0.000e+00 | 0.000e+00 |
 | pyridine | pm3 | heat_of_formation | 35.405031 | 35.405031 | 0.000e+00 | 0.000e+00 |
@@ -95,56 +95,56 @@
 | pyridine | gfn2 | electronic_energy | -447.08104 | -447.08104 | 0.000e+00 | 0.000e+00 |
 | pyridine | gfn2 | homo_energy | -9.7277642 | -9.7277642 | 0.000e+00 | 0.000e+00 |
 | pyridine | gfn2 | gap | 2.8986908 | 2.8986908 | 0.000e+00 | 0.000e+00 |
-| pyridine | hf3c | energy | -242.00226 | -242.00226 | 2.958e-09 | 1.222e-11 |
-| pyridine | hf3c | hf_energy | -243.62558 | -243.62558 | 2.958e-09 | 1.214e-11 |
-| pyridine | hf3c | homo_energy | -0.30457341 | -0.30458024 | 6.826e-06 | 2.241e-05 |
-| pyridine | hf3c | gap | 0.55209239 | 0.55210133 | 8.941e-06 | 1.619e-05 |
+| pyridine | hf3c | energy | -242.00226 | -242.00226 | 7.958e-13 | 3.288e-15 |
+| pyridine | hf3c | hf_energy | -243.62558 | -243.62558 | 7.958e-13 | 3.267e-15 |
+| pyridine | hf3c | homo_energy | -0.30457341 | -0.30457341 | 6.259e-10 | 2.055e-09 |
+| pyridine | hf3c | gap | 0.55209239 | 0.55209239 | 6.406e-10 | 1.160e-09 |
 | pyridine | eht | homo_energy | -11.940696 | -11.940696 | 0.000e+00 | 0.000e+00 |
 | pyridine | eht | gap | 0.73825439 | 0.73825439 | 0.000e+00 | 0.000e+00 |
-| bromomethane | pm3 | heat_of_formation | 4155.5096 | 4155.5096 | 0.000e+00 | 0.000e+00 |
-| bromomethane | pm3 | total_energy | -491.7892 | -491.7892 | 0.000e+00 | 0.000e+00 |
-| bromomethane | pm3 | homo_energy | -10.257195 | -10.257195 | 0.000e+00 | 0.000e+00 |
-| bromomethane | pm3 | gap | 10.257195 | 10.257195 | 0.000e+00 | 0.000e+00 |
+| bromomethane | pm3 | heat_of_formation | -0.98274975 | -0.98274975 | 0.000e+00 | 0.000e+00 |
+| bromomethane | pm3 | total_energy | -518.38051 | -518.38051 | 0.000e+00 | 0.000e+00 |
+| bromomethane | pm3 | homo_energy | -10.984395 | -10.984395 | 0.000e+00 | 0.000e+00 |
+| bromomethane | pm3 | gap | 10.845272 | 10.845272 | 0.000e+00 | 0.000e+00 |
 | bromomethane | gfn2 | total_energy | -210.70251 | -210.70251 | 0.000e+00 | 0.000e+00 |
 | bromomethane | gfn2 | electronic_energy | -212.01042 | -212.01042 | 0.000e+00 | 0.000e+00 |
 | bromomethane | gfn2 | homo_energy | -11.148241 | -11.148241 | 0.000e+00 | 0.000e+00 |
 | bromomethane | gfn2 | gap | 5.140407 | 5.140407 | 0.000e+00 | 0.000e+00 |
 | bromomethane | eht | homo_energy | -12.883583 | -12.883583 | 0.000e+00 | 0.000e+00 |
 | bromomethane | eht | gap | 3.5088085 | 3.5088085 | 0.000e+00 | 0.000e+00 |
-| iodomethane | pm3 | heat_of_formation | 3545.3648 | 3545.3648 | 0.000e+00 | 0.000e+00 |
-| iodomethane | pm3 | total_energy | -430.19911 | -430.19911 | 0.000e+00 | 0.000e+00 |
-| iodomethane | pm3 | homo_energy | -5.7698309 | -5.7698309 | 0.000e+00 | 0.000e+00 |
-| iodomethane | pm3 | gap | 5.7698309 | 5.7698309 | 0.000e+00 | 0.000e+00 |
+| iodomethane | pm3 | heat_of_formation | 13.519989 | 13.519989 | 0.000e+00 | 0.000e+00 |
+| iodomethane | pm3 | total_energy | -453.47477 | -453.47477 | 0.000e+00 | 0.000e+00 |
+| iodomethane | pm3 | homo_energy | -9.4562581 | -9.4562581 | 0.000e+00 | 0.000e+00 |
+| iodomethane | pm3 | gap | 8.7030684 | 8.7030684 | 0.000e+00 | 0.000e+00 |
 | iodomethane | gfn2 | total_energy | -203.29821 | -203.29821 | 0.000e+00 | 0.000e+00 |
 | iodomethane | gfn2 | electronic_energy | -204.68027 | -204.68027 | 0.000e+00 | 0.000e+00 |
 | iodomethane | gfn2 | homo_energy | -11.105861 | -11.105861 | 0.000e+00 | 0.000e+00 |
 | iodomethane | gfn2 | gap | 4.8287499 | 4.8287499 | 0.000e+00 | 0.000e+00 |
 | iodomethane | eht | homo_energy | -12.529167 | -12.529167 | 0.000e+00 | 0.000e+00 |
 | iodomethane | eht | gap | 3.0332163 | 3.0332163 | 0.000e+00 | 0.000e+00 |
-| bromobenzene | pm3 | heat_of_formation | 9995.3276 | 9995.3327 | 5.112e-03 | 5.114e-07 |
-| bromobenzene | pm3 | total_energy | -978.39634 | -978.39612 | 2.217e-04 | 2.266e-07 |
-| bromobenzene | pm3 | homo_energy | -4.800715 | -4.8007121 | 2.897e-06 | 6.035e-07 |
-| bromobenzene | pm3 | gap | 2.3286838 | 2.3286839 | 4.028e-08 | 1.730e-08 |
+| bromobenzene | pm3 | heat_of_formation | 35.741772 | 35.741772 | 0.000e+00 | 0.000e+00 |
+| bromobenzene | pm3 | total_energy | -1140.6554 | -1140.6554 | 0.000e+00 | 0.000e+00 |
+| bromobenzene | pm3 | homo_energy | -9.8229113 | -9.8229113 | 0.000e+00 | 0.000e+00 |
+| bromobenzene | pm3 | gap | 9.4600396 | 9.4600396 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | gfn2 | total_energy | -529.50065 | -529.50065 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | gfn2 | electronic_energy | -537.84815 | -537.84815 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | gfn2 | homo_energy | -10.893473 | -10.893473 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | gfn2 | gap | 4.0160756 | 4.0160756 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | eht | homo_energy | -11.857232 | -11.857232 | 0.000e+00 | 0.000e+00 |
 | bromobenzene | eht | gap | 1.1061621 | 1.1061621 | 0.000e+00 | 0.000e+00 |
-| iodobenzene | pm3 | heat_of_formation | 5699.7384 | 5699.7408 | 2.354e-03 | 4.130e-07 |
-| iodobenzene | pm3 | total_energy | -1076.6226 | -1076.6225 | 1.021e-04 | 9.481e-08 |
-| iodobenzene | pm3 | homo_energy | -2.9939899 | -2.9940008 | 1.094e-05 | 3.654e-06 |
-| iodobenzene | pm3 | gap | 2.9939899 | 2.9940008 | 1.094e-05 | 3.654e-06 |
+| iodobenzene | pm3 | heat_of_formation | 52.982228 | 52.982228 | 0.000e+00 | 0.000e+00 |
+| iodobenzene | pm3 | total_energy | -1075.6309 | -1075.6309 | 0.000e+00 | 0.000e+00 |
+| iodobenzene | pm3 | homo_energy | -9.1464875 | -9.1464875 | 0.000e+00 | 0.000e+00 |
+| iodobenzene | pm3 | gap | 8.2960964 | 8.2960964 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | gfn2 | total_energy | -522.07762 | -522.07762 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | gfn2 | electronic_energy | -530.46889 | -530.46889 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | gfn2 | homo_energy | -10.858878 | -10.858878 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | gfn2 | gap | 4.0983172 | 4.0983172 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | eht | homo_energy | -11.842171 | -11.842171 | 0.000e+00 | 0.000e+00 |
 | iodobenzene | eht | gap | 1.0929782 | 1.0929782 | 0.000e+00 | 0.000e+00 |
-| 1-bromopropane | pm3 | heat_of_formation | 6495.9831 | 6495.9811 | 1.979e-03 | 3.046e-07 |
-| 1-bromopropane | pm3 | total_energy | -735.29949 | -735.29958 | 8.580e-05 | 1.167e-07 |
-| 1-bromopropane | pm3 | homo_energy | -0.77734884 | -0.77746928 | 1.204e-04 | 1.549e-04 |
-| 1-bromopropane | pm3 | gap | 0.77734884 | 0.77746928 | 1.204e-04 | 1.549e-04 |
+| 1-bromopropane | pm3 | heat_of_formation | -11.806124 | -11.806124 | 0.000e+00 | 0.000e+00 |
+| 1-bromopropane | pm3 | total_energy | -817.46138 | -817.46138 | 0.000e+00 | 0.000e+00 |
+| 1-bromopropane | pm3 | homo_energy | -10.854464 | -10.854464 | 0.000e+00 | 0.000e+00 |
+| 1-bromopropane | pm3 | gap | 10.782534 | 10.782534 | 0.000e+00 | 0.000e+00 |
 | 1-bromopropane | gfn2 | total_energy | -382.80085 | -382.80085 | 0.000e+00 | 0.000e+00 |
 | 1-bromopropane | gfn2 | electronic_energy | -386.54128 | -386.54128 | 0.000e+00 | 0.000e+00 |
 | 1-bromopropane | gfn2 | homo_energy | -10.99116 | -10.99116 | 0.000e+00 | 0.000e+00 |

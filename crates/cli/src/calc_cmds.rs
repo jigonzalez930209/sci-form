@@ -81,7 +81,16 @@ pub fn cmd_gpu_status() {
 pub fn cmd_dipole(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     match sci_form::compute_dipole(&elems, &positions) {
-        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Ok(result) => {
+            if result.magnitude > 30.0 {
+                eprintln!(
+                    "warning: EHT Mulliken dipole magnitude ({:.2} D) exceeds 30 D; \
+                     EHT dipoles are non-quantitative for strongly polarized/nitro systems.",
+                    result.magnitude
+                );
+            }
+            println!("{}", serde_json::to_string_pretty(&result).unwrap());
+        }
         Err(e) => {
             eprintln!("Dipole error: {}", e);
             std::process::exit(1);
@@ -249,6 +258,91 @@ pub fn cmd_pm3(elements: &str, coords: &str) {
             std::process::exit(1);
         }
     }
+}
+
+pub fn cmd_pm3_opt(elements: &str, coords: &str, max_steps: usize, grad_tol: f64) {
+    let (elems, _, positions) = parse_elems_coords(elements, coords);
+    let mut flat: Vec<f64> = positions.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let mut steps = 0usize;
+    let mut last_err: Option<String> = None;
+
+    // Both `total_energy` (eV) and `compute_pm3_gradient` (eV/Å) share consistent units.
+    // Convert max|g| criterion to L2 norm upper bound only as a safeguard; we check max|g|
+    // explicitly at the end.
+    let engine = sci_form::optimization::bfgs::RustBfgsEngine {
+        iter_limit_max: max_steps,
+        strict_grad_tolerance: grad_tol,
+        backtracking_line_search_limit: 15,
+    };
+    let (_final_e, _bfgs_conv) = engine.execute_minimization(&mut flat, |x, grad_out| {
+        steps += 1;
+        let pos: Vec<[f64; 3]> = x.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        match (
+            sci_form::compute_pm3(&elems, &pos),
+            sci_form::compute_pm3_gradient(&elems, &pos),
+        ) {
+            (Ok(res), Ok(gres)) => {
+                for (i, g) in gres.gradients.iter().enumerate() {
+                    grad_out[i * 3] = g[0];
+                    grad_out[i * 3 + 1] = g[1];
+                    grad_out[i * 3 + 2] = g[2];
+                }
+                res.total_energy
+            }
+            (Err(e), _) | (_, Err(e)) => {
+                last_err = Some(e.to_string());
+                for v in grad_out.iter_mut() {
+                    *v = 0.0;
+                }
+                1e12
+            }
+        }
+    });
+
+    if let Some(err) = last_err {
+        eprintln!("PM3-opt error: {err}");
+        std::process::exit(1);
+    }
+
+    let final_pos: Vec<[f64; 3]> = flat.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    let res = match sci_form::compute_pm3(&elems, &final_pos) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("PM3-opt error: {e}");
+            std::process::exit(1);
+        }
+    };
+    let gres = match sci_form::compute_pm3_gradient(&elems, &final_pos) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("PM3-opt gradient error: {e}");
+            std::process::exit(1);
+        }
+    };
+    let max_grad = gres
+        .gradients
+        .iter()
+        .flat_map(|g| g.iter())
+        .map(|v| v.abs())
+        .fold(0.0f64, f64::max);
+    let converged = res.converged && max_grad <= grad_tol;
+
+    let payload = serde_json::json!({
+        "coords": flat,
+        "heat_of_formation": res.heat_of_formation,
+        "total_energy": res.total_energy,
+        "energy_unit": res.energy_unit,
+        "homo_energy": res.homo_energy,
+        "lumo_energy": res.lumo_energy,
+        "gap": res.gap,
+        "mulliken_charges": res.mulliken_charges,
+        "max_grad": max_grad,
+        "steps": steps,
+        "converged": converged,
+        "scf_converged": res.converged,
+        "notes": res.notes,
+    });
+    println!("{}", serde_json::to_string_pretty(&payload).unwrap());
 }
 
 pub fn cmd_xtb(elements: &str, coords: &str) {

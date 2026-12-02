@@ -118,6 +118,17 @@ on:
 - the `experimental-gpu` feature;
 - a native target, not `wasm32`.
 
+### Module connectivity status
+
+| Module(s) | Status |
+|---|---|
+| `density_grid_gpu`, `orbital_grid`, `esp_grid_gpu` | Connected to public API & WASM |
+| `two_electron_gpu`, `fock_build_gpu` | Connected to HF-3c (`n >= 16` s-only ERI / `n >= 32` Fock) with `f64` SCF polish |
+| `xtb::gpu` (`GFN0`, `GFN1`, `GFN2` gamma) | Connected (`n_shells >= 64` for GFN1/GFN2; `n_atoms >= 8` for GFN0) |
+| `eeq_gpu`, `cpm_gpu`, `d4_dispersion_gpu` | Used by WASM & parity tests |
+| `alpb_born_gpu`, `stda_gpu`, `hessian_gpu` | Parity/session tests |
+| `mmff94_gpu`, `ani_aev_gpu`, `hct_born_gpu` | Standalone experimental kernels (no default caller) |
+
 That means this path is not enabled today for WebAssembly in the browser with
 the same infrastructure.
 

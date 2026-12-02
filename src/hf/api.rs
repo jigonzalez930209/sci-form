@@ -64,8 +64,15 @@ impl HfConfig {
 /// converted to eV; multiply by 27.211386 to obtain eV. The CIS block
 /// carries both units itself (`Excitation::energy` in Hartree and
 /// `Excitation::energy_ev` in eV).
+fn default_energy_unit_hartree() -> String {
+    "Hartree".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Hf3cResult {
+    /// Energy unit for all orbital and total energy fields (`"Hartree"`).
+    #[serde(default = "default_energy_unit_hartree")]
+    pub energy_unit: String,
     /// Total HF-3c energy (Hartree).
     pub energy: f64,
     /// Pure HF energy (Hartree): electronic energy plus nuclear repulsion.
@@ -303,6 +310,7 @@ pub fn solve_hf3c(
     };
 
     let result = Hf3cResult {
+        energy_unit: default_energy_unit_hartree(),
         energy: total,
         hf_energy: scf_result.energy + e_nuc,
         nuclear_repulsion: e_nuc,

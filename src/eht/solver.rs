@@ -12,9 +12,16 @@ use serde::{Deserialize, Serialize};
 
 use super::params::{analyze_eht_support, EhtSupport};
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// Result of an EHT calculation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EhtResult {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eigenvalues) in eV, sorted ascending.
     pub energies: Vec<f64>,
     /// MO coefficient matrix C (rows = AO index, cols = MO index),
@@ -217,6 +224,7 @@ pub fn solve_eht(
         .collect();
 
     Ok(EhtResult {
+        energy_unit: default_energy_unit_ev(),
         energies: energies.iter().copied().collect(),
         coefficients,
         n_electrons,
@@ -296,6 +304,7 @@ pub fn solve_eht_randnla(
 
     Ok((
         EhtResult {
+            energy_unit: default_energy_unit_ev(),
             energies: energies.iter().copied().collect(),
             coefficients,
             n_electrons,

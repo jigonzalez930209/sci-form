@@ -12,8 +12,15 @@ use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
 
 /// PM3 calculation result.
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pm3Result {
+    /// Energy unit for orbital and total energy fields (`"eV"`). `heat_of_formation` is in kcal/mol.
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV), sorted ascending.
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -737,6 +744,7 @@ pub(crate) fn solve_pm3_with_state(
 
     Ok((
         Pm3Result {
+            energy_unit: default_energy_unit_ev(),
             orbital_energies,
             electronic_energy: e_elec,
             nuclear_repulsion: e_nuc,
@@ -792,6 +800,7 @@ pub fn solve_pm3(elements: &[u8], positions: &[[f64; 3]]) -> Result<Pm3Result, S
         match crate::pm3::faithful::solve(elements, positions) {
             Ok(r) => {
                 return Ok(Pm3Result {
+                    energy_unit: default_energy_unit_ev(),
                     orbital_energies: r.orbital_energies,
                     electronic_energy: r.electronic_energy,
                     nuclear_repulsion: r.nuclear_repulsion,

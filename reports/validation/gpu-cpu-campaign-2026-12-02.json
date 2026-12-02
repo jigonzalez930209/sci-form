@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generated": "2026-12-02T08:58:04",
+  "generated": "2026-12-02T20:18:24",
   "cli": "/home/alukard/github/sci-form/target/release/sci-form",
   "repeats": 2,
   "gpu_status": {
@@ -15,7 +15,7 @@
      "runtime_ready": false,
      "state": "NoAdapter"
     },
-    "seconds": 0.0041948939997382695
+    "seconds": 0.004055411001900211
    },
    "gpu": {
     "ok": true,
@@ -28,7 +28,7 @@
      "runtime_ready": true,
      "state": "Ready"
     },
-    "seconds": 0.37609917800000403
+    "seconds": 0.2972411610026029
    }
   }
  },
@@ -40,11 +40,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0030632809998678567,
-   "gpu_seconds": 0.002951372000097763,
+   "cpu_seconds": 0.0032275269986712374,
+   "gpu_seconds": 0.0035226199979661033,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0379176192517876,
+   "speedup": 0.9162291137093279,
    "cpu_values": {
     "heat_of_formation": -51.8431549098662,
     "total_energy": -324.83841627668534,
@@ -79,11 +79,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0035248529998170852,
-   "gpu_seconds": 0.003229141000247182,
+   "cpu_seconds": 0.0035817310053971596,
+   "gpu_seconds": 0.0037875359994359314,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.091576056774005,
+   "speedup": 0.9456625642450865,
    "cpu_values": {
     "total_energy": -137.94199000939741,
     "electronic_energy": -138.66941135391406,
@@ -118,11 +118,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.020172711000213894,
-   "gpu_seconds": 0.5524863130003723,
+   "cpu_seconds": 0.032686519996786956,
+   "gpu_seconds": 0.03221675000531832,
    "cpu_converged": true,
-   "gpu_converged": false,
-   "speedup": 0.036512598639163577,
+   "gpu_converged": true,
+   "speedup": 1.0145815450469426,
    "cpu_values": {
     "energy": -74.79140598550863,
     "hf_energy": -74.96293224449488,
@@ -130,25 +130,25 @@
     "gap": 0.9563209199395459
    },
    "gpu_values": {
-    "energy": -74.7914059855068,
-    "hf_energy": -74.96293224449305,
-    "homo_energy": -0.38653707504272494,
-    "gap": 0.9563227341908583
+    "energy": -74.79140598550863,
+    "hf_energy": -74.96293224449488,
+    "homo_energy": -0.38653742318307954,
+    "gap": 0.9563209199395459
    },
    "abs_delta": {
-    "energy": 1.8332002582610585e-12,
-    "hf_energy": 1.8332002582610585e-12,
-    "homo_energy": 3.4814035460017934e-07,
-    "gap": 1.8142513124042026e-06
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
    "rel_delta": {
-    "energy": 2.4510840973042466e-14,
-    "hf_energy": 2.4454756549303536e-14,
-    "homo_energy": 9.006640333380765e-07,
-    "gap": 1.8971155755108766e-06
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
-   "max_abs_delta": 1.8142513124042026e-06,
-   "max_rel_delta": 1.8971155755108766e-06
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
   },
   {
    "molecule": "water",
@@ -157,11 +157,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.003776054999889311,
-   "gpu_seconds": 0.0031338160001723736,
+   "cpu_seconds": 0.0030088060011621565,
+   "gpu_seconds": 0.002975587995024398,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 1.2049383242926872,
+   "speedup": 1.0111635099325926,
    "cpu_values": {
     "homo_energy": -14.800000000000011,
     "gap": 5.838914091850997
@@ -188,11 +188,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0033605070002522552,
-   "gpu_seconds": 0.003373075000126846,
+   "cpu_seconds": 0.0031500359982601367,
+   "gpu_seconds": 0.0031868779988144524,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 0.9962740229985642,
+   "speedup": 0.9884394694217911,
    "cpu_values": {
     "heat_of_formation": -11.961015525532446,
     "total_energy": -180.48979773479357,
@@ -227,11 +227,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.003873425000165298,
-   "gpu_seconds": 0.003740948000086064,
+   "cpu_seconds": 0.0035994919962831773,
+   "gpu_seconds": 0.0035770579997915775,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.035412681511795,
+   "speedup": 1.0062716334185542,
    "cpu_values": {
     "total_energy": -113.55572470304712,
     "electronic_energy": -115.20428473512753,
@@ -266,11 +266,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.02622802599989882,
-   "gpu_seconds": 0.5567425700000967,
+   "cpu_seconds": 0.059333760997105855,
+   "gpu_seconds": 0.05686523400072474,
    "cpu_converged": true,
-   "gpu_converged": false,
-   "speedup": 0.0471097907959405,
+   "gpu_converged": true,
+   "speedup": 1.0434101264113265,
    "cpu_values": {
     "energy": -39.43025784399605,
     "hf_energy": -39.724020932460164,
@@ -278,25 +278,25 @@
     "gap": 1.17848968534781
    },
    "gpu_values": {
-    "energy": -39.43025784398989,
-    "hf_energy": -39.724020932454,
-    "homo_energy": -0.5012303880838848,
-    "gap": 1.17849090558353
+    "energy": -39.43025784399605,
+    "hf_energy": -39.724020932460164,
+    "homo_energy": -0.501230484038357,
+    "gap": 1.17848968534781
    },
    "abs_delta": {
-    "energy": 6.160405519040069e-12,
-    "hf_energy": 6.160405519040069e-12,
-    "homo_energy": 9.595447225674292e-08,
-    "gap": 1.2202357200230551e-06
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
    "rel_delta": {
-    "energy": 1.5623548654978167e-13,
-    "hf_energy": 1.5508010957687677e-13,
-    "homo_energy": 1.9143782214451254e-07,
-    "gap": 1.03542333479391e-06
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
-   "max_abs_delta": 1.2202357200230551e-06,
-   "max_rel_delta": 1.03542333479391e-06
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
   },
   {
    "molecule": "methane",
@@ -305,11 +305,11 @@
    "heavy_atoms": 1,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0029034619997219124,
-   "gpu_seconds": 0.0030072279996602447,
+   "cpu_seconds": 0.002779007001663558,
+   "gpu_seconds": 0.002697056006581988,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 0.9654944686767828,
+   "speedup": 1.0303853516136017,
    "cpu_values": {
     "homo_energy": -14.317256332347801,
     "gap": 8.617163522171772
@@ -336,11 +336,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.00990478699986852,
-   "gpu_seconds": 0.009994026999720518,
+   "cpu_seconds": 0.01062267400266137,
+   "gpu_seconds": 0.009652314001868945,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 0.9910706665236653,
+   "speedup": 1.1005313337925535,
    "cpu_values": {
     "heat_of_formation": 25.63274436435381,
     "total_energy": -802.7269769999066,
@@ -375,11 +375,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.007808825000211073,
-   "gpu_seconds": 0.007686547000048449,
+   "cpu_seconds": 0.0075849999993806705,
+   "gpu_seconds": 0.007818774996849243,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.015908053403154,
+   "speedup": 0.9701008153370858,
    "cpu_values": {
     "total_energy": -432.0477333388099,
     "electronic_energy": -440.74118615768094,
@@ -414,11 +414,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 2.009911136000028,
-   "gpu_seconds": 4.6018198390002,
+   "cpu_seconds": 2.0918442250040243,
+   "gpu_seconds": 2.378799265003181,
    "cpu_converged": true,
-   "gpu_converged": false,
-   "speedup": 0.43676441197591626,
+   "gpu_converged": true,
+   "speedup": 0.8793697962577884,
    "cpu_values": {
     "energy": -226.2290248962419,
     "hf_energy": -227.88821805237163,
@@ -426,25 +426,25 @@
     "gap": 0.5538064448021189
    },
    "gpu_values": {
-    "energy": -226.22902489427926,
-    "hf_energy": -227.888218050409,
-    "homo_energy": -0.28300791169732537,
-    "gap": 0.553803158633249
+    "energy": -226.22902489624678,
+    "hf_energy": -227.88821805237652,
+    "homo_energy": -0.2830138993656398,
+    "gap": 0.5538065468700908
    },
    "abs_delta": {
-    "energy": 1.9626327230071183e-09,
-    "hf_energy": 1.9626327230071183e-09,
-    "homo_energy": 5.9358340362414275e-06,
-    "gap": 3.2861688699092895e-06
+    "energy": 4.888534022029489e-12,
+    "hf_energy": 4.888534022029489e-12,
+    "homo_energy": 5.1834278202989026e-08,
+    "gap": 1.020679718521933e-07
    },
    "rel_delta": {
-    "energy": 8.675424048294705e-12,
-    "hf_energy": 8.612260606452591e-12,
-    "homo_energy": 2.0973652307184936e-05,
-    "gap": 5.933785893523636e-06
+    "energy": 2.1608783507207245e-14,
+    "hf_energy": 2.1451455734785032e-14,
+    "homo_energy": 1.8315103184922822e-07,
+    "gap": 1.8430260754488564e-07
    },
-   "max_abs_delta": 5.9358340362414275e-06,
-   "max_rel_delta": 2.0973652307184936e-05
+   "max_abs_delta": 1.020679718521933e-07,
+   "max_rel_delta": 1.8430260754488564e-07
   },
   {
    "molecule": "benzene",
@@ -453,11 +453,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004681611999785673,
-   "gpu_seconds": 0.004649704999792448,
+   "cpu_seconds": 0.003705451999849174,
+   "gpu_seconds": 0.0035369710021768697,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 1.006862155770022,
+   "speedup": 1.0476342603794633,
    "cpu_values": {
     "homo_energy": -11.93819196854608,
     "gap": 1.193611771540981
@@ -484,11 +484,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.010121531000095274,
-   "gpu_seconds": 0.010527840999657201,
+   "cpu_seconds": 0.00875749300030293,
+   "gpu_seconds": 0.009823020998737775,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 0.9614061420974009,
+   "speedup": 0.8915274640488133,
    "cpu_values": {
     "heat_of_formation": 35.40503073785453,
     "total_energy": -830.8440435011612,
@@ -523,11 +523,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0076757689998885326,
-   "gpu_seconds": 0.007630409999819676,
+   "cpu_seconds": 0.0075518279991229065,
+   "gpu_seconds": 0.0074503890064079314,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0059445036465837,
+   "speedup": 1.013615261247128,
    "cpu_values": {
     "total_energy": -439.2296520239008,
     "electronic_energy": -447.08103879232755,
@@ -562,11 +562,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 1.9880536880000363,
-   "gpu_seconds": 4.188978831999975,
+   "cpu_seconds": 1.9718759340030374,
+   "gpu_seconds": 2.4037991849982063,
    "cpu_converged": true,
-   "gpu_converged": false,
-   "speedup": 0.4745914858325663,
+   "gpu_converged": true,
+   "speedup": 0.820316416741155,
    "cpu_values": {
     "energy": -242.00226379236122,
     "hf_energy": -243.62557749183645,
@@ -574,25 +574,25 @@
     "gap": 0.5520923905654472
    },
    "gpu_values": {
-    "energy": -242.0022637894032,
-    "hf_energy": -243.62557748887843,
-    "homo_energy": -0.3045802384548494,
-    "gap": 0.552101331278387
+    "energy": -242.00226379236202,
+    "hf_energy": -243.62557749183725,
+    "homo_energy": -0.3045734127754688,
+    "gap": 0.5520923912060018
    },
    "abs_delta": {
-    "energy": 2.9580178306787275e-09,
-    "hf_energy": 2.9580178306787275e-09,
-    "homo_energy": 6.826305232743302e-06,
-    "gap": 8.940712939775608e-06
+    "energy": 7.958078640513122e-13,
+    "hf_energy": 7.958078640513122e-13,
+    "homo_energy": 6.258521478841317e-10,
+    "gap": 6.405546093546377e-10
    },
    "rel_delta": {
-    "energy": 1.22230998352012e-11,
-    "hf_energy": 1.2141655490905287e-11,
-    "homo_energy": 2.241267609199582e-05,
-    "gap": 1.6194233234438576e-05
+    "energy": 3.288431486467904e-15,
+    "hf_energy": 3.266520175115762e-15,
+    "homo_energy": 2.0548482661930197e-09,
+    "gap": 1.160230824225975e-09
    },
-   "max_abs_delta": 8.940712939775608e-06,
-   "max_rel_delta": 2.241267609199582e-05
+   "max_abs_delta": 6.405546093546377e-10,
+   "max_rel_delta": 2.0548482661930197e-09
   },
   {
    "molecule": "pyridine",
@@ -601,11 +601,11 @@
    "heavy_atoms": 6,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004364128000361234,
-   "gpu_seconds": 0.004274146000170731,
+   "cpu_seconds": 0.003612031003285665,
+   "gpu_seconds": 0.0034928270033560693,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 1.0210526266971012,
+   "speedup": 1.03412822902911,
    "cpu_values": {
     "homo_energy": -11.94069556739951,
     "gap": 0.7382543884269026
@@ -632,22 +632,22 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.007020175999969069,
-   "gpu_seconds": 0.006818147999638313,
+   "cpu_seconds": 0.0034366559993941337,
+   "gpu_seconds": 0.003356444001838099,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0296309203527811,
+   "speedup": 1.0238979102622023,
    "cpu_values": {
-    "heat_of_formation": 4155.5095956566665,
-    "total_energy": -491.7892032232351,
-    "homo_energy": -10.257194681697412,
-    "gap": 10.257194681697413
+    "heat_of_formation": -0.9827497510211174,
+    "total_energy": -518.380510661573,
+    "homo_energy": -10.984395309324382,
+    "gap": 10.845272122810634
    },
    "gpu_values": {
-    "heat_of_formation": 4155.5095956566665,
-    "total_energy": -491.7892032232351,
-    "homo_energy": -10.257194681697412,
-    "gap": 10.257194681697413
+    "heat_of_formation": -0.9827497510211174,
+    "total_energy": -518.380510661573,
+    "homo_energy": -10.984395309324382,
+    "gap": 10.845272122810634
    },
    "abs_delta": {
     "heat_of_formation": 0.0,
@@ -671,11 +671,11 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004391652999856888,
-   "gpu_seconds": 0.004343498000253021,
+   "cpu_seconds": 0.00457632100005867,
+   "gpu_seconds": 0.004597026003466453,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0110866862609496,
+   "speedup": 0.9954960003723775,
    "cpu_values": {
     "total_energy": -210.70251183299544,
     "electronic_energy": -212.0104234847252,
@@ -710,11 +710,11 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.002840699999978824,
-   "gpu_seconds": 0.0028700460002255568,
+   "cpu_seconds": 0.003070562997891102,
+   "gpu_seconds": 0.003128581003693398,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 0.9897750766906083,
+   "speedup": 0.9814554886915813,
    "cpu_values": {
     "homo_energy": -12.883583447351489,
     "gap": 3.508808502187355
@@ -741,22 +741,22 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.007077662000028795,
-   "gpu_seconds": 0.006401396000001114,
+   "cpu_seconds": 0.0038623500004177913,
+   "gpu_seconds": 0.0038700529985362664,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.1056435190117224,
+   "speedup": 0.9980095884678095,
    "cpu_values": {
-    "heat_of_formation": 3545.3648396463213,
-    "total_energy": -430.1991073831436,
-    "homo_energy": -5.769830870315338,
-    "gap": 5.769830870315337
+    "heat_of_formation": 13.519988635888865,
+    "total_energy": -453.47476710288373,
+    "homo_energy": -9.456258058499747,
+    "gap": 8.70306837751703
    },
    "gpu_values": {
-    "heat_of_formation": 3545.3648396463213,
-    "total_energy": -430.1991073831436,
-    "homo_energy": -5.769830870315338,
-    "gap": 5.769830870315337
+    "heat_of_formation": 13.519988635888865,
+    "total_energy": -453.47476710288373,
+    "homo_energy": -9.456258058499747,
+    "gap": 8.70306837751703
    },
    "abs_delta": {
     "heat_of_formation": 0.0,
@@ -780,11 +780,11 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004401997000059055,
-   "gpu_seconds": 0.004444225000042934,
+   "cpu_seconds": 0.004951184004312381,
+   "gpu_seconds": 0.0046310780016938224,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 0.9904982308538673,
+   "speedup": 1.0691212720885892,
    "cpu_values": {
     "total_energy": -203.29820665338403,
     "electronic_energy": -204.6802675862194,
@@ -819,11 +819,11 @@
    "heavy_atoms": 2,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.0024700220001250273,
-   "gpu_seconds": 0.0024052120002124866,
+   "cpu_seconds": 0.003220179998606909,
+   "gpu_seconds": 0.003239896999730263,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 1.0269456496586642,
+   "speedup": 0.9939143123608574,
    "cpu_values": {
     "homo_energy": -12.529167061305424,
     "gap": 3.033216327980952
@@ -850,37 +850,37 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.24643035500002952,
-   "gpu_seconds": 0.7594261220001499,
-   "cpu_converged": false,
-   "gpu_converged": false,
-   "speedup": 0.3244954945070758,
+   "cpu_seconds": 0.01413931400020374,
+   "gpu_seconds": 0.012780504002876114,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.1063189680956118,
    "cpu_values": {
-    "heat_of_formation": 9995.327573814931,
-    "total_energy": -978.3963370706738,
-    "homo_energy": -4.800715015215114,
-    "gap": 2.3286838428768917
+    "heat_of_formation": 35.74177170687767,
+    "total_energy": -1140.655383672662,
+    "homo_energy": -9.822911309454536,
+    "gap": 9.46003956422491
    },
    "gpu_values": {
-    "heat_of_formation": 9995.332685816233,
-    "total_energy": -978.3961153928567,
-    "homo_energy": -4.800712117894652,
-    "gap": 2.3286838831576833
+    "heat_of_formation": 35.74177170687767,
+    "total_energy": -1140.655383672662,
+    "homo_energy": -9.822911309454536,
+    "gap": 9.46003956422491
    },
    "abs_delta": {
-    "heat_of_formation": 0.005112001301313285,
-    "total_energy": 0.00022167781708049006,
-    "homo_energy": 2.8973204617699366e-06,
-    "gap": 4.028079159112963e-08
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
    "rel_delta": {
-    "heat_of_formation": 5.114390962738783e-07,
-    "total_energy": 2.2657261549465237e-07,
-    "homo_energy": 6.035185285082188e-07,
-    "gap": 1.7297664392846958e-08
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
-   "max_abs_delta": 0.005112001301313285,
-   "max_rel_delta": 6.035185285082188e-07
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
   },
   {
    "molecule": "bromobenzene",
@@ -889,11 +889,11 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.014330169000004389,
-   "gpu_seconds": 0.012232956999923772,
+   "cpu_seconds": 0.010913261998211965,
+   "gpu_seconds": 0.011851504001242574,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.17143949742435,
+   "speedup": 0.9208335074660364,
    "cpu_values": {
     "total_energy": -529.5006473430859,
     "electronic_energy": -537.8481549363017,
@@ -928,11 +928,11 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004905870000129653,
-   "gpu_seconds": 0.005018589000428619,
+   "cpu_seconds": 0.005064819000835996,
+   "gpu_seconds": 0.004728344996692613,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 0.9775397028349324,
+   "speedup": 1.0711610519914982,
    "cpu_values": {
     "homo_energy": -11.857231927627035,
     "gap": 1.1061621008123428
@@ -959,37 +959,37 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.2580137029999605,
-   "gpu_seconds": 0.7884262070001569,
-   "cpu_converged": false,
-   "gpu_converged": false,
-   "speedup": 0.3272515559593888,
+   "cpu_seconds": 0.013461162001476623,
+   "gpu_seconds": 0.013347393003641628,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0085236868206364,
    "cpu_values": {
-    "heat_of_formation": 5699.738417572994,
-    "total_energy": -1076.6225678597357,
-    "homo_energy": -2.9939898807582654,
-    "gap": 2.993989880758265
+    "heat_of_formation": 52.982228169514656,
+    "total_energy": -1075.6309214219518,
+    "homo_energy": -9.146487509967002,
+    "gap": 8.296096369192778
    },
    "gpu_values": {
-    "heat_of_formation": 5699.74077141658,
-    "total_energy": -1076.6224657872053,
-    "homo_energy": -2.9940008202309305,
-    "gap": 2.9940008202309323
+    "heat_of_formation": 52.982228169514656,
+    "total_energy": -1075.6309214219518,
+    "homo_energy": -9.146487509967002,
+    "gap": 8.296096369192778
    },
    "abs_delta": {
-    "heat_of_formation": 0.0023538435862064944,
-    "total_energy": 0.00010207253035332542,
-    "homo_energy": 1.0939472665061345e-05,
-    "gap": 1.0939472667281791e-05
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
    "rel_delta": {
-    "heat_of_formation": 4.129739671823018e-07,
-    "total_energy": 9.480809096937266e-08,
-    "homo_energy": 3.653810834621387e-06,
-    "gap": 3.653810835363022e-06
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
-   "max_abs_delta": 0.0023538435862064944,
-   "max_rel_delta": 3.653810835363022e-06
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
   },
   {
    "molecule": "iodobenzene",
@@ -998,11 +998,11 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.013149836000138748,
-   "gpu_seconds": 0.012240559000019857,
+   "cpu_seconds": 0.011840892999316566,
+   "gpu_seconds": 0.011852396004542243,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0742839440680296,
+   "speedup": 0.9990294784935241,
    "cpu_values": {
     "total_energy": -522.0776164399759,
     "electronic_energy": -530.4688880111742,
@@ -1037,11 +1037,11 @@
    "heavy_atoms": 7,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004889536000064254,
-   "gpu_seconds": 0.005236470999989251,
+   "cpu_seconds": 0.004744538004160859,
+   "gpu_seconds": 0.004685965002863668,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 0.9337464105261521,
+   "speedup": 1.0124996668266613,
    "cpu_values": {
     "homo_energy": -11.84217119472982,
     "gap": 1.092978153179791
@@ -1068,37 +1068,37 @@
    "heavy_atoms": 4,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.03397617699965849,
-   "gpu_seconds": 0.3906884570001239,
+   "cpu_seconds": 0.007558028999483213,
+   "gpu_seconds": 0.007248358997458126,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 0.08696488568037657,
+   "speedup": 1.0427227738214515,
    "cpu_values": {
-    "heat_of_formation": 6495.983058405106,
-    "total_energy": -735.2994945480548,
-    "homo_energy": -0.7773488438803541,
-    "gap": 0.7773488438803527
+    "heat_of_formation": -11.806123984714986,
+    "total_energy": -817.4613843746786,
+    "homo_energy": -10.854463699050003,
+    "gap": 10.782534121731425
    },
    "gpu_values": {
-    "heat_of_formation": 6495.981079754833,
-    "total_energy": -735.2995803506294,
-    "homo_energy": -0.7774692842450472,
-    "gap": 0.777469284245047
+    "heat_of_formation": -11.806123984714986,
+    "total_energy": -817.4613843746786,
+    "homo_energy": -10.854463699050003,
+    "gap": 10.782534121731425
    },
    "abs_delta": {
-    "heat_of_formation": 0.0019786502725764876,
-    "total_energy": 8.580257463108865e-05,
-    "homo_energy": 0.00012044036469316399,
-    "gap": 0.00012044036469427422
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
    "rel_delta": {
-    "heat_of_formation": 3.04595971816202e-07,
-    "total_energy": 1.1669064818795561e-07,
-    "homo_energy": 0.00015493734330645202,
-    "gap": 0.0001549373433078805
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
    },
-   "max_abs_delta": 0.0019786502725764876,
-   "max_rel_delta": 0.0001549373433078805
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
   },
   {
    "molecule": "1-bromopropane",
@@ -1107,11 +1107,11 @@
    "heavy_atoms": 4,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.009336356999938289,
-   "gpu_seconds": 0.007940650999898935,
+   "cpu_seconds": 0.008065668000199366,
+   "gpu_seconds": 0.007993153994902968,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.1757672009583493,
+   "speedup": 1.0090720140438478,
    "cpu_values": {
     "total_energy": -382.8008520008056,
     "electronic_energy": -386.54128156194616,
@@ -1146,11 +1146,11 @@
    "heavy_atoms": 4,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.004007465000086086,
-   "gpu_seconds": 0.004622204000042984,
+   "cpu_seconds": 0.00412091999896802,
+   "gpu_seconds": 0.004108119996089954,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 0.8670030574264611,
+   "speedup": 1.0031157811578653,
    "cpu_values": {
     "homo_energy": -12.793551988066111,
     "gap": 3.5064613775540163
@@ -1177,11 +1177,11 @@
    "heavy_atoms": 10,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.024454784000226937,
-   "gpu_seconds": 0.02411049300008017,
+   "cpu_seconds": 0.0229751419974491,
+   "gpu_seconds": 0.023337387006904464,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0142797163104722,
+   "speedup": 0.9844779105155091,
    "cpu_values": {
     "heat_of_formation": 127.42331215010336,
     "total_energy": -1303.5399104215521,
@@ -1216,11 +1216,11 @@
    "heavy_atoms": 10,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.016867050000200834,
-   "gpu_seconds": 0.01617298999963168,
+   "cpu_seconds": 0.0165338509978028,
+   "gpu_seconds": 0.015009823997388594,
    "cpu_converged": true,
    "gpu_converged": true,
-   "speedup": 1.0429147610049199,
+   "speedup": 1.1015353011920297,
    "cpu_values": {
     "total_energy": -690.0933455676694,
     "electronic_energy": -708.5154512409243,
@@ -1255,11 +1255,11 @@
    "heavy_atoms": 10,
    "cpu_ok": true,
    "gpu_ok": true,
-   "cpu_seconds": 0.007177502000104141,
-   "gpu_seconds": 0.007147518999772728,
+   "cpu_seconds": 0.006661997998890001,
+   "gpu_seconds": 0.006629164003243204,
    "cpu_converged": null,
    "gpu_converged": null,
-   "speedup": 1.004194882214705,
+   "speedup": 1.0049529617355573,
    "cpu_values": {
     "homo_energy": -11.72825457276111,
     "gap": 0.7409869908056645

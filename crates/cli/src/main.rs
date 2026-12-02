@@ -121,6 +121,12 @@ fn main() {
         } => calc_cmds::cmd_assemble(&topology, a, metal, &geometry, supercell),
         Commands::Ani { elements, coords } => calc_cmds::cmd_ani(&elements, &coords),
         Commands::Pm3 { elements, coords } => calc_cmds::cmd_pm3(&elements, &coords),
+        Commands::Pm3Opt {
+            elements,
+            coords,
+            max_steps,
+            grad_tol,
+        } => calc_cmds::cmd_pm3_opt(&elements, &coords, max_steps, grad_tol),
         Commands::Xtb { elements, coords } => calc_cmds::cmd_xtb(&elements, &coords),
         Commands::Gfn1 { elements, coords } => calc_cmds::cmd_gfn1(&elements, &coords),
         Commands::Gfn2 { elements, coords } => calc_cmds::cmd_gfn2(&elements, &coords),

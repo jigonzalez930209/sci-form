@@ -197,10 +197,23 @@ pub enum Commands {
         #[arg(long, default_value_t = 1, allow_hyphen_values = true)]
         supercell: usize,
     },
-    /// Run ANI ML Potential calculation
+    /// Run ANI ML Potential calculation (experimental: uses randomly-initialized test weights, non-physical)
     Ani { elements: String, coords: String },
     /// Run PM3 semi-empirical quantum calculation
     Pm3 { elements: String, coords: String },
+    /// Optimize molecular geometry using PM3 + BFGS (energies in eV, gradients in eV/Å)
+    Pm3Opt {
+        /// JSON array of atomic numbers
+        elements: String,
+        /// JSON array of flat xyz coords (Å)
+        coords: String,
+        /// Maximum BFGS iterations
+        #[arg(long, default_value_t = 200)]
+        max_steps: usize,
+        /// Convergence threshold on max |grad| component (eV/Å)
+        #[arg(long, default_value_t = 0.02)]
+        grad_tol: f64,
+    },
     /// Run xTB tight-binding calculation (GFN2-xTB, identical to `gfn2`)
     Xtb { elements: String, coords: String },
     /// Run GFN1-xTB tight-binding quantum calculation
@@ -212,10 +225,9 @@ pub enum Commands {
         elements: String,
         coords: String,
         /// Number of CIS excited states to compute (0 skips the CIS step).
-        /// The default preserves the historical five-state output; set
-        /// `--cis-states 0` for a ground-state-only single point, which is
-        /// orders of magnitude faster for molecules beyond a few atoms.
-        #[arg(long, default_value_t = 5)]
+        /// Defaults to 0 for fast ground-state single points; pass e.g.
+        /// `--cis-states 5` when vertical excitation energies are needed.
+        #[arg(long, default_value_t = 0)]
         cis_states: usize,
     },
     /// Analyze stereochemistry (R/S stereocenters, E/Z double bonds)

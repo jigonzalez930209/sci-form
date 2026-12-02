@@ -31,9 +31,16 @@ use serde::{Deserialize, Serialize};
 /// Electronic temperature in Hartree (tblite default, ≈300 K).
 const ELECTRONIC_KT: f64 = 9.500e-4;
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// GFN1-xTB calculation result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Gfn1Result {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV).
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -903,6 +910,7 @@ pub fn solve_gfn1(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn1Result,
     };
 
     Ok(Gfn1Result {
+        energy_unit: default_energy_unit_ev(),
         orbital_energies: orb_ev,
         electronic_energy: e_elec * EV_PER_HARTREE,
         repulsive_energy: e_rep * EV_PER_HARTREE,

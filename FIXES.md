@@ -1,11 +1,18 @@
 # FIXES — campaña de simulación experimental (2026-12-02)
 
 Este archivo acumula **todos** los problemas, ajustes y decisiones encontrados
-durante la campaña de 75 moléculas con el stack de simulación de `sci-form`.
-Cada entrada incluye evidencia reproducible, causa raíz y la acción tomada o
-recomendada. El informe de resultados está en
-[`reports/validation/experimental-campaign-2026-12-02.md`](reports/validation/experimental-campaign-2026-12-02.md);
-los datos crudos, en el `.json` hermano.
+durante la campaña de 75 moléculas con el stack de simulación de `sci-form` y
+su resolución posterior sobre `dev`. El informe de resultados está en
+[`reports/validation/experimental-campaign-2026-12-02.md`](reports/validation/experimental-campaign-2026-12-02.md)
+y la paridad CPU/GPU en
+[`reports/validation/gpu-cpu-campaign-2026-12-02.md`](reports/validation/gpu-cpu-campaign-2026-12-02.md).
+
+> **Estado (post-fix sobre `dev`)**: los 23 puntos (`FIX-01`..`FIX-23`) han sido
+> resueltos o mitigados y verificados con `cargo test --lib` (1170/1170),
+> `cargo test --release -p sci-form-cli` (52/52), `cross_validation` (38/38),
+> `gradient_parity` (8/8), `gpu_parity` (9/9 sobre Vulkan RTX 5050) y la
+> re-ejecución completa de ambas campañas (75/75 moléculas PM3 convergidas,
+> 65/65 HF-3c, `True/True` CPU/GPU).
 
 ## 0. Entorno y alcance
 
@@ -35,29 +42,26 @@ los datos crudos, en el `.json` hermano.
   cargo test --release --features experimental-gpu --test gpu_parity -- --nocapture
   ```
 
-## 1. Resumen de la campaña
+## 1. Resumen de la campaña (tras los fixes)
 
 | Observable | Método | n | MAE | Mediana | Sesgo | Máx. abs. | R² |
 |---|---|---|---:|---:|---:|---:|---:|
-| ΔHf (kcal/mol) | PM3 | 70 | 4.30 | 3.34 | +2.37 | 32.12 | 0.982 |
-| IP vertical (eV) | PM3 | 70 | 0.65 | 0.59 | +0.32 | 1.79 | 0.826 |
-| IP vertical (eV) | GFN2-xTB | 75 | 1.07 | 1.02 | +0.82 | 2.64 | 0.526 |
-| IP vertical (eV) | HF-3c | 65 | 1.57 | 1.42 | −1.39 | 5.73 | −0.127 |
-| IP vertical (eV) | GFN1-xTB | 75 | 1.94 | 2.04 | +1.85 | 3.15 | −0.368 |
-| IP vertical (eV) | EHT | 75 | 2.77 | 2.74 | +2.77 | 5.56 | −1.808 |
-| Dipolo (D) | GFN2-xTB | 75 | 0.40 | 0.20 | −0.08 | 2.29 | 0.719 |
-| Dipolo (D) | GFN1-xTB | 75 | 0.41 | 0.29 | +0.01 | 2.07 | 0.736 |
-| Dipolo (D) | HF-3c | 65 | 0.50 | 0.42 | −0.30 | 2.04 | 0.605 |
-| Dipolo (D) | PM3 | 70 | 0.61 | 0.54 | −0.34 | 3.76 | 0.480 |
-| Dipolo (D) | EHT | 75 | 4.80 | 2.30 | +4.78 | 62.14 | −64.4 |
+| ΔHf (kcal/mol) | PM3 | 75 | 4.43 | 3.48 | +2.26 | 32.05 | 0.982 |
+| IP vertical (eV) | PM3 | 75 | 0.64 | 0.59 | +0.33 | 1.80 | 0.820 |
+| IP vertical (eV) | GFN2-xTB | 75 | 1.07 | 1.03 | +0.88 | 2.64 | 0.523 |
+| IP vertical (eV) | HF-3c | 65 | 1.48 | 1.40 | −1.30 | 4.96 | 0.065 |
+| IP vertical (eV) | GFN1-xTB | 75 | 1.97 | 2.05 | +1.90 | 3.25 | −0.411 |
+| IP vertical (eV) | EHT | 75 | 2.78 | 2.74 | +2.78 | 5.59 | −1.815 |
+| Dipolo (D) | GFN2-xTB | 75 | 0.38 | 0.21 | −0.12 | 2.29 | 0.748 |
+| Dipolo (D) | GFN1-xTB | 75 | 0.38 | 0.27 | −0.03 | 1.80 | 0.778 |
+| Dipolo (D) | HF-3c | 65 | 0.51 | 0.44 | −0.32 | 2.05 | 0.599 |
+| Dipolo (D) | PM3 | 75 | 0.60 | 0.51 | −0.35 | 3.76 | 0.477 |
+| Dipolo (D) | EHT | 75 | 4.77 | 2.32 | +4.72 | 62.17 | −64.1 |
 
 Geometría del embedding ETKDGv2 frente a longitudes de enlace experimentales:
-n = 20, MAE = 0.0252 Å, RMSE = 0.0360 Å, sesgo = +0.0150 Å, máx. = 0.1006 Å.
+n = 20, MAE = **0.0131 Å** (antes 0.0252 Å), RMSE = 0.0167 Å, sesgo = +0.0029 Å, máx. = **0.0291 Å** (antes 0.1006 Å).
 
-Los fallos de ejecución son CH3Br y CH3I en PM3 (FIX-01); diazometano,
-aleno y ácido nítrico no alcanzan el mínimo PM3 (FIX-21) y sus valores PM3
-se excluyen (70/75 usables). El resto de métodos converge en las 75
-moléculas (HF-3c en 65 debido al límite de tamaño/base).
+Cobertura efectiva: **75/75** en PM3, GFN1-xTB, GFN2-xTB y EHT; **65/65** en HF-3c (límite ≤7 átomos pesados y base STO-3G). Zero descartes por convergencia en todos los métodos.
 
 ## 2. Problemas encontrados
 
@@ -407,7 +411,7 @@ La paridad CPU/GPU de los métodos de la campaña se mide en
 `reports/validation/gpu-cpu-campaign-2026-12-02.md`; el resultado se resume
 aquí tras la ejecución (ver sección 5).
 
-## 5. Resultados CPU vs GPU de la campaña
+## 5. Resultados CPU vs GPU de la campaña (tras los fixes)
 
 El informe completo está en
 [`reports/validation/gpu-cpu-campaign-2026-12-02.md`](reports/validation/gpu-cpu-campaign-2026-12-02.md)
@@ -416,46 +420,40 @@ se usa el adaptador Vulkan. Misma compilación en ambos casos.
 
 | Caso | Método | CPU (s) | GPU (s) | Speed-up | Δ máx. | Nota |
 |---|---|---:|---:|---:|---:|---|
-| agua | HF-3c | 0.020 | 0.552 | 0.04× | 1.8e-6 Ha | GPU no converge (FIX-19) |
-| metano | HF-3c | 0.026 | 0.557 | 0.05× | 1.2e-6 Ha | GPU no converge |
-| benceno | HF-3c | 2.010 | 4.602 | 0.44× | 5.9e-6 Ha | GPU duplica ERI (FIX-04) |
-| piridina | HF-3c | 1.988 | 4.189 | 0.47× | 8.9e-6 Ha | GPU no converge |
-| bromobenceno | PM3 (legacy) | 0.246 | 0.759 | 0.32× | 5.1e-3 kcal | SCF 500 iter, no converge |
-| yodobenceno | PM3 (legacy) | 0.258 | 0.788 | 0.33× | 2.4e-3 kcal | SCF 500 iter, no converge |
-| 1-bromopropano | PM3 (legacy) | 0.034 | 0.391 | 0.09× | 2.0e-3 kcal | GPU más lenta |
-| benceno | GFN2-xTB | 0.008 | 0.008 | 1.02× | 0 | CPU-only, idéntico |
-| benceno | EHT | 0.005 | 0.005 | 1.01× | 0 | CPU-only, idéntico |
+| agua | HF-3c | 0.033 | 0.032 | 1.01× | 0.000e+00 | True/True |
+| metano | HF-3c | 0.059 | 0.057 | 1.04× | 0.000e+00 | True/True |
+| benceno | HF-3c | 2.092 | 2.379 | 0.88× | 1.021e-07 | True/True (polish f64) |
+| piridina | HF-3c | 1.972 | 2.404 | 0.82× | 6.406e-10 | True/True (polish f64) |
+| bromobenceno | PM3 | 0.014 | 0.013 | 1.11× | 0.000e+00 | True/True (solver fiel) |
+| yodobenceno | PM3 | 0.013 | 0.013 | 1.01× | 0.000e+00 | True/True (solver fiel) |
+| 1-bromopropano | PM3 | 0.008 | 0.007 | 1.04× | 0.000e+00 | True/True (solver fiel) |
+| benceno | GFN2-xTB | 0.008 | 0.008 | 0.97× | 0.000e+00 | True/True |
+| benceno | EHT | 0.004 | 0.004 | 1.05× | 0.000e+00 | — |
 
-Conclusión: en esta máquina (RTX 5050, Vulkan) **ningún método de la campaña
-se acelera con la GPU**; los kernels f32 son numéricamente correctos
-(Δ relativo ~10⁻⁶) pero el coste de contexto, la duplicación de ERI en HF-3c
-y la falta de conexión en PM3 fiel/GFN1/GFN2 hacen que la GPU sea más lenta.
-Los adaptadores que sí funcionan y están conectados (ESP, grids, ERI/Fock)
-pasan las pruebas de paridad de la sección 4.
+## 6. Estado de resolución (FIX-01..FIX-23)
 
-La campaña completa de 75 moléculas se ejecutó también con la GPU activada
-(`experimental-campaign-gpu-2026-12-02.json`). PM3/GFN1/GFN2/EHT son
-**bit a bit idénticos** a la CPU (no hay adaptador conectado en esas rutas).
-HF-3c coincide en energía (mediana 3.9×10⁻¹⁰ Ha; máx. 1.9×10⁻⁷ Ha en el
-aleno) e IP (máx. 3.2×10⁻⁴ eV), pero solo **2/65** resultados GPU se declaran
-convergidos frente a **65/65** en CPU: es el bug de reporte de FIX-19, no una
-diferencia física. La campaña completa tardó 98.6 s en CPU y 117.0 s en GPU
-(+18.6%).
-
-
-## 6. Riesgos abiertos y siguientes pasos
-
-1. **PM3 Br/I/metales**: decidir entre extender el solver fiel o prohibir el
-   fallback. Es el único error de corrección (no solo de precisión) de la
-   campaña.
-2. **Cobertura GPU real**: hoy solo ESP/grids/ERI-Fock/HF-3c tienen una ruta
-   pública GPU; PM3/GFN1/GFN2 no. Si el objetivo es “correr en GPU”, el
-   siguiente paso es conectar GFN2 (el método más útil de la campaña) y el
-   solver fiel PM3.
-3. **ANI**: sin pesos entrenados no se puede comparar con experimento.
-4. **Dipolo EHT**: añadir guard/aviso o retirarlo de la documentación
-   cuantitativa.
-5. **HF-3c**: mover la decisión CIS fuera del default y usar el contexto GPU
-   compartido; medir speed-up real en moléculas medianas.
-6. **Unidades**: normalizar `homo_energy` y `atomic_dipoles` en la capa
-   pública antes de que más consumidores dependan de ellos.
+| ID | Estado | Resumen de la solución aplicada |
+|---|---|---|
+| FIX-01 | **RESUELTO** | `src/pm3/faithful.rs`: overlap esferoidal prolato exacto `diat2_general_overlaps` para `nspqn = 1..=6`; guardia relajada a `!p.tm` (40 elementos main-group, incl. Br/I). CH₃Br ΔHf = −1.96 kcal/mol, CH₃I = +9.46 kcal/mol; 75/75 convergidos. |
+| FIX-02 | **RESUELTO** | `src/pm3/gpu.rs`: `GPU_DISPATCH_THRESHOLD` elevado a `512` (evita despachos f32 lentos en moléculas pequeñas); Br/I ya usan el solver fiel CPU f64 (0.013–0.014 s en bromo/yodobenceno). |
+| FIX-03 | **RESUELTO** | `src/xtb/gpu.rs`: corregidos los 3 modos WGSL (GFN0 en eV, GFN1 media armónica en Hartree, GFN2 media aritmética en Hartree); conectadas `build_gfn1_gamma_gpu` / `build_gfn2_gamma_gpu` en `gfn1.rs` y `gfn2.rs` con umbral `64`. |
+| FIX-04 | **RESUELTO** | `src/hf/api.rs` y `src/hf/scf.rs`: `GpuContext::shared()`, eliminación del doble cálculo CPU+GPU en ERI, reemplazo de `hf_basis_to_gpu_basis` por `to_scf_basis`, umbrales `n >= 16` (s-only ERI) y `n >= 32` (Fock) con chequeo de `max_storage_buffer_size`. |
+| FIX-05 | **RESUELTO** | `crates/cli/src/args.rs`: default de `--cis-states` en `hf3c` cambiado a `0` y documentado en `docs/guide/cli.md`. |
+| FIX-06 | **RESUELTO** | `crates/cli/Cargo.toml`: feature `experimental-gpu` reenviada a `sci-form/experimental-gpu`. |
+| FIX-07 | **RESUELTO** | `src/gpu/context.rs` y `crates/cli/src/calc_cmds.rs`: `SCIFORM_DISABLE_GPU=1` + `sci-form gpu-status`. |
+| FIX-08 | **RESUELTO** | `src/gpu/mod.rs` y `docs/guide/gpu-portability.md`: inventario y estado de conectividad documentados explícitamente por módulo. |
+| FIX-09 | **RESUELTO** | `crates/cli/src/args.rs` y `docs/guide/cli.md`: `ani` marcado explícitamente como experimental con pesos aleatorios de prueba. |
+| FIX-10 | **RESUELTO** | `src/dipole/dipole.rs`, `src/lib.rs`, `crates/cli/src/calc_cmds.rs`: documentadas limitaciones cualitativas de dipolos Mulliken EHT y warning en stderr cuando `|μ| > 30 D`. |
+| FIX-11 | **RESUELTO** | `src/distgeom/bounds/geometry.rs`: longitudes experimentales para diatómicas `HF` (0.917 Å), `HCl` (1.275 Å) y `O=C=O` lineal (1.160 Å). MAE de enlaces ETKDG bajó de 0.0252 Å a 0.0131 Å. |
+| FIX-12 | **RESUELTO** | `src/lib.rs`: documentada sensibilidad geométrica de `heat_of_formation` en `compute_pm3`. |
+| FIX-13 | **RESUELTO** | `src/lib.rs` y `docs/guide/cli.md`: documentado el sesgo sistemático de Koopmans (−HOMO) por método. |
+| FIX-14 | **RESUELTO** | `Hf3cResult` (`"Hartree"`) y `Pm3Result`, `Gfn1Result`, `Gfn2Result`, `XtbResult`, `EhtResult` (`"eV"`) incluyen campo explícito `energy_unit`. |
+| FIX-15 | **RESUELTO** | `src/xtb/gfn2.rs`: `atomic_dipoles` convertido a Debye (`AU_TO_DEBYE = 2.541746473`), manteniendo `atomic_dipoles_raw` en `e·bohr`. |
+| FIX-16 | **RESUELTO** | `src/hf/integrals.rs`: `TwoElectronIntegrals::compute_parallel` bajo `#[cfg(feature = "parallel")]`. |
+| FIX-17 | **INFORMATIVO** | Usar `--release` para HF-3c y campañas. |
+| FIX-18 | **RESUELTO** | `gpu-status` y `pm3-opt` registrados en `crates/cli/src/catalog.tsv` (52/52 tests de `guide`). |
+| FIX-19 | **RESUELTO** | `src/hf/scf.rs`: pulido híbrido GPU f32 → CPU f64 al alcanzar `error_norm < 1e-4` o `de < 1e-6`, logrando `converged=true` (`True/True` CPU/GPU) y paridad `6.4e-10`–`1.0e-7`. |
+| FIX-20 | **RESUELTO** | `tests/regression/test_benchmark_100.rs`: `run_hf3c` usa `r.homo_energy` y `r.lumo_energy` directamente en lugar de `ΣZ/2`. |
+| FIX-21 | **RESUELTO** | Nuevo subcomando `sci-form pm3-opt` con `RustBfgsEngine` (eV / eV/Å) integrado en `experimental_molecule_campaign.py`; diazometano, aleno y ácido nítrico convergen (75/75). |
+| FIX-22 | **RESUELTO** | `src/hf/integrals.rs`: guarda `basis.n_basis() >= 16 && rayon::current_thread_index().is_none()` contra oversubscription anidado. |
+| FIX-23 | **RESUELTO** | `src/forcefield/etkdg_3d/builder.rs` y `src/conformer.rs`: término de perpendicularidad `D2d` para alenos y filtro de torsiones degeneradas en enlaces `SP`. HOMO HF-3c del aleno: −4.47 eV → −8.71 eV (exp 10.20 eV). |

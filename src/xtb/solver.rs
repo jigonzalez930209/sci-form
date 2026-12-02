@@ -7,9 +7,16 @@ use super::params::{count_xtb_electrons, get_xtb_params, num_xtb_basis_functions
 use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// Result of an xTB tight-binding calculation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct XtbResult {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV), sorted ascending.
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -505,6 +512,7 @@ pub(crate) fn solve_xtb_with_state(
 
     Ok((
         XtbResult {
+            energy_unit: default_energy_unit_ev(),
             orbital_energies,
             electronic_energy: e_elec,
             repulsive_energy: e_rep,

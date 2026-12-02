@@ -249,63 +249,41 @@ def bond_lengths(elements: list[int], coords: list[float], bonds: list[list]) ->
 
 def optimize_pm3(cli: Path, elements: list[int], coords: list[float],
                  max_steps: int, gtol: float, timeout: float) -> dict:
-    """Minimise the PM3 heat of formation with a clamped steepest-descent walk.
-
-    The CLI exposes the analytic PM3 gradient (`pm3-gradient`), so the
-    campaign can relax the ETKDG geometry on the PM3 surface without a Rust
-    harness.  A plain steepest-descent step with Armijo backtracking is
-    enough here: the molecules are small, the gradient is analytic, and the
-    objective is a single scalar (the heat of formation).  The function
-    returns the final geometry, the final DeltaHf and the convergence data.
-    """
-    x = list(coords)
+    """Relax geometry on the PM3 surface using `sci-form pm3-opt` (BFGS)."""
     elements_json = json.dumps(elements)
     started = time.perf_counter()
 
-    def energy_gradient(point: list[float]) -> tuple[float, list[float]] | None:
-        energy = run_cli(cli, ["pm3", elements_json, json.dumps(point)], timeout)
-        if not energy["ok"]:
-            return None
-        gradient = run_cli(cli, ["pm3-gradient", elements_json, json.dumps(point)], timeout)
-        if not gradient["ok"]:
-            return None
-        flat = [component for atom in gradient["data"]["gradients"] for component in atom]
-        return energy["data"]["heat_of_formation"], flat
+    initial = run_cli(cli, ["pm3", elements_json, json.dumps(coords)], timeout)
+    initial_dhf = initial["data"]["heat_of_formation"] if initial["ok"] else None
 
-    first = energy_gradient(x)
-    if first is None:
-        return {"ok": False, "error": "PM3 energy/gradient failed", "seconds": time.perf_counter() - started}
-    energy, gradient = first
-    initial_energy = energy
-    iterations = 0
-    gnorm = math.sqrt(sum(g * g for g in gradient))
-    for iterations in range(1, max_steps + 1):
-        if gnorm < gtol:
-            break
-        step = min(0.15, 0.4 / gnorm)
-        accepted = False
-        for _ in range(15):
-            trial = [xi - step * gi for xi, gi in zip(x, gradient)]
-            result = energy_gradient(trial)
-            if result is None:
-                break
-            trial_energy, trial_gradient = result
-            if trial_energy < energy - 1e-5 * step * gnorm * gnorm:
-                x, energy, gradient = trial, trial_energy, trial_gradient
-                gnorm = math.sqrt(sum(g * g for g in gradient))
-                accepted = True
-                break
-            step *= 0.5
-        if not accepted:
-            break
+    opt = run_cli(
+        cli,
+        [
+            "pm3-opt",
+            elements_json,
+            json.dumps(coords),
+            "--max-steps",
+            str(max_steps),
+            "--grad-tol",
+            str(gtol),
+        ],
+        timeout,
+    )
+    if not opt["ok"]:
+        return {
+            "ok": False,
+            "error": opt.get("error", "PM3-opt failed"),
+            "seconds": time.perf_counter() - started,
+        }
+    data = opt["data"]
     return {
         "ok": True,
-        "coords": x,
-        "dhf": energy,
-        "initial_dhf": initial_energy,
-        "iterations": iterations,
-        "gradient_norm": gnorm,
-        "converged": gnorm < gtol,
+        "coords": data["coords"],
+        "dhf": data["heat_of_formation"],
+        "initial_dhf": initial_dhf if initial_dhf is not None else data["heat_of_formation"],
+        "iterations": data["steps"],
+        "gradient_norm": data["max_grad"],
+        "converged": data["converged"],
         "seconds": time.perf_counter() - started,
     }
 
@@ -373,7 +351,7 @@ def analyze_molecule(cli: Path, mol: dict, methods: list[str], hf3c: bool,
     entry["geometry_source"] = "etkdg"
     entry["pm3_optimization"] = None
     pm3_trusted = True
-    if optimize_pm3_geometry and all(z <= 17 for z in elements):
+    if optimize_pm3_geometry:
         opt = optimize_pm3(cli, elements, coords, opt_max_steps, opt_gtol, timeout)
         entry["pm3_optimization"] = {
             key: opt.get(key)

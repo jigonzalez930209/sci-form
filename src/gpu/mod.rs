@@ -28,30 +28,41 @@
 //! and the backend report makes the fallback explicit.
 
 pub mod aligned_types;
+/// ALPB Born radii GPU kernel (parity-tested; standalone experimental API).
 pub mod alpb_born_gpu;
+/// ANI AEV descriptor GPU kernel (standalone experimental kernel, no default caller).
 pub mod ani_aev_gpu;
 pub mod backend_report;
 pub mod buffer_manager;
 pub mod context;
-// The CPM model is core (src/cpm), so its GPU counterpart is not gated on a
-// beta feature any more; the kernel itself is gated on `experimental-gpu`
-// where it needs the device.
+/// CPM Coulomb matrix GPU kernel (used by WASM and parity tests).
 pub mod cpm_gpu;
+/// D4 dispersion GPU kernel (used by WASM and parity tests).
 pub mod d4_dispersion_gpu;
+/// Electron density 3D grid GPU kernel (connected to public API & WASM).
 pub mod density_grid_gpu;
+/// EEQ Coulomb matrix GPU kernel (used by WASM and parity tests).
 pub mod eeq_gpu;
+/// Electrostatic potential 3D grid GPU kernel (connected to public API & WASM).
 pub mod esp_grid_gpu;
+/// Fock matrix build GPU kernel (connected to HF-3c SCF above threshold).
 pub mod fock_build_gpu;
 pub mod gamma_matrix_gpu;
+/// HCT Born radii GPU kernel (standalone experimental kernel, no default caller).
 pub mod hct_born_gpu;
+/// Numerical Hessian GPU displacement helper (tested in session algorithms).
 pub mod hessian_gpu;
 pub mod isosurface;
 pub mod marching_cubes;
 pub mod memory_budget;
+/// MMFF94 nonbonded GPU kernel (standalone experimental kernel, no default caller).
 pub mod mmff94_gpu;
 pub mod one_electron_gpu;
+/// Orbital 3D grid GPU kernel (connected to public API & WASM).
 pub mod orbital_grid;
 pub mod pipeline_coordinator;
 pub mod shader_registry;
+/// sTDA matmul GPU kernel (tested in session algorithms).
 pub mod stda_gpu;
+/// Two-electron ERI GPU kernel (connected to HF-3c s-only bases above threshold).
 pub mod two_electron_gpu;

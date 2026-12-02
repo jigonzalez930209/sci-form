@@ -178,11 +178,15 @@ sci-form optimize-geometry-eht "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
 sci-form gpu-status
 ```
 
-`hf3c` computes five CIS excited states by default for compatibility; pass
-`--cis-states 0` for a ground-state-only single point, which is orders of
-magnitude faster for molecules beyond a few atoms. `gpu-status` never fails:
-on a CPU-only build or a host without an adapter it prints the fallback reason.
-Set `SCIFORM_DISABLE_GPU=1` to force the CPU path in a GPU-enabled build.
+`hf3c` defaults to `--cis-states 0` (ground-state-only single point); pass e.g.
+`--cis-states 5` when vertical excitation energies are needed. `gpu-status`
+never fails: on a CPU-only build or a host without an adapter it prints the
+fallback reason. Set `SCIFORM_DISABLE_GPU=1` to force the CPU path in a
+GPU-enabled build.
+
+> **Units & Koopmans IP note:** `hf3c` reports energies in Hartree (`energy_unit: "Hartree"`), while `eht`, `pm3`, `xtb`, `gfn1`, and `gfn2` report orbital and total energies in eV (`energy_unit: "eV"`, with PM3 `heat_of_formation` in kcal/mol). Using `-homo_energy` as a vertical ionization potential has method-dependent systematic Koopmans bias (typically ~0.3 eV for PM3, ~0.8–1.9 eV for GFN2/GFN1, and ~2.8 eV for EHT).
+>
+> **EHT dipole note:** `sci-form dipole` computes Mulliken-partitioned EHT dipoles, which are qualitative and can overestimate strongly polarized or nitro-containing molecules (warnings are emitted to stderr above 30 D).
 
 Orbitals and derived quantities:
 
@@ -205,6 +209,9 @@ sci-form dos-multimethod "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]" --method
 ```bash
 # UFF energy (kcal/mol)
 sci-form uff "CCO" "[0.76,0.01,-0.08, ...]"
+
+# BFGS geometry optimization with PM3 (eV / eV/Å, converged on max|g| < grad-tol)
+sci-form pm3-opt "[8,1,1]" "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]" --max-steps 200 --grad-tol 0.02
 
 # BFGS minimization with the UFF backend
 sci-form optimize-framework "CCO" "[0.76,0.01,-0.08, ...]" \
