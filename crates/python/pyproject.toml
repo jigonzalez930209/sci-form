@@ -20,9 +20,9 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://sci-form.dev"
+Homepage = "https://jigonzalez930209.github.io/sci-form/"
 Repository = "https://github.com/jigonzalez930209/sci-form"
-Documentation = "https://sci-form.dev/python"
+Documentation = "https://jigonzalez930209.github.io/sci-form/guide/python"
 
 [tool.maturin]
 manifest-path = "Cargo.toml"

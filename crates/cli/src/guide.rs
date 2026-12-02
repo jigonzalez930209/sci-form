@@ -85,7 +85,7 @@ pub fn root_after_help(cmd: &Command) -> String {
          sci-form help <command>         every option of one command\n\n\
          Most calculations take a geometry as two JSON arguments, <ELEMENTS> and\n\
          <COORDS> (flat x,y,z in Å). `sci-form embed` prints both.\n\n\
-         Documentation: https://sci-form.dev"
+         Documentation: https://jigonzalez930209.github.io/sci-form/"
     )
 }
 
@@ -109,7 +109,7 @@ pub fn overview() {
     println!("  sci-form help <command>      every option of one command");
     println!("  sci-form completions bash    shell completion (bash, zsh, fish, powershell)");
     println!("  sci-form --version           version\n");
-    println!("Documentation and live examples: https://sci-form.dev");
+    println!("Documentation and live examples: https://jigonzalez930209.github.io/sci-form/");
 }
 
 pub fn cmd_commands(topic: Option<String>) {

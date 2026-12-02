@@ -9,9 +9,9 @@ Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and 
 [![crates.io](https://img.shields.io/crates/v/sci-form)](https://crates.io/crates/sci-form)
 [![PyPI](https://img.shields.io/pypi/v/sciforma)](https://pypi.org/project/sciforma)
 [![npm](https://img.shields.io/npm/v/sci-form-wasm)](https://www.npmjs.com/package/sci-form-wasm)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/jigonzalez930209/sci-form/blob/main/LICENSE)
 
-See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migration-2.0.md) · [Migrating to 1.0 (historical)](docs/guide/migration-1.0.md) · [Release checklist](docs/release-checklist-2.3.md) · [TESTING.md](TESTING.md) · [Roadmap: v2.x feature roadmap](docs/v2-roadmap.md) · [Dynamics & reactivity](docs/dynamics_reactivity_roadmap.md)
+See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md) · [**Migrating to 2.0**](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) · [Migrating to 1.0 (historical)](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) · [Release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-2.3) · [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md) · [Roadmap: v2.x feature roadmap](https://jigonzalez930209.github.io/sci-form/v2-roadmap) · [Dynamics & reactivity](https://jigonzalez930209.github.io/sci-form/dynamics_reactivity_roadmap) · [Maturity roadmap](https://github.com/jigonzalez930209/sci-form/blob/main/docs/maturity-roadmap.md)
 
 > **Status: 2.3.0 — stable CLI/API plus the complete v2 alpha-inclusive release.**
 > The 2.0 baseline removed panics on malformed input and made force-field
@@ -21,8 +21,8 @@ See also: [CHANGELOG.md](CHANGELOG.md) · [**Migrating to 2.0**](docs/guide/migr
 > FEP/BAR/MBAR, metadynamics/OPES, 3D-RISM, all-nuclide NMR, periodic
 > KPM/RandNLA adapters and conformal active learning. The candidates that have
 > not passed their L3/L4 promotion gate remain clearly labelled experimental;
-> see the [2.3 release checklist](docs/release-checklist-2.3.md). Read the [2.0 migration guide](docs/guide/migration-2.0.md) before
-> upgrading from 1.x; the [1.0 guide](docs/guide/migration-1.0.md) remains for
+> see the [2.3 release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-2.3). Read the [2.0 migration guide](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) before
+> upgrading from 1.x; the [1.0 guide](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) remains for
 > the 0.15 → 1.0 step.
 
 ## Features
@@ -361,7 +361,7 @@ Current verified results on this repository state:
 | `cargo test --test regression test_experimental_comparison` | **54 passed, 0 failed** |
 | `cargo test --test regression test_extended_molecules` | **14 passed, 0 failed, 7 ignored** |
 
-More detailed coverage notes live in [TESTING.md](TESTING.md), and the broader project plan lives in the [documentation site](docs/index.md).
+More detailed coverage notes live in [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md), and the broader project plan lives in the [documentation site](https://jigonzalez930209.github.io/sci-form/).
 
 ---
 
@@ -525,11 +525,11 @@ This updates versions in:
 - `crates/wasm/pkg/package.json`
 - `pkg/package.json` & `pkg-node/package.json`
 
-Then creates a `vX.Y.Z` git tag, which triggers the [release workflow](.github/workflows/release.yml) to publish to **crates.io**, **PyPI**, and **npm** automatically.
+Then creates a `vX.Y.Z` git tag, which triggers the [release workflow](https://github.com/jigonzalez930209/sci-form/blob/main/.github/workflows/release.yml) to publish to **crates.io**, **PyPI**, and **npm** automatically.
 
 The workflow refuses to publish a tag that does not match the manifest
 versions, so a mismatch fails fast instead of shipping mislabelled artefacts.
-Before tagging, walk through the [release checklist](docs/release-checklist-2.3.md).
+Before tagging, walk through the [release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-2.3).
 The local gate builds the test binaries once and runs them in a bounded pool
 (`SCI_FORM_TEST_JOBS`, default 8, x `SCI_FORM_TEST_THREADS`, default 3); set it to 1 to reproduce the historical
 serial execution.

@@ -1,5 +1,16 @@
 # sci-form — Estado del Proyecto y Tareas Pendientes
 
+## Roadmap activo post-v2.3.0 (`docs/maturity-roadmap.md`)
+
+El plan rector actual tras `v2.3.0` está en [`docs/maturity-roadmap.md`](docs/maturity-roadmap.md): pausar temporalmente nuevos métodos cuánticos y consolidar la plataforma. Foco inmediato (**Escalón 2 → 3 — Consolidación, Enfoque y Ergonomía**):
+
+- **Frontera `stable` / `experimental`:** aislar módulos incompletos detrás de *feature flags* opt-in y publicar una matriz explícita de estabilidad (`Stable`, `Beta`, `Experimental`).
+- **Validación `129/129`:** cerrar las 7 filas no-PASS restantes y publicar métricas cuantitativas ($\text{MAE}$, $\text{RMSE}$, error máximo, tasa de convergencia) en cada release.
+- **Ergonomía Rust:** unificar formatos de coordenadas (`CoordsRef` / `Geometry`) y estandarizar unidades internas / tipos con conversión explícita.
+- **Ecosistema Python y marca:** resolver la colisión de nombre `sciforma` en PyPI, sincronizar *wheels* precompilados (`manylinux`, macOS, Windows) y añadir puentes nativos con NumPy, RDKit y ASE (`SciFormCalculator`).
+
+---
+
 > **Campaña de validación cruzada COMPLETA (2026-10-13)**: los 24 pendientes
 > están cerrados — PM3 exacto 24/24 (fix `reppd` qa/qb), UKS GFN1/GFN2 vs
 > tblite `uhf`, barreras vs literatura (etano/metanol/NH₃), CPM vs LAMMPS

@@ -293,6 +293,7 @@ export default defineConfig({
         {
           text: 'Roadmaps',
           items: [
+            { text: 'Maturity Roadmap (v2.3 → v3+)', link: '/maturity-roadmap' },
             { text: 'v2.x Feature Roadmap', link: '/v2-roadmap' },
             { text: 'Dynamics & Reactivity', link: '/dynamics_reactivity_roadmap' },
             { text: 'NMR — Detailed Plan', link: '/nmr_detailed_roadmap' },

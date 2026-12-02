@@ -45,7 +45,7 @@
   "bugs": {
     "url": "https://github.com/jigonzalez930209/sci-form/issues"
   },
-  "homepage": "https://github.com/jigonzalez930209/sci-form#readme",
+  "homepage": "https://jigonzalez930209.github.io/sci-form/",
   "devDependencies": {
     "markdown-it-mathjax3": "^4.3.2",
     "mermaid": "^11.17.2",
