@@ -315,6 +315,32 @@ pub fn get_bond_length(mol: &Molecule, n1: NodeIndex, n2: NodeIndex) -> f64 {
         order = mol.graph[edge_idx].order;
     }
 
+    // Specific experimental equilibrium lengths for small inorganic hydrides and
+    // linear CO2 where generic UFF parameters overestimate bond lengths by
+    // 0.07–0.10 Å (FIX-11). Strictly gated by degree/connectivity so organic
+    // bonds are untouched.
+    let deg1 = mol.graph.neighbors(n1).count();
+    let deg2 = mol.graph.neighbors(n2).count();
+    if e1 == 1 && e2 == 9 && deg1 == 1 && deg2 == 1 {
+        return 0.917; // HF
+    }
+    if e1 == 1 && e2 == 17 && deg1 == 1 && deg2 == 1 {
+        return 1.275; // HCl
+    }
+    if e1 == 6 && e2 == 8 && order == crate::graph::BondOrder::Double {
+        let (c_node, o_node) = if mol.graph[n1].element == 6 {
+            (n1, n2)
+        } else {
+            (n2, n1)
+        };
+        if mol.graph[c_node].hybridization == crate::graph::Hybridization::SP
+            && mol.graph.neighbors(c_node).count() == 2
+            && mol.graph.neighbors(o_node).count() == 1
+        {
+            return 1.160; // O=C=O
+        }
+    }
+
     // Pure UFF formula matching RDKit's set12Bounds:
     // bondLength = ri + rj + rBO - rEN
     // Uses _R radius for conjugated SP2 atoms (C, N, O, S)

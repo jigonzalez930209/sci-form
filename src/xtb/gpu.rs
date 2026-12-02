@@ -1,9 +1,9 @@
 //! GPU-accelerated gamma-matrix builders for the xTB family.
 //!
 //! The xTB solvers use three closely related damped-Coulomb kernels:
-//! - GFN0 / simplified xTB: `1 / sqrt((1/eta_a + 1/eta_b)^2 + r^2)`
-//! - GFN1 shell SCC: `27.2114 / (r + 1/avg_eta)`
-//! - GFN2 multipole SCC: `27.2114 / sqrt(r^2 + (1/avg_eta)^2)`
+//! - GFN0 / simplified xTB (`mode = 0`, atom-resolved, eV): `EV_PER_HARTREE / sqrt(r^2 + (0.5*(eta_a+eta_b)/EV_PER_HARTREE)^-2)`
+//! - GFN1 shell SCC (`mode = 1`, shell-resolved, Hartree): `1 / sqrt(r^2 + (2/(1/eta_a + 1/eta_b))^-2)`
+//! - GFN2 multipole SCC (`mode = 2`, shell-resolved, Hartree): `1 / sqrt(r^2 + (0.5*(eta_a+eta_b))^-2)`
 //!
 //! This module keeps those formulas explicit so the GPU path matches the
 //! CPU implementation instead of delegating to a generic `1/r` kernel.
@@ -19,7 +19,7 @@ use crate::gpu::context::{
 use nalgebra::DMatrix;
 
 #[cfg(feature = "experimental-gpu")]
-const GPU_DISPATCH_THRESHOLD: usize = 8;
+pub(crate) const GPU_DISPATCH_THRESHOLD: usize = 64;
 
 #[cfg(feature = "experimental-gpu")]
 #[derive(Copy, Clone)]
@@ -164,7 +164,7 @@ struct Params {
 @group(0) @binding(2) var<uniform> params: Params;
 @group(0) @binding(3) var<storage, read_write> output: array<f32>;
 
-const EV_PER_HARTREE: f32 = 27.2114;
+const EV_PER_HARTREE: f32 = 27.211386;
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -190,17 +190,20 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let eta_a = eta[a];
     let eta_b = eta[b];
-    let avg_eta = 0.5 * (eta_a + eta_b);
 
     var gamma: f32;
     if (params.mode == 0u) {
-        let damp = (1.0 / eta_a) + (1.0 / eta_b);
-        gamma = 1.0 / sqrt(damp * damp + r * r);
-    } else if (params.mode == 1u) {
-        gamma = EV_PER_HARTREE / (r + 1.0 / avg_eta);
-    } else {
-        let damp = 1.0 / avg_eta;
+        let eta_avg_ha = 0.5 * (eta_a + eta_b) / EV_PER_HARTREE;
+        let damp = 1.0 / eta_avg_ha;
         gamma = EV_PER_HARTREE / sqrt(r * r + damp * damp);
+    } else if (params.mode == 1u) {
+        let gam = 2.0 / ((1.0 / eta_a) + (1.0 / eta_b));
+        let damp = 1.0 / gam;
+        gamma = 1.0 / sqrt(r * r + damp * damp);
+    } else {
+        let avg_eta = 0.5 * (eta_a + eta_b);
+        let damp = 1.0 / avg_eta;
+        gamma = 1.0 / sqrt(r * r + damp * damp);
     }
 
     output[a * n + b] = gamma;

@@ -37,8 +37,14 @@ pub fn compute_eris(basis: &BasisSet) -> Vec<f64> {
     // minimal-basis benzene SCF take ~17 s; the parallel path is the same
     // arithmetic with the expensive `contracted_eri` calls distributed over
     // the outer index.
+    // Avoid nested rayon oversubscription when already running inside an outer
+    // `par_iter` (e.g. `solve_hf3c_batch`) or when the basis is tiny.
     #[cfg(feature = "parallel")]
-    let engine = crate::scf::two_electron::TwoElectronIntegrals::compute_parallel(&scf_basis);
+    let engine = if basis.n_basis() >= 16 && rayon::current_thread_index().is_none() {
+        crate::scf::two_electron::TwoElectronIntegrals::compute_parallel(&scf_basis)
+    } else {
+        crate::scf::two_electron::TwoElectronIntegrals::compute(&scf_basis)
+    };
     #[cfg(not(feature = "parallel"))]
     let engine = crate::scf::two_electron::TwoElectronIntegrals::compute(&scf_basis);
     let n = basis.n_basis();
