@@ -29,6 +29,7 @@ doc = false
 [features]
 default = ["parallel"]
 parallel = ["sci-form/parallel"]
+experimental-gpu = ["sci-form/experimental-gpu"]
 experimental-cga = ["sci-form/experimental-cga"]
 experimental-randnla = ["sci-form/experimental-randnla"]
 experimental-riemannian = ["sci-form/experimental-riemannian"]

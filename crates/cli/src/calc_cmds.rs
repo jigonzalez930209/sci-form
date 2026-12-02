@@ -59,6 +59,25 @@ pub fn cmd_population(elements: &str, coords: &str) {
     }
 }
 
+/// Report which compute backend (GPU or CPU fallback) this build selected.
+///
+/// The command never fails: a CPU-only build, a host without an adapter and a
+/// process started with `SCIFORM_DISABLE_GPU=1` all print a structured report
+/// with the reason instead of exiting non-zero.
+pub fn cmd_gpu_status() {
+    let report = sci_form::gpu::context::GpuContext::best_available().activation_report();
+    let payload = serde_json::json!({
+        "backend": report.backend,
+        "feature_enabled": report.feature_enabled,
+        "gpu_available": report.gpu_available,
+        "runtime_ready": report.runtime_ready,
+        "state": format!("{:?}", report.state),
+        "reason": report.reason,
+        "disable_env_set": std::env::var_os("SCIFORM_DISABLE_GPU").is_some(),
+    });
+    println!("{}", serde_json::to_string_pretty(&payload).unwrap());
+}
+
 pub fn cmd_dipole(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     match sci_form::compute_dipole(&elems, &positions) {
@@ -265,10 +284,10 @@ pub fn cmd_gfn2(elements: &str, coords: &str) {
     }
 }
 
-pub fn cmd_hf3c(elements: &str, coords: &str) {
+pub fn cmd_hf3c(elements: &str, coords: &str, cis_states: usize) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     let config = sci_form::hf::api::HfConfig {
-        n_cis_states: 5,
+        n_cis_states: cis_states,
         corrections: true,
         ..Default::default()
     };

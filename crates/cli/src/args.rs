@@ -71,6 +71,8 @@ pub enum Commands {
     Parse { smiles: String },
     /// Show version info
     Info,
+    /// Report the GPU/CPU compute backend selected for this build
+    GpuStatus,
     /// Run Extended Hückel Theory calculation
     Eht {
         /// JSON array of atomic numbers
@@ -206,7 +208,16 @@ pub enum Commands {
     /// Run GFN2-xTB tight-binding quantum calculation
     Gfn2 { elements: String, coords: String },
     /// Run HF-3c quantum calculation
-    Hf3c { elements: String, coords: String },
+    Hf3c {
+        elements: String,
+        coords: String,
+        /// Number of CIS excited states to compute (0 skips the CIS step).
+        /// The default preserves the historical five-state output; set
+        /// `--cis-states 0` for a ground-state-only single point, which is
+        /// orders of magnitude faster for molecules beyond a few atoms.
+        #[arg(long, default_value_t = 5)]
+        cis_states: usize,
+    },
     /// Analyze stereochemistry (R/S stereocenters, E/Z double bonds)
     Stereo {
         /// SMILES string

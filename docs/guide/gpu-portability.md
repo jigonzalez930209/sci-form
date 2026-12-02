@@ -47,6 +47,21 @@ The current flow is:
 In other words, the behaviour is not "GPU or error"; it is "GPU when available,
 CPU otherwise".
 
+For deterministic A/B testing, set `SCIFORM_DISABLE_GPU=1`: a GPU-enabled
+build then behaves exactly like the CPU-only build instead of touching an
+adapter. `sci-form gpu-status` prints the selected backend, whether the feature
+is compiled in, whether a device is available and the fallback reason.
+
+```bash
+# GPU-enabled build, CPU forced
+SCIFORM_DISABLE_GPU=1 sci-form gpu-status
+# {"backend":"CPU-fallback", ... "reason":"GPU disabled by SCIFORM_DISABLE_GPU"}
+
+# GPU-enabled build, adapter allowed
+sci-form gpu-status
+# {"backend":"Vulkan", "gpu_available":true, "state":"Ready", ...}
+```
+
 ## By operating system
 
 ### macOS

@@ -764,6 +764,15 @@ pub(crate) fn solve_pm3_with_state(
 /// legacy NDDO path. The `notes` field of the result records which path
 /// produced the numbers.
 ///
+/// # Accuracy warning for `Z > 17`
+///
+/// The legacy fallback is **not** validated against MOPAC. For Br/I and the
+/// PM3(tm) metals it can return unphysical heats of formation (for example
+/// CH₃Br gives ≈ +4155 kcal/mol against an experimental −8.4 kcal/mol) and
+/// its gradient can be enormous. Treat `Z > 17` results as qualitative until
+/// the faithful port covers those elements; the `notes` field identifies the
+/// legacy path.
+///
 /// # Errors
 ///
 /// Returns `Err` if the geometry is invalid, if an element has no PM3

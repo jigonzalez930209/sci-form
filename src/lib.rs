@@ -2163,6 +2163,10 @@ pub fn compute_mmff94_energy_breakdown(
 /// molecule that solver rejects, uses the legacy NDDO path. The `notes` field of the
 /// result records which one produced the numbers.
 ///
+/// For `Z > 17` (Br, I and the PM3(tm) metals) the legacy path is **not**
+/// validated and can return unphysical heats of formation; see
+/// [`pm3::solve_pm3`] for the accuracy warning.
+///
 /// # Units
 ///
 /// The total, electronic and nuclear-repulsion energies and the orbital

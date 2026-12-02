@@ -2,6 +2,7 @@ Getting started	embed	sci-form embed "CCO"
 Getting started	batch	printf 'CCO\nc1ccccc1\n' | sci-form batch -f xyz
 Getting started	parse	sci-form parse "c1ccccc1"
 Getting started	info	sci-form info
+Getting started	gpu-status	sci-form gpu-status
 Structure & chemistry	canonical-smiles	sci-form canonical-smiles "C(F)(Cl)(Br)I"
 Structure & chemistry	sssr	sci-form sssr "c1ccc2ccccc2c1"
 Structure & chemistry	stereo	sci-form stereo "C(F)(Cl)(Br)I"

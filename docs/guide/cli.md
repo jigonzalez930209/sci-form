@@ -165,7 +165,7 @@ sci-form pm3  "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
 sci-form xtb  "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"   # GFN2-xTB (same as gfn2)
 sci-form gfn1 "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
 sci-form gfn2 "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
-sci-form hf3c "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
+sci-form hf3c "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]" --cis-states 0
 
 # CISD excited states from an internal STO-3G RHF calculation
 sci-form cisd "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]" --n-states 5
@@ -173,7 +173,16 @@ sci-form cisd "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]" --n-states 5
 # Gradients and geometry optimization on the EHT surface
 sci-form eht-gradient        "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
 sci-form optimize-geometry-eht "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]"
+
+# Report the selected compute backend (GPU or CPU fallback)
+sci-form gpu-status
 ```
+
+`hf3c` computes five CIS excited states by default for compatibility; pass
+`--cis-states 0` for a ground-state-only single point, which is orders of
+magnitude faster for molecules beyond a few atoms. `gpu-status` never fails:
+on a CPU-only build or a host without an adapter it prints the fallback reason.
+Set `SCIFORM_DISABLE_GPU=1` to force the CPU path in a GPU-enabled build.
 
 Orbitals and derived quantities:
 
