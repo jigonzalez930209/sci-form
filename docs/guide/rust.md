@@ -108,7 +108,24 @@ println!("Atoms: {}, Bonds: {}", mol.graph.node_count(), mol.graph.edge_count())
 println!("{}", sci_form::version()); // "sci-form 2.3.0"
 ```
 
-## Working with Coordinates
+## Working with Coordinates & Typed Units
+
+Root entry points (`compute_uff_energy`, `compute_mmff94_energy`, `compute_population`, `compute_pm3`, `compute_xtb`) accept both flat `&[f64]` and triple `&[[f64; 3]]` slices via `IntoCoordsRef`, and `Geometry` lets you pass validated coordinates seamlessly across engines:
+
+```rust
+use sci_form::{Geometry, EnergyUnit};
+
+let result = sci_form::embed("CC(=O)O", 42);
+let geom = Geometry::from_conformer(&result).unwrap();
+
+// Pass flat or triple slices interchangeably
+let uff_kcal = sci_form::compute_uff_energy("CC(=O)O", geom.as_triples()).unwrap();
+let xtb = sci_form::compute_xtb(&geom.elements, &result.coords).unwrap();
+
+// Typed Energy defaults to eV with CODATA conversions
+let e = xtb.energy();
+println!("xTB: {:.4} eV ({:.6} Ha, {:.2} kcal/mol)", e.as_ev(), e.in_unit(EnergyUnit::Hartree), e.as_kcal_mol());
+```
 
 ```rust
 let result = sci_form::embed("CC(=O)O", 42);

@@ -382,7 +382,8 @@ fn a_c7_pm3_rejects_a_length_mismatch() {
 
 #[test]
 fn a_c7_pm3_rejects_an_empty_molecule() {
-    let err = sci_form::compute_pm3(&[], &[]).expect_err("an empty molecule must be rejected");
+    let err = sci_form::compute_pm3(&[], &[] as &[[f64; 3]])
+        .expect_err("an empty molecule must be rejected");
     assert!(err.contains("empty geometry"), "unexpected error: {}", err);
 }
 

@@ -171,6 +171,13 @@ pub struct Gfn2Result {
 }
 
 impl Gfn2Result {
+    /// Return total energy as a typed [`crate::units::Energy`] (eV).
+    pub fn energy(&self) -> crate::units::Energy {
+        crate::units::Energy::from_ev(self.total_energy)
+    }
+}
+
+impl Gfn2Result {
     /// Extract the SCC state for a warm start at a nearby geometry.
     pub fn warm_start(&self) -> Gfn2WarmStart {
         Gfn2WarmStart {

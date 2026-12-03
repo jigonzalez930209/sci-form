@@ -107,6 +107,13 @@ pub struct Hf3cResult {
     pub mulliken_charges: Vec<f64>,
 }
 
+impl Hf3cResult {
+    /// Return total HF-3c energy as a typed [`crate::units::Energy`] (converted from Hartree).
+    pub fn energy(&self) -> crate::units::Energy {
+        crate::units::Energy::from_hartree(self.energy)
+    }
+}
+
 /// Atomic numbers for which this HF-3c backend has an STO-3G basis.
 ///
 /// The list is the single source of truth for both the HF-3c and CISD entry

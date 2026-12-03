@@ -212,6 +212,10 @@ pub mod distgeom;
 pub mod dos;
 pub mod error;
 pub use error::SciFormError;
+pub mod geometry;
+pub use geometry::{CoordsRef, Geometry, IntoCoordsRef};
+pub mod units;
+pub use units::{Energy, EnergyUnit, Gradient, Length};
 /// Molecular dynamics: velocity-Verlet integrators, thermostats and NEB paths.
 ///
 /// Energies are in kcal/mol, times in femtoseconds (fs), temperatures in kelvin (K), masses in
@@ -1488,15 +1492,16 @@ pub fn compute_sasa(
 ///
 /// Returns `Err` when the geometry is invalid or when the EHT solve fails
 /// (for example because an element has no EHT valence-orbital parameters).
-pub fn compute_population(
+pub fn compute_population<'a>(
     elements: &[u8],
-    positions: &[[f64; 3]],
+    positions: impl IntoCoordsRef<'a>,
 ) -> Result<population::PopulationResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
-    let eht_result = eht::solve_eht(elements, positions, None)?;
+    let triples = positions.into_coords_ref().as_triples()?;
+    validation::validate_geometry(elements, &triples)?;
+    let eht_result = eht::solve_eht(elements, &triples, None)?;
     Ok(population::compute_population_with_orbitals(
         elements,
-        positions,
+        &triples,
         &eht_result.coefficients,
         &eht_result.energies,
         eht_result.n_electrons,
@@ -2054,13 +2059,17 @@ pub fn compute_rmsd(coords: &[f64], reference: &[f64]) -> f64 {
 /// let energy = sci_form::compute_uff_energy("CCO", &conformer.coords).unwrap();
 /// assert!(energy.is_finite());
 /// ```
-pub fn compute_uff_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormError> {
+pub fn compute_uff_energy<'a>(
+    smiles: &str,
+    coords: impl IntoCoordsRef<'a>,
+) -> Result<f64, SciFormError> {
+    let flat = coords.into_coords_ref().as_flat()?;
     let mol = graph::Molecule::from_smiles(smiles)?;
-    validate_force_field_geometry(&mol, coords)?;
+    validate_force_field_geometry(&mol, &flat)?;
     let n = mol.graph.node_count();
     let ff = forcefield::builder::build_uff_force_field(&mol);
     let mut gradient = vec![0.0f64; n * 3];
-    let energy = ff.compute_system_energy_and_gradients(coords, &mut gradient);
+    let energy = ff.compute_system_energy_and_gradients(&flat, &mut gradient);
     if !energy.is_finite() {
         return Err(SciFormError::numerical("UFF energy is not finite"));
     }
@@ -2102,14 +2111,18 @@ fn validate_force_field_geometry(
 /// let energy = sci_form::compute_mmff94_energy("CCO", &conformer.coords).unwrap();
 /// assert!(energy.is_finite());
 /// ```
-pub fn compute_mmff94_energy(smiles: &str, coords: &[f64]) -> Result<f64, SciFormError> {
+pub fn compute_mmff94_energy<'a>(
+    smiles: &str,
+    coords: impl IntoCoordsRef<'a>,
+) -> Result<f64, SciFormError> {
+    let flat = coords.into_coords_ref().as_flat()?;
     let mol = graph::Molecule::from_smiles(smiles)?;
-    validate_force_field_geometry(&mol, coords)?;
+    validate_force_field_geometry(&mol, &flat)?;
     let terms = forcefield::mmff94::Mmff94Builder::build_typed(
         &mol,
         forcefield::mmff94::Mmff94Variant::Mmff94,
     );
-    let (energy, _grad) = forcefield::mmff94::Mmff94Builder::total_energy(&terms, coords);
+    let (energy, _grad) = forcefield::mmff94::Mmff94Builder::total_energy(&terms, &flat);
     if !energy.is_finite() {
         return Err(SciFormError::numerical("MMFF94 energy is not finite"));
     }
@@ -2210,12 +2223,13 @@ pub fn compute_mmff94_energy_breakdown(
 /// assert!(result.total_energy.is_finite());
 /// assert!(result.heat_of_formation.is_finite());
 /// ```
-pub fn compute_pm3(
+pub fn compute_pm3<'a>(
     elements: &[u8],
-    positions: &[[f64; 3]],
+    positions: impl IntoCoordsRef<'a>,
 ) -> Result<pm3::Pm3Result, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
-    pm3::solve_pm3(elements, positions).map_err(SciFormError::from)
+    let triples = positions.into_coords_ref().as_triples()?;
+    validation::validate_geometry(elements, &triples)?;
+    pm3::solve_pm3(elements, &triples).map_err(SciFormError::from)
 }
 
 /// Compute PM3 energy gradients.
@@ -2317,12 +2331,13 @@ pub fn compute_gfn2(
 /// assert!(result.total_energy.is_finite());
 /// assert!(result.gap >= 0.0);
 /// ```
-pub fn compute_xtb(
+pub fn compute_xtb<'a>(
     elements: &[u8],
-    positions: &[[f64; 3]],
+    positions: impl IntoCoordsRef<'a>,
 ) -> Result<xtb::XtbResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
-    let gfn2 = xtb::gfn2::solve_gfn2(elements, positions).map_err(SciFormError::from)?;
+    let triples = positions.into_coords_ref().as_triples()?;
+    validation::validate_geometry(elements, &triples)?;
+    let gfn2 = xtb::gfn2::solve_gfn2(elements, &triples).map_err(SciFormError::from)?;
     Ok(xtb::XtbResult {
         energy_unit: "eV".to_string(),
         orbital_energies: gfn2.orbital_energies,
@@ -4656,7 +4671,7 @@ mod tests {
         assert!(compute_uff_energy("c1ccccc1", &bad).is_err());
         assert!(compute_uff_energy_breakdown("c1ccccc1", &bad).is_err());
         assert!(compute_uff_energy_with_aromatic_heuristics("", &[]).is_err());
-        assert!(compute_uff_energy("", &[]).is_err());
+        assert!(compute_uff_energy("", &[] as &[f64]).is_err());
         assert!(compute_uff_energy_breakdown("", &[]).is_err());
     }
 
@@ -4698,7 +4713,7 @@ mod tests {
         bad[0] = f64::NAN;
         assert!(compute_mmff94_energy("CCO", &bad).is_err());
         assert!(compute_mmff94_energy_breakdown("CCO", &bad).is_err());
-        assert!(compute_mmff94_energy("", &[]).is_err());
+        assert!(compute_mmff94_energy("", &[] as &[f64]).is_err());
         assert!(compute_mmff94_energy_breakdown("", &[]).is_err());
     }
 

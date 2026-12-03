@@ -77,6 +77,13 @@ pub struct Gfn1Result {
     pub converged: bool,
 }
 
+impl Gfn1Result {
+    /// Return total energy as a typed [`crate::units::Energy`] (eV).
+    pub fn energy(&self) -> crate::units::Energy {
+        crate::units::Energy::from_ev(self.total_energy)
+    }
+}
+
 /// kshell matrix from tblite's rule: 2.08 for s-p pairs,
 /// (kdiag[k]+kdiag[l])/2 otherwise with kdiag = [1.85, 2.25, 2, 2, 2].
 fn gfn1_kshell(k: u8, l: u8) -> f64 {

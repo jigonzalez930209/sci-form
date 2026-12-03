@@ -65,6 +65,14 @@ Energies are always **total system energies**, not per-atom normalised, unless t
 otherwise. Gradients are `dE/dR` with `R` in Å, so they carry the sign convention
 "force = −gradient".
 
+### Typed Units (`sci_form::units`) & Unified Coordinates (`sci_form::geometry`)
+
+To avoid manual unit conversions and flat-vs-triple coordinate reshaping:
+
+- **`sci_form::units::{Energy, EnergyUnit, Length, Gradient}`** — `Energy` defaults to **eV** (`Energy::from_ev`, `Energy::from_hartree`, `Energy::from_kcal_mol`, `Energy::from_kj_mol`, `.as_ev()`, `.as_hartree()`, `.as_kcal_mol()`, `.as_kj_mol()`, `.in_unit(EnergyUnit)`). `Length` supports `Å` and `Bohr`; `Gradient` supports `eV/Å`, `Hartree/Bohr`, and `kcal/mol/Å`.
+- **`.energy() -> Energy`** on `Pm3Result`, `XtbResult`, `Gfn1Result`, `Gfn2Result`, and `Hf3cResult` returns the total energy as a typed `Energy` value.
+- **`sci_form::geometry::{Geometry, CoordsRef, IntoCoordsRef}`** — `compute_uff_energy`, `compute_mmff94_energy`, `compute_population`, `compute_pm3`, and `compute_xtb` accept `impl IntoCoordsRef<'a>`, taking either flat `&[f64]` / `&Vec<f64>` or triple `&[[f64; 3]]` / `&Vec<[f64; 3]>` / `CoordsRef`. `Geometry` pairs `elements: Vec<u8>` with `coords: Vec<[f64; 3]>` (`Geometry::from_flat`, `Geometry::from_triples`, `Geometry::from_conformer`).
+
 ---
 
 ## Naming

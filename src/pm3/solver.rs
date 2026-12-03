@@ -57,6 +57,13 @@ pub struct Pm3Result {
     pub notes: Vec<String>,
 }
 
+impl Pm3Result {
+    /// Return total energy as a typed [`crate::units::Energy`] (eV).
+    pub fn energy(&self) -> crate::units::Energy {
+        crate::units::Energy::from_ev(self.total_energy)
+    }
+}
+
 pub(crate) const EV_TO_KCAL: f64 = 23.0605;
 pub(crate) const EV_PER_HARTREE: f64 = 27.2114;
 pub(crate) const BOHR_TO_ANGSTROM: f64 = 0.529177;

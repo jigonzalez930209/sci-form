@@ -50,6 +50,13 @@ pub struct XtbResult {
     pub notes: Vec<String>,
 }
 
+impl XtbResult {
+    /// Return total energy as a typed [`crate::units::Energy`] (eV).
+    pub fn energy(&self) -> crate::units::Energy {
+        crate::units::Energy::from_ev(self.total_energy)
+    }
+}
+
 pub(crate) const ANGSTROM_TO_BOHR: f64 = 1.889_725_988_6;
 pub(crate) const EV_PER_HARTREE: f64 = 27.211_385_05;
 
