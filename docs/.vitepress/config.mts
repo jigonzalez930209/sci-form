@@ -220,6 +220,10 @@ export default defineConfig({
               link: '/validation/error-report',
             },
             {
+              text: 'Limitations & deep audit',
+              link: '/validation/limitations-and-audit',
+            },
+            {
               text: 'Cross-library plan',
               link: '/validation/cross-library-validation.es',
             },
