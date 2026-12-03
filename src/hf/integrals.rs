@@ -32,6 +32,20 @@ pub fn compute_eris(basis: &BasisSet) -> Vec<f64> {
     // Route through the cross-validated `scf` integral engine (F36/F37) and
     // repack the integrals into the compact storage used by `get_eri`.
     let scf_basis = super::basis::to_scf_basis(basis);
+    // The SCF engine has a rayon-parallel build of the same tensor.  HF-3c
+    // used the serial path even when `parallel` was enabled, which made a
+    // minimal-basis benzene SCF take ~17 s; the parallel path is the same
+    // arithmetic with the expensive `contracted_eri` calls distributed over
+    // the outer index.
+    // Avoid nested rayon oversubscription when already running inside an outer
+    // `par_iter` (e.g. `solve_hf3c_batch`) or when the basis is tiny.
+    #[cfg(feature = "parallel")]
+    let engine = if basis.n_basis() >= 16 && rayon::current_thread_index().is_none() {
+        crate::scf::two_electron::TwoElectronIntegrals::compute_parallel(&scf_basis)
+    } else {
+        crate::scf::two_electron::TwoElectronIntegrals::compute(&scf_basis)
+    };
+    #[cfg(not(feature = "parallel"))]
     let engine = crate::scf::two_electron::TwoElectronIntegrals::compute(&scf_basis);
     let n = basis.n_basis();
     let mut eris = vec![0.0f64; eri_storage_size(n)];

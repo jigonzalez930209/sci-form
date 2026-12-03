@@ -11,8 +11,11 @@ use crate::gpu::context::{
 };
 
 /// Minimum basis size to justify GPU dispatch for PM3.
+///
+/// Dispatching a tiny 1D Coulomb reduction to Vulkan per SCF iteration is
+/// slower than CPU below this threshold and introduces f32 rounding drift.
 #[cfg(feature = "experimental-gpu")]
-const GPU_DISPATCH_THRESHOLD: usize = 16;
+const GPU_DISPATCH_THRESHOLD: usize = 512;
 
 /// Build the PM3 NDDO G-matrix on GPU.
 ///

@@ -114,9 +114,16 @@ pub struct Gfn2WarmStart {
     pub atomic_quadrupoles: Vec<[f64; 6]>,
 }
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// GFN2-xTB calculation result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Gfn2Result {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV).
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -588,23 +595,67 @@ fn solve_gfn2_inner(
     // GFN2 uses the arithmetic-average gamma kernel with gexp=2.0:
     //   γ(A,B) = 1/√(R² + η_avg^{-gexp})^{1/gexp}
     // which for gexp=2 simplifies to the standard Klopman-Ohno form.
-    let gexp = 2.0f64;
+    #[cfg(feature = "experimental-gpu")]
+    let gpu_gamma = if n_shells >= crate::xtb::gpu::GPU_DISPATCH_THRESHOLD {
+        let ctx = crate::gpu::context::GpuContext::shared();
+        if ctx.is_gpu_available() {
+            let sh_eta: Vec<f64> = shells.iter().map(|s| s.eta).collect();
+            let sh_pos: Vec<[f64; 3]> = shells.iter().map(|s| pos_bohr[s.atom]).collect();
+            crate::xtb::gpu::build_gfn2_gamma_gpu(ctx, &sh_eta, &sh_pos).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     let mut gamma_sh = vec![vec![0.0f64; n_shells]; n_shells];
-    for i in 0..n_shells {
-        let si = &shells[i];
-        gamma_sh[i][i] = si.eta;
-        for j in (i + 1)..n_shells {
-            let sj = &shells[j];
-            let eta_avg = 0.5 * (si.eta + sj.eta);
-            if si.atom == sj.atom {
-                gamma_sh[i][j] = eta_avg;
-                gamma_sh[j][i] = eta_avg;
-            } else {
-                let r_bohr = dist_raw(&pos_bohr[si.atom], &pos_bohr[sj.atom]);
-                // γ = (R^gexp + η_avg^{-gexp})^{-1/gexp}
-                let gamma = (r_bohr.powf(gexp) + eta_avg.powf(-gexp)).powf(-1.0 / gexp);
-                gamma_sh[i][j] = gamma;
-                gamma_sh[j][i] = gamma;
+    #[cfg(feature = "experimental-gpu")]
+    if let Some(g_gpu) = gpu_gamma {
+        for i in 0..n_shells {
+            for j in 0..n_shells {
+                gamma_sh[i][j] = g_gpu[(i, j)];
+            }
+        }
+    } else {
+        let gexp = 2.0f64;
+        for i in 0..n_shells {
+            let si = &shells[i];
+            gamma_sh[i][i] = si.eta;
+            for j in (i + 1)..n_shells {
+                let sj = &shells[j];
+                let eta_avg = 0.5 * (si.eta + sj.eta);
+                if si.atom == sj.atom {
+                    gamma_sh[i][j] = eta_avg;
+                    gamma_sh[j][i] = eta_avg;
+                } else {
+                    let r_bohr = dist_raw(&pos_bohr[si.atom], &pos_bohr[sj.atom]);
+                    let gamma = (r_bohr.powf(gexp) + eta_avg.powf(-gexp)).powf(-1.0 / gexp);
+                    gamma_sh[i][j] = gamma;
+                    gamma_sh[j][i] = gamma;
+                }
+            }
+        }
+    }
+
+    #[cfg(not(feature = "experimental-gpu"))]
+    {
+        let gexp = 2.0f64;
+        for i in 0..n_shells {
+            let si = &shells[i];
+            gamma_sh[i][i] = si.eta;
+            for j in (i + 1)..n_shells {
+                let sj = &shells[j];
+                let eta_avg = 0.5 * (si.eta + sj.eta);
+                if si.atom == sj.atom {
+                    gamma_sh[i][j] = eta_avg;
+                    gamma_sh[j][i] = eta_avg;
+                } else {
+                    let r_bohr = dist_raw(&pos_bohr[si.atom], &pos_bohr[sj.atom]);
+                    let gamma = (r_bohr.powf(gexp) + eta_avg.powf(-gexp)).powf(-1.0 / gexp);
+                    gamma_sh[i][j] = gamma;
+                    gamma_sh[j][i] = gamma;
+                }
             }
         }
     }
@@ -1154,7 +1205,14 @@ fn solve_gfn2_inner(
         0.0
     };
 
+    const AU_TO_DEBYE: f64 = 2.541746473;
+    let atomic_dipoles_debye: Vec<[f64; 3]> = dpat
+        .iter()
+        .map(|d| [d[0] * AU_TO_DEBYE, d[1] * AU_TO_DEBYE, d[2] * AU_TO_DEBYE])
+        .collect();
+
     Ok(Gfn2Result {
+        energy_unit: default_energy_unit_ev(),
         orbital_energies: orb_ev,
         electronic_energy: e_elec_ha * EV_PER_HARTREE,
         repulsive_energy: e_rep * EV_PER_HARTREE,
@@ -1168,7 +1226,7 @@ fn solve_gfn2_inner(
         lumo_energy,
         gap,
         mulliken_charges: atom_charges,
-        atomic_dipoles: dpat.clone(),
+        atomic_dipoles: atomic_dipoles_debye,
         atomic_quadrupoles: qpat.iter().map(|q| q[0] + q[2] + q[5]).collect(),
         shell_charges: sh_charges,
         atomic_dipoles_raw: dpat,
@@ -1734,5 +1792,18 @@ mod tests {
             r.dispersion_2_body_energy
         );
         assert!(r.dispersion_energy.is_finite());
+    }
+
+    #[test]
+    fn atomic_dipoles_are_in_debye() {
+        let elements = [8u8, 1, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+        let r = solve_gfn2(&elements, &positions).unwrap();
+        const AU_TO_DEBYE: f64 = 2.541746473;
+        for (deb, raw) in r.atomic_dipoles.iter().zip(r.atomic_dipoles_raw.iter()) {
+            for k in 0..3 {
+                assert!((deb[k] - raw[k] * AU_TO_DEBYE).abs() < 1e-12);
+            }
+        }
     }
 }

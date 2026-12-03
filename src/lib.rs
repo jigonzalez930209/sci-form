@@ -1494,6 +1494,10 @@ pub fn compute_population(
 
 /// Compute molecular dipole moment (Debye) from atomic elements and positions.
 ///
+/// Uses EHT Mulliken charges; see [`dipole::compute_dipole_from_eht`] for
+/// qualitative limitations (e.g. non-quantitative magnitudes on nitro or
+/// strongly polarized donor–acceptor groups).
+///
 /// # Examples
 ///
 /// ```
@@ -2158,10 +2162,22 @@ pub fn compute_mmff94_energy_breakdown(
 ///
 /// Main-group elements use Stewart's PM3 parameters and transition metals the
 /// PM3(tm) set ([`pm3::pm3_method`] reports which one applies to an element).
-/// Molecules made only of elements with `Z <= 17` run on the MOPAC-parity solver
-/// (validated against MOPAC 23.2.5, validation F42); every other element, and any
-/// molecule that solver rejects, uses the legacy NDDO path. The `notes` field of the
-/// result records which one produced the numbers.
+/// Closed-shell main-group molecules (all 40 `PM3_MAIN_GROUP` elements,
+/// including Br and I) run on the faithful MOPAC-parity solver (validated
+/// against MOPAC 23.2.5, validation F42); `PM3(tm)` transition metals and
+/// open-shell molecules rejected by that solver use the legacy NDDO path.
+/// The `notes` field of the result records which one produced the numbers.
+///
+/// # Accuracy notes
+///
+/// - **Geometry sensitivity:** `heat_of_formation` is only physically
+///   interpretable at a PM3-optimized minimum (a few hundredths of an Å
+///   away from equilibrium can shift ΔHf by tens of kcal/mol).
+/// - **Koopmans IP:** `-homo_energy` gives a systematic bias relative to
+///   vertical ionization potentials (typical MAE ~0.65 eV for PM3; ~0.8–2.8 eV
+///   for xTB/EHT/HF-3c).
+/// - **Legacy fallback:** `PM3(tm)` and open-shell fallback results are not
+///   validated against MOPAC; see [`pm3::solve_pm3`].
 ///
 /// # Units
 ///
@@ -2297,6 +2313,7 @@ pub fn compute_xtb(
     validation::validate_geometry(elements, positions)?;
     let gfn2 = xtb::gfn2::solve_gfn2(elements, positions).map_err(SciFormError::from)?;
     Ok(xtb::XtbResult {
+        energy_unit: "eV".to_string(),
         orbital_energies: gfn2.orbital_energies,
         electronic_energy: gfn2.electronic_energy,
         repulsive_energy: gfn2.repulsive_energy,

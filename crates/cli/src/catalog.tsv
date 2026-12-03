@@ -2,6 +2,7 @@ Getting started	embed	sci-form embed "CCO"
 Getting started	batch	printf 'CCO\nc1ccccc1\n' | sci-form batch -f xyz
 Getting started	parse	sci-form parse "c1ccccc1"
 Getting started	info	sci-form info
+Getting started	gpu-status	sci-form gpu-status
 Structure & chemistry	canonical-smiles	sci-form canonical-smiles "C(F)(Cl)(Br)I"
 Structure & chemistry	sssr	sci-form sssr "c1ccc2ccccc2c1"
 Structure & chemistry	stereo	sci-form stereo "C(F)(Cl)(Br)I"
@@ -34,6 +35,7 @@ Quantum chemistry	dos	sci-form dos '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.
 Quantum chemistry	dos-multimethod	sci-form dos-multimethod '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' -n 3
 Quantum chemistry	ir-spectrum-broadened	sci-form ir-spectrum-broadened '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' --n-points 3
 Gradients & optimisation	pm3-gradient	sci-form pm3-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
+Gradients & optimisation	pm3-opt	sci-form pm3-opt '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]' --max-steps 20
 Gradients & optimisation	xtb-gradient	sci-form xtb-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
 Gradients & optimisation	eht-gradient	sci-form eht-gradient '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'
 Gradients & optimisation	optimize-geometry-eht	sci-form optimize-geometry-eht '[8,1,1]' '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]'

@@ -12,8 +12,15 @@ use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
 
 /// PM3 calculation result.
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Pm3Result {
+    /// Energy unit for orbital and total energy fields (`"eV"`). `heat_of_formation` is in kcal/mol.
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV), sorted ascending.
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -62,6 +69,9 @@ pub(crate) const PM3_GAMMA_FLOOR_BOHR: f64 = 0.5;
 /// E_atom = Σ_μ n_μ × U_μμ + ½ Σ_μν n_μ n_ν × (μμ|νν) - ½ Σ_μν n_μ n_ν × (μν|μν)
 /// where n_μ is the orbital occupation.
 fn pm3_isolated_atom_energy(z: u8, p: &super::params::Pm3Params) -> f64 {
+    if !p.tm && p.eisol.is_finite() && p.eisol != 0.0 {
+        return p.eisol;
+    }
     match z {
         // H: 1s¹ → E = U_ss + 0 (only one electron, no two-electron terms)
         1 => p.uss,
@@ -79,7 +89,7 @@ fn pm3_isolated_atom_energy(z: u8, p: &super::params::Pm3Params) -> f64 {
             // p-p repulsion (averaged over p orbitals)
             let gpp_avg = (p.gpp + 2.0 * p.gp2) / 3.0;
             let e_two_pp = if n_p > 1.0 {
-                0.5 * n_p * (n_p - 1.0) * gpp_avg / 3.0
+                0.5 * n_p * (n_p - 1.0) * gpp_avg
             } else {
                 0.0
             };
@@ -734,6 +744,7 @@ pub(crate) fn solve_pm3_with_state(
 
     Ok((
         Pm3Result {
+            energy_unit: default_energy_unit_ev(),
             orbital_energies,
             electronic_energy: e_elec,
             nuclear_repulsion: e_nuc,
@@ -759,10 +770,17 @@ pub(crate) fn solve_pm3_with_state(
 /// [`Pm3Result`] carries energies in eV and the heat of formation in
 /// kcal/mol.
 ///
-/// Molecules whose elements all have `Z <= 17` are handled by the faithful
-/// MOPAC 23.2.5 port ([`crate::pm3::faithful`]); everything else uses the
-/// legacy NDDO path. The `notes` field of the result records which path
-/// produced the numbers.
+/// Closed-shell main-group molecules (all 40 `PM3_MAIN_GROUP` elements,
+/// including Br and I) are handled by the faithful MOPAC 23.2.5 port
+/// ([`crate::pm3::faithful`]); transition metals (`PM3(tm)`) and open-shell
+/// molecules that the closed-shell solver rejects use the legacy NDDO path.
+/// The `notes` field of the result records which path produced the numbers.
+///
+/// # Accuracy note for `PM3(tm)` / open-shell fallback
+///
+/// The legacy fallback is **not** validated against MOPAC and lacks d-orbitals
+/// for transition metals. Treat legacy-path results as qualitative; the
+/// `notes` field identifies when the legacy path was used.
 ///
 /// # Errors
 ///
@@ -770,15 +788,19 @@ pub(crate) fn solve_pm3_with_state(
 /// parameters, or if the underlying solver fails (for example an odd
 /// electron count, which the closed-shell NDDO SCF cannot represent).
 pub fn solve_pm3(elements: &[u8], positions: &[[f64; 3]]) -> Result<Pm3Result, String> {
-    // Faithful MOPAC port for the sp elements (Z <= 17), validated against
-    // MOPAC 23.2.5 (validation F42): exact SCF/H-matrix/core-core energies.
-    if elements.iter().all(|&z| z <= 17) {
+    // Faithful MOPAC port for all main-group sp elements (!p.tm), validated
+    // against MOPAC 23.2.5 (validation F42).
+    if elements
+        .iter()
+        .all(|&z| get_pm3_params(z).is_some_and(|p| !p.tm))
+    {
         // The failure reason is no longer swallowed: it is reported in the
         // `notes` field of the result so the caller can see which solver
         // produced the number and why the fallback was taken (blocker A-H2).
         match crate::pm3::faithful::solve(elements, positions) {
             Ok(r) => {
                 return Ok(Pm3Result {
+                    energy_unit: default_energy_unit_ev(),
                     orbital_energies: r.orbital_energies,
                     electronic_energy: r.electronic_energy,
                     nuclear_repulsion: r.nuclear_repulsion,

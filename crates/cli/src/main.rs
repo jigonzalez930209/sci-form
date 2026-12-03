@@ -45,6 +45,7 @@ fn main() {
         } => embed_cmds::cmd_batch(input, output, seed, threads, &format),
         Commands::Parse { smiles } => embed_cmds::cmd_parse(&smiles),
         Commands::Info => embed_cmds::cmd_info(),
+        Commands::GpuStatus => calc_cmds::cmd_gpu_status(),
         Commands::Charges { smiles } => embed_cmds::cmd_charges(&smiles),
         Commands::Uff { smiles, coords } => embed_cmds::cmd_uff(&smiles, &coords),
         Commands::SimplifiedNebPath {
@@ -120,10 +121,20 @@ fn main() {
         } => calc_cmds::cmd_assemble(&topology, a, metal, &geometry, supercell),
         Commands::Ani { elements, coords } => calc_cmds::cmd_ani(&elements, &coords),
         Commands::Pm3 { elements, coords } => calc_cmds::cmd_pm3(&elements, &coords),
+        Commands::Pm3Opt {
+            elements,
+            coords,
+            max_steps,
+            grad_tol,
+        } => calc_cmds::cmd_pm3_opt(&elements, &coords, max_steps, grad_tol),
         Commands::Xtb { elements, coords } => calc_cmds::cmd_xtb(&elements, &coords),
         Commands::Gfn1 { elements, coords } => calc_cmds::cmd_gfn1(&elements, &coords),
         Commands::Gfn2 { elements, coords } => calc_cmds::cmd_gfn2(&elements, &coords),
-        Commands::Hf3c { elements, coords } => calc_cmds::cmd_hf3c(&elements, &coords),
+        Commands::Hf3c {
+            elements,
+            coords,
+            cis_states,
+        } => calc_cmds::cmd_hf3c(&elements, &coords, cis_states),
         Commands::Stereo { smiles, coords } => calc_cmds::cmd_stereo(&smiles, coords.as_deref()),
         Commands::Solvation {
             elements,

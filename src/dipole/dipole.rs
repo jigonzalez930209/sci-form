@@ -74,7 +74,10 @@ pub fn compute_dipole(mulliken_charges: &[f64], positions: &[[f64; 3]]) -> Dipol
 
 /// Compute dipole directly from EHT results + molecule geometry.
 ///
-/// Runs Mulliken population analysis internally.
+/// Runs Mulliken population analysis internally. Note that EHT does not model
+/// formal charges or strong donor–acceptor polarization (such as nitro groups),
+/// so EHT dipoles are qualitative and can exceed physical magnitudes on
+/// strongly polarized systems.
 pub fn compute_dipole_from_eht(
     elements: &[u8],
     positions: &[[f64; 3]],

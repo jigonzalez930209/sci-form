@@ -117,8 +117,19 @@ pub fn solve_scf(
     let n_occ = n_electrons / 2;
 
     #[cfg(feature = "experimental-gpu")]
-    let gpu_ctx = if n >= 4 {
-        crate::gpu::context::GpuContext::try_create().ok()
+    let gpu_ctx = if n >= 32 {
+        let ctx = crate::gpu::context::GpuContext::shared();
+        let n4_f32_bytes = (n as u64)
+            .saturating_mul(n as u64)
+            .saturating_mul(n as u64)
+            .saturating_mul(n as u64)
+            .saturating_mul(4);
+        let max_bind = (ctx.capabilities.max_storage_buffer_size as u64).min(512 * 1024 * 1024);
+        if ctx.is_gpu_available() && n4_f32_bytes <= max_bind {
+            Some(ctx)
+        } else {
+            None
+        }
     } else {
         None
     };
@@ -127,9 +138,16 @@ pub fn solve_scf(
     let h_core_row_major = matrix_to_row_major(h_core);
 
     #[cfg(feature = "experimental-gpu")]
-    let eris_full = _gpu_eris_full
-        .map(|tensor| tensor.to_vec())
-        .or_else(|| gpu_ctx.as_ref().map(|_| expand_packed_eris(eris, n)));
+    let eris_full = if gpu_ctx.is_some() {
+        _gpu_eris_full
+            .map(|tensor| tensor.to_vec())
+            .or_else(|| Some(expand_packed_eris(eris, n)))
+    } else {
+        None
+    };
+
+    #[cfg(feature = "experimental-gpu")]
+    let mut gpu_active = gpu_ctx.is_some() && eris_full.is_some();
 
     // Löwdin orthogonalization: S^{-1/2}
     let s_half_inv = lowdin_orthogonalization(s_mat);
@@ -155,17 +173,23 @@ pub fn solve_scf(
         let fock = {
             #[cfg(feature = "experimental-gpu")]
             {
-                if let (Some(ctx), Some(eri_tensor)) = (gpu_ctx.as_ref(), eris_full.as_ref()) {
-                    let density_row_major = matrix_to_row_major(&density);
-                    if let Ok(fock_flat) = crate::gpu::fock_build_gpu::build_fock_gpu(
-                        ctx,
-                        &h_core_row_major,
-                        &density_row_major,
-                        eri_tensor,
-                        n,
-                    ) {
-                        DMatrix::from_row_slice(n, n, &fock_flat)
+                if gpu_active {
+                    if let (Some(ctx), Some(eri_tensor)) = (gpu_ctx, eris_full.as_ref()) {
+                        let density_row_major = matrix_to_row_major(&density);
+                        if let Ok(fock_flat) = crate::gpu::fock_build_gpu::build_fock_gpu(
+                            ctx,
+                            &h_core_row_major,
+                            &density_row_major,
+                            eri_tensor,
+                            n,
+                        ) {
+                            DMatrix::from_row_slice(n, n, &fock_flat)
+                        } else {
+                            gpu_active = false;
+                            build_fock(h_core, &density, eris, n)
+                        }
                     } else {
+                        gpu_active = false;
                         build_fock(h_core, &density, eris, n)
                     }
                 } else {
@@ -244,6 +268,14 @@ pub fn solve_scf(
         let new_density = build_density(&new_coeffs, n_occ);
 
         let de = (energy - prev_energy).abs();
+
+        // When using f32 GPU Fock builds, rounding noise floors ||FPS - SPF||_F
+        // around ~1e-5..1e-4. Once we reach that plateau, switch to CPU f64 for
+        // the final polishing iterations so DIIS achieves full f64 convergence.
+        #[cfg(feature = "experimental-gpu")]
+        if gpu_active && (error_norm < 1e-4 || (iter >= 5 && de < 1e-6)) {
+            gpu_active = false;
+        }
 
         if de < config.energy_threshold && error_norm < config.density_threshold {
             converged = true;

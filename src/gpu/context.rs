@@ -18,6 +18,10 @@
 //! (`max_compute_invocations_per_workgroup`) and a **128 MB per storage
 //! binding** limit (`max_storage_buffer_binding_size`), see
 //! [`crate::gpu::memory_budget`].
+//!
+//! For deterministic CPU/GPU A/B testing, set `SCIFORM_DISABLE_GPU=1`: the
+//! compiled GPU backend is then skipped and the context reports the explicit
+//! CPU-fallback reason instead of touching an adapter.
 
 #[cfg(all(feature = "experimental-gpu", not(target_arch = "wasm32")))]
 use std::borrow::Cow;
@@ -259,6 +263,12 @@ impl GpuContext {
 
     #[cfg(all(feature = "experimental-gpu", not(target_arch = "wasm32")))]
     fn try_create_native() -> Result<Self, String> {
+        // Deterministic A/B testing and debugging hook: a process started with
+        // `SCIFORM_DISABLE_GPU=1` behaves exactly like a CPU-only build even
+        // when the `experimental-gpu` feature is compiled in.
+        if std::env::var_os("SCIFORM_DISABLE_GPU").is_some() {
+            return Err("GPU disabled by SCIFORM_DISABLE_GPU".to_string());
+        }
         let instance = wgpu::Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             power_preference: wgpu::PowerPreference::HighPerformance,

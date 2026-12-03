@@ -31,9 +31,16 @@ use serde::{Deserialize, Serialize};
 /// Electronic temperature in Hartree (tblite default, ≈300 K).
 const ELECTRONIC_KT: f64 = 9.500e-4;
 
+fn default_energy_unit_ev() -> String {
+    "eV".to_string()
+}
+
 /// GFN1-xTB calculation result.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Gfn1Result {
+    /// Energy unit for all energy fields (`"eV"`).
+    #[serde(default = "default_energy_unit_ev")]
+    pub energy_unit: String,
     /// Orbital energies (eV).
     pub orbital_energies: Vec<f64>,
     /// Electronic energy (eV).
@@ -654,27 +661,76 @@ pub fn solve_gfn1(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn1Result,
     // ── Second-order electrostatics kernel ──
     // gamma_ij = (R_ij^gexp + gam^-gexp)^(-1/gexp) with harmonic-averaged
     // shell hardness `gam`; same-atom pairs use `gam` directly.
-    let gexp = GFN1_GLOBALS.gexp;
+    #[cfg(feature = "experimental-gpu")]
+    let gpu_gamma = if n_shells >= crate::xtb::gpu::GPU_DISPATCH_THRESHOLD {
+        let ctx = crate::gpu::context::GpuContext::shared();
+        if ctx.is_gpu_available() {
+            let sh_eta: Vec<f64> = shells.iter().map(|s| s.hardness).collect();
+            let sh_pos: Vec<[f64; 3]> = shells.iter().map(|s| pos_bohr[s.atom]).collect();
+            crate::xtb::gpu::build_gfn1_gamma_gpu(ctx, &sh_eta, &sh_pos).ok()
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
     let mut gamma = vec![vec![0.0f64; n_shells]; n_shells];
-    for i in 0..n_shells {
-        gamma[i][i] = shells[i].hardness;
+    #[cfg(feature = "experimental-gpu")]
+    if let Some(g_gpu) = gpu_gamma {
+        for i in 0..n_shells {
+            for j in 0..n_shells {
+                gamma[i][j] = g_gpu[(i, j)];
+            }
+        }
+    } else {
+        let gexp = GFN1_GLOBALS.gexp;
+        for i in 0..n_shells {
+            gamma[i][i] = shells[i].hardness;
+        }
+        for i in 0..n_shells {
+            for j in (i + 1)..n_shells {
+                let gam = 2.0 / (1.0 / shells[i].hardness + 1.0 / shells[j].hardness);
+                let val = if shells[i].atom == shells[j].atom {
+                    gam
+                } else {
+                    let a = shells[i].atom;
+                    let b = shells[j].atom;
+                    let dx = pos_bohr[a][0] - pos_bohr[b][0];
+                    let dy = pos_bohr[a][1] - pos_bohr[b][1];
+                    let dz = pos_bohr[a][2] - pos_bohr[b][2];
+                    let r = (dx * dx + dy * dy + dz * dz).sqrt();
+                    1.0 / (r.powf(gexp) + gam.powf(-gexp)).powf(1.0 / gexp)
+                };
+                gamma[i][j] = val;
+                gamma[j][i] = val;
+            }
+        }
     }
-    for i in 0..n_shells {
-        for j in (i + 1)..n_shells {
-            let gam = 2.0 / (1.0 / shells[i].hardness + 1.0 / shells[j].hardness);
-            let val = if shells[i].atom == shells[j].atom {
-                gam
-            } else {
-                let a = shells[i].atom;
-                let b = shells[j].atom;
-                let dx = pos_bohr[a][0] - pos_bohr[b][0];
-                let dy = pos_bohr[a][1] - pos_bohr[b][1];
-                let dz = pos_bohr[a][2] - pos_bohr[b][2];
-                let r = (dx * dx + dy * dy + dz * dz).sqrt();
-                1.0 / (r.powf(gexp) + gam.powf(-gexp)).powf(1.0 / gexp)
-            };
-            gamma[i][j] = val;
-            gamma[j][i] = val;
+
+    #[cfg(not(feature = "experimental-gpu"))]
+    {
+        let gexp = GFN1_GLOBALS.gexp;
+        for i in 0..n_shells {
+            gamma[i][i] = shells[i].hardness;
+        }
+        for i in 0..n_shells {
+            for j in (i + 1)..n_shells {
+                let gam = 2.0 / (1.0 / shells[i].hardness + 1.0 / shells[j].hardness);
+                let val = if shells[i].atom == shells[j].atom {
+                    gam
+                } else {
+                    let a = shells[i].atom;
+                    let b = shells[j].atom;
+                    let dx = pos_bohr[a][0] - pos_bohr[b][0];
+                    let dy = pos_bohr[a][1] - pos_bohr[b][1];
+                    let dz = pos_bohr[a][2] - pos_bohr[b][2];
+                    let r = (dx * dx + dy * dy + dz * dz).sqrt();
+                    1.0 / (r.powf(gexp) + gam.powf(-gexp)).powf(1.0 / gexp)
+                };
+                gamma[i][j] = val;
+                gamma[j][i] = val;
+            }
         }
     }
 
@@ -854,6 +910,7 @@ pub fn solve_gfn1(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn1Result,
     };
 
     Ok(Gfn1Result {
+        energy_unit: default_energy_unit_ev(),
         orbital_energies: orb_ev,
         electronic_energy: e_elec * EV_PER_HARTREE,
         repulsive_energy: e_rep * EV_PER_HARTREE,

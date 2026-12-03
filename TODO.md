@@ -1,13 +1,14 @@
-# sci-form — Estado del Proyecto y Tareas Pendientes
+# sci-form — Project Status & Active Roadmap
 
-## Roadmap activo post-v2.3.0 (`docs/maturity-roadmap.md`)
+## Active Post-v2.3.0 Roadmap ([`docs/maturity-roadmap.md`](docs/maturity-roadmap.md))
 
-El plan rector actual tras `v2.3.0` está en [`docs/maturity-roadmap.md`](docs/maturity-roadmap.md): pausar temporalmente nuevos métodos cuánticos y consolidar la plataforma. Foco inmediato (**Escalón 2 → 3 — Consolidación, Enfoque y Ergonomía**):
-
-- **Frontera `stable` / `experimental`:** aislar módulos incompletos detrás de *feature flags* opt-in y publicar una matriz explícita de estabilidad (`Stable`, `Beta`, `Experimental`).
-- **Validación `129/129`:** cerrar las 7 filas no-PASS restantes y publicar métricas cuantitativas ($\text{MAE}$, $\text{RMSE}$, error máximo, tasa de convergencia) en cada release.
-- **Ergonomía Rust:** unificar formatos de coordenadas (`CoordsRef` / `Geometry`) y estandarizar unidades internas / tipos con conversión explícita.
-- **Ecosistema Python y marca:** resolver la colisión de nombre `sciforma` en PyPI, sincronizar *wheels* precompilados (`manylinux`, macOS, Windows) y añadir puentes nativos con NumPy, RDKit y ASE (`SciFormCalculator`).
+The guiding plan after `v2.3.0` is to pause adding new quantum/force-field methods and consolidate the platform. Detailed execution blueprints live in:
+- [`docs/plan-stage-3.md`](docs/plan-stage-3.md) — **Stage 2 → 3 (Immediate: Consolidation, Focus & Ergonomics)**, executed sequentially on `dev`:
+  1. **Phase 1:** Strict `stable` / `experimental` boundary (`experimental-ani` gate, 3-tier stability matrix).
+  2. **Phase 2:** Validation GAP closure (`122/129` → `129/129` baseline) & automated release error report (`MAE`/`RMSE`/convergence).
+  3. **Phase 3:** Unified Rust API ergonomics (`CoordsRef`/`Geometry` + `Energy` with **eV** internal default and user-selectable units).
+  4. **Phase 4:** Python ecosystem (`sci-form-rs` PyPI brand, zero-copy NumPy, RDKit/ASE `SciFormCalculator`, multi-arch wheels).
+- [`docs/plan-stage-4.md`](docs/plan-stage-4.md) — **Stage 3 → 4 (`v3.0`: Modular Workspace & Competitive Physics)**: sub-crate workspace (`sci-form-{core,conformer,ff,qm,spectroscopy,dynamics}`), `xtalforge` boundary, analytical GFN1/GFN2-xTB gradients, SDF/PDB/QCSchema IO, external-weights MLIP, and JSON-free modular WASM.
 
 ---
 

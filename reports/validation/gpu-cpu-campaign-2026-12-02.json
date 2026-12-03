@@ -1,0 +1,1283 @@
+{
+ "meta": {
+  "generated": "2026-12-02T20:18:24",
+  "cli": "/home/alukard/github/sci-form/target/release/sci-form",
+  "repeats": 2,
+  "gpu_status": {
+   "cpu": {
+    "ok": true,
+    "data": {
+     "backend": "CPU-fallback",
+     "disable_env_set": true,
+     "feature_enabled": true,
+     "gpu_available": false,
+     "reason": "GPU disabled by SCIFORM_DISABLE_GPU",
+     "runtime_ready": false,
+     "state": "NoAdapter"
+    },
+    "seconds": 0.004055411001900211
+   },
+   "gpu": {
+    "ok": true,
+    "data": {
+     "backend": "Vulkan",
+     "disable_env_set": false,
+     "feature_enabled": true,
+     "gpu_available": true,
+     "reason": "GPU runtime available",
+     "runtime_ready": true,
+     "state": "Ready"
+    },
+    "seconds": 0.2972411610026029
+   }
+  }
+ },
+ "records": [
+  {
+   "molecule": "water",
+   "smiles": "O",
+   "method": "pm3",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0032275269986712374,
+   "gpu_seconds": 0.0035226199979661033,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9162291137093279,
+   "cpu_values": {
+    "heat_of_formation": -51.8431549098662,
+    "total_energy": -324.83841627668534,
+    "homo_energy": -12.28289018839563,
+    "gap": 16.01657723951416
+   },
+   "gpu_values": {
+    "heat_of_formation": -51.8431549098662,
+    "total_energy": -324.83841627668534,
+    "homo_energy": -12.28289018839563,
+    "gap": 16.01657723951416
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "water",
+   "smiles": "O",
+   "method": "gfn2",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0035817310053971596,
+   "gpu_seconds": 0.0037875359994359314,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9456625642450865,
+   "cpu_values": {
+    "total_energy": -137.94199000939741,
+    "electronic_energy": -138.66941135391406,
+    "homo_energy": -12.096118965994481,
+    "gap": 13.171449211432911
+   },
+   "gpu_values": {
+    "total_energy": -137.94199000939741,
+    "electronic_energy": -138.66941135391406,
+    "homo_energy": -12.096118965994481,
+    "gap": 13.171449211432911
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "water",
+   "smiles": "O",
+   "method": "hf3c",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.032686519996786956,
+   "gpu_seconds": 0.03221675000531832,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0145815450469426,
+   "cpu_values": {
+    "energy": -74.79140598550863,
+    "hf_energy": -74.96293224449488,
+    "homo_energy": -0.38653742318307954,
+    "gap": 0.9563209199395459
+   },
+   "gpu_values": {
+    "energy": -74.79140598550863,
+    "hf_energy": -74.96293224449488,
+    "homo_energy": -0.38653742318307954,
+    "gap": 0.9563209199395459
+   },
+   "abs_delta": {
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "water",
+   "smiles": "O",
+   "method": "eht",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0030088060011621565,
+   "gpu_seconds": 0.002975587995024398,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0111635099325926,
+   "cpu_values": {
+    "homo_energy": -14.800000000000011,
+    "gap": 5.838914091850997
+   },
+   "gpu_values": {
+    "homo_energy": -14.800000000000011,
+    "gap": 5.838914091850997
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "methane",
+   "smiles": "C",
+   "method": "pm3",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0031500359982601367,
+   "gpu_seconds": 0.0031868779988144524,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9884394694217911,
+   "cpu_values": {
+    "heat_of_formation": -11.961015525532446,
+    "total_energy": -180.48979773479357,
+    "homo_energy": -13.347178111850521,
+    "gap": 17.467737182235805
+   },
+   "gpu_values": {
+    "heat_of_formation": -11.961015525532446,
+    "total_energy": -180.48979773479357,
+    "homo_energy": -13.347178111850521,
+    "gap": 17.467737182235805
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "methane",
+   "smiles": "C",
+   "method": "gfn2",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0035994919962831773,
+   "gpu_seconds": 0.0035770579997915775,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0062716334185542,
+   "cpu_values": {
+    "total_energy": -113.55572470304712,
+    "electronic_energy": -115.20428473512753,
+    "homo_energy": -12.562951446401375,
+    "gap": 16.056180954857894
+   },
+   "gpu_values": {
+    "total_energy": -113.55572470304712,
+    "electronic_energy": -115.20428473512753,
+    "homo_energy": -12.562951446401375,
+    "gap": 16.056180954857894
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "methane",
+   "smiles": "C",
+   "method": "hf3c",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.059333760997105855,
+   "gpu_seconds": 0.05686523400072474,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0434101264113265,
+   "cpu_values": {
+    "energy": -39.43025784399605,
+    "hf_energy": -39.724020932460164,
+    "homo_energy": -0.501230484038357,
+    "gap": 1.17848968534781
+   },
+   "gpu_values": {
+    "energy": -39.43025784399605,
+    "hf_energy": -39.724020932460164,
+    "homo_energy": -0.501230484038357,
+    "gap": 1.17848968534781
+   },
+   "abs_delta": {
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "energy": 0.0,
+    "hf_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "methane",
+   "smiles": "C",
+   "method": "eht",
+   "heavy_atoms": 1,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.002779007001663558,
+   "gpu_seconds": 0.002697056006581988,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0303853516136017,
+   "cpu_values": {
+    "homo_energy": -14.317256332347801,
+    "gap": 8.617163522171772
+   },
+   "gpu_values": {
+    "homo_energy": -14.317256332347801,
+    "gap": 8.617163522171772
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "benzene",
+   "smiles": "c1ccccc1",
+   "method": "pm3",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.01062267400266137,
+   "gpu_seconds": 0.009652314001868945,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.1005313337925535,
+   "cpu_values": {
+    "heat_of_formation": 25.63274436435381,
+    "total_energy": -802.7269769999066,
+    "homo_energy": -9.812334486756548,
+    "gap": 10.221850359617669
+   },
+   "gpu_values": {
+    "heat_of_formation": 25.63274436435381,
+    "total_energy": -802.7269769999066,
+    "homo_energy": -9.812334486756548,
+    "gap": 10.221850359617669
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "benzene",
+   "smiles": "c1ccccc1",
+   "method": "gfn2",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0075849999993806705,
+   "gpu_seconds": 0.007818774996849243,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9701008153370858,
+   "cpu_values": {
+    "total_energy": -432.0477333388099,
+    "electronic_energy": -440.74118615768094,
+    "homo_energy": -10.95194893522372,
+    "gap": 4.9337500101567295
+   },
+   "gpu_values": {
+    "total_energy": -432.0477333388099,
+    "electronic_energy": -440.74118615768094,
+    "homo_energy": -10.95194893522372,
+    "gap": 4.9337500101567295
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "benzene",
+   "smiles": "c1ccccc1",
+   "method": "hf3c",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 2.0918442250040243,
+   "gpu_seconds": 2.378799265003181,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.8793697962577884,
+   "cpu_values": {
+    "energy": -226.2290248962419,
+    "hf_energy": -227.88821805237163,
+    "homo_energy": -0.2830138475313616,
+    "gap": 0.5538064448021189
+   },
+   "gpu_values": {
+    "energy": -226.22902489624678,
+    "hf_energy": -227.88821805237652,
+    "homo_energy": -0.2830138993656398,
+    "gap": 0.5538065468700908
+   },
+   "abs_delta": {
+    "energy": 4.888534022029489e-12,
+    "hf_energy": 4.888534022029489e-12,
+    "homo_energy": 5.1834278202989026e-08,
+    "gap": 1.020679718521933e-07
+   },
+   "rel_delta": {
+    "energy": 2.1608783507207245e-14,
+    "hf_energy": 2.1451455734785032e-14,
+    "homo_energy": 1.8315103184922822e-07,
+    "gap": 1.8430260754488564e-07
+   },
+   "max_abs_delta": 1.020679718521933e-07,
+   "max_rel_delta": 1.8430260754488564e-07
+  },
+  {
+   "molecule": "benzene",
+   "smiles": "c1ccccc1",
+   "method": "eht",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.003705451999849174,
+   "gpu_seconds": 0.0035369710021768697,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0476342603794633,
+   "cpu_values": {
+    "homo_energy": -11.93819196854608,
+    "gap": 1.193611771540981
+   },
+   "gpu_values": {
+    "homo_energy": -11.93819196854608,
+    "gap": 1.193611771540981
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "pyridine",
+   "smiles": "c1ccncc1",
+   "method": "pm3",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.00875749300030293,
+   "gpu_seconds": 0.009823020998737775,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.8915274640488133,
+   "cpu_values": {
+    "heat_of_formation": 35.40503073785453,
+    "total_energy": -830.8440435011612,
+    "homo_energy": -9.95802401881897,
+    "gap": 9.979280263500533
+   },
+   "gpu_values": {
+    "heat_of_formation": 35.40503073785453,
+    "total_energy": -830.8440435011612,
+    "homo_energy": -9.95802401881897,
+    "gap": 9.979280263500533
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "pyridine",
+   "smiles": "c1ccncc1",
+   "method": "gfn2",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0075518279991229065,
+   "gpu_seconds": 0.0074503890064079314,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.013615261247128,
+   "cpu_values": {
+    "total_energy": -439.2296520239008,
+    "electronic_energy": -447.08103879232755,
+    "homo_energy": -9.727764157570071,
+    "gap": 2.8986908414077472
+   },
+   "gpu_values": {
+    "total_energy": -439.2296520239008,
+    "electronic_energy": -447.08103879232755,
+    "homo_energy": -9.727764157570071,
+    "gap": 2.8986908414077472
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "pyridine",
+   "smiles": "c1ccncc1",
+   "method": "hf3c",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 1.9718759340030374,
+   "gpu_seconds": 2.4037991849982063,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.820316416741155,
+   "cpu_values": {
+    "energy": -242.00226379236122,
+    "hf_energy": -243.62557749183645,
+    "homo_energy": -0.30457341214961664,
+    "gap": 0.5520923905654472
+   },
+   "gpu_values": {
+    "energy": -242.00226379236202,
+    "hf_energy": -243.62557749183725,
+    "homo_energy": -0.3045734127754688,
+    "gap": 0.5520923912060018
+   },
+   "abs_delta": {
+    "energy": 7.958078640513122e-13,
+    "hf_energy": 7.958078640513122e-13,
+    "homo_energy": 6.258521478841317e-10,
+    "gap": 6.405546093546377e-10
+   },
+   "rel_delta": {
+    "energy": 3.288431486467904e-15,
+    "hf_energy": 3.266520175115762e-15,
+    "homo_energy": 2.0548482661930197e-09,
+    "gap": 1.160230824225975e-09
+   },
+   "max_abs_delta": 6.405546093546377e-10,
+   "max_rel_delta": 2.0548482661930197e-09
+  },
+  {
+   "molecule": "pyridine",
+   "smiles": "c1ccncc1",
+   "method": "eht",
+   "heavy_atoms": 6,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.003612031003285665,
+   "gpu_seconds": 0.0034928270033560693,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.03412822902911,
+   "cpu_values": {
+    "homo_energy": -11.94069556739951,
+    "gap": 0.7382543884269026
+   },
+   "gpu_values": {
+    "homo_energy": -11.94069556739951,
+    "gap": 0.7382543884269026
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromomethane",
+   "smiles": "CBr",
+   "method": "pm3",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0034366559993941337,
+   "gpu_seconds": 0.003356444001838099,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0238979102622023,
+   "cpu_values": {
+    "heat_of_formation": -0.9827497510211174,
+    "total_energy": -518.380510661573,
+    "homo_energy": -10.984395309324382,
+    "gap": 10.845272122810634
+   },
+   "gpu_values": {
+    "heat_of_formation": -0.9827497510211174,
+    "total_energy": -518.380510661573,
+    "homo_energy": -10.984395309324382,
+    "gap": 10.845272122810634
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromomethane",
+   "smiles": "CBr",
+   "method": "gfn2",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.00457632100005867,
+   "gpu_seconds": 0.004597026003466453,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9954960003723775,
+   "cpu_values": {
+    "total_energy": -210.70251183299544,
+    "electronic_energy": -212.0104234847252,
+    "homo_energy": -11.14824088776978,
+    "gap": 5.140407000885133
+   },
+   "gpu_values": {
+    "total_energy": -210.70251183299544,
+    "electronic_energy": -212.0104234847252,
+    "homo_energy": -11.14824088776978,
+    "gap": 5.140407000885133
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromomethane",
+   "smiles": "CBr",
+   "method": "eht",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.003070562997891102,
+   "gpu_seconds": 0.003128581003693398,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 0.9814554886915813,
+   "cpu_values": {
+    "homo_energy": -12.883583447351489,
+    "gap": 3.508808502187355
+   },
+   "gpu_values": {
+    "homo_energy": -12.883583447351489,
+    "gap": 3.508808502187355
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodomethane",
+   "smiles": "CI",
+   "method": "pm3",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0038623500004177913,
+   "gpu_seconds": 0.0038700529985362664,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9980095884678095,
+   "cpu_values": {
+    "heat_of_formation": 13.519988635888865,
+    "total_energy": -453.47476710288373,
+    "homo_energy": -9.456258058499747,
+    "gap": 8.70306837751703
+   },
+   "gpu_values": {
+    "heat_of_formation": 13.519988635888865,
+    "total_energy": -453.47476710288373,
+    "homo_energy": -9.456258058499747,
+    "gap": 8.70306837751703
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodomethane",
+   "smiles": "CI",
+   "method": "gfn2",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.004951184004312381,
+   "gpu_seconds": 0.0046310780016938224,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0691212720885892,
+   "cpu_values": {
+    "total_energy": -203.29820665338403,
+    "electronic_energy": -204.6802675862194,
+    "homo_energy": -11.105861167167859,
+    "gap": 4.828749879909089
+   },
+   "gpu_values": {
+    "total_energy": -203.29820665338403,
+    "electronic_energy": -204.6802675862194,
+    "homo_energy": -11.105861167167859,
+    "gap": 4.828749879909089
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodomethane",
+   "smiles": "CI",
+   "method": "eht",
+   "heavy_atoms": 2,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.003220179998606909,
+   "gpu_seconds": 0.003239896999730263,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 0.9939143123608574,
+   "cpu_values": {
+    "homo_energy": -12.529167061305424,
+    "gap": 3.033216327980952
+   },
+   "gpu_values": {
+    "homo_energy": -12.529167061305424,
+    "gap": 3.033216327980952
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromobenzene",
+   "smiles": "Brc1ccccc1",
+   "method": "pm3",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.01413931400020374,
+   "gpu_seconds": 0.012780504002876114,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.1063189680956118,
+   "cpu_values": {
+    "heat_of_formation": 35.74177170687767,
+    "total_energy": -1140.655383672662,
+    "homo_energy": -9.822911309454536,
+    "gap": 9.46003956422491
+   },
+   "gpu_values": {
+    "heat_of_formation": 35.74177170687767,
+    "total_energy": -1140.655383672662,
+    "homo_energy": -9.822911309454536,
+    "gap": 9.46003956422491
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromobenzene",
+   "smiles": "Brc1ccccc1",
+   "method": "gfn2",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.010913261998211965,
+   "gpu_seconds": 0.011851504001242574,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9208335074660364,
+   "cpu_values": {
+    "total_energy": -529.5006473430859,
+    "electronic_energy": -537.8481549363017,
+    "homo_energy": -10.893472630442414,
+    "gap": 4.01607559900717
+   },
+   "gpu_values": {
+    "total_energy": -529.5006473430859,
+    "electronic_energy": -537.8481549363017,
+    "homo_energy": -10.893472630442414,
+    "gap": 4.01607559900717
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "bromobenzene",
+   "smiles": "Brc1ccccc1",
+   "method": "eht",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.005064819000835996,
+   "gpu_seconds": 0.004728344996692613,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0711610519914982,
+   "cpu_values": {
+    "homo_energy": -11.857231927627035,
+    "gap": 1.1061621008123428
+   },
+   "gpu_values": {
+    "homo_energy": -11.857231927627035,
+    "gap": 1.1061621008123428
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodobenzene",
+   "smiles": "Ic1ccccc1",
+   "method": "pm3",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.013461162001476623,
+   "gpu_seconds": 0.013347393003641628,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0085236868206364,
+   "cpu_values": {
+    "heat_of_formation": 52.982228169514656,
+    "total_energy": -1075.6309214219518,
+    "homo_energy": -9.146487509967002,
+    "gap": 8.296096369192778
+   },
+   "gpu_values": {
+    "heat_of_formation": 52.982228169514656,
+    "total_energy": -1075.6309214219518,
+    "homo_energy": -9.146487509967002,
+    "gap": 8.296096369192778
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodobenzene",
+   "smiles": "Ic1ccccc1",
+   "method": "gfn2",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.011840892999316566,
+   "gpu_seconds": 0.011852396004542243,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9990294784935241,
+   "cpu_values": {
+    "total_energy": -522.0776164399759,
+    "electronic_energy": -530.4688880111742,
+    "homo_energy": -10.858878213666667,
+    "gap": 4.0983171559859
+   },
+   "gpu_values": {
+    "total_energy": -522.0776164399759,
+    "electronic_energy": -530.4688880111742,
+    "homo_energy": -10.858878213666667,
+    "gap": 4.0983171559859
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "iodobenzene",
+   "smiles": "Ic1ccccc1",
+   "method": "eht",
+   "heavy_atoms": 7,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.004744538004160859,
+   "gpu_seconds": 0.004685965002863668,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0124996668266613,
+   "cpu_values": {
+    "homo_energy": -11.84217119472982,
+    "gap": 1.092978153179791
+   },
+   "gpu_values": {
+    "homo_energy": -11.84217119472982,
+    "gap": 1.092978153179791
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "1-bromopropane",
+   "smiles": "CCCBr",
+   "method": "pm3",
+   "heavy_atoms": 4,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.007558028999483213,
+   "gpu_seconds": 0.007248358997458126,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0427227738214515,
+   "cpu_values": {
+    "heat_of_formation": -11.806123984714986,
+    "total_energy": -817.4613843746786,
+    "homo_energy": -10.854463699050003,
+    "gap": 10.782534121731425
+   },
+   "gpu_values": {
+    "heat_of_formation": -11.806123984714986,
+    "total_energy": -817.4613843746786,
+    "homo_energy": -10.854463699050003,
+    "gap": 10.782534121731425
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "1-bromopropane",
+   "smiles": "CCCBr",
+   "method": "gfn2",
+   "heavy_atoms": 4,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.008065668000199366,
+   "gpu_seconds": 0.007993153994902968,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.0090720140438478,
+   "cpu_values": {
+    "total_energy": -382.8008520008056,
+    "electronic_energy": -386.54128156194616,
+    "homo_energy": -10.99116021502364,
+    "gap": 5.233561284192842
+   },
+   "gpu_values": {
+    "total_energy": -382.8008520008056,
+    "electronic_energy": -386.54128156194616,
+    "homo_energy": -10.99116021502364,
+    "gap": 5.233561284192842
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "1-bromopropane",
+   "smiles": "CCCBr",
+   "method": "eht",
+   "heavy_atoms": 4,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.00412091999896802,
+   "gpu_seconds": 0.004108119996089954,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0031157811578653,
+   "cpu_values": {
+    "homo_energy": -12.793551988066111,
+    "gap": 3.5064613775540163
+   },
+   "gpu_values": {
+    "homo_energy": -12.793551988066111,
+    "gap": 3.5064613775540163
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "naphthalene",
+   "smiles": "c1ccc2ccccc2c1",
+   "method": "pm3",
+   "heavy_atoms": 10,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0229751419974491,
+   "gpu_seconds": 0.023337387006904464,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 0.9844779105155091,
+   "cpu_values": {
+    "heat_of_formation": 127.42331215010336,
+    "total_energy": -1303.5399104215521,
+    "homo_energy": -8.863475225917348,
+    "gap": 8.41863027869222
+   },
+   "gpu_values": {
+    "heat_of_formation": 127.42331215010336,
+    "total_energy": -1303.5399104215521,
+    "homo_energy": -8.863475225917348,
+    "gap": 8.41863027869222
+   },
+   "abs_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "heat_of_formation": 0.0,
+    "total_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "naphthalene",
+   "smiles": "c1ccc2ccccc2c1",
+   "method": "gfn2",
+   "heavy_atoms": 10,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.0165338509978028,
+   "gpu_seconds": 0.015009823997388594,
+   "cpu_converged": true,
+   "gpu_converged": true,
+   "speedup": 1.1015353011920297,
+   "cpu_values": {
+    "total_energy": -690.0933455676694,
+    "electronic_energy": -708.5154512409243,
+    "homo_energy": -10.137937264940753,
+    "gap": 3.017333489040018
+   },
+   "gpu_values": {
+    "total_energy": -690.0933455676694,
+    "electronic_energy": -708.5154512409243,
+    "homo_energy": -10.137937264940753,
+    "gap": 3.017333489040018
+   },
+   "abs_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "total_energy": 0.0,
+    "electronic_energy": 0.0,
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  },
+  {
+   "molecule": "naphthalene",
+   "smiles": "c1ccc2ccccc2c1",
+   "method": "eht",
+   "heavy_atoms": 10,
+   "cpu_ok": true,
+   "gpu_ok": true,
+   "cpu_seconds": 0.006661997998890001,
+   "gpu_seconds": 0.006629164003243204,
+   "cpu_converged": null,
+   "gpu_converged": null,
+   "speedup": 1.0049529617355573,
+   "cpu_values": {
+    "homo_energy": -11.72825457276111,
+    "gap": 0.7409869908056645
+   },
+   "gpu_values": {
+    "homo_energy": -11.72825457276111,
+    "gap": 0.7409869908056645
+   },
+   "abs_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "rel_delta": {
+    "homo_energy": 0.0,
+    "gap": 0.0
+   },
+   "max_abs_delta": 0.0,
+   "max_rel_delta": 0.0
+  }
+ ]
+}

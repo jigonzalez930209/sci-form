@@ -249,7 +249,8 @@ pub fn generate_3d_conformer_restrained(
             }
         }
 
-        let coords3d = coords.columns(0, 3).into_owned();
+        let mut coords3d = coords.columns(0, 3).into_owned();
+        break_allene_coplanarity(mol, &mut coords3d);
         let ff = build_etkdg_3d_ff_with_torsions(mol, &coords3d, &bounds, &csd_torsions);
         let e3d = crate::forcefield::etkdg_3d::etkdg_3d_energy_f64(
             &{
@@ -597,7 +598,8 @@ pub fn generate_3d_conformer_with_torsions(
         }
 
         // Step 7: Drop to 3D (no-op for 3D embedding)
-        let coords3d = coords.columns(0, 3).into_owned();
+        let mut coords3d = coords.columns(0, 3).into_owned();
+        break_allene_coplanarity(mol, &mut coords3d);
 
         // Step 8: ETKDG 3D FF minimization — single pass of 300 iterations (matching RDKit)
         // Build FF using f64 coords for distance computation (matching RDKit's Point3D)
@@ -748,6 +750,77 @@ pub fn compute_total_bounds_energy_f64(
     energy
 }
 
+/// Perturb coplanar allene terminal groups away from the `phi = 0°/180°` saddle
+/// point so the `V2*(1 + cos(2*phi))` term relaxes cleanly to `±90°`.
+fn break_allene_coplanarity(mol: &Molecule, coords: &mut DMatrix<f64>) {
+    let n = mol.graph.node_count();
+    for center in 0..n {
+        let nc = petgraph::graph::NodeIndex::new(center);
+        if mol.graph[nc].hybridization != crate::graph::Hybridization::SP {
+            continue;
+        }
+        let nbs: Vec<_> = mol.graph.neighbors(nc).collect();
+        if nbs.len() != 2 {
+            continue;
+        }
+        let (na, nb) = (nbs[0], nbs[1]);
+        let is_double = |u, v| {
+            mol.graph
+                .find_edge(u, v)
+                .is_some_and(|e| mol.graph[e].order == crate::graph::BondOrder::Double)
+        };
+        if !is_double(nc, na) || !is_double(nc, nb) {
+            continue;
+        }
+        if mol.graph[na].hybridization != crate::graph::Hybridization::SP2
+            || mol.graph[nb].hybridization != crate::graph::Hybridization::SP2
+        {
+            continue;
+        }
+        let nbs_a: Vec<_> = mol.graph.neighbors(na).filter(|&x| x != nc).collect();
+        let nbs_b: Vec<_> = mol.graph.neighbors(nb).filter(|&x| x != nc).collect();
+        if nbs_a.is_empty() || nbs_b.is_empty() {
+            continue;
+        }
+        let row = |idx: usize| {
+            nalgebra::Vector3::new(coords[(idx, 0)], coords[(idx, 1)], coords[(idx, 2)])
+        };
+        let pa = row(na.index());
+        let pb = row(nb.index());
+        let axis = pb - pa;
+        let axis_norm = axis.norm();
+        if axis_norm < 1e-6 {
+            continue;
+        }
+        let u = axis / axis_norm;
+        let v1 = row(nbs_a[0].index()) - pa;
+        let v2 = row(nbs_b[0].index()) - pb;
+        let p1 = v1 - u * v1.dot(&u);
+        let p2 = v2 - u * v2.dot(&u);
+        let n1 = p1.norm();
+        let n2 = p2.norm();
+        if n1 < 1e-6 || n2 < 1e-6 {
+            continue;
+        }
+        let cos_phi = (p1.dot(&p2) / (n1 * n2)).clamp(-1.0, 1.0);
+        if cos_phi.abs() > 0.7 {
+            let angle = std::f64::consts::FRAC_PI_4;
+            let (sin_a, cos_a) = angle.sin_cos();
+            for &sub in &nbs_b {
+                let idx = sub.index();
+                let r =
+                    nalgebra::Vector3::new(coords[(idx, 0)], coords[(idx, 1)], coords[(idx, 2)])
+                        - pb;
+                let rot = r * cos_a + u.cross(&r) * sin_a + u * u.dot(&r) * (1.0 - cos_a);
+                let p_new = pb + rot;
+                coords[(idx, 0)] = p_new.x;
+                coords[(idx, 1)] = p_new.y;
+                coords[(idx, 2)] = p_new.z;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -771,6 +844,65 @@ mod tests {
             let dz = result.coords[5] - result.coords[2];
             let distance = (dx * dx + dy * dy + dz * dz).sqrt();
             assert!(distance > 0.5, "{smiles} distance should be positive");
+        }
+    }
+
+    #[test]
+    fn embed_allene_is_perpendicular_d2d_and_hf3c_homo_physical() {
+        let result = crate::embed("C=C=C", 42);
+        assert!(result.error.is_none(), "{:?}", result.error);
+        let pos: Vec<[f64; 3]> = result
+            .coords
+            .chunks(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        // Atoms: 0=C, 1=C(sp), 2=C, 3,4=H on C0, 5,6=H on C2
+        let v = |i: usize, j: usize| {
+            nalgebra::Vector3::new(
+                pos[j][0] - pos[i][0],
+                pos[j][1] - pos[i][1],
+                pos[j][2] - pos[i][2],
+            )
+        };
+        let n1 = v(0, 3).cross(&v(0, 4)).normalize();
+        let n2 = v(2, 5).cross(&v(2, 6)).normalize();
+        let cos_angle = n1.dot(&n2).abs().clamp(0.0, 1.0);
+        let angle_deg = cos_angle.acos().to_degrees();
+        assert!(
+            (80.0..=100.0).contains(&angle_deg),
+            "allene CH2 planes angle {angle_deg}° not perpendicular"
+        );
+
+        let hf = crate::compute_hf3c(
+            &result.elements,
+            &pos,
+            &crate::hf::HfConfig {
+                n_cis_states: 0,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let homo_ev = hf.homo_energy * 27.211386;
+        assert!(
+            (-10.5..=-7.5).contains(&homo_ev),
+            "allene HF-3c HOMO = {homo_ev} eV (expected ~ -8.6 eV)"
+        );
+    }
+
+    #[test]
+    fn embed_inorganic_bond_lengths_match_experiment() {
+        let cases = [("F", 0.917f64), ("Cl", 1.275), ("O=C=O", 1.160)];
+        for (smiles, expected) in cases {
+            let result = crate::embed(smiles, 42);
+            assert!(result.error.is_none(), "{smiles}: {:?}", result.error);
+            let dx = result.coords[3] - result.coords[0];
+            let dy = result.coords[4] - result.coords[1];
+            let dz = result.coords[5] - result.coords[2];
+            let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            assert!(
+                (d - expected).abs() < 0.025,
+                "{smiles} bond length = {d:.4} Å vs {expected:.4} Å"
+            );
         }
     }
 }

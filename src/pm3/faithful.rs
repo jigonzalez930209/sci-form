@@ -187,7 +187,7 @@ struct AbIntegrals {
     ips: usize,
 }
 
-fn aintgs(x: f64, k: usize, a: &mut [f64; 8]) {
+fn aintgs_n<const N: usize>(x: f64, k: usize, a: &mut [f64; N]) {
     let c = (-x).exp();
     a[0] = c / x;
     for i in 1..=k {
@@ -195,7 +195,7 @@ fn aintgs(x: f64, k: usize, a: &mut [f64; 8]) {
     }
 }
 
-fn bintgs(x: f64, k: usize, b: &mut [f64; 8]) {
+fn bintgs_n<const N: usize>(x: f64, k: usize, b: &mut [f64; N]) {
     const FACT: [f64; 16] = [
         1.0,
         1.0,
@@ -251,6 +251,14 @@ fn bintgs(x: f64, k: usize, b: &mut [f64; 8]) {
         }
         b[i] = y;
     }
+}
+
+fn aintgs(x: f64, k: usize, a: &mut [f64; 8]) {
+    aintgs_n(x, k, a);
+}
+
+fn bintgs(x: f64, k: usize, b: &mut [f64; 8]) {
+    bintgs_n(x, k, b);
 }
 
 fn set_ab(esa: f64, esb: f64, na: u8, nb: u8, rab: f64, ii: usize) -> AbIntegrals {
@@ -532,6 +540,145 @@ fn diat2_overlaps(
     s[1][1][1] = s22b;
 }
 
+/// Exact analytic Slater s/p overlap in prolate spheroidal coordinates
+/// for arbitrary principal quantum numbers `na, nb in 1..=6` (MOPAC `ss`
+/// sign convention matching `diat2_overlaps`).
+#[allow(clippy::too_many_arguments)]
+fn diat2_general_overlaps(
+    na: u8,
+    esa: f64,
+    epa: f64,
+    nb: u8,
+    esb: f64,
+    epb: f64,
+    r_ang: f64,
+    has_pa: bool,
+    has_pb: bool,
+    s: &mut [[[f64; 3]; 3]; 3],
+) {
+    const FACT: [f64; 14] = [
+        1.0,
+        1.0,
+        2.0,
+        6.0,
+        24.0,
+        120.0,
+        720.0,
+        5040.0,
+        40320.0,
+        362880.0,
+        3628800.0,
+        39916800.0,
+        479001600.0,
+        6227020800.0,
+    ];
+    let rab = r_ang / A0;
+    let na_u = na as usize;
+    let nb_u = nb as usize;
+    let max_k = na_u + nb_u;
+
+    let mul_lin = |poly: &mut [[f64; 14]; 14], c_mu: f64, c_nu: f64, c_munu: f64, c_0: f64| {
+        let mut next = [[0.0f64; 14]; 14];
+        for i in 0..13 {
+            for j in 0..13 {
+                let v = poly[i][j];
+                if v == 0.0 {
+                    continue;
+                }
+                if c_0 != 0.0 {
+                    next[i][j] += v * c_0;
+                }
+                if c_mu != 0.0 {
+                    next[i + 1][j] += v * c_mu;
+                }
+                if c_nu != 0.0 {
+                    next[i][j + 1] += v * c_nu;
+                }
+                if c_munu != 0.0 {
+                    next[i + 1][j + 1] += v * c_munu;
+                }
+            }
+        }
+        *poly = next;
+    };
+
+    let eval_channel = |za: f64, zb: f64, la: usize, lb: usize, m: usize| -> f64 {
+        let alpha = 0.5 * rab * (za + zb);
+        let beta = 0.5 * rab * (za - zb);
+        let mut a = [0.0f64; 14];
+        let mut b = [0.0f64; 14];
+        aintgs_n(alpha, max_k, &mut a);
+        bintgs_n(beta, max_k, &mut b);
+
+        let mut poly = [[0.0f64; 14]; 14];
+        poly[0][0] = 1.0;
+        for _ in 0..(na_u - la) {
+            mul_lin(&mut poly, 1.0, 1.0, 0.0, 0.0); // (mu + nu)
+        }
+        for _ in 0..(nb_u - lb) {
+            mul_lin(&mut poly, 1.0, -1.0, 0.0, 0.0); // (mu - nu)
+        }
+        if la == 1 && lb == 0 {
+            mul_lin(&mut poly, 0.0, 0.0, 1.0, 1.0); // (1 + mu*nu)
+        } else if la == 0 && lb == 1 {
+            mul_lin(&mut poly, 0.0, 0.0, -1.0, 1.0); // (1 - mu*nu)
+        } else if la == 1 && lb == 1 && m == 0 {
+            mul_lin(&mut poly, 0.0, 0.0, 1.0, 1.0);
+            mul_lin(&mut poly, 0.0, 0.0, -1.0, 1.0);
+        } else if la == 1 && lb == 1 && m == 1 {
+            // (mu^2 - 1)(1 - nu^2)
+            let mut next = [[0.0f64; 14]; 14];
+            for i in 0..12 {
+                for j in 0..12 {
+                    let v = poly[i][j];
+                    if v == 0.0 {
+                        continue;
+                    }
+                    next[i + 2][j] += v;
+                    next[i + 2][j + 2] -= v;
+                    next[i][j] -= v;
+                    next[i][j + 2] += v;
+                }
+            }
+            poly = next;
+        }
+
+        let mut sum = 0.0;
+        for i in 0..=max_k {
+            for j in 0..=max_k {
+                let c = poly[i][j];
+                if c != 0.0 {
+                    sum += c * a[i] * b[j];
+                }
+            }
+        }
+
+        let norm_a = ((2.0 * za).powi(2 * na_u as i32 + 1) / FACT[2 * na_u]).sqrt();
+        let norm_b = ((2.0 * zb).powi(2 * nb_u as i32 + 1) / FACT[2 * nb_u]).sqrt();
+        let r_half = (0.5 * rab).powi((na_u + nb_u + 1) as i32);
+        let ang = match (la, lb, m) {
+            (0, 0, _) => 0.5,
+            (1, 0, _) | (0, 1, _) => 0.5 * 3.0_f64.sqrt(),
+            (1, 1, 0) => 1.5,
+            (1, 1, 1) => 0.75,
+            _ => 0.0,
+        };
+        ang * norm_a * norm_b * r_half * sum
+    };
+
+    s[0][0][0] = eval_channel(esa, esb, 0, 0, 0);
+    if has_pb {
+        s[0][1][0] = eval_channel(esa, epb, 0, 1, 0);
+    }
+    if has_pa {
+        s[1][0][0] = eval_channel(epa, esb, 1, 0, 0);
+    }
+    if has_pa && has_pb {
+        s[1][1][0] = eval_channel(epa, epb, 1, 1, 0);
+        s[1][1][1] = eval_channel(epa, epb, 1, 1, 1);
+    }
+}
+
 /// Overlap between one orbital of atom A and one of atom B (sp basis),
 /// following MOPAC `diat` + `diat2` + `coe`.
 #[allow(clippy::too_many_arguments)]
@@ -576,11 +723,26 @@ fn overlap_sp(
         c[1][3][2] = ca * sb;
         c[1][3][3] = ca * cb;
     }
-    let ii = bond_type(za, zb);
     let mut s = [[[0.0f64; 3]; 3]; 3];
-    diat2_overlaps(
-        za, pa.zeta_s, pa.zeta_p, zb, pb.zeta_s, pb.zeta_p, r_ang, ii, &mut s,
-    );
+    if pa.nspqn <= 3 && pb.nspqn <= 3 {
+        let ii = bond_type(za, zb);
+        diat2_overlaps(
+            za, pa.zeta_s, pa.zeta_p, zb, pb.zeta_s, pb.zeta_p, r_ang, ii, &mut s,
+        );
+    } else {
+        diat2_general_overlaps(
+            pa.nspqn,
+            pa.zeta_s,
+            pa.zeta_p,
+            pb.nspqn,
+            pb.zeta_s,
+            pb.zeta_p,
+            r_ang,
+            is_heavy(za),
+            is_heavy(zb),
+            &mut s,
+        );
+    }
     let ia = if is_heavy(za) { 2 } else { 1 };
     let ib = if is_heavy(zb) { 2 } else { 1 };
     let shell_m = |o: usize| -> (usize, usize) {
@@ -1467,10 +1629,10 @@ pub fn fixed_density_energy(
             get_pm3_params(z).ok_or_else(|| format!("PM3 parameters not available for Z={z}"))
         })
         .collect::<Result<_, _>>()?;
-    for &z in elements {
-        if z > 17 {
+    for (i, &p) in elements.iter().zip(params.iter()) {
+        if p.tm {
             return Err(format!(
-                "faithful PM3 currently covers Z <= 17 (got Z={z}); the generic Slater-overlap path is pending"
+                "faithful PM3 covers main-group sp elements only (got transition metal Z={i})"
             ));
         }
     }
@@ -1576,10 +1738,10 @@ pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, 
             get_pm3_params(z).ok_or_else(|| format!("PM3 parameters not available for Z={z}"))
         })
         .collect::<Result<_, _>>()?;
-    for &z in elements {
-        if z > 17 {
+    for (i, &p) in elements.iter().zip(params.iter()) {
+        if p.tm {
             return Err(format!(
-                "faithful PM3 currently covers Z <= 17 (got Z={z}); the generic Slater-overlap path is pending"
+                "faithful PM3 covers main-group sp elements only (got transition metal Z={i})"
             ));
         }
     }
@@ -2125,5 +2287,83 @@ mod mopac_validation_tests {
         assert!((r.heat_of_formation - (-12.71113)).abs() < 1e-4);
         assert!((r.orbital_energies[0] - (-15.87338)).abs() < 1e-4);
         assert!((r.fock[(0, 0)] - (-5.676214)).abs() < 1e-4);
+    }
+
+    #[test]
+    fn general_slater_overlap_matches_diat2_for_periods_1_to_3() {
+        let samples = [(1u8, 1u8), (1, 6), (6, 1), (6, 8), (6, 17), (16, 17)];
+        for &(za, zb) in &samples {
+            let pa = get_pm3_params(za).unwrap();
+            let pb = get_pm3_params(zb).unwrap();
+            let ii = bond_type(za, zb);
+            for &r_ang in &[1.0, 1.5, 2.4] {
+                let mut s_ref = [[[0.0f64; 3]; 3]; 3];
+                diat2_overlaps(
+                    za, pa.zeta_s, pa.zeta_p, zb, pb.zeta_s, pb.zeta_p, r_ang, ii, &mut s_ref,
+                );
+                let mut s_gen = [[[0.0f64; 3]; 3]; 3];
+                diat2_general_overlaps(
+                    pa.nspqn,
+                    pa.zeta_s,
+                    pa.zeta_p,
+                    pb.nspqn,
+                    pb.zeta_s,
+                    pb.zeta_p,
+                    r_ang,
+                    is_heavy(za),
+                    is_heavy(zb),
+                    &mut s_gen,
+                );
+                for i in 0..2 {
+                    for j in 0..2 {
+                        for k in 0..2 {
+                            assert!(
+                                (s_ref[i][j][k] - s_gen[i][j][k]).abs() < 1e-11,
+                                "Z=({za},{zb}) r={r_ang} [{i}][{j}][{k}]: ref={} gen={}",
+                                s_ref[i][j][k],
+                                s_gen[i][j][k]
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn bromomethane_and_iodomethane_give_physical_heat_of_formation() {
+        // CH3Br near equilibrium geometry (C-Br ~ 1.94 A, C-H ~ 1.09 A)
+        let ch3br_el = [6u8, 35, 1, 1, 1];
+        let ch3br_pos = [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.94],
+            [1.028, 0.0, -0.363],
+            [-0.514, 0.890, -0.363],
+            [-0.514, -0.890, -0.363],
+        ];
+        let r_br = solve(&ch3br_el, &ch3br_pos).unwrap();
+        assert!(r_br.converged);
+        assert!(
+            (-20.0..=5.0).contains(&r_br.heat_of_formation),
+            "CH3Br HoF out of range: {}",
+            r_br.heat_of_formation
+        );
+
+        // CH3I near equilibrium geometry (C-I ~ 2.14 A, C-H ~ 1.09 A)
+        let ch3i_el = [6u8, 53, 1, 1, 1];
+        let ch3i_pos = [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 2.14],
+            [1.028, 0.0, -0.363],
+            [-0.514, 0.890, -0.363],
+            [-0.514, -0.890, -0.363],
+        ];
+        let r_i = solve(&ch3i_el, &ch3i_pos).unwrap();
+        assert!(r_i.converged);
+        assert!(
+            (-10.0..=20.0).contains(&r_i.heat_of_formation),
+            "CH3I HoF out of range: {}",
+            r_i.heat_of_formation
+        );
     }
 }

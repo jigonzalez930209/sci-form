@@ -396,20 +396,10 @@ fn run_hf3c(elements: &[u8], positions: &[[f64; 3]]) -> MethodResult {
     };
     match panic::catch_unwind(move || sci_form::compute_hf3c(&elems, &pos, &config)) {
         Ok(Ok(r)) => {
-            // HF-3c returns Hartree; convert for HOMO/LUMO/gap
+            // HF-3c returns Hartree; use the solver's HOMO/LUMO directly.
             let hartree_to_ev = 27.211386;
-            let orb = &r.orbital_energies;
-            let n_occ = elements.iter().map(|&z| z as usize).sum::<usize>() / 2;
-            let homo = if n_occ > 0 && n_occ <= orb.len() {
-                orb[n_occ - 1] * hartree_to_ev
-            } else {
-                0.0
-            };
-            let lumo = if n_occ < orb.len() {
-                orb[n_occ] * hartree_to_ev
-            } else {
-                0.0
-            };
+            let homo = r.homo_energy * hartree_to_ev;
+            let lumo = r.lumo_energy.unwrap_or(r.homo_energy) * hartree_to_ev;
             MethodResult {
                 converged: r.converged,
                 total_energy_ev: r.energy * hartree_to_ev,

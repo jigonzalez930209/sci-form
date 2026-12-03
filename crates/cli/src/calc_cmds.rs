@@ -59,10 +59,38 @@ pub fn cmd_population(elements: &str, coords: &str) {
     }
 }
 
+/// Report which compute backend (GPU or CPU fallback) this build selected.
+///
+/// The command never fails: a CPU-only build, a host without an adapter and a
+/// process started with `SCIFORM_DISABLE_GPU=1` all print a structured report
+/// with the reason instead of exiting non-zero.
+pub fn cmd_gpu_status() {
+    let report = sci_form::gpu::context::GpuContext::best_available().activation_report();
+    let payload = serde_json::json!({
+        "backend": report.backend,
+        "feature_enabled": report.feature_enabled,
+        "gpu_available": report.gpu_available,
+        "runtime_ready": report.runtime_ready,
+        "state": format!("{:?}", report.state),
+        "reason": report.reason,
+        "disable_env_set": std::env::var_os("SCIFORM_DISABLE_GPU").is_some(),
+    });
+    println!("{}", serde_json::to_string_pretty(&payload).unwrap());
+}
+
 pub fn cmd_dipole(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     match sci_form::compute_dipole(&elems, &positions) {
-        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Ok(result) => {
+            if result.magnitude > 30.0 {
+                eprintln!(
+                    "warning: EHT Mulliken dipole magnitude ({:.2} D) exceeds 30 D; \
+                     EHT dipoles are non-quantitative for strongly polarized/nitro systems.",
+                    result.magnitude
+                );
+            }
+            println!("{}", serde_json::to_string_pretty(&result).unwrap());
+        }
         Err(e) => {
             eprintln!("Dipole error: {}", e);
             std::process::exit(1);
@@ -232,6 +260,91 @@ pub fn cmd_pm3(elements: &str, coords: &str) {
     }
 }
 
+pub fn cmd_pm3_opt(elements: &str, coords: &str, max_steps: usize, grad_tol: f64) {
+    let (elems, _, positions) = parse_elems_coords(elements, coords);
+    let mut flat: Vec<f64> = positions.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    let mut steps = 0usize;
+    let mut last_err: Option<String> = None;
+
+    // Both `total_energy` (eV) and `compute_pm3_gradient` (eV/Å) share consistent units.
+    // Convert max|g| criterion to L2 norm upper bound only as a safeguard; we check max|g|
+    // explicitly at the end.
+    let engine = sci_form::optimization::bfgs::RustBfgsEngine {
+        iter_limit_max: max_steps,
+        strict_grad_tolerance: grad_tol,
+        backtracking_line_search_limit: 15,
+    };
+    let (_final_e, _bfgs_conv) = engine.execute_minimization(&mut flat, |x, grad_out| {
+        steps += 1;
+        let pos: Vec<[f64; 3]> = x.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        match (
+            sci_form::compute_pm3(&elems, &pos),
+            sci_form::compute_pm3_gradient(&elems, &pos),
+        ) {
+            (Ok(res), Ok(gres)) => {
+                for (i, g) in gres.gradients.iter().enumerate() {
+                    grad_out[i * 3] = g[0];
+                    grad_out[i * 3 + 1] = g[1];
+                    grad_out[i * 3 + 2] = g[2];
+                }
+                res.total_energy
+            }
+            (Err(e), _) | (_, Err(e)) => {
+                last_err = Some(e.to_string());
+                for v in grad_out.iter_mut() {
+                    *v = 0.0;
+                }
+                1e12
+            }
+        }
+    });
+
+    if let Some(err) = last_err {
+        eprintln!("PM3-opt error: {err}");
+        std::process::exit(1);
+    }
+
+    let final_pos: Vec<[f64; 3]> = flat.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+    let res = match sci_form::compute_pm3(&elems, &final_pos) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("PM3-opt error: {e}");
+            std::process::exit(1);
+        }
+    };
+    let gres = match sci_form::compute_pm3_gradient(&elems, &final_pos) {
+        Ok(g) => g,
+        Err(e) => {
+            eprintln!("PM3-opt gradient error: {e}");
+            std::process::exit(1);
+        }
+    };
+    let max_grad = gres
+        .gradients
+        .iter()
+        .flat_map(|g| g.iter())
+        .map(|v| v.abs())
+        .fold(0.0f64, f64::max);
+    let converged = res.converged && max_grad <= grad_tol;
+
+    let payload = serde_json::json!({
+        "coords": flat,
+        "heat_of_formation": res.heat_of_formation,
+        "total_energy": res.total_energy,
+        "energy_unit": res.energy_unit,
+        "homo_energy": res.homo_energy,
+        "lumo_energy": res.lumo_energy,
+        "gap": res.gap,
+        "mulliken_charges": res.mulliken_charges,
+        "max_grad": max_grad,
+        "steps": steps,
+        "converged": converged,
+        "scf_converged": res.converged,
+        "notes": res.notes,
+    });
+    println!("{}", serde_json::to_string_pretty(&payload).unwrap());
+}
+
 pub fn cmd_xtb(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     match sci_form::compute_xtb(&elems, &positions) {
@@ -265,10 +378,10 @@ pub fn cmd_gfn2(elements: &str, coords: &str) {
     }
 }
 
-pub fn cmd_hf3c(elements: &str, coords: &str) {
+pub fn cmd_hf3c(elements: &str, coords: &str, cis_states: usize) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     let config = sci_form::hf::api::HfConfig {
-        n_cis_states: 5,
+        n_cis_states: cis_states,
         corrections: true,
         ..Default::default()
     };

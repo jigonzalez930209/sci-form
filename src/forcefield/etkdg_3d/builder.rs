@@ -519,6 +519,67 @@ pub fn build_etkdg_3d_ff_with_torsions(
         torsion_contribs_internal
     };
 
+    // === Allene / odd-cumulene perpendicularity (D2d) ===
+    // Drop any degenerate planar/CSD torsion whose central bond touches an SP
+    // atom, then add the explicit V2*(1 + cos(2*phi)) perpendicularity term.
+    let mut all_torsions: Vec<M6TorsionContrib> = all_torsions
+        .into_iter()
+        .filter(|tc| {
+            let j_sp = mol.graph[petgraph::graph::NodeIndex::new(tc.j)].hybridization
+                == crate::graph::Hybridization::SP;
+            let k_sp = mol.graph[petgraph::graph::NodeIndex::new(tc.k)].hybridization
+                == crate::graph::Hybridization::SP;
+            !j_sp && !k_sp
+        })
+        .collect();
+    for center in 0..n {
+        let nc = petgraph::graph::NodeIndex::new(center);
+        if mol.graph[nc].hybridization != crate::graph::Hybridization::SP {
+            continue;
+        }
+        let nbs: Vec<_> = mol.graph.neighbors(nc).collect();
+        if nbs.len() != 2 {
+            continue;
+        }
+        let na = nbs[0];
+        let nb = nbs[1];
+        let is_double_a = mol
+            .graph
+            .find_edge(nc, na)
+            .is_some_and(|e| mol.graph[e].order == crate::graph::BondOrder::Double);
+        let is_double_b = mol
+            .graph
+            .find_edge(nc, nb)
+            .is_some_and(|e| mol.graph[e].order == crate::graph::BondOrder::Double);
+        if !is_double_a || !is_double_b {
+            continue;
+        }
+        if mol.graph[na].hybridization != crate::graph::Hybridization::SP2
+            || mol.graph[nb].hybridization != crate::graph::Hybridization::SP2
+        {
+            continue;
+        }
+        let nbs_a: Vec<_> = mol.graph.neighbors(na).filter(|&x| x != nc).collect();
+        let nbs_b: Vec<_> = mol.graph.neighbors(nb).filter(|&x| x != nc).collect();
+        if nbs_a.is_empty() || nbs_b.is_empty() {
+            continue;
+        }
+        all_torsions.push(M6TorsionContrib {
+            i: nbs_a[0].index(),
+            j: na.index(),
+            k: nb.index(),
+            l: nbs_b[0].index(),
+            signs: [0.0, 1.0, 0.0, 0.0, 0.0, 0.0],
+            v: [0.0, 50.0, 0.0, 0.0, 0.0, 0.0],
+        });
+        for &sa in &nbs_a {
+            for &sb in &nbs_b {
+                atom_pairs[sa.index() * n + sb.index()] = true;
+                atom_pairs[sb.index() * n + sa.index()] = true;
+            }
+        }
+    }
+
     // === Step 1: Mark torsion 1-4 endpoint pairs ===
     for tc in &all_torsions {
         let (i, l) = if tc.i < tc.l {

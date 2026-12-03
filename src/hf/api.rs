@@ -64,8 +64,15 @@ impl HfConfig {
 /// converted to eV; multiply by 27.211386 to obtain eV. The CIS block
 /// carries both units itself (`Excitation::energy` in Hartree and
 /// `Excitation::energy_ev` in eV).
+fn default_energy_unit_hartree() -> String {
+    "Hartree".to_string()
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Hf3cResult {
+    /// Energy unit for all orbital and total energy fields (`"Hartree"`).
+    #[serde(default = "default_energy_unit_hartree")]
+    pub energy_unit: String,
     /// Total HF-3c energy (Hartree).
     pub energy: f64,
     /// Pure HF energy (Hartree): electronic energy plus nuclear repulsion.
@@ -98,72 +105,6 @@ pub struct Hf3cResult {
     pub gap: f64,
     /// Mulliken charges per atom, in units of `e`.
     pub mulliken_charges: Vec<f64>,
-}
-
-#[cfg(feature = "experimental-gpu")]
-fn hf_basis_to_gpu_basis(basis: &super::basis::BasisSet) -> crate::scf::basis::BasisSet {
-    use crate::scf::basis::{
-        BasisFunction as GpuBasisFunction, BasisSet as GpuBasisSet,
-        ContractedShell as GpuContractedShell, GaussianPrimitive,
-    };
-
-    let mut functions = Vec::new();
-    let mut shells = Vec::new();
-    let mut function_to_atom = Vec::new();
-
-    for shell in &basis.shells {
-        let primitives: Vec<GaussianPrimitive> = shell
-            .exponents
-            .iter()
-            .zip(shell.coefficients.iter())
-            .map(|(&alpha, &coefficient)| GaussianPrimitive { alpha, coefficient })
-            .collect();
-
-        let l = match shell.shell_type {
-            super::basis::ShellType::S => 0,
-            super::basis::ShellType::P => 1,
-        };
-
-        shells.push(GpuContractedShell {
-            atom_index: shell.center_idx,
-            center: shell.center,
-            l,
-            primitives: primitives.clone(),
-        });
-
-        match shell.shell_type {
-            super::basis::ShellType::S => {
-                functions.push(GpuBasisFunction {
-                    atom_index: shell.center_idx,
-                    center: shell.center,
-                    angular: [0, 0, 0],
-                    l_total: 0,
-                    primitives: primitives.clone(),
-                });
-                function_to_atom.push(shell.center_idx);
-            }
-            super::basis::ShellType::P => {
-                for angular in [[1, 0, 0], [0, 1, 0], [0, 0, 1]] {
-                    functions.push(GpuBasisFunction {
-                        atom_index: shell.center_idx,
-                        center: shell.center,
-                        angular,
-                        l_total: 1,
-                        primitives: primitives.clone(),
-                    });
-                    function_to_atom.push(shell.center_idx);
-                }
-            }
-        }
-    }
-
-    let n_basis = functions.len();
-    GpuBasisSet {
-        functions,
-        shells,
-        n_basis,
-        function_to_atom,
-    }
 }
 
 /// Atomic numbers for which this HF-3c backend has an STO-3G basis.
@@ -225,49 +166,68 @@ pub fn solve_hf3c(
     let v_mat = compute_nuclear_matrix(&basis, elements, &pos_bohr);
     let h_core = &t_mat + &v_mat;
 
-    // Two-electron integrals
-    let eris = compute_eris(&basis);
-
+    // Two-electron integrals: attempt GPU only for sufficiently large s-only
+    // bases so we never duplicate CPU work or pay adapter overhead on small
+    // or p-containing molecules.
     #[cfg(feature = "experimental-gpu")]
-    let gpu_eris_full = if n_basis >= 4 {
-        // Memory check: full N⁴ tensor requires n_basis⁴ × 8 bytes.
-        // Cap at ~512 MB to prevent OOM.
+    let (eris, gpu_eris_full) = {
+        let all_s_shells = basis
+            .shells
+            .iter()
+            .all(|s| matches!(s.shell_type, super::basis::ShellType::S));
         let n4 = (n_basis as u64)
             .saturating_mul(n_basis as u64)
             .saturating_mul(n_basis as u64)
             .saturating_mul(n_basis as u64);
-        let mem_bytes = n4.saturating_mul(8);
+        let mem_bytes_f64 = n4.saturating_mul(8);
         let max_mem: u64 = 512 * 1024 * 1024; // 512 MB
 
-        if mem_bytes > max_mem {
-            None // Too large for dense tensor; fall back to CPU packed ERIs
-        } else if let Ok(ctx) = crate::gpu::context::GpuContext::try_create() {
-            let gpu_basis = hf_basis_to_gpu_basis(&basis);
-            crate::gpu::two_electron_gpu::compute_eris_gpu(&ctx, &gpu_basis)
-                .ok()
-                .map(|gpu_eris| {
-                    let cap = n_basis * n_basis * n_basis * n_basis;
-                    let mut full = Vec::with_capacity(cap);
-                    for mu in 0..n_basis {
-                        for nu in 0..n_basis {
-                            for lam in 0..n_basis {
-                                for sig in 0..n_basis {
-                                    full.push(gpu_eris.get(mu, nu, lam, sig));
-                                }
-                            }
-                        }
-                    }
-                    full
-                })
+        let gpu_res = if n_basis >= 16 && all_s_shells && mem_bytes_f64 <= max_mem {
+            let ctx = crate::gpu::context::GpuContext::shared();
+            if ctx.is_gpu_available() {
+                let scf_basis = super::basis::to_scf_basis(&basis);
+                crate::gpu::two_electron_gpu::compute_eris_gpu(ctx, &scf_basis).ok()
+            } else {
+                None
+            }
         } else {
             None
+        };
+
+        if let Some(gpu_eris) = gpu_res {
+            let nn = n_basis * (n_basis + 1) / 2;
+            let mut packed = vec![0.0f64; nn * (nn + 1) / 2];
+            let mut full = Vec::with_capacity(n_basis * n_basis * n_basis * n_basis);
+            let pair = |a: usize, b: usize| -> usize {
+                let (hi, lo) = if a >= b { (a, b) } else { (b, a) };
+                hi * (hi + 1) / 2 + lo
+            };
+            for mu in 0..n_basis {
+                for nu in 0..n_basis {
+                    let p = pair(mu, nu);
+                    for lam in 0..n_basis {
+                        for sig in 0..n_basis {
+                            let val = gpu_eris.get(mu, nu, lam, sig);
+                            full.push(val);
+                            let q = pair(lam, sig);
+                            let idx = if p >= q {
+                                p * (p + 1) / 2 + q
+                            } else {
+                                q * (q + 1) / 2 + p
+                            };
+                            packed[idx] = val;
+                        }
+                    }
+                }
+            }
+            (packed, Some(full))
+        } else {
+            (compute_eris(&basis), None)
         }
-    } else {
-        None
     };
 
     #[cfg(not(feature = "experimental-gpu"))]
-    let gpu_eris_full: Option<Vec<f64>> = None;
+    let (eris, gpu_eris_full): (Vec<f64>, Option<Vec<f64>>) = (compute_eris(&basis), None);
 
     // SCF
     let scf_config = ScfConfig {
@@ -350,6 +310,7 @@ pub fn solve_hf3c(
     };
 
     let result = Hf3cResult {
+        energy_unit: default_energy_unit_hartree(),
         energy: total,
         hf_energy: scf_result.energy + e_nuc,
         nuclear_repulsion: e_nuc,
