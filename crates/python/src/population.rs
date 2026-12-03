@@ -97,15 +97,18 @@ impl FrontierDescriptorsPy {
 }
 
 #[pyfunction]
-fn compute_population(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<PopulationResultPy> {
-    if coords.len() != elements.len() * 3 {
+fn compute_population(
+    elements: Vec<u8>,
+    coords: &Bound<'_, PyAny>,
+) -> PyResult<PopulationResultPy> {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",
-            coords.len(),
+            positions.len() * 3,
             elements.len() * 3
         )));
     }
-    let positions = coords_to_positions(&coords);
     sci_form_core::compute_population(&elements, &positions)
         .map(|r| PopulationResultPy {
             mulliken_charges: r.mulliken_charges,

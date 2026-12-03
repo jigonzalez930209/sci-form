@@ -100,10 +100,10 @@ jobs:
           # version strings and must not drift from the tag either.
           py_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/python/pyproject.toml | head -1)
           if [ "$py_version" != "$tag" ]; then
-            echo "::error file=crates/python/pyproject.toml::sciforma is ${py_version} but the release tag is ${tag}"
+            echo "::error file=crates/python/pyproject.toml::sci-form-rs is ${py_version} but the release tag is ${tag}"
             status=1
           else
-            echo "OK  sciforma ${py_version}  (crates/python/pyproject.toml)"
+            echo "OK  sci-form-rs ${py_version}  (crates/python/pyproject.toml)"
           fi
 
           npm_version=$(node -p "require('./package.json').version" 2>/dev/null || echo "")
@@ -186,13 +186,38 @@ jobs:
 
   # ─── Python wheels ─────────────────────────────────────────────────────────
   build-python:
-    name: Python (${{ matrix.os }})
+    name: Python (${{ matrix.label }})
     needs: [check-version]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - label: linux-x86_64
+            os: ubuntu-latest
+            target: ""
+            sdist: true
+            smoke: true
+          - label: linux-aarch64
+            os: ubuntu-24.04-arm
+            target: ""
+            sdist: false
+            smoke: true
+          - label: macos-arm64
+            os: macos-latest
+            target: ""
+            sdist: false
+            smoke: true
+          - label: macos-x86_64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            sdist: false
+            smoke: false
+          - label: windows-x86_64
+            os: windows-latest
+            target: ""
+            sdist: false
+            smoke: true
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v6
@@ -200,23 +225,31 @@ jobs:
           python-version: "3.11"
           cache: pip
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: python-${{ matrix.os }}
+          shared-key: python-${{ matrix.label }}
       - name: Build the wheel (manylinux on Linux)
         uses: PyO3/maturin-action@v1
         with:
           working-directory: crates/python
-          args: --release --out ../../target/wheels --features "${{ env.PYTHON_BINDING_FEATURES_CSV }}"
+          args: --release --out ../../target/wheels ${{ matrix.target != '' && format('--target {0}', matrix.target) || '' }} --features "${{ env.PYTHON_BINDING_FEATURES_CSV }}"
           manylinux: auto
+      - name: Smoke test wheel
+        if: matrix.smoke
+        shell: bash
+        run: |
+          pip install --force-reinstall target/wheels/*.whl numpy
+          python -c "import sci_form, numpy as np; c = sci_form.embed('O', 42); arr = np.asarray(c.coords, dtype=np.float64).reshape(-1, 3); r = sci_form.compute_xtb(c.elements, arr); assert abs(r.total_energy) > 0"
       - name: Build the sdist
-        if: matrix.os == 'ubuntu-latest'
+        if: matrix.sdist
         run: |
           pip install maturin
           cd crates/python && maturin sdist --out ../../target/wheels
       - uses: actions/upload-artifact@v6
         with:
-          name: python-${{ matrix.os }}
+          name: python-${{ matrix.label }}
           path: |
             target/wheels/*.whl
             target/wheels/*.tar.gz

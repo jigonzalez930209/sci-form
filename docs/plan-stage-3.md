@@ -1,6 +1,6 @@
 # Stage 2 → 3 Operational Blueprint: Consolidation, Focus & Ergonomics
 
-> **Status:** Planning / Organizational phase on branch `dev` (no code changes or tests executed yet).
+> **Status:** Completed on branch `dev` (all 4 phases implemented and verified).
 > **Parent roadmap:** [`docs/maturity-roadmap.md`](./maturity-roadmap.md)
 
 ## Progress Checklist
@@ -8,7 +8,7 @@
 - [x] **Phase 1:** Strict `stable` vs `experimental` boundary (`experimental-ani` gate, 3-tier stability matrix)
 - [x] **Phase 2:** Validation GAP closure (`122/129` → `129/129` baseline) & automated release error report
 - [x] **Phase 3:** Unified Rust API ergonomics (`src/geometry.rs` + `src/units.rs` with eV default & user-selectable units)
-- [ ] **Phase 4:** Python interoperability (`sci-form-rs` brand, zero-copy NumPy, RDKit/ASE bridges, multi-arch wheels)
+- [x] **Phase 4:** Python interoperability (`sci-form-rs` brand, zero-copy NumPy, RDKit/ASE bridges, multi-arch wheels)
 
 ## Locked-In Design Decisions
 

@@ -44,7 +44,8 @@ pub(crate) struct EmpiricalPkaResultPy {
 }
 
 #[pyfunction]
-fn compute_uff_energy(smiles: &str, coords: Vec<f64>) -> PyResult<f64> {
+fn compute_uff_energy(smiles: &str, coords: &Bound<'_, PyAny>) -> PyResult<f64> {
+    let coords = crate::coords::extract_coords_flat(coords)?;
     sci_form_core::compute_uff_energy(smiles, &coords)
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
@@ -54,7 +55,8 @@ fn compute_uff_energy(smiles: &str, coords: Vec<f64>) -> PyResult<f64> {
 /// The gradient is the derivative of the same UFF surface used by
 /// [`compute_uff_energy`]; `gradient[3*i + k]` is dE/dx for atom `i`.
 #[pyfunction]
-fn compute_uff_gradient(smiles: &str, coords: Vec<f64>) -> PyResult<(f64, Vec<f64>)> {
+fn compute_uff_gradient(smiles: &str, coords: &Bound<'_, PyAny>) -> PyResult<(f64, Vec<f64>)> {
+    let coords = crate::coords::extract_coords_flat(coords)?;
     let mol = sci_form_core::parse(smiles)
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))?;
     let n_atoms = mol.graph.node_count();
@@ -136,7 +138,8 @@ fn compute_empirical_pka(smiles: &str) -> PyResult<EmpiricalPkaResultPy> {
 }
 
 #[pyfunction]
-fn compute_mmff94_energy(smiles: &str, coords: Vec<f64>) -> PyResult<f64> {
+fn compute_mmff94_energy(smiles: &str, coords: &Bound<'_, PyAny>) -> PyResult<f64> {
+    let coords = crate::coords::extract_coords_flat(coords)?;
     sci_form_core::compute_mmff94_energy(smiles, &coords)
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }

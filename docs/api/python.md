@@ -1,10 +1,12 @@
 # Python API Reference
 
-The Python package is published as **`sciforma`** on PyPI; the import name is `sci_form`.
+The Python package is published as **`sci-form-rs`** on PyPI (replacing the deprecated `sciforma` distribution name); the import name is `sci_form`.
 
 ```bash
-pip install sciforma
+pip install sci-form-rs
 ```
+
+Primary compute functions (`compute_uff_energy`, `compute_uff_gradient`, `compute_mmff94_energy`, `compute_pm3`, `compute_xtb`, `compute_gfn1`, `compute_gfn2`, `compute_hf3c`, `compute_esp_grid`, `compute_population`, `compute_dipole`) accept zero-copy C-contiguous `float64` NumPy arrays of shape `(N, 3)` or `(3N,)` as well as Python sequences. Interoperability helpers live in `sci_form.interop.rdkit` and `sci_form.interop.ase`.
 
 ```python
 import sci_form

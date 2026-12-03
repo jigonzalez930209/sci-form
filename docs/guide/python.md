@@ -2,10 +2,10 @@
 
 ## Installation
 
-The package is published as **`sciforma`** on PyPI. The import name inside Python is `sci_form`.
+The package is published as **`sci-form-rs`** on PyPI (replacing the deprecated `sciforma` distribution name). The import name inside Python is `sci_form`.
 
 ```bash
-pip install sciforma
+pip install sci-form-rs
 ```
 
 Or build from source:
@@ -23,7 +23,8 @@ maturin develop --release
   (`charges`, `sasa`, `population`, `dipole`, `dos`, `esp`, `rmsd`, …) and the `*_calculate`
   forms (`pm3_calculate`, `xtb_calculate`, …) are **deprecated aliases**: they still work but
   emit a `DeprecationWarning` and will be removed in a future major release.
-- Coordinates are flat `[x0, y0, z0, ...]` arrays in **Å**.
+- Coordinates accept zero-copy C-contiguous `float64` **NumPy** arrays of shape `(N, 3)` or `(3N,)`, nested Python `[[x, y, z], ...]`, or flat `[x0, y0, z0, ...]` sequences in **Å**.
+- RDKit and ASE bridges are built in under `sci_form.interop.rdkit` (`from_rdkit_mol`, `to_rdkit_mol`) and `sci_form.interop.ase` (`from_ase_atoms`, `to_ase_atoms`, `SciFormCalculator` in eV and eV/Å).
 - Partial charges are in **elementary charge (e)**, dipole moments in **Debye**, IR/NMR
   frequencies in **cm⁻¹**/**ppm**, J-couplings in **Hz** and UFF/MMFF94 energies in
   **kcal/mol**. PM3/xTB energies are in **eV**; HF-3c and ANI energies are in **Hartree**.

@@ -1,5 +1,6 @@
 //! HF-3c, ANI neural potential, and ESP grid bindings.
 
+#[cfg(feature = "experimental-ani")]
 use crate::system::coords_to_positions;
 use pyo3::prelude::*;
 
@@ -95,7 +96,7 @@ pub(crate) struct EspGridPy {
 #[pyo3(signature = (elements, coords, max_scf_iter=300, n_cis_states=5, corrections=true))]
 fn compute_hf3c(
     elements: Vec<i64>,
-    coords: Vec<f64>,
+    coords: &Bound<'_, PyAny>,
     max_scf_iter: i64,
     n_cis_states: i64,
     corrections: bool,
@@ -109,10 +110,11 @@ fn compute_hf3c(
         )));
     }
     let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
-    if coords.len() != elements.len() * 3 {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",
-            coords.len(),
+            positions.len() * 3,
             elements.len() * 3
         )));
     }
@@ -124,7 +126,6 @@ fn compute_hf3c(
             "n_cis_states must be >= 0 (0 skips CIS)",
         ));
     }
-    let positions = coords_to_positions(&coords);
     let config = sci_form_core::hf::HfConfig {
         max_scf_iter: max_scf_iter as usize,
         diis_size: 6,
@@ -194,18 +195,18 @@ fn compute_ani(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniResultPy> {
 #[pyo3(signature = (elements, coords, spacing=0.5, padding=3.0))]
 fn compute_esp_grid(
     elements: Vec<u8>,
-    coords: Vec<f64>,
+    coords: &Bound<'_, PyAny>,
     spacing: f64,
     padding: f64,
 ) -> PyResult<EspGridPy> {
-    if coords.len() != elements.len() * 3 {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",
-            coords.len(),
+            positions.len() * 3,
             elements.len() * 3
         )));
     }
-    let positions = coords_to_positions(&coords);
     sci_form_core::compute_esp(&elements, &positions, spacing, padding)
         .map(|grid| EspGridPy {
             values: grid.values,

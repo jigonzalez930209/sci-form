@@ -3,7 +3,7 @@ requires = ["maturin>=1.0,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "sciforma"
+name = "sci-form-rs"
 version = "2.3.0"
 description = "High-performance 3D molecular conformer generation — Python bindings"
 requires-python = ">=3.8"
@@ -26,4 +26,6 @@ Documentation = "https://jigonzalez930209.github.io/sci-form/guide/python"
 
 [tool.maturin]
 manifest-path = "Cargo.toml"
+python-source = "python"
+module-name = "sci_form.sci_form"
 features = ["pyo3/extension-module"]

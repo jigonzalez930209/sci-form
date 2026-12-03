@@ -53,6 +53,10 @@ struct CPyBuffer {
 const PYBUF_WRITABLE: c_int = 0x0001;
 /// `PyBUF_FORMAT`: the view must carry the element format string.
 const PYBUF_FORMAT: c_int = 0x0004;
+/// `PyBUF_ND`: the view must carry `ndim` and `shape`.
+const PYBUF_ND: c_int = 0x0008;
+/// `PyBUF_STRIDES`: the view must carry `strides` (implies `PyBUF_ND`).
+const PYBUF_STRIDES: c_int = 0x0018;
 
 extern "C" {
     /// Request a buffer view of `obj`.
@@ -148,6 +152,137 @@ impl Drop for F64Buffer {
         if let Some(mut view) = self.view.take() {
             // SAFETY: `view` was filled by `PyObject_GetBuffer` and has not
             // been released yet.
+            unsafe {
+                PyBuffer_Release(&mut view);
+            }
+        }
+    }
+}
+
+/// Outcome of attempting to borrow a read-only `float64` buffer.
+pub(crate) enum ReadBufferAttempt {
+    /// Object does not support the buffer protocol (e.g. a Python `list`).
+    NotABuffer,
+    /// Object supports the buffer protocol and was borrowed zero-copy.
+    Borrowed(F64ReadBuffer),
+}
+
+/// A borrowed, read-only, C-contiguous `float64` buffer in 1D `(3N,)` or 2D `(N, 3)` layout.
+pub(crate) struct F64ReadBuffer {
+    view: Option<CPyBuffer>,
+    len: usize,
+}
+
+impl F64ReadBuffer {
+    /// Try borrowing `obj` as a C-contiguous `float64` buffer (`(3N,)` or `(N, 3)`).
+    pub(crate) fn try_read_f64(obj: &Bound<'_, PyAny>) -> PyResult<ReadBufferAttempt> {
+        let view = unsafe {
+            let mut uninit = std::mem::MaybeUninit::<CPyBuffer>::uninit();
+            let ptr = uninit.as_mut_ptr();
+            let flags = PYBUF_FORMAT | PYBUF_STRIDES;
+            if PyObject_GetBuffer(obj.as_ptr(), ptr, flags) != 0 {
+                // Clear the Python BufferError/TypeError and let callers fall back
+                // to sequence extraction for lists/tuples.
+                let _ = PyErr::fetch(obj.py());
+                return Ok(ReadBufferAttempt::NotABuffer);
+            }
+            uninit.assume_init()
+        };
+
+        let itemsize = view.itemsize as usize;
+        let format = if view.format.is_null() {
+            String::new()
+        } else {
+            unsafe { std::ffi::CStr::from_ptr(view.format) }
+                .to_string_lossy()
+                .trim_end_matches('\0')
+                .to_string()
+        };
+
+        let release_err = |mut v: CPyBuffer, msg: String| -> PyErr {
+            unsafe {
+                PyBuffer_Release(&mut v);
+            }
+            PyValueError::new_err(msg)
+        };
+
+        if itemsize != 8 || format != "d" {
+            return Err(release_err(
+                view,
+                format!(
+                    "Invalid array dtype: expected float64 (format 'd', itemsize 8), got format '{format}' (itemsize {itemsize})."
+                ),
+            ));
+        }
+
+        let ndim = view.ndim;
+        if ndim != 1 && ndim != 2 {
+            return Err(release_err(
+                view,
+                format!(
+                    "Invalid coordinate array rank: expected 1D (3N,) or 2D (N, 3), got {ndim}D."
+                ),
+            ));
+        }
+
+        let shape = unsafe { std::slice::from_raw_parts(view.shape, ndim as usize) };
+        let strides = unsafe { std::slice::from_raw_parts(view.strides, ndim as usize) };
+        let _ = PYBUF_ND;
+
+        let c_contiguous = match ndim {
+            1 => shape[0] == 0 || strides[0] == 8,
+            2 => {
+                if shape[1] != 3 {
+                    return Err(release_err(
+                        view,
+                        format!(
+                            "Invalid 2D coordinate array shape ({}, {}): expected (N, 3).",
+                            shape[0], shape[1]
+                        ),
+                    ));
+                }
+                shape[0] == 0 || (strides[1] == 8 && strides[0] == 24)
+            }
+            _ => unreachable!(),
+        };
+
+        if !c_contiguous {
+            return Err(release_err(
+                view,
+                "Invalid coordinate array layout: expected a C-contiguous float64 array (use np.ascontiguousarray(..., dtype=np.float64)).".to_string(),
+            ));
+        }
+
+        let len = match ndim {
+            1 => usize::try_from(shape[0]).unwrap_or(0),
+            2 => usize::try_from(shape[0]).unwrap_or(0) * 3,
+            _ => 0,
+        };
+
+        Ok(ReadBufferAttempt::Borrowed(Self {
+            view: Some(view),
+            len,
+        }))
+    }
+
+    /// The borrowed buffer contents as an immutable `f64` slice.
+    pub(crate) fn as_slice(&self) -> &[f64] {
+        if self.len == 0 {
+            return &[];
+        }
+        let ptr = self
+            .view
+            .as_ref()
+            .expect("the view is released only in Drop")
+            .buf as *const f64;
+        // SAFETY: validated C-contiguous float64 buffer of `self.len` elements.
+        unsafe { std::slice::from_raw_parts(ptr, self.len) }
+    }
+}
+
+impl Drop for F64ReadBuffer {
+    fn drop(&mut self) {
+        if let Some(mut view) = self.view.take() {
             unsafe {
                 PyBuffer_Release(&mut view);
             }

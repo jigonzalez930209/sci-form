@@ -46,3 +46,6 @@ __pycache__/
 
 .release-check.ok
 .venv-validation/
+crates/python/python/sci_form/*.so
+crates/python/python/sci_form/*.pyd
+crates/python/python/sci_form/*.dylib

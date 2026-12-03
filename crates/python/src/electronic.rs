@@ -401,8 +401,15 @@ fn compute_xtb_gradient(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<XtbGra
 }
 
 #[pyfunction]
-fn compute_pm3(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Pm3ResultPy> {
-    let positions = validate_coords(&elements, &coords)?;
+fn compute_pm3(elements: Vec<u8>, coords: &Bound<'_, PyAny>) -> PyResult<Pm3ResultPy> {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            positions.len() * 3,
+            elements.len() * 3
+        )));
+    }
     sci_form_core::compute_pm3(&elements, &positions)
         .map(|r| Pm3ResultPy {
             orbital_energies: r.orbital_energies,
@@ -423,8 +430,15 @@ fn compute_pm3(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<Pm3ResultPy> {
 }
 
 #[pyfunction]
-fn compute_xtb(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<XtbResultPy> {
-    let positions = validate_coords(&elements, &coords)?;
+fn compute_xtb(elements: Vec<u8>, coords: &Bound<'_, PyAny>) -> PyResult<XtbResultPy> {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            positions.len() * 3,
+            elements.len() * 3
+        )));
+    }
     sci_form_core::compute_xtb(&elements, &positions)
         .map(|r| XtbResultPy {
             orbital_energies: r.orbital_energies,
@@ -444,7 +458,7 @@ fn compute_xtb(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<XtbResultPy> {
 }
 
 #[pyfunction]
-fn compute_gfn1(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> {
+fn compute_gfn1(elements: Vec<i64>, coords: &Bound<'_, PyAny>) -> PyResult<Gfn1ResultPy> {
     if let Some(&element) = elements
         .iter()
         .find(|&&element| !(1..=118).contains(&element))
@@ -454,7 +468,14 @@ fn compute_gfn1(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> 
         )));
     }
     let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
-    let positions = validate_coords(&elements, &coords)?;
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            positions.len() * 3,
+            elements.len() * 3
+        )));
+    }
     sci_form_core::xtb::solve_gfn1(&elements, &positions)
         .map(|r| Gfn1ResultPy {
             orbital_energies: r.orbital_energies,
@@ -476,7 +497,7 @@ fn compute_gfn1(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn1ResultPy> 
 }
 
 #[pyfunction]
-fn compute_gfn2(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> {
+fn compute_gfn2(elements: Vec<i64>, coords: &Bound<'_, PyAny>) -> PyResult<Gfn2ResultPy> {
     if let Some(&element) = elements
         .iter()
         .find(|&&element| !(1..=118).contains(&element))
@@ -486,7 +507,14 @@ fn compute_gfn2(elements: Vec<i64>, coords: Vec<f64>) -> PyResult<Gfn2ResultPy> 
         )));
     }
     let elements: Vec<u8> = elements.into_iter().map(|element| element as u8).collect();
-    let positions = validate_coords(&elements, &coords)?;
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
+        return Err(crate::errors::value_error(format!(
+            "coords length {} != elements.len() * 3 = {}",
+            positions.len() * 3,
+            elements.len() * 3
+        )));
+    }
     sci_form_core::xtb::solve_gfn2(&elements, &positions)
         .map(|r| Gfn2ResultPy {
             orbital_energies: r.orbital_energies,

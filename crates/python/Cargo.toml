@@ -16,6 +16,7 @@ categories = ["science", "api-bindings"]
 # the sdist.
 include = [
     "src/**",
+    "python/**",
     "Cargo.toml",
     "README.md",
     "pyproject.toml",

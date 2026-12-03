@@ -16,6 +16,7 @@ mod analysis;
 mod beta;
 mod buffer;
 mod compare;
+mod coords;
 mod dynamics;
 mod eht;
 #[cfg(feature = "alpha-redox-pka")]
