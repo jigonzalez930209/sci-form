@@ -7,11 +7,17 @@
 //!
 //! # Equations
 //!
-//! In Fourier space, for a one-component solvent,
+//! In Fourier space, for a one-component solvent, the linear 3D-RISM
+//! Ornstein–Zernike equation is
 //!
 //! ```text
-//! h(k) = c(k) / (1 - χ(k) c(k)).
+//! h(k) = c(k) χ(k),
 //! ```
+//!
+//! where `χ(k) = 1 + ρ h_vv(k)` is the dimensionless solvent site-site
+//! susceptibility (`χ(k) = 1` in the ideal-gas limit, giving `h = c` and
+//! `t = 0`). The forward 3D Fourier transform scales by the voxel volume
+//! `ΔV = L³ / (nx ny nz)` and the inverse transform scales by `1 / L³`.
 //!
 //! The KH closure is
 //!
@@ -28,9 +34,8 @@
 //!
 //! # Units
 //!
-//! `βu` and `h`, `c`, `g` are dimensionless. The grid spacing follows from
-//! `box_length_angstrom / n`. The bulk density is in Å⁻³ and the susceptibility
-//! is the Fourier-space density response in Å³.
+//! `βu`, `h`, `c`, `g`, and `χ(k) = 1 + ρ h_vv(k)` are dimensionless. The grid
+//! spacing follows from `box_length_angstrom / n`. The bulk density is in Å⁻³.
 //!
 //! # Scope
 //!
@@ -56,9 +61,9 @@ pub enum RismClosure {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RismSolventModel {
-    /// Constant `χ(k) = ρ`; the ideal-gas limit.
+    /// Constant `χ(k) = 1`; the ideal-gas limit (`h_vv = 0`).
     IdealGas,
-    /// Gaussian response `χ(k) = ρ exp(-k²ξ²/2)`.
+    /// Dimensionless Gaussian response `χ(k) = 1 + ρ exp(-k²ξ²/2)`.
     Gaussian {
         /// Correlation length in Å.
         correlation_length_angstrom: f64,
@@ -188,9 +193,9 @@ pub struct RismResult {
 /// Solve the 3D-RISM equations on a periodic grid.
 ///
 /// `solute_beta_potential` is `βu(r)` on the `nx × ny × nz` grid, in row-major
-/// order. `solvent_susceptibility_k` is the Fourier-space solvent
-/// susceptibility `χ(k)` on the same grid. For an ideal-gas solvent, use a
-/// constant `bulk_density_angstrom3` for every k point.
+/// order. `solvent_susceptibility_k` is the dimensionless Fourier-space
+/// solvent susceptibility `χ(k) = 1 + ρ h_vv(k)` on the same grid. For an
+/// ideal-gas solvent, use `1.0` for every k point.
 pub fn solve_3d_rism(
     solute_beta_potential: &[f64],
     solvent_susceptibility_k: &[f64],
@@ -243,15 +248,7 @@ pub fn solve_3d_rism(
         fft3d(&mut c_complex, config, false);
         for index in 0..n {
             let chi = solvent_susceptibility_k[index];
-            let denominator = 1.0 - chi * c_complex[index].re;
-            if denominator.abs() < 1e-12 {
-                return Err(SciFormError::numerical(
-                    "3D-RISM OZ denominator vanished; reduce the coupling or density",
-                ));
-            }
-            // For a one-component susceptibility the OZ solution is scalar in
-            // Fourier space; the imaginary part of c is retained.
-            h_complex[index] = c_complex[index] / Complex::new(denominator, 0.0);
+            h_complex[index] = c_complex[index] * chi;
         }
         fft3d(&mut h_complex, config, true);
         residual = 0.0;
@@ -356,11 +353,11 @@ pub fn solvent_susceptibility_k(
                     };
                 let k2 = kx * kx + ky * ky + kz * kz;
                 let value = match model {
-                    RismSolventModel::IdealGas => config.bulk_density_angstrom3,
+                    RismSolventModel::IdealGas => 1.0,
                     RismSolventModel::Gaussian {
                         correlation_length_angstrom,
                     } => {
-                        config.bulk_density_angstrom3
+                        1.0 + config.bulk_density_angstrom3
                             * (-0.5
                                 * k2
                                 * correlation_length_angstrom
@@ -433,11 +430,15 @@ fn fft3d(data: &mut [Complex<f64>], config: &RismConfig, inverse: bool) {
             }
         }
     }
-    if inverse {
-        let norm = 1.0 / (nx * ny * nz) as f64;
-        for value in data.iter_mut() {
-            *value *= norm;
-        }
+    let volume = config.box_length_angstrom.powi(3);
+    let n_grid = (nx * ny * nz) as f64;
+    let scale = if inverse {
+        1.0 / volume
+    } else {
+        volume / n_grid
+    };
+    for value in data.iter_mut() {
+        *value *= scale;
     }
 }
 
@@ -469,8 +470,8 @@ mod tests {
     }
 
     #[test]
-    fn zero_susceptibility_gives_the_closure_of_the_bare_potential() {
-        // χ = 0 ⇒ h = c ⇒ t = 0 ⇒ g = KH(-βu) exactly, on both KH branches.
+    fn ideal_gas_susceptibility_gives_the_closure_of_the_bare_potential() {
+        // χ = 1 ⇒ h = c ⇒ t = 0 ⇒ g = KH(-βu) exactly, on both KH branches.
         let config = RismConfig {
             nx: 4,
             ny: 4,
@@ -480,7 +481,7 @@ mod tests {
         };
         let n = config.n_grid();
         let potential: Vec<f64> = (0..n).map(|i| 2.0 * (i as f64 / n as f64) - 1.0).collect();
-        let result = solve_3d_rism(&potential, &vec![0.0; n], &config).unwrap();
+        let result = solve_3d_rism(&potential, &vec![1.0; n], &config).unwrap();
         assert!(result.converged);
         for (u, g) in potential.iter().zip(&result.g) {
             let exact = if -u <= 0.0 { (-u).exp() } else { 1.0 - u };
@@ -508,7 +509,7 @@ mod tests {
                 -2.0 * (-r2 / 0.02).exp()
             })
             .collect();
-        let chi = vec![0.0; n];
+        let chi = vec![1.0; n];
         let result = solve_3d_rism(&potential, &chi, &config).unwrap();
         assert!(result.max_g > 1.0, "max g = {}", result.max_g);
     }
@@ -523,12 +524,7 @@ mod tests {
             ..RismConfig::default()
         };
         let n = config.n_grid();
-        let result = solve_3d_rism(
-            &vec![0.0; n],
-            &vec![config.bulk_density_angstrom3; n],
-            &config,
-        )
-        .unwrap();
+        let result = solve_3d_rism(&vec![0.0; n], &vec![1.0; n], &config).unwrap();
         assert_eq!(result.shape, [4, 6, 8]);
         assert!((result.mean_g - 1.0).abs() < 1e-8);
     }
@@ -537,9 +533,67 @@ mod tests {
     fn ideal_gas_susceptibility_is_constant() {
         let config = RismConfig::default();
         let values = solvent_susceptibility_k(&config, RismSolventModel::IdealGas).unwrap();
-        assert!(values
+        assert!(values.iter().all(|value| (*value - 1.0).abs() < 1e-15));
+    }
+
+    #[test]
+    fn correlated_solvent_satisfies_3d_rism_oz_and_kh() {
+        let config = RismConfig {
+            nx: 8,
+            ny: 8,
+            nz: 8,
+            box_length_angstrom: 12.0,
+            max_iterations: 200,
+            mixing: 0.4,
+            tolerance: 1e-9,
+            ..RismConfig::default()
+        };
+        let n = config.n_grid();
+        // Asymmetric 3D potential so Im[c(k)] is non-zero.
+        let mut potential = Vec::with_capacity(n);
+        for z in 0..8 {
+            for y in 0..8 {
+                for x in 0..8 {
+                    let dx = x as f64 / 8.0 - 0.35;
+                    let dy = y as f64 / 8.0 - 0.45;
+                    let dz = z as f64 / 8.0 - 0.6;
+                    let r2 = dx * dx + dy * dy + dz * dz;
+                    potential.push(-1.2 * (-r2 / 0.04).exp());
+                }
+            }
+        }
+        let chi = solvent_susceptibility_k(
+            &config,
+            RismSolventModel::Gaussian {
+                correlation_length_angstrom: 2.0,
+            },
+        )
+        .unwrap();
+        let result = solve_3d_rism(&potential, &chi, &config).unwrap();
+        assert!(result.converged);
+        let max_t = result
+            .h
             .iter()
-            .all(|value| (*value - config.bulk_density_angstrom3).abs() < 1e-15));
+            .zip(&result.c)
+            .map(|(h, c)| (h - c).abs())
+            .fold(0.0f64, f64::max);
+        assert!(max_t > 1e-4, "expected non-trivial indirect correlation t");
+
+        let mut h_k: Vec<Complex<f64>> = result.h.iter().map(|&v| Complex::new(v, 0.0)).collect();
+        let mut c_k: Vec<Complex<f64>> = result.c.iter().map(|&v| Complex::new(v, 0.0)).collect();
+        fft3d(&mut h_k, &config, false);
+        fft3d(&mut c_k, &config, false);
+
+        let max_imag_c = c_k.iter().map(|v| v.im.abs()).fold(0.0f64, f64::max);
+        assert!(max_imag_c > 1e-3, "expected non-zero Im[c(k)]");
+
+        let max_oz_err = h_k
+            .iter()
+            .zip(c_k.iter())
+            .zip(chi.iter())
+            .map(|((h, c), &x)| (*h - *c * x).norm())
+            .fold(0.0f64, f64::max);
+        assert!(max_oz_err < 1e-6, "OZ residual = {max_oz_err}");
     }
 
     #[test]

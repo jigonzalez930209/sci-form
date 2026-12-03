@@ -796,54 +796,86 @@ fn void_grid(
     (void, clearance)
 }
 
-/// Whether any void cluster spans the cell in at least one lattice
-/// direction (6-connectivity with periodic wrap edges).
+/// Whether any void cluster percolates periodically across at least one
+/// lattice image (6-connectivity with periodic wrap edges).
 ///
-/// A cluster percolates along x if it contains voxels at both faces
-/// ix = 0 and ix = nx - 1 (likewise y, z). Directions with fewer than 3
-/// grid divisions are skipped (a single voxel trivially touches both
-/// faces there).
+/// Tracks unwrapped integer cell offsets `(dx, dy, dz)` during BFS/DFS from
+/// each cluster seed. A cluster percolates if and only if it reaches the same
+/// voxel at two distinct periodic image offsets.
 fn void_percolates(void: &[bool], nx: usize, ny: usize, nz: usize) -> bool {
     let n = void.len();
-    let mut visited = vec![false; n];
+    let mut offset: Vec<Option<[i32; 3]>> = vec![None; n];
     let idx = |ix: usize, iy: usize, iz: usize| (ix * ny + iy) * nz + iz;
 
     for start in 0..n {
-        if !void[start] || visited[start] {
+        if !void[start] || offset[start].is_some() {
             continue;
         }
-        // BFS this cluster, tracking touched faces.
+        offset[start] = Some([0, 0, 0]);
         let mut stack = vec![start];
-        visited[start] = true;
-        let (mut x0, mut x1, mut y0, mut y1, mut z0, mut z1) =
-            (false, false, false, false, false, false);
         while let Some(cur) = stack.pop() {
+            let cur_off = offset[cur].unwrap();
             let iz = cur % nz;
             let iy = (cur / nz) % ny;
             let ix = cur / (ny * nz);
-            x0 |= ix == 0;
-            x1 |= ix + 1 == nx;
-            y0 |= iy == 0;
-            y1 |= iy + 1 == ny;
-            z0 |= iz == 0;
-            z1 |= iz + 1 == nz;
-            let nb = [
-                idx((ix + 1) % nx, iy, iz),
-                idx((ix + nx - 1) % nx, iy, iz),
-                idx(ix, (iy + 1) % ny, iz),
-                idx(ix, (iy + ny - 1) % ny, iz),
-                idx(ix, iy, (iz + 1) % nz),
-                idx(ix, iy, (iz + nz - 1) % nz),
+
+            let (px, px_off) = if ix + 1 == nx {
+                (0, [1, 0, 0])
+            } else {
+                (ix + 1, [0, 0, 0])
+            };
+            let (mx, mx_off) = if ix == 0 {
+                (nx - 1, [-1, 0, 0])
+            } else {
+                (ix - 1, [0, 0, 0])
+            };
+            let (py, py_off) = if iy + 1 == ny {
+                (0, [0, 1, 0])
+            } else {
+                (iy + 1, [0, 0, 0])
+            };
+            let (my, my_off) = if iy == 0 {
+                (ny - 1, [0, -1, 0])
+            } else {
+                (iy - 1, [0, 0, 0])
+            };
+            let (pz, pz_off) = if iz + 1 == nz {
+                (0, [0, 0, 1])
+            } else {
+                (iz + 1, [0, 0, 0])
+            };
+            let (mz, mz_off) = if iz == 0 {
+                (nz - 1, [0, 0, -1])
+            } else {
+                (iz - 1, [0, 0, 0])
+            };
+
+            let neighbors = [
+                (idx(px, iy, iz), px_off),
+                (idx(mx, iy, iz), mx_off),
+                (idx(ix, py, iz), py_off),
+                (idx(ix, my, iz), my_off),
+                (idx(ix, iy, pz), pz_off),
+                (idx(ix, iy, mz), mz_off),
             ];
-            for &m in &nb {
-                if void[m] && !visited[m] {
-                    visited[m] = true;
-                    stack.push(m);
+            for (m, step_off) in neighbors {
+                if !void[m] {
+                    continue;
+                }
+                let next_off = [
+                    cur_off[0] + step_off[0],
+                    cur_off[1] + step_off[1],
+                    cur_off[2] + step_off[2],
+                ];
+                match offset[m] {
+                    None => {
+                        offset[m] = Some(next_off);
+                        stack.push(m);
+                    }
+                    Some(prev) if prev != next_off => return true,
+                    Some(_) => {}
                 }
             }
-        }
-        if (nx >= 3 && x0 && x1) || (ny >= 3 && y0 && y1) || (nz >= 3 && z0 && z1) {
-            return true;
         }
     }
     false
@@ -1140,5 +1172,46 @@ mod tests {
         ] {
             assert!(bad.validate().is_err());
         }
+    }
+
+    #[test]
+    fn isolated_pocket_straddling_periodic_boundary_does_not_percolate() {
+        let (nx, ny, nz) = (6, 6, 6);
+        let idx = |ix: usize, iy: usize, iz: usize| (ix * ny + iy) * nz + iz;
+        let mut void = vec![false; nx * ny * nz];
+        void[idx(0, 2, 2)] = true;
+        void[idx(5, 2, 2)] = true;
+        assert!(!void_percolates(&void, nx, ny, nz));
+    }
+
+    #[test]
+    fn straight_channel_percolates() {
+        let (nx, ny, nz) = (6, 6, 6);
+        let idx = |ix: usize, iy: usize, iz: usize| (ix * ny + iy) * nz + iz;
+        let mut void = vec![false; nx * ny * nz];
+        for ix in 0..nx {
+            void[idx(ix, 2, 2)] = true;
+        }
+        assert!(void_percolates(&void, nx, ny, nz));
+    }
+
+    #[test]
+    fn winding_periodic_channel_percolates() {
+        let (nx, ny, nz) = (6, 6, 6);
+        let idx = |ix: usize, iy: usize, iz: usize| (ix * ny + iy) * nz + iz;
+        let mut void = vec![false; nx * ny * nz];
+        for (ix, iy) in [
+            (0, 2),
+            (0, 3),
+            (1, 3),
+            (2, 3),
+            (2, 2),
+            (3, 2),
+            (4, 2),
+            (5, 2),
+        ] {
+            void[idx(ix, iy, 2)] = true;
+        }
+        assert!(void_percolates(&void, nx, ny, nz));
     }
 }

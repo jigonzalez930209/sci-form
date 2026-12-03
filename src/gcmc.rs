@@ -1434,6 +1434,7 @@ fn ewald_energy(
     let background =
         -std::f64::consts::PI / (2.0 * volume * alpha * alpha) * charge_sum * charge_sum;
     COULOMB_KCAL_ANGSTROM * (energy + self_energy + background)
+        - guests.len() as f64 * intramolecular_coulomb(sites)
 }
 
 fn reciprocal_lattice(cell: &UnitCell) -> [[f64; 3]; 3] {
@@ -1460,16 +1461,34 @@ fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
 }
 
 fn random_rotation(rng: &mut StdRng) -> [[f64; 3]; 3] {
-    let a = rng.gen::<f64>() * std::f64::consts::TAU;
-    let b = rng.gen::<f64>() * std::f64::consts::TAU;
-    let c = rng.gen::<f64>() * std::f64::consts::TAU;
-    let (sa, ca) = a.sin_cos();
-    let (sb, cb) = b.sin_cos();
-    let (sc, cc) = c.sin_cos();
+    // Shoemake (1992) uniform quaternion sampling on SO(3) (Haar measure).
+    let u1 = rng.gen::<f64>();
+    let u2 = rng.gen::<f64>() * std::f64::consts::TAU;
+    let u3 = rng.gen::<f64>() * std::f64::consts::TAU;
+    let s1 = (1.0 - u1).sqrt();
+    let s2 = u1.sqrt();
+    let (su2, cu2) = u2.sin_cos();
+    let (su3, cu3) = u3.sin_cos();
+    let qx = s1 * su2;
+    let qy = s1 * cu2;
+    let qz = s2 * su3;
+    let qw = s2 * cu3;
     [
-        [cb * cc, -cb * sc, sb],
-        [sa * sb * cc + ca * sc, -sa * sb * sc + ca * cc, -sa * cb],
-        [-ca * sb * cc + sa * sc, ca * sb * sc + sa * cc, ca * cb],
+        [
+            1.0 - 2.0 * (qy * qy + qz * qz),
+            2.0 * (qx * qy - qw * qz),
+            2.0 * (qx * qz + qw * qy),
+        ],
+        [
+            2.0 * (qx * qy + qw * qz),
+            1.0 - 2.0 * (qx * qx + qz * qz),
+            2.0 * (qy * qz - qw * qx),
+        ],
+        [
+            2.0 * (qx * qz - qw * qy),
+            2.0 * (qy * qz + qw * qx),
+            1.0 - 2.0 * (qx * qx + qy * qy),
+        ],
     ]
 }
 
@@ -1946,5 +1965,116 @@ mod tests {
             relative * 100.0
         );
         assert!(point.n_samples >= 10_000);
+    }
+
+    #[test]
+    fn ewald_fallback_matches_fast_for_multisite_charged_guest() {
+        let framework = GcmcFramework {
+            cell: UnitCell::cubic(20.0),
+            atoms: vec![
+                LennardJonesAtom {
+                    position: [4.0, 4.0, 4.0],
+                    epsilon_kcal_mol: 0.0,
+                    sigma_angstrom: 1.0,
+                    charge: 0.5,
+                },
+                LennardJonesAtom {
+                    position: [12.0, 12.0, 12.0],
+                    epsilon_kcal_mol: 0.0,
+                    sigma_angstrom: 1.0,
+                    charge: -0.5,
+                },
+            ],
+        };
+        let guest = GuestModel {
+            sites: vec![
+                GuestSite {
+                    offset_angstrom: [0.0, 0.0, 0.0],
+                    epsilon_kcal_mol: 0.0,
+                    sigma_angstrom: 1.0,
+                    charge: 0.7,
+                },
+                GuestSite {
+                    offset_angstrom: [-1.16, 0.0, 0.0],
+                    epsilon_kcal_mol: 0.0,
+                    sigma_angstrom: 1.0,
+                    charge: -0.35,
+                },
+                GuestSite {
+                    offset_angstrom: [1.16, 0.0, 0.0],
+                    epsilon_kcal_mol: 0.0,
+                    sigma_angstrom: 1.0,
+                    charge: -0.35,
+                },
+            ],
+            ..GuestModel::single_site(0.0, 1.0, 0.0)
+        };
+        let sites = guest.interaction_sites();
+        let guests = vec![
+            GuestMolecule::new([8.0, 9.0, 10.0]),
+            GuestMolecule {
+                center: [14.0, 5.0, 7.0],
+                rotation: [[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+            },
+        ];
+        let config = GcmcConfig {
+            electrostatics: GcmcElectrostatics::Ewald(EwaldConfig {
+                alpha_angstrom_inv: 0.3,
+                k_max: 3,
+                real_cutoff_angstrom: 8.0,
+            }),
+            ..GcmcConfig::default()
+        };
+        let GcmcElectrostatics::Ewald(ewald) = &config.electrostatics else {
+            unreachable!()
+        };
+        let host = EwaldHost::new(&framework, ewald);
+        let host_only = ewald_energy(&framework, &sites, &[], &config);
+        let full = ewald_energy(&framework, &sites, &guests, &config);
+        let fast = ewald_energy_fast(&framework, &sites, &guests, &config, &host);
+        assert!(
+            (fast - (full - host_only)).abs() < 1e-9,
+            "fast={fast}, full-host={}",
+            full - host_only
+        );
+    }
+
+    #[test]
+    fn random_rotation_is_proper_orthogonal_and_haar_isotropic() {
+        let mut rng = StdRng::seed_from_u64(12345);
+        let n_samples = 20_000usize;
+        let mut mean = [0.0f64; 3];
+        let mut mean_sq = [0.0f64; 3];
+        for _ in 0..n_samples {
+            let r = random_rotation(&mut rng);
+            // Check R^T R == I and det(R) == +1.
+            for i in 0..3 {
+                for j in 0..3 {
+                    let dot = (0..3).map(|k| r[k][i] * r[k][j]).sum::<f64>();
+                    let expected = if i == j { 1.0 } else { 0.0 };
+                    assert!((dot - expected).abs() < 1e-12);
+                }
+            }
+            let det = r[0][0] * (r[1][1] * r[2][2] - r[1][2] * r[2][1])
+                - r[0][1] * (r[1][0] * r[2][2] - r[1][2] * r[2][0])
+                + r[0][2] * (r[1][0] * r[2][1] - r[1][1] * r[2][0]);
+            assert!((det - 1.0).abs() < 1e-12);
+
+            // Rotate [0, 0, 1] -> third column of R.
+            let v = [r[0][2], r[1][2], r[2][2]];
+            for axis in 0..3 {
+                mean[axis] += v[axis];
+                mean_sq[axis] += v[axis] * v[axis];
+            }
+        }
+        for axis in 0..3 {
+            let m = mean[axis] / n_samples as f64;
+            let m2 = mean_sq[axis] / n_samples as f64;
+            assert!(m.abs() < 0.03, "axis {axis} mean={m}");
+            assert!(
+                (m2 - 1.0 / 3.0).abs() < 0.02,
+                "axis {axis} second moment={m2}"
+            );
+        }
     }
 }

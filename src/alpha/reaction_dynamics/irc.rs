@@ -102,54 +102,44 @@ fn compute_ts_mode(
     let n = coords.len();
     let h = 0.005; // finite difference step (Å)
 
-    // Compute reference gradient
-    let mut g0 = vec![0.0f64; n];
-    crate::dynamics::neb_energy_and_gradient(backend, smiles, elements, mol, coords, &mut g0)?;
+    // Compute Hessian rows using central differences — each displacement is independent
+    let eval_row = |i: usize| -> Result<Vec<f64>, String> {
+        let mut x_plus = coords.to_vec();
+        x_plus[i] += h;
+        let mut g_plus = vec![0.0f64; n];
+        crate::dynamics::neb_energy_and_gradient(
+            backend,
+            smiles,
+            elements,
+            mol,
+            &x_plus,
+            &mut g_plus,
+        )?;
 
-    // Compute Hessian rows in parallel — each displacement is independent
+        let mut x_minus = coords.to_vec();
+        x_minus[i] -= h;
+        let mut g_minus = vec![0.0f64; n];
+        crate::dynamics::neb_energy_and_gradient(
+            backend,
+            smiles,
+            elements,
+            mol,
+            &x_minus,
+            &mut g_minus,
+        )?;
+
+        Ok((0..n)
+            .map(|j| (g_plus[j] - g_minus[j]) / (2.0 * h))
+            .collect())
+    };
+
     #[cfg(feature = "parallel")]
     let hessian_rows: Vec<Result<Vec<f64>, String>> = {
         use rayon::prelude::*;
-        (0..n)
-            .into_par_iter()
-            .map(|i| {
-                let mut x_plus = coords.to_vec();
-                x_plus[i] += h;
-                let mut g_plus = vec![0.0f64; n];
-                crate::dynamics::neb_energy_and_gradient(
-                    backend,
-                    smiles,
-                    elements,
-                    mol,
-                    &x_plus,
-                    &mut g_plus,
-                )?;
-                // Central difference: H_ij ≈ (g_j(x+h_i) - g_j(x)) / h
-                let row: Vec<f64> = (0..n).map(|j| (g_plus[j] - g0[j]) / h).collect();
-                Ok(row)
-            })
-            .collect()
+        (0..n).into_par_iter().map(eval_row).collect()
     };
     #[cfg(not(feature = "parallel"))]
-    let hessian_rows: Vec<Result<Vec<f64>, String>> = {
-        (0..n)
-            .map(|i| {
-                let mut x_plus = coords.to_vec();
-                x_plus[i] += h;
-                let mut g_plus = vec![0.0f64; n];
-                crate::dynamics::neb_energy_and_gradient(
-                    backend,
-                    smiles,
-                    elements,
-                    mol,
-                    &x_plus,
-                    &mut g_plus,
-                )?;
-                let row: Vec<f64> = (0..n).map(|j| (g_plus[j] - g0[j]) / h).collect();
-                Ok(row)
-            })
-            .collect()
-    };
+    let hessian_rows: Vec<Result<Vec<f64>, String>> = (0..n).map(eval_row).collect();
 
     let mut hessian = vec![0.0f64; n * n];
     for (i, row_result) in hessian_rows.into_iter().enumerate() {
@@ -159,53 +149,47 @@ fn compute_ts_mode(
         }
     }
 
-    // Symmetrise
-    for i in 0..n {
-        for j in (i + 1)..n {
-            let avg = 0.5 * (hessian[i * n + j] + hessian[j * n + i]);
-            hessian[i * n + j] = avg;
-            hessian[j * n + i] = avg;
-        }
+    let masses = atomic_masses(elements);
+    lowest_mass_weighted_eigenvector(&hessian, &masses)
+}
+
+/// Symmetrize, mass-weight, and find the eigenvector corresponding to the
+/// lowest (most negative) eigenvalue of `hessian` (`n × n` row-major).
+fn lowest_mass_weighted_eigenvector(hessian: &[f64], masses: &[f64]) -> Result<Vec<f64>, String> {
+    let n = 3 * masses.len();
+    if hessian.len() != n * n || n == 0 {
+        return Err(format!(
+            "Hessian size {} does not match 3 * {} masses",
+            hessian.len(),
+            masses.len()
+        ));
     }
 
-    // Mass-weight the Hessian
-    let masses = atomic_masses(elements);
+    let mut h_mw = vec![0.0f64; n * n];
     for i in 0..n {
         let mi = masses[i / 3].sqrt();
-        for j in 0..n {
+        for j in i..n {
             let mj = masses[j / 3].sqrt();
-            hessian[i * n + j] /= mi * mj;
+            let avg = 0.5 * (hessian[i * n + j] + hessian[j * n + i]) / (mi * mj);
+            h_mw[i * n + j] = avg;
+            h_mw[j * n + i] = avg;
         }
     }
 
-    // Find the eigenvector with the lowest eigenvalue
-    // Use power iteration on -H to find the largest eigenvalue of -H = most negative of H
-    let mut v = vec![0.0f64; n];
-    // Initialise with a random-ish direction
-    for i in 0..n {
-        v[i] = ((i as f64 + 1.0) * 0.618).sin();
-    }
+    let mat = nalgebra::DMatrix::from_row_slice(n, n, &h_mw);
+    let eigen = nalgebra::SymmetricEigen::new(mat);
+
+    let (min_idx, _) = eigen
+        .eigenvalues
+        .iter()
+        .enumerate()
+        .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        .ok_or_else(|| "empty Hessian eigensystem".to_string())?;
+
+    let mut v: Vec<f64> = (0..n)
+        .map(|i| eigen.eigenvectors[(i, min_idx)] / masses[i / 3].sqrt())
+        .collect();
     normalise(&mut v);
-
-    let neg_hessian: Vec<f64> = hessian.iter().map(|&x| -x).collect();
-
-    for _ in 0..200 {
-        let mut new_v = vec![0.0f64; n];
-        for i in 0..n {
-            for j in 0..n {
-                new_v[i] += neg_hessian[i * n + j] * v[j];
-            }
-        }
-        normalise(&mut new_v);
-        v = new_v;
-    }
-
-    // Un-mass-weight the eigenvector
-    for i in 0..n {
-        v[i] /= masses[i / 3].sqrt();
-    }
-    normalise(&mut v);
-
     Ok(v)
 }
 
@@ -346,4 +330,61 @@ fn atomic_masses(elements: &[u8]) -> Vec<f64> {
             _ => z as f64 * 2.0, // rough estimate
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn orthonormal_basis_6x6() -> nalgebra::DMatrix<f64> {
+        let mut raw = nalgebra::DMatrix::<f64>::zeros(6, 6);
+        for i in 0..6 {
+            for j in 0..6 {
+                raw[(i, j)] = ((i as f64 + 1.0) * (j as f64 + 1.37)).sin();
+            }
+        }
+        let qr = raw.qr();
+        qr.q()
+    }
+
+    #[test]
+    fn lowest_ts_mode_recovers_negative_eigenvalue_not_largest_positive() {
+        let q = orthonormal_basis_6x6();
+        let eigenvalues = [-2.0, 10.0, 50.0, 200.0, 500.0, 1000.0];
+
+        // Uniform masses: H_mw == H, so the TS mode is column 0 of Q.
+        let mut h_uniform = vec![0.0; 36];
+        for i in 0..6 {
+            for j in 0..6 {
+                let mut val = 0.0;
+                for k in 0..6 {
+                    val += q[(i, k)] * eigenvalues[k] * q[(j, k)];
+                }
+                h_uniform[i * 6 + j] = val;
+            }
+        }
+        let mode_u = lowest_mass_weighted_eigenvector(&h_uniform, &[1.0, 1.0]).unwrap();
+        let dot_u: f64 = (0..6).map(|i| mode_u[i] * q[(i, 0)]).sum::<f64>().abs();
+        assert!(dot_u > 1.0 - 1e-10, "expected -2.0 mode, got dot={dot_u}");
+
+        // Non-uniform masses: H_ij = sqrt(m_i) * H_mw_ij * sqrt(m_j), so
+        // un-mass-weighted mode is proportional to M^(-1/2) * q_0.
+        let masses: [f64; 2] = [1.008, 15.999];
+        let mut h_nonunif = vec![0.0; 36];
+        for i in 0..6 {
+            let mi = masses[i / 3].sqrt();
+            for j in 0..6 {
+                let mj = masses[j / 3].sqrt();
+                h_nonunif[i * 6 + j] = mi * h_uniform[i * 6 + j] * mj;
+            }
+        }
+        let mode_nu = lowest_mass_weighted_eigenvector(&h_nonunif, &masses).unwrap();
+        let mut expected: Vec<f64> = (0..6).map(|i| q[(i, 0)] / masses[i / 3].sqrt()).collect();
+        normalise(&mut expected);
+        let dot_nu: f64 = (0..6).map(|i| mode_nu[i] * expected[i]).sum::<f64>().abs();
+        assert!(
+            dot_nu > 1.0 - 1e-10,
+            "expected mass-weighted -2.0 mode, got dot={dot_nu}"
+        );
+    }
 }

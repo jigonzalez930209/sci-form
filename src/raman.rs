@@ -218,16 +218,22 @@ pub fn compute_raman_spectrum(
         let minus = displaced(elements, positions_angstrom, &q, -config.step_angstrom)?;
         let alpha_plus = compute_polarizability(elements, &plus)?;
         let alpha_minus = compute_polarizability(elements, &minus)?;
-        let isotropic_derivative =
-            (alpha_plus.isotropic - alpha_minus.isotropic) / (2.0 * config.step_angstrom);
-        let anisotropy_derivative =
-            (alpha_plus.anisotropy - alpha_minus.anisotropy) / (2.0 * config.step_angstrom);
-        let activity = 45.0 * isotropic_derivative * isotropic_derivative
-            + 7.0 * anisotropy_derivative * anisotropy_derivative;
-        let denominator = 45.0 * isotropic_derivative * isotropic_derivative
-            + 4.0 * anisotropy_derivative * anisotropy_derivative;
-        let depolarization = if denominator.abs() > 1e-30 {
-            3.0 * anisotropy_derivative * anisotropy_derivative / denominator
+        // `q` was normalized in Cartesian space by `norm = 1/sqrt(mu_k)`, so
+        // displacing by `±step_angstrom` along `q_hat` corresponds to `±dq`
+        // in mass-weighted normal-mode coordinates Q_k.
+        let dq = config.step_angstrom / norm;
+        let two_dq = 2.0 * dq;
+        let mut d_alpha = [[0.0_f64; 3]; 3];
+        for i in 0..3 {
+            for j in 0..3 {
+                d_alpha[i][j] = (alpha_plus.tensor[i][j] - alpha_minus.tensor[i][j]) / two_dq;
+            }
+        }
+        let (alpha_prime, gamma_prime_sq) = placzek_invariants(&d_alpha);
+        let activity = 45.0 * alpha_prime * alpha_prime + 7.0 * gamma_prime_sq;
+        let denominator = 45.0 * alpha_prime * alpha_prime + 4.0 * gamma_prime_sq;
+        let depolarization = if denominator > 1e-30 {
+            3.0 * gamma_prime_sq / denominator
         } else {
             0.0
         };
@@ -278,6 +284,16 @@ fn displaced(
     Ok(result)
 }
 
+/// Placzek invariants `(α', γ'²)` from the 3×3 polarizability derivative
+/// tensor `∂α_ij / ∂Q_k`.
+fn placzek_invariants(d: &[[f64; 3]; 3]) -> (f64, f64) {
+    let alpha_prime = (d[0][0] + d[1][1] + d[2][2]) / 3.0;
+    let gamma_prime_sq = 0.5
+        * ((d[0][0] - d[1][1]).powi(2) + (d[1][1] - d[2][2]).powi(2) + (d[2][2] - d[0][0]).powi(2))
+        + 3.0 * (d[0][1].powi(2) + d[0][2].powi(2) + d[1][2].powi(2));
+    (alpha_prime, gamma_prime_sq)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,7 +328,29 @@ mod tests {
         let result =
             compute_raman_spectrum("O", &[8, 1, 1], &water, &RamanConfig::default()).unwrap();
         assert!(!result.modes.is_empty());
-        assert!(result.modes.iter().all(|mode| mode.activity.is_finite()));
+        assert_eq!(result.modes.len(), 3);
+        for mode in &result.modes {
+            assert!(mode.activity.is_finite() && mode.activity >= 0.0);
+            assert!(
+                mode.depolarization.is_finite()
+                    && (0.0..=0.75 + 1e-12).contains(&mode.depolarization),
+                "depolarization out of range: {}",
+                mode.depolarization
+            );
+        }
+    }
+
+    #[test]
+    fn placzek_invariants_capture_pure_anisotropic_mode() {
+        let d = [[0.0, 1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 0.0]];
+        let (alpha_prime, gamma_prime_sq) = placzek_invariants(&d);
+        assert!(alpha_prime.abs() < 1e-15);
+        assert!((gamma_prime_sq - 3.0).abs() < 1e-15);
+        let activity = 45.0 * alpha_prime * alpha_prime + 7.0 * gamma_prime_sq;
+        let depol =
+            3.0 * gamma_prime_sq / (45.0 * alpha_prime * alpha_prime + 4.0 * gamma_prime_sq);
+        assert!((activity - 21.0).abs() < 1e-12);
+        assert!((depol - 0.75).abs() < 1e-12);
     }
 
     #[test]

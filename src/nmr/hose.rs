@@ -135,8 +135,8 @@ pub fn generate_hose_codes(mol: &Molecule, max_radius: usize) -> Vec<HoseCode> {
                 continue;
             }
 
-            // Sort frontier entries for deterministic output
-            let mut sphere_parts: BTreeSet<String> = BTreeSet::new();
+            // Sort frontier entries for deterministic output (preserving multiplicity)
+            let mut sphere_parts: Vec<String> = Vec::new();
             let mut next_frontier: Vec<(NodeIndex, BondOrder)> = Vec::new();
 
             for (node, bond_order) in &current_frontier {
@@ -149,7 +149,7 @@ pub fn generate_hose_codes(mol: &Molecule, max_radius: usize) -> Vec<HoseCode> {
                 let elem = mol.graph[*node].element;
                 let sym = element_symbol(elem);
                 let bond_sym = bond_symbol(*bond_order);
-                sphere_parts.insert(format!("{}{}", bond_sym, sym));
+                sphere_parts.push(format!("{}{}", bond_sym, sym));
 
                 // Collect next frontier
                 for edge in mol.graph.edges(*node) {
@@ -164,7 +164,8 @@ pub fn generate_hose_codes(mol: &Molecule, max_radius: usize) -> Vec<HoseCode> {
                 }
             }
 
-            spheres.push(sphere_parts.into_iter().collect::<Vec<_>>().join(","));
+            sphere_parts.sort();
+            spheres.push(sphere_parts.join(","));
             current_frontier = next_frontier;
         }
 
@@ -287,9 +288,32 @@ pub fn predict_shift_from_hose(hose_code: &HoseCode, nucleus: u8) -> Option<Hose
         _ => return None,
     };
 
-    // Try matching from highest radius down to 1
+    // Pass 1: exact prefix or canonical sphere-1 multiset match.
     for radius in (1..=hose_code.spheres.len().saturating_sub(1)).rev() {
-        // Build the HOSE prefix up to this radius
+        let prefix = format!(
+            "{}/{}",
+            hose_code.spheres[0],
+            hose_code.spheres[1..=radius].join("/")
+        );
+        let prefix_s1 = canonical_sphere1(&prefix);
+
+        for &(pattern, shift) in &database {
+            if prefix == pattern || (prefix_s1.is_some() && prefix_s1 == canonical_sphere1(pattern))
+            {
+                return Some(HoseShiftLookup {
+                    atom_index: hose_code.atom_index,
+                    element: nucleus,
+                    shift_ppm: shift,
+                    matched_hose: pattern.to_string(),
+                    match_radius: radius,
+                    confidence: 0.5 + 0.1 * radius as f64,
+                });
+            }
+        }
+    }
+
+    // Pass 2: substring / fuzzy sphere-1 fallback.
+    for radius in (1..=hose_code.spheres.len().saturating_sub(1)).rev() {
         let prefix = format!(
             "{}/{}",
             hose_code.spheres[0],
@@ -314,6 +338,15 @@ pub fn predict_shift_from_hose(hose_code: &HoseCode, nucleus: u8) -> Option<Hose
     }
 
     None
+}
+
+fn canonical_sphere1(hose: &str) -> Option<(&str, Vec<&str>)> {
+    let mut parts = hose.split('/');
+    let center = parts.next()?;
+    let sphere1 = parts.next()?;
+    let mut tokens: Vec<&str> = sphere1.split(',').collect();
+    tokens.sort_unstable();
+    Some((center, tokens))
 }
 
 // ─── External HOSE database (NMRShiftDB2 / SDBS exports) ────────────────────
@@ -757,5 +790,39 @@ mod tests {
         assert_eq!(db.entries[0].shift_ppm, 0.9);
         assert_eq!(db.entries[1].element, 6);
         assert_eq!(db.entries[1].count, 25);
+    }
+
+    #[test]
+    fn hose_preserves_neighbor_multiplicity_and_distinguishes_c13_environments() {
+        let ethanol = Molecule::from_smiles("CCO").unwrap();
+        let eth_codes = generate_hose_codes(&ethanol, 2);
+        let c_codes: Vec<&HoseCode> = eth_codes.iter().filter(|c| c.element == 6).collect();
+        assert_eq!(c_codes[0].spheres[1], "C,H,H,H");
+        assert_eq!(c_codes[1].spheres[1], "C,H,H,O");
+
+        let isobutane = Molecule::from_smiles("CC(C)C").unwrap();
+        let iso_codes = generate_hose_codes(&isobutane, 2);
+        let methyl_c = iso_codes
+            .iter()
+            .find(|c| c.element == 6 && c.spheres[1] == "C,H,H,H")
+            .unwrap();
+        let methine_c = iso_codes
+            .iter()
+            .find(|c| c.element == 6 && c.spheres[1] == "C,C,C,H")
+            .unwrap();
+
+        let propane = Molecule::from_smiles("CCC").unwrap();
+        let prop_codes = generate_hose_codes(&propane, 2);
+        let methylene_c = prop_codes
+            .iter()
+            .find(|c| c.element == 6 && c.spheres[1] == "C,C,H,H")
+            .unwrap();
+
+        let s_methyl = predict_shift_from_hose(methyl_c, 6).unwrap().shift_ppm;
+        let s_methylene = predict_shift_from_hose(methylene_c, 6).unwrap().shift_ppm;
+        let s_methine = predict_shift_from_hose(methine_c, 6).unwrap().shift_ppm;
+        assert!((s_methyl - 15.0).abs() < 1e-12, "got {s_methyl}");
+        assert!((s_methylene - 25.0).abs() < 1e-12, "got {s_methylene}");
+        assert!((s_methine - 35.0).abs() < 1e-12, "got {s_methine}");
     }
 }

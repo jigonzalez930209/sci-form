@@ -486,7 +486,7 @@ fn f107_rism_ideal_limit_is_exact() {
             }
         }
     }
-    let chi = vec![0.0; beta_u.len()];
+    let chi = vec![1.0; beta_u.len()];
     let result = sci_form::solve_3d_rism(&beta_u, &chi, &config).unwrap();
     assert!(result.converged);
     let error = max_abs(beta_u.iter().zip(&result.g).map(|(u, g)| {
@@ -494,6 +494,24 @@ fn f107_rism_ideal_limit_is_exact() {
         let exact = if d <= 0.0 { d.exp() } else { 1.0 + d };
         g - exact
     }));
+
+    let correlated_chi = sci_form::rism::solvent_susceptibility_k(
+        &config,
+        sci_form::rism::RismSolventModel::Gaussian {
+            correlation_length_angstrom: 2.0,
+        },
+    )
+    .unwrap();
+    let correlated = sci_form::solve_3d_rism(&beta_u, &correlated_chi, &config).unwrap();
+    assert!(correlated.converged);
+    let max_t = correlated
+        .h
+        .iter()
+        .zip(&correlated.c)
+        .map(|(h, c)| (h - c).abs())
+        .fold(0.0f64, f64::max);
+    assert!(max_t > 1e-4, "expected non-trivial indirect correlation");
+
     gate(Row {
         ficha: "F107",
         observable: "ideal_limit_kh_closure",
@@ -504,7 +522,7 @@ fn f107_rism_ideal_limit_is_exact() {
         n_cases: beta_u.len(),
         level: "L0",
         units: "1",
-        reference: "analytic: chi = 0 gives g = KH(-beta u)",
+        reference: "analytic: chi = 1 gives g = KH(-beta u)",
         notes: "",
     });
 }

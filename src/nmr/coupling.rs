@@ -312,7 +312,8 @@ pub fn predict_j_couplings(mol: &crate::graph::Molecule, positions: &[[f64; 3]])
                 // ³J vicinal coupling (H-X-Y-H pathway)
                 let x_elem = mol.graph[p1].element;
                 let y_elem = mol.graph[p2].element;
-                let params = get_karplus_params_for_bond(x_elem, y_elem, mol.graph[bond].order);
+                let bond_order = mol.graph[bond].order;
+                let params = get_karplus_params_for_bond(x_elem, y_elem, bond_order);
 
                 let j_hz = if has_3d {
                     let phi = dihedral_angle(
@@ -321,7 +322,37 @@ pub fn predict_j_couplings(mol: &crate::graph::Molecule, positions: &[[f64; 3]])
                         &positions[p2.index()],
                         &positions[h2],
                     );
-                    params.evaluate(phi)
+                    if x_elem == 6
+                        && y_elem == 6
+                        && matches!(bond_order, crate::graph::BondOrder::Single)
+                    {
+                        let mut substituents = Vec::new();
+                        for (center, other_center, exclude_h, other_h) in
+                            [(p1, p2, h1_idx, h2), (p2, p1, h2_idx, h1)]
+                        {
+                            for nb in mol.graph.neighbors(center) {
+                                if nb == other_center || nb == exclude_h {
+                                    continue;
+                                }
+                                let dchi = huggins_dchi(mol.graph[nb].element);
+                                if dchi == 0.0 {
+                                    continue;
+                                }
+                                let sub_phi = dihedral_angle(
+                                    &positions[nb.index()],
+                                    &positions[center.index()],
+                                    &positions[other_center.index()],
+                                    &positions[other_h],
+                                );
+                                // +1 for anti (|dihedral| > 90°), -1 for gauche.
+                                let xi = if sub_phi.cos() < 0.0 { 1.0 } else { -1.0 };
+                                substituents.push((dchi, xi));
+                            }
+                        }
+                        hla_coupling(phi, &substituents)
+                    } else {
+                        params.evaluate(phi)
+                    }
                 } else {
                     // Fallback: average vicinal value
                     7.0
@@ -684,5 +715,40 @@ mod tests {
         for c in &couplings {
             assert_eq!(c.n_bonds, 2, "Methane H-H should be 2-bond (geminal)");
         }
+    }
+
+    #[test]
+    fn test_predict_j_couplings_uses_hla_substituents_in_3d() {
+        let ethane = crate::graph::Molecule::from_smiles("CC").unwrap();
+        let chloroethane = crate::graph::Molecule::from_smiles("CCCl").unwrap();
+
+        let pos_ethane = crate::embed("CC", 42).coords;
+        let pos_chloro = crate::embed("CCCl", 42).coords;
+        let pts_e: Vec<[f64; 3]> = pos_ethane
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let pts_c: Vec<[f64; 3]> = pos_chloro
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+
+        let j_eth: Vec<f64> = predict_j_couplings(&ethane, &pts_e)
+            .into_iter()
+            .filter(|c| c.n_bonds == 3)
+            .map(|c| c.j_hz)
+            .collect();
+        let j_chl: Vec<f64> = predict_j_couplings(&chloroethane, &pts_c)
+            .into_iter()
+            .filter(|c| c.n_bonds == 3)
+            .map(|c| c.j_hz)
+            .collect();
+
+        let mean_eth = j_eth.iter().sum::<f64>() / j_eth.len() as f64;
+        let mean_chl = j_chl.iter().sum::<f64>() / j_chl.len() as f64;
+        assert!(
+            (mean_eth - mean_chl).abs() > 0.05,
+            "expected HLA substituent shift between ethane ({mean_eth}) and chloroethane ({mean_chl})"
+        );
     }
 }

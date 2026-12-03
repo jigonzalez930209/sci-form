@@ -774,12 +774,12 @@ fn predict_n_shift(mol: &Molecule, n_idx: NodeIndex) -> (f64, String, f64) {
     if is_aromatic {
         // Pyridine-type N: ~300-330 ppm
         (310.0, "aromatic_N".to_string(), 0.55)
-    } else if has_double {
-        // Imine N=C: ~300-350 ppm
-        (320.0, "imine_N=C".to_string(), 0.50)
     } else if heavy_neighbors.contains(&8) && has_double {
         // Nitro: ~370 ppm
         (370.0, "nitro_N".to_string(), 0.50)
+    } else if has_double {
+        // Imine N=C: ~300-350 ppm
+        (320.0, "imine_N=C".to_string(), 0.50)
     } else if n_h == 0 && heavy_neighbors.len() >= 3 {
         // Tertiary amine: ~30-50 ppm
         (40.0, "tertiary_amine_N".to_string(), 0.55)
@@ -1335,5 +1335,17 @@ mod tests {
         assert!((shifted.shift_ppm - 4.321).abs() < 1e-12);
         assert!(shifted.environment.starts_with("HOSE:"));
         assert!(result.notes.iter().any(|note| note.contains("overrode")));
+    }
+
+    #[test]
+    fn nitromethane_predicts_nitro_n_shift() {
+        let mol = Molecule::from_smiles("C[N+](=O)[O-]").unwrap();
+        let n_idx = (0..mol.graph.node_count())
+            .map(NodeIndex::new)
+            .find(|&idx| mol.graph[idx].element == 7)
+            .unwrap();
+        let (shift, env, _) = predict_n_shift(&mol, n_idx);
+        assert_eq!(env, "nitro_N");
+        assert!((shift - 370.0).abs() < 1e-12);
     }
 }
