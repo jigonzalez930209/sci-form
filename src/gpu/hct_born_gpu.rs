@@ -160,6 +160,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let rho_i = rho[i];
+    let or_i = max(rho_i - 0.009, 0.1);
     let pos_i = positions[i];
     var integral: f32 = 0.0;
 
@@ -172,29 +173,32 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         let dx = pos_i.x - pos_j.x;
         let dy = pos_i.y - pos_j.y;
         let dz = pos_i.z - pos_j.z;
-        let rij = sqrt(dx * dx + dy * dy + dz * dz);
-        let scaled_rj = rho[j] * scale[j];
-
-        if (rij > rho_i + scaled_rj) {
-            let denom1 = max(rij - scaled_rj, 1e-10);
-            let denom2 = rij + scaled_rj;
-            let denom3 = max(abs(rij * rij - scaled_rj * scaled_rj), 1e-10);
-            var ljr: f32 = 0.0;
-            if (rij > scaled_rj && scaled_rj > 1e-10) {
-                ljr = log(rij / scaled_rj);
-            }
-            integral += 0.5 * (1.0 / denom1 - 1.0 / denom2)
-                + scaled_rj * ljr / (2.0 * rij * max(denom3, 1e-10));
-        } else if (rij + rho_i > scaled_rj) {
-            let denom = max(abs(rij - scaled_rj), 1e-10);
-            integral += 0.5 * (1.0 / denom - 1.0 / (rij + scaled_rj));
+        let r = sqrt(dx * dx + dy * dy + dz * dz);
+        if (r < 1e-10) {
+            continue;
         }
+        let sr2 = max(rho[j] * scale[j] - 0.009, 0.1);
+        if (r + sr2 < or_i) {
+            continue;
+        }
+
+        let u = r + sr2;
+        let l = max(or_i, abs(r - sr2));
+        let inv_l = 1.0 / l;
+        let inv_u = 1.0 / u;
+        let c = select(0.0, 2.0 * (1.0 / or_i - inv_l), sr2 >= r + or_i);
+        integral += 0.5 * (
+            inv_l - inv_u
+            + 0.25 * (inv_u * inv_u - inv_l * inv_l) * (r - sr2 * sr2 / r)
+            + 0.5 * log(l / u) / r
+            + c
+        );
     }
 
-    let inv_r = 1.0 / rho_i - integral;
+    let inv_r = 1.0 / or_i - integral;
     var born_r: f32;
     if (inv_r > 1e-10) {
-        born_r = 1.0 / inv_r;
+        born_r = min(1.0 / inv_r, 50.0);
     } else {
         born_r = 50.0;
     }

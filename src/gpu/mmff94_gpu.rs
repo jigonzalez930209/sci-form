@@ -120,17 +120,15 @@ pub fn compute_mmff94_nonbonded_gpu(
     params.extend_from_slice(&0u32.to_ne_bytes());
     params.extend_from_slice(&0u32.to_ne_bytes());
 
-    // Output: two fixed-point accumulators (vdW, electrostatic) in units of
-    // 1/MMFF94_FIXED_POINT_SCALE kcal/mol. WGSL has no atomic float add, so
-    // the kernel reduces within each workgroup and then performs a single
-    // signed integer atomic add per workgroup.
-    let n_output = 2; // [total_vdw_fixed, total_elec_fixed]
-    let output_bytes = vec![0u8; n_output * 4];
-
     let n_pairs = n_atoms * (n_atoms - 1) / 2;
     // Tune the dispatch to the device limits instead of a fixed workgroup size.
     let (_wg_size, wg_count) =
         GpuMemoryBudget::webgpu_default().optimal_1d_dispatch(n_pairs as u32);
+
+    // Output: two f32 partials (vdW, electrostatic) per workgroup, summed in f64 on host
+    // to avoid i32 fixed-point overflow at ±32,768 kcal/mol.
+    let n_output = (wg_count as usize) * 2;
+    let output_bytes = vec![0u8; n_output * 4];
 
     let descriptor = ComputeDispatchDescriptor {
         label: "MMFF94 non-bonded".to_string(),
@@ -164,14 +162,27 @@ pub fn compute_mmff94_nonbonded_gpu(
     let mut result = ctx.run_compute(&descriptor)?;
     let bytes = result.outputs.pop().ok_or("No output from MMFF94 kernel")?;
 
-    if bytes.len() < 8 {
+    if bytes.len() < n_output * 4 {
         return Err("Insufficient output from MMFF94 kernel".to_string());
     }
 
-    let vdw_fixed = i32::from_ne_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as f64;
-    let elec_fixed = i32::from_ne_bytes([bytes[4], bytes[5], bytes[6], bytes[7]]) as f64;
-    let vdw = vdw_fixed / MMFF94_FIXED_POINT_SCALE;
-    let elec = elec_fixed / MMFF94_FIXED_POINT_SCALE;
+    let mut vdw = 0.0f64;
+    let mut elec = 0.0f64;
+    for wg in 0..(wg_count as usize) {
+        let base = wg * 8;
+        vdw += f32::from_ne_bytes([
+            bytes[base],
+            bytes[base + 1],
+            bytes[base + 2],
+            bytes[base + 3],
+        ]) as f64;
+        elec += f32::from_ne_bytes([
+            bytes[base + 4],
+            bytes[base + 5],
+            bytes[base + 6],
+            bytes[base + 7],
+        ]) as f64;
+    }
 
     Ok(Mmff94GpuResult {
         total_energy: vdw + elec,
@@ -395,6 +406,7 @@ pub fn compute_mmff94_nonbonded_with_report(
 /// least-significant bit). 2^16 gives a 1.5e-5 kcal/mol resolution, and the
 /// per-workgroup reduction keeps the number of atomic additions small enough
 /// that the accumulated rounding error stays well below 1e-2 kcal/mol.
+#[allow(dead_code)]
 pub const MMFF94_FIXED_POINT_SCALE: f64 = 65_536.0;
 
 #[cfg(feature = "experimental-gpu")]
@@ -414,15 +426,12 @@ struct Params {
 @group(0) @binding(0) var<storage, read> atoms: array<Atom>;
 @group(0) @binding(1) var<storage, read> exclusions: array<u32>;
 @group(0) @binding(2) var<uniform> params: Params;
-@group(0) @binding(3) var<storage, read_write> output: array<atomic<i32>>;
+@group(0) @binding(3) var<storage, read_write> output: array<f32>;
 
-// Per-workgroup partial sums. WGSL has no atomic float add, so each
-// workgroup first reduces its 64 lanes in shared memory and then performs a
-// single signed integer atomic add per component.
+// Per-workgroup partial sums. Each workgroup reduces its 64 lanes in shared
+// memory and writes two f32 partials (vdW, elec) for host f64 summation.
 var<workgroup> wg_vdw: array<f32, 64>;
 var<workgroup> wg_elec: array<f32, 64>;
-
-const FIXED_POINT_SCALE: f32 = 65536.0;
 
 fn pair_to_ij(pair_idx: u32, n: u32) -> vec2<u32> {
     // Convert linear pair index to (i, j) with i < j
@@ -444,6 +453,7 @@ fn pair_to_ij(pair_idx: u32, n: u32) -> vec2<u32> {
 fn main(
     @builtin(global_invocation_id) gid: vec3<u32>,
     @builtin(local_invocation_id) lid: vec3<u32>,
+    @builtin(workgroup_id) wg_id: vec3<u32>,
 ) {
     let n = params.n_atoms;
     let n_pairs = n * (n - 1u) / 2u;
@@ -503,10 +513,10 @@ fn main(
         stride = stride >> 1u;
     }
 
-    // One signed fixed-point atomic add per workgroup and component.
+    // Write per-workgroup f32 partials for host f64 summation.
     if (lid.x == 0u) {
-        atomicAdd(&output[0], i32(round(wg_vdw[0] * FIXED_POINT_SCALE)));
-        atomicAdd(&output[1], i32(round(wg_elec[0] * FIXED_POINT_SCALE)));
+        output[wg_id.x * 2u] = wg_vdw[0];
+        output[wg_id.x * 2u + 1u] = wg_elec[0];
     }
 }
 "#;

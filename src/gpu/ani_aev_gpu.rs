@@ -42,22 +42,16 @@ pub fn compute_radial_aev_gpu(
         return Err("System too small for GPU dispatch".to_string());
     }
 
+    if eta.is_empty() || rs.is_empty() {
+        return Err("eta and rs must be non-empty".to_string());
+    }
+
     let n_radial = eta.len() * rs.len();
     let output_len = n * n_species * n_radial;
 
     let species_f32: Vec<f32> = species.iter().map(|&s| s as f32).collect();
     let eta_f32: Vec<f32> = eta.iter().map(|&v| v as f32).collect();
     let rs_f32: Vec<f32> = rs.iter().map(|&v| v as f32).collect();
-
-    // Pad eta/rs to fixed sizes (max 16 each)
-    let mut eta_padded = [0.0f32; 16];
-    let mut rs_padded = [0.0f32; 16];
-    for (i, &v) in eta_f32.iter().enumerate().take(16) {
-        eta_padded[i] = v;
-    }
-    for (i, &v) in rs_f32.iter().enumerate().take(16) {
-        rs_padded[i] = v;
-    }
 
     let params = pack_uniform_values(&[
         UniformValue::U32(n as u32),
@@ -89,12 +83,12 @@ pub fn compute_radial_aev_gpu(
             ComputeBindingDescriptor {
                 label: "eta".to_string(),
                 kind: ComputeBindingKind::StorageReadOnly,
-                bytes: f32_slice_to_bytes(&eta_padded),
+                bytes: f32_slice_to_bytes(&eta_f32),
             },
             ComputeBindingDescriptor {
                 label: "rs".to_string(),
                 kind: ComputeBindingKind::StorageReadOnly,
-                bytes: f32_slice_to_bytes(&rs_padded),
+                bytes: f32_slice_to_bytes(&rs_f32),
             },
             ComputeBindingDescriptor {
                 label: "params".to_string(),

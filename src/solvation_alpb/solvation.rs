@@ -91,11 +91,9 @@ pub fn compute_alpb_solvation(
     let born = compute_born_radii(elements, positions, config.probe_radius)?;
 
     let eps = config.solvent_dielectric;
-    let prefactor = -0.5 * (1.0 - 1.0 / eps);
+    let beta = 1.0 / eps;
 
-    let mut e_gb = 0.0;
-    let mut e_coulomb = 0.0;
-
+    let mut gb_raw = 0.0;
     for i in 0..n {
         for j in i..n {
             let dx = positions[i][0] - positions[j][0];
@@ -105,31 +103,48 @@ pub fn compute_alpb_solvation(
 
             let f = gb_kernel(r_ij, born.radii[i], born.radii[j]);
             let factor = if i == j { 1.0 } else { 2.0 };
-
-            e_gb += factor * charges[i] * charges[j] / f;
-
-            if i != j && r_ij > 1e-10 {
-                e_coulomb += factor * charges[i] * charges[j] / r_ij;
-            }
+            gb_raw += factor * charges[i] * charges[j] / f;
         }
     }
 
-    e_gb *= prefactor;
-
-    // ALPB correction (Klamt scheme)
-    let klamt_a = 0.571412;
-    let (alpb_factor, e_alpb) = if (eps - 1.0).abs() < 1e-12 {
-        (0.0, 0.0)
+    // Sigalov–Fenley–Onufriev (2005) ALPB:
+    // ΔG_el = -0.5 * (1 - β) / (1 + α·β) * (Σ_{ij} q_i q_j / f_GB + (α·β / A) * Q_tot²)
+    let alpha = 0.571412;
+    let alpb_factor = if (eps - 1.0).abs() < 1e-12 {
+        0.0
     } else {
-        let x = if e_coulomb.abs() > 1e-15 {
-            e_gb / (prefactor * e_coulomb)
-        } else {
-            1.0
-        };
-        let af = (eps - 1.0) / (eps + klamt_a * x.abs().max(0.01));
-        let e = e_gb * af / ((eps - 1.0) / eps);
-        (af, e)
+        1.0 / (1.0 + alpha * beta)
     };
+    let q_tot: f64 = charges.iter().sum();
+    let mut com = [0.0f64; 3];
+    let mut total_mass = 0.0f64;
+    for (i, &z) in elements.iter().enumerate() {
+        let m = (z as f64).max(1.0);
+        total_mass += m;
+        com[0] += m * positions[i][0];
+        com[1] += m * positions[i][1];
+        com[2] += m * positions[i][2];
+    }
+    com[0] /= total_mass;
+    com[1] /= total_mass;
+    com[2] /= total_mass;
+    let rg_sq: f64 = elements
+        .iter()
+        .enumerate()
+        .map(|(i, &z)| {
+            let m = (z as f64).max(1.0);
+            let dx = positions[i][0] - com[0];
+            let dy = positions[i][1] - com[1];
+            let dz = positions[i][2] - com[2];
+            m * (dx * dx + dy * dy + dz * dz)
+        })
+        .sum::<f64>()
+        / total_mass;
+    let mean_born = born.radii.iter().sum::<f64>() / n as f64;
+    let a_size = ((5.0 / 3.0) * rg_sq).sqrt().max(mean_born).max(1.0);
+
+    let e_alpb =
+        -0.5 * (1.0 - beta) * alpb_factor * (gb_raw + (alpha * beta / a_size) * q_tot * q_tot);
 
     // Coulomb constant in kcal·Å/e²: e²·Nₐ / (4π ε₀) ≈ 332.06
     let coulomb_kcal_ang = 332.063;
@@ -288,5 +303,34 @@ mod tests {
         let err = compute_alpb_solvation(&elements, &positions, &charges, &config)
             .expect_err("a short charge vector must be rejected");
         assert!(err.contains("charges has 1 values"), "{}", err);
+    }
+
+    #[test]
+    fn alpb_monopole_ion_includes_alpha_beta_size_term() {
+        let elements = [17u8];
+        let positions = [[0.0, 0.0, 0.0]];
+        let charges = [-1.0];
+        let r_water = compute_alpb_solvation(
+            &elements,
+            &positions,
+            &charges,
+            &AlpbConfig {
+                solvent_dielectric: 78.5,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let r_low = compute_alpb_solvation(
+            &elements,
+            &positions,
+            &charges,
+            &AlpbConfig {
+                solvent_dielectric: 4.0,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        assert!(r_water.electrostatic_energy < r_low.electrostatic_energy);
+        assert!(r_low.alpb_factor < r_water.alpb_factor);
     }
 }

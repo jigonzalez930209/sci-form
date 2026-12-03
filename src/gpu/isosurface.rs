@@ -20,7 +20,7 @@
 //! that ∫|ψ|²dV = 1).
 
 use super::backend_report::IsosurfaceReport;
-use super::marching_cubes::{marching_cubes_cpu, smooth_mesh_normals, McOutput};
+use super::marching_cubes::{smooth_mesh_normals, McOutput};
 use super::orbital_grid::{evaluate_orbital_with_report, GridParams};
 use crate::scf::basis::BasisSet;
 use nalgebra::DMatrix;
@@ -94,11 +94,20 @@ pub fn generate_orbital_isosurface(
     let (grid, grid_report) =
         evaluate_orbital_with_report(basis, mo_coefficients, orbital_index, &params);
 
-    let mut positive = marching_cubes_cpu(&grid.values, &grid.params, config.isovalue);
+    let (mut positive, _) = super::marching_cubes::marching_cubes_with_report(
+        &grid.values,
+        &grid.params,
+        config.isovalue,
+    );
 
     let mut negative = if config.both_lobes {
         let neg_values: Vec<f64> = grid.values.iter().map(|v| -v).collect();
-        marching_cubes_cpu(&neg_values, &grid.params, config.isovalue)
+        super::marching_cubes::marching_cubes_with_report(
+            &neg_values,
+            &grid.params,
+            config.isovalue,
+        )
+        .0
     } else {
         McOutput {
             vertices: Vec::new(),

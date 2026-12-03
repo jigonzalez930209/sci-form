@@ -511,3 +511,109 @@ fn edl_profiles_match_cpu() {
         "EDL profile mismatch: {worst_profile:e}"
     );
 }
+
+#[test]
+fn alpb_born_radii_gpu_matches_cpu_on_benzene() {
+    let Some(ctx) = gpu_context("ALPB Born radii") else {
+        return;
+    };
+    let (elements, positions) = benzene();
+    let cpu = sci_form::solvation_alpb::compute_born_radii(&elements, &positions, 1.4).unwrap();
+    let gpu =
+        sci_form::gpu::alpb_born_gpu::compute_born_radii_gpu(&ctx, &elements, &positions, 1.4)
+            .unwrap();
+    let diff = max_abs_diff(&cpu.radii, &gpu.radii);
+    assert!(diff < 1e-3, "ALPB Born GPU vs CPU max diff = {diff:e}");
+}
+
+#[test]
+fn hct_born_radii_gpu_is_finite_and_positive() {
+    let Some(ctx) = gpu_context("HCT Born radii") else {
+        return;
+    };
+    let (elements, positions) = benzene();
+    let gpu = sci_form::gpu::hct_born_gpu::compute_hct_born_radii_gpu(&ctx, &elements, &positions)
+        .unwrap();
+    assert_eq!(gpu.len(), elements.len());
+    for (i, &r) in gpu.iter().enumerate() {
+        assert!(r.is_finite() && r > 0.5 && r <= 50.0, "atom {i} r={r}");
+    }
+}
+
+#[test]
+fn ani_radial_aev_gpu_is_finite_and_handles_gt16_rs() {
+    let Some(ctx) = gpu_context("ANI radial AEV") else {
+        return;
+    };
+    let (elements, positions) = benzene();
+    let species: Vec<u32> = elements
+        .iter()
+        .map(|&z| if z == 6 { 1 } else { 0 })
+        .collect();
+    let eta = [19.7];
+    let rs: Vec<f64> = (0..20).map(|i| 0.8 + 0.2 * i as f64).collect();
+    let aevs = sci_form::gpu::ani_aev_gpu::compute_radial_aev_gpu(
+        &ctx, &species, &positions, &eta, &rs, 5.2, 4,
+    )
+    .unwrap();
+    assert_eq!(aevs.len(), elements.len() * 4 * rs.len());
+    assert!(aevs.iter().all(|v| v.is_finite() && *v >= 0.0));
+}
+
+#[test]
+fn mmff94_nonbonded_gpu_matches_cpu_on_cluster() {
+    let Some(ctx) = gpu_context("MMFF94 nonbonded") else {
+        return;
+    };
+    let (base_el, base_pos) = benzene();
+    let mut elements = Vec::new();
+    let mut positions = Vec::new();
+    // Tile 5 benzene molecules (60 atoms >= GPU_DISPATCH_THRESHOLD=50).
+    for copy in 0..5 {
+        let shift = copy as f64 * 4.0;
+        elements.extend_from_slice(&base_el);
+        for p in &base_pos {
+            positions.push([p[0] + shift, p[1], p[2]]);
+        }
+    }
+    let n = elements.len();
+    let coords: Vec<f64> = positions.iter().flat_map(|p| *p).collect();
+    let charges: Vec<f64> = elements
+        .iter()
+        .map(|&z| if z == 6 { -0.15 } else { 0.15 })
+        .collect();
+    let vdw_radii: Vec<f64> = elements
+        .iter()
+        .map(|&z| if z == 6 { 1.9 } else { 1.4 })
+        .collect();
+    let vdw_epsilon: Vec<f64> = elements
+        .iter()
+        .map(|&z| if z == 6 { 0.06 } else { 0.02 })
+        .collect();
+    let cpu = sci_form::gpu::mmff94_gpu::compute_mmff94_nonbonded_cpu(
+        &coords,
+        &charges,
+        &vdw_radii,
+        &vdw_epsilon,
+        &[],
+        "cpu",
+    );
+    let gpu = sci_form::gpu::mmff94_gpu::compute_mmff94_nonbonded_gpu(
+        &ctx,
+        &coords,
+        &charges,
+        &vdw_radii,
+        &vdw_epsilon,
+        &[],
+    )
+    .unwrap();
+    assert!(gpu.used_gpu);
+    let rel_err = (cpu.total_energy - gpu.total_energy).abs() / cpu.total_energy.abs().max(1.0);
+    assert!(
+        rel_err < 1e-5,
+        "MMFF94 GPU {} vs CPU {} (rel_err={rel_err:e})",
+        gpu.total_energy,
+        cpu.total_energy
+    );
+    let _ = n;
+}

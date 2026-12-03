@@ -430,19 +430,30 @@ pub fn compute_reaxff_gradient_analytic(
             }
             let radial = d_e_coul + charge_response;
 
-            // van der Waals (excluded for strongly σ-bonded pairs).
-            let bonded = bo.sigma[i][j] > BO_CUT;
+            // van der Waals (smoothly switched off for strongly σ-bonded pairs).
             let mut radial_vdw = 0.0;
-            if !bonded {
+            let bo_s = bo.sigma[i][j];
+            let (switch, dswitch) = if bo_s <= BO_CUT {
+                (1.0, 0.0)
+            } else if bo_s >= BO_CUT + 0.1 {
+                (0.0, 0.0)
+            } else {
+                let t = (bo_s - BO_CUT) / 0.1;
+                (1.0 - t * t * (3.0 - 2.0 * t), -6.0 * t * (1.0 - t) / 0.1)
+            };
+            if switch > 0.0 {
                 let (eps, r0, _) = vdw_params(elements[i], elements[j]);
                 let r_shielded = (r.powi(7) + VDW_GAMMA.powi(7)).powf(1.0 / 7.0);
                 let sigma = r0 / 2.0f64.powf(1.0 / 6.0);
                 let sr6 = (sigma / r_shielded).powi(6);
                 let e_lj = 4.0 * eps * (sr6 * sr6 - sr6);
-                energy += tap * e_lj;
+                energy += switch * tap * e_lj;
                 let dr_shielded = r.powi(6) / r_shielded.powi(6);
                 let de_lj = 4.0 * eps * 6.0 * sr6 * (1.0 - 2.0 * sr6) / r_shielded;
-                radial_vdw = tap * de_lj * dr_shielded + dtap * e_lj;
+                radial_vdw = switch * (tap * de_lj * dr_shielded + dtap * e_lj);
+                if dswitch != 0.0 {
+                    gs[i][j] += dswitch * tap * e_lj;
+                }
             }
 
             let radial = radial + radial_vdw;

@@ -90,12 +90,11 @@ pub fn compute_nonbonded_energy_excluding(
             }
 
             let tap = taper_function(r, cutoff);
-            let bonded = bo_sigma
+            let bo = bo_sigma
                 .get(i)
                 .and_then(|row| row.get(j))
                 .copied()
-                .unwrap_or(0.0)
-                > bo_cut;
+                .unwrap_or(0.0);
 
             // Shielded Coulomb (all pairs).
             let gamma_q: f64 = 0.5; // Å (shielding parameter)
@@ -104,7 +103,18 @@ pub fn compute_nonbonded_energy_excluding(
             let e_coulomb = 332.0638 * charges[i] * charges[j] / r_shield_coul;
             e_coul += tap * e_coulomb;
 
-            if bonded {
+            // Smooth C¹ Hermite switch across [bo_cut, bo_cut + 0.1]
+            let lo = bo_cut;
+            let hi = bo_cut + 0.1;
+            let switch = if bo <= lo {
+                1.0
+            } else if bo >= hi {
+                0.0
+            } else {
+                let t = (bo - lo) / (hi - lo);
+                1.0 - t * t * (3.0 - 2.0 * t)
+            };
+            if switch <= 0.0 {
                 continue;
             }
 
@@ -117,7 +127,7 @@ pub fn compute_nonbonded_energy_excluding(
             let sigma = r0 / 2.0f64.powf(1.0 / 6.0);
             let sr6 = (sigma / r_shielded).powi(6);
             let e_lj = 4.0 * eps * (sr6 * sr6 - sr6);
-            e_vdw += tap * e_lj;
+            e_vdw += switch * tap * e_lj;
         }
     }
 
@@ -183,5 +193,24 @@ mod tests {
         let elements = [1u8, 1];
         let (e_vdw, _) = compute_nonbonded_energy(&positions, &charges, &elements, 10.0);
         assert!(e_vdw > 0.0, "vdW should be repulsive at very short range");
+    }
+
+    #[test]
+    fn nonbonded_excluding_is_smooth_across_bo_cut() {
+        let positions = [0.0, 0.0, 0.0, 2.5, 0.0, 0.0];
+        let charges = [0.0, 0.0];
+        let elements = [6u8, 6];
+        let bo_cut = 0.3;
+        let eval = |bo_val: f64| {
+            let bo = vec![vec![0.0, bo_val], vec![bo_val, 0.0]];
+            compute_nonbonded_energy_excluding(&positions, &charges, &elements, 10.0, &bo, bo_cut).0
+        };
+        let e_below = eval(bo_cut - 1e-4);
+        let e_above = eval(bo_cut + 1e-4);
+        assert!(
+            (e_below - e_above).abs() < 1e-4,
+            "discontinuity across bo_cut: below={e_below}, above={e_above}"
+        );
+        assert_eq!(eval(bo_cut + 0.15), 0.0);
     }
 }

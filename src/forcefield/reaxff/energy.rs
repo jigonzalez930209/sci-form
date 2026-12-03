@@ -124,6 +124,70 @@ pub fn compute_bonded_energy(
     result
 }
 
+/// Compute continuous bond-order-weighted ReaxFF torsion energy (kcal/mol).
+pub fn compute_torsion_energy(positions_flat: &[f64], bond_orders: &[Vec<BondOrder>]) -> f64 {
+    let n = bond_orders.len();
+    let mut e_tor_total = 0.0;
+    for j in 0..n {
+        for k in (j + 1)..n {
+            let bo_jk = &bond_orders[j][k];
+            if bo_jk.total < 0.01 {
+                continue;
+            }
+            for i in 0..n {
+                if i == j || i == k {
+                    continue;
+                }
+                let bo_ij = &bond_orders[i][j];
+                if bo_ij.total < 0.01 {
+                    continue;
+                }
+                for l in 0..n {
+                    if l == i || l == j || l == k {
+                        continue;
+                    }
+                    let bo_kl = &bond_orders[k][l];
+                    if bo_kl.total < 0.01 {
+                        continue;
+                    }
+                    let omega = compute_dihedral(positions_flat, i, j, k, l);
+                    let f_bo = (1.0 - (-5.0 * bo_ij.total).exp())
+                        * (1.0 - (-5.0 * bo_jk.total).exp())
+                        * (1.0 - (-5.0 * bo_kl.total).exp());
+                    let v2 = 2.0 * bo_jk.pi;
+                    let v3 = 0.15;
+                    e_tor_total += f_bo
+                        * (0.5 * v2 * (1.0 - (2.0 * omega).cos())
+                            + 0.5 * v3 * (1.0 + (3.0 * omega).cos()));
+                }
+            }
+        }
+    }
+    e_tor_total
+}
+
+/// Compute π and ππ bond-order energy contributions (kcal/mol).
+pub fn compute_pi_bond_energy(bond_orders: &[Vec<BondOrder>], params: &ReaxffParams) -> f64 {
+    let n = params.atom_params.len().min(bond_orders.len());
+    let mut e_pi = 0.0;
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let bo = &bond_orders[i][j];
+            if bo.pi <= 0.0 && bo.pipi <= 0.0 {
+                continue;
+            }
+            let de = match params
+                .pair_params(params.atom_params[i].element, params.atom_params[j].element)
+            {
+                Some(pp) => pp.de_sigma,
+                None => params.get_bond_de(i, j),
+            };
+            e_pi += -0.5 * de * bo.pi - 0.3 * de * bo.pipi;
+        }
+    }
+    e_pi
+}
+
 /// Compute angle (radians) between atoms i-j-k.
 fn compute_angle(positions_flat: &[f64], i: usize, j: usize, k: usize) -> f64 {
     let rji = [
@@ -143,6 +207,37 @@ fn compute_angle(positions_flat: &[f64], i: usize, j: usize, k: usize) -> f64 {
 
     let cos_theta = (dot / (mag_ji * mag_jk + 1e-30)).clamp(-1.0, 1.0);
     cos_theta.acos()
+}
+
+/// Compute dihedral angle (radians) for atoms i-j-k-l.
+fn compute_dihedral(positions_flat: &[f64], i: usize, j: usize, k: usize, l: usize) -> f64 {
+    let p = |idx: usize| {
+        [
+            positions_flat[3 * idx],
+            positions_flat[3 * idx + 1],
+            positions_flat[3 * idx + 2],
+        ]
+    };
+    let (pi, pj, pk, pl) = (p(i), p(j), p(k), p(l));
+    let b1 = [pj[0] - pi[0], pj[1] - pi[1], pj[2] - pi[2]];
+    let b2 = [pk[0] - pj[0], pk[1] - pj[1], pk[2] - pj[2]];
+    let b3 = [pl[0] - pk[0], pl[1] - pk[1], pl[2] - pk[2]];
+    let cross = |a: [f64; 3], b: [f64; 3]| {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    };
+    let dot = |a: [f64; 3], b: [f64; 3]| a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    let n1 = cross(b1, b2);
+    let n2 = cross(b2, b3);
+    let b2_norm = dot(b2, b2).sqrt().max(1e-12);
+    let b2_unit = [b2[0] / b2_norm, b2[1] / b2_norm, b2[2] / b2_norm];
+    let m1 = cross(n1, b2_unit);
+    let x = dot(n1, n2);
+    let y = dot(m1, n2);
+    y.atan2(x)
 }
 
 #[cfg(test)]
@@ -205,5 +300,52 @@ mod tests {
             (sum - e.total).abs() < 1e-10,
             "component sum should equal total"
         );
+    }
+
+    #[test]
+    fn torsion_energy_prefers_staggered_over_eclipsed_and_pi_contributes() {
+        let params = ReaxffParams::default_chon();
+        let elems = [1u8, 6, 6, 1];
+        let atom_params: Vec<_> = elems
+            .iter()
+            .map(|&z| params.atom_params[params.element_index(z).unwrap()].clone())
+            .collect();
+        let mut p_eff = params.clone();
+        p_eff.atom_params = atom_params.clone();
+
+        // Staggered (180 deg) vs eclipsed (0 deg) C-C-H-H fragment
+        let staggered = [
+            -0.5, 1.0, 0.0, // H1
+            0.0, 0.0, 0.0, // C2
+            1.54, 0.0, 0.0, // C3
+            2.04, -1.0, 0.0, // H4
+        ];
+        let eclipsed = [
+            -0.5, 1.0, 0.0, // H1
+            0.0, 0.0, 0.0, // C2
+            1.54, 0.0, 0.0, // C3
+            2.04, 1.0, 0.0, // H4
+        ];
+        let bo_stag = compute_bond_orders(&staggered, &atom_params, params.cutoff);
+        let bo_eclip = compute_bond_orders(&eclipsed, &atom_params, params.cutoff);
+        let e_stag = compute_torsion_energy(&staggered, &bo_stag);
+        let e_eclip = compute_torsion_energy(&eclipsed, &bo_eclip);
+        assert!(
+            e_eclip > e_stag,
+            "expected eclipsed torsion ({e_eclip}) > staggered ({e_stag})"
+        );
+
+        // Short C=C bond has pi bond order contributing to pi bond energy
+        let c2_pos = [0.0, 0.0, 0.0, 1.34, 0.0, 0.0];
+        let c_idx = params.element_index(6).unwrap();
+        let mut c2_params = params.clone();
+        c2_params.atom_params = vec![
+            params.atom_params[c_idx].clone(),
+            params.atom_params[c_idx].clone(),
+        ];
+        let bo_c2 = compute_bond_orders(&c2_pos, &c2_params.atom_params, params.cutoff);
+        assert!(bo_c2[0][1].pi > 0.1);
+        let e_pi = compute_pi_bond_energy(&bo_c2, &c2_params);
+        assert!(e_pi < 0.0);
     }
 }

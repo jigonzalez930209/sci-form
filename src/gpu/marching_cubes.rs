@@ -150,62 +150,39 @@ pub fn marching_cubes_cpu(values: &[f64], params: &GridParams, isovalue: f64) ->
     }
 }
 
-/// Smooth vertex normals by averaging at shared positions.
+/// Smooth vertex normals by averaging at shared positions in O(N) via spatial hashing.
 pub fn smooth_mesh_normals(mesh: &mut McOutput) {
     if mesh.vertices.is_empty() {
         return;
     }
 
     let n_verts = mesh.vertices.len() / 3;
-    let tolerance = 1e-4f32;
-    let mut smoothed = vec![[0.0f32; 3]; n_verts];
+    let inv_tol = 1.0e4f64;
+    let mut buckets: std::collections::HashMap<(i64, i64, i64), [f32; 3]> =
+        std::collections::HashMap::with_capacity(n_verts);
+    let mut keys = Vec::with_capacity(n_verts);
 
     for i in 0..n_verts {
-        let pi = [
-            mesh.vertices[i * 3],
-            mesh.vertices[i * 3 + 1],
-            mesh.vertices[i * 3 + 2],
-        ];
-        let mut nx = 0.0f32;
-        let mut ny = 0.0f32;
-        let mut nz = 0.0f32;
-        let mut count = 0u32;
-
-        for j in 0..n_verts {
-            let pj = [
-                mesh.vertices[j * 3],
-                mesh.vertices[j * 3 + 1],
-                mesh.vertices[j * 3 + 2],
-            ];
-            let dx = pi[0] - pj[0];
-            let dy = pi[1] - pj[1];
-            let dz = pi[2] - pj[2];
-            if dx * dx + dy * dy + dz * dz < tolerance * tolerance {
-                nx += mesh.normals[j * 3];
-                ny += mesh.normals[j * 3 + 1];
-                nz += mesh.normals[j * 3 + 2];
-                count += 1;
-            }
-        }
-
-        if count > 0 {
-            let len = (nx * nx + ny * ny + nz * nz).sqrt();
-            if len > 1e-10 {
-                smoothed[i] = [nx / len, ny / len, nz / len];
-            } else {
-                smoothed[i] = [
-                    mesh.normals[i * 3],
-                    mesh.normals[i * 3 + 1],
-                    mesh.normals[i * 3 + 2],
-                ];
-            }
-        }
+        let key = (
+            (mesh.vertices[i * 3] as f64 * inv_tol).round() as i64,
+            (mesh.vertices[i * 3 + 1] as f64 * inv_tol).round() as i64,
+            (mesh.vertices[i * 3 + 2] as f64 * inv_tol).round() as i64,
+        );
+        let entry = buckets.entry(key).or_insert([0.0f32; 3]);
+        entry[0] += mesh.normals[i * 3];
+        entry[1] += mesh.normals[i * 3 + 1];
+        entry[2] += mesh.normals[i * 3 + 2];
+        keys.push(key);
     }
 
-    for i in 0..n_verts {
-        mesh.normals[i * 3] = smoothed[i][0];
-        mesh.normals[i * 3 + 1] = smoothed[i][1];
-        mesh.normals[i * 3 + 2] = smoothed[i][2];
+    for (i, key) in keys.iter().enumerate() {
+        let sum = buckets[key];
+        let len = (sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]).sqrt();
+        if len > 1e-10 {
+            mesh.normals[i * 3] = sum[0] / len;
+            mesh.normals[i * 3 + 1] = sum[1] / len;
+            mesh.normals[i * 3 + 2] = sum[2] / len;
+        }
     }
 }
 
