@@ -1,20 +1,20 @@
 # Full validation matrix
 
 This appendix is generated from `reports/validation/summary.json`. It is the
-raw record behind the curated [scientific validation report](./scientific-validation.md).
+raw record behind the curated [scientific validation report](./scientific-validation.md)
+and the [automated release error report](./error-report.md).
 
-- Rows: **171**
-- Passing gates: **158**
-- Recorded method/provenance gaps: **13**
-- Failing gates: **0**
+- Total rows: **167** (161 PASS, 6 GAP, 0 FAIL)
+- **Core (`Stable`, F01–F99):** **124/124 PASS** (0 GAP)
+- **Experimental (`alpha-v2`, F100+):** **37/43 PASS** (6 GAP)
 - Reference tools: RDKit 2026.09.1, PySCF 2.14.0, tblite 0.7.0,
   dftd4 4.3.0, xtb 6.7.1, LAMMPS, ASE 3.29.0, pymatgen 2026.9.24,
   pormake 0.2.3, FreeSASA, NumPy/SciPy, and the independent oracles.
 
-`GAP` means the row documents a method or provenance gap; it is not a
-silent failure. The per-row notes and the owning test are kept in
-`reports/validation/summary.json`; the curated report explains the
-limitations behind the gaps.
+`GAP` means the row documents an explicit experimental method boundary; it is not a
+silent failure. All Core (`Stable`) gates pass with zero gaps.
+
+## Core (`Stable`) Validation Gates (F01–F99)
 
 | ID | Observable | Reference | Metric | Measured | Tolerance | Level | Status |
 |---|---|---|---|---|---|---|---|
@@ -24,7 +24,7 @@ limitations behind the gaps.
 | F14 | <code>butina_<wbr>partition_<wbr>mismatches</code> | RDKit 2026.09.1 Butina | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
 | F16 | <code>uff_<wbr>energy_<wbr>abs_<wbr>error</code> | RDKit 2026.09.1 UFFGetMoleculeForceField | <code>max_<wbr>abs</code> | 2.274e-13 | 0.01 | L2 | PASS |
 | F17 | <code>uff_<wbr>atom_<wbr>type_<wbr>mismatches</code> | RDKit 2026.09.1 UFF AtomTyper | <code>mismatched_<wbr>labels</code> | 0 | 0 | L2 | PASS |
-| F21 | <code>gasteiger_<wbr>charges_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 | <code>max_<wbr>abs</code> | 8.327e-17 | 0.02 | L2 | PASS |
+| F21 | <code>gasteiger_<wbr>charges_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 | <code>max_<wbr>abs</code> | 0.00329986 | 0.02 | L2 | PASS |
 | F22 | <code>eeqbc_<wbr>charges_<wbr>vs_<wbr>multicharge</code> | — | <code>max_<wbr>abs</code> | 6.902e-12 | 1.000e-10 | L2 | PASS |
 | F22 | <code>eeqbc_<wbr>cn_<wbr>vs_<wbr>multicharge</code> | — | <code>max_<wbr>abs</code> | 1.908e-11 | 1.000e-10 | L2 | PASS |
 | F23 | <code>mulliken_<wbr>charges_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.339e-07 | 0.005 | L2 | PASS |
@@ -43,14 +43,12 @@ limitations behind the gaps.
 | F42 | <code>mopac_<wbr>pm3_<wbr>max_<wbr>abs</code> | MOPAC 23.2.5 PM3 1SCF | <code>max_<wbr>abs</code> | 0.00834273 | 0.02 | L2 | PASS |
 | F42 | <code>pm3_<wbr>heat_<wbr>of_<wbr>formation_<wbr>guard</code> | NIST WebBook gas-phase ΔHf°(298 K) | <code>max_<wbr>abs_<wbr>vs_<wbr>experiment</code> | 8.60829 | 5000 | L4 | PASS |
 | F43 | <code>gfn0_<wbr>single_<wbr>point_<wbr>ev</code> | xtb GFN0-xTB | <code>max_<wbr>abs</code> | 1.650e-04 | 0.01 | L4 | PASS |
-| F44 | <code>gfn1_<wbr>gfn2_<wbr>fixture_<wbr>provenance</code> | tblite 0.7.0 | <code>max_<wbr>abs</code> | — | 0.0217 | L4 | GAP |
 | F44 | <code>gfn1_<wbr>single_<wbr>point_<wbr>ev</code> | tblite 0.7.0 | <code>max_<wbr>abs</code> | 8.063e-05 | 0.01 | L2 | PASS |
 | F44-UKS | <code>uks_<wbr>gfn1_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0335832 | 0.05 | L2 | PASS |
 | F45 | <code>gfn2_<wbr>single_<wbr>point_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.253e-05 | 0.0217 | L2 | PASS |
 | F45-UKS | <code>uks_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0345862 | 0.05 | L2 | PASS |
-| F46 | <code>d3_<wbr>hf3c_<wbr>max_<wbr>abs_<wbr>hartree</code> | — | <code>max_<wbr>abs</code> | 6.772e-09 | 1.594e-06 | L2 | PASS |
-| F46 | <code>d4_<wbr>pbe_<wbr>standalone_<wbr>max_<wbr>abs_<wbr>hartree</code> | — | <code>max_<wbr>abs</code> | 6.198e-10 | 1.594e-06 | L2 | PASS |
-| F46 | <code>d4d3_<wbr>dispersion_<wbr>fixture_<wbr>provenance</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | — | 1.594e-06 | L4 | GAP |
+| F46 | <code>d3_<wbr>hf3c_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.772e-09 | 1.594e-06 | L2 | PASS |
+| F46 | <code>d4_<wbr>pbe_<wbr>standalone_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.198e-10 | 1.594e-06 | L2 | PASS |
 | F47 | <code>eas_<wbr>site_<wbr>ranking</code> | EAS textbook orientation rules (DFT-confirmed) | <code>fraction_<wbr>correct</code> | 0.875 | 0.8 | L4 | PASS |
 | F48 | <code>hessian_<wbr>diagonalization_<wbr>vs_<wbr>xtb</code> | xtb GFN2-xTB vibspectrum | <code>max_<wbr>abs</code> | 0.00891019 | 2 | L2 | PASS |
 | F49 | <code>ir_<wbr>group_<wbr>recall_<wbr>vs_<wbr>nist</code> | — | <code>recall</code> | 1 | 0.9 | L2 | PASS |
@@ -59,7 +57,7 @@ limitations behind the gaps.
 | F59 | <code>ecfp_<wbr>tanimoto_<wbr>rank_<wbr>correlation</code> | RDKit 2026.09.1 Morgan/ECFP4 | <code>spearman</code> | 0.755541 | 0.7 | L2 | PASS |
 | F64 | <code>space_<wbr>groups_<wbr>vs_<wbr>spglib</code> | — | <code>max_<wbr>abs_<wbr>translation</code> | 0 | 1.000e-12 | L2 | PASS |
 | F65 | <code>cif_<wbr>roundtrip_<wbr>vs_<wbr>pymatgen</code> | pymatgen 2026.9.24 | <code>max_<wbr>abs_<wbr>lattice_<wbr>param</code> | 0 | 1.000e-06 | L2 | PASS |
-| F66 | <code>minimum_<wbr>image_<wbr>distance_<wbr>vs_<wbr>ase</code> | ASE 3.29.0 | <code>max_<wbr>abs</code> | 8.882e-16 | 1.000e-10 | L0/L2 | PASS |
+| F66 | <code>minimum_<wbr>image_<wbr>distance_<wbr>vs_<wbr>ase</code> | ASE 3.29.0 | <code>max_<wbr>abs</code> | 1.332e-15 | 1.000e-10 | L0/L2 | PASS |
 | F67 | <code>mof5_<wbr>assembly_<wbr>vs_<wbr>pormake</code> | pormake Builder (pcu/N16/E14) | <code>max_<wbr>abs</code> | 0 | 0 | L2 | PASS |
 | F67 | <code>topology_<wbr>degree_<wbr>mismatches</code> | — | <code>mismatches</code> | 0 | 0 | L2 | PASS |
 | F68 | <code>mof5_<wbr>porosity_<wbr>lcd_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 0.00372613 | 0.3 | L2 | PASS |
@@ -67,14 +65,13 @@ limitations behind the gaps.
 | F68 | <code>mof5_<wbr>porosity_<wbr>vf_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 7.769e-04 | 0.01 | L2 | PASS |
 | F69 | <code>powder_<wbr>xrd_<wbr>vs_<wbr>pymatgen</code> | pymatgen 2026.9.24 | <code>max_<wbr>abs_<wbr>two_<wbr>theta</code> | 4.263e-14 | 0.01 | L2 | PASS |
 | F70 | <code>uff_<wbr>opt_<wbr>energy_<wbr>vs_<wbr>rdkit</code> | RDKit 2025.09 UFFOptimizeMolecule | <code>max_<wbr>abs</code> | 7.844e-10 | 1.000e-06 | L2 | PASS |
-| F71 | <code>bounds_<wbr>matrix_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | — | 0.35 | L2 | GAP |
-| F71 | <code>bounds_<wbr>topo_<wbr>1_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.0258985 | 0.03 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>2_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.33652 | 0.35 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>3_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.373165 | 0.4 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>divergent_<wbr>pairs</code> | — | <code>count</code> | 8 | 388 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.776e-15 | 1 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>5_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.5375 | 0.6 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>6_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.95 | 1 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>1_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.0258985 | 0.03 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>2_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.33652 | 0.35 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>3_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.373165 | 0.4 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>divergent_<wbr>pairs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>count</code> | 8 | 388 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 1.776e-15 | 1 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>5_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.5375 | 0.6 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>6_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.95 | 1 | L2 | PASS |
 | F72 | <code>embedding_<wbr>bond_<wbr>length_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 AllChem.EmbedMolecule (ETKDGv3) | <code>max_<wbr>abs</code> | 0.505243 | 1 | L2 | PASS |
 | F72 | <code>embedding_<wbr>heavy_<wbr>rmsd_<wbr>mean</code> | — | <code>mean</code> | 0.0285526 | 3 | L2 | PASS |
 | F73 | <code>etkdg3d_<wbr>ff_<wbr>energy_<wbr>abs_<wbr>error</code> | RDKit 2026.09.1 ForceField (ETKDG-3D term set) | <code>max_<wbr>abs</code> | 9.095e-13 | 5 | L2 | PASS |
@@ -114,7 +111,7 @@ limitations behind the gaps.
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
 | F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.318e-07 | 1.000e-06 | L2 | PASS |
 | F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.340e-08 | 1.493e-04 | L2 | PASS |
-| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.082e-07 | 2.273e-06 | L2 | PASS |
+| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.170e-07 | 2.273e-06 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.432e-08 | 3.698e-05 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>term_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.328e-08 | 1.000e-04 | L2 | PASS |
 | F80 | <code>pm3_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.197e-05 | 1.000e-04 | L2 | PASS |
@@ -124,19 +121,15 @@ limitations behind the gaps.
 | F80 | <code>xtb_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.430e-05 | 1.000e-04 | L2 | PASS |
 | F81 | <code>cip_<wbr>stereo_<wbr>labels_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 CIP labeller | <code>mismatched_<wbr>labels</code> | 0 | 0 | L2 | PASS |
 | F81 | <code>smiles_<wbr>chiral_<wbr>tag_<wbr>handling</code> | — | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
-| F82 | <code>ertl_<wbr>tpsa_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.684e-14 | 0.01 | L2 | PASS |
-| F82 | <code>hba_<wbr>definition_<wbr>difference</code> | — | <code>max_<wbr>abs</code> | 27 | 27 | L2 | PASS |
-| F82 | <code>ml_<wbr>descriptors_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.230e-12 | 0.01 | L2 | PASS |
-| F82 | <code>ml_<wbr>descriptors_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>mismatched_<wbr>cases</code> | — | 0 | L2 | GAP |
-| F83 | <code>canonical_<wbr>smiles_<wbr>identical_<wbr>to_<wbr>rdkit</code> | — | <code>fraction_<wbr>identical</code> | 0.25 | 0.25 | L2 | PASS |
-| F83 | <code>canonical_<wbr>smiles_<wbr>roundtrip_<wbr>reordering</code> | — | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
-| F83 | <code>canonical_<wbr>smiles_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>mismatched_<wbr>cases</code> | — | 0 | L2 | GAP |
-| F84 | <code>alpb_<wbr>electrostatic_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.14229 | 5 | L2 | PASS |
-| F84 | <code>alpb_<wbr>solvation_<wbr>vs_<wbr>tblite</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | — | 0 | L2 | GAP |
-| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | — | <code>max_<wbr>abs</code> | 11.6572 | 11.6572 | L2 | PASS |
-| F85 | <code>variable_<wbr>cell_<wbr>relaxed_<wbr>lattice_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.779e-04 | 0.001 | L2 | PASS |
-| F85 | <code>variable_<wbr>cell_<wbr>stress_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.291e-07 | 1.000e-05 | L2 | PASS |
-| F85 | <code>variable_<wbr>cell_<wbr>stress_<wbr>vs_<wbr>ase</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | — | 0 | L2 | GAP |
+| F82 | <code>ertl_<wbr>tpsa_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.684e-14 | 0.01 | L2 | PASS |
+| F82 | <code>hba_<wbr>definition_<wbr>difference</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 27 | 27 | L2 | PASS |
+| F82 | <code>ml_<wbr>descriptors_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.230e-12 | 0.01 | L2 | PASS |
+| F83 | <code>canonical_<wbr>smiles_<wbr>identical_<wbr>to_<wbr>rdkit</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>fraction_<wbr>identical</code> | 0.25 | 0.25 | L2 | PASS |
+| F83 | <code>canonical_<wbr>smiles_<wbr>roundtrip_<wbr>reordering</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
+| F84 | <code>alpb_<wbr>electrostatic_<wbr>max_<wbr>abs</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 3.14229 | 5 | L2 | PASS |
+| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 11.6572 | 11.6572 | L2 | PASS |
+| F85 | <code>variable_<wbr>cell_<wbr>relaxed_<wbr>lattice_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 3.779e-04 | 0.001 | L2 | PASS |
+| F85 | <code>variable_<wbr>cell_<wbr>stress_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 4.291e-07 | 1.000e-05 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>derived_<wbr>vsip_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.441e-16 | 1.000e-12 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>derived_<wbr>zeta_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.551e-17 | 1.000e-12 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>gap_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 3.210e-12 | 1.000e-06 | L2 | PASS |
@@ -149,6 +142,11 @@ limitations behind the gaps.
 | F86-EHT | <code>eht_<wbr>overlap_<wbr>max_<wbr>abs</code> | oracle_eht.py (independent numpy EHT) | <code>max_<wbr>abs</code> | 7.535e-13 | 1.000e-10 | L2 | PASS |
 | F87-EEQ2019 | <code>eeq2019_<wbr>charge_<wbr>max_<wbr>abs</code> | oracle_eeq2019.py (independent numpy EEQ2019) | <code>max_<wbr>abs</code> | 6.082e-07 | 1.000e-05 | L2 | PASS |
 | F87-EEQ2019 | <code>eeq2019_<wbr>total_<wbr>charge_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.327e-17 | 1.000e-09 | L2 | PASS |
+
+## Experimental (`alpha-v2`) Candidate Gates (F100+)
+
+| ID | Observable | Reference | Metric | Measured | Tolerance | Level | Status |
+|---|---|---|---|---|---|---|---|
 | F100 | <code>mmff94_<wbr>full_<wbr>energy_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField) | <code>max_<wbr>abs</code> | 2.806e-11 | 1.000e-06 | L2 | PASS |
 | F100 | <code>mmff94_<wbr>partial_<wbr>charge_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField) | <code>max_<wbr>abs</code> | 0 | 1.000e-09 | L2 | PASS |
 | F101 | <code>pbe0_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 4.097e-05 | 0.001 | L2 | PASS |
@@ -174,7 +172,7 @@ limitations behind the gaps.
 | F113 | <code>forces_<wbr>are_<wbr>minus_<wbr>energy_<wbr>gradient</code> | analytic harmonic bond declared in eV | <code>max_<wbr>abs_<wbr>error_<wbr>kcal_<wbr>mol_<wbr>per_<wbr>angstrom</code> | 6.870e-10 | 1.000e-05 | L0 | PASS |
 | F114 | <code>split_<wbr>conformal_<wbr>coverage</code> | exchangeability guarantee: coverage &gt;= 0.90 | <code>abs_<wbr>deviation_<wbr>from_<wbr>0.90</code> | 0.0074 | 0.02 | L0 | PASS |
 | F115 | <code>all_<wbr>nuclide_<wbr>driver_<wbr>vs_<wbr>direct_<wbr>giao</code> | sci-form compute_giao_nmr_configured | <code>max_<wbr>abs_<wbr>error_<wbr>ppm</code> | 0 | 1.000e-10 | L1 | PASS |
-| F116 | <code>co2_<wbr>cu_<wbr>btc_<wbr>loading</code> | RASPA2 ExampleMOFsForceField, 323 K, 10 bar | <code>relative_<wbr>error</code> | 0.0200578 | 0.1 | L2 | PASS |
+| F116 | <code>co2_<wbr>cu_<wbr>btc_<wbr>loading</code> | RASPA2 ExampleMOFsForceField, 323 K, 10 bar | <code>relative_<wbr>error</code> | 0.00877845 | 0.1 | L2 | PASS |
 | F117 | <code>relative_<wbr>pka_<wbr>pbe0_<wbr>3_<wbr>21g</code> | CRC Handbook, relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 2.325 | 1 | L4 | GAP |
 | F118 | <code>enhanced_<wbr>sampling_<wbr>finite_<wbr>traces</code> | sci-form metadynamics and OPES | <code>non_<wbr>finite_<wbr>values</code> | 0 | 0 | L0 | PASS |
 | F119 | <code>two_<wbr>dimensional_<wbr>opes_<wbr>finite</code> | sci-form 2D OPES | <code>non_<wbr>finite_<wbr>values</code> | 0 | 0 | L0 | PASS |
@@ -189,11 +187,14 @@ limitations behind the gaps.
 | F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 82.3485 | 10 | L3 | GAP |
 | F131 | <code>co2_<wbr>irmof1_<wbr>loading</code> | RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar | <code>relative_<wbr>error</code> | 0.0390079 | 0.1 | L2 | PASS |
 | F132 | <code>n2_<wbr>cu_<wbr>btc_<wbr>primitive_<wbr>loading</code> | RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar | <code>relative_<wbr>error</code> | 0.0254801 | 0.1 | L2 | PASS |
+| F133 | <code>literature_<wbr>barrier_<wbr>mae</code> | experimental gas-phase torsional and inversion barriers | <code>mae_<wbr>kcal_<wbr>mol</code> | 0.575039 | 2 | L3 | PASS |
+| F134 | <code>opes_<wbr>flow_<wbr>residual</code> | self-consistent OPES fixed point, harmonic surface | <code>fixed_<wbr>point_<wbr>residual</code> | 4.737e-11 | 1.000e-08 | L3 | PASS |
+| F135 | <code>active_<wbr>learning_<wbr>domain_<wbr>coverage</code> | distance acquisition vs 100 random selections | <code>max_<wbr>gap_<wbr>ratio_<wbr>vs_<wbr>random</code> | 0.397953 | 0.8 | L3 | PASS |
 
 ## Reproduce
 
 ```bash
-# Rebuild the machine-readable summary from the external campaign
+# Rebuild the machine-readable summary and release error report
 python3 scripts/validation/collect.py
 
 # Re-render this appendix

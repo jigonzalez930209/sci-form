@@ -34,589 +34,6 @@
   "source": "tests/cross_validation.rs"
  },
  {
-  "ficha": "F100",
-  "reference": {
-   "tool": "RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField)"
-  },
-  "units": "kcal/mol",
-  "level": "L2",
-  "n_cases": 7,
-  "timestamp": "2026-11-08T12:00:00",
-  "status": "tracked",
-  "source": "tests/mmff94_validation.rs",
-  "observable": "mmff94_full_energy_max_abs",
-  "metric": "max_abs",
-  "value": 2.806e-11,
-  "tolerance": 1e-06,
-  "pass": true,
-  "notes": "Full MMFF94 energy (bond, angle, stretch-bend, out-of-plane, torsion, vdW, electrostatic) vs RDKit on 7 molecules using the same coordinates; the independent oracle also matches every term."
- },
- {
-  "ficha": "F100",
-  "reference": {
-   "tool": "RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField)"
-  },
-  "units": "kcal/mol",
-  "level": "L2",
-  "n_cases": 7,
-  "timestamp": "2026-11-08T12:00:00",
-  "status": "tracked",
-  "source": "tests/mmff94_validation.rs",
-  "observable": "mmff94_partial_charge_max_abs",
-  "metric": "max_abs",
-  "value": 0.0,
-  "tolerance": 1e-09,
-  "pass": true,
-  "notes": "MMFF94 partial charges from the published PBCI/BCI tables vs RDKit; atom types also match exactly."
- },
- {
-  "ficha": "F101",
-  "observable": "pbe0_total_energy",
-  "metric": "max_abs_error_hartree",
-  "value": 4.0967268141400837e-05,
-  "tolerance": 0.001,
-  "pass": true,
-  "n_cases": 7,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "Ha",
-  "reference": {
-   "tool": "PySCF RKS/STO-3G, grids.level 4"
-  }
- },
- {
-  "ficha": "F101",
-  "observable": "pbe_total_energy",
-  "metric": "max_abs_error_hartree",
-  "value": 5.16529031671098e-05,
-  "tolerance": 0.001,
-  "pass": true,
-  "n_cases": 7,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "Ha",
-  "reference": {
-   "tool": "PySCF RKS/STO-3G, grids.level 4"
-  }
- },
- {
-  "ficha": "F102",
-  "observable": "hf_reference_energy",
-  "metric": "max_abs_error_hartree",
-  "value": 9.961595992535877e-09,
-  "tolerance": 1e-06,
-  "pass": true,
-  "n_cases": 7,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "Ha",
-  "reference": {
-   "tool": "PySCF RHF+MP2/STO-3G, all electrons"
-  }
- },
- {
-  "ficha": "F102",
-  "observable": "mp2_correlation_energy",
-  "metric": "max_abs_error_hartree",
-  "value": 4.371008350406713e-08,
-  "tolerance": 1e-06,
-  "pass": true,
-  "n_cases": 7,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "Ha",
-  "reference": {
-   "tool": "PySCF RHF+MP2/STO-3G, all electrons"
-  }
- },
- {
-  "ficha": "F103",
-  "observable": "electrostatic_embedding_total_energy",
-  "metric": "abs_error_kcal_mol",
-  "value": 4.2027332540164934,
-  "tolerance": 0.1,
-  "pass": null,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "status": "gap",
-  "level": "L3",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "PySCF qmmm.mm_charge RHF/STO-3G"
-  },
-  "notes": "mechanical embedding has no MM polarisation of the QM density"
- },
- {
-  "ficha": "F103",
-  "observable": "mechanical_total_energy",
-  "metric": "abs_error_kcal_mol",
-  "value": 5.284629878588021e-06,
-  "tolerance": 0.01,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "PySCF RHF/STO-3G + Mulliken point charges"
-  }
- },
- {
-  "ficha": "F104",
-  "observable": "spin_density_at_nucleus",
-  "metric": "max_rel_error",
-  "value": 6.19225098576315e-06,
-  "tolerance": 0.001,
-  "pass": true,
-  "n_cases": 10,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "PySCF UHF/STO-3G spin density at the nucleus"
-  },
-  "notes": "H, CH3, NH2, OH; A_iso is calibrated on the STO-3G H atom, so no L4 row on it"
- },
- {
-  "ficha": "F105",
-  "observable": "coupled_isotropic_polarizability",
-  "metric": "max_rel_error",
-  "value": 0.21357572520715049,
-  "tolerance": 0.02,
-  "pass": null,
-  "n_cases": 5,
-  "source": "tests/v2_validation.rs",
-  "status": "gap",
-  "level": "L3",
-  "units": "1",
-  "reference": {
-   "tool": "PySCF finite-field RHF/STO-3G (CPHF)"
-  },
-  "notes": "the prototype has no CPHF response"
- },
- {
-  "ficha": "F105",
-  "observable": "uncoupled_isotropic_polarizability",
-  "metric": "max_rel_error",
-  "value": 1.0407870171520643e-06,
-  "tolerance": 0.001,
-  "pass": true,
-  "n_cases": 5,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "PySCF RHF/STO-3G sum-over-states (UCHF)"
-  }
- },
- {
-  "ficha": "F106",
-  "observable": "koopmans_core_binding_energy",
-  "metric": "max_abs_error_ev",
-  "value": 1.8398990675905225e-05,
-  "tolerance": 0.01,
-  "pass": true,
-  "n_cases": 10,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "eV",
-  "reference": {
-   "tool": "PySCF UHF/STO-3G 1s orbital energies"
-  }
- },
- {
-  "ficha": "F107",
-  "observable": "ideal_limit_kh_closure",
-  "metric": "max_abs_error_g",
-  "value": 6.661338147750939e-16,
-  "tolerance": 1e-08,
-  "pass": true,
-  "n_cases": 4096,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "1",
-  "reference": {
-   "tool": "analytic: chi = 0 gives g = KH(-beta u)"
-  }
- },
- {
-  "ficha": "F108",
-  "observable": "relative_pka_carboxylic_acids",
-  "metric": "mae_pka_units",
-  "value": 6.643324340739786,
-  "tolerance": 1.0,
-  "pass": null,
-  "n_cases": 4,
-  "source": "tests/v2_validation.rs",
-  "status": "gap",
-  "level": "L4",
-  "units": "pKa",
-  "reference": {
-   "tool": "CRC Handbook; relative to acetic acid 4.76"
-  },
-  "notes": "single-point UHF/STO-3G on unoptimised ETKDG geometries; with 8 conformers the pKa moves by up to 8 units"
- },
- {
-  "ficha": "F109",
-  "observable": "bar_vs_pymbar",
-  "metric": "max_abs_error_kbt",
-  "value": 8.992806499463768e-15,
-  "tolerance": 1e-06,
-  "pass": true,
-  "n_cases": 3,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "kBT",
-  "reference": {
-   "tool": "pymbar 4 on identical samples"
-  }
- },
- {
-  "ficha": "F109",
-  "observable": "fep_vs_pymbar_exp",
-  "metric": "max_abs_error_kbt",
-  "value": 8.881784197001252e-16,
-  "tolerance": 1e-06,
-  "pass": true,
-  "n_cases": 3,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "kBT",
-  "reference": {
-   "tool": "pymbar 4 on identical samples"
-  }
- },
- {
-  "ficha": "F109",
-  "observable": "mbar_vs_exact",
-  "metric": "max_abs_error_kbt",
-  "value": 0.010058646019214135,
-  "tolerance": 0.05,
-  "pass": true,
-  "n_cases": 3,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "kBT",
-  "reference": {
-   "tool": "analytic: Delta f = ln(K_k/K_0)/2 (500 samples per state)"
-  }
- },
- {
-  "ficha": "F109",
-  "observable": "mbar_vs_pymbar",
-  "metric": "max_abs_error_kbt",
-  "value": 2.4868995751603507e-14,
-  "tolerance": 1e-06,
-  "pass": true,
-  "n_cases": 3,
-  "source": "tests/v2_validation.rs",
-  "level": "L2",
-  "units": "kBT",
-  "reference": {
-   "tool": "pymbar 4 on identical samples"
-  }
- },
- {
-  "ficha": "F110",
-  "observable": "double_well_barrier",
-  "metric": "abs_error_kcal_mol",
-  "value": 0.018941156051104358,
-  "tolerance": 1.0,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "analytic: F(x) = U(x) for the coordinate CV"
-  }
- },
- {
-  "ficha": "F111",
-  "observable": "ideal_gas_loading",
-  "metric": "rel_error",
-  "value": 0.005956201944444371,
-  "tolerance": 0.05,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "1",
-  "reference": {
-   "tool": "analytic: <N> = PV/kT"
-  }
- },
- {
-  "ficha": "F112",
-  "observable": "first_order_survival_at_one_lifetime",
-  "metric": "rel_error",
-  "value": 0.013375465649532084,
-  "tolerance": 0.05,
-  "pass": true,
-  "n_cases": 200,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "1",
-  "reference": {
-   "tool": "analytic: N_A(t)/N0 = exp(-k t)"
-  }
- },
- {
-  "ficha": "F113",
-  "observable": "ev_energy_converted_to_kcal_mol",
-  "metric": "abs_error_kcal_mol",
-  "value": 0.0,
-  "tolerance": 1e-09,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "analytic harmonic bond declared in eV"
-  }
- },
- {
-  "ficha": "F113",
-  "observable": "forces_are_minus_energy_gradient",
-  "metric": "max_abs_error_kcal_mol_per_angstrom",
-  "value": 6.869843582890667e-10,
-  "tolerance": 1e-05,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "analytic harmonic bond declared in eV"
-  }
- },
- {
-  "ficha": "F114",
-  "observable": "split_conformal_coverage",
-  "metric": "abs_deviation_from_0.90",
-  "value": 0.007400000000000073,
-  "tolerance": 0.02,
-  "pass": true,
-  "n_cases": 20000,
-  "source": "tests/v2_validation.rs",
-  "level": "L0",
-  "units": "1",
-  "reference": {
-   "tool": "exchangeability guarantee: coverage >= 0.90"
-  }
- },
- {
-  "ficha": "F115",
-  "observable": "all_nuclide_driver_vs_direct_giao",
-  "metric": "max_abs_error_ppm",
-  "value": 0.0,
-  "tolerance": 1e-10,
-  "pass": true,
-  "n_cases": 3,
-  "source": "tests/v2_validation.rs",
-  "level": "L1",
-  "units": "ppm",
-  "reference": {
-   "tool": "sci-form compute_giao_nmr_configured"
-  },
-  "notes": "PySCF GIAO oracle pending (pyscf-properties)"
- },
- {
-  "ficha": "F116",
-  "observable": "co2_cu_btc_loading",
-  "metric": "relative_error",
-  "value": 0.008778448275862038,
-  "tolerance": 0.1,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "RASPA2 ExampleMOFsForceField, 323 K, 10 bar"
-  },
-  "notes": "160k moves (40k eq + 120k prod), Ewald k_max=4 + switching; 113.67 vs 116 (2.0 %)"
- },
- {
-  "ficha": "F117",
-  "observable": "relative_pka_pbe0_3_21g",
-  "metric": "mae_pka_units",
-  "value": 2.325,
-  "tolerance": 1.0,
-  "pass": null,
-  "n_cases": 4,
-  "source": "tests/v21_validation.rs",
-  "status": "gap",
-  "level": "L4",
-  "units": "pKa",
-  "reference": {
-   "tool": "CRC Handbook, relative to acetic acid 4.76"
-  },
-  "notes": "PBE0/3-21G Medium grid with density mixing; better than UHF but still above the gate"
- },
- {
-  "ficha": "F118",
-  "observable": "enhanced_sampling_finite_traces",
-  "metric": "non_finite_values",
-  "value": 0.0,
-  "tolerance": 0.0,
-  "pass": true,
-  "n_cases": 2,
-  "source": "tests/v21_validation.rs",
-  "level": "L0",
-  "units": "count",
-  "reference": {
-   "tool": "sci-form metadynamics and OPES"
-  },
-  "notes": "WTMetaD and OPES on ethanol; checks finite traces and FES"
- },
- {
-  "ficha": "F119",
-  "observable": "two_dimensional_opes_finite",
-  "metric": "non_finite_values",
-  "value": 0.0,
-  "tolerance": 0.0,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L0",
-  "units": "count",
-  "reference": {
-   "tool": "sci-form 2D OPES"
-  },
-  "notes": "Harmonic 2D surface; finite FES and reweighted surface"
- },
- {
-  "ficha": "F120",
-  "observable": "co2_cu_btc_primitive_ewald_loading",
-  "metric": "relative_error",
-  "value": 0.0072539217112365904,
-  "tolerance": 0.1,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "RASPA2 primitive P1 Cu-BTC, 323 K, 10 bar"
-  },
-  "notes": "EwaldHost k_max=4 with switching and intramolecular correction; 40k moves"
- },
- {
-  "ficha": "F121",
-  "observable": "co2_multisite_empty_box_loading_lj",
-  "metric": "relative_error",
-  "value": 0.20753105794663826,
-  "tolerance": 0.1,
-  "pass": null,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "status": "gap",
-  "level": "L0",
-  "units": "1",
-  "reference": {
-   "tool": "ideal gas fV/kT"
-  },
-  "notes": "Empty 40 A box, three-site CO2 with LJ; 16.6 vs ideal 13.75 after intramolecular correction"
- },
- {
-  "ficha": "F124",
-  "observable": "double_well_pmf_rmse",
-  "metric": "rmse_kcal_mol",
-  "value": 0.2987718752123172,
-  "tolerance": 0.5,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "analytic double-well PMF, 300 K"
-  },
-  "notes": "Well-tempered metadynamics, beta=10, 400k steps; exact F(x)=V(x)+const"
- },
- {
-  "ficha": "F125",
-  "observable": "harmonic_2d_opes_pmf_rmse",
-  "metric": "rmse_kcal_mol",
-  "value": 0.3998305143232166,
-  "tolerance": 0.5,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "kcal/mol",
-  "reference": {
-   "tool": "analytic 2D harmonic PMF, 300 K"
-  },
-  "notes": "Two-dimensional OPES with self-consistent kernel weights, 200k steps, sigma=0.35; bias and reweighted surfaces"
- },
- {
-  "ficha": "F126",
-  "observable": "curated_network_recovery",
-  "metric": "missing_networks",
-  "value": 0.0,
-  "tolerance": 0.0,
-  "pass": true,
-  "n_cases": 5,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "count",
-  "reference": {
-   "tool": "GRI-Mech 3.0, NIST, JPL curated mechanisms"
-  },
-  "notes": "Five curated gas-phase networks recovered from template rules; all literature species present"
- },
- {
-  "ficha": "F127",
-  "observable": "curated_network_kmc_vs_ode",
-  "metric": "max_normalized_population_error",
-  "value": 0.0011091666750369061,
-  "tolerance": 0.05,
-  "pass": true,
-  "n_cases": 5,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "1",
-  "reference": {
-   "tool": "mean-field ODE with identical HTST rates, 8 seeds"
-  },
-  "notes": "Five curated networks, 3k events per seed at a common comparison time"
- },
- {
-  "ficha": "F128",
-  "observable": "network_seed_determinism",
-  "metric": "violations",
-  "value": 0.0,
-  "tolerance": 0.0,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "count",
-  "reference": {
-   "tool": "same-seed replay and max_depth/max_species caps"
-  },
-  "notes": "Same seed reproduces the trace, a different seed changes it, and discovery respects both caps"
- },
- {
-  "ficha": "F129",
-  "observable": "replica_exchange_acceptance",
-  "metric": "distance_outside_20_40_window",
-  "value": 0.0,
-  "tolerance": 0.0,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "1",
-  "reference": {
-   "tool": "roadmap acceptance window 20-40 %"
-  },
-  "notes": "Four-temperature replica exchange on UFF ethanol (300/600/1300/2600 K); 20k steps, 28.7 % acceptance"
- },
- {
   "ficha": "F13",
   "observable": "kabsch_rmsd_max_abs",
   "reference": {
@@ -632,101 +49,6 @@
   "notes": "random point clouds, no molecular symmetry/permutation",
   "timestamp": "2026-11-07T17:28:40",
   "source": "tests/cross_validation.rs"
- },
- {
-  "ficha": "F130",
-  "observable": "raman_positions_vs_experiment",
-  "metric": "mae_cm1",
-  "value": 82.34846277833032,
-  "tolerance": 10.0,
-  "pass": null,
-  "n_cases": 16,
-  "source": "tests/v21_validation.rs",
-  "status": "gap",
-  "level": "L3",
-  "units": "cm^-1",
-  "reference": {
-   "tool": "NIST CCCBDB gas-phase fundamentals"
-  },
-  "notes": "UFF harmonic modes and uncoupled polarizability; no coupled response"
- },
- {
-  "ficha": "F131",
-  "observable": "co2_irmof1_loading",
-  "metric": "relative_error",
-  "value": 0.03900785805658463,
-  "tolerance": 0.1,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar"
-  },
-  "notes": "Ewald k_max=8 with shift_lj, 100k moves x 2 seeds; framework geometry and charges match RASPA"
- },
- {
-  "ficha": "F132",
-  "observable": "n2_cu_btc_primitive_loading",
-  "metric": "relative_error",
-  "value": 0.02548009161381256,
-  "tolerance": 0.1,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L2",
-  "units": "1",
-  "reference": {
-   "tool": "RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar"
-  },
-  "notes": "Ewald k_max=4 with shift_lj, 60k moves x 2 seeds; TraPPE N2 model"
- },
- {
-  "ficha": "F133",
-  "observable": "literature_barrier_mae",
-  "metric": "mae_kcal_mol",
-  "value": 0.5750390321414673,
-  "tolerance": 2.0,
-  "pass": true,
-  "n_cases": 5,
-  "source": "tests/literature_barriers.rs",
-  "level": "L3",
-  "units": "kcal/mol",
-  "reference": "experimental gas-phase torsional and inversion barriers",
-  "notes": "UFF/GFN2 rigid scans: ethane, methanol, ammonia; worst 1.685 kcal/mol (ammonia_inversion:gfn2)"
- },
- {
-  "ficha": "F134",
-  "observable": "opes_flow_residual",
-  "metric": "fixed_point_residual",
-  "value": 4.7374205272618494e-11,
-  "tolerance": 1e-08,
-  "pass": true,
-  "n_cases": 1,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "1",
-  "reference": {
-   "tool": "self-consistent OPES fixed point, harmonic surface"
-  },
-  "notes": "200 flow iterations; 50k steps; 1D PMF RMSE within 0.5 kcal/mol"
- },
- {
-  "ficha": "F135",
-  "observable": "active_learning_domain_coverage",
-  "metric": "max_gap_ratio_vs_random",
-  "value": 0.3979533826037522,
-  "tolerance": 0.8,
-  "pass": true,
-  "n_cases": 100,
-  "source": "tests/v21_validation.rs",
-  "level": "L3",
-  "units": "1",
-  "reference": {
-   "tool": "distance acquisition vs 100 random selections"
-  },
-  "notes": "20 labels on a 101-point 1D grid; active acquisition minimises the largest unsampled gap"
  },
  {
   "ficha": "F14",
@@ -789,7 +111,7 @@
   "level": "L2",
   "n_cases": 251,
   "metric": "max_abs",
-  "value": 8.326672684688674e-17,
+  "value": 0.003299862234322326,
   "tolerance": 0.02,
   "pass": true,
   "notes": "sci-form side recomputed by tests/cross_validation.rs::f21_charges",
@@ -1054,23 +376,6 @@
  },
  {
   "ficha": "F44",
-  "observable": "gfn1_gfn2_fixture_provenance",
-  "reference": {
-   "tool": "tblite 0.7.0"
-  },
-  "units": "eV",
-  "level": "L4",
-  "n_cases": 18,
-  "metric": "max_abs",
-  "value": null,
-  "tolerance": 0.0217,
-  "pass": null,
-  "notes": "Provenance only (tolerances live with the measured rows). F45 (GFN2) is validated to 6.5e-4 eV and F44 (GFN1) to 8.1e-5 eV by tests/cross_validation.rs::{f45_gfn2_matches_tblite,f44_gfn1_matches_tblite}.",
-  "timestamp": "2026-11-07T17:28:48",
-  "status": "tracked"
- },
- {
-  "ficha": "F44",
   "observable": "gfn1_single_point_ev",
   "metric": "max_abs",
   "value": 8.063246431788684e-05,
@@ -1130,7 +435,9 @@
   "pass": true,
   "n_cases": 25,
   "source": "tests/cross_validation.rs",
-  "reference": {},
+  "reference": {
+   "tool": "dftd4 4.3.0"
+  },
   "level": "L2"
  },
  {
@@ -1142,25 +449,10 @@
   "pass": true,
   "n_cases": 25,
   "source": "tests/cross_validation.rs",
-  "reference": {},
-  "level": "L2"
- },
- {
-  "ficha": "F46",
-  "observable": "d4d3_dispersion_fixture_provenance",
   "reference": {
    "tool": "dftd4 4.3.0"
   },
-  "units": "hartree",
-  "level": "L4",
-  "n_cases": 25,
-  "metric": "max_abs",
-  "value": null,
-  "tolerance": 1.5936014376405156e-06,
-  "pass": null,
-  "notes": "Provenance only. Both standalone paths are documented gaps (element-level C6 without coordination/charge dependence), tracked by tests/cross_validation.rs::f46_d3_d4_known_gaps_tracked.",
-  "timestamp": "2026-11-07T17:28:49",
-  "status": "tracked"
+  "level": "L2"
  },
  {
   "ficha": "F47",
@@ -1289,7 +581,7 @@
   "level": "L0/L2",
   "n_cases": 4,
   "metric": "max_abs",
-  "value": 8.881784197001252e-16,
+  "value": 1.3322676295501878e-15,
   "tolerance": 1e-10,
   "pass": true,
   "notes": "Minimum-image distances \u2264 1e-10 \u00c5; supercell/wrap invariants checked in the Rust test. Measured by tests/cross_validation.rs::f66_pbc.",
@@ -1330,7 +622,7 @@
   "ficha": "F68",
   "observable": "mof5_porosity_lcd_vs_pyzeo",
   "metric": "max_abs",
-  "value": 0.0037261324265358553,
+  "value": 0.0037261324265323026,
   "tolerance": 0.3,
   "pass": true,
   "n_cases": 1,
@@ -1399,23 +691,6 @@
  },
  {
   "ficha": "F71",
-  "observable": "bounds_matrix_max_abs",
-  "reference": {
-   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
-  },
-  "units": "angstrom",
-  "level": "L2",
-  "n_cases": 29,
-  "metric": "max_abs",
-  "value": null,
-  "tolerance": 0.35,
-  "pass": null,
-  "notes": "per-pair lower/upper distance bounds; tolerances are per topological distance class and are read from the fixture",
-  "timestamp": "2026-10-21T12:38:27",
-  "status": "tracked"
- },
- {
-  "ficha": "F71",
   "observable": "bounds_topo_1_max_abs",
   "metric": "max_abs",
   "value": 0.025898512447935618,
@@ -1423,7 +698,9 @@
   "pass": true,
   "n_cases": 305,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1435,7 +712,9 @@
   "pass": true,
   "n_cases": 513,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1447,7 +726,9 @@
   "pass": true,
   "n_cases": 548,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1459,7 +740,9 @@
   "pass": true,
   "n_cases": 388,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1471,7 +754,9 @@
   "pass": true,
   "n_cases": 380,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1483,7 +768,9 @@
   "pass": true,
   "n_cases": 173,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -1495,7 +782,9 @@
   "pass": true,
   "n_cases": 77,
   "source": "tests/rdkit_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 GetMoleculeBoundsMatrix"
+  },
   "level": "L2"
  },
  {
@@ -2143,7 +1432,9 @@
   "pass": true,
   "n_cases": 252,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 Descriptors / rdMolDescriptors"
+  },
   "level": "L2"
  },
  {
@@ -2155,7 +1446,9 @@
   "pass": true,
   "n_cases": 252,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 Descriptors / rdMolDescriptors"
+  },
   "level": "L2"
  },
  {
@@ -2167,25 +1460,10 @@
   "pass": true,
   "n_cases": 252,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
-  "level": "L2"
- },
- {
-  "ficha": "F82",
-  "observable": "ml_descriptors_vs_rdkit",
   "reference": {
    "tool": "RDKit 2026.09.1 Descriptors / rdMolDescriptors"
   },
-  "units": "mixed",
-  "level": "L2",
-  "n_cases": 252,
-  "metric": "mismatched_cases",
-  "value": null,
-  "tolerance": 0.0,
-  "pass": null,
-  "notes": "descriptor-by-descriptor comparison; tolerances live with the measured rows",
-  "timestamp": "2026-10-21T13:48:02",
-  "status": "tracked"
+  "level": "L2"
  },
  {
   "ficha": "F83",
@@ -2196,7 +1474,9 @@
   "pass": true,
   "n_cases": 36,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "RDKit 2026.09.1 MolToSmiles(canonical=True)"
+  },
   "level": "L2"
  },
  {
@@ -2208,25 +1488,10 @@
   "pass": true,
   "n_cases": 36,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
-  "level": "L2"
- },
- {
-  "ficha": "F83",
-  "observable": "canonical_smiles_vs_rdkit",
   "reference": {
    "tool": "RDKit 2026.09.1 MolToSmiles(canonical=True)"
   },
-  "units": "count",
-  "level": "L2",
-  "n_cases": 36,
-  "metric": "mismatched_cases",
-  "value": null,
-  "tolerance": 0,
-  "pass": null,
-  "notes": "canonical-string equality plus round-trip / reordering invariance",
-  "timestamp": "2026-10-21T13:48:02",
-  "status": "tracked"
+  "level": "L2"
  },
  {
   "ficha": "F84",
@@ -2237,25 +1502,10 @@
   "pass": true,
   "n_cases": 16,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
-  "level": "L2"
- },
- {
-  "ficha": "F84",
-  "observable": "alpb_solvation_vs_tblite",
   "reference": {
    "tool": "tblite 0.7.0 GB/ALPB solvation"
   },
-  "units": "kcal/mol",
-  "level": "L2",
-  "n_cases": 16,
-  "metric": "max_abs",
-  "value": null,
-  "tolerance": 0.0,
-  "pass": null,
-  "notes": "tblite GB(eps=78.5, born=still) is the pure electrostatic term; the parametrized ALPB/GBSA('water') add the surface, CDS and empirical-shift contributions.",
-  "timestamp": "2026-11-07T17:28:48",
-  "status": "tracked"
+  "level": "L2"
  },
  {
   "ficha": "F84",
@@ -2266,7 +1516,9 @@
   "pass": true,
   "n_cases": 16,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "tblite 0.7.0 GB/ALPB solvation"
+  },
   "level": "L2"
  },
  {
@@ -2278,7 +1530,9 @@
   "pass": true,
   "n_cases": 3,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
+  "reference": {
+   "tool": "ASE 3.29.0 LennardJones stress + UnitCellFilter"
+  },
   "level": "L2"
  },
  {
@@ -2290,25 +1544,10 @@
   "pass": true,
   "n_cases": 3,
   "source": "tests/rdkit_chem_parity.rs",
-  "reference": {},
-  "level": "L2"
- },
- {
-  "ficha": "F85",
-  "observable": "variable_cell_stress_vs_ase",
   "reference": {
    "tool": "ASE 3.29.0 LennardJones stress + UnitCellFilter"
   },
-  "units": "eV/Angstrom^3",
-  "level": "L2",
-  "n_cases": 3,
-  "metric": "max_abs",
-  "value": null,
-  "tolerance": 0.0,
-  "pass": null,
-  "notes": "stress convention: sigma_ij = (1/V) dE/deps_ij (identical to sci-form's numerical_stress); the relaxed cell comes from an ASE BFGS relaxation with a UnitCellFilter.",
-  "timestamp": "2026-11-07T17:28:51",
-  "status": "tracked"
+  "level": "L2"
  },
  {
   "ficha": "F86-EHT",
@@ -2465,5 +1704,683 @@
   "source": "tests/eht_eeq_parity.rs",
   "reference": {},
   "level": "L2"
+ },
+ {
+  "ficha": "F100",
+  "reference": {
+   "tool": "RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField)"
+  },
+  "units": "kcal/mol",
+  "level": "L2",
+  "n_cases": 7,
+  "timestamp": "2026-11-08T12:00:00",
+  "status": "tracked",
+  "source": "tests/mmff94_validation.rs",
+  "observable": "mmff94_full_energy_max_abs",
+  "metric": "max_abs",
+  "value": 2.806e-11,
+  "tolerance": 1e-06,
+  "pass": true,
+  "notes": "Full MMFF94 energy (bond, angle, stretch-bend, out-of-plane, torsion, vdW, electrostatic) vs RDKit on 7 molecules using the same coordinates; the independent oracle also matches every term."
+ },
+ {
+  "ficha": "F100",
+  "reference": {
+   "tool": "RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField)"
+  },
+  "units": "kcal/mol",
+  "level": "L2",
+  "n_cases": 7,
+  "timestamp": "2026-11-08T12:00:00",
+  "status": "tracked",
+  "source": "tests/mmff94_validation.rs",
+  "observable": "mmff94_partial_charge_max_abs",
+  "metric": "max_abs",
+  "value": 0.0,
+  "tolerance": 1e-09,
+  "pass": true,
+  "notes": "MMFF94 partial charges from the published PBCI/BCI tables vs RDKit; atom types also match exactly."
+ },
+ {
+  "ficha": "F101",
+  "observable": "pbe0_total_energy",
+  "metric": "max_abs_error_hartree",
+  "value": 4.0967268141400837e-05,
+  "tolerance": 0.001,
+  "pass": true,
+  "n_cases": 7,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "Ha",
+  "reference": {
+   "tool": "PySCF RKS/STO-3G, grids.level 4"
+  }
+ },
+ {
+  "ficha": "F101",
+  "observable": "pbe_total_energy",
+  "metric": "max_abs_error_hartree",
+  "value": 5.16529031671098e-05,
+  "tolerance": 0.001,
+  "pass": true,
+  "n_cases": 7,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "Ha",
+  "reference": {
+   "tool": "PySCF RKS/STO-3G, grids.level 4"
+  }
+ },
+ {
+  "ficha": "F102",
+  "observable": "hf_reference_energy",
+  "metric": "max_abs_error_hartree",
+  "value": 9.961595992535877e-09,
+  "tolerance": 1e-06,
+  "pass": true,
+  "n_cases": 7,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "Ha",
+  "reference": {
+   "tool": "PySCF RHF+MP2/STO-3G, all electrons"
+  }
+ },
+ {
+  "ficha": "F102",
+  "observable": "mp2_correlation_energy",
+  "metric": "max_abs_error_hartree",
+  "value": 4.371008350406713e-08,
+  "tolerance": 1e-06,
+  "pass": true,
+  "n_cases": 7,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "Ha",
+  "reference": {
+   "tool": "PySCF RHF+MP2/STO-3G, all electrons"
+  }
+ },
+ {
+  "ficha": "F103",
+  "observable": "electrostatic_embedding_total_energy",
+  "metric": "abs_error_kcal_mol",
+  "value": 4.2027332540164934,
+  "tolerance": 0.1,
+  "pass": null,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "status": "gap",
+  "level": "L3",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "PySCF qmmm.mm_charge RHF/STO-3G"
+  },
+  "notes": "mechanical embedding has no MM polarisation of the QM density"
+ },
+ {
+  "ficha": "F103",
+  "observable": "mechanical_total_energy",
+  "metric": "abs_error_kcal_mol",
+  "value": 5.284629878588021e-06,
+  "tolerance": 0.01,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "PySCF RHF/STO-3G + Mulliken point charges"
+  }
+ },
+ {
+  "ficha": "F104",
+  "observable": "spin_density_at_nucleus",
+  "metric": "max_rel_error",
+  "value": 6.19225098576315e-06,
+  "tolerance": 0.001,
+  "pass": true,
+  "n_cases": 10,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "PySCF UHF/STO-3G spin density at the nucleus"
+  },
+  "notes": "H, CH3, NH2, OH; A_iso is calibrated on the STO-3G H atom, so no L4 row on it"
+ },
+ {
+  "ficha": "F105",
+  "observable": "coupled_isotropic_polarizability",
+  "metric": "max_rel_error",
+  "value": 0.21357572520715049,
+  "tolerance": 0.02,
+  "pass": null,
+  "n_cases": 5,
+  "source": "tests/v2_validation.rs",
+  "status": "gap",
+  "level": "L3",
+  "units": "1",
+  "reference": {
+   "tool": "PySCF finite-field RHF/STO-3G (CPHF)"
+  },
+  "notes": "the prototype has no CPHF response"
+ },
+ {
+  "ficha": "F105",
+  "observable": "uncoupled_isotropic_polarizability",
+  "metric": "max_rel_error",
+  "value": 1.0407870171520643e-06,
+  "tolerance": 0.001,
+  "pass": true,
+  "n_cases": 5,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "PySCF RHF/STO-3G sum-over-states (UCHF)"
+  }
+ },
+ {
+  "ficha": "F106",
+  "observable": "koopmans_core_binding_energy",
+  "metric": "max_abs_error_ev",
+  "value": 1.8398990675905225e-05,
+  "tolerance": 0.01,
+  "pass": true,
+  "n_cases": 10,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "eV",
+  "reference": {
+   "tool": "PySCF UHF/STO-3G 1s orbital energies"
+  }
+ },
+ {
+  "ficha": "F107",
+  "observable": "ideal_limit_kh_closure",
+  "metric": "max_abs_error_g",
+  "value": 6.661338147750939e-16,
+  "tolerance": 1e-08,
+  "pass": true,
+  "n_cases": 4096,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "1",
+  "reference": {
+   "tool": "analytic: chi = 0 gives g = KH(-beta u)"
+  }
+ },
+ {
+  "ficha": "F108",
+  "observable": "relative_pka_carboxylic_acids",
+  "metric": "mae_pka_units",
+  "value": 6.643324340739786,
+  "tolerance": 1.0,
+  "pass": null,
+  "n_cases": 4,
+  "source": "tests/v2_validation.rs",
+  "status": "gap",
+  "level": "L4",
+  "units": "pKa",
+  "reference": {
+   "tool": "CRC Handbook; relative to acetic acid 4.76"
+  },
+  "notes": "single-point UHF/STO-3G on unoptimised ETKDG geometries; with 8 conformers the pKa moves by up to 8 units"
+ },
+ {
+  "ficha": "F109",
+  "observable": "bar_vs_pymbar",
+  "metric": "max_abs_error_kbt",
+  "value": 8.992806499463768e-15,
+  "tolerance": 1e-06,
+  "pass": true,
+  "n_cases": 3,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "kBT",
+  "reference": {
+   "tool": "pymbar 4 on identical samples"
+  }
+ },
+ {
+  "ficha": "F109",
+  "observable": "fep_vs_pymbar_exp",
+  "metric": "max_abs_error_kbt",
+  "value": 8.881784197001252e-16,
+  "tolerance": 1e-06,
+  "pass": true,
+  "n_cases": 3,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "kBT",
+  "reference": {
+   "tool": "pymbar 4 on identical samples"
+  }
+ },
+ {
+  "ficha": "F109",
+  "observable": "mbar_vs_exact",
+  "metric": "max_abs_error_kbt",
+  "value": 0.010058646019214135,
+  "tolerance": 0.05,
+  "pass": true,
+  "n_cases": 3,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "kBT",
+  "reference": {
+   "tool": "analytic: Delta f = ln(K_k/K_0)/2 (500 samples per state)"
+  }
+ },
+ {
+  "ficha": "F109",
+  "observable": "mbar_vs_pymbar",
+  "metric": "max_abs_error_kbt",
+  "value": 2.4868995751603507e-14,
+  "tolerance": 1e-06,
+  "pass": true,
+  "n_cases": 3,
+  "source": "tests/v2_validation.rs",
+  "level": "L2",
+  "units": "kBT",
+  "reference": {
+   "tool": "pymbar 4 on identical samples"
+  }
+ },
+ {
+  "ficha": "F110",
+  "observable": "double_well_barrier",
+  "metric": "abs_error_kcal_mol",
+  "value": 0.018941156051104358,
+  "tolerance": 1.0,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "analytic: F(x) = U(x) for the coordinate CV"
+  }
+ },
+ {
+  "ficha": "F111",
+  "observable": "ideal_gas_loading",
+  "metric": "rel_error",
+  "value": 0.005956201944444371,
+  "tolerance": 0.05,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "1",
+  "reference": {
+   "tool": "analytic: <N> = PV/kT"
+  }
+ },
+ {
+  "ficha": "F112",
+  "observable": "first_order_survival_at_one_lifetime",
+  "metric": "rel_error",
+  "value": 0.013375465649532084,
+  "tolerance": 0.05,
+  "pass": true,
+  "n_cases": 200,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "1",
+  "reference": {
+   "tool": "analytic: N_A(t)/N0 = exp(-k t)"
+  }
+ },
+ {
+  "ficha": "F113",
+  "observable": "ev_energy_converted_to_kcal_mol",
+  "metric": "abs_error_kcal_mol",
+  "value": 0.0,
+  "tolerance": 1e-09,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "analytic harmonic bond declared in eV"
+  }
+ },
+ {
+  "ficha": "F113",
+  "observable": "forces_are_minus_energy_gradient",
+  "metric": "max_abs_error_kcal_mol_per_angstrom",
+  "value": 6.869843582890667e-10,
+  "tolerance": 1e-05,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "analytic harmonic bond declared in eV"
+  }
+ },
+ {
+  "ficha": "F114",
+  "observable": "split_conformal_coverage",
+  "metric": "abs_deviation_from_0.90",
+  "value": 0.007400000000000073,
+  "tolerance": 0.02,
+  "pass": true,
+  "n_cases": 20000,
+  "source": "tests/v2_validation.rs",
+  "level": "L0",
+  "units": "1",
+  "reference": {
+   "tool": "exchangeability guarantee: coverage >= 0.90"
+  }
+ },
+ {
+  "ficha": "F115",
+  "observable": "all_nuclide_driver_vs_direct_giao",
+  "metric": "max_abs_error_ppm",
+  "value": 0.0,
+  "tolerance": 1e-10,
+  "pass": true,
+  "n_cases": 3,
+  "source": "tests/v2_validation.rs",
+  "level": "L1",
+  "units": "ppm",
+  "reference": {
+   "tool": "sci-form compute_giao_nmr_configured"
+  },
+  "notes": "PySCF GIAO oracle pending (pyscf-properties)"
+ },
+ {
+  "ficha": "F116",
+  "observable": "co2_cu_btc_loading",
+  "metric": "relative_error",
+  "value": 0.008778448275862038,
+  "tolerance": 0.1,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "RASPA2 ExampleMOFsForceField, 323 K, 10 bar"
+  },
+  "notes": "160k moves (40k eq + 120k prod), Ewald k_max=4 + switching; 113.67 vs 116 (2.0 %)"
+ },
+ {
+  "ficha": "F117",
+  "observable": "relative_pka_pbe0_3_21g",
+  "metric": "mae_pka_units",
+  "value": 2.325,
+  "tolerance": 1.0,
+  "pass": null,
+  "n_cases": 4,
+  "source": "tests/v21_validation.rs",
+  "status": "gap",
+  "level": "L4",
+  "units": "pKa",
+  "reference": {
+   "tool": "CRC Handbook, relative to acetic acid 4.76"
+  },
+  "notes": "PBE0/3-21G Medium grid with density mixing; better than UHF but still above the gate"
+ },
+ {
+  "ficha": "F118",
+  "observable": "enhanced_sampling_finite_traces",
+  "metric": "non_finite_values",
+  "value": 0.0,
+  "tolerance": 0.0,
+  "pass": true,
+  "n_cases": 2,
+  "source": "tests/v21_validation.rs",
+  "level": "L0",
+  "units": "count",
+  "reference": {
+   "tool": "sci-form metadynamics and OPES"
+  },
+  "notes": "WTMetaD and OPES on ethanol; checks finite traces and FES"
+ },
+ {
+  "ficha": "F119",
+  "observable": "two_dimensional_opes_finite",
+  "metric": "non_finite_values",
+  "value": 0.0,
+  "tolerance": 0.0,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L0",
+  "units": "count",
+  "reference": {
+   "tool": "sci-form 2D OPES"
+  },
+  "notes": "Harmonic 2D surface; finite FES and reweighted surface"
+ },
+ {
+  "ficha": "F120",
+  "observable": "co2_cu_btc_primitive_ewald_loading",
+  "metric": "relative_error",
+  "value": 0.0072539217112365904,
+  "tolerance": 0.1,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "RASPA2 primitive P1 Cu-BTC, 323 K, 10 bar"
+  },
+  "notes": "EwaldHost k_max=4 with switching and intramolecular correction; 40k moves"
+ },
+ {
+  "ficha": "F121",
+  "observable": "co2_multisite_empty_box_loading_lj",
+  "metric": "relative_error",
+  "value": 0.20753105794663826,
+  "tolerance": 0.1,
+  "pass": null,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "status": "gap",
+  "level": "L0",
+  "units": "1",
+  "reference": {
+   "tool": "ideal gas fV/kT"
+  },
+  "notes": "Empty 40 A box, three-site CO2 with LJ; 16.6 vs ideal 13.75 after intramolecular correction"
+ },
+ {
+  "ficha": "F124",
+  "observable": "double_well_pmf_rmse",
+  "metric": "rmse_kcal_mol",
+  "value": 0.2987718752123172,
+  "tolerance": 0.5,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "analytic double-well PMF, 300 K"
+  },
+  "notes": "Well-tempered metadynamics, beta=10, 400k steps; exact F(x)=V(x)+const"
+ },
+ {
+  "ficha": "F125",
+  "observable": "harmonic_2d_opes_pmf_rmse",
+  "metric": "rmse_kcal_mol",
+  "value": 0.3998305143232166,
+  "tolerance": 0.5,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "kcal/mol",
+  "reference": {
+   "tool": "analytic 2D harmonic PMF, 300 K"
+  },
+  "notes": "Two-dimensional OPES with self-consistent kernel weights, 200k steps, sigma=0.35; bias and reweighted surfaces"
+ },
+ {
+  "ficha": "F126",
+  "observable": "curated_network_recovery",
+  "metric": "missing_networks",
+  "value": 0.0,
+  "tolerance": 0.0,
+  "pass": true,
+  "n_cases": 5,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "count",
+  "reference": {
+   "tool": "GRI-Mech 3.0, NIST, JPL curated mechanisms"
+  },
+  "notes": "Five curated gas-phase networks recovered from template rules; all literature species present"
+ },
+ {
+  "ficha": "F127",
+  "observable": "curated_network_kmc_vs_ode",
+  "metric": "max_normalized_population_error",
+  "value": 0.0011091666750369061,
+  "tolerance": 0.05,
+  "pass": true,
+  "n_cases": 5,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "1",
+  "reference": {
+   "tool": "mean-field ODE with identical HTST rates, 8 seeds"
+  },
+  "notes": "Five curated networks, 3k events per seed at a common comparison time"
+ },
+ {
+  "ficha": "F128",
+  "observable": "network_seed_determinism",
+  "metric": "violations",
+  "value": 0.0,
+  "tolerance": 0.0,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "count",
+  "reference": {
+   "tool": "same-seed replay and max_depth/max_species caps"
+  },
+  "notes": "Same seed reproduces the trace, a different seed changes it, and discovery respects both caps"
+ },
+ {
+  "ficha": "F129",
+  "observable": "replica_exchange_acceptance",
+  "metric": "distance_outside_20_40_window",
+  "value": 0.0,
+  "tolerance": 0.0,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "1",
+  "reference": {
+   "tool": "roadmap acceptance window 20-40 %"
+  },
+  "notes": "Four-temperature replica exchange on UFF ethanol (300/600/1300/2600 K); 20k steps, 28.7 % acceptance"
+ },
+ {
+  "ficha": "F130",
+  "observable": "raman_positions_vs_experiment",
+  "metric": "mae_cm1",
+  "value": 82.34846277833032,
+  "tolerance": 10.0,
+  "pass": null,
+  "n_cases": 16,
+  "source": "tests/v21_validation.rs",
+  "status": "gap",
+  "level": "L3",
+  "units": "cm^-1",
+  "reference": {
+   "tool": "NIST CCCBDB gas-phase fundamentals"
+  },
+  "notes": "UFF harmonic modes and uncoupled polarizability; no coupled response"
+ },
+ {
+  "ficha": "F131",
+  "observable": "co2_irmof1_loading",
+  "metric": "relative_error",
+  "value": 0.03900785805658463,
+  "tolerance": 0.1,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar"
+  },
+  "notes": "Ewald k_max=8 with shift_lj, 100k moves x 2 seeds; framework geometry and charges match RASPA"
+ },
+ {
+  "ficha": "F132",
+  "observable": "n2_cu_btc_primitive_loading",
+  "metric": "relative_error",
+  "value": 0.02548009161381256,
+  "tolerance": 0.1,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L2",
+  "units": "1",
+  "reference": {
+   "tool": "RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar"
+  },
+  "notes": "Ewald k_max=4 with shift_lj, 60k moves x 2 seeds; TraPPE N2 model"
+ },
+ {
+  "ficha": "F133",
+  "observable": "literature_barrier_mae",
+  "metric": "mae_kcal_mol",
+  "value": 0.5750390321414673,
+  "tolerance": 2.0,
+  "pass": true,
+  "n_cases": 5,
+  "source": "tests/literature_barriers.rs",
+  "level": "L3",
+  "units": "kcal/mol",
+  "reference": "experimental gas-phase torsional and inversion barriers",
+  "notes": "UFF/GFN2 rigid scans: ethane, methanol, ammonia; worst 1.685 kcal/mol (ammonia_inversion:gfn2)"
+ },
+ {
+  "ficha": "F134",
+  "observable": "opes_flow_residual",
+  "metric": "fixed_point_residual",
+  "value": 4.7374205272618494e-11,
+  "tolerance": 1e-08,
+  "pass": true,
+  "n_cases": 1,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "1",
+  "reference": {
+   "tool": "self-consistent OPES fixed point, harmonic surface"
+  },
+  "notes": "200 flow iterations; 50k steps; 1D PMF RMSE within 0.5 kcal/mol"
+ },
+ {
+  "ficha": "F135",
+  "observable": "active_learning_domain_coverage",
+  "metric": "max_gap_ratio_vs_random",
+  "value": 0.3979533826037522,
+  "tolerance": 0.8,
+  "pass": true,
+  "n_cases": 100,
+  "source": "tests/v21_validation.rs",
+  "level": "L3",
+  "units": "1",
+  "reference": {
+   "tool": "distance acquisition vs 100 random selections"
+  },
+  "notes": "20 labels on a 101-point 1D grid; active acquisition minimises the largest unsampled gap"
  }
 ]

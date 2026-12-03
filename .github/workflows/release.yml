@@ -118,6 +118,8 @@ jobs:
             echo "::error::the release tag does not match the crate versions — bump the crates or retag"
           fi
           exit "$status"
+      - name: Verify validation summary and automated error report
+        run: python3 scripts/validation/collect.py --check
 
   # ─── Command-line tool: every platform, every package format ──────────────
   build-cli:

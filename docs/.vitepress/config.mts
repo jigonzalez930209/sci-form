@@ -212,8 +212,12 @@ export default defineConfig({
               link: '/validation/scientific-validation',
             },
             {
-              text: 'Full matrix (129 rows)',
+              text: 'Full matrix (167 rows)',
               link: '/validation/full-matrix',
+            },
+            {
+              text: 'Release error report',
+              link: '/validation/error-report',
             },
             {
               text: 'Cross-library plan',

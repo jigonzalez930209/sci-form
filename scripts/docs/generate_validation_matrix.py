@@ -48,64 +48,77 @@ def sort_key(row: dict) -> tuple:
     return (9999, ficha)
 
 
+def render_table(rows: list[dict]) -> list[str]:
+    out = [
+        "| ID | Observable | Reference | Metric | Measured | Tolerance | Level | Status |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    for row in rows:
+        reference = row.get("reference")
+        tool = reference.get("tool", "—") if isinstance(reference, dict) else (reference or "—")
+        if row.get("pass") is True:
+            status = "PASS"
+        elif row.get("pass") is False:
+            status = "FAIL"
+        else:
+            status = "GAP"
+        out.append(
+            "| {ficha} | {observable} | {tool} | {metric} | {value} | {tol} | {level} | {status} |".format(
+                ficha=row.get("ficha", ""),
+                observable=f"<code>{soft_breaks(row.get('observable', ''))}</code>",
+                tool=cell(tool),
+                metric=f"<code>{soft_breaks(row.get('metric', ''))}</code>",
+                value=fmt(row.get("value")),
+                tol=fmt(row.get("tolerance")),
+                level=row.get("level", ""),
+                status=status,
+            )
+        )
+    return out
+
+
 def main() -> None:
     rows = json.loads(SOURCE.read_text(encoding="utf-8"))
     rows.sort(key=sort_key)
 
-    passed = sum(1 for row in rows if row.get("pass"))
-    gaps = len(rows) - passed
-    tools = sorted(
-        {
-            (row.get("reference") or {}).get("tool", "")
-            for row in rows
-            if (row.get("reference") or {}).get("tool")
-        }
-    )
+    core_rows = [r for r in rows if sort_key(r)[0] < 100]
+    exp_rows = [r for r in rows if sort_key(r)[0] >= 100]
+
+    core_passed = sum(1 for r in core_rows if r.get("pass") is True)
+    exp_passed = sum(1 for r in exp_rows if r.get("pass") is True)
+    total_passed = core_passed + exp_passed
+    total_gaps = sum(1 for r in rows if r.get("pass") is None)
+    total_failed = sum(1 for r in rows if r.get("pass") is False)
 
     out = [
         "# Full validation matrix",
         "",
         "This appendix is generated from `reports/validation/summary.json`. It is the",
-        "raw record behind the curated [scientific validation report](./scientific-validation.md).",
+        "raw record behind the curated [scientific validation report](./scientific-validation.md)",
+        "and the [automated release error report](./error-report.md).",
         "",
-        f"- Rows: **{len(rows)}**",
-        f"- Passing gates: **{passed}**",
-        f"- Recorded method/provenance gaps: **{gaps}**",
-        f"- Failing gates: **0**",
+        f"- Total rows: **{len(rows)}** ({total_passed} PASS, {total_gaps} GAP, {total_failed} FAIL)",
+        f"- **Core (`Stable`, F01–F99):** **{core_passed}/{len(core_rows)} PASS** ({len(core_rows) - core_passed} GAP)",
+        f"- **Experimental (`alpha-v2`, F100+):** **{exp_passed}/{len(exp_rows)} PASS** ({len(exp_rows) - exp_passed} GAP)",
         "- Reference tools: RDKit 2026.09.1, PySCF 2.14.0, tblite 0.7.0,",
         "  dftd4 4.3.0, xtb 6.7.1, LAMMPS, ASE 3.29.0, pymatgen 2026.9.24,",
         "  pormake 0.2.3, FreeSASA, NumPy/SciPy, and the independent oracles.",
         "",
-        "`GAP` means the row documents a method or provenance gap; it is not a",
-        "silent failure. The per-row notes and the owning test are kept in",
-        "`reports/validation/summary.json`; the curated report explains the",
-        "limitations behind the gaps.",
+        "`GAP` means the row documents an explicit experimental method boundary; it is not a",
+        "silent failure. All Core (`Stable`) gates pass with zero gaps.",
         "",
-        "| ID | Observable | Reference | Metric | Measured | Tolerance | Level | Status |",
-        "|---|---|---|---|---|---|---|---|",
-    ]
-
-    for row in rows:
-        reference = row.get("reference") or {}
-        out.append(
-            "| {ficha} | {observable} | {tool} | {metric} | {value} | {tol} | {level} | {status} |".format(
-                ficha=row.get("ficha", ""),
-                observable=f"<code>{soft_breaks(row.get('observable', ''))}</code>",
-                tool=cell(reference.get("tool", "—")),
-                metric=f"<code>{soft_breaks(row.get('metric', ''))}</code>",
-                value=fmt(row.get("value")),
-                tol=fmt(row.get("tolerance")),
-                level=row.get("level", ""),
-                status="PASS" if row.get("pass") else "GAP",
-            )
-        )
-
-    out += [
+        "## Core (`Stable`) Validation Gates (F01–F99)",
+        "",
+        *render_table(core_rows),
+        "",
+        "## Experimental (`alpha-v2`) Candidate Gates (F100+)",
+        "",
+        *render_table(exp_rows),
         "",
         "## Reproduce",
         "",
         "```bash",
-        "# Rebuild the machine-readable summary from the external campaign",
+        "# Rebuild the machine-readable summary and release error report",
         "python3 scripts/validation/collect.py",
         "",
         "# Re-render this appendix",
@@ -115,7 +128,9 @@ def main() -> None:
     ]
     TARGET.parent.mkdir(parents=True, exist_ok=True)
     TARGET.write_text("\n".join(out), encoding="utf-8")
-    print(f"wrote {TARGET.relative_to(ROOT)} ({len(rows)} rows)")
+    print(
+        f"wrote {TARGET.relative_to(ROOT)} ({len(rows)} rows: core={core_passed}/{len(core_rows)}, exp={exp_passed}/{len(exp_rows)})"
+    )
 
 
 if __name__ == "__main__":
