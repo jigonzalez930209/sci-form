@@ -68,6 +68,7 @@ pub(crate) const ALIASES: &[(Scope, &str, &str)] = &[
     (Scope::Root, "compute_gfn1", "gfn1_calculate"),
     (Scope::Root, "compute_gfn2", "gfn2_calculate"),
     (Scope::Root, "compute_hf3c", "hf3c_calculate"),
+    #[cfg(feature = "experimental-ani")]
     (Scope::Root, "compute_ani", "ani_calculate"),
     // ── Analysis ───────────────────────────────────────────────────────────
     (Scope::Root, "compute_uv_vis_spectrum", "uvvis_spectrum"),

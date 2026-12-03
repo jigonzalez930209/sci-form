@@ -218,6 +218,7 @@ pub fn cmd_assemble(topology: &str, a: f64, metal: u8, geometry: &str, supercell
     println!("{}", serde_json::to_string_pretty(&structure).unwrap());
 }
 
+#[cfg(feature = "experimental-ani")]
 pub fn cmd_ani(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     // The network input dimension must match the real AEV length (4032 for the
@@ -658,6 +659,7 @@ pub fn cmd_optimize_geometry_eht(
     }
 }
 
+#[cfg(feature = "experimental-ani")]
 pub fn cmd_aevs_tm(elements: &str, coords: &str) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     let params = sci_form::ani::ani_tm::default_ani_tm_params();

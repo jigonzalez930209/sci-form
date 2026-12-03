@@ -91,12 +91,14 @@ pub(crate) const __ALL__: &[&str] = &[
     "compute_gfn1",
     "compute_gfn2",
     "compute_hf3c",
+    #[cfg(feature = "experimental-ani")]
     "compute_ani",
     "compute_cisd",
     "compute_uhf",
     "compute_rohf",
     "compute_pm3_gradient",
     "compute_xtb_gradient",
+    #[cfg(feature = "experimental-ani")]
     "compute_aevs_tm",
     "compute_eht_gradient",
     "optimize_geometry_eht",
@@ -112,6 +114,7 @@ pub(crate) const __ALL__: &[&str] = &[
     "Hf3cResult",
     "Hf3cCis",
     "Hf3cExcitation",
+    #[cfg(feature = "experimental-ani")]
     "AniResult",
     "CisdResult",
     "CisdExcitation",

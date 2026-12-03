@@ -144,6 +144,7 @@ fn a_c2_xtb_rejects_nan_coordinates() {
     assert!(err.contains("non-finite"), "unexpected error: {}", err);
 }
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn a_c2_ani_rejects_nan_coordinates() {
     let (elements, positions) = water_with_nan();
@@ -152,6 +153,7 @@ fn a_c2_ani_rejects_nan_coordinates() {
     assert!(err.contains("non-finite"), "unexpected error: {}", err);
 }
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn a_c2_ani_rejects_inf_coordinates() {
     let (elements, positions) = water_with_inf();
@@ -467,6 +469,7 @@ fn a_c8_low_level_dos_pdos_rejects_a_length_mismatch() {
 
 // ─── A-C9 · ANI must not abort on a non-finite coordinate ───────────────────
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn a_c9_ani_cell_list_rejects_a_non_finite_coordinate() {
     let err = match sci_form::ani::neighbor::CellList::try_new(
@@ -479,6 +482,7 @@ fn a_c9_ani_cell_list_rejects_a_non_finite_coordinate() {
     assert!(err.contains("non-finite"), "unexpected error: {}", err);
 }
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn a_c9_ani_cell_list_never_panics_on_a_non_finite_coordinate() {
     // The infallible constructor must not panic either.

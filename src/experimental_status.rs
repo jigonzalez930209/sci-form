@@ -3,6 +3,26 @@
 //! This module documents which experimental methods remain gated behind
 //! feature flags and the criteria required for eventual promotion to core.
 //!
+//! # 3-Tier Stability Matrix
+//!
+//! | Tier | Module / Domain | Feature Flag | Expected Accuracy / Oracle | Valid Use Cases |
+//! | :--- | :--- | :--- | :--- | :--- |
+//! | **Stable** | Conformer generation (ETKDGv2) | *(default)* | RDKit RMSD 0.024 Å avg (GDB-20) | Production 3D conformer generation |
+//! | **Stable** | Force fields (UFF, MMFF94) | *(default)* | RDKit energy/gradient parity (`< 1e-6`) | Geometry ranking, minimization, MD |
+//! | **Stable** | EHT, Population, Dipole, ESP, DOS | *(default)* | Qualitative MO / Mulliken / Löwdin | Screening, orbital visualization, reactivity |
+//! | **Stable** | PM3 (40 main-group elements incl. Br, I) | *(default)* | MOPAC 23.2.5 (`< 0.02` kcal/mol); ΔHf MAE 4.43 kcal/mol | Thermochemistry (at PM3 minimum), screening |
+//! | **Stable** | GFN0 / GFN1 / GFN2-xTB | *(default)* | `tblite` parity; dipole MAE 0.38 D | Fast geometries, charges, dipoles, orbitals |
+//! | **Stable** | HF-3c, UHF/ROHF, CISD | *(default)* | PySCF STO-3G parity (`< 1e-6` Ha) | Small-molecule ab initio reference, UV-Vis |
+//! | **Stable** | EEQ, D3/D4, SASA, ALPB, CPM, EDL | *(default)* | `dftd4`, `multicharge`, LAMMPS `conp`, analytic | Solvation, electrochemistry, dispersion |
+//! | **Stable** | Spectroscopy (IR, GIAO NMR, sTDA) | *(default)* | NIST / literature trends | Spectral assignment and qualitative shifts |
+//! | **Stable** | SMIRKS, CIF, Materials, Stereochemistry | *(default)* | RDKit / ITC 230 space groups | Cheminformatics, reactions, crystal assembly |
+//! | **Beta** | KPM, RandNLA, Riemannian PSD | *(core / `beta-*`)* | Numpy / Scipy (`1e-14`–`3.8e-4`) | Large-scale DOS, Nyström EHT, PSD opt |
+//! | **Beta** | MBH (Mobile Block Hessian) | `beta-mbh` | Analytic Hessian (`<= 2.6%`) | Coarse-grained vibrational modes |
+//! | **Beta** | CGA, SDR, GSM, Kinetics, Live MD | *(core / `alpha-*`)* | `clifford`, CVXPY, ASE, `scipy`, RDKit | Reaction paths, steering, interactive MD |
+//! | **Experimental** | ANI-2x / ANI-TM | `experimental-ani` | **Test weights only (non-physical)** | AEV descriptors, architecture/API testing |
+//! | **Experimental** | WebGPU / Vulkan compute kernels | `experimental-gpu` | CPU parity (`1e-7`–`1e-6` f32) | Orbital/ESP grids, large HF-3c, WASM hybrid |
+//! | **Experimental** | v2 research (DFT, MP2, QMMM, ReaxFF, MLIP, Raman, EPR, XPS, 3D-RISM) | `alpha-*` / `alpha-v2` | Proof-of-concept / partial gates | Research prototypes; APIs may evolve |
+//!
 //! # This is the authoritative "is this feature ready?" table
 //!
 //! When you ask whether a subsystem of this crate is production-ready, the

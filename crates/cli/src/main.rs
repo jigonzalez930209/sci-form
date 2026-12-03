@@ -119,6 +119,7 @@ fn main() {
             geometry,
             supercell,
         } => calc_cmds::cmd_assemble(&topology, a, metal, &geometry, supercell),
+        #[cfg(feature = "experimental-ani")]
         Commands::Ani { elements, coords } => calc_cmds::cmd_ani(&elements, &coords),
         Commands::Pm3 { elements, coords } => calc_cmds::cmd_pm3(&elements, &coords),
         Commands::Pm3Opt {
@@ -397,6 +398,7 @@ fn main() {
             energy_threshold,
             step_size,
         ),
+        #[cfg(feature = "experimental-ani")]
         Commands::AevsTm { elements, coords } => calc_cmds::cmd_aevs_tm(&elements, &coords),
         Commands::Whim {
             elements,

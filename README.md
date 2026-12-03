@@ -25,6 +25,16 @@ See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/
 > upgrading from 1.x; the [1.0 guide](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) remains for
 > the 0.15 → 1.0 step.
 
+## Stability Matrix
+
+| Tier | Feature Flag | Subsystems | Guarantee |
+| :--- | :--- | :--- | :--- |
+| **Stable** | *(default)* | ETKDG, UFF/MMFF94, EHT, PM3, GFN0/1/2-xTB, HF-3c, UHF/ROHF, CISD, EEQ, D3/D4, SASA, ALPB, CPM, EDL, IR/NMR/sTDA, SMIRKS, CIF/Materials | Production APIs cross-validated against RDKit / PySCF / MOPAC / tblite |
+| **Beta** | *(core / `beta-*`)* | KPM, RandNLA, Riemannian PSD, MBH (`beta-mbh`), CGA, SDR, GSM, Kinetics, Live MD | Validated against external oracles; API stable within minor versions |
+| **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-2x/ANI-TM (`experimental-ani`, test weights only), wgpu GPU (`experimental-gpu`), v2 research (`alpha-*`) | Opt-in only; not included in default build |
+
+See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module accuracy and valid use cases.
+
 ## Features
 
 ### Conformer Generation

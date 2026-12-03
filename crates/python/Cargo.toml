@@ -32,6 +32,7 @@ doc = false
 [features]
 default = ["parallel"]
 parallel = ["sci-form-core/parallel"]
+experimental-ani = ["sci-form-core/experimental-ani"]
 experimental-cga = ["sci-form-core/experimental-cga"]
 experimental-randnla = ["sci-form-core/experimental-randnla"]
 experimental-riemannian = ["sci-form-core/experimental-riemannian"]

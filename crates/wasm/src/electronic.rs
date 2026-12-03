@@ -105,6 +105,7 @@ pub fn compute_hf3c_custom(
 }
 
 /// Compute ANI neural-network potential energy.
+#[cfg(feature = "experimental-ani")]
 #[wasm_bindgen]
 pub fn compute_ani(elements_json: &str, coords_flat_json: &str) -> String {
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
@@ -141,6 +142,7 @@ pub fn compute_cisd(elements_json: &str, coords_flat_json: &str, n_states: f64) 
 /// Compute ANI-TM atomic environment vectors (24-element extended set).
 ///
 /// Uses the built-in transition-metal AEV parameter set.
+#[cfg(feature = "experimental-ani")]
 #[wasm_bindgen]
 pub fn compute_aevs_tm(elements_json: &str, coords_flat_json: &str) -> String {
     let (elements, positions) = match parse_elements_and_positions(elements_json, coords_flat_json)

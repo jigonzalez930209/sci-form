@@ -257,6 +257,7 @@ fn cisd_reports_full_ci_for_water_and_rejects_invalid_inputs() {
     assert!(String::from_utf8_lossy(&radical.stderr).contains("closed-shell"));
 }
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn ani_supports_every_documented_element() {
     for element in ["[9]", "[16]", "[17]"] {
@@ -1471,6 +1472,7 @@ fn getaway_handles_planar_molecules_and_validates_bonds() {
     }
 }
 
+#[cfg(feature = "experimental-ani")]
 #[test]
 fn aevs_tm_reports_the_extended_layout_and_validates_elements() {
     let elements = "[8,1,1]";

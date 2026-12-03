@@ -83,6 +83,50 @@ def extract_env_vars(text: str) -> dict[str, str]:
     return {k: " ".join(v.split()) for k, v in env.items()}
 
 
+def extract_cargo_features(path: Path) -> set[str]:
+    """Return the feature names declared in the ``[features]`` table of a Cargo.toml."""
+    features: set[str] = set()
+    in_features = False
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            in_features = line == "[features]"
+            continue
+        if in_features and "=" in line:
+            name = line.split("=", 1)[0].strip()
+            if name:
+                features.add(name)
+    return features
+
+
+def check_manifest_parity() -> list[str]:
+    """Ensure shared feature flags in root Cargo.toml exist across CLI, Python, and WASM."""
+    root_features = extract_cargo_features(Path("Cargo.toml"))
+    crate_specific_only = {
+        "default",
+        "internal-debug-scratch",
+        "experimental-gpu-rendering",
+        # Core/native-only flags not exposed across language bindings
+        "mlip-onnx",
+        "alpha-reaction-dynamics",
+    }
+    manifests = {
+        Path("crates/cli/Cargo.toml"): set(),
+        Path("crates/python/Cargo.toml"): {"experimental-gpu"},  # Python bindings do not ship wgpu
+        Path("crates/wasm/Cargo.toml"): set(),
+    }
+    expected = root_features - crate_specific_only
+    failures: list[str] = []
+    for manifest_path, allowed_omissions in manifests.items():
+        present = extract_cargo_features(manifest_path)
+        missing = sorted((expected - allowed_omissions) - present)
+        if missing:
+            failures.append(f"{manifest_path} is missing features: {', '.join(missing)}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--ci", default=".github/workflows/ci.yml")
@@ -107,14 +151,17 @@ def main() -> int:
                 f"    release: {release[var]}"
             )
 
+    failures.extend(check_manifest_parity())
+
     if failures:
-        print("The CI and release feature lists must be identical:", file=sys.stderr)
+        print("Feature parity check failed:", file=sys.stderr)
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
 
     for var in SHARED_VARS:
         print(f"OK  {var}: {ci[var]}")
+    print("OK  Cargo.toml <-> crates/{cli,python,wasm}/Cargo.toml feature parity")
     return 0
 
 

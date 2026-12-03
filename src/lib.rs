@@ -20,8 +20,18 @@
 //! - **UFF** ([`forcefield`]) and **MMFF94** ([`forcefield::mmff94`]) are **classical force
 //!   fields** for geometry and energy ranking. They have no electronic structure at all and
 //!   cannot produce orbitals, charges or spectra.
-//! - **ANI** ([`ani`]) is a neural-network potential whose bundled weights are test weights, not
-//!   a trained production model.
+//! - **ANI** ([`ani`], gated behind `experimental-ani`) is a neural-network potential whose
+//!   bundled weights are test weights, not a trained production model.
+//!
+//! # Stability Matrix
+//!
+//! | Tier | Feature Gate | Subsystems | Contract |
+//! | :--- | :--- | :--- | :--- |
+//! | **Stable** | *(default)* | ETKDG (`embed`), UFF/MMFF94, EHT, PM3, GFN0/1/2-xTB, HF-3c, UHF/ROHF, CISD, EEQ, D3/D4, SASA, ALPB, CPM, EDL, IR/NMR/sTDA, SMIRKS, CIF/Materials | Production APIs; cross-validated against RDKit / PySCF / MOPAC / tblite |
+//! | **Beta** | *(core / `beta-*`)* | KPM, RandNLA, Riemannian PSD, MBH (`beta-mbh`), CGA, SDR, GSM, HTST Kinetics, Live MD | Validated against external oracles; API stable within minor versions |
+//! | **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-2x/ANI-TM (`experimental-ani`, test weights only), wgpu GPU kernels (`experimental-gpu`), DFT/MP2/QMMM/ReaxFF/MLIP (`alpha-*`) | Opt-in only; may change API or lack trained production weights |
+//!
+//! See [`experimental_status`] for the full module-by-module validation ledger.
 //!
 //! For quantitative energetics, use a correlated wave-function or DFT code. sci-form's value is
 //! fast screening, geometry generation, and property estimation at scale.
@@ -167,6 +177,7 @@
 
 pub mod active_learning;
 pub mod alignment;
+#[cfg(feature = "experimental-ani")]
 pub mod ani;
 pub mod canonical_smiles;
 pub mod cga;
@@ -3956,6 +3967,7 @@ pub fn compute_mp2_energy(
     mp2::compute_mp2_energy(elements, positions_angstrom)
 }
 
+#[cfg(feature = "experimental-ani")]
 /// Compute ANI neural-network potential energy (and optionally forces).
 ///
 /// Uses internally-generated test weights — suitable for testing and demonstration.
@@ -3979,6 +3991,7 @@ pub fn compute_ani(
     ani::api::compute_ani_test(elements, positions).map_err(SciFormError::from)
 }
 
+#[cfg(feature = "experimental-ani")]
 /// Compute ANI neural-network potential energy with custom config and pre-loaded models.
 ///
 /// `elements`: atomic numbers.
@@ -4769,6 +4782,7 @@ mod tests {
         assert!(compute_bond_orders(&[119], &[[0.0, 0.0, 0.0]]).is_err());
     }
 
+    #[cfg(feature = "experimental-ani")]
     #[test]
     fn test_compute_ani_with_models_validates_the_contract() {
         use std::collections::HashMap;
@@ -5529,6 +5543,7 @@ mod tests {
         assert!(to_canonical_smiles("   ").unwrap_err().is_parse());
     }
 
+    #[cfg(feature = "experimental-ani")]
     #[test]
     fn test_compute_ani_water() {
         let conf = embed("O", 42);

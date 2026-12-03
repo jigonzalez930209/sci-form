@@ -109,9 +109,11 @@ required-features = ["alpha-v2"]
 [features]
 default = ["parallel"]
 parallel = ["rayon"]
+# Active opt-in experimental gates (excluded from default builds)
+experimental-ani = []
 experimental-gpu-rendering = ["dep:bytemuck"]
 experimental-gpu = ["experimental-gpu-rendering", "dep:wgpu", "dep:pollster"]
-# Legacy experimental flags (kept for backwards compatibility)
+# Legacy experimental aliases (kept for backwards compatibility)
 experimental-cga = ["alpha-cga"]
 experimental-randnla = ["beta-randnla"]
 experimental-riemannian = ["beta-riemannian"]

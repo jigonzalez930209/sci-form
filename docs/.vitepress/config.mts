@@ -72,6 +72,7 @@ export default defineConfig({
           items: [
             { text: 'What is sci-form?', link: '/guide/what-is-sci-form' },
             { text: 'Getting Started', link: '/guide/getting-started' },
+            { text: 'Stability Matrix', link: '/guide/stability-matrix' },
           ],
         },
         {

@@ -64,6 +64,7 @@ pub(crate) struct Hf3cResultPy {
     mulliken_charges: Vec<f64>,
 }
 
+#[cfg(feature = "experimental-ani")]
 #[pyclass(name = "AniResult")]
 #[derive(Clone)]
 pub(crate) struct AniResultPy {
@@ -165,6 +166,7 @@ fn compute_hf3c(
         .map_err(crate::errors::core_error)
 }
 
+#[cfg(feature = "experimental-ani")]
 #[pyfunction]
 fn compute_ani(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniResultPy> {
     if coords.len() != elements.len() * 3 {
@@ -214,6 +216,7 @@ fn compute_esp_grid(
         .map_err(crate::errors::value_error)
 }
 
+#[cfg(feature = "experimental-ani")]
 #[pyclass(name = "AniTmAevs")]
 #[derive(Clone)]
 pub(crate) struct AniTmAevsPy {
@@ -224,6 +227,7 @@ pub(crate) struct AniTmAevsPy {
     #[pyo3(get)]
     aevs: Vec<Vec<f64>>,
 }
+#[cfg(feature = "experimental-ani")]
 #[pymethods]
 impl AniTmAevsPy {
     fn __repr__(&self) -> String {
@@ -239,6 +243,7 @@ impl AniTmAevsPy {
 /// Uses the built-in transition-metal AEV parameter set
 /// (`default_ani_tm_params`): larger radial cutoff and an extra angular zeta
 /// for metal coordination environments.
+#[cfg(feature = "experimental-ani")]
 #[pyfunction]
 fn compute_aevs_tm(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniTmAevsPy> {
     if coords.len() != elements.len() * 3 {
@@ -262,13 +267,17 @@ fn compute_aevs_tm(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniTmAevsPy>
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_hf3c, m)?)?;
+    #[cfg(feature = "experimental-ani")]
     m.add_function(wrap_pyfunction!(compute_ani, m)?)?;
+    #[cfg(feature = "experimental-ani")]
     m.add_function(wrap_pyfunction!(compute_aevs_tm, m)?)?;
     m.add_function(wrap_pyfunction!(compute_esp_grid, m)?)?;
     m.add_class::<Hf3cResultPy>()?;
     m.add_class::<Hf3cCisPy>()?;
     m.add_class::<Hf3cExcitationPy>()?;
+    #[cfg(feature = "experimental-ani")]
     m.add_class::<AniResultPy>()?;
+    #[cfg(feature = "experimental-ani")]
     m.add_class::<AniTmAevsPy>()?;
     m.add_class::<EspGridPy>()?;
     Ok(())

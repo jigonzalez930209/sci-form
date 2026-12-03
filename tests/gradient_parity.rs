@@ -668,6 +668,7 @@ mod f80_mmff94 {
 // F80.8 — ANI forces
 // ═══════════════════════════════════════════════════════════════════════════
 
+#[cfg(feature = "experimental-ani")]
 mod f80_ani {
     use super::*;
     use sci_form::ani::api::compute_ani_test;

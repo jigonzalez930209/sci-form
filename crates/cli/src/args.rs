@@ -198,6 +198,7 @@ pub enum Commands {
         supercell: usize,
     },
     /// Run ANI ML Potential calculation (experimental: uses randomly-initialized test weights, non-physical)
+    #[cfg(feature = "experimental-ani")]
     Ani { elements: String, coords: String },
     /// Run PM3 semi-empirical quantum calculation
     Pm3 { elements: String, coords: String },
@@ -415,6 +416,7 @@ pub enum Commands {
         step_size: f64,
     },
     /// Compute ANI-TM atomic environment vectors (24-element extended set)
+    #[cfg(feature = "experimental-ani")]
     AevsTm {
         /// JSON array of atomic numbers
         elements: String,
