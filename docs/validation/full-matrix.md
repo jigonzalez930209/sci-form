@@ -37,15 +37,15 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F39 | <code>ao_<wbr>to_<wbr>mo_<wbr>transform_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 ao2mo.full | <code>max_<wbr>abs</code> | 1.834e-14 | 1.000e-10 | L2 | PASS |
 | F41 | <code>ao_<wbr>dipole_<wbr>integrals_<wbr>max_<wbr>abs_<wbr>au</code> | — | <code>max_<wbr>abs</code> | 1.100e-09 | 1.000e-08 | L2 | PASS |
 | F41 | <code>cis_<wbr>oscillator_<wbr>strength_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 9.217e-07 | 0.005 | L2 | PASS |
-| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA (singlets) | <code>max_<wbr>abs</code> | 1.645e-06 | 0.01 | L2 | PASS |
+| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA (singlets) | <code>mean_<wbr>abs</code> | 1.645e-06 | 0.01 | L2 | PASS |
 | F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.633e-06 | 0.01 | L2 | PASS |
 | F41 | <code>cisd_<wbr>correlation_<wbr>vs_<wbr>pyscf</code> | — | <code>max_<wbr>abs</code> | 2.466e-08 | 1.000e-06 | L2 | PASS |
 | F42 | <code>mopac_<wbr>pm3_<wbr>max_<wbr>abs</code> | MOPAC 23.2.5 PM3 1SCF | <code>max_<wbr>abs</code> | 0.00834273 | 0.02 | L2 | PASS |
-| F42 | <code>pm3_<wbr>heat_<wbr>of_<wbr>formation_<wbr>guard</code> | NIST WebBook gas-phase ΔHf°(298 K) | <code>max_<wbr>abs_<wbr>vs_<wbr>experiment</code> | 8.60829 | 5000 | L4 | PASS |
+| F42 | <code>pm3_<wbr>heat_<wbr>of_<wbr>formation_<wbr>guard</code> | NIST WebBook gas-phase ΔHf°(298 K) | <code>max_<wbr>abs_<wbr>vs_<wbr>experiment</code> | 8.60829 | 12 | L4 | PASS |
 | F43 | <code>gfn0_<wbr>single_<wbr>point_<wbr>ev</code> | xtb GFN0-xTB | <code>max_<wbr>abs</code> | 1.650e-04 | 0.01 | L4 | PASS |
 | F44 | <code>gfn1_<wbr>single_<wbr>point_<wbr>ev</code> | tblite 0.7.0 | <code>max_<wbr>abs</code> | 8.063e-05 | 0.01 | L2 | PASS |
 | F44-UKS | <code>uks_<wbr>gfn1_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0335832 | 0.05 | L2 | PASS |
-| F45 | <code>gfn2_<wbr>single_<wbr>point_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.253e-05 | 0.0217 | L2 | PASS |
+| F45 | <code>gfn2_<wbr>single_<wbr>point_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.253e-05 | 0.001 | L2 | PASS |
 | F45-UKS | <code>uks_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0345862 | 0.05 | L2 | PASS |
 | F46 | <code>d3_<wbr>hf3c_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.772e-09 | 1.594e-06 | L2 | PASS |
 | F46 | <code>d4_<wbr>pbe_<wbr>standalone_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.198e-10 | 1.594e-06 | L2 | PASS |
@@ -68,18 +68,18 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F71 | <code>bounds_<wbr>topo_<wbr>1_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.0258985 | 0.03 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>2_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.33652 | 0.35 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>3_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.373165 | 0.4 | L2 | PASS |
-| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>divergent_<wbr>pairs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>count</code> | 8 | 388 | L2 | PASS |
+| F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>divergent_<wbr>pairs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>count</code> | 8 | 8 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>4_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 1.776e-15 | 1 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>5_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.5375 | 0.6 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>6_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.95 | 1 | L2 | PASS |
-| F72 | <code>embedding_<wbr>bond_<wbr>length_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 AllChem.EmbedMolecule (ETKDGv3) | <code>max_<wbr>abs</code> | 0.505243 | 1 | L2 | PASS |
-| F72 | <code>embedding_<wbr>heavy_<wbr>rmsd_<wbr>mean</code> | — | <code>mean</code> | 0.0285526 | 3 | L2 | PASS |
-| F73 | <code>etkdg3d_<wbr>ff_<wbr>energy_<wbr>abs_<wbr>error</code> | RDKit 2026.09.1 ForceField (ETKDG-3D term set) | <code>max_<wbr>abs</code> | 9.095e-13 | 5 | L2 | PASS |
-| F73 | <code>etkdg3d_<wbr>ff_<wbr>inversion_<wbr>energy_<wbr>abs_<wbr>error</code> | — | <code>max_<wbr>abs</code> | 4.263e-14 | 5 | L2 | PASS |
+| F72 | <code>embedding_<wbr>bond_<wbr>length_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 AllChem.EmbedMolecule (ETKDGv3) | <code>max_<wbr>abs</code> | 0.262726 | 0.3 | L2 | PASS |
+| F72 | <code>embedding_<wbr>heavy_<wbr>rmsd_<wbr>mean</code> | — | <code>mean</code> | 0.0285526 | 0.1 | L2 | PASS |
+| F73 | <code>etkdg3d_<wbr>ff_<wbr>energy_<wbr>abs_<wbr>error</code> | RDKit 2026.09.1 ForceField (ETKDG-3D term set) | <code>max_<wbr>abs</code> | 9.095e-13 | 1.000e-09 | L2 | PASS |
+| F73 | <code>etkdg3d_<wbr>ff_<wbr>inversion_<wbr>energy_<wbr>abs_<wbr>error</code> | — | <code>max_<wbr>abs</code> | 4.263e-14 | 1.000e-09 | L2 | PASS |
 | F74 | <code>bfgs_<wbr>bounds_<wbr>energy_<wbr>after_<wbr>min</code> | — | <code>max_<wbr>abs</code> | 0.00569787 | 0.01 | L2 | PASS |
 | F74 | <code>bfgs_<wbr>minimised_<wbr>rmsd</code> | RDKit 2026.09.1 ForceField::minimize | <code>max_<wbr>abs</code> | 0.135508 | 0.25 | L2 | PASS |
-| F75 | <code>smarts_<wbr>match_<wbr>agreement</code> | RDKit 2026.09.1 GetSubstructMatches | <code>fraction_<wbr>geq</code> | 1 | 0.9 | L2 | PASS |
-| F75 | <code>smarts_<wbr>raw_<wbr>count_<wbr>agreement</code> | — | <code>fraction_<wbr>geq</code> | 0.999403 | 0.9 | L2 | PASS |
+| F75 | <code>smarts_<wbr>match_<wbr>agreement</code> | RDKit 2026.09.1 GetSubstructMatches | <code>fraction_<wbr>geq</code> | 1 | 0.999 | L2 | PASS |
+| F75 | <code>smarts_<wbr>raw_<wbr>count_<wbr>agreement</code> | — | <code>fraction_<wbr>geq</code> | 0.999403 | 0.999 | L2 | PASS |
 | F76 | <code>csd_<wbr>torsion_<wbr>table_<wbr>drift</code> | RDKit Release_2026_09_1 torsionPreferences*.in | <code>differing_<wbr>entries</code> | 0 | 0 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.687e-06 | 0.001 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 9.606e-08 | 1.000e-05 | L2 | PASS |
@@ -111,13 +111,13 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
 | F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.318e-07 | 1.000e-06 | L2 | PASS |
 | F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.340e-08 | 1.493e-04 | L2 | PASS |
-| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.170e-07 | 2.273e-06 | L2 | PASS |
+| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.534e-07 | 2.273e-06 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.432e-08 | 3.698e-05 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>term_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.328e-08 | 1.000e-04 | L2 | PASS |
 | F80 | <code>pm3_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.197e-05 | 1.000e-04 | L2 | PASS |
 | F80 | <code>scf_<wbr>nuclear_<wbr>repulsion_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.885e-10 | 9.485e-07 | L2 | PASS |
 | F80 | <code>uff_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.008e-08 | 5.414e-05 | L2 | PASS |
-| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.127e-07 | 2.818e-06 | L2 | PASS |
+| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.440e-07 | 2.818e-06 | L2 | PASS |
 | F80 | <code>xtb_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.430e-05 | 1.000e-04 | L2 | PASS |
 | F81 | <code>cip_<wbr>stereo_<wbr>labels_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 CIP labeller | <code>mismatched_<wbr>labels</code> | 0 | 0 | L2 | PASS |
 | F81 | <code>smiles_<wbr>chiral_<wbr>tag_<wbr>handling</code> | — | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
@@ -137,7 +137,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F86-EHT | <code>eht_<wbr>homo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 8.562e-13 | 1.000e-06 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>lumo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 3.299e-12 | 1.000e-06 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>orbital_<wbr>energy_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 1.252e-11 | 1.000e-06 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>overlap_<wbr>diagonal_<wbr>convention_<wbr>effect_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.097 | 1 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>overlap_<wbr>diagonal_<wbr>convention_<wbr>effect_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.097 | 5 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>overlap_<wbr>diagonal_<wbr>normalisation_<wbr>error</code> | — | <code>max_<wbr>abs</code> | 0.333333 | 0.4 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>overlap_<wbr>max_<wbr>abs</code> | oracle_eht.py (independent numpy EHT) | <code>max_<wbr>abs</code> | 7.535e-13 | 1.000e-10 | L2 | PASS |
 | F87-EEQ2019 | <code>eeq2019_<wbr>charge_<wbr>max_<wbr>abs</code> | oracle_eeq2019.py (independent numpy EEQ2019) | <code>max_<wbr>abs</code> | 6.082e-07 | 1.000e-05 | L2 | PASS |

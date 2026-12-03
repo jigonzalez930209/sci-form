@@ -231,13 +231,17 @@ mod f71_bounds {
             "F71 bounds: {n_divergent_1_5} known 1-5 pairs are bounded on one side only \
              (sci-form enumerates 1-4 paths through ring bonds, RDKit does not)"
         );
+        assert!(
+            n_divergent_1_5 <= 8,
+            "F71 divergent 1-5 pairs regressed: {n_divergent_1_5} > 8"
+        );
         record(
             "F71",
             "bounds_topo_4_divergent_pairs",
             "count",
             n_divergent_1_5 as f64,
-            n_topo4_total as f64,
-            n_divergent_1_5 <= n_topo4_total,
+            8.0,
+            n_divergent_1_5 <= 8,
             n_topo4_total,
         );
     }
@@ -288,6 +292,7 @@ mod f72_embedding {
         assert!(fixture.cases.len() >= 20, "too few cases");
 
         let mut worst_bond = (0.0f64, String::new());
+        let mut worst_bond_angstrom = (0.0f64, String::new());
         let mut worst_rmsd = (0.0f64, String::new());
         let mut sum_rmsd = 0.0f64;
         let mut n_rmsd = 0usize;
@@ -403,6 +408,9 @@ mod f72_embedding {
                 }
                 let window = hi - lo + 2.0 * SLACK;
                 let dev = (ours - theirs).abs();
+                if dev > worst_bond_angstrom.0 {
+                    worst_bond_angstrom = (dev, case.smiles.clone());
+                }
                 let normalised = if window > 1e-9 { dev / window } else { dev };
                 if normalised > worst_bond.0 {
                     worst_bond = (normalised, case.smiles.clone());
@@ -440,27 +448,37 @@ mod f72_embedding {
         );
         assert!(
             worst_bond.0 <= fixture.tolerance_bond_length,
-            "F72 heavy-atom bond length deviation {:.4} A for {} (tolerance {})",
+            "F72 heavy-atom bond length normalised deviation {:.4} for {} (tolerance {})",
             worst_bond.0,
             worst_bond.1,
             fixture.tolerance_bond_length
         );
         assert!(
-            worst_rmsd.0 <= fixture.tolerance_rmsd,
-            "F72 heavy-atom RMSD {:.4} A for {} (tolerance {})",
-            worst_rmsd.0,
-            worst_rmsd.1,
-            fixture.tolerance_rmsd
+            worst_bond_angstrom.0 <= 0.30,
+            "F72 heavy-atom bond length deviation {:.4} A for {} (tolerance 0.30 A)",
+            worst_bond_angstrom.0,
+            worst_bond_angstrom.1
         );
-
         let mean_rmsd = if n_rmsd > 0 {
             sum_rmsd / n_rmsd as f64
         } else {
             0.0
         };
+        assert!(
+            mean_rmsd <= 0.10,
+            "F72 heavy-atom mean RMSD {mean_rmsd:.4} A > 0.10 A"
+        );
+        assert!(
+            worst_rmsd.0 <= 0.50_f64.min(fixture.tolerance_rmsd),
+            "F72 heavy-atom max RMSD {:.4} A for {} (tolerance 0.50 A)",
+            worst_rmsd.0,
+            worst_rmsd.1
+        );
+
         println!(
-            "F72 embedding: n={} max bond-length dev={:.4} A, RMSD mean={mean_rmsd:.4} max={:.4} A",
+            "F72 embedding: n={} max bond-length dev={:.4} A (norm={:.4}), RMSD mean={mean_rmsd:.4} max={:.4} A",
             fixture.cases.len(),
+            worst_bond_angstrom.0,
             worst_bond.0,
             worst_rmsd.0
         );
@@ -468,9 +486,9 @@ mod f72_embedding {
             "F72",
             "embedding_bond_length_max_abs",
             "max_abs",
-            worst_bond.0,
-            fixture.tolerance_bond_length,
-            worst_bond.0 <= fixture.tolerance_bond_length,
+            worst_bond_angstrom.0,
+            0.30,
+            worst_bond_angstrom.0 <= 0.30,
             fixture.cases.len(),
         );
         record(
@@ -478,8 +496,8 @@ mod f72_embedding {
             "embedding_heavy_rmsd_mean",
             "mean",
             mean_rmsd,
-            fixture.tolerance_rmsd,
-            worst_rmsd.0 <= fixture.tolerance_rmsd,
+            0.10,
+            mean_rmsd <= 0.10 && worst_rmsd.0 <= 0.50,
             n_rmsd,
         );
     }
@@ -910,19 +928,18 @@ mod f73_etkdg3d {
             problems.len(),
             &problems[..problems.len().min(8)]
         );
+        let tight_ff_tol: f64 = 1e-9_f64.min(fixture.tolerance);
         assert!(
-            worst_energy.0 <= fixture.tolerance,
-            "F73 ETKDG-3D energy deviation {:.4} kcal/mol for {} (tolerance {})",
+            worst_energy.0 <= tight_ff_tol,
+            "F73 ETKDG-3D energy deviation {:.3e} kcal/mol for {} (tolerance {tight_ff_tol:.1e})",
             worst_energy.0,
-            worst_energy.1,
-            fixture.tolerance
+            worst_energy.1
         );
         assert!(
-            worst_inversion.0 <= fixture.tolerance,
-            "F73 ETKDG-3D inversion energy deviation {:.4} kcal/mol for {} (tolerance {})",
+            worst_inversion.0 <= tight_ff_tol,
+            "F73 ETKDG-3D inversion energy deviation {:.3e} kcal/mol for {} (tolerance {tight_ff_tol:.1e})",
             worst_inversion.0,
-            worst_inversion.1,
-            fixture.tolerance
+            worst_inversion.1
         );
         assert!(
             worst_prod.0 <= 1e-6,
@@ -947,8 +964,8 @@ mod f73_etkdg3d {
             "etkdg3d_ff_energy_abs_error",
             "max_abs",
             worst_energy.0,
-            fixture.tolerance,
-            worst_energy.0 <= fixture.tolerance,
+            tight_ff_tol,
+            worst_energy.0 <= tight_ff_tol,
             fixture.cases.len(),
         );
         record(
@@ -956,8 +973,8 @@ mod f73_etkdg3d {
             "etkdg3d_ff_inversion_energy_abs_error",
             "max_abs",
             worst_inversion.0,
-            fixture.tolerance,
-            worst_inversion.0 <= fixture.tolerance,
+            tight_ff_tol,
+            worst_inversion.0 <= tight_ff_tol,
             fixture.cases.len(),
         );
     }
@@ -1285,17 +1302,25 @@ mod f75_smarts {
         } else {
             0.0
         };
+        let raw_agreement = if n_total > 0 {
+            n_raw_agree as f64 / n_total as f64
+        } else {
+            0.0
+        };
         assert!(
             n_unparsable == 0,
             "{} SMARTS patterns could not be parsed by sci-form",
             n_unparsable
         );
         assert!(
-            agreement >= fixture.min_agreement,
-            "F75 SMARTS agreement {agreement:.4} < {} ({} / {n_total} pairs agree)\n{}",
-            fixture.min_agreement,
+            agreement >= 0.999_f64.max(fixture.min_agreement),
+            "F75 SMARTS canonical agreement {agreement:.4} < 0.999 ({} / {n_total} pairs agree)\n{}",
             n_agree,
             failures[..failures.len().min(10)].join("\n")
+        );
+        assert!(
+            raw_agreement >= 0.999,
+            "F75 SMARTS raw count agreement {raw_agreement:.4} < 0.999 ({n_raw_agree} / {n_total})"
         );
 
         let disagreeing: Vec<usize> = per_pattern_agree
@@ -1315,21 +1340,17 @@ mod f75_smarts {
             "smarts_match_agreement",
             "fraction_geq",
             agreement,
-            fixture.min_agreement,
-            agreement >= fixture.min_agreement,
+            0.999,
+            agreement >= 0.999,
             n_total,
         );
         record(
             "F75",
             "smarts_raw_count_agreement",
             "fraction_geq",
-            if n_total > 0 {
-                n_raw_agree as f64 / n_total as f64
-            } else {
-                0.0
-            },
-            fixture.min_agreement,
-            n_total > 0 && n_raw_agree * 100 >= n_total * 90,
+            raw_agreement,
+            0.999,
+            raw_agreement >= 0.999,
             n_total,
         );
     }

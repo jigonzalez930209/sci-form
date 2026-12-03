@@ -247,6 +247,14 @@ mod f81_stereo {
                     )),
                 }
             }
+            for (idx, cfg) in &ours {
+                if cfg.is_some() && !case.rdkit_centers_from_3d.iter().any(|(i, _)| i == idx) {
+                    mismatches.push(format!(
+                        "{}: false-positive stereocentre {idx} ({cfg:?}) not in RDKit",
+                        case.name
+                    ));
+                }
+            }
 
             // --- double bonds --------------------------------------------
             let ours_bonds: BTreeMap<(usize, usize), Option<String>> = analysis
@@ -278,6 +286,19 @@ mod f81_stereo {
                         "{}: bond {i}-{j} not detected by sci-form (RDKit {label})",
                         case.name
                     )),
+                }
+            }
+            for ((i, j), cfg) in &ours_bonds {
+                if cfg.is_some()
+                    && !case
+                        .rdkit_bonds_from_3d
+                        .iter()
+                        .any(|(a, b, _)| (*a.min(b), *a.max(b)) == (*i, *j))
+                {
+                    mismatches.push(format!(
+                        "{}: false-positive double-bond stereo {i}-{j} ({cfg:?}) not in RDKit",
+                        case.name
+                    ));
                 }
             }
 
@@ -596,6 +617,20 @@ mod f82_descriptors {
             excluded_charged.len()
         );
 
+        assert_eq!(
+            skipped, 0,
+            "F82 descriptors silently skipped {skipped} cases"
+        );
+        assert!(
+            excluded_aromatic.len() <= 3,
+            "F82 excluded_aromatic grew: {}",
+            excluded_aromatic.len()
+        );
+        assert!(
+            excluded_charged.len() <= 3,
+            "F82 excluded_charged grew: {}",
+            excluded_charged.len()
+        );
         assert!(compared >= 200, "too few comparable cases: {compared}");
         assert!(d_mw <= 1e-6, "MW deviation {:.6} Da", d_mw);
         assert!(d_counts <= 0.0, "atom/bond count deviation {}", d_counts);
@@ -768,12 +803,20 @@ mod f83_canonical {
 
             // (c) invariance under input atom reordering.
             for reordered in &case.rdkit_canonical_reorderings {
-                if let Ok(mol2) = sci_form::parse(reordered) {
-                    let canonical2 = to_canonical_smiles(&mol2);
-                    if canonical2 != canonical {
+                match sci_form::parse(reordered) {
+                    Ok(mol2) => {
+                        let canonical2 = to_canonical_smiles(&mol2);
+                        if canonical2 != canonical {
+                            problems.push(format!(
+                                "{}: canonical SMILES depends on the input atom order \
+                                 ({canonical:?} vs {canonical2:?})",
+                                case.name
+                            ));
+                        }
+                    }
+                    Err(e) => {
                         problems.push(format!(
-                            "{}: canonical SMILES depends on the input atom order \
-                             ({canonical:?} vs {canonical2:?})",
+                            "{}: failed to parse reordered SMILES {reordered:?}: {e}",
                             case.name
                         ));
                     }

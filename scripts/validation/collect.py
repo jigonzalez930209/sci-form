@@ -271,6 +271,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         failures: list[str] = []
+        upper_bound_metrics = {
+            "max_abs",
+            "mae",
+            "rmse",
+            "max_rel",
+            "mean_abs",
+            "max_abs_vs_experiment",
+        }
+        for row in rows:
+            if (
+                row.get("pass") is True
+                and row.get("metric") in upper_bound_metrics
+                and isinstance(row.get("value"), (int, float))
+                and isinstance(row.get("tolerance"), (int, float))
+                and row["value"] > row["tolerance"]
+            ):
+                failures.append(
+                    f"{row.get('ficha')}/{row.get('observable')} marked pass=true with value "
+                    f"{row['value']} > tolerance {row['tolerance']}"
+                )
         if metrics["overall"]["failed"] > 0:
             failures.append(f"{metrics['overall']['failed']} failing gate(s) recorded")
         if metrics["core"]["gaps"] > 0 or metrics["core"]["failed"] > 0:

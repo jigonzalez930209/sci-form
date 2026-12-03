@@ -3,12 +3,6 @@
 //! Offloads k-point operator assembly and KPM matrix-vector products to GPU
 //! compute shaders when the workload is large enough.
 //!
-//! NOTE: this is currently a **CPU fallback only** — the WGSL kernel it
-//! advertises does not exist yet, so the "GPU" path executes exactly the same
-//! CPU code and the parity test compares CPU against CPU. The audit
-//! (reports/auditoria-total.md, P2-32) flagged this; it is kept as a stable
-//! call site for the kernel to be added.
-//!
 //! # Stability tier
 //!
 //! **Alpha** — gated behind `alpha-periodic-linear` (plus `experimental-gpu`
@@ -44,7 +38,22 @@ pub fn assemble_periodic_operators_gpu(
     s_real_space: &[(&DMatrix<f64>, [i32; 3])],
     kmesh: &KMesh,
 ) -> (Vec<DMatrix<f64>>, Vec<DMatrix<f64>>) {
-    let cpu = || assemble_periodic_operators(h_real_space, s_real_space, kmesh);
+    let (h, s, _used_gpu) =
+        assemble_periodic_operators_gpu_with_report(ctx, h_real_space, s_real_space, kmesh);
+    (h, s)
+}
+
+/// GPU-accelerated periodic Bloch Hamiltonian assembly that also reports whether GPU executed.
+pub fn assemble_periodic_operators_gpu_with_report(
+    ctx: &GpuContext,
+    h_real_space: &[(&DMatrix<f64>, [i32; 3])],
+    s_real_space: &[(&DMatrix<f64>, [i32; 3])],
+    kmesh: &KMesh,
+) -> (Vec<DMatrix<f64>>, Vec<DMatrix<f64>>, bool) {
+    let cpu = || {
+        let (h, s) = assemble_periodic_operators(h_real_space, s_real_space, kmesh);
+        (h, s, false)
+    };
     if !ctx.capabilities.gpu_available || kmesh.points.len() < GPU_PERIODIC_THRESHOLD {
         return cpu();
     }
@@ -55,7 +64,7 @@ pub fn assemble_periodic_operators_gpu(
     let h = dispatch_bloch_sum(ctx, h_real_space, kmesh, n);
     let s = dispatch_bloch_sum(ctx, s_real_space, kmesh, n);
     match (h, s) {
-        (Some(h), Some(s)) => (h, s),
+        (Some(h), Some(s)) => (h, s, true),
         _ => cpu(),
     }
 }

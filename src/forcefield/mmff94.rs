@@ -1419,6 +1419,9 @@ pub fn validate_gradients(term: &dyn ForceFieldContribution, coords: &[f64], eps
 
         let numerical = (e_plus - e_minus) / (2.0 * eps);
         let err = (analytical_grad[i] - numerical).abs();
+        if !analytical_grad[i].is_finite() || !numerical.is_finite() || !err.is_finite() {
+            return f64::NAN;
+        }
         max_err = max_err.max(err);
     }
     max_err

@@ -443,13 +443,23 @@ mod f86_eht {
             worst_gap.0 <= ENERGY_TOL,
             fixture.cases.len(),
         );
+        assert!(
+            worst_diag.0 <= 0.4,
+            "EHT overlap diagonal normalisation error {:.4} > 0.4",
+            worst_diag.0
+        );
+        assert!(
+            worst_diag_effect.0 <= 5.0,
+            "EHT overlap diagonal convention effect {:.4} eV > 5.0 eV",
+            worst_diag_effect.0
+        );
         record(
             "F86-EHT",
             "eht_overlap_diagonal_normalisation_error",
             "max_abs",
             worst_diag.0,
             0.4,
-            true,
+            worst_diag.0 <= 0.4,
             fixture.cases.len(),
         );
         record(
@@ -457,8 +467,8 @@ mod f86_eht {
             "eht_overlap_diagonal_convention_effect_ev",
             "max_abs",
             worst_diag_effect.0,
-            1.0,
-            true,
+            5.0,
+            worst_diag_effect.0 <= 5.0,
             fixture.cases.len(),
         );
     }

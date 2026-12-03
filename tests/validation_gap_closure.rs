@@ -30,6 +30,7 @@ fn test_f71_bounds_matrix_matches_rdkit_within_tol() {
     }
     let fix: Fixture = load_fixture("bounds_matrix_rdkit.json");
     assert!(!fix.cases.is_empty());
+    let mut n_divergent_1_5 = 0usize;
     for case in &fix.cases {
         let mol = sci_form::graph::Molecule::from_smiles(&case.smiles).unwrap();
         assert_eq!(mol.graph.node_count(), case.n_atoms, "{}", case.smiles);
@@ -45,8 +46,9 @@ fn test_f71_bounds_matrix_matches_rdkit_within_tol() {
                 let class = case.topo[k].min(6);
                 k += 1;
                 assert!(lb <= ub + 1e-9, "{}: lb {lb} > ub {ub}", case.smiles);
-                // Skip known 1-5 pairs bounded on one side only (ring-path upper bound).
-                if class == 4 && ((ub - ref_ub).abs() > 1.0 || (lb - ref_lb).abs() > 1.0) {
+                // Known 1-5 pairs bounded on one side only (ring-path upper bound).
+                if class == 4 && (ub >= 999.0) != (ref_ub >= 999.0) {
+                    n_divergent_1_5 += 1;
                     continue;
                 }
                 let tol = match class {
@@ -68,6 +70,10 @@ fn test_f71_bounds_matrix_matches_rdkit_within_tol() {
             }
         }
     }
+    assert!(
+        n_divergent_1_5 <= 8,
+        "divergent 1-5 pairs regressed: {n_divergent_1_5} > 8"
+    );
 }
 
 #[test]
@@ -75,10 +81,11 @@ fn test_f82_ml_descriptors_match_rdkit() {
     #[derive(Deserialize)]
     struct Case {
         smiles: String,
-        tpsa: f64,
+        tpsa_with_s_p: f64,
         mol_wt: f64,
         heavy_atom_count: usize,
-        num_rings: usize,
+        n_sssr: usize,
+        num_aromatic_atoms: usize,
     }
     #[derive(Deserialize)]
     struct Fixture {
@@ -86,7 +93,8 @@ fn test_f82_ml_descriptors_match_rdkit() {
     }
     let fix: Fixture = load_fixture("rdkit_descriptors.json");
     assert!(!fix.cases.is_empty());
-    for case in fix.cases.iter().take(50) {
+    let mut tpsa_excluded = 0usize;
+    for case in &fix.cases {
         let mol = sci_form::graph::Molecule::from_smiles(&case.smiles).unwrap();
         let n = mol.graph.node_count();
         let elements: Vec<u8> = (0..n)
@@ -107,24 +115,45 @@ fn test_f82_ml_descriptors_match_rdkit() {
                 (a.index(), b.index(), ord)
             })
             .collect();
-        let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &[], &[]);
+        let flags: Vec<bool> = (0..n)
+            .map(|i| {
+                let node = petgraph::graph::NodeIndex::new(i);
+                mol.graph
+                    .edges(node)
+                    .any(|e| matches!(e.weight().order, sci_form::graph::BondOrder::Aromatic))
+            })
+            .collect();
+        let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &[], &flags);
         assert_eq!(desc.n_heavy_atoms, case.heavy_atom_count, "{}", case.smiles);
-        assert_eq!(desc.n_rings, case.num_rings, "{}", case.smiles);
+        assert_eq!(desc.n_rings, case.n_sssr, "{}", case.smiles);
         assert!(
-            (desc.molecular_weight - case.mol_wt).abs() < 0.1,
+            (desc.molecular_weight - case.mol_wt).abs() < 1e-6,
             "{}: mw {} vs {}",
             case.smiles,
             desc.molecular_weight,
             case.mol_wt
         );
-        let tpsa = sci_form::compute_tpsa(&elements, &bonds);
-        assert!(
-            (tpsa - case.tpsa).abs() < 1e-6,
-            "{}: tpsa {tpsa} vs {}",
-            case.smiles,
-            case.tpsa
-        );
+        let charged_polar = (0..n).any(|i| {
+            let a = &mol.graph[petgraph::graph::NodeIndex::new(i)];
+            a.formal_charge != 0 && matches!(a.element, 7 | 8 | 15 | 16)
+        });
+        let arom_differs = desc.n_aromatic != case.num_aromatic_atoms;
+        if arom_differs || charged_polar {
+            tpsa_excluded += 1;
+        } else {
+            let tpsa = sci_form::compute_tpsa(&elements, &bonds);
+            assert!(
+                (tpsa - case.tpsa_with_s_p).abs() < 0.01,
+                "{}: tpsa {tpsa} vs {}",
+                case.smiles,
+                case.tpsa_with_s_p
+            );
+        }
     }
+    assert!(
+        tpsa_excluded <= 6,
+        "F82 TPSA excluded count grew: {tpsa_excluded} > 6"
+    );
 }
 
 #[test]

@@ -340,6 +340,17 @@ fn find_ez_double_bonds(mol: &Molecule) -> Vec<(usize, usize)> {
         let a_idx = a.index();
         let b_idx = b.index();
 
+        // Cumulated double bonds (allenes / cumulenes, sp centers) exhibit axial/helical
+        // stereochemistry rather than individual-bond E/Z isomerism.
+        let has_other_pi_bond = |node: NodeIndex| {
+            mol.graph.edges(node).any(|e| {
+                e.id() != edge && matches!(e.weight().order, BondOrder::Double | BondOrder::Triple)
+            })
+        };
+        if has_other_pi_bond(a) || has_other_pi_bond(b) {
+            continue;
+        }
+
         // Each end needs at least 2 different substituents (including the other end)
         let a_neighbors: Vec<usize> = mol
             .graph

@@ -125,7 +125,7 @@ fn eri_matches_cpu() {
         }
     }
     eprintln!("ERI H20 max |Δ| = {worst:e} a.u.");
-    assert!(worst < 5e-3, "ERI mismatch: {worst:e}");
+    assert!(worst < 5e-5, "ERI mismatch: {worst:e}");
 }
 
 #[test]
@@ -200,7 +200,7 @@ fn fock_matches_cpu() {
 
     let worst = max_abs_diff(&cpu, &gpu);
     eprintln!("Fock H2O max |Δ| = {worst:e}");
-    assert!(worst < 5e-3, "Fock mismatch: {worst:e}");
+    assert!(worst < 5e-5, "Fock mismatch: {worst:e}");
 }
 
 #[test]
@@ -277,7 +277,7 @@ fn orbital_and_density_grids_match_cpu() {
     let orbital_diff = max_abs_diff(&cpu_orbital.values, &gpu_orbital.values);
     eprintln!("Orbital grid H2O max |Δ| = {orbital_diff:e}");
     assert!(
-        orbital_diff < 5e-4,
+        orbital_diff < 5e-5,
         "orbital grid mismatch: {orbital_diff:e}"
     );
 
@@ -323,7 +323,7 @@ fn esp_grid_matches_cpu() {
     assert_eq!(cpu.values.len(), gpu.values.len());
     let worst = max_abs_diff(&cpu.values, &gpu.values);
     eprintln!("ESP grid H2O max |Δ| = {worst:e} Ha/e");
-    assert!(worst < 1e-4, "ESP grid mismatch: {worst:e}");
+    assert!(worst < 5e-5, "ESP grid mismatch: {worst:e}");
 }
 
 #[test]
@@ -426,8 +426,13 @@ fn periodic_bloch_assembly_matches_cpu() {
 
     let (h_cpu, s_cpu) =
         sci_form::periodic_linear::assemble_periodic_operators(&h_blocks, &s_blocks, &mesh);
-    let (h_gpu, s_gpu) = sci_form::periodic_linear::gpu::assemble_periodic_operators_gpu(
-        &ctx, &h_blocks, &s_blocks, &mesh,
+    let (h_gpu, s_gpu, used_gpu) =
+        sci_form::periodic_linear::gpu::assemble_periodic_operators_gpu_with_report(
+            &ctx, &h_blocks, &s_blocks, &mesh,
+        );
+    assert!(
+        used_gpu,
+        "periodic Bloch assembly silently fell back to CPU"
     );
     assert_eq!(h_gpu.len(), h_cpu.len());
     assert_eq!(s_gpu.len(), s_cpu.len());
@@ -471,7 +476,7 @@ fn edl_profiles_match_cpu() {
         worst = worst.max((c.1 - g.1).abs() / c.1.abs().max(1e-30));
     }
     eprintln!("EDL scan max relative |ΔC| = {worst:e}");
-    assert!(worst < 1e-3, "EDL capacitance mismatch: {worst:e}");
+    assert!(worst < 5e-5, "EDL capacitance mismatch: {worst:e}");
 
     let cpu_profiles: Vec<_> = values
         .iter()
@@ -481,7 +486,12 @@ fn edl_profiles_match_cpu() {
         sci_form::edl::gpu::compute_edl_profiles_gpu(&ctx, &values, &config).expect("GPU profiles");
     assert_eq!(cpu_profiles.len(), gpu_profiles.len());
     let mut worst_profile = 0.0f64;
-    for (c, g) in cpu_profiles.iter().zip(&gpu_profiles) {
+    for (idx, (c, g)) in cpu_profiles.iter().zip(&gpu_profiles).enumerate() {
+        assert!(
+            g.used_gpu,
+            "EDL profile at index {idx} ({} V) silently fell back to CPU",
+            values[idx]
+        );
         for (a, b) in [
             (&c.electrostatic_potential_v, &g.electrostatic_potential_v),
             (&c.field_strength_v_per_m, &g.field_strength_v_per_m),
@@ -497,7 +507,7 @@ fn edl_profiles_match_cpu() {
     }
     eprintln!("EDL profile max relative |Δ| = {worst_profile:e}");
     assert!(
-        worst_profile < 1e-3,
+        worst_profile < 5e-5,
         "EDL profile mismatch: {worst_profile:e}"
     );
 }

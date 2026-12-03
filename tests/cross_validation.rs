@@ -596,10 +596,8 @@ mod f17_uff_labels {
         let mut mismatched = Vec::new();
         let mut total_labels = 0usize;
         for case in &fixture.cases {
-            let mol = match sci_form::parse(&case.smiles) {
-                Ok(m) => m,
-                Err(_) => continue,
-            };
+            let mol = sci_form::parse(&case.smiles)
+                .unwrap_or_else(|e| panic!("F17 failed to parse SMILES '{}': {e}", case.smiles));
             let n = mol.graph.node_count();
             if n != case.elements.len() {
                 mismatched.push(format!("{}: atom count differs", case.smiles));
@@ -888,18 +886,13 @@ mod f59_ecfp {
         let fixture: Fixture = load("ecfp_rdkit.json");
         let mut fps = Vec::new();
         for case in &fixture.cases {
-            match sci_form::parse(&case.smiles) {
-                Ok(mol) => fps.push(sci_form::rings::compute_ecfp(
-                    &mol,
-                    fixture.radius,
-                    fixture.n_bits,
-                )),
-                Err(_) => fps.push(sci_form::rings::compute_ecfp(
-                    &sci_form::parse("C").unwrap(),
-                    fixture.radius,
-                    fixture.n_bits,
-                )),
-            }
+            let mol = sci_form::parse(&case.smiles)
+                .unwrap_or_else(|e| panic!("F59 failed to parse SMILES '{}': {e}", case.smiles));
+            fps.push(sci_form::rings::compute_ecfp(
+                &mol,
+                fixture.radius,
+                fixture.n_bits,
+            ));
         }
         // Self-similarity must be exactly 1.
         for (i, fp) in fps.iter().enumerate() {
@@ -1193,6 +1186,7 @@ mod f37_eri {
             "F37 vs PySCF: {total} ERIs, max |Δ| = {:.3e} a.u. ({})",
             worst.0, worst.1
         );
+        assert!(total > 0, "F37: no ERI cases ran");
         assert!(
             worst.0 <= 1e-10,
             "ERI max error {:.3e} a.u. for {}",
@@ -1523,18 +1517,30 @@ mod f45_gfn2 {
             worst_lumo.0
         );
         assert!(
-            worst_e.0 <= 0.0217,
-            "GFN2 energy max error {:.4} eV for {} (tolerance 0.5 kcal/mol)",
+            worst_e.0 <= 1e-3,
+            "GFN2 energy max error {:.4e} eV for {} (tolerance 1e-3 eV)",
             worst_e.0,
             worst_e.1
+        );
+        assert!(
+            worst_homo.0 <= 1e-4,
+            "GFN2 HOMO max error {:.4e} eV for {} (tolerance 1e-4 eV)",
+            worst_homo.0,
+            worst_homo.1
+        );
+        assert!(
+            worst_lumo.0 <= 1e-4,
+            "GFN2 LUMO max error {:.4e} eV for {} (tolerance 1e-4 eV)",
+            worst_lumo.0,
+            worst_lumo.1
         );
         record(
             "F45",
             "gfn2_single_point_max_abs_ev",
             "max_abs",
             worst_e.0,
-            0.0217,
-            worst_e.0 <= 0.0217,
+            1e-3,
+            worst_e.0 <= 1e-3,
             fixture.cases.len(),
         );
     }
@@ -1578,10 +1584,12 @@ mod f45_uks {
         let fixture: UksFixture = load("uks_tblite.json");
         assert!(fixture.cases.len() >= 4);
         let mut worst = (0.0f64, String::new());
+        let mut n_compared = 0usize;
         for case in &fixture.cases {
             if case.uhf == 0 {
                 continue;
             }
+            n_compared += 1;
             let positions = positions(&case.coords);
             let u =
                 sci_form::xtb::uks::solve_gfn2_unrestricted(&case.elements, &positions, case.uhf)
@@ -1630,7 +1638,7 @@ mod f45_uks {
             worst.0,
             NO_SPIN_TOL_EV,
             worst.0 <= NO_SPIN_TOL_EV,
-            fixture.cases.len(),
+            n_compared,
         );
     }
 
@@ -2106,7 +2114,7 @@ mod f41_cis {
         record(
             "F41",
             "cis_singlet_excitations_ev",
-            "max_abs",
+            "mean_abs",
             mean,
             CIS_TOL_EV,
             mean <= CIS_TOL_EV,
@@ -2373,11 +2381,9 @@ mod f42_pm3_guard {
         cases: Vec<Case>,
     }
 
-    /// Documented gap: MOPAC parity is blocked (no binary/Fortran toolchain;
-    /// see docs/validation/cross-library-validation.es.md §13.3). The PM3
-    /// NDDO core needs revalidation against MOPAC before ΔHf can gate on
-    /// accuracy. This guard only trips on gross behavioral regressions.
-    const KNOWN_GAP_MAX_KCAL: f64 = 5000.0;
+    /// Regression guard on experimental PM3 ΔHf deviations (MOPAC PM3 parity
+    /// itself is gated separately in `f42_mopac_pm3` to < 0.02 kcal/mol).
+    const KNOWN_GAP_MAX_KCAL: f64 = 12.0;
 
     #[test]
     fn f42_pm3_heat_of_formation_guard() {
@@ -2411,11 +2417,16 @@ mod f42_pm3_guard {
         }
 
         println!(
-            "F42 PM3 guard: {}/{} converged, max |ΔHf - exp| = {:.1} kcal/mol ({}) — KNOWN GAP (MOPAC parity blocked)",
+            "F42 PM3 guard: {}/{} converged, max |ΔHf - exp| = {:.2} kcal/mol ({})",
             converged,
             fixture.cases.len(),
             worst.0,
             worst.1
+        );
+        assert_eq!(
+            converged,
+            fixture.cases.len(),
+            "PM3 failed to converge on some F42 guard cases"
         );
         assert!(
             worst.0 <= KNOWN_GAP_MAX_KCAL,
@@ -3831,6 +3842,7 @@ mod f41_cisd {
             "F41 CISD vs PySCF: n={} max |ΔE_corr| = {:.3e} Ha ({})",
             n_cases, worst.0, worst.1
         );
+        assert!(n_cases > 0, "F41 CISD: no CISD cases ran");
         assert!(
             worst.0 <= CISD_TOL_HARTREE,
             "CISD max error {:.3e} Ha for {}",

@@ -374,10 +374,21 @@ fn mmff94_published_parameters_are_used() {
     }
     let (e, _) = Mmff94Builder::total_energy(&terms, &coords);
     assert!(
-        e.abs() < 5.0,
-        "methane energy at the reference geometry: {e}"
+        e.is_finite() && e.abs() < 0.05,
+        "methane energy at the reference geometry should be near zero: {e}"
     );
-    assert!(e.is_finite());
+
+    // Stretch one C-H bond by +0.15 A and verify the energy rises sharply.
+    let mut stretched = coords.clone();
+    let norm = (dirs[0][0].powi(2) + dirs[0][1].powi(2) + dirs[0][2].powi(2)).sqrt();
+    for c in 0..3 {
+        stretched[3 + c] += 0.15 * dirs[0][c] / norm;
+    }
+    let (e_stretched, _) = Mmff94Builder::total_energy(&terms, &stretched);
+    assert!(
+        e_stretched.is_finite() && e_stretched > e + 1.0,
+        "stretched methane energy ({e_stretched}) must exceed equilibrium ({e}) by > 1 kcal/mol"
+    );
 
     // The atom-type mapping must translate the crate's enum into the official
     // MMFF94 numbers.
@@ -405,7 +416,10 @@ fn mmff94_gradients_match_finite_differences() {
     };
     let coords = vec![0.0, 0.0, 0.0, 1.15, 0.05, 0.02];
     let err = validate_gradients(&bond, &coords, 1e-5);
-    assert!(err < 1e-4, "bond stretch gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "bond stretch gradient error: {err}"
+    );
 
     // angle bend (non-linear)
     let angle = Mmff94AngleBend {
@@ -422,7 +436,10 @@ fn mmff94_gradients_match_finite_differences() {
         0.9, 0.4, 0.3, // k
     ];
     let err = validate_gradients(&angle, &coords, 1e-5);
-    assert!(err < 1e-4, "angle bend gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "angle bend gradient error: {err}"
+    );
 
     // angle bend (linear centre, cosine functional form)
     let linear = Mmff94AngleBend {
@@ -435,7 +452,10 @@ fn mmff94_gradients_match_finite_differences() {
     };
     let coords = vec![-1.1, 0.0, 0.0, 0.0, 0.0, 0.0, 1.1, 0.05, 0.0];
     let err = validate_gradients(&linear, &coords, 1e-5);
-    assert!(err < 1e-4, "linear angle bend gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "linear angle bend gradient error: {err}"
+    );
 
     // torsion
     let torsion = Mmff94Torsion {
@@ -454,7 +474,10 @@ fn mmff94_gradients_match_finite_differences() {
         3.0, 1.0, 0.2, //
     ];
     let err = validate_gradients(&torsion, &coords, 1e-5);
-    assert!(err < 1e-4, "torsion gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "torsion gradient error: {err}"
+    );
 
     // van der Waals
     let vdw = Mmff94BufferedVanDerWaals {
@@ -465,7 +488,7 @@ fn mmff94_gradients_match_finite_differences() {
     };
     let coords = vec![0.0, 0.0, 0.0, 3.9, 0.1, 0.0];
     let err = validate_gradients(&vdw, &coords, 1e-5);
-    assert!(err < 1e-4, "vdW gradient error: {err}");
+    assert!(err.is_finite() && err < 1e-4, "vdW gradient error: {err}");
 
     // stretch–bend
     let stretch_bend = Mmff94StretchBend {
@@ -484,7 +507,10 @@ fn mmff94_gradients_match_finite_differences() {
         0.9, 0.4, 0.3, //
     ];
     let err = validate_gradients(&stretch_bend, &coords, 1e-5);
-    assert!(err < 1e-4, "stretch-bend gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "stretch-bend gradient error: {err}"
+    );
 
     // out-of-plane
     let oop = Mmff94OutOfPlane {
@@ -501,7 +527,10 @@ fn mmff94_gradients_match_finite_differences() {
         0.3, 0.2, 0.5, //
     ];
     let err = validate_gradients(&oop, &coords, 1e-5);
-    assert!(err < 1e-4, "out-of-plane gradient error: {err}");
+    assert!(
+        err.is_finite() && err < 1e-4,
+        "out-of-plane gradient error: {err}"
+    );
 
     // buffered Coulomb (1-4 and ordinary)
     for one_four in [false, true] {
@@ -513,7 +542,10 @@ fn mmff94_gradients_match_finite_differences() {
         };
         let coords = vec![0.0, 0.0, 0.0, 2.9, 0.3, 0.1];
         let err = validate_gradients(&elec, &coords, 1e-5);
-        assert!(err < 1e-4, "electrostatic gradient error: {err}");
+        assert!(
+            err.is_finite() && err < 1e-4,
+            "electrostatic gradient error: {err}"
+        );
     }
 }
 
