@@ -163,6 +163,34 @@ fn f92_benzene_block_structure() {
     assert!(r.n_dof_reduced < r.n_dof_full);
     assert!((r.speedup - r.n_dof_full as f64 / r.n_dof_reduced as f64).abs() < 1e-9);
     assert!(r.frequencies.iter().all(|f| f.is_finite()));
+
+    // Compare against full-Hessian MBH (no rigid blocks) on the same potential.
+    let full_r =
+        compute_mbh_frequencies(&elements, &positions, &[], &energy, &MbhConfig::default());
+    let mbh_pos: Vec<f64> = r
+        .frequencies
+        .iter()
+        .copied()
+        .filter(|&f| f > 10.0)
+        .collect();
+    let full_pos: Vec<f64> = full_r
+        .frequencies
+        .iter()
+        .copied()
+        .filter(|&f| f > 10.0)
+        .collect();
+    assert!(
+        mbh_pos.len() >= 18,
+        "expected >= 18 real modes, got {}",
+        mbh_pos.len()
+    );
+    let mbh_max = mbh_pos.iter().copied().fold(0.0f64, f64::max);
+    let full_max = full_pos.iter().copied().fold(0.0f64, f64::max);
+    let rel_band = (mbh_max - full_max).abs() / full_max.max(1.0);
+    assert!(
+        rel_band < 0.15,
+        "MBH max frequency {mbh_max:.1} vs full Hessian {full_max:.1} (rel={rel_band:.3})"
+    );
 }
 
 /// F92d: the checked entry point rejects bad geometry, unsupported elements,

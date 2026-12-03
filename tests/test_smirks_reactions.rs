@@ -14,10 +14,22 @@ fn test_acid_base_reactions() {
     let result = apply_smirks("[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]", "CC(=O)O").unwrap();
     assert!(result.success, "Acid deprotonation should succeed");
     assert_eq!(result.n_transforms, 1);
+    assert!(!result.products.is_empty());
+    assert!(
+        result.products[0].contains("[O-]"),
+        "expected carboxylate product, got {:?}",
+        result.products
+    );
 
     // Alcohol deprotonation
     let result = apply_smirks("[C:1][OH:2]>>[C:1][O-:2]", "CCO").unwrap();
     assert!(result.success, "Alcohol deprotonation should succeed");
+    assert!(!result.products.is_empty());
+    assert!(
+        result.products[0].contains("[O-]"),
+        "expected alkoxide product, got {:?}",
+        result.products
+    );
 
     // Amine protonation - should not match CCO
     let result = apply_smirks("[N:1]>>[N+:1]", "CCO").unwrap();
@@ -31,18 +43,17 @@ fn test_acid_base_reactions() {
 fn test_oxidation_reduction_reactions() {
     // Ketone reduction
     let smirks = "[C:1]=[O:2]>>[C:1][OH:2]";
-    let result = parse_smirks(smirks);
-    assert!(result.is_ok(), "Ketone reduction pattern should parse");
+    let res = apply_smirks(smirks, "CC(=O)C").unwrap();
+    assert!(res.success, "Ketone reduction should succeed");
+    assert!(!res.products.is_empty());
 
     // Aldehyde reduction
     let smirks = "[C:1][C:2]([H:3])=[O:4]>>[C:1][C:2]([H:3])[OH:4]";
-    let result = parse_smirks(smirks);
-    assert!(result.is_ok(), "Aldehyde reduction pattern should parse");
+    assert!(parse_smirks(smirks).is_ok());
 
     // Alcohol oxidation
     let smirks = "[C:1][C:2]([OH:3])[H:4]>>[C:1][C:2](=[O:3])";
-    let result = parse_smirks(smirks);
-    assert!(result.is_ok(), "Alcohol oxidation pattern should parse");
+    assert!(parse_smirks(smirks).is_ok());
 }
 
 #[test]
@@ -50,6 +61,12 @@ fn test_substitution_reactions() {
     // Aromatic halogenation
     let result = apply_smirks("[c:1][H:2]>>[c:1][Cl:2]", "c1ccccc1").unwrap();
     assert!(result.success, "Aromatic halogenation should match benzene");
+    assert!(!result.products.is_empty());
+    assert!(
+        result.products[0].contains("Cl"),
+        "expected chlorobenzene product, got {:?}",
+        result.products
+    );
 
     // Nitration
     let smirks = "[c:1][H:2]>>[c:1][N+:2](=[O:3])[O-:4]";
@@ -63,11 +80,13 @@ fn test_hydrolysis_reactions() {
     let smirks = "[C:1](=[O:2])[O:3][C:4]>>[C:1](=[O:2])[OH:3]";
     let result = apply_smirks(smirks, "CC(=O)OCC").unwrap();
     assert!(result.success, "Ester hydrolysis should match");
+    assert!(!result.products.is_empty());
 
     // Amide hydrolysis
     let smirks = "[C:1](=[O:2])[N:3]>>[C:1](=[O:2])[OH:3]";
-    let result = parse_smirks(smirks);
-    assert!(result.is_ok(), "Amide hydrolysis pattern should parse");
+    let res = apply_smirks(smirks, "CC(=O)N").unwrap();
+    assert!(res.success, "Amide hydrolysis should match acetamide");
+    assert!(!res.products.is_empty());
 }
 
 #[test]
@@ -78,6 +97,7 @@ fn test_functional_group_selectivity() {
     // Match ethanol (has OH)
     let result = apply_smirks(smirks, "CCO").unwrap();
     assert!(result.success, "Should match ethanol");
+    assert!(!result.products.is_empty());
 
     // Don't match dimethyl ether (no OH)
     let result = apply_smirks(smirks, "COC").unwrap();
@@ -92,11 +112,13 @@ fn test_aromatic_vs_aliphatic() {
     // Should match benzene
     let result = apply_smirks(aromatic_smirks, "c1ccccc1").unwrap();
     assert!(result.success, "Should match aromatic");
+    assert!(!result.products.is_empty());
 
-    // Aliphatic vs aromatic test - just verify they parse correctly
+    // Aliphatic C-H chlorination on ethane
     let aliphatic_smirks = "[C:1][H:2]>>[C:1][Cl:2]";
-    let result = parse_smirks(aliphatic_smirks);
-    assert!(result.is_ok(), "Aliphatic pattern should parse");
+    let res = apply_smirks(aliphatic_smirks, "CC").unwrap();
+    assert!(res.success, "Aliphatic pattern should match ethane");
+    assert!(!res.products.is_empty());
 }
 
 #[test]
@@ -108,24 +130,25 @@ fn test_multiple_sites() {
     let result = apply_smirks(smirks, "OCC(O)CO").unwrap();
     assert!(result.success, "Should match at least one site");
     assert_eq!(result.n_transforms, 1, "Should transform one site per call");
+    assert!(!result.products.is_empty());
+    assert!(result.products[0].contains("[O-]"));
 }
 
 #[test]
 fn test_stereochemistry_preservation() {
     // SMIRKS should preserve stereochemistry when not explicitly changed
-    // This is a parsing test since full product generation isn't implemented yet
     let smirks = "[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]";
     let result = apply_smirks(smirks, "C[C@H](O)C(=O)O").unwrap();
     assert!(result.success, "Should handle stereochemistry");
+    assert!(!result.products.is_empty());
 }
 
 #[test]
 fn test_multi_component_handling() {
-    // Multi-component reactions are now supported via per-component matching.
-    // With a single SMILES input, apply_smirks splits on '.' internally.
     let smirks = "[C:1](=[O:2])[OH:3].[O:4]>>[C:1](=[O:2])[O:3].[O:4]";
-    let result = apply_smirks(smirks, "CC(=O)O.O");
-    assert!(result.is_ok());
+    let result = apply_smirks(smirks, "CC(=O)O.O").unwrap();
+    assert!(result.success);
+    assert!(!result.products.is_empty());
 }
 
 #[test]

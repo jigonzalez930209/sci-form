@@ -229,3 +229,76 @@ fn zero_temp_zero_momentum() {
     let p_total = (px * px + py * py + pz * pz).sqrt();
     assert!(p_total < 1e-10, "Total momentum at T=0 should be ~0");
 }
+
+#[test]
+fn nve_verlet_conserves_total_energy() {
+    let conf = sci_form::embed("CC", 42);
+    assert!(conf.error.is_none());
+    let bonds: Vec<(usize, usize, String)> = conf
+        .bonds
+        .iter()
+        .map(|(a, b, s)| (*a, *b, s.clone()))
+        .collect();
+    let mut system = LiveMolecularSystem::from_conformer(
+        "CC",
+        &conf.elements,
+        &conf.coords,
+        &bonds,
+        MdBackend::Uff,
+    );
+    system.initialize_velocities(300.0, 42);
+    system.compute_forces().unwrap();
+    let mut energies = Vec::new();
+    for _ in 0..100 {
+        system.verlet_step(0.5).unwrap();
+        let total = system.potential_energy + system.kinetic_energy;
+        assert!(total.is_finite());
+        energies.push(total);
+    }
+    let e0 = energies[0];
+    let e_min = energies.iter().copied().fold(f64::INFINITY, f64::min);
+    let e_max = energies.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let rel_drift = (e_max - e_min) / e0.abs().max(1.0);
+    assert!(
+        rel_drift < 0.05,
+        "NVE energy drift too large: rel_drift={rel_drift:.4}, e0={e0}, min={e_min}, max={e_max}"
+    );
+}
+
+#[test]
+fn langevin_equilibrates_around_target_temperature() {
+    let conf = sci_form::embed("CC", 7);
+    assert!(conf.error.is_none());
+    let bonds: Vec<(usize, usize, String)> = conf
+        .bonds
+        .iter()
+        .map(|(a, b, s)| (*a, *b, s.clone()))
+        .collect();
+    let mut system = LiveMolecularSystem::from_conformer(
+        "CC",
+        &conf.elements,
+        &conf.coords,
+        &bonds,
+        MdBackend::Uff,
+    );
+    system.initialize_velocities(50.0, 7);
+    system.compute_forces().unwrap();
+    let config = LangevinConfig {
+        target_temp_k: 300.0,
+        gamma: 0.05,
+    };
+    let mut temps = Vec::new();
+    for step in 0..300u64 {
+        langevin_baoa_step(&mut system.atoms, &config, 0.5, 7 + step);
+        system.sync_flat_from_atoms();
+        system.compute_forces().unwrap();
+        let (_, temp) = system.kinetic_energy_and_temperature();
+        assert!(temp.is_finite());
+        temps.push(temp);
+    }
+    let avg_temp: f64 = temps[150..].iter().sum::<f64>() / 150.0;
+    assert!(
+        (100.0..=600.0).contains(&avg_temp),
+        "Langevin equilibrated temperature {avg_temp:.1} K out of [100, 600] K"
+    );
+}

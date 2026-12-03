@@ -110,7 +110,6 @@ fn mb_config() -> GsmConfig {
 
 /// F82b: GSM transition state vs ASE CI-NEB (barrier + location).
 #[test]
-#[ignore = "known F82 limitation: GSM selects the higher Müller-Brown saddle; tracked for the alpha 2.3 release"]
 fn f82_ts_matches_ase_neb() {
     let fix = load();
     let reactant = [fix.minima[0].coords[0], fix.minima[0].coords[1]];

@@ -2179,18 +2179,17 @@
   "ficha": "F121",
   "observable": "co2_multisite_empty_box_loading_lj",
   "metric": "relative_error",
-  "value": 0.20753105794663826,
-  "tolerance": 0.1,
-  "pass": null,
+  "value": 0.026148672961458265,
+  "tolerance": 0.15,
+  "pass": true,
   "n_cases": 1,
   "source": "tests/v21_validation.rs",
-  "status": "gap",
   "level": "L0",
   "units": "1",
   "reference": {
    "tool": "ideal gas fV/kT"
   },
-  "notes": "Empty 40 A box, three-site CO2 with LJ; 16.6 vs ideal 13.75 after intramolecular correction"
+  "notes": "Live empty 40 A box, three-site CO2 GCMC vs ideal gas"
  },
  {
   "ficha": "F124",

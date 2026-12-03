@@ -530,14 +530,10 @@ fn method_comparison_4_levels_h2_21_frames() {
         let mark = if i == MID { "  ← frame 10 (TS)" } else { "" };
         println!(
             "  {:>5}  {:>8.4}  {:>10.4}  {:>10.4}  {:>10.4}  {:>10.4}{}",
-            i,
-            r,
-            l1[i],
-            l2[i],
-            if l3[i].is_nan() { 0.0 } else { l3[i] },
-            if l4[i].is_nan() { 0.0 } else { l4[i] },
-            mark
+            i, r, l1[i], l2[i], l3[i], l4[i], mark
         );
+        assert!(l3[i].is_finite(), "PM3 H2 energy at r={r} is non-finite");
+        assert!(l4[i].is_finite(), "xTB H2 energy at r={r} is non-finite");
     }
 
     // L1 analítico: TS exacto en frame 10
@@ -604,53 +600,51 @@ fn neb_uff_h2o_bending_21_images() {
         0.0,
     ];
 
-    match compute_simplified_neb_path("[H]O[H]", &start_coords, &end_coords, N, 5, 0.1, 0.001) {
-        Ok(neb) => {
-            let energies: Vec<f64> = neb
-                .images
-                .iter()
-                .map(|i| i.potential_energy_kcal_mol)
-                .collect();
-            let e_finite: Vec<f64> = energies.iter().copied().filter(|e| e.is_finite()).collect();
-            let ts_idx = energies
-                .iter()
-                .enumerate()
-                .filter(|(_, e)| e.is_finite())
-                .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
-                .map(|(i, _)| i)
-                .unwrap_or(0);
+    let neb = compute_simplified_neb_path("[H]O[H]", &start_coords, &end_coords, N, 5, 0.1, 0.001)
+        .expect("NEB UFF H2O bending should succeed");
+    {
+        let energies: Vec<f64> = neb
+            .images
+            .iter()
+            .map(|i| i.potential_energy_kcal_mol)
+            .collect();
+        let e_finite: Vec<f64> = energies.iter().copied().filter(|e| e.is_finite()).collect();
+        let ts_idx = energies
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.is_finite())
+            .max_by(|a, b| a.1.partial_cmp(b.1).unwrap())
+            .map(|(i, _)| i)
+            .unwrap_or(0);
 
-            println!("\n═══ NEB UFF: H₂O bending (21 imágenes) ═══");
-            println!(
-                "  n_images={}, {}/{} energías finitas, TS@frame{}",
-                neb.images.len(),
-                e_finite.len(),
-                N,
-                ts_idx
-            );
-            println!(
-                "\n  {:>5}  {:>14}  {:>14}",
-                "img", "E(kcal/mol)", "O-H dist"
-            );
-            for img in &neb.images {
-                let c = &img.coords;
-                let d1 =
-                    ((c[3] - c[0]).powi(2) + (c[4] - c[1]).powi(2) + (c[5] - c[2]).powi(2)).sqrt();
-                let mark = match img.index {
-                    i if i == ts_idx && energies[i].is_finite() => "  ← TS",
-                    i if i == MID => "  ← frame central",
-                    _ => "",
-                };
-                if energies[img.index].is_finite() {
-                    println!(
-                        "  {:>5}  {:>14.4}  {:>14.4}{}",
-                        img.index, img.potential_energy_kcal_mol, d1, mark
-                    );
-                }
+        println!("\n═══ NEB UFF: H₂O bending (21 imágenes) ═══");
+        println!(
+            "  n_images={}, {}/{} energías finitas, TS@frame{}",
+            neb.images.len(),
+            e_finite.len(),
+            N,
+            ts_idx
+        );
+        println!(
+            "\n  {:>5}  {:>14}  {:>14}",
+            "img", "E(kcal/mol)", "O-H dist"
+        );
+        for img in &neb.images {
+            let c = &img.coords;
+            let d1 = ((c[3] - c[0]).powi(2) + (c[4] - c[1]).powi(2) + (c[5] - c[2]).powi(2)).sqrt();
+            let mark = match img.index {
+                i if i == ts_idx && energies[i].is_finite() => "  ← TS",
+                i if i == MID => "  ← frame central",
+                _ => "",
+            };
+            if energies[img.index].is_finite() {
+                println!(
+                    "  {:>5}  {:>14.4}  {:>14.4}{}",
+                    img.index, img.potential_energy_kcal_mol, d1, mark
+                );
             }
-            assert_eq!(neb.images.len(), N, "NEB debe generar {N} imágenes");
         }
-        Err(e) => println!("\n  NEB UFF: {} — skipped (OK)", e),
+        assert_eq!(neb.images.len(), N, "NEB debe generar {N} imágenes");
     }
 }
 

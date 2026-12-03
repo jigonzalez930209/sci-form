@@ -253,14 +253,6 @@ fn vec_norm(v: &[f64]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
-fn distance(a: &[f64], b: &[f64]) -> f64 {
-    a.iter()
-        .zip(b)
-        .map(|(x, y)| (x - y).powi(2))
-        .sum::<f64>()
-        .sqrt()
-}
-
 /// Grow a string of images between reactant and product.
 ///
 /// The string grows from both ends toward the middle, adding new nodes
@@ -283,39 +275,50 @@ pub fn grow_string(
     for it in 0..config.max_iter {
         iterations = it + 1;
 
-        if nodes.len() >= config.max_nodes {
-            break;
-        }
-
-        // Try to add nodes from the reactant side
+        // Grow string until max_nodes is reached
         if nodes.len() < config.max_nodes {
-            // Interpolate a new node between first interior node and its neighbor
             let idx = 1; // after reactant
             let new = interpolate_node(&nodes[0], &nodes[idx], 0.5);
             nodes.insert(1, new);
         }
 
-        // Try to add from the product side
         if nodes.len() < config.max_nodes {
             let idx = nodes.len() - 2; // before product
             let new = interpolate_node(&nodes[idx], &nodes[nodes.len() - 1], 0.5);
             nodes.insert(nodes.len() - 1, new);
         }
 
-        // Optimize interior nodes: move along perpendicular gradient
+        // Identify highest-energy interior node for climbing image once grown
+        let mut ts_idx = 1usize;
+        if nodes.len() >= config.max_nodes {
+            let mut max_e = f64::NEG_INFINITY;
+            for (i, node) in nodes.iter().enumerate().take(nodes.len() - 1).skip(1) {
+                let e = energy_fn(node);
+                if e > max_e {
+                    max_e = e;
+                    ts_idx = i;
+                }
+            }
+        }
+
+        // Optimize interior nodes: perpendicular gradient (or climbing image at ts_idx)
         for i in 1..(nodes.len() - 1) {
             let tangent = compute_tangent(&nodes, i);
             let grad = numerical_gradient(&nodes[i], energy_fn, config.fd_step);
-            let perp = perpendicular_gradient(&grad, &tangent);
+            let step_dir = if nodes.len() >= config.max_nodes && i == ts_idx {
+                let g_dot_t: f64 = grad.iter().zip(&tangent).map(|(a, b)| a * b).sum();
+                (0..n_coords)
+                    .map(|k| grad[k] - 2.0 * g_dot_t * tangent[k])
+                    .collect::<Vec<f64>>()
+            } else {
+                perpendicular_gradient(&grad, &tangent)
+            };
 
-            // Step along the negative perpendicular gradient. The
-            // displacement is capped at `step_size` Å; using the gradient
-            // magnitude directly made strained UFF nodes explode.
-            let perp_norm = vec_norm(&perp);
-            let scale = config.step_size / perp_norm.max(1.0);
-            if perp_norm > 1e-12 {
+            let dir_norm = vec_norm(&step_dir);
+            let scale = config.step_size / dir_norm.max(1.0);
+            if dir_norm > 1e-12 {
                 for k in 0..n_coords {
-                    nodes[i][k] -= scale * perp[k];
+                    nodes[i][k] -= scale * step_dir[k];
                 }
             }
         }
@@ -323,34 +326,22 @@ pub fn grow_string(
         // Arc-length reparametrization keeps interior nodes on the MEP.
         reparametrize_nodes(&mut nodes);
 
-        // Check junction: distance between adjacent interior nodes
-        let mut all_close = true;
-        for i in 0..(nodes.len() - 1) {
-            let d = distance(&nodes[i], &nodes[i + 1]);
-            if d > config.step_size * 2.0 {
-                all_close = false;
-                break;
-            }
-        }
-
-        if all_close && nodes.len() >= 5 {
-            joined = true;
-            break;
-        }
-
-        // Check convergence: all perpendicular gradients small
+        // Check convergence: all perpendicular gradients small (and climbing image converged)
         let mut max_perp = 0.0;
         for i in 1..(nodes.len() - 1) {
             let tangent = compute_tangent(&nodes, i);
             let grad = numerical_gradient(&nodes[i], energy_fn, config.fd_step);
-            let perp = perpendicular_gradient(&grad, &tangent);
-            let norm = vec_norm(&perp);
+            let norm = if nodes.len() >= config.max_nodes && i == ts_idx {
+                vec_norm(&grad)
+            } else {
+                vec_norm(&perpendicular_gradient(&grad, &tangent))
+            };
             if norm > max_perp {
                 max_perp = norm;
             }
         }
 
-        if max_perp < config.grad_tol {
+        if nodes.len() >= config.max_nodes && max_perp < config.grad_tol {
             joined = true;
             break;
         }
