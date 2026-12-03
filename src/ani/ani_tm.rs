@@ -143,95 +143,86 @@ pub fn compute_aevs_tm(
 
     let mut aevs = vec![vec![0.0; aev_length]; n_atoms];
 
-    // Radial symmetry functions
+    // Build symmetric neighbor lists so every atom i accumulates all (i, j) pairs
+    // regardless of the unordered (i < j) ordering returned by CellList.
+    let mut adj: Vec<Vec<(usize, f64, usize)>> = vec![Vec::new(); n_atoms];
     for pair in &neighbors {
-        let i = pair.i;
-        let j = pair.j;
         let r = pair.dist_sq.sqrt();
-
         if r > params.radial_cutoff || r < 0.1 {
             continue;
         }
+        if let Some(sj) = species_index_tm(elements[pair.j]) {
+            adj[pair.i].push((pair.j, r, sj));
+        }
+        if let Some(si) = species_index_tm(elements[pair.i]) {
+            adj[pair.j].push((pair.i, r, si));
+        }
+    }
 
-        let sj = match species_index_tm(elements[j]) {
-            Some(s) => s,
-            None => continue,
-        };
-
-        let fc = cutoff_function(r, params.radial_cutoff);
-
-        for (ie, eta) in params.radial_eta.iter().enumerate() {
-            for (ir, rs) in params.radial_rs.iter().enumerate() {
-                let g = (-eta * (r - rs).powi(2)).exp() * fc;
-                let idx = sj * n_rad_per_pair + ie * params.radial_rs.len() + ir;
-                aevs[i][idx] += g;
+    // Radial symmetry functions
+    for i in 0..n_atoms {
+        for &(j, r, sj) in &adj[i] {
+            let _ = j;
+            let fc = cutoff_function(r, params.radial_cutoff);
+            for (ie, eta) in params.radial_eta.iter().enumerate() {
+                for (ir, rs) in params.radial_rs.iter().enumerate() {
+                    let g = (-eta * (r - rs).powi(2)).exp() * fc;
+                    let idx = sj * n_rad_per_pair + ie * params.radial_rs.len() + ir;
+                    aevs[i][idx] += g;
+                }
             }
         }
     }
 
     // Angular symmetry functions
-    for pair1 in &neighbors {
-        let i = pair1.i;
-        let j = pair1.j;
-        let rij = pair1.dist_sq.sqrt();
-
-        if rij > params.angular_cutoff || rij < 0.1 {
-            continue;
-        }
-
-        let sj = match species_index_tm(elements[j]) {
-            Some(s) => s,
-            None => continue,
-        };
-
-        for pair2 in &neighbors {
-            if pair2.i != i || pair2.j <= j {
+    for i in 0..n_atoms {
+        let nbrs = &adj[i];
+        for a in 0..nbrs.len() {
+            let (j, rij, sj) = nbrs[a];
+            if rij > params.angular_cutoff || rij < 0.1 {
                 continue;
             }
-            let k = pair2.j;
-            let rik = pair2.dist_sq.sqrt();
+            for b in (a + 1)..nbrs.len() {
+                let (k, rik, sk) = nbrs[b];
+                if rik > params.angular_cutoff || rik < 0.1 {
+                    continue;
+                }
 
-            if rik > params.angular_cutoff || rik < 0.1 {
-                continue;
-            }
+                // Compute angle
+                let cos_theta = compute_cos_angle(positions, i, j, k, rij, rik);
+                let theta = cos_theta.clamp(-1.0, 1.0).acos();
 
-            let sk = match species_index_tm(elements[k]) {
-                Some(s) => s,
-                None => continue,
-            };
+                let fc_j = cutoff_function(rij, params.angular_cutoff);
+                let fc_k = cutoff_function(rik, params.angular_cutoff);
 
-            // Compute angle
-            let cos_theta = compute_cos_angle(positions, i, j, k, rij, rik);
-            let theta = cos_theta.clamp(-1.0, 1.0).acos();
+                // Species pair index (upper triangle)
+                let (s_lo, s_hi) = if sj <= sk { (sj, sk) } else { (sk, sj) };
+                let pair_idx = s_lo * N_SPECIES_TM - s_lo * (s_lo + 1) / 2 + s_hi;
 
-            let fc_j = cutoff_function(rij, params.angular_cutoff);
-            let fc_k = cutoff_function(rik, params.angular_cutoff);
+                for (ie, eta) in params.angular_eta.iter().enumerate() {
+                    for (ir, rs) in params.angular_rs.iter().enumerate() {
+                        for (iz, zeta) in params.angular_zeta.iter().enumerate() {
+                            let ang_norm = 2.0_f64.powf(1.0 - *zeta);
+                            for (it, theta_s) in params.angular_theta_s.iter().enumerate() {
+                                let ravg = (rij + rik) / 2.0;
+                                let g = ang_norm
+                                    * (1.0 + (theta - theta_s).cos()).powf(*zeta)
+                                    * (-eta * (ravg - rs).powi(2)).exp()
+                                    * fc_j
+                                    * fc_k;
 
-            // Species pair index (upper triangle)
-            let (s_lo, s_hi) = if sj <= sk { (sj, sk) } else { (sk, sj) };
-            let pair_idx = s_lo * N_SPECIES_TM - s_lo * (s_lo + 1) / 2 + s_hi;
+                                let sub_idx = ie
+                                    * params.angular_rs.len()
+                                    * params.angular_zeta.len()
+                                    * params.angular_theta_s.len()
+                                    + ir * params.angular_zeta.len() * params.angular_theta_s.len()
+                                    + iz * params.angular_theta_s.len()
+                                    + it;
 
-            for (ie, eta) in params.angular_eta.iter().enumerate() {
-                for (ir, rs) in params.angular_rs.iter().enumerate() {
-                    for (iz, zeta) in params.angular_zeta.iter().enumerate() {
-                        for (it, theta_s) in params.angular_theta_s.iter().enumerate() {
-                            let ravg = (rij + rik) / 2.0;
-                            let g = (1.0 + (theta - theta_s).cos()).powf(*zeta)
-                                * (-eta * (ravg - rs).powi(2)).exp()
-                                * fc_j
-                                * fc_k;
-
-                            let sub_idx = ie
-                                * params.angular_rs.len()
-                                * params.angular_zeta.len()
-                                * params.angular_theta_s.len()
-                                + ir * params.angular_zeta.len() * params.angular_theta_s.len()
-                                + iz * params.angular_theta_s.len()
-                                + it;
-
-                            let idx = n_rad_total + pair_idx * n_ang_per_triple + sub_idx;
-                            if idx < aev_length {
-                                aevs[i][idx] += g;
+                                let idx = n_rad_total + pair_idx * n_ang_per_triple + sub_idx;
+                                if idx < aev_length {
+                                    aevs[i][idx] += g;
+                                }
                             }
                         }
                     }
@@ -333,5 +324,33 @@ mod tests {
         let aevs = compute_aevs_tm(&elements, &positions, &params);
         assert_eq!(aevs.len(), 3);
         assert!(!aevs[0].is_empty());
+    }
+
+    #[test]
+    fn test_tm_aev_permutation_symmetry_and_nonzero_last_atom() {
+        let params = default_ani_tm_params();
+        let elems = [26u8, 6, 8];
+        let pos = [[0.0, 0.0, 0.0], [1.8, 0.0, 0.0], [0.0, 1.9, 0.0]];
+        let rev_elems = [8u8, 6, 26];
+        let rev_pos = [pos[2], pos[1], pos[0]];
+
+        let aevs = compute_aevs_tm(&elems, &pos, &params);
+        let rev_aevs = compute_aevs_tm(&rev_elems, &rev_pos, &params);
+
+        for (i, aev) in aevs.iter().enumerate() {
+            let norm: f64 = aev.iter().map(|v| v * v).sum();
+            assert!(norm > 0.0, "atom {i} has all-zero AEV");
+        }
+        for k in 0..3 {
+            let max_diff = aevs[k]
+                .iter()
+                .zip(&rev_aevs[2 - k])
+                .map(|(a, b)| (a - b).abs())
+                .fold(0.0_f64, f64::max);
+            assert!(
+                max_diff < 1e-12,
+                "permutation symmetry failed at atom {k}: max_diff={max_diff}"
+            );
+        }
     }
 }

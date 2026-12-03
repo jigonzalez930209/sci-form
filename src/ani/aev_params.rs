@@ -107,12 +107,12 @@ pub fn species_index(z: u8) -> Option<usize> {
 pub fn default_ani2x_params() -> AevParams {
     use std::f64::consts::PI;
 
-    // 8 radial functions
-    let radial_eta = vec![19.7; 8];
-    let radial_rs: Vec<f64> = (0..8).map(|i| 0.8 + 0.5625 * i as f64).collect();
+    // 1 radial eta × 16 radial shifts = 16 radial features per species (7 * 16 = 112)
+    let radial_eta = vec![19.7];
+    let radial_rs: Vec<f64> = (0..16).map(|i| 0.8 + 0.275 * i as f64).collect();
 
-    // 4 angular shells
-    let angular_eta = vec![12.5; 4];
+    // 1 angular eta × 4 angular shifts × 1 zeta × 8 theta_s = 32 angular features per pair (28 * 32 = 896)
+    let angular_eta = vec![12.5];
     let angular_rs: Vec<f64> = (0..4).map(|i| 0.8 + 0.95 * i as f64).collect();
     let angular_zeta = vec![14.1; 1];
     let angular_theta_s: Vec<f64> = (0..8).map(|i| PI * i as f64 / 8.0).collect();
@@ -144,8 +144,8 @@ mod tests {
     #[test]
     fn test_aev_dimensions() {
         let params = default_ani2x_params();
-        assert!(params.radial_length() > 0);
-        assert!(params.angular_length() > 0);
-        assert!(params.total_aev_length() > 0);
+        assert_eq!(params.radial_length(), 16);
+        assert_eq!(params.angular_length(), 32);
+        assert_eq!(params.total_aev_length(), 1008);
     }
 }

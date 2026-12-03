@@ -1,7 +1,8 @@
-//! **ALPHA** — ML Force Field: AEV → energy → forces pipeline.
+//! **ALPHA** — ML Force Field: AEV → energy → finite-difference forces pipeline.
 //!
-//! Combines symmetry function descriptors with element-specific neural networks
-//! to predict total energy and atomic forces via analytical chain-rule gradients.
+//! Combines symmetry function descriptors with caller-supplied element-specific
+//! neural networks (no pre-trained weights are bundled) to predict total energy
+//! and atomic forces via central finite differences (`step = 1e-4 Å`).
 
 use std::collections::HashMap;
 
@@ -19,13 +20,13 @@ pub struct MlffConfig {
     pub element_nets: HashMap<u8, InferenceNet>,
 }
 
-/// Compute MLFF energy and forces using element-specific neural networks.
+/// Compute MLFF energy and forces using caller-supplied element-specific neural networks.
 ///
 /// Pipeline:
 /// 1. Compute AEVs (symmetry functions) for each atom
 /// 2. Forward pass through element-specific network → atomic energy
-/// 3. Backprop dE/dAEV through network
-/// 4. Chain rule: dE/dR_i = Σ_{j} (dE/dAEV_j) · (dAEV_j/dR_i)
+/// 3. Compute atomic forces by central finite differences (`step = 1e-4 Å`) of
+///    the total neural-network energy (no pre-trained weights are bundled).
 pub fn compute_mlff(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -86,9 +87,7 @@ pub fn compute_mlff(
         return Err("non-finite total MLFF energy".into());
     }
 
-    // 3. Compute forces via numerical differentiation of AEVs
-    //    dE/dR = Σ_j (dE/dAEV_j) · (dAEV_j/dR)
-    //    For each atom, we use backprop to get dE/dAEV, then finite-diff AEVs w.r.t. positions.
+    // 3. Compute forces via central finite differences of the total MLFF energy.
     let forces = compute_mlff_forces(elements, positions, config, &aevs)?;
     if forces.iter().flatten().any(|value| !value.is_finite()) {
         return Err("non-finite MLFF force".into());
@@ -101,7 +100,7 @@ pub fn compute_mlff(
     })
 }
 
-/// Compute forces via combined analytical network backprop + numerical AEV Jacobian.
+/// Compute forces via central finite differences (`step = 1e-4 Å`) of the total energy.
 fn compute_mlff_forces(
     elements: &[u8],
     positions: &[[f64; 3]],

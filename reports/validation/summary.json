@@ -634,7 +634,7 @@
   "ficha": "F68",
   "observable": "mof5_porosity_pld_vs_pyzeo",
   "metric": "max_abs",
-  "value": 0.29037257752501944,
+  "value": 0.49496241799817575,
   "tolerance": 0.5,
   "pass": true,
   "n_cases": 1,
@@ -1900,7 +1900,7 @@
   "ficha": "F107",
   "observable": "ideal_limit_kh_closure",
   "metric": "max_abs_error_g",
-  "value": 6.661338147750939e-16,
+  "value": 8.881784197001252e-16,
   "tolerance": 1e-08,
   "pass": true,
   "n_cases": 4096,
@@ -1908,7 +1908,7 @@
   "level": "L0",
   "units": "1",
   "reference": {
-   "tool": "analytic: chi = 0 gives g = KH(-beta u)"
+   "tool": "analytic: chi = 1 gives g = KH(-beta u)"
   }
  },
  {

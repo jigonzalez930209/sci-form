@@ -485,6 +485,46 @@ pub fn build_bloch_hamiltonian(
     h_k
 }
 
+/// Build the full complex Hermitian Bloch Hamiltonian at `k_fractional`.
+///
+/// `H(k) = Σ_R H(R) * (cos(2π k·R) + i sin(2π k·R))`.
+/// Unlike [`build_bloch_hamiltonian`], this retains the `sin(2π k·R)` phase
+/// term required for non-centrosymmetric crystals and multi-atom unit cells.
+pub fn build_bloch_hamiltonian_complex(
+    h_real_space: &[(&DMatrix<f64>, [i32; 3])],
+    k_fractional: [f64; 3],
+) -> DMatrix<nalgebra::Complex<f64>> {
+    if h_real_space.is_empty() {
+        return DMatrix::zeros(0, 0);
+    }
+    let n = h_real_space[0].0.nrows();
+    let mut h_k = DMatrix::<nalgebra::Complex<f64>>::zeros(n, n);
+    for (h_r, translation) in h_real_space {
+        let (cos_phase, sin_phase) = bloch_phase(k_fractional, *translation);
+        let phase = nalgebra::Complex::new(cos_phase, sin_phase);
+        for row in 0..n {
+            for col in 0..n {
+                h_k[(row, col)] += phase * h_r[(row, col)];
+            }
+        }
+    }
+    h_k
+}
+
+/// Diagonalize a complex Hermitian Bloch matrix `0.5 * (H + H†)` and return
+/// its sorted real eigenvalues.
+pub fn solve_bloch_eigenvalues_complex(h_k: &DMatrix<nalgebra::Complex<f64>>) -> Vec<f64> {
+    let n = h_k.nrows();
+    if n == 0 {
+        return Vec::new();
+    }
+    let hermitian = (h_k + h_k.adjoint()) * nalgebra::Complex::new(0.5, 0.0);
+    let eigen = nalgebra::SymmetricEigen::new(hermitian);
+    let mut vals: Vec<f64> = eigen.eigenvalues.iter().copied().collect();
+    vals.sort_by(|a, b| a.total_cmp(b));
+    vals
+}
+
 /// A sampled high-symmetry k-path.
 ///
 /// `points` are fractional reciprocal coordinates; `distance` is the
@@ -939,6 +979,40 @@ mod tests {
         let unpaired: Vec<(&DMatrix<f64>, [i32; 3])> = vec![(&hop, [1, 0, 0])];
         let h = build_bloch_hamiltonian(&unpaired, [0.25, 0.0, 0.0]);
         assert!(h[(0, 0)].abs() < 1e-12);
+    }
+
+    #[test]
+    fn build_bloch_hamiltonian_complex_matches_ssh_chain() {
+        let t1 = 1.0_f64;
+        let t2 = 0.6_f64;
+        let h0 = DMatrix::from_row_slice(2, 2, &[0.0, t1, t1, 0.0]);
+        let h_plus = DMatrix::from_row_slice(2, 2, &[0.0, 0.0, t2, 0.0]);
+        let h_minus = DMatrix::from_row_slice(2, 2, &[0.0, t2, 0.0, 0.0]);
+        let blocks: Vec<(&DMatrix<f64>, [i32; 3])> = vec![
+            (&h0, [0, 0, 0]),
+            (&h_plus, [1, 0, 0]),
+            (&h_minus, [-1, 0, 0]),
+        ];
+
+        for k in [0.0, 0.125, 0.25, 0.375, 0.5] {
+            let h_k = build_bloch_hamiltonian_complex(&blocks, [k, 0.0, 0.0]);
+            let herm_err = (&h_k - h_k.adjoint())
+                .iter()
+                .map(|c| c.norm())
+                .fold(0.0_f64, f64::max);
+            assert!(herm_err < 1e-14, "non-Hermitian at k={k}: err={herm_err}");
+
+            if (k - 0.25).abs() < 1e-12 {
+                let max_im = h_k.iter().map(|c| c.im.abs()).fold(0.0_f64, f64::max);
+                assert!(max_im > 0.5, "expected non-zero imaginary part at k=0.25");
+            }
+
+            let evals = solve_bloch_eigenvalues_complex(&h_k);
+            let band =
+                (t1 * t1 + t2 * t2 + 2.0 * t1 * t2 * (std::f64::consts::TAU * k).cos()).sqrt();
+            assert!((evals[0] + band).abs() < 1e-12);
+            assert!((evals[1] - band).abs() < 1e-12);
+        }
     }
 
     #[test]

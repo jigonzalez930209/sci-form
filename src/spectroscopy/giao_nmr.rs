@@ -1,18 +1,21 @@
-//! Gauge-Including Atomic Orbitals (GIAO) for NMR chemical shifts.
+//! Empirical SCF-based NMR shielding estimator (heuristic GIAO-style model).
 //!
-//! Provides quantum-mechanical NMR shielding tensors and chemical shifts
-//! as a complement to the fast topological (HOSE code) NMR route.
+//! Provides fast isotropic shielding estimates and chemical shifts from SCF
+//! orbital energies, Mulliken/overlap weights, and neighbour-distance terms
+//! as a complement to the topological (HOSE code) NMR route.
 //!
-//! ## Topological NMR vs GIAO NMR
+//! Note: this is an **empirical/heuristic** estimator that outputs isotropic
+//! diagonal tensors (`anisotropy = 0.0`), not ab initio Wolinski–Hinton–Pulay
+//! London-orbital GIAO integrals + coupled-perturbed Hartree–Fock (CPHF).
 //!
-//! | Feature | HOSE (topological) | GIAO (quantum) |
-//! |---------|-------------------|----------------|
+//! ## Topological NMR vs Empirical SCF Shielding
+//!
+//! | Feature | HOSE (topological) | Empirical SCF Shielding |
+//! |---------|-------------------|-------------------------|
 //! | Speed | Very fast | Slower (needs SCF) |
 //! | Input | SMILES only | 3D coords + SCF |
-//! | Accuracy | Empirical (~2 ppm ¹H) | Semi-empirical (~1 ppm ¹H) |
+//! | Accuracy | Empirical (~2 ppm ¹H) | Heuristic SCF-weighted estimate |
 //! | Coverage | Broad nucleus registry with fast relative inference | Broad nucleus registry with nucleus-specific references |
-//!
-//! Reference: Wolinski, Hinton, Pulay, JACS 112, 8251 (1990).
 
 use super::types::{NmrShieldingResult, ScfInput, ShieldingTensor};
 use crate::nmr::NmrNucleus;
@@ -26,9 +29,11 @@ fn free_atom_diamagnetic(nucleus: NmrNucleus) -> f64 {
     nucleus.free_atom_diamagnetic()
 }
 
-/// Compute NMR shielding tensors using the GIAO method.
+/// Compute empirical SCF-based isotropic NMR shielding tensors.
 ///
-/// For each nucleus: diamagnetic (Lamb) + paramagnetic (sum-over-states) shielding.
+/// For each nucleus: heuristic diamagnetic (Lamb-like) + paramagnetic
+/// (overlap-weighted HOMO–LUMO) shielding, returning an isotropic diagonal
+/// tensor (`anisotropy = 0.0`).
 pub fn compute_nmr_shieldings(
     atomic_numbers: &[u8],
     positions_bohr: &[[f64; 3]],
