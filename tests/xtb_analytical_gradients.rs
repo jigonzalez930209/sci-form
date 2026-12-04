@@ -37,8 +37,9 @@ fn check(name: &str, elements: &[u8], positions: &[[f64; 3]]) {
         .fold(0.0f64, f64::max);
     eprintln!("{name} analytic={:?}", analytical.gradients);
     eprintln!("{name} numerical={numerical:?}");
+    eprintln!("{name}: max |g_analytic - g_fd| = {max_error:.3e} eV/Å");
     assert!(
-        max_error < 2e-3,
+        max_error < 2e-6,
         "{name}: max |g_analytic - g_fd| = {max_error:.3e} eV/Å"
     );
     for axis in 0..3 {
@@ -152,4 +153,33 @@ fn gfn2_gradient_matches_finite_differences_on_benzene() {
     }
     let elements = [6, 1, 6, 1, 6, 1, 6, 1, 6, 1, 6, 1];
     check_gfn2("benzene", &elements, &positions);
+}
+
+#[test]
+fn gfn2_gradient_matches_five_point_oracle() {
+    let elements = [8u8, 1, 1];
+    let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+    let engine = sci_form::xtb::gradients::compute_xtb_gradient(&elements, &positions).unwrap();
+    let h = 2e-4;
+    let mut oracle = [[0.0; 3]; 3];
+    for atom in 0..3 {
+        for axis in 0..3 {
+            let e = |delta: f64| {
+                let mut p = positions.to_vec();
+                p[atom][axis] += delta;
+                compute_xtb(&elements, &p).unwrap().total_energy
+            };
+            oracle[atom][axis] =
+                (-e(2.0 * h) + 8.0 * e(h) - 8.0 * e(-h) + e(-2.0 * h)) / (12.0 * h);
+        }
+    }
+    let max = engine
+        .gradients
+        .iter()
+        .flatten()
+        .zip(oracle.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f64, f64::max);
+    eprintln!("gfn2 five-point max {max:.3e}");
+    assert!(max < 2e-6, "{max}");
 }

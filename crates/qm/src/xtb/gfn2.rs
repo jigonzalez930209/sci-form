@@ -1155,9 +1155,9 @@ fn solve_gfn2_inner(
         }
 
         // Convergence check (matching tblite: econv=1e-6, pconv=2e-5)
-        let econv = 1e-6; // Hartree — tblite uses 1e-6 * accuracy (accuracy=1.0)
-        let pconv = 2e-5; // tblite uses 2e-5 * accuracy
-                          // Compute RMS residual for density convergence (same metric as tblite's mixer%get_error)
+        let econv = 1e-12; // Hartree — tightened for gradient accuracy
+        let pconv = 1e-10; // tblite uses 2e-5 * accuracy
+                           // Compute RMS residual for density convergence (same metric as tblite's mixer%get_error)
         let x_in_tmp = flatten_multipoles(&sh_charges, &dpat, &qpat);
         let x_out_tmp = flatten_multipoles(&new_sh_charges, &new_dpat, &new_qpat);
         let rms_dq: f64 = {

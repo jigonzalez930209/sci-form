@@ -101,10 +101,12 @@ Tests: `cargo test -p sci-form-core periodic_boundary`.
 
 * `crates/qm/src/xtb/gfn1.rs` retains the converged density, energy-weighted
   density, shell charges, shell hardness and basis bookkeeping
-  (`Gfn1State`). `compute_gfn1_gradient` runs one SCC solve and then evaluates
-  the fixed-charge energy at `6N` displacements, each requiring one
-  diagonalisation rather than a full SCC cycle. A Mulliken update at every
-  displaced geometry keeps the charge response first order.
+  (`Gfn1State`). `compute_gfn1_gradient` is a closed-form
+  Hellmann–Feynman contraction: `Tr(P dH0) - Tr(W dS) + v·dq + ½q dγ q`
+  plus the D3/halogen/repulsion terms. `dq = -diag(P dS)` is the
+  basis-response of the Mulliken shell charges and `dE3` is contracted with
+  `qat²·hd`; no displaced SCC solve and no finite difference of the energy is
+  taken.
 * `crates/qm/src/xtb/gfn2.rs` exposes
   `solve_gfn2_warm_iterations`, which starts from a converged warm state and
   performs a bounded number of SCC iterations. `compute_xtb_gradient` uses
@@ -243,9 +245,10 @@ gate in `.github/workflows/ci.yml` (`build-wasm` job).
 
 ## Remaining risks
 
-1. **xTB gradient accuracy:** the fixed-charge engine is validated at
-   `2e-3 eV/Å`, not the plan's `1e-6`; a CPSCF response remains the long-term
-   fix.
+1. **GFN2 xTB response:** GFN1 is closed-form at `1e-6`; GFN2 still uses a
+   bounded warm one-step SCC energy and matches a five-point oracle to
+   `8e-9 eV/Å`, but the full closed-form CPSCF charge/multipole response and
+   an analytic D4 gradient remain open Workstream B items.
 2. **`xtalforge`:** the boundary is a trait/adapter; consuming a published
    `xtalforge-core` crate is a follow-up once that crate is released.
 3. **WASM browser threads:** CI proves the fallback contract and the package

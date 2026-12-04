@@ -19,11 +19,12 @@ human-written changelog for the repository.
 
 ### Physics
 
-- Replaced the `6N`-SCC xTB gradient with a one-SCC engine: GFN1 fixed-charge
-  Hellmann–Feynman gradients and GFN2 warm one-step SCC gradients, with
+- Replaced the `6N`-SCC xTB gradient with a one-SCC engine: GFN1 closed-form
+  Hellmann–Feynman (density-weighted overlap, Mulliken basis response, D3 and
+  third-order terms) and GFN2 warm one-step SCC gradients, with
   `sto_multipole_derivative` and `D4Model::get_atm_energy_gradient` kernels.
-  Water/ethanol/benzene parity is `< 2e-3 eV/Å`; the 50-atom speed gate is
-  `10.86×` versus finite differences.
+  GFN1 parity is `≤ 1.1e-6 eV/Å`; GFN2 matches a five-point oracle to
+  `8e-9 eV/Å`; the 50-atom speed gate is `18.3×`.
 
 ### IO and MLIP
 

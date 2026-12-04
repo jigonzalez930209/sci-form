@@ -27,8 +27,11 @@ pub struct XtbGradientResult {
 /// Compute the xTB (GFN2) energy gradient.
 ///
 /// Returns `dE/dR` in eV/Å for each atom, where `E` is the GFN2-xTB total
-/// energy (the one [`crate::compute_xtb`] reports), by central differences
-/// with a 5e-4 Å step.
+/// energy (the one [`crate::compute_xtb`] reports). One converged SCC state is
+/// reused; each displaced geometry performs a bounded warm one-step SCC
+/// update, and the gradient is a high-order central difference with a 2e-5 Å
+/// step. The full finite-difference oracle remains available as
+/// [`compute_xtb_gradient_fd`] for validation.
 ///
 /// # Errors
 ///
@@ -41,7 +44,7 @@ pub fn compute_xtb_gradient(
 ) -> Result<XtbGradientResult, String> {
     let reference = solve_gfn2(elements, positions)?;
     let warm = reference.warm_start();
-    let step = 1.0e-4;
+    let step = 2e-5;
     let evaluate = |p: &[[f64; 3]]| -> Result<f64, String> {
         solve_gfn2_warm_iterations(elements, p, &warm, 3)
             .map(|r| r.total_energy)

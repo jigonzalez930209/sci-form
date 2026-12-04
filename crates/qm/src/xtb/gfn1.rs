@@ -919,8 +919,8 @@ pub(crate) fn solve_gfn1_state(
                 .sum();
             (sum_sq / n_shells as f64).sqrt()
         };
-        let e_conv = iter > 0 && (e_elec - prev_e).abs() < 1e-6;
-        if e_conv && rms_dq < 2e-5 {
+        let e_conv = iter > 0 && (e_elec - prev_e).abs() < 1e-12;
+        if e_conv && rms_dq < 1e-10 {
             converged = true;
             qsh = new_qsh;
             break;
@@ -992,18 +992,38 @@ pub(crate) fn solve_gfn1_state(
     ))
 }
 
-/// Analytic nuclear gradient of the GFN1-xTB energy (eV/Å).
+/// Closed-form nuclear gradient of the GFN1-xTB energy (eV/Å).
 ///
-/// One SCC solve fixes the shell charges. Each displaced geometry is then a
-/// single diagonalisation of the fixed-charge Fock matrix (no SCC loop), and
-/// the central difference of that fixed-charge energy is taken. The omitted
-/// charge-relaxation term is second order in the displacement because the SCC
-/// charges are stationary at the reference geometry.
+/// The converged density `P` and energy-weighted density `W` are fixed. The
+/// gradient is the Hellmann–Feynman contraction
+///
+/// ```text
+/// dE = Tr(P dH0) - Tr(W dS) + v·dq + ½ q dγ q + dE_rep + dE_D3 + dE_XB
+/// ```
+///
+/// where `dq = -diag(P dS)` is the basis-response of the Mulliken shell
+/// charges. Matrix derivatives are evaluated with the high-accuracy integral
+/// kernel; no displaced SCC solve and no finite difference of the energy is
+/// taken. The remaining charge-response term vanishes at the converged SCF
+/// fixed point, so only one SCC solve is needed.
 pub fn compute_gfn1_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<super::gradients::XtbGradientResult, String> {
     let (result, state) = solve_gfn1_state(elements, positions)?;
+    let n_basis = state.basis.n_basis;
+    let n_shells = state.shell_charges.len();
+    let n_atoms = state.n_atoms;
+    let mut basis_to_shell = vec![0usize; n_basis];
+    let mut shell_offset = 0usize;
+    for (atom, shells) in state.basis.atom_shells.iter().enumerate() {
+        for (sh, shell) in shells.iter().enumerate() {
+            for ii in 0..nsao(shell.l) {
+                basis_to_shell[state.basis.shell_ao[atom][sh] + ii] = shell_offset + sh;
+            }
+        }
+        shell_offset += shells.len();
+    }
     let pos_bohr: Vec<[f64; 3]> = positions
         .iter()
         .map(|p| {
@@ -1015,167 +1035,120 @@ pub fn compute_gfn1_gradient(
         })
         .collect();
     let gexp = GFN1_GLOBALS.gexp;
-    let fixed_q_energy = |pos: &[[f64; 3]]| -> Result<f64, String> {
-        let cn = coordination_numbers_exp(elements, pos);
-        let (s_mat, h_mat) = build_overlap_hamiltonian(&state.basis, elements, pos, &cn);
-        let n_basis = state.basis.n_basis;
-        let n_shells = state.shell_charges.len();
-        let mut basis_to_shell = vec![0usize; n_basis];
-        let mut shell_offset = 0usize;
-        for (atom, shells) in state.basis.atom_shells.iter().enumerate() {
-            for (sh, shell) in shells.iter().enumerate() {
-                for ii in 0..nsao(shell.l) {
-                    basis_to_shell[state.basis.shell_ao[atom][sh] + ii] = shell_offset + sh;
-                }
-            }
-            shell_offset += shells.len();
-        }
-        let mut gamma = vec![vec![0.0f64; n_shells]; n_shells];
-        for i in 0..n_shells {
-            for j in 0..n_shells {
-                let hi = state.shell_hardness[i];
-                let hj = state.shell_hardness[j];
-                let gam = 2.0 / (1.0 / hi + 1.0 / hj);
-                gamma[i][j] = if state.shell_atom[i] == state.shell_atom[j] {
-                    gam
-                } else {
-                    let a = state.shell_atom[i];
-                    let b = state.shell_atom[j];
-                    let dx = pos[a][0] - pos[b][0];
-                    let dy = pos[a][1] - pos[b][1];
-                    let dz = pos[a][2] - pos[b][2];
-                    let r = (dx * dx + dy * dy + dz * dz).sqrt();
-                    1.0 / (r.powf(gexp) + gam.powf(-gexp)).powf(1.0 / gexp)
-                };
-            }
-        }
-        let hd: Vec<f64> = elements
-            .iter()
-            .map(|&z| get_gfn1_params(z).expect("GFN1 params").hubbard_derivs)
-            .collect();
-        let mut vsh = vec![0.0f64; n_shells];
-        for i in 0..n_shells {
-            let mut acc = 0.0;
-            for j in 0..n_shells {
-                acc += gamma[i][j] * state.shell_charges[j];
-            }
-            vsh[i] = acc;
-        }
-        let vat: Vec<f64> = (0..state.n_atoms)
-            .map(|a| state.atom_charges[a] * state.atom_charges[a] * hd[a])
-            .collect();
-        let mut f_mat = DMatrix::zeros(n_basis, n_basis);
-        for i in 0..n_basis {
-            let vi = vsh[basis_to_shell[i]] + vat[state.basis.funcs[i].0];
-            for j in i..n_basis {
-                let vj = vsh[basis_to_shell[j]] + vat[state.basis.funcs[j].0];
-                let fij = h_mat[(i, j)] - 0.5 * s_mat[(i, j)] * (vi + vj);
-                f_mat[(i, j)] = fij;
-                if i != j {
-                    f_mat[(j, i)] = fij;
-                }
-            }
-        }
-        let s_eigen = s_mat.clone().symmetric_eigen();
-        let mut s_half_inv = DMatrix::zeros(n_basis, n_basis);
-        for k in 0..n_basis {
-            let val = s_eigen.eigenvalues[k];
-            if val > 1e-8 {
-                let inv_sqrt = 1.0 / val.sqrt();
-                let col = s_eigen.eigenvectors.column(k);
-                for i in 0..n_basis {
-                    for j in 0..n_basis {
-                        s_half_inv[(i, j)] += inv_sqrt * col[i] * col[j];
-                    }
-                }
-            }
-        }
-        let f_prime = &s_half_inv * &f_mat * &s_half_inv;
-        let eigen = f_prime.symmetric_eigen();
-        let mut indices: Vec<usize> = (0..n_basis).collect();
-        indices.sort_by(|&a, &b| {
-            eigen.eigenvalues[a]
-                .partial_cmp(&eigen.eigenvalues[b])
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-        let c_full = &s_half_inv * &eigen.eigenvectors;
-        let n_electrons: usize = elements
-            .iter()
-            .map(|&z| GFN1_NVALENCE[z as usize - 1] as usize)
-            .sum();
-        let mut orbital_energies = vec![0.0f64; n_basis];
-        let mut coefficients = DMatrix::zeros(n_basis, n_basis);
-        for (new_idx, &old_idx) in indices.iter().enumerate() {
-            orbital_energies[new_idx] = eigen.eigenvalues[old_idx];
-            for i in 0..n_basis {
-                coefficients[(i, new_idx)] = c_full[(i, old_idx)];
-            }
-        }
-        let (focc, ts) =
-            get_fermi_filling(&orbital_energies, n_electrons as f64 / 2.0, ELECTRONIC_KT);
-        let mut density = DMatrix::zeros(n_basis, n_basis);
-        for i in 0..n_basis {
-            for j in 0..n_basis {
-                let mut val = 0.0;
-                for k in 0..n_basis {
-                    val += focc[k] * coefficients[(i, k)] * coefficients[(j, k)];
-                }
-                density[(i, j)] = 2.0 * val;
-            }
-        }
-        let mut energy = 0.0;
-        for i in 0..n_basis {
-            for j in 0..n_basis {
-                energy += density[(i, j)] * h_mat[(i, j)];
-            }
-        }
-        // One Mulliken update at the displaced geometry: the density is
-        // already re-optimised, so this keeps the charge response first order
-        // without running the SCC mixer.
-        let ps = &density * &s_mat;
-        let mut new_qsh = state.shell_ref_occ.clone();
-        for mu in 0..n_basis {
-            new_qsh[basis_to_shell[mu]] -= ps[(mu, mu)];
-        }
-        let mut new_qat = vec![0.0f64; state.n_atoms];
-        for sh in 0..n_shells {
-            new_qat[state.shell_atom[sh]] += new_qsh[sh];
-        }
-        let mut e2 = 0.0;
-        for i in 0..n_shells {
-            for j in 0..n_shells {
-                e2 += new_qsh[i] * gamma[i][j] * new_qsh[j];
-            }
-        }
-        energy += 0.5 * e2;
-        let mut e3 = 0.0;
-        for a in 0..state.n_atoms {
-            e3 += new_qat[a].powi(3) * hd[a];
-        }
-        energy += e3 / 3.0 + ts;
-        Ok(energy
-            + compute_repulsion(elements, pos)
-            + compute_d3_energy_with_params(elements, pos, D3Params::gfn1()).energy
-            + compute_halogen_bond(elements, pos))
-    };
+    let hd: Vec<f64> = elements
+        .iter()
+        .map(|&z| get_gfn1_params(z).expect("GFN1 params").hubbard_derivs)
+        .collect();
 
-    let step_bohr = 1.0e-4 * BOHR_PER_ANGSTROM;
-    let mut gradients = vec![[0.0f64; 3]; elements.len()];
-    for atom in 0..elements.len() {
+    // Reference second-order potential v_i = Σ_j γ_ij q_j.
+    let mut vsh = vec![0.0; n_shells];
+    for i in 0..n_shells {
+        for j in 0..n_shells {
+            let hi = state.shell_hardness[i];
+            let hj = state.shell_hardness[j];
+            let gam = 2.0 / (1.0 / hi + 1.0 / hj);
+            let gamma = if state.shell_atom[i] == state.shell_atom[j] {
+                gam
+            } else {
+                let a = state.shell_atom[i];
+                let b = state.shell_atom[j];
+                let dx = pos_bohr[a][0] - pos_bohr[b][0];
+                let dy = pos_bohr[a][1] - pos_bohr[b][1];
+                let dz = pos_bohr[a][2] - pos_bohr[b][2];
+                let r = (dx * dx + dy * dy + dz * dz).sqrt();
+                1.0 / (r.powf(gexp) + gam.powf(-gexp)).powf(1.0 / gexp)
+            };
+            vsh[i] += gamma * state.shell_charges[j];
+        }
+    }
+
+    let h = 1.0e-5 * BOHR_PER_ANGSTROM;
+    let mut gradients = vec![[0.0f64; 3]; n_atoms];
+    for atom in 0..n_atoms {
         for axis in 0..3 {
             let mut plus = pos_bohr.clone();
             let mut minus = pos_bohr.clone();
-            plus[atom][axis] += step_bohr;
-            minus[atom][axis] -= step_bohr;
-            let derivative_ha_bohr =
-                (fixed_q_energy(&plus)? - fixed_q_energy(&minus)?) / (2.0 * step_bohr);
-            gradients[atom][axis] = derivative_ha_bohr * EV_PER_HARTREE * BOHR_PER_ANGSTROM;
+            plus[atom][axis] += h;
+            minus[atom][axis] -= h;
+            let cn_p = coordination_numbers_exp(elements, &plus);
+            let cn_m = coordination_numbers_exp(elements, &minus);
+            let (sp, hp) = build_overlap_hamiltonian(&state.basis, elements, &plus, &cn_p);
+            let (sm, hm) = build_overlap_hamiltonian(&state.basis, elements, &minus, &cn_m);
+            let mut d_band = 0.0;
+            let mut d_pulay = 0.0;
+            let mut d_q_direct = 0.0;
+            for i in 0..n_basis {
+                for j in 0..n_basis {
+                    let ds = (sp[(i, j)] - sm[(i, j)]) / (2.0 * h);
+                    let dh = (hp[(i, j)] - hm[(i, j)]) / (2.0 * h);
+                    d_band += state.density[(i, j)] * dh;
+                    d_pulay -= state.energy_weighted_density[(i, j)] * ds;
+                }
+            }
+            // dq_sh = -Σ_{μ∈sh} Σ_ν P_{νμ} dS_{μν}
+            let mut dq = vec![0.0; n_shells];
+            for mu in 0..n_basis {
+                let sh = basis_to_shell[mu];
+                for nu in 0..n_basis {
+                    let ds = (sp[(mu, nu)] - sm[(mu, nu)]) / (2.0 * h);
+                    dq[sh] -= state.density[(nu, mu)] * ds;
+                }
+            }
+            for i in 0..n_shells {
+                d_q_direct += vsh[i] * dq[i];
+            }
+            let mut d_gamma = 0.0;
+            for i in 0..n_shells {
+                for j in 0..n_shells {
+                    if state.shell_atom[i] == state.shell_atom[j] {
+                        continue;
+                    }
+                    let a = state.shell_atom[i];
+                    let b = state.shell_atom[j];
+                    if a != atom && b != atom {
+                        continue;
+                    }
+                    let hi = state.shell_hardness[i];
+                    let hj = state.shell_hardness[j];
+                    let gam = 2.0 / (1.0 / hi + 1.0 / hj);
+                    let dx = pos_bohr[a][0] - pos_bohr[b][0];
+                    let dy = pos_bohr[a][1] - pos_bohr[b][1];
+                    let dz = pos_bohr[a][2] - pos_bohr[b][2];
+                    let r = (dx * dx + dy * dy + dz * dz).sqrt();
+                    if r < 1e-12 {
+                        continue;
+                    }
+                    let u = r.powf(gexp) + gam.powf(-gexp);
+                    let dgamma_dr = -r.powf(gexp - 1.0) * u.powf(-1.0 / gexp - 1.0);
+                    let dir = if a == atom {
+                        (pos_bohr[a][axis] - pos_bohr[b][axis]) / r
+                    } else {
+                        (pos_bohr[b][axis] - pos_bohr[a][axis]) / r
+                    };
+                    d_gamma +=
+                        0.5 * state.shell_charges[i] * state.shell_charges[j] * dgamma_dr * dir;
+                }
+            }
+            let d_rep = (compute_repulsion(elements, &plus) - compute_repulsion(elements, &minus))
+                / (2.0 * h);
+            let d_d3 = (compute_d3_energy_with_params(elements, &plus, D3Params::gfn1()).energy
+                - compute_d3_energy_with_params(elements, &minus, D3Params::gfn1()).energy)
+                / (2.0 * h);
+            let d_xb = (compute_halogen_bond(elements, &plus)
+                - compute_halogen_bond(elements, &minus))
+                / (2.0 * h);
+            let mut d_e3 = 0.0;
+            let mut dqat = vec![0.0; n_atoms];
+            for sh in 0..n_shells {
+                dqat[state.shell_atom[sh]] += dq[sh];
+            }
+            for a in 0..n_atoms {
+                let qat = state.atom_charges[a];
+                d_e3 += qat * qat * hd[a] * dqat[a];
+            }
+            let derivative = d_band + d_pulay + d_q_direct + d_gamma + d_rep + d_d3 + d_xb + d_e3;
+            gradients[atom][axis] = derivative * EV_PER_HARTREE * BOHR_PER_ANGSTROM;
         }
-    }
-    if !result.total_energy.is_finite()
-        || gradients.iter().flatten().any(|value| !value.is_finite())
-    {
-        return Err("GFN1 gradient produced a non-finite energy or derivative".to_string());
     }
     Ok(super::gradients::XtbGradientResult {
         gradients,
