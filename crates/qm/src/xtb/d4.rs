@@ -985,7 +985,8 @@ impl D4Model {
         let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
         let dual_erf = |x: &D| -> D {
             let real = erf(x.re);
-            let d = 2.0 / std::f64::consts::PI.sqrt() * (-x.re * x.re).exp();
+            let h = 1.0e-6;
+            let d = (erf(x.re + h) - erf(x.re - h)) / (2.0 * h);
             D::from_re(real) + (x - D::from_re(x.re)) * d
         };
         let mut cn = vec![D::from_re(0.0); nat];
@@ -1017,55 +1018,61 @@ impl D4Model {
                 cn[i] = &cn[i] + &(count * en_factor(zi as u8, zj as u8));
             }
         }
-        // weights
-        let mut gw = vec![vec![D::from_re(0.0); MAX_REF]; nat];
-        for iat in 0..nat {
-            let z = self.elements[iat];
-            let nref = get_nref(z);
-            if nref == 0 {
-                continue;
-            }
-            let covcn: Vec<f64> = (0..nref).map(|ir| get_refcovcn(z, ir)).collect();
-            let zref: Vec<f64> = (0..nref)
-                .map(|ir| get_refq_in(z, ir, self.refset))
-                .collect();
-            let mut ngw = vec![0usize; nref];
-            let mut cnc = [0usize; 21];
-            cnc[0] = 1;
-            for ir in 0..nref {
-                let icn = (get_refcn(z, ir).round() as usize).min(20);
-                cnc[icn] += 1;
-            }
-            for ir in 0..nref {
-                let icn = (get_refcn(z, ir).round() as usize).min(20);
-                let c = cnc[icn];
-                ngw[ir] = c * (c + 1) / 2;
-            }
-            let mut norm = D::from_re(0.0);
-            for ir in 0..nref {
-                for igw in 1..=ngw[ir] {
-                    let wf = igw as f64 * D4_WF;
-                    let d = &cn[iat] - D::from_re(covcn[ir]);
-                    norm = &norm + &(-&d * &d * wf).exp();
+        // weights (charged and q=0 variants)
+        let build_weights = |q_vals: &[f64]| -> Vec<Vec<D>> {
+            let mut gw = vec![vec![D::from_re(0.0); MAX_REF]; nat];
+            for iat in 0..nat {
+                let z = self.elements[iat];
+                let nref = get_nref(z);
+                if nref == 0 {
+                    continue;
+                }
+                let covcn: Vec<f64> = (0..nref).map(|ir| get_refcovcn(z, ir)).collect();
+                let zref: Vec<f64> = (0..nref)
+                    .map(|ir| get_refq_in(z, ir, self.refset))
+                    .collect();
+                let mut ngw = vec![0usize; nref];
+                let mut cnc = [0usize; 21];
+                cnc[0] = 1;
+                for ir in 0..nref {
+                    let icn = (get_refcn(z, ir).round() as usize).min(20);
+                    cnc[icn] += 1;
+                }
+                for ir in 0..nref {
+                    let icn = (get_refcn(z, ir).round() as usize).min(20);
+                    let c = cnc[icn];
+                    ngw[ir] = c * (c + 1) / 2;
+                }
+                let mut norm = D::from_re(0.0);
+                for ir in 0..nref {
+                    for igw in 1..=ngw[ir] {
+                        let wf = igw as f64 * D4_WF;
+                        let d = &cn[iat] - D::from_re(covcn[ir]);
+                        norm = &norm + &(-&d * &d * wf).exp();
+                    }
+                }
+                if norm.re.abs() < 1e-150 {
+                    continue;
+                }
+                let zi = z as usize;
+                let zeff = EFFECTIVE_NUCLEAR_CHARGE[zi - 1];
+                let gi = CHEMICAL_HARDNESS[zi - 1] * D4_GC;
+                for ir in 0..nref {
+                    let mut expw = D::from_re(0.0);
+                    for igw in 1..=ngw[ir] {
+                        let wf = igw as f64 * D4_WF;
+                        let d = &cn[iat] - D::from_re(covcn[ir]);
+                        expw = &expw + &(-&d * &d * wf).exp();
+                    }
+                    let zf = zeta(D4_GA, gi, zref[ir] + zeff, q_vals[iat] + zeff);
+                    gw[iat][ir] = expw / &norm * zf;
                 }
             }
-            if norm.re.abs() < 1e-150 {
-                continue;
-            }
-            let zi = z as usize;
-            let zeff = EFFECTIVE_NUCLEAR_CHARGE[zi - 1];
-            let gi = CHEMICAL_HARDNESS[zi - 1] * D4_GC;
-            for ir in 0..nref {
-                let mut expw = D::from_re(0.0);
-                for igw in 1..=ngw[ir] {
-                    let wf = igw as f64 * D4_WF;
-                    let d = &cn[iat] - D::from_re(covcn[ir]);
-                    expw = &expw + &(-&d * &d * wf).exp();
-                }
-                let zf = zeta(D4_GA, gi, zref[ir] + zeff, charges[iat] + zeff);
-                gw[iat][ir] = expw / &norm * zf;
-            }
-        }
+            gw
+        };
+        let gw = build_weights(charges);
+        let zero_charges = vec![0.0f64; nat];
+        let gw0 = build_weights(&zero_charges);
         // C6 matrix
         let n_types = self.elem_types.len();
         let mref = MAX_REF;
@@ -1079,6 +1086,20 @@ impl D4Model {
                         let idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
                         c6[iat][jat] = &c6[iat][jat]
                             + &(&gw[iat][iref] * &gw[jat][jref] * self.c6_ref_flat[idx]);
+                    }
+                }
+            }
+        }
+        let mut c6_atm = vec![vec![D::from_re(0.0); nat]; nat];
+        for iat in 0..nat {
+            let it = self.atom_to_type[iat];
+            for jat in 0..nat {
+                let jt = self.atom_to_type[jat];
+                for iref in 0..get_nref(self.elements[iat]) {
+                    for jref in 0..get_nref(self.elements[jat]) {
+                        let idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
+                        c6_atm[iat][jat] = &c6_atm[iat][jat]
+                            + &(&gw0[iat][iref] * &gw0[jat][jref] * self.c6_ref_flat[idx]);
                     }
                 }
             }
@@ -1139,8 +1160,10 @@ impl D4Model {
                 for kat in 0..jat {
                     let kz = self.elements[kat] as usize;
                     let c9 = D::from_re(-self.damping.s9)
-                        * (c6[iat][jat].clone() * c6[iat][kat].clone() * c6[jat][kat].clone())
-                            .sqrt();
+                        * (c6_atm[iat][jat].clone()
+                            * c6_atm[iat][kat].clone()
+                            * c6_atm[jat][kat].clone())
+                        .sqrt();
                     let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
                         + self.damping.a2;
                     let r0jk = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[jz - 1]).sqrt()
