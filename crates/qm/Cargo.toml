@@ -1,0 +1,38 @@
+[package]
+name = "sci-form-qm"
+version = "3.0.0"
+edition = "2021"
+rust-version = "1.89"
+authors = ["Sci-Form Team"]
+description = "sci-form qm layer"
+license = "MIT"
+repository = "https://github.com/jigonzalez930209/sci-form"
+
+[lib]
+crate-type = ["rlib"]
+
+[features]
+default = ["parallel"]
+parallel = ["dep:rayon"]
+alpha-dft = []
+alpha-mp2 = []
+alpha-qmmm = []
+alpha-redox-pka = []
+experimental-gpu = []
+experimental-gpu-rendering = []
+beta-mbh = []
+
+[dependencies]
+sci-form-core = { path = "../core", version = "3.0.0" }
+sci-form-ff = { path = "../ff", version = "3.0.0" }
+nalgebra = { version = "0.35", default-features = false, features = ["std", "macros"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+rand = "0.8.8"
+petgraph = "0.6.4"
+rayon = { version = "1.10", optional = true }
+rustfft = "6.4.1"
+[dev-dependencies]
+sci-form-conformer = { path = "../conformer", version = "3.0.0" }
+approx = "0.5"
+rayon = "1.10"

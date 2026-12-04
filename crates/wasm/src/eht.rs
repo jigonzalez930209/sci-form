@@ -1161,16 +1161,14 @@ pub fn eht_calculate_typed(
 ) -> Result<crate::typed::TypedEht, JsValue> {
     let positions = crate::typed::flat_to_positions(coords, elements.len())?;
     let k_opt = if k > 0.0 { Some(k) } else { None };
-    let result = sci_form::eht::solve_eht(elements, &positions, k_opt)
-        .map_err(crate::typed::js_error)?;
+    let result =
+        sci_form::eht::solve_eht(elements, &positions, k_opt).map_err(crate::typed::js_error)?;
     let n_basis = result.coefficients.len();
     let n_mo = result.coefficients.first().map(Vec::len).unwrap_or(0);
     let mut coefficients = Vec::with_capacity(n_basis * n_mo);
     for row in &result.coefficients {
         if row.len() != n_mo {
-            return Err(JsValue::from_str(
-                "EHT coefficient matrix is ragged",
-            ));
+            return Err(JsValue::from_str("EHT coefficient matrix is ragged"));
         }
         coefficients.extend_from_slice(row);
     }

@@ -196,9 +196,8 @@ pub fn compute_md_trajectory_typed(
     dt_fs: f64,
     seed: u64,
 ) -> Result<crate::typed::TypedTrajectory, JsValue> {
-    let result =
-        sci_form::compute_md_trajectory(smiles, coords, n_steps, dt_fs, seed)
-            .map_err(crate::typed::js_error)?;
+    let result = sci_form::compute_md_trajectory(smiles, coords, n_steps, dt_fs, seed)
+        .map_err(crate::typed::js_error)?;
     crate::typed::TypedTrajectory::from_md(&result)
 }
 

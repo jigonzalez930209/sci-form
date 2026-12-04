@@ -135,7 +135,7 @@ const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 // 'snippets' holds the wasm-bindgen-rayon worker glue: without it the
 // tarball is missing the file that sci_form_wasm.js imports at runtime and
 // the bundler fails with 'Failed to resolve import'.
-for (const f of ['snippets', 'README.md', 'alpha', 'beta']) {
+for (const f of ['snippets', 'README.md', 'alpha', 'beta', 'parallel.js', 'parallel.d.ts']) {
   if (!pkg.files.includes(f)) pkg.files.push(f);
 }
 pkg.readme = 'README.md';
@@ -161,7 +161,12 @@ if (kind === 'esm') {
   pkg.exports = {
     '.': entry('./sci_form_wasm', './cjs/sci_form_wasm'),
     './alpha': entry('./alpha/index', './cjs/alpha/index'),
-    './beta': entry('./beta/index', './cjs/beta/index')
+    './beta': entry('./beta/index', './cjs/beta/index'),
+    './parallel': {
+      types: './parallel.d.ts',
+      import: './parallel.js',
+      default: './parallel.js'
+    }
   };
 } else {
   // CommonJS: the nodejs target of wasm-pack emits a CommonJS glue file.
@@ -184,6 +189,11 @@ if (kind === 'esm') {
       types: './beta/index.d.ts',
       require: './beta/index.js',
       default: './beta/index.js'
+    },
+    './parallel': {
+      types: './parallel.d.ts',
+      import: './parallel.js',
+      default: './parallel.js'
     }
   };
 }
@@ -219,6 +229,8 @@ if [[ "$NODE_ONLY" == false ]]; then
   mkdir -p pkg/alpha pkg/beta
   cp js/alpha/index.js pkg/alpha/index.js
   cp js/beta/index.js pkg/beta/index.js
+  cp js/parallel.mjs pkg/parallel.js
+  cp js/parallel.d.ts pkg/parallel.d.ts
   # The declarations are generated from the build that was just produced, so
   # they can never promise a function the binary does not contain.
   echo "→ Generating the alpha/beta TypeScript declarations from the build..."
@@ -254,6 +266,8 @@ if [[ "$WEB_ONLY" == false ]]; then
   # `module.exports = require(...)` re-exports.
   echo "→ Creating alpha/beta CommonJS subpath shims in pkg-node/..."
   mkdir -p pkg-node/alpha pkg-node/beta
+  cp js/parallel.mjs pkg-node/parallel.js
+  cp js/parallel.d.ts pkg-node/parallel.d.ts
   cat > pkg-node/alpha/index.js <<'EOF'
 'use strict';
 module.exports = require('../sci_form_wasm.js');

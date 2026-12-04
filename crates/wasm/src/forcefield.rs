@@ -11,7 +11,7 @@ pub fn compute_uff_energy(smiles: &str, coords: &str) -> String {
         Err(e) => return json_error(&e),
     };
     match sci_form::compute_uff_energy(smiles, &flat) {
-        Ok(energy) => format!("{{\"energy\":{:.6},\"unit\":\"kcal/mol\"}}", energy),
+        Ok(energy) => format!("{{\"energy\":{energy},\"unit\":\"kcal/mol\"}}"),
         Err(e) => json_error(&e),
     }
 }
@@ -37,7 +37,7 @@ pub fn compute_mmff94_energy(smiles: &str, coords: &str) -> String {
         Err(e) => return json_error(&e),
     };
     match sci_form::compute_mmff94_energy(smiles, &flat) {
-        Ok(energy) => format!("{{\"energy\":{:.6},\"unit\":\"kcal/mol\"}}", energy),
+        Ok(energy) => format!("{{\"energy\":{energy},\"unit\":\"kcal/mol\"}}"),
         Err(e) => json_error(&e),
     }
 }

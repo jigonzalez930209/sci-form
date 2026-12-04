@@ -23,16 +23,16 @@
 //! ```
 
 /// Backwards-compatible path for the promoted core KPM module.
-pub use crate::kpm;
+pub use sci_form_qm::kpm;
 
 #[cfg(feature = "beta-mbh")]
-pub mod mbh;
+pub use sci_form_qm::mbh;
 
 #[cfg(feature = "beta-cpm")]
-pub mod cpm;
+pub use sci_form_ff::cpm;
 
 /// Backwards-compatible path for the promoted core RandNLA module.
-pub use crate::rand_nla;
+pub use sci_form_qm::rand_nla;
 
 #[cfg(feature = "beta-riemannian")]
-pub mod riemannian;
+pub use sci_form_qm::riemannian;

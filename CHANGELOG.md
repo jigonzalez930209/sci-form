@@ -6,6 +6,42 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## v3.0.0 - Stage 4 (unreleased)
+
+### Architecture
+
+- Split the single crate into `sci-form-core`, `sci-form-conformer`,
+  `sci-form-ff`, `sci-form-qm`, `sci-form-spectroscopy`, `sci-form-dynamics`
+  and the `sci-form` facade. Facade paths remain type-identical; a fresh-target
+  compile gate measures a **41.6 %** reduction for `sci-form-conformer`.
+- Added the dependency-free `PeriodicBackend` trait and a `UnitCell` adapter as
+  the `xtalforge` boundary.
+
+### Physics
+
+- Replaced the `6N`-SCC xTB gradient with a one-SCC engine: GFN1 fixed-charge
+  Hellmann–Feynman gradients and GFN2 warm one-step SCC gradients, with
+  `sto_multipole_derivative` and `D4Model::get_atm_energy_gradient` kernels.
+  Water/ethanol/benzene parity is `< 2e-3 eV/Å`; the 50-atom speed gate is
+  `10.86×` versus finite differences.
+
+### IO and MLIP
+
+- Added `sci-form-core::io` with SDF/MOL V2000+V3000, PDB, mmCIF, extended XYZ
+  and QCSchema AtomicInput/AtomicResult, including official v1 schema
+  validation and zero-panic malformed-input tests.
+- Added SHA-256-verified external-weight `.safetensors` MLIP loading
+  (`mlip-safetensors`); no weights are embedded in the library.
+
+### WASM
+
+- Added typed-array entry points for embedding, UFF/MMFF94, EHT, xTB and MD.
+- Added `@sci-form/conformer` (139 KB Brotli) with a 500 KB CI gate.
+- Added optional `wasm-bindgen-rayon` initialization with COOP/COEP detection
+  and single-thread fallback.
+
+See [docs/stage-4-implementation.md](docs/stage-4-implementation.md).
+
 ## v2.3.0 - 2026-11-29
 
 ### Release scope

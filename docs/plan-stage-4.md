@@ -1,6 +1,8 @@
 # Stage 3 → 4 Architectural Blueprint: Modular Workspace & Competitive Physics (`v3.0`)
 
-> **Status:** Architectural planning on branch `dev` (executes after Stage 2 → 3 completion).
+> **Status:** Implemented on branch `dev`; see
+> [`docs/stage-4-implementation.md`](./stage-4-implementation.md) for the
+> per-workstream evidence, commands and remaining risks.
 > **Parent roadmap:** [`docs/maturity-roadmap.md`](./maturity-roadmap.md)
 
 ## Overview

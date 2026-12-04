@@ -137,14 +137,10 @@ fn malformed_inputs_return_errors_without_panicking() {
 
 #[test]
 fn qcschema_documents_validate_against_official_schema() {
-    let input_schema: Value = serde_json::from_str(include_str!(
-        "fixtures/qcschema_atomic_input.schema.json"
-    ))
-    .unwrap();
-    let result_schema: Value = serde_json::from_str(include_str!(
-        "fixtures/qcschema_atomic_result.schema.json"
-    ))
-    .unwrap();
+    let input_schema: Value =
+        serde_json::from_str(include_str!("fixtures/qcschema_atomic_input.schema.json")).unwrap();
+    let result_schema: Value =
+        serde_json::from_str(include_str!("fixtures/qcschema_atomic_result.schema.json")).unwrap();
 
     // The official v1 schema constrains every connectivity entry to 0..=5,
     // which only fits small systems; use water for schema validation and keep
@@ -155,8 +151,16 @@ fn qcschema_documents_validate_against_official_schema() {
     )
     .unwrap();
     let mut structure = structure;
-    structure.bonds.push(BondRecord { a: 0, b: 1, order: BondOrder::Single });
-    structure.bonds.push(BondRecord { a: 0, b: 2, order: BondOrder::Single });
+    structure.bonds.push(BondRecord {
+        a: 0,
+        b: 1,
+        order: BondOrder::Single,
+    });
+    structure.bonds.push(BondRecord {
+        a: 0,
+        b: 2,
+        order: BondOrder::Single,
+    });
     let input: Value = serde_json::from_str(&write_qcschema(&structure).unwrap()).unwrap();
     let result: Value =
         serde_json::from_str(&write_qcschema_result(&structure, Some(-76.1)).unwrap()).unwrap();
@@ -167,24 +171,25 @@ fn qcschema_documents_validate_against_official_schema() {
     assert_eq!(result["return_result"], -76.1);
 }
 
-fn validate(
-    value: &Value,
-    schema: &Value,
-    root: &Value,
-    path: &str,
-) -> Result<(), String> {
+fn validate(value: &Value, schema: &Value, root: &Value, path: &str) -> Result<(), String> {
     if let Some(reference) = schema.get("$ref").and_then(Value::as_str) {
         let target = resolve(reference, root)
             .ok_or_else(|| format!("{path}: unresolved $ref {reference}"))?;
         return validate(value, target, root, path);
     }
     if let Some(one_of) = schema.get("oneOf").and_then(Value::as_array) {
-        if !one_of.iter().any(|branch| validate(value, branch, root, path).is_ok()) {
+        if !one_of
+            .iter()
+            .any(|branch| validate(value, branch, root, path).is_ok())
+        {
             return Err(format!("{path}: no oneOf branch matched"));
         }
     }
     if let Some(any_of) = schema.get("anyOf").and_then(Value::as_array) {
-        if !any_of.iter().any(|branch| validate(value, branch, root, path).is_ok()) {
+        if !any_of
+            .iter()
+            .any(|branch| validate(value, branch, root, path).is_ok())
+        {
             return Err(format!("{path}: no anyOf branch matched"));
         }
     }

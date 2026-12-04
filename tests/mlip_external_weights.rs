@@ -25,11 +25,7 @@ fn manifest_and_checkpoint_are_loaded_from_disk() {
     let model = MlipSafetensors::from_path(&root.join("mlip_minimal.safetensors"), manifest)
         .expect("external checkpoint must load");
     let result = model
-        .evaluate(
-            &[1, 1],
-            &[[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]],
-            None,
-        )
+        .evaluate(&[1, 1], &[[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]], None)
         .unwrap();
     assert!(result.energy_kcal_mol.is_finite());
     assert_eq!(result.forces_kcal_mol_per_angstrom.len(), 2);

@@ -26,7 +26,11 @@
     "webgpu:benchmark:build": "npm --prefix crates/wasm/examples/vite-webgpu-hybrid run build",
     "webgpu:benchmark:preview": "npm --prefix crates/wasm/examples/vite-webgpu-hybrid run benchmark:preview",
     "examples:dev": "npm --prefix examples/reaction-viewer run dev",
-    "examples:build": "npm --prefix examples/reaction-viewer run build"
+    "examples:build": "npm --prefix examples/reaction-viewer run build",
+    "wasm:build:conformer": "bash crates/wasm-conformer/build.sh",
+    "wasm:size:conformer": "node scripts/check-wasm-bundle-size.mjs crates/wasm-conformer/pkg/sci_form_conformer_wasm_bg.wasm 512000",
+    "test:wasm:parallel": "node scripts/test-wasm-parallel-fallback.mjs",
+    "test:wasm:typed": "node scripts/test-wasm-typed-parity.mjs"
   },
   "repository": {
     "type": "git",

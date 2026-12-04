@@ -1769,6 +1769,12 @@ dependencies = [
  "rand 0.8.8",
  "rayon",
  "rustfft",
+ "sci-form-conformer",
+ "sci-form-core",
+ "sci-form-dynamics",
+ "sci-form-ff",
+ "sci-form-qm",
+ "sci-form-spectroscopy",
  "serde",
  "serde_json",
  "sha2",
@@ -1790,6 +1796,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "sci-form-conformer"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "nalgebra",
+ "petgraph",
+ "rand 0.8.8",
+ "rayon",
+ "sci-form-core",
+ "sci-form-ff",
+ "sci-form-qm",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sci-form-conformer-wasm"
 version = "3.0.0"
 dependencies = [
@@ -1800,6 +1822,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "sci-form-core"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "bytemuck",
+ "flate2",
+ "libm",
+ "nalgebra",
+ "petgraph",
+ "pollster",
+ "rand 0.8.8",
+ "rayon",
+ "rustfft",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tract-onnx",
+ "wgpu",
+]
+
+[[package]]
+name = "sci-form-dynamics"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "libm",
+ "nalgebra",
+ "petgraph",
+ "rand 0.8.8",
+ "rayon",
+ "sci-form-conformer",
+ "sci-form-core",
+ "sci-form-ff",
+ "sci-form-qm",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tract-onnx",
+]
+
+[[package]]
+name = "sci-form-ff"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "nalgebra",
+ "petgraph",
+ "rand 0.8.8",
+ "rayon",
+ "sci-form-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sci-form-python"
 version = "2.3.0"
 dependencies = [
@@ -1807,6 +1884,41 @@ dependencies = [
  "pyo3",
  "rayon",
  "sci-form",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sci-form-qm"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "nalgebra",
+ "petgraph",
+ "rand 0.8.8",
+ "rayon",
+ "rustfft",
+ "sci-form-conformer",
+ "sci-form-core",
+ "sci-form-ff",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "sci-form-spectroscopy"
+version = "3.0.0"
+dependencies = [
+ "approx",
+ "nalgebra",
+ "petgraph",
+ "rand 0.8.8",
+ "rayon",
+ "sci-form-conformer",
+ "sci-form-core",
+ "sci-form-dynamics",
+ "sci-form-ff",
+ "sci-form-qm",
  "serde",
  "serde_json",
 ]

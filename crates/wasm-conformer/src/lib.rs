@@ -55,7 +55,7 @@ pub fn embed_typed(smiles: &str, seed: u64) -> Result<Embedding, JsValue> {
 /// Compute UFF energy from a `Float64Array` coordinate buffer.
 #[wasm_bindgen]
 pub fn compute_uff_energy_typed(smiles: &str, coords: &[f64]) -> Result<f64, JsValue> {
-    sci_form::compute_uff_energy(smiles, coords).map_err(|error| JsValue::from_str(&error.to_string()))
+    sci_form::compute_uff_energy(smiles, coords).map_err(|error| JsValue::from_str(error.message()))
 }
 
 /// Compute UFF energy and analytic gradient in one pass.

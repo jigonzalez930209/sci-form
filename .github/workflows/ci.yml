@@ -103,3 +103,9 @@ jobs:
           cd crates/wasm
           bash build.sh --web-features "${WASM_WEB_FEATURES}" --node-features "${WASM_NODE_FEATURES}"
           bash build.sh --docs-only --node-features "${WASM_NODE_FEATURES}"
+      - name: Typed-array / JSON parity
+        run: node scripts/test-wasm-typed-parity.mjs
+      - name: Browser-parallel fallback
+        run: node scripts/test-wasm-parallel-fallback.mjs
+      - name: Build @sci-form/conformer and enforce the 500 KB Brotli gate
+        run: bash crates/wasm-conformer/build.sh

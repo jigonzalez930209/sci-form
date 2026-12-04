@@ -27,10 +27,10 @@
 //! ```
 
 #[cfg(feature = "alpha-cga")]
-pub mod cga;
+pub use sci_form_qm::cga;
 
 #[cfg(feature = "alpha-edl")]
-pub mod edl;
+pub use sci_form_qm::edl;
 
 /// Backwards-compatible path for the promoted core GSM module.
 #[cfg(feature = "alpha-gsm")]
@@ -48,7 +48,7 @@ pub use crate::periodic_linear;
 pub mod render_bridge;
 
 #[cfg(feature = "alpha-sdr")]
-pub mod sdr;
+pub use sci_form_qm::sdr;
 
 #[cfg(feature = "alpha-reaction-dynamics")]
 pub mod reaction_dynamics;

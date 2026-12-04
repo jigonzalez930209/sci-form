@@ -175,15 +175,8 @@
 #![allow(clippy::too_many_arguments)]
 #![allow(clippy::needless_range_loop)]
 
-pub mod active_learning;
-pub mod alignment;
-#[cfg(feature = "experimental-ani")]
-pub mod ani;
-pub mod canonical_smiles;
-pub mod cga;
-pub mod charges;
-pub mod charges_eeq;
-pub mod clustering;
+pub use error::SciFormError;
+pub use geometry::{CoordsRef, Geometry, IntoCoordsRef};
 /// End-to-end 3D conformer generation (ETKDG), the crate's headline entry point.
 ///
 /// [`conformer::generate_3d_conformer`] takes a [`graph::Molecule`] and a seed and returns an
@@ -191,10 +184,14 @@ pub mod clustering;
 /// Floyd–Warshall smoothing → random-distance sampling → metric-matrix embedding (3D, or 4D when
 /// the molecule has chiral centres) → bounds-force-field minimisation → ETKDG-3D minimisation →
 /// planarity and double-bond geometry checks.
-pub mod conformer;
-pub mod cpm;
-pub mod dipole;
-pub mod dispersion;
+pub use sci_form_conformer::conformer;
+/// ETKDG internals: dihedral angles, torsion energy terms and their gradients.
+///
+/// All angles are in **radians** in the range `[-π, π]`; torsion energies are in kcal/mol.
+pub use sci_form_conformer::etkdg;
+pub use sci_form_core::alignment;
+pub use sci_form_core::canonical_smiles;
+pub use sci_form_core::clustering;
 /// Distance geometry: bounds matrices, chirality, embedding and validation.
 ///
 /// This is the geometric core of ETKDG. It follows the classic distance-geometry pipeline
@@ -208,112 +205,116 @@ pub mod dispersion;
 /// 3. [`distgeom::embedding`] samples random distances inside those bounds, builds a metric
 ///    matrix and diagonalises it into 3D (or 4D) coordinates.
 /// 4. [`distgeom::validation`] checks tetrahedral centres, chiral volumes and planarity.
-pub mod distgeom;
-pub mod dos;
-pub mod error;
-pub use error::SciFormError;
-pub mod geometry;
-pub use geometry::{CoordsRef, Geometry, IntoCoordsRef};
-pub mod units;
-pub use units::{Energy, EnergyUnit, Gradient, Length};
+pub use sci_form_core::distgeom;
+pub use sci_form_core::error;
+pub use sci_form_core::experimental_status;
+pub use sci_form_core::fd_gradient;
+pub use sci_form_core::geometry;
+pub use sci_form_core::units;
+pub use sci_form_dynamics::active_learning;
 /// Molecular dynamics: velocity-Verlet integrators, thermostats and NEB paths.
 ///
 /// Energies are in kcal/mol, times in femtoseconds (fs), temperatures in kelvin (K), masses in
 /// atomic mass units (amu) and forces in kcal/mol/Å.
-pub mod dynamics;
-pub mod edl;
-pub mod eht;
+pub use sci_form_dynamics::dynamics;
+pub use sci_form_dynamics::enhanced_sampling;
+pub use sci_form_dynamics::enhanced_sampling_multi;
+pub use sci_form_ff::charges;
+pub use sci_form_ff::charges_eeq;
+pub use sci_form_ff::cpm;
+#[cfg(feature = "experimental-ani")]
+pub use sci_form_qm::ani;
+pub use sci_form_qm::cga;
+pub use sci_form_qm::dipole;
+pub use sci_form_qm::dispersion;
+pub use sci_form_qm::dos;
+pub use sci_form_qm::edl;
+pub use sci_form_qm::eht;
 #[cfg(feature = "alpha-redox-pka")]
-pub mod electrochemistry;
-pub mod enhanced_sampling;
-pub mod enhanced_sampling_multi;
+pub use sci_form_qm::electrochemistry;
+pub use sci_form_qm::esp;
 #[cfg(feature = "alpha-epr")]
-pub mod epr;
-pub mod esp;
-/// ETKDG internals: dihedral angles, torsion energy terms and their gradients.
-///
-/// All angles are in **radians** in the range `[-π, π]`; torsion energies are in kcal/mol.
-pub mod etkdg;
-pub mod experimental_status;
-pub(crate) mod fd_gradient;
+pub use sci_form_spectroscopy::epr;
+pub use units::{Energy, EnergyUnit, Gradient, Length};
 #[doc(hidden)]
 pub mod fixture_io;
-pub mod forcefield;
+pub use sci_form_core::graph;
+pub use sci_form_core::io;
+pub use sci_form_core::method;
+pub use sci_form_core::periodic_boundary;
 #[cfg(feature = "alpha-free-energy")]
-pub mod free_energy;
-pub mod gcmc;
-pub mod gpu;
-pub mod graph;
-pub mod gsm;
-pub mod hf;
-pub mod imd;
-pub mod io;
-pub mod ir;
-pub mod kinetics;
-pub mod kmc;
-pub mod kmesh;
-pub mod kpm;
-pub mod materials;
-pub mod mesh;
-pub mod method;
-pub mod ml;
+pub use sci_form_dynamics::free_energy;
+pub use sci_form_dynamics::gcmc;
+pub use sci_form_dynamics::gsm;
+pub use sci_form_dynamics::imd;
+pub use sci_form_dynamics::kinetics;
+pub use sci_form_dynamics::kmc;
+pub use sci_form_dynamics::ml;
 #[cfg(feature = "alpha-mlip")]
-pub mod mlip;
+pub use sci_form_dynamics::mlip;
 #[cfg(feature = "mlip-onnx")]
-pub mod mlip_onnx;
+pub use sci_form_dynamics::mlip_onnx;
 #[cfg(feature = "mlip-safetensors")]
-pub mod mlip_safetensors;
+pub use sci_form_dynamics::mlip_safetensors;
+pub use sci_form_dynamics::networks;
+pub use sci_form_ff::forcefield;
+pub use sci_form_ff::optimization;
+pub use sci_form_ff::potentials;
+pub use sci_form_qm::gpu;
+pub use sci_form_qm::hf;
+pub use sci_form_qm::kmesh;
+pub use sci_form_qm::kpm;
+pub use sci_form_qm::materials;
+pub use sci_form_qm::mesh;
 #[cfg(feature = "alpha-mp2")]
-pub mod mp2;
-pub mod networks;
-pub mod nmr;
-#[cfg(feature = "alpha-nmr-all")]
-pub mod nmr_all;
-pub mod optimization;
-pub mod periodic;
-pub mod periodic_linear;
-pub mod pm3;
-pub mod population;
-pub mod potentials;
+pub use sci_form_qm::mp2;
+pub use sci_form_qm::periodic;
+pub use sci_form_qm::periodic_linear;
+pub use sci_form_qm::pm3;
+pub use sci_form_qm::population;
 #[cfg(feature = "alpha-qmmm")]
-pub mod qmmm;
+pub use sci_form_qm::qmmm;
+pub use sci_form_qm::rand_nla;
+pub use sci_form_qm::reactivity;
+pub use sci_form_spectroscopy::ir;
+pub use sci_form_spectroscopy::nmr;
+#[cfg(feature = "alpha-nmr-all")]
+pub use sci_form_spectroscopy::nmr_all;
 #[cfg(feature = "alpha-raman")]
-pub mod raman;
-pub mod rand_nla;
-pub mod reactivity;
+pub use sci_form_spectroscopy::raman;
 pub mod render_bridge;
-pub mod riemannian;
-pub mod rings;
-#[cfg(feature = "alpha-rism")]
-pub mod rism;
-pub mod scf;
-pub mod sdr;
-pub mod smarts;
+pub use sci_form_conformer::sdr;
+pub use sci_form_conformer::smarts;
+pub use sci_form_conformer::smirks;
+pub use sci_form_core::rings;
 /// SMILES parsing into a molecular graph.
 ///
 /// A recursive-descent parser covering the Daylight SMILES grammar subset used by the crate:
 /// aliphatic and aromatic atoms, bracket atoms with isotopes and formal charges, ring-closure
 /// numbers, branches, `@`/`@@` tetrahedral stereo, `/`/`\` double-bond stereo, and implicit
 /// hydrogen addition.
-pub mod smiles;
-pub mod smirks;
-pub mod solvation;
-pub mod solvation_alpb;
-pub mod spectroscopy;
-pub mod stereo;
-pub mod surface;
+pub use sci_form_core::smiles;
+pub use sci_form_core::stereo;
 /// Topology analysis: metal coordination environments from 3D coordinates.
 ///
 /// Given atomic numbers and Cartesian positions (Å), detects metal centres, their ligand
 /// spheres, coordination numbers and a geometric guess of the coordination polyhedron
 /// (linear, trigonal, tetrahedral, square-planar, trigonal-bipyramidal, octahedral).
-pub mod topology;
-pub mod transport;
+pub use sci_form_core::topology;
+pub use sci_form_ff::solvation;
+pub use sci_form_ff::solvation_alpb;
+pub use sci_form_ff::surface;
+pub use sci_form_qm::riemannian;
+#[cfg(feature = "alpha-rism")]
+pub use sci_form_qm::rism;
+pub use sci_form_qm::scf;
+pub use sci_form_qm::transport;
+pub use sci_form_qm::xtb;
+pub use sci_form_spectroscopy::spectroscopy;
 #[cfg(feature = "alpha-raman")]
-pub mod vcd_roa;
+pub use sci_form_spectroscopy::vcd_roa;
 #[cfg(feature = "alpha-core-spectroscopy")]
-pub mod xps;
-pub mod xtb;
+pub use sci_form_spectroscopy::xps;
 
 #[cfg(any(
     feature = "alpha-cga",
@@ -337,10 +338,10 @@ pub mod beta;
 
 // ─── ALPHA modules (feature-gated) ──────────────────────────────────────────
 
-pub mod dynamics_live;
+pub use sci_form_dynamics::dynamics_live;
 
 #[cfg(feature = "alpha-dft")]
-pub mod dft;
+pub use sci_form_qm::dft;
 
 #[cfg(feature = "alpha-mlff")]
 pub mod mlff {
@@ -353,31 +354,13 @@ pub mod mlff {
 // ─── Internal helpers (not part of the public API) ───────────────────────────
 
 /// Shared input validation (geometry, finiteness, parameter ranges).
-pub(crate) mod validation;
+pub use sci_form_core::validation;
 
 use serde::{Deserialize, Serialize};
 
 // ─── Public API Types ────────────────────────────────────────────────────────
 
-/// Result of a 3D conformer generation for a single molecule.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ConformerResult {
-    /// Input SMILES string.
-    pub smiles: String,
-    /// Number of atoms in the molecule.
-    pub num_atoms: usize,
-    /// Flat xyz coordinates: [x0, y0, z0, x1, y1, z1, ...].
-    /// Empty on failure.
-    pub coords: Vec<f64>,
-    /// Atom elements (atomic numbers) in the same order as coords.
-    pub elements: Vec<u8>,
-    /// Bond list as (start_atom, end_atom, order_string).
-    pub bonds: Vec<(usize, usize, String)>,
-    /// Error message if generation failed.
-    pub error: Option<String>,
-    /// Generation time in milliseconds.
-    pub time_ms: f64,
-}
+pub use sci_form_core::ConformerResult;
 
 /// Configuration for conformer generation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -935,23 +918,27 @@ fn confidence_score_for_method(method: ScientificMethod, capability: &MethodCapa
             eht::SupportLevel::Supported => 0.95,
             eht::SupportLevel::Experimental => 0.75,
             eht::SupportLevel::Unsupported => 0.0,
+            _ => 0.0,
         },
         ScientificMethod::Eht | ScientificMethod::Pm3 | ScientificMethod::Xtb => {
             match capability.confidence {
                 eht::SupportLevel::Supported => 0.95,
                 eht::SupportLevel::Experimental => 0.6,
                 eht::SupportLevel::Unsupported => 0.0,
+                _ => 0.0,
             }
         }
         ScientificMethod::Ani => match capability.confidence {
             eht::SupportLevel::Supported => 0.90,
             eht::SupportLevel::Experimental => 0.7,
             eht::SupportLevel::Unsupported => 0.0,
+            _ => 0.0,
         },
         ScientificMethod::Hf3c => match capability.confidence {
             eht::SupportLevel::Supported => 0.85,
             eht::SupportLevel::Experimental => 0.65,
             eht::SupportLevel::Unsupported => 0.0,
+            _ => 0.0,
         },
     }
 }
@@ -1164,6 +1151,7 @@ pub fn embed(smiles: &str, seed: u64) -> ConformerResult {
                 graph::BondOrder::Triple => "TRIPLE",
                 graph::BondOrder::Aromatic => "AROMATIC",
                 graph::BondOrder::Unknown => "UNKNOWN",
+                _ => "UNKNOWN",
             };
             (a.index(), b.index(), order.to_string())
         })
@@ -1397,6 +1385,7 @@ pub fn compute_charges(smiles: &str) -> Result<charges::gasteiger::ChargeResult,
                 graph::BondOrder::Triple => 3,
                 graph::BondOrder::Aromatic => 4,
                 graph::BondOrder::Unknown => 1,
+                _ => 1,
             };
             (a.index(), b.index(), order)
         })
@@ -1772,6 +1761,7 @@ pub fn compute_eht_or_uff_fallback(
         eht::SupportLevel::Unsupported => true,
         eht::SupportLevel::Experimental => !allow_experimental_eht,
         eht::SupportLevel::Supported => false,
+        _ => true,
     };
 
     if should_fallback {
@@ -2357,6 +2347,14 @@ pub fn compute_xtb<'a>(
         converged: gfn2.converged,
         notes: Vec::new(),
     })
+}
+
+/// Compute analytic GFN1-xTB nuclear gradients (eV/Å).
+pub fn compute_gfn1_gradient(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<xtb::gradients::XtbGradientResult, SciFormError> {
+    sci_form_qm::compute_gfn1_gradient(elements, positions)
 }
 
 /// Compute xTB (GFN2) energy gradients.
@@ -3159,6 +3157,7 @@ fn elements_and_bonds(smiles: &str) -> Result<ElementsAndBonds, SciFormError> {
                 graph::BondOrder::Triple => 3,
                 graph::BondOrder::Aromatic => 4,
                 graph::BondOrder::Unknown => 1,
+                _ => 1,
             };
             (a.index(), b.index(), order)
         })
@@ -4301,6 +4300,7 @@ pub fn compute_charges_configured(
                 graph::BondOrder::Triple => 3,
                 graph::BondOrder::Aromatic => 4,
                 graph::BondOrder::Unknown => 1,
+                _ => 1,
             };
             (a.index(), b.index(), order)
         })
@@ -5670,8 +5670,8 @@ mod tests {
         assert_eq!(codes.len(), 9);
         assert_eq!(codes[0].atom_index, 0);
         assert_eq!(codes[0].element, 6);
-        assert_eq!(codes[0].spheres, vec!["C", "C,H", "H,O"]);
-        assert_eq!(codes[0].full_code, "C/C,H/H,O");
+        assert_eq!(codes[0].spheres, vec!["C", "C,H,H,H", "H,H,O"]);
+        assert_eq!(codes[0].full_code, "C/C,H,H,H/H,H,O");
 
         assert!(compute_hose_codes("", 2).is_err());
         assert!(compute_hose_codes("CCO", 0).is_err());

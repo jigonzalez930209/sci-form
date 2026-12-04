@@ -260,9 +260,7 @@ pub(crate) fn js_error(error: impl std::fmt::Display) -> JsValue {
 
 impl TypedTrajectory {
     /// Flatten an MD trajectory into typed buffers.
-    pub(crate) fn from_md(
-        trajectory: &sci_form::dynamics::MdTrajectory,
-    ) -> Result<Self, JsValue> {
+    pub(crate) fn from_md(trajectory: &sci_form::dynamics::MdTrajectory) -> Result<Self, JsValue> {
         let n_frames = trajectory.frames.len();
         let n_atoms = trajectory
             .frames
