@@ -27,7 +27,8 @@ const A2: f64 = 2.9149;
 /// D3 reference data (generated tables, simple-dftd3 reference).
 #[path = "d3_data.rs"]
 mod d3_data;
-use d3_data::{D3_C6, D3_COVRAD_BOHR, D3_NREFS, D3_R4R2, D3_REFCN, D3_VDWRAD_BOHR};
+pub(crate) use d3_data::D3_COVRAD_BOHR;
+use d3_data::{D3_C6, D3_NREFS, D3_R4R2, D3_REFCN, D3_VDWRAD_BOHR};
 
 /// D3 model dimensions (reference states per element at most).
 const D3_MAX_REF: usize = 7;
@@ -36,7 +37,7 @@ const D3_MAX_ELEM: usize = 103;
 /// Gaussian interpolation width for CN weighting (simple-dftd3 `wf`).
 const D3_WF: f64 = 4.0;
 /// Steepness of the logistic CN counting function (simple-dftd3 `kcn`).
-const D3_KCN: f64 = 16.0;
+pub(crate) const D3_KCN: f64 = 16.0;
 
 /// Triangular pair index (0-based) for 1-based atomic numbers with `za <= zb`.
 fn d3_pair_index(za: u8, zb: u8) -> Option<usize> {

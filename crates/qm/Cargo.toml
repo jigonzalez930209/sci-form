@@ -34,6 +34,7 @@ rand = "0.8.8"
 petgraph = "0.6.4"
 rayon = { version = "1.10", optional = true }
 rustfft = "6.4.1"
+num-dual = "0.16"
 [dev-dependencies]
 sci-form-conformer = { path = "../conformer", version = "3.0.0" }
 approx = "0.5"
