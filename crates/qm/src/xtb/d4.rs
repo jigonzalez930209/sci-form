@@ -1618,4 +1618,38 @@ mod gradient_tests {
         eprintln!("benzene dual D4 worst {worst:.3e}");
         assert!(worst < 1e-5, "{worst}");
     }
+    #[test]
+    fn two_body_charge_gradient_benzene_gfn2() {
+        let mut pos_ang = Vec::new();
+        for k in 0..6 {
+            let a = std::f64::consts::PI * k as f64 / 3.0;
+            pos_ang.push([1.39 * a.cos(), 1.39 * a.sin(), 0.0]);
+            pos_ang.push([2.48 * a.cos(), 2.48 * a.sin(), 0.0]);
+        }
+        let elements = [6u8, 1, 6, 1, 6, 1, 6, 1, 6, 1, 6, 1];
+        let g = crate::xtb::gfn2::solve_gfn2(&elements, &pos_ang).unwrap();
+        let charges = g.mulliken_charges;
+        let b2a = crate::xtb::solver::ANGSTROM_TO_BOHR;
+        let pos: Vec<[f64; 3]> = pos_ang
+            .iter()
+            .map(|p| [p[0] * b2a, p[1] * b2a, p[2] * b2a])
+            .collect();
+        let model = D4Model::new(&elements, &pos);
+        let (_, _, dq) = model.get_energy_gradient(&pos, &charges);
+        let h = 1.0e-6;
+        let mut worst = 0.0f64;
+        for i in 0..charges.len() {
+            let mut qp = charges.clone();
+            let mut qm = charges.clone();
+            qp[i] += h;
+            qm[i] -= h;
+            let ep = model.get_energy(&model.weight_references(&qp));
+            let em = model.get_energy(&model.weight_references(&qm));
+            let fd = (ep - em) / (2.0 * h);
+            worst = worst.max((dq[i] - fd).abs());
+            eprintln!("q {i}: {} vs {fd}", dq[i]);
+        }
+        eprintln!("benzene qgrad worst {worst:.3e}");
+        assert!(worst < 1e-8, "{worst}");
+    }
 }
