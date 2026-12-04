@@ -1880,7 +1880,7 @@ pub fn compute_gfn2_gradient_fixed_density(
             vsh0[i] += ref_terms.gamma[i][j] * ref_terms.qsh[j];
         }
     }
-    let bohr_per_angstrom = 1.0 / ANGSTROM_TO_BOHR;
+    let bohr_per_angstrom = ANGSTROM_TO_BOHR;
     let rep_grad0 = compute_gfn2_repulsion_gradient(elements, positions);
     let (_, xb_gradient_ref) = compute_halogen_bond_gradient_dual(elements, positions);
     let h_ang = 2.0e-5;
