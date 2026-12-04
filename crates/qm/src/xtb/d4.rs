@@ -966,6 +966,24 @@ impl D4Model {
         positions: &[[f64; 3]],
         charges: &[f64],
     ) -> (f64, Vec<[f64; 3]>) {
+        self.get_dual_gradient_inner(positions, charges, true)
+    }
+
+    /// Two-body-only dual gradient (ATM left to the caller).
+    pub fn get_two_body_gradient_dual(
+        &self,
+        positions: &[[f64; 3]],
+        charges: &[f64],
+    ) -> (f64, Vec<[f64; 3]>) {
+        self.get_dual_gradient_inner(positions, charges, false)
+    }
+
+    fn get_dual_gradient_inner(
+        &self,
+        positions: &[[f64; 3]],
+        charges: &[f64],
+        include_atm: bool,
+    ) -> (f64, Vec<[f64; 3]>) {
         type D = DualDVec64;
         let nat = self.nat;
         let dim = 3 * nat;
@@ -1139,65 +1157,67 @@ impl D4Model {
                 }
             }
         }
-        // ATM
-        let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
-        let alp3 = 16.0 / 3.0;
-        for iat in 0..nat {
-            let iz = self.elements[iat] as usize;
-            for jat in 0..iat {
-                let jz = self.elements[jat] as usize;
-                let r0ij =
-                    self.damping.a1 * (3.0 * R4R2[iz - 1] * R4R2[jz - 1]).sqrt() + self.damping.a2;
-                let vij = [
-                    &pos[jat][0] - &pos[iat][0],
-                    &pos[jat][1] - &pos[iat][1],
-                    &pos[jat][2] - &pos[iat][2],
-                ];
-                let r2ij = &vij[0] * &vij[0] + &vij[1] * &vij[1] + &vij[2] * &vij[2];
-                if r2ij.re > cutoff2 || r2ij.re < 1e-15 {
-                    continue;
-                }
-                for kat in 0..jat {
-                    let kz = self.elements[kat] as usize;
-                    let c9 = D::from_re(-self.damping.s9)
-                        * (c6_atm[iat][jat].clone()
-                            * c6_atm[iat][kat].clone()
-                            * c6_atm[jat][kat].clone())
-                        .sqrt();
-                    let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
+        if include_atm {
+            // ATM
+            let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
+            let alp3 = 16.0 / 3.0;
+            for iat in 0..nat {
+                let iz = self.elements[iat] as usize;
+                for jat in 0..iat {
+                    let jz = self.elements[jat] as usize;
+                    let r0ij = self.damping.a1 * (3.0 * R4R2[iz - 1] * R4R2[jz - 1]).sqrt()
                         + self.damping.a2;
-                    let r0jk = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[jz - 1]).sqrt()
-                        + self.damping.a2;
-                    let r0 = r0ij * r0ik * r0jk;
-                    let triple = triple_scale(iat, jat, kat);
-                    let vik = [
-                        &pos[kat][0] - &pos[iat][0],
-                        &pos[kat][1] - &pos[iat][1],
-                        &pos[kat][2] - &pos[iat][2],
+                    let vij = [
+                        &pos[jat][0] - &pos[iat][0],
+                        &pos[jat][1] - &pos[iat][1],
+                        &pos[jat][2] - &pos[iat][2],
                     ];
-                    let r2ik = &vik[0] * &vik[0] + &vik[1] * &vik[1] + &vik[2] * &vik[2];
-                    if r2ik.re > cutoff2 || r2ik.re < 1e-15 {
+                    let r2ij = &vij[0] * &vij[0] + &vij[1] * &vij[1] + &vij[2] * &vij[2];
+                    if r2ij.re > cutoff2 || r2ij.re < 1e-15 {
                         continue;
                     }
-                    let vjk = [&vik[0] - &vij[0], &vik[1] - &vij[1], &vik[2] - &vij[2]];
-                    let r2jk = &vjk[0] * &vjk[0] + &vjk[1] * &vjk[1] + &vjk[2] * &vjk[2];
-                    if r2jk.re > cutoff2 || r2jk.re < 1e-15 {
-                        continue;
+                    for kat in 0..jat {
+                        let kz = self.elements[kat] as usize;
+                        let c9 = D::from_re(-self.damping.s9)
+                            * (c6_atm[iat][jat].clone()
+                                * c6_atm[iat][kat].clone()
+                                * c6_atm[jat][kat].clone())
+                            .sqrt();
+                        let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
+                            + self.damping.a2;
+                        let r0jk = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[jz - 1]).sqrt()
+                            + self.damping.a2;
+                        let r0 = r0ij * r0ik * r0jk;
+                        let triple = triple_scale(iat, jat, kat);
+                        let vik = [
+                            &pos[kat][0] - &pos[iat][0],
+                            &pos[kat][1] - &pos[iat][1],
+                            &pos[kat][2] - &pos[iat][2],
+                        ];
+                        let r2ik = &vik[0] * &vik[0] + &vik[1] * &vik[1] + &vik[2] * &vik[2];
+                        if r2ik.re > cutoff2 || r2ik.re < 1e-15 {
+                            continue;
+                        }
+                        let vjk = [&vik[0] - &vij[0], &vik[1] - &vij[1], &vik[2] - &vij[2]];
+                        let r2jk = &vjk[0] * &vjk[0] + &vjk[1] * &vjk[1] + &vjk[2] * &vjk[2];
+                        if r2jk.re > cutoff2 || r2jk.re < 1e-15 {
+                            continue;
+                        }
+                        let r2 = &r2ij * &r2ik * &r2jk;
+                        let r1 = r2.sqrt();
+                        let r3 = &r2 * &r1;
+                        let r5 = &r3 * &r2;
+                        let ang = D::from_re(0.375)
+                            * (&r2ij + &r2jk - &r2ik)
+                            * (&r2ij - &r2jk + &r2ik)
+                            * (-&r2ij + &r2jk + &r2ik)
+                            / r5
+                            + D::from_re(1.0) / r3;
+                        let ratio = D::from_re(r0) / r1;
+                        let fdmp = D::from_re(1.0)
+                            / (D::from_re(1.0) + D::from_re(6.0) * ratio.powf(alp3));
+                        energy = &energy - &(ang * fdmp * c9 * triple);
                     }
-                    let r2 = &r2ij * &r2ik * &r2jk;
-                    let r1 = r2.sqrt();
-                    let r3 = &r2 * &r1;
-                    let r5 = &r3 * &r2;
-                    let ang = D::from_re(0.375)
-                        * (&r2ij + &r2jk - &r2ik)
-                        * (&r2ij - &r2jk + &r2ik)
-                        * (-&r2ij + &r2jk + &r2ik)
-                        / r5
-                        + D::from_re(1.0) / r3;
-                    let ratio = D::from_re(r0) / r1;
-                    let fdmp =
-                        D::from_re(1.0) / (D::from_re(1.0) + D::from_re(6.0) * ratio.powf(alp3));
-                    energy = &energy - &(ang * fdmp * c9 * triple);
                 }
             }
         }
