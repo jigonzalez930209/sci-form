@@ -347,7 +347,7 @@ pub fn compute_descriptors(
         }
     }
 
-    // Rotatable bonds: single bonds between two heavy atoms with ≥2 neighbors each.
+    // Rotatable bonds: acyclic single bonds between two heavy atoms with ≥2 neighbors each.
     // Bonds referencing an atom outside `0..n` are ignored (the adjacency
     // matrix above already skips them) instead of panicking on `elements[i]`.
     let n_rot = bonds
@@ -360,6 +360,7 @@ pub fn compute_descriptors(
                 && elements[j] != 1
                 && adj[i].len() >= 2
                 && adj[j].len() >= 2
+                && !is_bond_in_ring(i, j, &adj)
         })
         .count();
 
@@ -478,6 +479,27 @@ pub fn compute_descriptors(
         sum_electronegativity: sum_en,
         sum_polarizability: sum_pol,
     }
+}
+
+fn is_bond_in_ring(u: usize, v: usize, adj: &[Vec<usize>]) -> bool {
+    let mut visited = vec![false; adj.len()];
+    let mut stack = vec![u];
+    visited[u] = true;
+    while let Some(cur) = stack.pop() {
+        for &nb in &adj[cur] {
+            if (cur == u && nb == v) || (cur == v && nb == u) {
+                continue;
+            }
+            if nb == v {
+                return true;
+            }
+            if !visited[nb] {
+                visited[nb] = true;
+                stack.push(nb);
+            }
+        }
+    }
+    false
 }
 
 /// Compute 3D shape descriptors from atomic coordinates and masses.

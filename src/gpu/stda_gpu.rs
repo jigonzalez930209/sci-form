@@ -42,6 +42,24 @@ pub fn compute_stda_j_matrix_gpu(
     n_atoms: usize,
     n_singles: usize,
 ) -> Result<Vec<f64>, String> {
+    let expected_q = n_atoms
+        .checked_mul(n_singles)
+        .ok_or("sTDA q_matrix size overflow")?;
+    let expected_g = n_atoms
+        .checked_mul(n_atoms)
+        .ok_or("sTDA gamma size overflow")?;
+    if q_matrix.len() != expected_q {
+        return Err(format!(
+            "sTDA q_matrix length mismatch: got {}, expected {expected_q}",
+            q_matrix.len()
+        ));
+    }
+    if gamma.len() != expected_g {
+        return Err(format!(
+            "sTDA gamma length mismatch: got {}, expected {expected_g}",
+            gamma.len()
+        ));
+    }
     if n_singles < GPU_DISPATCH_THRESHOLD || !ctx.capabilities.gpu_available {
         return compute_stda_j_matrix_cpu(q_matrix, gamma, n_atoms, n_singles);
     }

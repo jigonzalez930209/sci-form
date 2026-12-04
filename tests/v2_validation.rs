@@ -254,7 +254,7 @@ fn f102_mp2_matches_pyscf() {
 
 #[test]
 fn f103_qmmm_mechanical_embedding_matches_pyscf() {
-    use sci_form::qmmm::{QmMmConfig, QmMmSystem};
+    use sci_form::qmmm::{QmMmConfig, QmMmEmbedding, QmMmSystem};
 
     let data = fixture("v2_pyscf.json");
     let case = &data["qmmm"];
@@ -269,6 +269,14 @@ fn f103_qmmm_mechanical_embedding_matches_pyscf() {
         mm_charges,
     };
     let result = sci_form::compute_qmmm_energy(&system, &QmMmConfig::default()).unwrap();
+    let elec_result = sci_form::compute_qmmm_energy(
+        &system,
+        &QmMmConfig {
+            embedding: QmMmEmbedding::Electrostatic,
+            ..QmMmConfig::default()
+        },
+    )
+    .unwrap();
     let mechanical = case["mechanical_total_kcal_mol"].as_f64().unwrap();
     let electrostatic = case["electrostatic_total_kcal_mol"].as_f64().unwrap();
     let reference = "PySCF RHF/STO-3G + Mulliken point charges";
@@ -285,18 +293,18 @@ fn f103_qmmm_mechanical_embedding_matches_pyscf() {
         reference,
         notes: "",
     });
-    gap(Row {
+    gate(Row {
         ficha: "F103",
         observable: "electrostatic_embedding_total_energy",
         metric: "abs_error_kcal_mol",
-        value: (result.total_energy_kcal_mol - electrostatic).abs(),
+        value: (elec_result.total_energy_kcal_mol - electrostatic).abs(),
         tolerance: 0.1,
         pass: None,
         n_cases: 1,
         level: "L3",
         units: "kcal/mol",
         reference: "PySCF qmmm.mm_charge RHF/STO-3G",
-        notes: "mechanical embedding has no MM polarisation of the QM density",
+        notes: "Electrostatic embedding with MM point charges in H_core",
     });
 }
 
@@ -365,14 +373,16 @@ fn f105_uncoupled_polarizability_matches_pyscf() {
     for case in cases {
         let mol = molecule(case);
         let alpha = sci_form::raman::compute_polarizability(&mol.elements, &mol.positions).unwrap();
+        let alpha_cphf =
+            sci_form::raman::compute_polarizability_coupled(&mol.elements, &mol.positions).unwrap();
         let reference = case["uncoupled_isotropic_ang3"].as_f64().unwrap();
         let cphf = case["coupled_isotropic_ang3"].as_f64().unwrap();
         eprintln!(
-            "F105 {:<5} {:.6} vs UCHF {reference:.6} / CPHF {cphf:.6} Å³",
-            mol.name, alpha.isotropic
+            "F105 {:<5} UCHF {:.6} (ref {reference:.6}) / CPHF {:.6} (ref {cphf:.6}) Å³",
+            mol.name, alpha.isotropic, alpha_cphf.isotropic
         );
         uncoupled.push((alpha.isotropic - reference) / reference);
-        coupled.push((alpha.isotropic - cphf) / cphf);
+        coupled.push((alpha_cphf.isotropic - cphf) / cphf);
     }
     let row = |observable, value, tolerance, level, reference| Row {
         ficha: "F105",
@@ -394,8 +404,8 @@ fn f105_uncoupled_polarizability_matches_pyscf() {
         "L2",
         "PySCF RHF/STO-3G sum-over-states (UCHF)",
     ));
-    gap(Row {
-        notes: "the prototype has no CPHF response",
+    gate(Row {
+        notes: "finite-field coupled-perturbed UHF/STO-3G (F = 1e-4 a.u.)",
         ..row(
             "coupled_isotropic_polarizability",
             max_abs(coupled),

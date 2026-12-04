@@ -45,12 +45,25 @@ pub struct QmMmSystem {
     pub mm_charges: Vec<f64>,
 }
 
+/// QM/MM coupling scheme.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum QmMmEmbedding {
+    /// Vacuum QM coupled to MM point charges via Mulliken charges.
+    #[default]
+    Mechanical,
+    /// MM point charges enter the QM one-electron core Hamiltonian (`V_mm`).
+    Electrostatic,
+}
+
 /// QM/MM configuration.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct QmMmConfig {
     /// QM method.
     pub method: QmMethod,
+    /// QM/MM embedding scheme (`mechanical` or `electrostatic`).
+    pub embedding: QmMmEmbedding,
     /// Total QM charge.
     pub qm_charge: i32,
     /// QM spin multiplicity.
@@ -63,6 +76,7 @@ impl Default for QmMmConfig {
     fn default() -> Self {
         Self {
             method: QmMethod::Uhf,
+            embedding: QmMmEmbedding::Mechanical,
             qm_charge: 0,
             qm_multiplicity: 1,
             include_mm_mm: true,
@@ -131,8 +145,79 @@ pub fn compute_qmmm_energy(
     config: &QmMmConfig,
 ) -> Result<QmMmResult, SciFormError> {
     system.validate()?;
-    let (qm_energy_kcal, qm_charges) = match config.method {
-        QmMethod::Uhf => {
+    for (qm_index, &qm_pos) in system.qm_positions.iter().enumerate() {
+        for (mm_index, &mm_pos) in system.mm_positions.iter().enumerate() {
+            if distance(qm_pos, mm_pos) <= 1e-10 {
+                return Err(SciFormError::geometry(format!(
+                    "QM atom {qm_index} coincides with MM point charge {mm_index}; the Coulomb term is singular"
+                )));
+            }
+        }
+    }
+
+    let (qm_energy_kcal, qm_mm, qm_charges, embedding_note) = match (
+        config.method,
+        config.embedding,
+    ) {
+        (QmMethod::Uhf, QmMmEmbedding::Electrostatic) => {
+            const ANGSTROM_TO_BOHR: f64 = 1.889_725_988_6;
+            let mol_sys = crate::scf::types::MolecularSystem::try_from_angstrom(
+                &system.qm_elements,
+                &system.qm_positions,
+                config.qm_charge,
+                config.qm_multiplicity,
+            )?;
+            let mm_positions_bohr: Vec<[f64; 3]> = system
+                .mm_positions
+                .iter()
+                .map(|p| {
+                    [
+                        p[0] * ANGSTROM_TO_BOHR,
+                        p[1] * ANGSTROM_TO_BOHR,
+                        p[2] * ANGSTROM_TO_BOHR,
+                    ]
+                })
+                .collect();
+            let basis = crate::scf::basis::BasisSet::sto3g(
+                &mol_sys.atomic_numbers,
+                &mol_sys.positions_bohr,
+            );
+            let v_mm = crate::scf::nuclear_matrix::build_nuclear_matrix_charges(
+                &basis,
+                &system.mm_charges,
+                &mm_positions_bohr,
+            );
+            let scf = crate::scf::uhf::run_uhf_with_hcore_perturbation(
+                &mol_sys,
+                &crate::scf::uhf::UhfConfig::default(),
+                Some(&v_mm),
+            )
+            .map_err(SciFormError::from)?;
+            if !scf.converged {
+                return Err(SciFormError::numerical("QM region SCF did not converge"));
+            }
+
+            let mut e_nuc_mm_ha = 0.0;
+            for (&z_a, &r_a) in mol_sys.atomic_numbers.iter().zip(&mol_sys.positions_bohr) {
+                for (&q_m, &r_m) in system.mm_charges.iter().zip(&mm_positions_bohr) {
+                    let r_bohr = distance(r_a, r_m);
+                    e_nuc_mm_ha += (z_a as f64) * q_m / r_bohr;
+                }
+            }
+            (
+                scf.total_energy * HARTREE_TO_KCAL_MOL,
+                e_nuc_mm_ha * HARTREE_TO_KCAL_MOL,
+                scf.mulliken_charges,
+                "Electrostatic embedding: MM point charges polarize the QM density via V_mm in H_core."
+                    .to_string(),
+            )
+        }
+        (QmMethod::Xtb, QmMmEmbedding::Electrostatic) => {
+            return Err(SciFormError::unsupported(
+                "electrostatic embedding requires the UHF QM backend",
+            ));
+        }
+        (QmMethod::Uhf, QmMmEmbedding::Mechanical) => {
             let scf = crate::compute_uhf(
                 &system.qm_elements,
                 &system.qm_positions,
@@ -142,9 +227,16 @@ pub fn compute_qmmm_energy(
             if !scf.converged {
                 return Err(SciFormError::numerical("QM region SCF did not converge"));
             }
-            (scf.total_energy * HARTREE_TO_KCAL_MOL, scf.mulliken_charges)
+            let qm_mm = mechanical_qm_mm(&system.qm_positions, &scf.mulliken_charges, system);
+            (
+                scf.total_energy * HARTREE_TO_KCAL_MOL,
+                qm_mm,
+                scf.mulliken_charges,
+                "Mechanical embedding: the QM region is computed in vacuum and coupled through Mulliken charges."
+                    .to_string(),
+            )
         }
-        QmMethod::Xtb => {
+        (QmMethod::Xtb, QmMmEmbedding::Mechanical) => {
             if config.qm_charge != 0 {
                 return Err(SciFormError::unsupported(
                     "the xTB QM backend supports neutral regions only; use UHF for charged QM regions",
@@ -156,25 +248,16 @@ pub fn compute_qmmm_energy(
                 ));
             }
             let result = crate::compute_xtb(&system.qm_elements, &system.qm_positions)?;
+            let qm_mm = mechanical_qm_mm(&system.qm_positions, &result.mulliken_charges, system);
             (
                 result.total_energy * EV_TO_KCAL_MOL,
+                qm_mm,
                 result.mulliken_charges,
+                "Mechanical embedding: the QM region is computed in vacuum and coupled through Mulliken charges."
+                    .to_string(),
             )
         }
     };
-
-    let mut qm_mm = 0.0;
-    for (qm_index, qm_charge) in qm_charges.iter().enumerate() {
-        for (mm_index, mm_charge) in system.mm_charges.iter().enumerate() {
-            let r = distance(system.qm_positions[qm_index], system.mm_positions[mm_index]);
-            if r <= 1e-10 {
-                return Err(SciFormError::geometry(format!(
-                    "QM atom {qm_index} coincides with MM point charge {mm_index}; the Coulomb term is singular"
-                )));
-            }
-            qm_mm += COULOMB_KCAL_ANGSTROM * qm_charge * mm_charge / r;
-        }
-    }
 
     let mut mm_mm = 0.0;
     if config.include_mm_mm {
@@ -201,13 +284,22 @@ pub fn compute_qmmm_energy(
         n_qm: system.qm_elements.len(),
         n_mm: system.mm_charges.len(),
         notes: vec![
-            "Mechanical embedding: the QM region is computed in vacuum and coupled through Mulliken charges."
-                .to_string(),
+            embedding_note,
             "MM-MM uses point-charge Coulomb only; no Lennard-Jones or bonded MM terms are included."
                 .to_string(),
-            "Electrostatic embedding and link atoms are follow-ups.".to_string(),
         ],
     })
+}
+
+fn mechanical_qm_mm(qm_positions: &[[f64; 3]], qm_charges: &[f64], system: &QmMmSystem) -> f64 {
+    let mut qm_mm = 0.0;
+    for (qm_index, qm_charge) in qm_charges.iter().enumerate() {
+        for (mm_index, mm_charge) in system.mm_charges.iter().enumerate() {
+            let r = distance(qm_positions[qm_index], system.mm_positions[mm_index]);
+            qm_mm += COULOMB_KCAL_ANGSTROM * qm_charge * mm_charge / r;
+        }
+    }
+    qm_mm
 }
 
 fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
@@ -303,5 +395,25 @@ mod tests {
         let mut system = water_system();
         system.mm_charges.clear();
         assert!(compute_qmmm_energy(&system, &QmMmConfig::default()).is_err());
+    }
+
+    #[test]
+    fn electrostatic_embedding_polarizes_qm_density() {
+        let system = water_system();
+        let mech = compute_qmmm_energy(&system, &QmMmConfig::default()).unwrap();
+        let elec = compute_qmmm_energy(
+            &system,
+            &QmMmConfig {
+                embedding: QmMmEmbedding::Electrostatic,
+                ..QmMmConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(
+            (elec.total_energy_kcal_mol - mech.total_energy_kcal_mol).abs() > 1e-3,
+            "expected electrostatic embedding ({}) to differ from mechanical ({})",
+            elec.total_energy_kcal_mol,
+            mech.total_energy_kcal_mol
+        );
     }
 }

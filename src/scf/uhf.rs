@@ -553,6 +553,16 @@ fn run_uhf_loop(
 /// non-finite coordinate, or a charge/multiplicity combination that is
 /// inconsistent with the real electron count.
 pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult, String> {
+    run_uhf_with_hcore_perturbation(system, config, None)
+}
+
+/// Run Unrestricted Hartree-Fock with an optional one-electron core-Hamiltonian
+/// perturbation `delta_h_core` (in Hartree, shape `n_basis × n_basis`).
+pub fn run_uhf_with_hcore_perturbation(
+    system: &MolecularSystem,
+    config: &UhfConfig,
+    delta_h_core: Option<&DMatrix<f64>>,
+) -> Result<UhfResult, String> {
     config.validate()?;
     // Reject a geometry with non-finite coordinates and a charge/multiplicity
     // combination that does not match the real electron count *before* any
@@ -577,7 +587,20 @@ pub fn run_uhf(system: &MolecularSystem, config: &UhfConfig) -> Result<UhfResult
     // One-electron matrices
     let core = CoreMatrices::build(&basis, &system.atomic_numbers, &system.positions_bohr);
     let s = &core.overlap;
-    let h_core = &core.core_hamiltonian;
+    let perturbed_h_core;
+    let h_core = if let Some(dh) = delta_h_core {
+        if dh.nrows() != n_basis || dh.ncols() != n_basis {
+            return Err(format!(
+                "delta_h_core shape ({}, {}) does not match n_basis={n_basis}",
+                dh.nrows(),
+                dh.ncols()
+            ));
+        }
+        perturbed_h_core = &core.core_hamiltonian + dh;
+        &perturbed_h_core
+    } else {
+        &core.core_hamiltonian
+    };
     let e_nuc = nuclear_repulsion_energy(&system.atomic_numbers, &system.positions_bohr);
 
     // Two-electron integrals

@@ -168,6 +168,71 @@ pub fn compute_polarizability(
     })
 }
 
+/// Compute coupled-perturbed (finite-field) HF/STO-3G polarizability tensor.
+///
+/// Evaluates the electric dipole response `α_ij = ∂μ_i / ∂F_j` by solving
+/// self-consistent UHF with core-Hamiltonian electric-field perturbations
+/// `ΔH = ±F · r_j` (`F = 1e-4 a.u.`) and central finite differences.
+pub fn compute_polarizability_coupled(
+    elements: &[u8],
+    positions_angstrom: &[[f64; 3]],
+) -> Result<Polarizability, SciFormError> {
+    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    let mol_sys =
+        crate::scf::types::MolecularSystem::try_from_angstrom(elements, positions_angstrom, 0, 1)?;
+    let basis = BasisSet::sto3g(&mol_sys.atomic_numbers, &mol_sys.positions_bohr);
+    let dips = dipole_matrices(&basis, [0.0, 0.0, 0.0]);
+    let config = crate::scf::uhf::UhfConfig {
+        energy_threshold: 1e-10,
+        density_threshold: 1e-9,
+        ..crate::scf::uhf::UhfConfig::default()
+    };
+    let field = 1e-4_f64;
+    let mut tensor = [[0.0_f64; 3]; 3];
+
+    for j in 0..3 {
+        let dh_plus = dips[j].scale(field);
+        let dh_minus = dips[j].scale(-field);
+        let scf_plus =
+            crate::scf::uhf::run_uhf_with_hcore_perturbation(&mol_sys, &config, Some(&dh_plus))
+                .map_err(SciFormError::from)?;
+        let scf_minus =
+            crate::scf::uhf::run_uhf_with_hcore_perturbation(&mol_sys, &config, Some(&dh_minus))
+                .map_err(SciFormError::from)?;
+        if !scf_plus.converged || !scf_minus.converged {
+            return Err(SciFormError::numerical(
+                "coupled finite-field UHF did not converge",
+            ));
+        }
+        for i in 0..3 {
+            let mu_plus = -(&scf_plus.total_density * &dips[i]).trace();
+            let mu_minus = -(&scf_minus.total_density * &dips[i]).trace();
+            tensor[i][j] = (mu_plus - mu_minus) / (2.0 * field) * BOHR3_TO_ANGSTROM3;
+        }
+    }
+
+    for i in 0..3 {
+        for j in (i + 1)..3 {
+            let avg = 0.5 * (tensor[i][j] + tensor[j][i]);
+            tensor[i][j] = avg;
+            tensor[j][i] = avg;
+        }
+    }
+
+    let isotropic = (tensor[0][0] + tensor[1][1] + tensor[2][2]) / 3.0;
+    let anisotropy = (0.5
+        * ((tensor[0][0] - tensor[1][1]).powi(2)
+            + (tensor[1][1] - tensor[2][2]).powi(2)
+            + (tensor[2][2] - tensor[0][0]).powi(2))
+        + 3.0 * (tensor[0][1].powi(2) + tensor[0][2].powi(2) + tensor[1][2].powi(2)))
+    .sqrt();
+    Ok(Polarizability {
+        tensor,
+        isotropic,
+        anisotropy,
+    })
+}
+
 /// Compute Raman activities for the UFF normal modes of a molecule.
 pub fn compute_raman_spectrum(
     smiles: &str,
@@ -362,5 +427,23 @@ mod tests {
             [-0.239_987, 0.927_297, 0.0],
         ];
         assert!(compute_raman_spectrum("O", &[8, 1, 1], &water, &config).is_err());
+    }
+
+    #[test]
+    fn water_coupled_polarizability_is_symmetric_and_differs_from_uncoupled() {
+        let water = [
+            [0.0, 0.0, 0.0],
+            [0.9572, 0.0, 0.0],
+            [-0.239_987, 0.927_297, 0.0],
+        ];
+        let uchf = compute_polarizability(&[8, 1, 1], &water).unwrap();
+        let cphf = compute_polarizability_coupled(&[8, 1, 1], &water).unwrap();
+        assert!(cphf.isotropic > 0.0);
+        assert!((cphf.isotropic - uchf.isotropic).abs() > 1e-2);
+        for i in 0..3 {
+            for j in 0..3 {
+                assert!((cphf.tensor[i][j] - cphf.tensor[j][i]).abs() < 1e-10);
+            }
+        }
     }
 }

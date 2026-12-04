@@ -1805,18 +1805,17 @@
   "ficha": "F103",
   "observable": "electrostatic_embedding_total_energy",
   "metric": "abs_error_kcal_mol",
-  "value": 4.2027332540164934,
+  "value": 4.379689926281571e-06,
   "tolerance": 0.1,
-  "pass": null,
+  "pass": true,
   "n_cases": 1,
   "source": "tests/v2_validation.rs",
-  "status": "gap",
   "level": "L3",
   "units": "kcal/mol",
   "reference": {
    "tool": "PySCF qmmm.mm_charge RHF/STO-3G"
   },
-  "notes": "mechanical embedding has no MM polarisation of the QM density"
+  "notes": "Electrostatic embedding with MM point charges in H_core"
  },
  {
   "ficha": "F103",
@@ -1853,18 +1852,17 @@
   "ficha": "F105",
   "observable": "coupled_isotropic_polarizability",
   "metric": "max_rel_error",
-  "value": 0.21357572520715049,
+  "value": 5.3945951822981426e-06,
   "tolerance": 0.02,
-  "pass": null,
+  "pass": true,
   "n_cases": 5,
   "source": "tests/v2_validation.rs",
-  "status": "gap",
   "level": "L3",
   "units": "1",
   "reference": {
    "tool": "PySCF finite-field RHF/STO-3G (CPHF)"
   },
-  "notes": "the prototype has no CPHF response"
+  "notes": "finite-field coupled-perturbed UHF/STO-3G (F = 1e-4 a.u.)"
  },
  {
   "ficha": "F105",
@@ -1915,7 +1913,7 @@
   "ficha": "F108",
   "observable": "relative_pka_carboxylic_acids",
   "metric": "mae_pka_units",
-  "value": 6.643324340739786,
+  "value": 6.894858503831058,
   "tolerance": 1.0,
   "pass": null,
   "n_cases": 4,

@@ -617,3 +617,35 @@ fn mmff94_nonbonded_gpu_matches_cpu_on_cluster() {
     );
     let _ = n;
 }
+
+#[test]
+fn stda_j_matrix_gpu_matches_cpu() {
+    let Some(ctx) = gpu_context("sTDA J matrix") else {
+        return;
+    };
+    let n_atoms = 8;
+    let n_singles = 104;
+    let q_matrix: Vec<f64> = (0..(n_atoms * n_singles))
+        .map(|i| ((i as f64 + 1.0) * 0.13).sin() * 0.2)
+        .collect();
+    let mut gamma = vec![0.0; n_atoms * n_atoms];
+    for i in 0..n_atoms {
+        for j in 0..n_atoms {
+            gamma[i * n_atoms + j] = 1.0 / (1.0 + (i as f64 - j as f64).abs());
+        }
+    }
+    let cpu = sci_form::gpu::stda_gpu::compute_stda_j_matrix_gpu(
+        &GpuContext::cpu_fallback(),
+        &q_matrix,
+        &gamma,
+        n_atoms,
+        n_singles,
+    )
+    .unwrap();
+    let gpu = sci_form::gpu::stda_gpu::compute_stda_j_matrix_gpu(
+        &ctx, &q_matrix, &gamma, n_atoms, n_singles,
+    )
+    .unwrap();
+    let diff = max_abs_diff(&cpu, &gpu);
+    assert!(diff < 1e-3, "sTDA J matrix GPU vs CPU max diff = {diff:e}");
+}

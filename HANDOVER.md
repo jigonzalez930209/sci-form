@@ -25,8 +25,24 @@
    - Fixed `NaN`-swallowing `validate_gradients` in `src/forcefield/mmff94.rs`.
    - Removed silent CPU fallbacks in `tests/gpu_parity.rs` (`periodic_bloch_assembly_matches_cpu`, `edl_profiles_match_cpu`) via `assemble_periodic_operators_gpu_with_report` (`src/periodic_linear/gpu.rs`), and tightened Vulkan tolerances to `5e-5`.
    - Tightened loose/tautological assertions and removed silent skips across `tests/cross_validation.rs`, `tests/rdkit_parity.rs`, `tests/rdkit_chem_parity.rs`, `tests/mmff94_validation.rs`, `tests/eht_eeq_parity.rs`, `tests/validation_gap_closure.rs`, `scripts/validation/collect.py`, and `crates/python/tests/`.
-3. **Round 2 Deep Source/Algorithm Audit (`b9b2c53`):**
-   - Full catalog of all remaining P0/P1 source bugs, 9 untested GPU modules, subsystem approximations, and weak/frozen tests is recorded in [`docs/validation/limitations-and-audit.md`](./docs/validation/limitations-and-audit.md).
+3. **Round 2 Deep Source/Algorithm Audit (`b9b2c53`) & Waves 1–3 + F103/F105 Closure:**
+   - **Wave 1 (`76542d4`):** Fixed `hessian_gpu.rs`, `irc.rs`, `rism.rs`, `raman.rs`, `materials/cell.rs::void_percolates`, `gcmc.rs`, and `nmr/{hose,shifts,coupling}.rs`.
+   - **Wave 2 (`baf6159`, `50cf0db`):** Added complex Hermitian `build_bloch_hamiltonian_complex` (`kmesh.rs`), fixed ANI-2x 1008 AEVs & TM-ANI symmetry (`ani/`), updated MLFF/GIAO docs, fixed GPU kernels (`ani_aev_gpu.rs`, `hct_born_gpu.rs`, `alpb_born_gpu.rs`, `mmff94_gpu.rs`, `isosurface.rs`, `marching_cubes.rs`), upgraded ReaxFF (`energy.rs`, `nonbonded.rs`, `analytic.rs`), and implemented Sigalov–Fenley–Onufriev ALPB (`solvation_alpb/`).
+   - **Wave 3 (`d1f9840`):** Closed Round 2 test-integrity gaps across `test_smirks_reactions.rs`, `gsm/string.rs` + `alpha_gsm_validation.rs` (un-ignored `F82b`), `alpha_dynamics_conservation.rs`, `reaction_battery.rs`, `beta_mbh_validation.rs`, and `v21_validation.rs` (live `F121` GCMC).
+   - **F103 / F105 & Secondary Fixes:** Added UHF `H_core` perturbation (`scf/uhf.rs`), electrostatic QM/MM embedding (`qmmm.rs`, closing `F103`), coupled finite-field polarizability (`raman.rs`, closing `F105`), `stda_gpu.rs` length validation + Vulkan test, acyclic rotatable-bond ring filtering (`ml/descriptors.rs`), and CIF oxidation-state parsing (`materials/cif.rs`).
+
+---
+
+## 2. Remaining Roadmap Items
+
+1. **Remaining 3 Physical/Level-of-Theory GAPs (`F100+`, `docs/validation/error-report.md`):**
+   - `F108` / `F117`: Relative `pKa` requires geometry optimization + ZPE/entropy thermo cycle.
+   - `F130`: Experimental Raman positions require QM harmonic frequencies instead of UFF.
+2. **Stage 4 (`v3.0`, `docs/plan-stage-4.md`):**
+   - **Workstream A:** Modular Cargo workspace (`sci-form-core`, `conformer`, `ff`, `qm`, `spectroscopy`, `dynamics`, `sci-form`) + `xtalforge` boundary.
+   - **Workstream B:** Analytical $O(1)$ nuclear gradients for GFN1/GFN2-xTB and D4.
+   - **Workstream C:** Standard chemical IO (`src/io/`: SDF, PDB, mmCIF, extXYZ, QCSchema) and external-weight MLIP (`.safetensors` / ONNX).
+   - **Workstream D:** Modular JSON-free WASM (`TypedArrays`, `@sci-form/conformer < 500 KB`, `wasm-bindgen-rayon`).
 
 ---
 
