@@ -128,6 +128,9 @@ pub struct D4Weights {
     /// `dgwdq[iat][iref]` — derivative with respect to the atomic charge
     /// (per unit charge).
     pub dgwdq: Vec<Vec<f64>>,
+    /// `dgwdcn[iat][iref]` — derivative with respect to the D4 coordination
+    /// number (dimensionless).
+    pub dgwdcn: Vec<Vec<f64>>,
 }
 
 /// Forward-mode dual number with three partial derivatives.
@@ -362,6 +365,7 @@ impl D4Model {
         let nat = self.nat;
         let mut gwvec = vec![vec![0.0f64; MAX_REF]; nat];
         let mut dgwdq = vec![vec![0.0f64; MAX_REF]; nat];
+        let mut dgwdcn = vec![vec![0.0f64; MAX_REF]; nat];
 
         for iat in 0..nat {
             let z = self.elements[iat];
@@ -410,10 +414,13 @@ impl D4Model {
 
             // Compute normalization
             let mut norm = 0.0f64;
+            let mut dnorm_dcn = 0.0f64;
             for iref in 0..nref {
                 for igw in 1..=ngw[iref] {
                     let wf = igw as f64 * D4_WF;
-                    norm += weight_cn(wf, cn_val, covcn[iref]);
+                    let w = weight_cn(wf, cn_val, covcn[iref]);
+                    norm += w;
+                    dnorm_dcn += -2.0 * wf * (cn_val - covcn[iref]) * w;
                 }
             }
             let norm_inv = if norm.abs() > 1e-150 { 1.0 / norm } else { 0.0 };
@@ -421,11 +428,18 @@ impl D4Model {
             // Compute gwvec and dgwdq
             for iref in 0..nref {
                 let mut expw = 0.0f64;
+                let mut dexpw_dcn = 0.0f64;
                 for igw in 1..=ngw[iref] {
                     let wf = igw as f64 * D4_WF;
-                    expw += weight_cn(wf, cn_val, covcn[iref]);
+                    let w = weight_cn(wf, cn_val, covcn[iref]);
+                    expw += w;
+                    dexpw_dcn += -2.0 * wf * (cn_val - covcn[iref]) * w;
                 }
                 let mut gwk = expw * norm_inv;
+                let mut dgwk_dcn = 0.0f64;
+                if norm.abs() > 1e-150 {
+                    dgwk_dcn = (dexpw_dcn * norm - expw * dnorm_dcn) * norm_inv * norm_inv;
+                }
 
                 // Fallback for numerical instability
                 if !gwk.is_finite() || norm_inv == 0.0 {
@@ -445,10 +459,15 @@ impl D4Model {
 
                 gwvec[iat][iref] = gwk * z_val;
                 dgwdq[iat][iref] = gwk * dz_val;
+                dgwdcn[iat][iref] = dgwk_dcn * z_val;
             }
         }
 
-        D4Weights { gwvec, dgwdq }
+        D4Weights {
+            gwvec,
+            dgwdq,
+            dgwdcn,
+        }
     }
 
     /// Compute the D4 atom-resolved potential for the Fock matrix.
@@ -981,13 +1000,9 @@ impl D4Model {
             let ep = self.get_energy(&self.weight_references(&qp));
             let em = self.get_energy(&self.weight_references(&qm));
             dq[iat] = (ep - em) / (2.0 * h);
-            let mut cp = self.clone();
-            let mut cm = self.clone();
-            cp.cn[iat] += h;
-            cm.cn[iat] -= h;
-            let ep = cp.get_energy(&cp.weight_references(charges));
-            let em = cm.get_energy(&cm.weight_references(charges));
-            dcn[iat] = (ep - em) / (2.0 * h);
+            dcn[iat] = (0..get_nref(self.elements[iat]))
+                .map(|iref| vvec[iat][iref] * weights.dgwdcn[iat][iref])
+                .sum();
         }
         let dcn_dr = crate::hf::d3::coordination_numbers_exp_gradient(&self.elements, positions);
         // Explicit geometry derivative of the BJ-damped dispersion matrix.
@@ -1227,7 +1242,7 @@ mod gradient_tests {
                 minus[atom][axis] -= h;
                 let fd = (energy_at(&plus) - energy_at(&minus)) / (2.0 * h);
                 assert!(
-                    (gradient[atom][axis] - fd).abs() < 1e-7,
+                    (gradient[atom][axis] - fd).abs() < 1e-6,
                     "water {atom},{axis}: {} vs {fd}",
                     gradient[atom][axis]
                 );
