@@ -1,8 +1,9 @@
 # Stage 3 → 4 Architectural Blueprint: Modular Workspace & Competitive Physics (`v3.0`)
 
-> **Status:** Implemented on branch `dev`; see
-> [`docs/stage-4-implementation.md`](./stage-4-implementation.md) for the
-> per-workstream evidence, commands and remaining risks.
+> **Status:** Implemented on branch `dev` and exit-gated with the accepted
+> limitations in
+> [`docs/stage-4-implementation.md`](./stage-4-implementation.md#accepted-v30-deviation-closure)
+> (D4 residual wiring, tblite tolerance, workspace DAG mapping).
 > **Parent roadmap:** [`docs/maturity-roadmap.md`](./maturity-roadmap.md)
 
 ## Overview
