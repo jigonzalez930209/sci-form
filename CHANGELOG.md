@@ -21,10 +21,12 @@ human-written changelog for the repository.
 
 - Replaced the `6N`-SCC xTB gradient with a one-SCC engine: GFN1 closed-form
   Hellmann–Feynman (density-weighted overlap, Mulliken basis response, D3 and
-  third-order terms) and GFN2 warm one-step SCC gradients, with
+  third-order terms) and GFN2 fixed-density gradients (one SCC, frozen
+  density/multipoles, explicit geometry rebuilding), with
   `sto_multipole_derivative` and `D4Model::get_atm_energy_gradient` kernels.
-  GFN1 parity is `≤ 1.1e-6 eV/Å`; GFN2 matches a five-point oracle to
-  `8e-9 eV/Å`; the 50-atom speed gate is `18.3×`.
+  GFN1 parity is `≤ 1.1e-6 eV/Å`; GFN2 uses a fixed-density functional at
+  `1e-6`-level parity, the 50-atom speed gate is `29.5×`, and real tblite
+  0.8.0 gradient fixtures are checked (`8.9e-4 eV/Å` worst).
 
 ### IO and MLIP
 

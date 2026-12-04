@@ -610,6 +610,15 @@ pub(crate) fn solve_gfn1_state(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<(Gfn1Result, Gfn1State), String> {
+    solve_gfn1_state_with_tolerance(elements, positions, 1e-6, 2e-5)
+}
+
+pub(crate) fn solve_gfn1_state_with_tolerance(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    energy_tolerance: f64,
+    charge_tolerance: f64,
+) -> Result<(Gfn1Result, Gfn1State), String> {
     crate::validation::validate_geometry(elements, positions)?;
     if elements.len() != positions.len() {
         return Err(format!(
@@ -919,8 +928,8 @@ pub(crate) fn solve_gfn1_state(
                 .sum();
             (sum_sq / n_shells as f64).sqrt()
         };
-        let e_conv = iter > 0 && (e_elec - prev_e).abs() < 1e-12;
-        if e_conv && rms_dq < 1e-10 {
+        let e_conv = iter > 0 && (e_elec - prev_e).abs() < energy_tolerance;
+        if e_conv && rms_dq < charge_tolerance {
             converged = true;
             qsh = new_qsh;
             break;
@@ -1010,7 +1019,7 @@ pub fn compute_gfn1_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<super::gradients::XtbGradientResult, String> {
-    let (result, state) = solve_gfn1_state(elements, positions)?;
+    let (result, state) = solve_gfn1_state_with_tolerance(elements, positions, 1e-12, 1e-10)?;
     let n_basis = state.basis.n_basis;
     let n_shells = state.shell_charges.len();
     let n_atoms = state.n_atoms;

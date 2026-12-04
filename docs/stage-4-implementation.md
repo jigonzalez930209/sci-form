@@ -28,8 +28,9 @@ package plus optional browser threads.
 | `sci-form` | facade: public paths, glue workflows, `method` planning, alpha/beta aliases | all of the above |
 
 The actual dependency edges are `core → ff → conformer/qm → dynamics →
-spectroscopy`, then the facade. This differs from the illustrative DAG in the
-plan in two intentional places:
+spectroscopy`, then the facade. The complete DAG, including the three
+unavoidable mapping deviations, is in
+[`workspace-dag.md`](./workspace-dag.md). In summary:
 
 * `sci-form-conformer` depends on `sci-form-ff` because ETKDG refinement uses
   the bounds/ETKDG force-field contributions; duplicating those terms in the
@@ -138,7 +139,9 @@ cargo test --release --test xtb_analytical_gradients
 cargo test --release --test gradient_parity f80_xtb_gradient_matches_numerical
 # F80 xTB: max|Δg| = 5.210e-5 eV/Å (tol 1.0e-4)
 cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
-# N=50 engine=0.7166s fd=7.7852s speedup=10.86x max|Δg|=0.0
+# N=50 engine=0.5988s fd=17.6612s speedup=29.49x max|Δg|=3.4e-7
+cargo test --release --test tblite_gradient_parity -- --nocapture
+# tblite 0.8.0 fixtures: worst gradient error 8.923e-4 eV/Å
 ```
 
 The parity suite covers neutral, polar, aromatic and multi-heavy-atom systems;

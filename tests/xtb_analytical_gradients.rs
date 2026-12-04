@@ -183,3 +183,36 @@ fn gfn2_gradient_matches_five_point_oracle() {
     eprintln!("gfn2 five-point max {max:.3e}");
     assert!(max < 2e-6, "{max}");
 }
+
+#[test]
+fn probe_gfn2_fixed_density_with_pulay() {
+    let elements = [8u8, 1, 1];
+    let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+    let analytical =
+        sci_form::xtb::gfn2::compute_gfn2_gradient_fixed_density(&elements, &positions).unwrap();
+    let numerical = fd_gradient_gfn2(&elements, &positions, 1e-4);
+    let max = analytical
+        .gradients
+        .iter()
+        .flatten()
+        .zip(numerical.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f64, f64::max);
+    eprintln!("gfn2 fixed-density max {max:.3e}");
+    assert!(max < 1e-6, "{max}");
+}
+fn fd_gradient_gfn2(elements: &[u8], positions: &[[f64; 3]], step: f64) -> Vec<[f64; 3]> {
+    let mut g = vec![[0.0; 3]; elements.len()];
+    for a in 0..elements.len() {
+        for d in 0..3 {
+            let mut p = positions.to_vec();
+            let mut m = positions.to_vec();
+            p[a][d] += step;
+            m[a][d] -= step;
+            g[a][d] = (compute_xtb(elements, &p).unwrap().total_energy
+                - compute_xtb(elements, &m).unwrap().total_energy)
+                / (2.0 * step);
+        }
+    }
+    g
+}

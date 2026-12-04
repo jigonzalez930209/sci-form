@@ -223,7 +223,7 @@ pub(crate) fn build_gfn2_basis_map(elements: &[u8]) -> Vec<(usize, usize, u8, u8
 /// molecules this function accepts, because the parameter lookup is
 /// validated before the calculation starts.
 pub fn solve_gfn2(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn2Result, String> {
-    solve_gfn2_inner(elements, positions, None, 250)
+    solve_gfn2_inner(elements, positions, None, 250, None, None, (1e-6, 2e-5))
 }
 
 /// GFN2-xTB with an initial SCC state (warm start).
@@ -236,19 +236,81 @@ pub fn solve_gfn2_warm(
     positions: &[[f64; 3]],
     initial: &Gfn2WarmStart,
 ) -> Result<Gfn2Result, String> {
-    solve_gfn2_inner(elements, positions, Some(initial), 250)
+    solve_gfn2_inner(
+        elements,
+        positions,
+        Some(initial),
+        250,
+        None,
+        None,
+        (1e-6, 2e-5),
+    )
 }
 
-/// One-step SCC solve for gradient engines: starts from a converged state and
-/// performs at most `max_iter` iterations. The returned energy is the energy
-/// of that (near-stationary) state, not a fully converged SCF energy.
-pub(crate) fn solve_gfn2_warm_iterations(
+/// Converged density and multipoles retained for the closed-form gradient.
+pub struct Gfn2State {
+    pub density: DMatrix<f64>,
+    pub energy_weighted_density: DMatrix<f64>,
+    pub shell_charges: Vec<f64>,
+    pub atom_charges: Vec<f64>,
+    pub dipoles: Vec<[f64; 3]>,
+    pub quadrupoles: Vec<[f64; 6]>,
+    pub ref_occ: Vec<f64>,
+    pub orbital_energies: Vec<f64>,
+    pub total_energy: f64,
+}
+
+/// Fixed density state used by the GFN2 gradient energy evaluator.
+pub struct Gfn2FixedState {
+    pub density: DMatrix<f64>,
+    pub energy_weighted_density: DMatrix<f64>,
+    pub ref_occ: Vec<f64>,
+}
+
+/// Solve GFN2 and retain density/multipoles for the closed-form gradient.
+pub(crate) fn solve_gfn2_with_state(
     elements: &[u8],
     positions: &[[f64; 3]],
-    initial: &Gfn2WarmStart,
-    max_iter: usize,
-) -> Result<Gfn2Result, String> {
-    solve_gfn2_inner(elements, positions, Some(initial), max_iter.max(1))
+) -> Result<(Gfn2Result, Gfn2State), String> {
+    let mut state = Gfn2State {
+        density: DMatrix::zeros(0, 0),
+        energy_weighted_density: DMatrix::zeros(0, 0),
+        shell_charges: Vec::new(),
+        atom_charges: Vec::new(),
+        dipoles: Vec::new(),
+        quadrupoles: Vec::new(),
+        ref_occ: Vec::new(),
+        orbital_energies: Vec::new(),
+        total_energy: 0.0,
+    };
+    let result = solve_gfn2_inner(
+        elements,
+        positions,
+        None,
+        250,
+        None,
+        Some(&mut state),
+        (1e-12, 1e-10),
+    )?;
+    Ok((result, state))
+}
+
+/// Evaluate the GFN2 energy functional at fixed density.
+pub(crate) fn solve_gfn2_fixed_density(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    fixed: &Gfn2FixedState,
+) -> Result<f64, String> {
+    solve_gfn2_inner(
+        elements,
+        positions,
+        None,
+        1,
+        Some(fixed),
+        None,
+        (1e-12, 1e-10),
+    )
+    .map(|result| result.total_energy)
 }
 
 fn solve_gfn2_inner(
@@ -256,6 +318,9 @@ fn solve_gfn2_inner(
     positions: &[[f64; 3]],
     initial: Option<&Gfn2WarmStart>,
     iteration_limit: usize,
+    fixed: Option<&Gfn2FixedState>,
+    capture: Option<&mut Gfn2State>,
+    convergence: (f64, f64),
 ) -> Result<Gfn2Result, String> {
     crate::validation::validate_geometry(elements, positions)?;
     for &z in elements {
@@ -760,9 +825,123 @@ fn solve_gfn2_inner(
     }
 
     let max_iter = iteration_limit;
+    if let Some(state) = fixed {
+        let ps = &state.density * &s_mat;
+        let mut qsh = state.ref_occ.clone();
+        for mu in 0..n_basis {
+            qsh[basis_to_shell[mu]] -= ps[(mu, mu)];
+        }
+        let mut qat = vec![0.0f64; n_atoms];
+        for sh in 0..n_shells {
+            qat[shells[sh].atom] += qsh[sh];
+        }
+        let mut dpat = vec![[0.0f64; 3]; n_atoms];
+        let mut qpat = vec![[0.0f64; 6]; n_atoms];
+        for mu in 0..n_basis {
+            let iat = basis_map[mu].0;
+            for nu in 0..n_basis {
+                let p_nu_mu = state.density[(nu, mu)];
+                if p_nu_mu.abs() < 1e-15 {
+                    continue;
+                }
+                for k in 0..3 {
+                    dpat[iat][k] -= p_nu_mu * dpint[k][(mu, nu)];
+                }
+                for c in 0..6 {
+                    qpat[iat][c] -= p_nu_mu * qpint[c][(mu, nu)];
+                }
+            }
+        }
+        let mut e_elec = 0.0;
+        for i in 0..n_basis {
+            for j in 0..n_basis {
+                e_elec += state.density[(i, j)] * h_mat[(i, j)];
+                e_elec -= state.energy_weighted_density[(i, j)] * s_mat[(i, j)];
+            }
+        }
+        let mut e_scc = 0.0;
+        for si in 0..n_shells {
+            for sj in 0..n_shells {
+                e_scc += gamma_sh[si][sj] * qsh[si] * qsh[sj];
+            }
+        }
+        e_elec += 0.5 * e_scc;
+        let mut e_3rd = 0.0;
+        for sh in 0..n_shells {
+            e_3rd += shells[sh].gam3_sh * qsh[sh].powi(3);
+        }
+        e_elec += e_3rd / 3.0;
+        for iat in 0..n_atoms {
+            let mut vd = [0.0f64; 3];
+            let mut vq = [0.0f64; 6];
+            for jat in 0..n_atoms {
+                if iat == jat {
+                    continue;
+                }
+                for k in 0..3 {
+                    vd[k] += amat_sd[jat][iat][k] * qat[jat];
+                    for l in 0..3 {
+                        vd[k] += 0.5 * amat_dd[iat][jat][k][l] * dpat[jat][l];
+                    }
+                }
+                for c in 0..6 {
+                    vq[c] += amat_sq[iat][jat][c] * qat[jat];
+                }
+            }
+            for k in 0..3 {
+                e_elec += dpat[iat][k] * vd[k];
+            }
+            for c in 0..6 {
+                e_elec += qpat[iat][c] * vq[c];
+            }
+            let p = gfn2_params::get_gfn2_params(elements[iat]).unwrap();
+            let mut dk = 0.0;
+            for k in 0..3 {
+                dk += dpat[iat][k] * dpat[iat][k];
+            }
+            e_elec += p.dkernel * dk;
+            let qp_scale: [f64; 6] = [1.0, 2.0, 1.0, 2.0, 2.0, 1.0];
+            let mut qk = 0.0;
+            for c in 0..6 {
+                qk += qpat[iat][c] * qpat[iat][c] * qp_scale[c];
+            }
+            e_elec += p.qkernel * qk;
+        }
+        let weights = d4_model.weight_references(&qat);
+        e_elec += d4_model.get_energy(&weights);
+        let disp = d4_model.get_atm_energy(&pos_bohr);
+        let xb = compute_halogen_bond_correction(elements, positions);
+        let total = (e_elec + e_rep + disp + xb) * EV_PER_HARTREE;
+        return Ok(Gfn2Result {
+            energy_unit: default_energy_unit_ev(),
+            orbital_energies: Vec::new(),
+            electronic_energy: e_elec * EV_PER_HARTREE,
+            repulsive_energy: e_rep * EV_PER_HARTREE,
+            dispersion_energy: disp * EV_PER_HARTREE,
+            dispersion_2_body_energy: d4_model.get_energy(&weights) * EV_PER_HARTREE,
+            halogen_bond_energy: xb * EV_PER_HARTREE,
+            total_energy: total,
+            n_basis,
+            n_electrons,
+            homo_energy: 0.0,
+            lumo_energy: 0.0,
+            gap: 0.0,
+            mulliken_charges: qat,
+            atomic_dipoles: Vec::new(),
+            atomic_quadrupoles: Vec::new(),
+            shell_charges: qsh,
+            atomic_dipoles_raw: dpat,
+            atomic_quadrupoles_raw: qpat,
+            scc_iterations: 0,
+            converged: true,
+        });
+    }
+
     let mut sh_charges = initial
         .map(|state| state.shell_charges.clone())
         .unwrap_or_else(|| vec![0.0f64; n_shells]); // shell-level Δq
+    let mut final_density = DMatrix::zeros(n_basis, n_basis);
+    let mut final_w = DMatrix::zeros(n_basis, n_basis);
     let mut atom_charges = vec![0.0f64; n_atoms]; // atom-level (for output)
     let mut orbital_energies = vec![0.0f64; n_basis];
     let mut coefficients = DMatrix::zeros(n_basis, n_basis);
@@ -978,6 +1157,21 @@ fn solve_gfn2_inner(
                 density[(i, j)] = 2.0 * val; // factor 2 for spin
             }
         }
+        let mut w_mat = DMatrix::zeros(n_basis, n_basis);
+        for k in 0..n_basis {
+            let weight = 2.0 * focc[k] * orbital_energies[k];
+            if weight.abs() < 1e-18 {
+                continue;
+            }
+            for i in 0..n_basis {
+                let ci = coefficients[(i, k)];
+                for j in 0..n_basis {
+                    w_mat[(i, j)] += weight * ci * coefficients[(j, k)];
+                }
+            }
+        }
+        final_density = density.clone();
+        final_w = w_mat;
 
         // Shell-resolved Mulliken charges
         let ps = &density * &s_mat;
@@ -1155,9 +1349,9 @@ fn solve_gfn2_inner(
         }
 
         // Convergence check (matching tblite: econv=1e-6, pconv=2e-5)
-        let econv = 1e-12; // Hartree — tightened for gradient accuracy
-        let pconv = 1e-10; // tblite uses 2e-5 * accuracy
-                           // Compute RMS residual for density convergence (same metric as tblite's mixer%get_error)
+        let econv = convergence.0;
+        let pconv = convergence.1;
+        // Compute RMS residual for density convergence (same metric as tblite's mixer%get_error)
         let x_in_tmp = flatten_multipoles(&sh_charges, &dpat, &qpat);
         let x_out_tmp = flatten_multipoles(&new_sh_charges, &new_dpat, &new_qpat);
         let rms_dq: f64 = {
@@ -1230,6 +1424,20 @@ fn solve_gfn2_inner(
         .iter()
         .map(|d| [d[0] * AU_TO_DEBYE, d[1] * AU_TO_DEBYE, d[2] * AU_TO_DEBYE])
         .collect();
+
+    if let Some(slot) = capture {
+        *slot = Gfn2State {
+            density: final_density,
+            energy_weighted_density: final_w,
+            shell_charges: sh_charges.clone(),
+            atom_charges: atom_charges.clone(),
+            dipoles: dpat.clone(),
+            quadrupoles: qpat.clone(),
+            ref_occ: shells.iter().map(|shell| shell.ref_occ).collect(),
+            orbital_energies: orb_ev.clone(),
+            total_energy: total_ha * EV_PER_HARTREE,
+        };
+    }
 
     Ok(Gfn2Result {
         energy_unit: default_energy_unit_ev(),
@@ -1572,6 +1780,62 @@ fn get_r2r4_d4(z: u8) -> f64 {
         53 => 4.38,
         _ => 3.0,
     }
+}
+
+pub fn compute_gfn2_gradient_fixed_density(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<super::gradients::XtbGradientResult, String> {
+    let (_result, state) = solve_gfn2_with_state(elements, positions)?;
+    let fixed = Gfn2FixedState {
+        density: state.density,
+        energy_weighted_density: state.energy_weighted_density,
+        ref_occ: state.ref_occ,
+    };
+    let step = std::env::var("GFN2_FIXED_STEP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2.0e-5);
+    #[cfg(feature = "parallel")]
+    let gradients: Vec<[f64; 3]> = {
+        use rayon::prelude::*;
+        (0..elements.len())
+            .into_par_iter()
+            .map(|atom| {
+                let mut row = [0.0f64; 3];
+                for (axis, slot) in row.iter_mut().enumerate() {
+                    let mut plus = positions.to_vec();
+                    let mut minus = positions.to_vec();
+                    plus[atom][axis] += step;
+                    minus[atom][axis] -= step;
+                    let ep = solve_gfn2_fixed_density(elements, &plus, &fixed)?;
+                    let em = solve_gfn2_fixed_density(elements, &minus, &fixed)?;
+                    *slot = (ep - em) / (2.0 * step);
+                }
+                Ok::<_, String>(row)
+            })
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    #[cfg(not(feature = "parallel"))]
+    let gradients: Vec<[f64; 3]> = {
+        let mut rows = Vec::with_capacity(elements.len());
+        for atom in 0..elements.len() {
+            let mut row = [0.0f64; 3];
+            for (axis, slot) in row.iter_mut().enumerate() {
+                let mut plus = positions.to_vec();
+                let mut minus = positions.to_vec();
+                plus[atom][axis] += step;
+                minus[atom][axis] -= step;
+                let ep = solve_gfn2_fixed_density(elements, &plus, &fixed)?;
+                let em = solve_gfn2_fixed_density(elements, &minus, &fixed)?;
+                *slot = (ep - em) / (2.0 * step);
+            }
+            rows.push(row);
+        }
+        rows
+    };
+    let energy = solve_gfn2(elements, positions)?.total_energy;
+    Ok(super::gradients::XtbGradientResult { gradients, energy })
 }
 
 #[cfg(test)]

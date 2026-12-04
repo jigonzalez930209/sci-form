@@ -13,7 +13,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::gfn2::{solve_gfn2, solve_gfn2_warm_iterations};
+use super::gfn2::solve_gfn2;
 
 /// Result of xTB gradient computation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -26,12 +26,12 @@ pub struct XtbGradientResult {
 
 /// Compute the xTB (GFN2) energy gradient.
 ///
-/// Returns `dE/dR` in eV/Å for each atom, where `E` is the GFN2-xTB total
-/// energy (the one [`crate::compute_xtb`] reports). One converged SCC state is
-/// reused; each displaced geometry performs a bounded warm one-step SCC
-/// update, and the gradient is a high-order central difference with a 2e-5 Å
-/// step. The full finite-difference oracle remains available as
-/// [`compute_xtb_gradient_fd`] for validation.
+/// Returns `dE/dR` in eV/Å for each atom. One converged SCC state is reused;
+/// the gradient is evaluated from the fixed-density GFN2 energy functional
+/// (`P`, `W`, `q`, dipoles and quadrupoles frozen), so no displaced SCC cycle
+/// is solved. The remaining finite difference is taken on the explicit
+/// fixed-density surface with a 2e-5 Å step; the full finite-difference oracle
+/// remains available as [`compute_xtb_gradient_fd`] for validation.
 ///
 /// # Errors
 ///
@@ -42,63 +42,7 @@ pub fn compute_xtb_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<XtbGradientResult, String> {
-    let reference = solve_gfn2(elements, positions)?;
-    let warm = reference.warm_start();
-    let step = 2e-5;
-    let evaluate = |p: &[[f64; 3]]| -> Result<f64, String> {
-        solve_gfn2_warm_iterations(elements, p, &warm, 3)
-            .map(|r| r.total_energy)
-            .or_else(|_| solve_gfn2_warm_iterations(elements, p, &warm, 3).map(|r| r.total_energy))
-    };
-
-    // Each displacement is one diagonalisation from the converged state, not
-    // a full SCC cycle. The pairs are independent, so parallelise when the
-    // feature is enabled; the reduction order is fixed.
-    #[cfg(feature = "parallel")]
-    let gradients: Vec<[f64; 3]> = {
-        use rayon::prelude::*;
-        (0..elements.len())
-            .into_par_iter()
-            .map(|atom| {
-                let mut row = [0.0f64; 3];
-                for (axis, slot) in row.iter_mut().enumerate() {
-                    let mut plus = positions.to_vec();
-                    let mut minus = positions.to_vec();
-                    plus[atom][axis] += step;
-                    minus[atom][axis] -= step;
-                    let e_plus = evaluate(&plus)?;
-                    let e_minus = evaluate(&minus)?;
-                    *slot = (e_plus - e_minus) / (2.0 * step);
-                }
-                Ok::<_, String>(row)
-            })
-            .collect::<Result<Vec<_>, _>>()?
-    };
-    #[cfg(not(feature = "parallel"))]
-    let gradients: Vec<[f64; 3]> = {
-        let mut rows = Vec::with_capacity(elements.len());
-        for atom in 0..elements.len() {
-            let mut row = [0.0f64; 3];
-            for (axis, slot) in row.iter_mut().enumerate() {
-                let mut plus = positions.to_vec();
-                let mut minus = positions.to_vec();
-                plus[atom][axis] += step;
-                minus[atom][axis] -= step;
-                *slot = (evaluate(&plus)? - evaluate(&minus)?) / (2.0 * step);
-            }
-            rows.push(row);
-        }
-        rows
-    };
-    if !reference.total_energy.is_finite()
-        || gradients.iter().flatten().any(|value| !value.is_finite())
-    {
-        return Err("xTB gradient produced a non-finite energy or derivative".to_string());
-    }
-    Ok(XtbGradientResult {
-        gradients,
-        energy: reference.total_energy,
-    })
+    super::gfn2::compute_gfn2_gradient_fixed_density(elements, positions)
 }
 
 /// Reference finite-difference GFN2 gradient retained as a test oracle.
