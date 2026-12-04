@@ -1873,19 +1873,6 @@ pub fn compute_gfn2_gradient_fixed_density(
         }
     }
     let bohr_per_angstrom = 1.0 / ANGSTROM_TO_BOHR;
-    let rep_grad0 = compute_gfn2_repulsion_gradient(
-        elements,
-        &positions
-            .iter()
-            .map(|p| {
-                [
-                    p[0] * bohr_per_angstrom,
-                    p[1] * bohr_per_angstrom,
-                    p[2] * bohr_per_angstrom,
-                ]
-            })
-            .collect::<Vec<_>>(),
-    );
     let h_ang = 2.0e-5;
     let h_bohr = h_ang * bohr_per_angstrom;
     let n_atoms = elements.len();
@@ -1951,52 +1938,6 @@ pub fn compute_gfn2_gradient_fixed_density(
     Ok(super::gradients::XtbGradientResult { gradients, energy })
 }
 
-/// Analytic gradient of the GFN2 effective repulsion (Hartree/bohr).
-pub(crate) fn compute_gfn2_repulsion_gradient(
-    elements: &[u8],
-    positions: &[[f64; 3]],
-) -> Vec<[f64; 3]> {
-    let n = elements.len();
-    let mut gradient = vec![[0.0f64; 3]; n];
-    for i in 0..n {
-        let pi = gfn2_params::get_gfn2_params(elements[i]).unwrap();
-        for j in (i + 1)..n {
-            let pj = gfn2_params::get_gfn2_params(elements[j]).unwrap();
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-            if r < 0.2 {
-                continue;
-            }
-            let either_heavy = elements[i] > 2 || elements[j] > 2;
-            let kexp = if either_heavy {
-                gfn2_params::REP_KEXP
-            } else {
-                gfn2_params::REP_KEXP_LIGHT
-            };
-            let rexp = gfn2_params::REP_REXP;
-            let alpha = (pi.rep_alpha * pj.rep_alpha).sqrt();
-            let zeff = pi.rep_zeff * pj.rep_zeff;
-            let r1k = r.powf(kexp);
-            let exa = (-alpha * r1k).exp();
-            let d_e_dr = zeff
-                * exa
-                * (-alpha * kexp * r.powf(kexp - 1.0) / r.powf(rexp) - rexp / r.powf(rexp + 1.0));
-            let scale = d_e_dr / r;
-            let fx = scale * dx;
-            let fy = scale * dy;
-            let fz = scale * dz;
-            gradient[i][0] += fx;
-            gradient[i][1] += fy;
-            gradient[i][2] += fz;
-            gradient[j][0] -= fx;
-            gradient[j][1] -= fy;
-            gradient[j][2] -= fz;
-        }
-    }
-    gradient
-}
 #[cfg(test)]
 mod tests {
     use super::*;
