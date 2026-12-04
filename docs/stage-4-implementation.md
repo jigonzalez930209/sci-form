@@ -264,6 +264,12 @@ gate in `.github/workflows/ci.yml` (`build-wasm` job).
 
 ## Accepted v3.0 deviation closure
 
+> **Explicit user acceptance:** 2026-12-04. The user selected "Aceptar
+> limitaciones documentadas" for the Stage 4 Workstream B closure. This is an
+> accepted v3.0 limitation set, not a claim that the D4 analytic wiring or the
+> tblite 1e-6 gate were implemented.
+
+
 The Stage 4 exit gate is met **with the following explicitly accepted
 limitations**. They are not silent gaps: each has a reproducible gate, a
 unit-level kernel where applicable, and a tracked follow-up.

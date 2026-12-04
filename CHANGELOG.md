@@ -43,7 +43,7 @@ human-written changelog for the repository.
 - Added optional `wasm-bindgen-rayon` initialization with COOP/COEP detection
   and single-thread fallback.
 
-### Accepted v3.0 limitations
+### Accepted v3.0 limitations (user-accepted 2026-12-04)
 
 - D4 two-body/ATM analytic kernels are implemented and unit-validated but the
   production GFN2 gradient keeps the D4 residual term-level; wiring degraded
