@@ -62,10 +62,10 @@ Measured results (2026-12-03, this machine):
 
 | Crate | `cargo test --lib` |
 | :--- | ---: |
-| core | 114 passed |
+| core | 116 passed |
 | ff | 111 passed |
 | conformer | 60 passed |
-| qm | 645 passed |
+| qm | 648 passed |
 | spectroscopy | 92 passed, 1 ignored |
 | dynamics | 157 passed |
 
