@@ -67,8 +67,14 @@ pub struct MlipManifest {
     pub energy_unit: MlipEnergyUnit,
     /// Whether the model returns a stress tensor.
     pub supports_stress: bool,
-    /// Optional source or checkpoint hash.
+    /// Optional source or checkpoint provenance note.
     pub source: Option<String>,
+    /// Optional expected SHA-256 of the weight file (lower- or upper-case hex).
+    ///
+    /// When present, every native loader verifies the checkpoint before
+    /// deserialising it. Test weights are never embedded in the crate.
+    #[serde(default)]
+    pub sha256: Option<String>,
 }
 
 impl MlipManifest {
@@ -103,7 +109,33 @@ impl MlipManifest {
                 "MLIP licence must be declared; model weights are never bundled silently",
             ));
         }
+        if let Some(checksum) = &self.sha256 {
+            if checksum.len() != 64 || !checksum.chars().all(|c| c.is_ascii_hexdigit()) {
+                return Err(SciFormError::validation(
+                    "MLIP sha256 must be exactly 64 hexadecimal characters",
+                ));
+            }
+        }
         Ok(())
+    }
+
+    /// Parse a JSON manifest (the same schema as the struct fields).
+    pub fn from_json_str(json: &str) -> Result<Self, SciFormError> {
+        let manifest: Self = serde_json::from_str(json)
+            .map_err(|error| SciFormError::parse(format!("invalid MLIP manifest JSON: {error}")))?;
+        manifest.validate()?;
+        Ok(manifest)
+    }
+
+    /// Load and validate a JSON manifest from disk.
+    pub fn from_json_path(path: &std::path::Path) -> Result<Self, SciFormError> {
+        let json = std::fs::read_to_string(path).map_err(|error| {
+            SciFormError::validation(format!(
+                "could not read MLIP manifest {}: {error}",
+                path.display()
+            ))
+        })?;
+        Self::from_json_str(&json)
     }
 
     /// True when every element is covered by the model.
@@ -335,6 +367,7 @@ mod tests {
             energy_unit: MlipEnergyUnit::KcalMol,
             supports_stress: false,
             source: None,
+            sha256: None,
         }
     }
 

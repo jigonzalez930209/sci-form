@@ -1,5 +1,5 @@
 [workspace]
-members = [".", "crates/cli", "crates/python", "crates/wasm"]
+members = [".", "crates/cli", "crates/python", "crates/wasm", "crates/wasm-conformer"]
 
 [package]
 name = "sci-form"
@@ -179,6 +179,7 @@ alpha-v2 = [
     "alpha-nmr-all",
 ]
 mlip-onnx = ["alpha-mlip", "dep:tract-onnx"]
+mlip-safetensors = ["alpha-mlip", "dep:sha2"]
 # Beta — tested, approaching core readiness
 # (beta-cpm/F95 and beta-riemannian/F94 core since 2026-10; kept as aliases)
 # KPM is core since 2026-11-07; the feature is retained as a compatibility alias.
@@ -209,6 +210,7 @@ bytemuck = { version = "1.21", features = ["derive"], optional = true }
 pollster = { version = "0.3", optional = true }
 wgpu = { version = "29", optional = true }
 tract-onnx = { version = "0.23.10", optional = true }
+sha2 = { version = "0.10", optional = true }
 
 [dev-dependencies]
 rayon = "1.10"

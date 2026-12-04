@@ -175,6 +175,7 @@ mod tests {
             energy_unit: MlipEnergyUnit::KcalMol,
             supports_stress: false,
             source: None,
+            sha256: None,
         };
         let path =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mlip_toy.onnx");
@@ -201,6 +202,7 @@ mod tests {
             energy_unit: MlipEnergyUnit::KcalMol,
             supports_stress: false,
             source: None,
+            sha256: None,
         };
         let error = MlipOnnx::from_path(Path::new("/nonexistent/model.onnx"), manifest)
             .err()

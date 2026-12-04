@@ -264,3 +264,39 @@ pub fn compute_xtb_gradient(elements_json: &str, coords_flat_json: &str) -> Stri
         Err(e) => json_error(&e),
     }
 }
+
+/// Compute xTB and return typed energy, charges and optional gradient.
+///
+/// When `with_gradient` is true the analytic gradient is evaluated as well and
+/// exposed through the `gradients` getter (eV/Å). Without it the call is
+/// energy-only and the gradient array is empty.
+#[wasm_bindgen]
+pub fn compute_xtb_typed(
+    elements: &[u8],
+    coords: &[f64],
+    with_gradient: bool,
+) -> Result<crate::typed::TypedXtb, JsValue> {
+    let positions = crate::typed::flat_to_positions(coords, elements.len())?;
+    let result = sci_form::compute_xtb(elements, &positions).map_err(crate::typed::js_error)?;
+    let gradients = if with_gradient {
+        Some(
+            sci_form::compute_xtb_gradient(elements, &positions)
+                .map_err(crate::typed::js_error)?
+                .gradients
+                .iter()
+                .flat_map(|gradient| gradient.iter().copied())
+                .collect(),
+        )
+    } else {
+        None
+    };
+    Ok(crate::typed::TypedXtb {
+        total_energy: result.total_energy,
+        electronic_energy: result.electronic_energy,
+        repulsive_energy: result.repulsive_energy,
+        orbital_energies: result.orbital_energies,
+        mulliken_charges: result.mulliken_charges,
+        gradients,
+        converged: result.converged,
+    })
+}

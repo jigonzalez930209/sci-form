@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "name": "safetensors-minimal",
+  "elements": [
+    1,
+    8
+  ],
+  "cutoff_angstrom": 5.0,
+  "license": "test-only",
+  "energy_unit": "kcal_mol",
+  "supports_stress": false,
+  "source": "tests/fixtures/mlip_minimal.safetensors",
+  "sha256": "402fa0a7e22e4cc014086b8ec407ad7ac5ea6a15b2208fb4c4245b3ca32863d0"
+}

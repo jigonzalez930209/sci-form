@@ -186,3 +186,42 @@ pub fn search_conformers_with_uff_seed64(
         Err(e) => json_error(&e),
     }
 }
+
+/// Run NVE UFF dynamics and return all frames as typed arrays.
+#[wasm_bindgen]
+pub fn compute_md_trajectory_typed(
+    smiles: &str,
+    coords: &[f64],
+    n_steps: usize,
+    dt_fs: f64,
+    seed: u64,
+) -> Result<crate::typed::TypedTrajectory, JsValue> {
+    let result =
+        sci_form::compute_md_trajectory(smiles, coords, n_steps, dt_fs, seed)
+            .map_err(crate::typed::js_error)?;
+    crate::typed::TypedTrajectory::from_md(&result)
+}
+
+/// Run NVT UFF dynamics and return all frames as typed arrays.
+#[wasm_bindgen]
+pub fn compute_md_trajectory_nvt_typed(
+    smiles: &str,
+    coords: &[f64],
+    n_steps: usize,
+    dt_fs: f64,
+    seed: u64,
+    target_temp_k: f64,
+    thermostat_tau_fs: f64,
+) -> Result<crate::typed::TypedTrajectory, JsValue> {
+    let result = sci_form::compute_md_trajectory_nvt(
+        smiles,
+        coords,
+        n_steps,
+        dt_fs,
+        seed,
+        target_temp_k,
+        thermostat_tau_fs,
+    )
+    .map_err(crate::typed::js_error)?;
+    crate::typed::TypedTrajectory::from_md(&result)
+}

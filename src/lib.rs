@@ -247,6 +247,7 @@ pub mod graph;
 pub mod gsm;
 pub mod hf;
 pub mod imd;
+pub mod io;
 pub mod ir;
 pub mod kinetics;
 pub mod kmc;
@@ -260,6 +261,8 @@ pub mod ml;
 pub mod mlip;
 #[cfg(feature = "mlip-onnx")]
 pub mod mlip_onnx;
+#[cfg(feature = "mlip-safetensors")]
+pub mod mlip_safetensors;
 #[cfg(feature = "alpha-mp2")]
 pub mod mp2;
 pub mod networks;

@@ -866,6 +866,7 @@ fn f113_mlip_contract_units_and_forces() {
             energy_unit: MlipEnergyUnit::Ev,
             supports_stress: false,
             source: None,
+            sha256: None,
         },
         harmonic,
     )

@@ -20,6 +20,7 @@
 use wasm_bindgen::prelude::*;
 
 use crate::helpers::{json_error, json_error_list, truncate};
+use crate::typed::{js_error, TypedEmbedding};
 
 /// Message used when an embedding fails.
 ///
@@ -282,4 +283,29 @@ mod tests {
             serde_json::from_str(&payload).expect("the error payload must be valid JSON");
         assert!(parsed.get("error").is_some());
     }
+}
+
+/// Generate a conformer and return typed buffers (no JSON).
+///
+/// Coordinates are a `Float64Array`, elements a `Uint8Array`. This is the
+/// JSON-free counterpart of [`embed`] and is bit-identical to it for the same
+/// SMILES and seed.
+#[wasm_bindgen]
+pub fn embed_typed(smiles: &str, seed: u64) -> Result<TypedEmbedding, JsValue> {
+    let result = sci_form::embed(smiles, seed);
+    if let Some(error) = result.error {
+        return Err(js_error(embed_error(smiles, &error)));
+    }
+    Ok(TypedEmbedding {
+        coords: result.coords,
+        elements: result.elements,
+        num_atoms: result.num_atoms,
+    })
+}
+
+/// 32-bit-seed variant of [`embed_typed`].
+#[wasm_bindgen]
+pub fn embed_typed_seed32(smiles: &str, seed: f64) -> Result<TypedEmbedding, JsValue> {
+    let seed = crate::helpers::seed32(seed).map_err(js_error)?;
+    embed_typed(smiles, seed as u64)
 }

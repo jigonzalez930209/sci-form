@@ -1151,3 +1151,36 @@ fn cpu_grid_note(prefix: &str) -> String {
         prefix.to_string()
     }
 }
+
+/// Solve EHT from typed buffers and return typed orbital arrays.
+#[wasm_bindgen]
+pub fn eht_calculate_typed(
+    elements: &[u8],
+    coords: &[f64],
+    k: f64,
+) -> Result<crate::typed::TypedEht, JsValue> {
+    let positions = crate::typed::flat_to_positions(coords, elements.len())?;
+    let k_opt = if k > 0.0 { Some(k) } else { None };
+    let result = sci_form::eht::solve_eht(elements, &positions, k_opt)
+        .map_err(crate::typed::js_error)?;
+    let n_basis = result.coefficients.len();
+    let n_mo = result.coefficients.first().map(Vec::len).unwrap_or(0);
+    let mut coefficients = Vec::with_capacity(n_basis * n_mo);
+    for row in &result.coefficients {
+        if row.len() != n_mo {
+            return Err(JsValue::from_str(
+                "EHT coefficient matrix is ragged",
+            ));
+        }
+        coefficients.extend_from_slice(row);
+    }
+    Ok(crate::typed::TypedEht {
+        energies: result.energies,
+        coefficients,
+        homo_energy: result.homo_energy,
+        lumo_energy: result.lumo_energy,
+        gap: result.gap,
+        n_electrons: result.n_electrons,
+        n_basis,
+    })
+}
