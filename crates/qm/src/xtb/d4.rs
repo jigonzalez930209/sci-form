@@ -6,7 +6,6 @@
 //! dispersion matrix, and self-consistent potential for the Fock matrix.
 
 use super::d4_data::*;
-use crate::hf::d3::{D3_COVRAD_BOHR, D3_KCN};
 use num_dual::{DualDVec64, DualNum};
 
 /// D4 damping parameters for GFN2-xTB.
@@ -981,29 +980,41 @@ impl D4Model {
                 ]
             })
             .collect();
-        // CN
+        // CN: same D4 erf counting function as `compute_d4_cn`.
+        let ka = 7.5f64;
+        let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
+        let dual_erf = |x: &D| -> D {
+            let real = erf(x.re);
+            let d = 2.0 / std::f64::consts::PI.sqrt() * (-x.re * x.re).exp();
+            D::from_re(real) + (x - D::from_re(x.re)) * d
+        };
         let mut cn = vec![D::from_re(0.0); nat];
         for i in 0..nat {
             let zi = self.elements[i] as usize;
-            if zi == 0 || zi > D3_COVRAD_BOHR.len() {
+            if zi == 0 || zi > MAX_ELEM {
                 continue;
             }
+            let rcov_i = COVRAD_D3[zi - 1];
             for j in 0..nat {
                 if i == j {
                     continue;
                 }
                 let zj = self.elements[j] as usize;
-                if zj == 0 || zj > D3_COVRAD_BOHR.len() {
+                if zj == 0 || zj > MAX_ELEM {
                     continue;
                 }
                 let dx = &pos[i][0] - &pos[j][0];
                 let dy = &pos[i][1] - &pos[j][1];
                 let dz = &pos[i][2] - &pos[j][2];
-                let r = (&dx * &dx + &dy * &dy + &dz * &dz).sqrt();
-                let rc = D3_COVRAD_BOHR[zi - 1] + D3_COVRAD_BOHR[zj - 1];
-                let u = D::from_re(rc) / r - 1.0;
-                cn[i] = &cn[i]
-                    + &(D::from_re(1.0) / (D::from_re(1.0) + (D::from_re(-D3_KCN) * u).exp()));
+                let r2 = &dx * &dx + &dy * &dy + &dz * &dz;
+                if r2.re > cutoff2 || r2.re < 1e-15 {
+                    continue;
+                }
+                let r = r2.sqrt();
+                let rc = rcov_i + COVRAD_D3[zj - 1];
+                let arg = D::from_re(-ka) * (&r / D::from_re(rc) - 1.0);
+                let count = D::from_re(0.5) * (dual_erf(&arg) + 1.0);
+                cn[i] = &cn[i] + &(count * en_factor(zi as u8, zj as u8));
             }
         }
         // weights
@@ -1526,5 +1537,42 @@ mod gradient_tests {
                 );
             }
         }
+    }
+    #[test]
+    fn dual_full_d4_gradient_benzene_gfn2_charges() {
+        let mut positions_ang = Vec::new();
+        for k in 0..6 {
+            let a = std::f64::consts::PI * k as f64 / 3.0;
+            positions_ang.push([1.39 * a.cos(), 1.39 * a.sin(), 0.0]);
+            positions_ang.push([2.48 * a.cos(), 2.48 * a.sin(), 0.0]);
+        }
+        let elements = [6u8, 1, 6, 1, 6, 1, 6, 1, 6, 1, 6, 1];
+        let g = crate::xtb::gfn2::solve_gfn2(&elements, &positions_ang).unwrap();
+        let charges = g.mulliken_charges;
+        let b2a = crate::xtb::solver::ANGSTROM_TO_BOHR;
+        let positions: Vec<[f64; 3]> = positions_ang
+            .iter()
+            .map(|p| [p[0] * b2a, p[1] * b2a, p[2] * b2a])
+            .collect();
+        let model = D4Model::new(&elements, &positions);
+        let (_, grad) = model.get_energy_and_atm_gradient_dual(&positions, &charges);
+        let energy_at = |p: &[[f64; 3]]| {
+            let m = D4Model::new(&elements, p);
+            m.get_energy(&m.weight_references(&charges)) + m.get_atm_energy(p)
+        };
+        let h = 1.0e-5;
+        let mut worst = 0.0f64;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = positions.clone();
+                let mut pm = positions.clone();
+                pp[atom][axis] += h;
+                pm[atom][axis] -= h;
+                let fd = (energy_at(&pp) - energy_at(&pm)) / (2.0 * h);
+                worst = worst.max((grad[atom][axis] - fd).abs());
+            }
+        }
+        eprintln!("benzene dual D4 worst {worst:.3e}");
+        assert!(worst < 1e-5, "{worst}");
     }
 }
