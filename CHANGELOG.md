@@ -25,7 +25,7 @@ human-written changelog for the repository.
   density/multipoles, explicit geometry rebuilding), with
   `sto_multipole_derivative` and `D4Model::get_atm_energy_gradient` kernels.
   GFN1 parity is `≤ 1.1e-6 eV/Å`; GFN2 uses a fixed-density functional at
-  `1e-6`-level parity, the 50-atom speed gate is `29.5×`, and real tblite
+  `1e-6`-level parity, the 50-atom speed gate is `12.7×`, and real tblite
   0.8.0 gradient fixtures are checked (`8.9e-4 eV/Å` worst).
 
 ### IO and MLIP
