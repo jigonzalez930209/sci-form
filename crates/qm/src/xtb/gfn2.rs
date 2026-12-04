@@ -9,6 +9,7 @@ use super::gfn2_params::{self, EV_TO_HARTREE, GAM3_SHELL};
 use super::solver::{distance_bohr, ANGSTROM_TO_BOHR, EV_PER_HARTREE};
 use super::sto_overlap::sto_multipole_with_ng;
 use nalgebra::DMatrix;
+use num_dual::{DualDVec64, DualNum};
 use serde::{Deserialize, Serialize};
 
 /// Euclidean distance between two points already in bohr.
@@ -341,7 +342,6 @@ pub(crate) struct Gfn2FixedTerms {
     pub(crate) amat_sq: Vec<Vec<[f64; 6]>>,
     pub(crate) e_d4: f64,
     pub(crate) e_atm: f64,
-    pub(crate) e_xb: f64,
 }
 
 impl Gfn2FixedTerms {
@@ -359,7 +359,6 @@ impl Gfn2FixedTerms {
             amat_sq: Vec::new(),
             e_d4: 0.0,
             e_atm: 0.0,
-            e_xb: 0.0,
         }
     }
 }
@@ -981,7 +980,6 @@ fn solve_gfn2_inner(
                 amat_sq: amat_sq.clone(),
                 e_d4,
                 e_atm: disp,
-                e_xb: xb,
             };
         }
         return Ok(Gfn2Result {
@@ -1884,6 +1882,7 @@ pub fn compute_gfn2_gradient_fixed_density(
     }
     let bohr_per_angstrom = 1.0 / ANGSTROM_TO_BOHR;
     let rep_grad0 = compute_gfn2_repulsion_gradient(elements, positions);
+    let (_, xb_gradient_ref) = compute_halogen_bond_gradient_dual(elements, positions);
     let h_ang = 2.0e-5;
     let h_bohr = h_ang * bohr_per_angstrom;
     let n_atoms = elements.len();
@@ -1964,14 +1963,16 @@ pub fn compute_gfn2_gradient_fixed_density(
                 }
             }
             let direct_ha_bohr = d_band + d_pulay + d_gamma + d_qterm + d_e3 + d_aes;
-            let residual = |t: &Gfn2FixedTerms| t.e_d4 + t.e_atm + t.e_xb;
+            let residual = |t: &Gfn2FixedTerms| t.e_d4 + t.e_atm;
             let residual_derivative_ev_ang = (residual(&tp) - residual(&tm)) / (2.0 * h_bohr)
                 * EV_PER_HARTREE
                 * bohr_per_angstrom;
             let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
+            let d_xb = xb_gradient_ref[atom][axis];
             *slot = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + residual_derivative_ev_ang
-                + d_rep;
+                + d_rep
+                + d_xb;
         }
         Ok(row)
     };
@@ -2192,6 +2193,131 @@ pub(crate) fn compute_gfn2_repulsion_gradient(
     }
     gradient
 }
+
+/// Analytic gradient of the GFN2 halogen-bond correction using forward-mode
+/// dual numbers over all coordinates.
+pub(crate) fn compute_halogen_bond_gradient_dual(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> (f64, Vec<[f64; 3]>) {
+    type D = DualDVec64;
+    let n = elements.len();
+    let dim = 3 * n;
+    let pos: Vec<[D; 3]> = positions
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            [
+                D::from_re(p[0]).derivative(dim, 3 * i),
+                D::from_re(p[1]).derivative(dim, 3 * i + 1),
+                D::from_re(p[2]).derivative(dim, 3 * i + 2),
+            ]
+        })
+        .collect();
+    let halogens = [17u8, 35, 53];
+    let bases = [7u8, 8, 16];
+    let mut energy = D::from_re(0.0);
+    for i in 0..n {
+        if !halogens.contains(&elements[i]) {
+            continue;
+        }
+        // nearest neighbour index (real distances)
+        let mut bonded: Option<usize> = None;
+        let mut best = f64::INFINITY;
+        for k in 0..n {
+            if k == i {
+                continue;
+            }
+            let dx = positions[i][0] - positions[k][0];
+            let dy = positions[i][1] - positions[k][1];
+            let dz = positions[i][2] - positions[k][2];
+            let d = (dx * dx + dy * dy + dz * dz).sqrt();
+            if d < best {
+                best = d;
+                bonded = Some(k);
+            }
+        }
+        for j in 0..n {
+            if i == j || !bases.contains(&elements[j]) {
+                continue;
+            }
+            let dx = &pos[i][0] - &pos[j][0];
+            let dy = &pos[i][1] - &pos[j][1];
+            let dz = &pos[i][2] - &pos[j][2];
+            let r = (&dx * &dx + &dy * &dy + &dz * &dz).sqrt();
+            if r.re > 4.0 {
+                continue;
+            }
+            let r0 = get_xb_r0(elements[i], elements[j]);
+            let strength = get_xb_strength(elements[i]);
+            let cos2 = if let Some(k) = bonded {
+                let rx = &pos[i][0] - &pos[k][0];
+                let ry = &pos[i][1] - &pos[k][1];
+                let rz = &pos[i][2] - &pos[k][2];
+                let r_ri = (rx.re * rx.re + ry.re * ry.re + rz.re * rz.re).sqrt();
+                if r_ri > 0.01 && r.re > 0.01 {
+                    let dot = -(rx * dx + ry * dy + rz * dz);
+                    let cos = dot / (D::from_re(r_ri) * &r);
+                    &cos * &cos
+                } else {
+                    D::from_re(1.0)
+                }
+            } else {
+                D::from_re(1.0)
+            };
+            let x = &r / D::from_re(r0);
+            let damp = D::from_re(1.0)
+                / (D::from_re(1.0) + (D::from_re(-20.0) * (&x - D::from_re(1.0))).exp());
+            let dr = &r - D::from_re(r0);
+            let gauss = (D::from_re(-2.0) * &dr * &dr).exp();
+            energy -= D::from_re(strength) * damp * cos2 * gauss;
+        }
+    }
+    let eps = energy.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
+    let mut gradient = vec![[0.0f64; 3]; n];
+    for i in 0..n {
+        for k in 0..3 {
+            gradient[i][k] = eps[(3 * i + k, 0)];
+        }
+    }
+    (energy.re, gradient)
+}
+
+#[cfg(test)]
+mod halogen_gradient_tests {
+    use super::*;
+
+    #[test]
+    fn halogen_gradient_matches_finite_difference() {
+        let elements = [6u8, 17, 8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.8, 0.0, 0.0],
+            [2.9, 1.4, 0.0],
+            [-0.6, 0.9, 0.0],
+            [-0.6, -0.9, 0.0],
+        ];
+        let (_, grad) = compute_halogen_bond_gradient_dual(&elements, &positions);
+        let h = 1.0e-5;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut plus = positions.to_vec();
+                let mut minus = positions.to_vec();
+                plus[atom][axis] += h;
+                minus[atom][axis] -= h;
+                let fd = (compute_halogen_bond_correction(&elements, &plus)
+                    - compute_halogen_bond_correction(&elements, &minus))
+                    / (2.0 * h);
+                assert!(
+                    (grad[atom][axis] - fd).abs() < 1e-8,
+                    "xb {atom},{axis}: {} vs {fd}",
+                    grad[atom][axis]
+                );
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod aes_gradient_tests {
     use super::*;
