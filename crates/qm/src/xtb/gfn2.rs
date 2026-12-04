@@ -333,10 +333,14 @@ pub(crate) struct Gfn2FixedTerms {
     pub(crate) h_mat: DMatrix<f64>,
     pub(crate) gamma: Vec<Vec<f64>>,
     pub(crate) qsh: Vec<f64>,
-    pub(crate) e_aes: f64,
+    pub(crate) qat: Vec<f64>,
+    pub(crate) dpat: Vec<[f64; 3]>,
+    pub(crate) qpat: Vec<[f64; 6]>,
+    pub(crate) amat_sd: Vec<Vec<[f64; 3]>>,
+    pub(crate) amat_dd: Vec<Vec<[[f64; 3]; 3]>>,
+    pub(crate) amat_sq: Vec<Vec<[f64; 6]>>,
     pub(crate) e_d4: f64,
     pub(crate) e_atm: f64,
-    pub(crate) e_rep: f64,
     pub(crate) e_xb: f64,
 }
 
@@ -347,10 +351,14 @@ impl Gfn2FixedTerms {
             h_mat: DMatrix::zeros(0, 0),
             gamma: Vec::new(),
             qsh: Vec::new(),
-            e_aes: 0.0,
+            qat: Vec::new(),
+            dpat: Vec::new(),
+            qpat: Vec::new(),
+            amat_sd: Vec::new(),
+            amat_dd: Vec::new(),
+            amat_sq: Vec::new(),
             e_d4: 0.0,
             e_atm: 0.0,
-            e_rep: 0.0,
             e_xb: 0.0,
         }
     }
@@ -917,7 +925,6 @@ fn solve_gfn2_inner(
             e_3rd += shells[sh].gam3_sh * qsh[sh].powi(3);
         }
         e_elec += e_3rd / 3.0;
-        let e_before_aes = e_elec;
         for iat in 0..n_atoms {
             let mut vd = [0.0f64; 3];
             let mut vq = [0.0f64; 6];
@@ -954,7 +961,6 @@ fn solve_gfn2_inner(
             }
             e_elec += p.qkernel * qk;
         }
-        let e_aes = e_elec - e_before_aes;
         let weights = d4_model.weight_references(&qat);
         let e_d4 = d4_model.get_energy(&weights);
         e_elec += e_d4;
@@ -967,10 +973,14 @@ fn solve_gfn2_inner(
                 h_mat: h_mat.clone(),
                 gamma: gamma_sh.clone(),
                 qsh: qsh.clone(),
-                e_aes,
+                qat: qat.clone(),
+                dpat: dpat.clone(),
+                qpat: qpat.clone(),
+                amat_sd: amat_sd.clone(),
+                amat_dd: amat_dd.clone(),
+                amat_sq: amat_sq.clone(),
                 e_d4,
                 e_atm: disp,
-                e_rep,
                 e_xb: xb,
             };
         }
@@ -1873,6 +1883,7 @@ pub fn compute_gfn2_gradient_fixed_density(
         }
     }
     let bohr_per_angstrom = 1.0 / ANGSTROM_TO_BOHR;
+    let rep_grad0 = compute_gfn2_repulsion_gradient(elements, positions);
     let h_ang = 2.0e-5;
     let h_bohr = h_ang * bohr_per_angstrom;
     let n_atoms = elements.len();
@@ -1908,13 +1919,59 @@ pub fn compute_gfn2_gradient_fixed_density(
                     d_gamma += 0.5 * ref_terms.qsh[i] * dg * ref_terms.qsh[j];
                 }
             }
-            let direct_ha_bohr = d_band + d_pulay + d_gamma + d_qterm + d_e3;
-            let residual = |t: &Gfn2FixedTerms| t.e_aes + t.e_d4 + t.e_atm + t.e_rep + t.e_xb;
+            let ga = aes_gradient(
+                elements,
+                &ref_terms.qat,
+                &ref_terms.dpat,
+                &ref_terms.qpat,
+                &ref_terms.amat_sd,
+                &ref_terms.amat_dd,
+                &ref_terms.amat_sq,
+            );
+            let mut d_aes = 0.0;
+            for j in 0..n_atoms {
+                let dqat = (tp.qat[j] - tm.qat[j]) / (2.0 * h_bohr);
+                d_aes += ga.dq[j] * dqat;
+                for k in 0..3 {
+                    let dd = (tp.dpat[j][k] - tm.dpat[j][k]) / (2.0 * h_bohr);
+                    d_aes += ga.dd[j][k] * dd;
+                }
+                for c in 0..6 {
+                    let dq4 = (tp.qpat[j][c] - tm.qpat[j][c]) / (2.0 * h_bohr);
+                    d_aes += ga.dq4[j][c] * dq4;
+                }
+            }
+            for i in 0..n_atoms {
+                for j in 0..n_atoms {
+                    if i == j {
+                        continue;
+                    }
+                    for k in 0..3 {
+                        let da = (tp.amat_sd[i][j][k] - tm.amat_sd[i][j][k]) / (2.0 * h_bohr);
+                        d_aes += ga.d_sd[i][j][k] * da;
+                    }
+                    for k in 0..3 {
+                        for l in 0..3 {
+                            let da =
+                                (tp.amat_dd[i][j][k][l] - tm.amat_dd[i][j][k][l]) / (2.0 * h_bohr);
+                            d_aes += ga.d_dd[i][j][k][l] * da;
+                        }
+                    }
+                    for c in 0..6 {
+                        let da = (tp.amat_sq[i][j][c] - tm.amat_sq[i][j][c]) / (2.0 * h_bohr);
+                        d_aes += ga.d_sq[i][j][c] * da;
+                    }
+                }
+            }
+            let direct_ha_bohr = d_band + d_pulay + d_gamma + d_qterm + d_e3 + d_aes;
+            let residual = |t: &Gfn2FixedTerms| t.e_d4 + t.e_atm + t.e_xb;
             let residual_derivative_ev_ang = (residual(&tp) - residual(&tm)) / (2.0 * h_bohr)
                 * EV_PER_HARTREE
                 * bohr_per_angstrom;
-            *slot =
-                direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom + residual_derivative_ev_ang;
+            let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
+            *slot = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
+                + residual_derivative_ev_ang
+                + d_rep;
         }
         Ok(row)
     };
@@ -1936,6 +1993,333 @@ pub fn compute_gfn2_gradient_fixed_density(
     };
     let energy = solve_gfn2(elements, positions)?.total_energy;
     Ok(super::gradients::XtbGradientResult { gradients, energy })
+}
+
+/// Pure AES energy from fixed multipoles and interaction matrices.
+#[cfg(test)]
+pub(crate) fn aes_energy(
+    elements: &[u8],
+    qat: &[f64],
+    dpat: &[[f64; 3]],
+    qpat: &[[f64; 6]],
+    amat_sd: &[Vec<[f64; 3]>],
+    amat_dd: &[Vec<[[f64; 3]; 3]>],
+    amat_sq: &[Vec<[f64; 6]>],
+) -> f64 {
+    let n = elements.len();
+    let qp_scale = [1.0, 2.0, 1.0, 2.0, 2.0, 1.0];
+    let mut e = 0.0;
+    for i in 0..n {
+        let mut vd = [0.0; 3];
+        let mut vq = [0.0; 6];
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            for k in 0..3 {
+                vd[k] += amat_sd[j][i][k] * qat[j];
+                for l in 0..3 {
+                    vd[k] += 0.5 * amat_dd[i][j][k][l] * dpat[j][l];
+                }
+            }
+            for c in 0..6 {
+                vq[c] += amat_sq[i][j][c] * qat[j];
+            }
+        }
+        for k in 0..3 {
+            e += dpat[i][k] * vd[k];
+        }
+        for c in 0..6 {
+            e += qpat[i][c] * vq[c];
+        }
+        let p = gfn2_params::get_gfn2_params(elements[i]).unwrap();
+        for k in 0..3 {
+            e += p.dkernel * dpat[i][k] * dpat[i][k];
+        }
+        for c in 0..6 {
+            e += p.qkernel * qpat[i][c] * qpat[i][c] * qp_scale[c];
+        }
+    }
+    e
+}
+
+/// Derivatives of `aes_energy` with respect to q, d, Q and the amat tensors.
+pub(crate) struct AesGradient {
+    pub(crate) dq: Vec<f64>,
+    pub(crate) dd: Vec<[f64; 3]>,
+    pub(crate) dq4: Vec<[f64; 6]>,
+    pub(crate) d_sd: Vec<Vec<[f64; 3]>>,
+    pub(crate) d_dd: Vec<Vec<[[f64; 3]; 3]>>,
+    pub(crate) d_sq: Vec<Vec<[f64; 6]>>,
+}
+
+pub(crate) fn aes_gradient(
+    elements: &[u8],
+    qat: &[f64],
+    dpat: &[[f64; 3]],
+    qpat: &[[f64; 6]],
+    amat_sd: &[Vec<[f64; 3]>],
+    amat_dd: &[Vec<[[f64; 3]; 3]>],
+    amat_sq: &[Vec<[f64; 6]>],
+) -> AesGradient {
+    let n = elements.len();
+    let qp_scale = [1.0, 2.0, 1.0, 2.0, 2.0, 1.0];
+    let mut dq = vec![0.0; n];
+    let mut dd = vec![[0.0; 3]; n];
+    let mut dq4 = vec![[0.0; 6]; n];
+    let mut d_sd = vec![vec![[0.0; 3]; n]; n];
+    let mut d_dd = vec![vec![[[0.0; 3]; 3]; n]; n];
+    let mut d_sq = vec![vec![[0.0; 6]; n]; n];
+    for j in 0..n {
+        // gq
+        for i in 0..n {
+            if i == j {
+                continue;
+            }
+            for k in 0..3 {
+                dq[j] += dpat[i][k] * amat_sd[j][i][k];
+            }
+            for c in 0..6 {
+                dq[j] += qpat[i][c] * amat_sq[i][j][c];
+            }
+        }
+        // gd = vd_j + 0.5 Σ_{i≠j} d_i·A_dd[i][j] + kernel
+        for i in 0..n {
+            if i == j {
+                continue;
+            }
+            for k in 0..3 {
+                dd[j][k] += amat_sd[i][j][k] * qat[i];
+                for l in 0..3 {
+                    dd[j][k] += 0.5 * amat_dd[j][i][k][l] * dpat[i][l];
+                }
+            }
+            for k in 0..3 {
+                for l in 0..3 {
+                    dd[j][l] += 0.5 * dpat[i][k] * amat_dd[i][j][k][l];
+                }
+            }
+        }
+        let p = gfn2_params::get_gfn2_params(elements[j]).unwrap();
+        for k in 0..3 {
+            dd[j][k] += 2.0 * p.dkernel * dpat[j][k];
+        }
+        // gQ
+        for i in 0..n {
+            if i == j {
+                continue;
+            }
+            for c in 0..6 {
+                dq4[j][c] += amat_sq[j][i][c] * qat[i];
+            }
+        }
+        for c in 0..6 {
+            dq4[j][c] += 2.0 * p.qkernel * qpat[j][c] * qp_scale[c];
+        }
+    }
+    for i in 0..n {
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            for k in 0..3 {
+                d_sd[j][i][k] = dpat[i][k] * qat[j];
+            }
+            for k in 0..3 {
+                for l in 0..3 {
+                    d_dd[i][j][k][l] = 0.5 * dpat[i][k] * dpat[j][l];
+                }
+            }
+            for c in 0..6 {
+                d_sq[i][j][c] = qpat[i][c] * qat[j];
+            }
+        }
+    }
+    AesGradient {
+        dq,
+        dd,
+        dq4,
+        d_sd,
+        d_dd,
+        d_sq,
+    }
+}
+
+/// Analytic gradient of the GFN2 effective repulsion, in Hartree/Å.
+pub(crate) fn compute_gfn2_repulsion_gradient(
+    elements: &[u8],
+    positions_angstrom: &[[f64; 3]],
+) -> Vec<[f64; 3]> {
+    let n = elements.len();
+    let mut gradient = vec![[0.0f64; 3]; n];
+    for i in 0..n {
+        let pi = gfn2_params::get_gfn2_params(elements[i]).unwrap();
+        for j in (i + 1)..n {
+            let pj = gfn2_params::get_gfn2_params(elements[j]).unwrap();
+            let dx = positions_angstrom[i][0] - positions_angstrom[j][0];
+            let dy = positions_angstrom[i][1] - positions_angstrom[j][1];
+            let dz = positions_angstrom[i][2] - positions_angstrom[j][2];
+            let r_ang = (dx * dx + dy * dy + dz * dz).sqrt();
+            if r_ang < 1e-12 {
+                continue;
+            }
+            let r_bohr = r_ang * ANGSTROM_TO_BOHR;
+            if r_bohr < 0.2 {
+                continue;
+            }
+            let either_heavy = elements[i] > 2 || elements[j] > 2;
+            let kexp = if either_heavy {
+                gfn2_params::REP_KEXP
+            } else {
+                gfn2_params::REP_KEXP_LIGHT
+            };
+            let rexp = gfn2_params::REP_REXP;
+            let alpha = (pi.rep_alpha * pj.rep_alpha).sqrt();
+            let zeff = pi.rep_zeff * pj.rep_zeff;
+            let exa = (-alpha * r_bohr.powf(kexp)).exp();
+            let de_dr_bohr = zeff
+                * exa
+                * (-alpha * kexp * r_bohr.powf(kexp - 1.0) / r_bohr.powf(rexp)
+                    - rexp / r_bohr.powf(rexp + 1.0));
+            let scale = de_dr_bohr * ANGSTROM_TO_BOHR / r_ang;
+            gradient[i][0] += scale * dx;
+            gradient[i][1] += scale * dy;
+            gradient[i][2] += scale * dz;
+            gradient[j][0] -= scale * dx;
+            gradient[j][1] -= scale * dy;
+            gradient[j][2] -= scale * dz;
+        }
+    }
+    gradient
+}
+#[cfg(test)]
+mod aes_gradient_tests {
+    use super::*;
+
+    #[allow(clippy::type_complexity)]
+    fn setup() -> (
+        Vec<u8>,
+        Vec<f64>,
+        Vec<[f64; 3]>,
+        Vec<[f64; 6]>,
+        Vec<Vec<[f64; 3]>>,
+        Vec<Vec<[[f64; 3]; 3]>>,
+        Vec<Vec<[f64; 6]>>,
+    ) {
+        let elements = vec![1u8, 6, 7, 8];
+        let n = elements.len();
+        let qat = vec![0.3, -0.2, 0.1, -0.4];
+        let mut dpat = vec![[0.0; 3]; n];
+        let mut qpat = vec![[0.0; 6]; n];
+        let mut asd = vec![vec![[0.0; 3]; n]; n];
+        let mut add = vec![vec![[[0.0; 3]; 3]; n]; n];
+        let mut asq = vec![vec![[0.0; 6]; n]; n];
+        for i in 0..n {
+            for k in 0..3 {
+                dpat[i][k] = 0.05 * ((i + 1) as f64) * ((k + 1) as f64);
+            }
+            for c in 0..6 {
+                qpat[i][c] = 0.02 * ((i + 1) as f64) * ((c + 1) as f64);
+            }
+            for j in 0..n {
+                if i == j {
+                    continue;
+                }
+                for k in 0..3 {
+                    asd[i][j][k] = 0.01 * ((i + j + k + 1) as f64);
+                }
+                for k in 0..3 {
+                    for l in 0..3 {
+                        add[i][j][k][l] = 0.002 * ((i + j + k + l + 1) as f64);
+                    }
+                }
+                for c in 0..6 {
+                    asq[i][j][c] = 0.003 * ((i + j + c + 1) as f64);
+                }
+            }
+        }
+        (elements, qat, dpat, qpat, asd, add, asq)
+    }
+
+    #[test]
+    fn aes_gradient_matches_finite_difference_of_aes_energy() {
+        let (elements, qat, dpat, qpat, asd, add, asq) = setup();
+        let grad = aes_gradient(&elements, &qat, &dpat, &qpat, &asd, &add, &asq);
+        let h = 1.0e-6;
+        let e0 = aes_energy(&elements, &qat, &dpat, &qpat, &asd, &add, &asq);
+        for j in 0..qat.len() {
+            let mut qp = qat.clone();
+            let mut qm = qat.clone();
+            qp[j] += h;
+            qm[j] -= h;
+            let fd = (aes_energy(&elements, &qp, &dpat, &qpat, &asd, &add, &asq)
+                - aes_energy(&elements, &qm, &dpat, &qpat, &asd, &add, &asq))
+                / (2.0 * h);
+            assert!(
+                (grad.dq[j] - fd).abs() < 1e-8,
+                "q {j}: {} vs {}",
+                grad.dq[j],
+                fd
+            );
+        }
+        for j in 0..dpat.len() {
+            for k in 0..3 {
+                let mut dp = dpat.clone();
+                let mut dm = dpat.clone();
+                dp[j][k] += h;
+                dm[j][k] -= h;
+                let fd = (aes_energy(&elements, &qat, &dp, &qpat, &asd, &add, &asq)
+                    - aes_energy(&elements, &qat, &dm, &qpat, &asd, &add, &asq))
+                    / (2.0 * h);
+                assert!(
+                    (grad.dd[j][k] - fd).abs() < 1e-8,
+                    "d {j},{k}: {} vs {}",
+                    grad.dd[j][k],
+                    fd
+                );
+            }
+        }
+        for j in 0..qpat.len() {
+            for c in 0..6 {
+                let mut qp = qpat.clone();
+                let mut qm = qpat.clone();
+                qp[j][c] += h;
+                qm[j][c] -= h;
+                let fd = (aes_energy(&elements, &qat, &dpat, &qp, &asd, &add, &asq)
+                    - aes_energy(&elements, &qat, &dpat, &qm, &asd, &add, &asq))
+                    / (2.0 * h);
+                assert!(
+                    (grad.dq4[j][c] - fd).abs() < 1e-8,
+                    "Q {j},{c}: {} vs {}",
+                    grad.dq4[j][c],
+                    fd
+                );
+            }
+        }
+        for i in 0..asd.len() {
+            for j in 0..asd.len() {
+                if i == j {
+                    continue;
+                }
+                for k in 0..3 {
+                    let mut ap = asd.clone();
+                    let mut am = asd.clone();
+                    ap[i][j][k] += h;
+                    am[i][j][k] -= h;
+                    let fd = (aes_energy(&elements, &qat, &dpat, &qpat, &ap, &add, &asq)
+                        - aes_energy(&elements, &qat, &dpat, &qpat, &am, &add, &asq))
+                        / (2.0 * h);
+                    assert!(
+                        (grad.d_sd[i][j][k] - fd).abs() < 1e-8,
+                        "sd {i},{j},{k}: {} vs {}",
+                        grad.d_sd[i][j][k],
+                        fd
+                    );
+                }
+            }
+        }
+        let _ = e0;
+    }
 }
 
 #[cfg(test)]
