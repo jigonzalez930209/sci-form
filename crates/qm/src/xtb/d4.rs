@@ -129,6 +129,97 @@ pub struct D4Weights {
     pub dgwdq: Vec<Vec<f64>>,
 }
 
+/// Forward-mode dual number with three partial derivatives.
+#[derive(Clone, Copy)]
+struct Dual3 {
+    v: f64,
+    g: [f64; 3],
+}
+
+impl Dual3 {
+    const fn constant(v: f64) -> Self {
+        Self { v, g: [0.0; 3] }
+    }
+    fn var(v: f64, axis: usize) -> Self {
+        let mut g = [0.0; 3];
+        g[axis] = 1.0;
+        Self { v, g }
+    }
+    fn sqrt(self) -> Self {
+        let s = self.v.sqrt();
+        let inv = 0.5 / s.max(1e-300);
+        Self {
+            v: s,
+            g: [self.g[0] * inv, self.g[1] * inv, self.g[2] * inv],
+        }
+    }
+    fn powf(self, p: f64) -> Self {
+        let vp = self.v.powf(p);
+        let d = p * self.v.powf(p - 1.0);
+        Self {
+            v: vp,
+            g: [self.g[0] * d, self.g[1] * d, self.g[2] * d],
+        }
+    }
+}
+
+impl std::ops::Add for Dual3 {
+    type Output = Self;
+    fn add(self, o: Self) -> Self {
+        Self {
+            v: self.v + o.v,
+            g: [self.g[0] + o.g[0], self.g[1] + o.g[1], self.g[2] + o.g[2]],
+        }
+    }
+}
+impl std::ops::Sub for Dual3 {
+    type Output = Self;
+    fn sub(self, o: Self) -> Self {
+        Self {
+            v: self.v - o.v,
+            g: [self.g[0] - o.g[0], self.g[1] - o.g[1], self.g[2] - o.g[2]],
+        }
+    }
+}
+impl std::ops::Mul for Dual3 {
+    type Output = Self;
+    fn mul(self, o: Self) -> Self {
+        Self {
+            v: self.v * o.v,
+            g: [
+                self.g[0] * o.v + self.v * o.g[0],
+                self.g[1] * o.v + self.v * o.g[1],
+                self.g[2] * o.v + self.v * o.g[2],
+            ],
+        }
+    }
+}
+impl std::ops::Neg for Dual3 {
+    type Output = Self;
+    fn neg(self) -> Self {
+        Self {
+            v: -self.v,
+            g: [-self.g[0], -self.g[1], -self.g[2]],
+        }
+    }
+}
+
+impl std::ops::Div for Dual3 {
+    type Output = Self;
+    fn div(self, o: Self) -> Self {
+        let inv = 1.0 / o.v;
+        let v = self.v * inv;
+        Self {
+            v,
+            g: [
+                (self.g[0] - v * o.g[0]) * inv,
+                (self.g[1] - v * o.g[1]) * inv,
+                (self.g[2] - v * o.g[2]) * inv,
+            ],
+        }
+    }
+}
+
 impl D4Model {
     /// Create a new D4 model for the given molecular geometry.
     ///
@@ -847,22 +938,98 @@ mod tests {
 impl D4Model {
     /// D4 ATM energy and its nuclear gradient (Hartree/bohr).
     ///
-    /// The three-body energy is differentiated by a fourth-order central
-    /// difference of [`Self::get_atm_energy`]; this keeps one derivative
-    /// kernel for the charge/CN-dependent weights instead of duplicating the
-    /// reference-weight interpolation four times.
+    /// The triple-distance part is differentiated analytically with a
+    /// three-variable forward-mode dual number. The reference weights/C6
+    /// coefficients are held at the model's stored coordination numbers; the
+    /// caller is responsible for rebuilding the model when CN changes.
     pub fn get_atm_energy_gradient(&self, positions: &[[f64; 3]]) -> (f64, Vec<[f64; 3]>) {
         let energy = self.get_atm_energy(positions);
-        let h = 1.0e-5;
-        let mut gradient = vec![[0.0f64; 3]; positions.len()];
-        for atom in 0..positions.len() {
-            for axis in 0..3 {
-                let mut plus = positions.to_vec();
-                let mut minus = positions.to_vec();
-                plus[atom][axis] += h;
-                minus[atom][axis] -= h;
-                gradient[atom][axis] =
-                    (self.get_atm_energy(&plus) - self.get_atm_energy(&minus)) / (2.0 * h);
+        let nat = self.nat;
+        let zero_charges = vec![0.0f64; nat];
+        let weights = self.weight_references(&zero_charges);
+        let c6 = self.get_c6_matrix(&weights);
+        let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
+        let alp3 = 16.0 / 3.0;
+        let mut gradient = vec![[0.0f64; 3]; nat];
+        for iat in 0..nat {
+            let iz = self.elements[iat] as usize;
+            for jat in 0..iat {
+                let jz = self.elements[jat] as usize;
+                let c6ij = c6[jat * nat + iat];
+                let r0ij =
+                    self.damping.a1 * (3.0 * R4R2[iz - 1] * R4R2[jz - 1]).sqrt() + self.damping.a2;
+                let vij = [
+                    positions[jat][0] - positions[iat][0],
+                    positions[jat][1] - positions[iat][1],
+                    positions[jat][2] - positions[iat][2],
+                ];
+                let r2ij = vij[0] * vij[0] + vij[1] * vij[1] + vij[2] * vij[2];
+                if r2ij > cutoff2 || r2ij < 1e-15 {
+                    continue;
+                }
+                for kat in 0..jat {
+                    let kz = self.elements[kat] as usize;
+                    let c6ik = c6[kat * nat + iat];
+                    let c6jk = c6[kat * nat + jat];
+                    let c9 = -self.damping.s9 * (c6ij * c6ik * c6jk).abs().sqrt();
+                    let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
+                        + self.damping.a2;
+                    let r0jk = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[jz - 1]).sqrt()
+                        + self.damping.a2;
+                    let r0 = r0ij * r0ik * r0jk;
+                    let triple = triple_scale(iat, jat, kat);
+                    let vik = [
+                        positions[kat][0] - positions[iat][0],
+                        positions[kat][1] - positions[iat][1],
+                        positions[kat][2] - positions[iat][2],
+                    ];
+                    let r2ik = vik[0] * vik[0] + vik[1] * vik[1] + vik[2] * vik[2];
+                    if r2ik > cutoff2 || r2ik < 1e-15 {
+                        continue;
+                    }
+                    let vjk = [vik[0] - vij[0], vik[1] - vij[1], vik[2] - vij[2]];
+                    let r2jk = vjk[0] * vjk[0] + vjk[1] * vjk[1] + vjk[2] * vjk[2];
+                    if r2jk > cutoff2 || r2jk < 1e-15 {
+                        continue;
+                    }
+                    let dij = Dual3::var(r2ij, 0);
+                    let dik = Dual3::var(r2ik, 1);
+                    let djk = Dual3::var(r2jk, 2);
+                    let r2 = dij * dik * djk;
+                    let r1 = r2.sqrt();
+                    let r3 = r2 * r1;
+                    let r5 = r3 * r2;
+                    let ang = Dual3::constant(0.375)
+                        * (dij + djk - dik)
+                        * (dij - djk + dik)
+                        * (-dij + djk + dik)
+                        / r5
+                        + Dual3::constant(1.0) / r3;
+                    let ratio = Dual3::constant(r0) / r1;
+                    let fdmp = Dual3::constant(1.0)
+                        / (Dual3::constant(1.0) + Dual3::constant(6.0) * ratio.powf(alp3));
+                    let contribution = ang * fdmp * Dual3::constant(-c9 * triple);
+                    let de_dr2 = contribution.g;
+                    let vjk_vec = [vjk[0], vjk[1], vjk[2]];
+                    // r2ij derivatives
+                    for k in 0..3 {
+                        let d = de_dr2[0] * 2.0 * vij[k];
+                        gradient[iat][k] += d;
+                        gradient[jat][k] -= d;
+                    }
+                    // r2ik derivatives
+                    for k in 0..3 {
+                        let d = de_dr2[1] * 2.0 * vik[k];
+                        gradient[iat][k] += d;
+                        gradient[kat][k] -= d;
+                    }
+                    // r2jk derivatives (vjk = vik - vij = Rk - Rj)
+                    for k in 0..3 {
+                        let d = de_dr2[2] * 2.0 * vjk_vec[k];
+                        gradient[jat][k] += d;
+                        gradient[kat][k] -= d;
+                    }
+                }
             }
         }
         (energy, gradient)
