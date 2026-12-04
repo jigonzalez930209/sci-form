@@ -26,12 +26,12 @@ pub struct XtbGradientResult {
 
 /// Compute the xTB (GFN2) energy gradient.
 ///
-/// Returns `dE/dR` in eV/Å for each atom. One converged SCC state is reused;
-/// the gradient is evaluated from the fixed-density GFN2 energy functional
-/// (`P`, `W`, `q`, dipoles and quadrupoles frozen), so no displaced SCC cycle
-/// is solved. The remaining finite difference is taken on the explicit
-/// fixed-density surface with a 2e-5 Å step; the full finite-difference oracle
-/// remains available as [`compute_xtb_gradient_fd`] for validation.
+/// Returns `dE/dR` in eV/Å for each atom. One converged SCC state is reused.
+/// The band/Pulay (`Tr(P dH) - Tr(W dS)`), shell-charge (`v·dq + ½q dγ q`)
+/// and third-order terms are evaluated as a direct contraction; only the
+/// AES/D4/repulsion/halogen residual is differentiated at the term level with
+/// a 2e-5 Å step. The full finite-difference oracle remains available as
+/// [`compute_xtb_gradient_fd`] for validation.
 ///
 /// # Errors
 ///
