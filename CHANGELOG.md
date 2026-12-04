@@ -43,6 +43,16 @@ human-written changelog for the repository.
 - Added optional `wasm-bindgen-rayon` initialization with COOP/COEP detection
   and single-thread fallback.
 
+### Accepted v3.0 limitations
+
+- D4 two-body/ATM analytic kernels are implemented and unit-validated but the
+  production GFN2 gradient keeps the D4 residual term-level; wiring degraded
+  the N=50 parity (`9.6e-3–7.5e-2 eV/Å`).
+- `tblite 0.8.0` gradient fixtures are gated at `1e-3 eV/Å` (worst `8.923e-4`);
+  the `1e-6` parity gate is met against the five-point oracle.
+- The workspace DAG intentionally differs from the literal blueprint mapping
+  where the blueprint would create cycles; see `docs/workspace-dag.md`.
+
 See [docs/stage-4-implementation.md](docs/stage-4-implementation.md).
 
 ## v2.3.0 - 2026-11-29
