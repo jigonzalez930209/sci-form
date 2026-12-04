@@ -1201,4 +1201,62 @@ mod gradient_tests {
             }
         }
     }
+    #[test]
+    fn two_body_gradient_matches_rebuilt_gfn2_water_charges() {
+        let elements = [8u8, 1, 1];
+        let positions_ang = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+        let gfn2 = crate::xtb::gfn2::solve_gfn2(&elements, &positions_ang).unwrap();
+        let charges = gfn2.mulliken_charges.clone();
+        let b2a = crate::xtb::solver::ANGSTROM_TO_BOHR;
+        let positions: Vec<[f64; 3]> = positions_ang
+            .iter()
+            .map(|p| [p[0] * b2a, p[1] * b2a, p[2] * b2a])
+            .collect();
+        let model = D4Model::new(&elements, &positions);
+        let (_, gradient, _) = model.get_energy_gradient(&positions, &charges);
+        let energy_at = |p: &[[f64; 3]]| {
+            let m = D4Model::new(&elements, p);
+            m.get_energy(&m.weight_references(&charges))
+        };
+        let h = 1.0e-5;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut plus = positions.clone();
+                let mut minus = positions.clone();
+                plus[atom][axis] += h;
+                minus[atom][axis] -= h;
+                let fd = (energy_at(&plus) - energy_at(&minus)) / (2.0 * h);
+                assert!(
+                    (gradient[atom][axis] - fd).abs() < 1e-7,
+                    "water {atom},{axis}: {} vs {fd}",
+                    gradient[atom][axis]
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn two_body_charge_gradient_matches_finite_difference() {
+        let elements = [6u8, 8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [2.4, 0.0, 0.0],
+            [1.8, 1.2, 0.0],
+            [-0.7, 1.0, 0.0],
+        ];
+        let charges = [0.2f64, -0.15, 0.05, 0.05];
+        let model = D4Model::new(&elements, &positions);
+        let (_, _, dq) = model.get_energy_gradient(&positions, &charges);
+        let h = 1.0e-6;
+        for i in 0..charges.len() {
+            let mut qp = charges;
+            let mut qm = charges;
+            qp[i] += h;
+            qm[i] -= h;
+            let ep = model.get_energy(&model.weight_references(&qp));
+            let em = model.get_energy(&model.weight_references(&qm));
+            let fd = (ep - em) / (2.0 * h);
+            assert!((dq[i] - fd).abs() < 1e-8, "q {i}: {} vs {fd}", dq[i]);
+        }
+    }
 }

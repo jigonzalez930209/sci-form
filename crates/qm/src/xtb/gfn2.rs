@@ -1971,7 +1971,7 @@ pub fn compute_gfn2_gradient_fixed_density(
             let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
             *slot = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + residual_derivative_ev_ang
-                + d_rep
+                + d_rep;
         }
         Ok(row)
     };
