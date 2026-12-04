@@ -72,9 +72,9 @@ Measured results (2026-12-03, this machine):
 Fresh-target compile gate (`scripts/ci/compile_time_gate.sh 40`):
 
 ```text
-sci-form-conformer:  20.77 s
-sci-form (facade):   35.53 s
-reduction:           41.6 % (gate: >= 40 %)
+sci-form-conformer:  20.22 s
+sci-form (facade):   35.16 s
+reduction:           42.5 % (gate: >= 40 %)
 PASS
 ```
 

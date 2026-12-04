@@ -2,6 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 #![allow(clippy::needless_range_loop)]
 
+pub use error::SciFormError;
 pub use sci_form_core::{
     alignment, canonical_smiles, clustering, distgeom, error, experimental_status, fd_gradient,
     geometry, graph, method, rings, smiles, stereo, topology, units, validation, ConformerResult,
@@ -94,4 +95,51 @@ pub fn embed(smiles: &str, seed: u64) -> ConformerResult {
         #[cfg(target_arch = "wasm32")]
         time_ms: 0.0,
     }
+}
+
+/// Generate multiple conformers and keep one representative per RMSD cluster.
+pub fn embed_diverse(
+    smiles: &str,
+    n_conformers: usize,
+    rmsd_cutoff: f64,
+    base_seed: u64,
+) -> Vec<ConformerResult> {
+    let all_results: Vec<ConformerResult> = (0..n_conformers as u64)
+        .map(|i| embed(smiles, base_seed.wrapping_add(i)))
+        .collect();
+    let successful: Vec<(usize, &ConformerResult)> = all_results
+        .iter()
+        .enumerate()
+        .filter(|(_, result)| result.error.is_none() && !result.coords.is_empty())
+        .collect();
+    if successful.is_empty() {
+        return all_results;
+    }
+    if successful.len() == 1 {
+        return successful.into_iter().map(|(_, r)| r.clone()).collect();
+    }
+    let coords: Vec<Vec<f64>> = successful
+        .iter()
+        .map(|(_, result)| result.coords.clone())
+        .collect();
+    let cluster = clustering::butina_cluster(&coords, rmsd_cutoff);
+    cluster
+        .centroid_indices
+        .iter()
+        .map(|&index| {
+            let (original, _) = successful[index];
+            all_results[original].clone()
+        })
+        .collect()
+}
+
+/// Checked variant of [`embed_diverse`].
+pub fn embed_diverse_checked(
+    smiles: &str,
+    n_conformers: usize,
+    rmsd_cutoff: f64,
+    base_seed: u64,
+) -> Result<Vec<ConformerResult>, SciFormError> {
+    clustering::validate_rmsd_cutoff(rmsd_cutoff).map_err(SciFormError::validation)?;
+    Ok(embed_diverse(smiles, n_conformers, rmsd_cutoff, base_seed))
 }

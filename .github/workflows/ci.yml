@@ -64,6 +64,26 @@ jobs:
       - name: Build the CLI
         run: cargo build --release -p sci-form-cli
 
+  stage4-workspace:
+    name: Stage 4 workspace matrix
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: stage4-workspace
+      - name: Per-crate checks
+        run: |
+          for crate in core ff conformer qm spectroscopy dynamics; do
+            cargo check -p "sci-form-$crate"
+            cargo test -p "sci-form-$crate" --lib
+          done
+      - name: Facade parity
+        run: cargo test --test stage4_facade_parity
+      - name: Compile-time reduction gate
+        run: bash scripts/ci/compile_time_gate.sh 40
+
   build-python:
     name: Build (Python wheel)
     runs-on: ubuntu-latest

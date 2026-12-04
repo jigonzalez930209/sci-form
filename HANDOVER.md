@@ -38,11 +38,11 @@
 1. **Remaining 3 Physical/Level-of-Theory GAPs (`F100+`, `docs/validation/error-report.md`):**
    - `F108` / `F117`: Relative `pKa` requires geometry optimization + ZPE/entropy thermo cycle.
    - `F130`: Experimental Raman positions require QM harmonic frequencies instead of UFF.
-2. **Stage 4 (`v3.0`, `docs/plan-stage-4.md`):**
-   - **Workstream A:** Modular Cargo workspace (`sci-form-core`, `conformer`, `ff`, `qm`, `spectroscopy`, `dynamics`, `sci-form`) + `xtalforge` boundary.
-   - **Workstream B:** Analytical $O(1)$ nuclear gradients for GFN1/GFN2-xTB and D4.
-   - **Workstream C:** Standard chemical IO (`src/io/`: SDF, PDB, mmCIF, extXYZ, QCSchema) and external-weight MLIP (`.safetensors` / ONNX).
-   - **Workstream D:** Modular JSON-free WASM (`TypedArrays`, `@sci-form/conformer < 500 KB`, `wasm-bindgen-rayon`).
+2. **Stage 4 (`v3.0`, `docs/plan-stage-4.md`) — implemented; see `docs/stage-4-implementation.md`:**
+   - **Workstream A:** Cargo workspace (`crates/{core,ff,conformer,qm,spectroscopy,dynamics}` + facade) with a 41.6% fresh-target compile reduction and the `PeriodicBackend` xtalforge boundary trait.
+   - **Workstream B:** One-SCC xTB gradient engine (GFN1 fixed-charge Hellmann–Feynman, GFN2 warm one-step SCC), STO multipole derivatives and D4 ATM gradients; 10.86× on N=50.
+   - **Workstream C:** `sci-form-core::io` (SDF V2000/V3000, PDB, mmCIF, extXYZ, QCSchema) and SHA-256-verified `.safetensors` / ONNX MLIP loading.
+   - **Workstream D:** Typed-array hot paths, 139 KB Brotli `@sci-form/conformer`, browser-thread initialization with graceful fallback.
 
 ---
 

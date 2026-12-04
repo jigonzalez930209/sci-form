@@ -28,9 +28,6 @@ pub mod spectroscopy;
 pub mod vcd_roa;
 pub mod xps;
 
-#[cfg(feature = "alpha-nmr-all")]
-pub mod nmr_all;
-
 pub use error::SciFormError;
 
 #[cfg(test)]

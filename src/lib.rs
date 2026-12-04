@@ -279,7 +279,7 @@ pub use sci_form_qm::reactivity;
 pub use sci_form_spectroscopy::ir;
 pub use sci_form_spectroscopy::nmr;
 #[cfg(feature = "alpha-nmr-all")]
-pub use sci_form_spectroscopy::nmr_all;
+pub mod nmr_all;
 #[cfg(feature = "alpha-raman")]
 pub use sci_form_spectroscopy::raman;
 pub mod render_bridge;

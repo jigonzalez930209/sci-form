@@ -2,6 +2,7 @@
 #![allow(clippy::too_many_arguments)]
 #![allow(clippy::needless_range_loop)]
 
+pub use sci_form_conformer::{embed, embed_diverse, embed_diverse_checked};
 pub use sci_form_core::ConformerResult;
 pub use sci_form_core::IntoCoordsRef;
 pub use sci_form_core::{
@@ -157,8 +158,6 @@ pub fn compute_hf3c(
 }
 
 #[cfg(test)]
-pub use sci_form_conformer::embed;
-#[cfg(test)]
 pub use sci_form_ff::compute_charges;
 
 /// Analytic GFN1-xTB nuclear gradient (eV/Å).
@@ -169,4 +168,9 @@ pub fn compute_gfn1_gradient(
     validation::validate_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     xtb::gfn1::compute_gfn1_gradient(elements, positions).map_err(SciFormError::from)
+}
+
+/// Parse a SMILES string into a molecular graph.
+pub fn parse(smiles: &str) -> Result<graph::Molecule, SciFormError> {
+    graph::Molecule::from_smiles(smiles).map_err(SciFormError::from)
 }

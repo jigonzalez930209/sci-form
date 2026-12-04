@@ -48,7 +48,7 @@ pub use crate::periodic_linear;
 pub mod render_bridge;
 
 #[cfg(feature = "alpha-sdr")]
-pub use sci_form_qm::sdr;
+pub use sci_form_conformer::sdr;
 
 #[cfg(feature = "alpha-reaction-dynamics")]
 pub mod reaction_dynamics;

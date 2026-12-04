@@ -676,7 +676,7 @@ fn neb_numerical_gradient(
 /// PM3 and xTB gradients are central differences (`6·N` extra SCF runs), so
 /// callers that only need the energy must not go through
 /// [`neb_energy_and_gradient`].
-pub(crate) fn neb_energy_kcal(
+pub fn neb_energy_kcal(
     backend: NebBackend,
     smiles: &str,
     elements: &[u8],
@@ -2267,7 +2267,7 @@ pub fn map_atoms_isomorphic(
 /// Returns a copy of `p_coords` rotated and translated so that its non-hydrogen
 /// frame matches `r_coords`. If there are fewer than three heavy atoms or the
 /// alignment fails, the original product coordinates are returned unchanged.
-pub(crate) fn align_product_for_distance_mapping(
+pub fn align_product_for_distance_mapping(
     r_elements: &[u8],
     p_elements: &[u8],
     r_coords: &[f64],

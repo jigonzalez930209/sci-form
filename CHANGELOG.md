@@ -13,7 +13,7 @@ human-written changelog for the repository.
 - Split the single crate into `sci-form-core`, `sci-form-conformer`,
   `sci-form-ff`, `sci-form-qm`, `sci-form-spectroscopy`, `sci-form-dynamics`
   and the `sci-form` facade. Facade paths remain type-identical; a fresh-target
-  compile gate measures a **41.6 %** reduction for `sci-form-conformer`.
+  compile gate measures a **42.5 %** reduction for `sci-form-conformer`.
 - Added the dependency-free `PeriodicBackend` trait and a `UnitCell` adapter as
   the `xtalforge` boundary.
 

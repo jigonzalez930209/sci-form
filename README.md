@@ -25,6 +25,20 @@ See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/
 > upgrading from 1.x; the [1.0 guide](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) remains for
 > the 0.15 → 1.0 step.
 
+## Stage 4 workspace (v3.0, `dev`)
+
+The Stage 4 architecture is in place: the library is now a Cargo workspace with
+`sci-form-core`, `sci-form-conformer`, `sci-form-ff`, `sci-form-qm`,
+`sci-form-spectroscopy`, `sci-form-dynamics` and the `sci-form` facade. The
+facade preserves every previous `sci_form::*` path, while lightweight tools can
+depend on a single sub-crate. Stage 4 also adds SDF/PDB/mmCIF/extended-XYZ/
+QCSchema IO, SHA-256-verified external-weight MLIP loading, the one-SCC xTB
+gradient engine, typed-array WASM hot paths and the 139 KB
+`@sci-form/conformer` bundle.
+
+See [docs/stage-4-implementation.md](docs/stage-4-implementation.md) for the
+subtask-by-subtask report and reproducible commands.
+
 ## Stability Matrix
 
 | Tier | Feature Flag | Subsystems | Guarantee |
