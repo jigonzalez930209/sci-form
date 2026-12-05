@@ -134,97 +134,6 @@ pub struct D4Weights {
     pub dgwdcn: Vec<Vec<f64>>,
 }
 
-/// Forward-mode dual number with three partial derivatives.
-#[derive(Clone, Copy)]
-struct Dual3 {
-    v: f64,
-    g: [f64; 3],
-}
-
-impl Dual3 {
-    const fn constant(v: f64) -> Self {
-        Self { v, g: [0.0; 3] }
-    }
-    fn var(v: f64, axis: usize) -> Self {
-        let mut g = [0.0; 3];
-        g[axis] = 1.0;
-        Self { v, g }
-    }
-    fn sqrt(self) -> Self {
-        let s = self.v.sqrt();
-        let inv = 0.5 / s.max(1e-300);
-        Self {
-            v: s,
-            g: [self.g[0] * inv, self.g[1] * inv, self.g[2] * inv],
-        }
-    }
-    fn powf(self, p: f64) -> Self {
-        let vp = self.v.powf(p);
-        let d = p * self.v.powf(p - 1.0);
-        Self {
-            v: vp,
-            g: [self.g[0] * d, self.g[1] * d, self.g[2] * d],
-        }
-    }
-}
-
-impl std::ops::Add for Dual3 {
-    type Output = Self;
-    fn add(self, o: Self) -> Self {
-        Self {
-            v: self.v + o.v,
-            g: [self.g[0] + o.g[0], self.g[1] + o.g[1], self.g[2] + o.g[2]],
-        }
-    }
-}
-impl std::ops::Sub for Dual3 {
-    type Output = Self;
-    fn sub(self, o: Self) -> Self {
-        Self {
-            v: self.v - o.v,
-            g: [self.g[0] - o.g[0], self.g[1] - o.g[1], self.g[2] - o.g[2]],
-        }
-    }
-}
-impl std::ops::Mul for Dual3 {
-    type Output = Self;
-    fn mul(self, o: Self) -> Self {
-        Self {
-            v: self.v * o.v,
-            g: [
-                self.g[0] * o.v + self.v * o.g[0],
-                self.g[1] * o.v + self.v * o.g[1],
-                self.g[2] * o.v + self.v * o.g[2],
-            ],
-        }
-    }
-}
-impl std::ops::Neg for Dual3 {
-    type Output = Self;
-    fn neg(self) -> Self {
-        Self {
-            v: -self.v,
-            g: [-self.g[0], -self.g[1], -self.g[2]],
-        }
-    }
-}
-
-impl std::ops::Div for Dual3 {
-    type Output = Self;
-    fn div(self, o: Self) -> Self {
-        let inv = 1.0 / o.v;
-        let v = self.v * inv;
-        Self {
-            v,
-            g: [
-                (self.g[0] - v * o.g[0]) * inv,
-                (self.g[1] - v * o.g[1]) * inv,
-                (self.g[2] - v * o.g[2]) * inv,
-            ],
-        }
-    }
-}
-
 impl D4Model {
     /// Create a new D4 model for the given molecular geometry.
     ///
@@ -1334,26 +1243,99 @@ impl D4Model {
         (energy, gradient, dq)
     }
 
-    /// D4 ATM energy and its nuclear gradient (Hartree/bohr).
-    ///
-    /// The triple-distance part is differentiated analytically with a
-    /// three-variable forward-mode dual number. The reference weights/C6
-    /// coefficients are held at the model's stored coordination numbers; the
-    /// caller is responsible for rebuilding the model when CN changes.
-    pub fn get_atm_energy_gradient(&self, positions: &[[f64; 3]]) -> (f64, Vec<[f64; 3]>) {
-        let energy = self.get_atm_energy(positions);
+    /// C6 matrix and its derivative w.r.t. the D4 coordination numbers.
+    fn c6_and_dc6dcn(&self, weights: &D4Weights) -> (Vec<f64>, Vec<f64>) {
         let nat = self.nat;
-        let zero_charges = vec![0.0f64; nat];
-        let weights = self.weight_references(&zero_charges);
-        let c6 = self.get_c6_matrix(&weights);
+        let n_types = self.elem_types.len();
+        let mref = MAX_REF;
+        let mut c6 = vec![0.0f64; nat * nat];
+        let mut dc6 = vec![0.0f64; nat * nat];
+        for iat in 0..nat {
+            let it = self.atom_to_type[iat];
+            for jat in 0..nat {
+                let jt = self.atom_to_type[jat];
+                for iref in 0..get_nref(self.elements[iat]) {
+                    for jref in 0..get_nref(self.elements[jat]) {
+                        let idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
+                        let c = self.c6_ref_flat[idx];
+                        let wi = weights.gwvec[iat][iref];
+                        let wj = weights.gwvec[jat][jref];
+                        c6[jat * nat + iat] += wi * wj * c;
+                        dc6[jat * nat + iat] +=
+                            (weights.dgwdcn[iat][iref] * wj + wi * weights.dgwdcn[jat][jref]) * c;
+                    }
+                }
+            }
+        }
+        (c6, dc6)
+    }
+
+    /// D4 coordination-number gradient for the erf counting function.
+    fn d4_cn_gradient(&self, positions: &[[f64; 3]]) -> Vec<[f64; 3]> {
+        let nat = self.nat;
+        let ka = 7.5f64;
         let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
-        let alp3 = 16.0 / 3.0;
+        let mut grad = vec![[0.0f64; 3]; nat];
+        for i in 0..nat {
+            let zi = self.elements[i] as usize;
+            if zi == 0 || zi > MAX_ELEM {
+                continue;
+            }
+            let rc_i = COVRAD_D3[zi - 1];
+            for j in 0..nat {
+                if i == j {
+                    continue;
+                }
+                let zj = self.elements[j] as usize;
+                if zj == 0 || zj > MAX_ELEM {
+                    continue;
+                }
+                let dx = positions[i][0] - positions[j][0];
+                let dy = positions[i][1] - positions[j][1];
+                let dz = positions[i][2] - positions[j][2];
+                let r2 = dx * dx + dy * dy + dz * dz;
+                if r2 > cutoff2 || r2 < 1e-15 {
+                    continue;
+                }
+                let r = r2.sqrt();
+                let rc = rc_i + COVRAD_D3[zj - 1];
+                let arg = -ka * (r / rc - 1.0);
+                let h = 1.0e-6;
+                let derf = (erf(arg + h) - erf(arg - h)) / (2.0 * h);
+                let dcn_dr = 0.5 * derf * (-ka / rc) * en_factor(zi as u8, zj as u8);
+                let scale = dcn_dr / r;
+                grad[i][0] += scale * dx;
+                grad[i][1] += scale * dy;
+                grad[i][2] += scale * dz;
+                grad[j][0] -= scale * dx;
+                grad[j][1] -= scale * dy;
+                grad[j][2] -= scale * dz;
+            }
+        }
+        grad
+    }
+
+    /// Analytic D4 ATM gradient following the dftd4 ATM derivative.
+    fn atm_gradient_analytic(&self, positions: &[[f64; 3]]) -> (f64, Vec<[f64; 3]>) {
+        let nat = self.nat;
+        let zero = vec![0.0f64; nat];
+        let w = self.weight_references(&zero);
+        let (c6, dc6dcn) = self.c6_and_dc6dcn(&w);
+        let dcn_dr = self.d4_cn_gradient(positions);
+        let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
+        let alp = 16.0;
+        let alp3 = alp / 3.0;
+        let mut energy = 0.0f64;
         let mut gradient = vec![[0.0f64; 3]; nat];
+        let mut dedcn = vec![0.0f64; nat];
         for iat in 0..nat {
             let iz = self.elements[iat] as usize;
             for jat in 0..iat {
                 let jz = self.elements[jat] as usize;
                 let c6ij = c6[jat * nat + iat];
+                if c6ij.abs() < 1.0e-15 {
+                    continue;
+                }
                 let r0ij =
                     self.damping.a1 * (3.0 * R4R2[iz - 1] * R4R2[jz - 1]).sqrt() + self.damping.a2;
                 let vij = [
@@ -1369,6 +1351,9 @@ impl D4Model {
                     let kz = self.elements[kat] as usize;
                     let c6ik = c6[kat * nat + iat];
                     let c6jk = c6[kat * nat + jat];
+                    if c6ik.abs() < 1e-15 || c6jk.abs() < 1e-15 {
+                        continue;
+                    }
                     let c9 = -self.damping.s9 * (c6ij * c6ik * c6jk).abs().sqrt();
                     let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
                         + self.damping.a2;
@@ -1390,47 +1375,73 @@ impl D4Model {
                     if r2jk > cutoff2 || r2jk < 1e-15 {
                         continue;
                     }
-                    let dij = Dual3::var(r2ij, 0);
-                    let dik = Dual3::var(r2ik, 1);
-                    let djk = Dual3::var(r2jk, 2);
-                    let r2 = dij * dik * djk;
+                    let r2 = r2ij * r2ik * r2jk;
                     let r1 = r2.sqrt();
                     let r3 = r2 * r1;
                     let r5 = r3 * r2;
-                    let ang = Dual3::constant(0.375)
-                        * (dij + djk - dik)
-                        * (dij - djk + dik)
-                        * (-dij + djk + dik)
-                        / r5
-                        + Dual3::constant(1.0) / r3;
-                    let ratio = Dual3::constant(r0) / r1;
-                    let fdmp = Dual3::constant(1.0)
-                        / (Dual3::constant(1.0) + Dual3::constant(6.0) * ratio.powf(alp3));
-                    let contribution = ang * fdmp * Dual3::constant(-c9 * triple);
-                    let de_dr2 = contribution.g;
-                    let vjk_vec = [vjk[0], vjk[1], vjk[2]];
-                    // r2ij derivatives
-                    for k in 0..3 {
-                        let d = de_dr2[0] * 2.0 * vij[k];
-                        gradient[iat][k] += d;
-                        gradient[jat][k] -= d;
+                    let fdmp = 1.0 / (1.0 + 6.0 * (r0 / r1).powf(alp3));
+                    let ang =
+                        0.375 * (r2ij + r2jk - r2ik) * (r2ij - r2jk + r2ik) * (-r2ij + r2jk + r2ik)
+                            / r5
+                            + 1.0 / r3;
+                    let dfdmp = -2.0 * alp * (r0 / r1).powf(alp3) * fdmp * fdmp;
+                    let d_e = ang * fdmp * c9 * triple;
+                    energy -= d_e;
+                    let mut dg = [[0.0f64; 3]; 3];
+                    for (idx, (a, b, r2ab, vab)) in [
+                        (iat, jat, r2ij, vij),
+                        (iat, kat, r2ik, vik),
+                        (jat, kat, r2jk, vjk),
+                    ]
+                    .iter()
+                    .enumerate()
+                    {
+                        let _ = (a, b);
+                        let dang = -0.375
+                            * (r2ab.powi(3)
+                                + r2ab.powi(2) * (r2jk + r2ik)
+                                + r2ab
+                                    * (3.0 * r2jk.powi(2)
+                                        + 2.0 * r2jk * r2ik
+                                        + 3.0 * r2ik.powi(2))
+                                - 5.0 * (r2jk - r2ik).powi(2) * (r2jk + r2ik))
+                            / r5;
+                        let coef = c9 * (-dang * fdmp + ang * dfdmp) / r2ab;
+                        dg[idx] = [coef * vab[0], coef * vab[1], coef * vab[2]];
                     }
-                    // r2ik derivatives
                     for k in 0..3 {
-                        let d = de_dr2[1] * 2.0 * vik[k];
-                        gradient[iat][k] += d;
-                        gradient[kat][k] -= d;
+                        gradient[iat][k] -= (dg[0][k] + dg[1][k]) * triple;
+                        gradient[jat][k] += (dg[0][k] - dg[2][k]) * triple;
+                        gradient[kat][k] += (dg[1][k] + dg[2][k]) * triple;
                     }
-                    // r2jk derivatives (vjk = vik - vij = Rk - Rj)
-                    for k in 0..3 {
-                        let d = de_dr2[2] * 2.0 * vjk_vec[k];
-                        gradient[jat][k] += d;
-                        gradient[kat][k] -= d;
-                    }
+                    dedcn[iat] -= d_e
+                        * 0.5
+                        * (dc6dcn[jat * nat + iat] / c6ij + dc6dcn[kat * nat + iat] / c6ik);
+                    dedcn[jat] -= d_e
+                        * 0.5
+                        * (dc6dcn[iat * nat + jat] / c6ij + dc6dcn[kat * nat + jat] / c6jk);
+                    dedcn[kat] -= d_e
+                        * 0.5
+                        * (dc6dcn[iat * nat + kat] / c6ik + dc6dcn[jat * nat + kat] / c6jk);
                 }
             }
         }
+        for i in 0..nat {
+            for k in 0..3 {
+                gradient[i][k] += dedcn[i] * dcn_dr[i][k];
+            }
+        }
         (energy, gradient)
+    }
+
+    /// D4 ATM energy and its nuclear gradient (Hartree/bohr).
+    ///
+    /// The triple-distance part is differentiated analytically with a
+    /// three-variable forward-mode dual number. The reference weights/C6
+    /// coefficients are held at the model's stored coordination numbers; the
+    /// caller is responsible for rebuilding the model when CN changes.
+    pub fn get_atm_energy_gradient(&self, positions: &[[f64; 3]]) -> (f64, Vec<[f64; 3]>) {
+        self.atm_gradient_analytic(positions)
     }
 }
 
