@@ -64,49 +64,6 @@ fn d3_c6_ref(iref: usize, jref: usize, za: u8, zb: u8) -> f64 {
     D3_C6[r1 + D3_MAX_REF * (r2 + D3_MAX_REF * ic)]
 }
 
-/// Analytic gradient of the fractional coordination numbers (bohr^-1).
-pub(crate) fn coordination_numbers_exp_gradient(
-    elements: &[u8],
-    positions_bohr: &[[f64; 3]],
-) -> Vec<[f64; 3]> {
-    let n = elements.len();
-    let mut gradient = vec![[0.0f64; 3]; n];
-    for i in 0..n {
-        let zi = elements[i] as usize;
-        if zi == 0 || zi > D3_COVRAD_BOHR.len() {
-            continue;
-        }
-        for j in 0..n {
-            if i == j {
-                continue;
-            }
-            let zj = elements[j] as usize;
-            if zj == 0 || zj > D3_COVRAD_BOHR.len() {
-                continue;
-            }
-            let dx = positions_bohr[i][0] - positions_bohr[j][0];
-            let dy = positions_bohr[i][1] - positions_bohr[j][1];
-            let dz = positions_bohr[i][2] - positions_bohr[j][2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-            if r < 1e-10 {
-                continue;
-            }
-            let rc = D3_COVRAD_BOHR[zi - 1] + D3_COVRAD_BOHR[zj - 1];
-            let u = rc / r - 1.0;
-            let f = 1.0 / (1.0 + (-D3_KCN * u).exp());
-            let df_dr = D3_KCN * f * (1.0 - f) * (-rc / (r * r));
-            let scale = df_dr / r;
-            gradient[i][0] += scale * dx;
-            gradient[i][1] += scale * dy;
-            gradient[i][2] += scale * dz;
-            gradient[j][0] -= scale * dx;
-            gradient[j][1] -= scale * dy;
-            gradient[j][2] -= scale * dz;
-        }
-    }
-    gradient
-}
-
 /// Fractional coordination numbers (logistic counting, D3 covalent radii).
 fn d3_cn(elements: &[u8], positions_bohr: &[[f64; 3]]) -> Vec<f64> {
     let n = elements.len();

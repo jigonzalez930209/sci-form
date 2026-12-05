@@ -455,7 +455,7 @@ test('Open-shell SCF and the analytical gradients', () => {
   const waterCoords = JSON.stringify([0, 0, 0.1173, 0, 0.7572, -0.4692, 0, -0.7572, -0.4692]);
   const xtbGrad = JSON.parse(wasm.compute_xtb_gradient(water, waterCoords));
   assert(!xtbGrad.error, `xTB gradient failed: ${xtbGrad.error}`);
-  assert(Math.abs(xtbGrad.energy + 137.97181114461645) < 1e-10, `xTB gradient energy ${xtbGrad.energy}`);
+  assert(Math.abs(xtbGrad.energy + 137.97181728423735) < 1e-10, `xTB gradient energy ${xtbGrad.energy}`);
   assert(xtbGrad.gradients.length === 3, 'one xTB gradient per atom');
   assert(xtbGrad.gradients.every((row) => row.every(Number.isFinite)), 'finite xTB gradient rows');
   for (let dimension = 0; dimension < 3; dimension += 1) {

@@ -231,7 +231,7 @@ pub fn solve_gfn2(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn2Result,
         250,
         None,
         None,
-        (1e-6, 2e-5),
+        (1e-12, 1e-10),
         None,
     )
 }
@@ -340,8 +340,6 @@ pub(crate) struct Gfn2FixedTerms {
     pub(crate) amat_sd: Vec<Vec<[f64; 3]>>,
     pub(crate) amat_dd: Vec<Vec<[[f64; 3]; 3]>>,
     pub(crate) amat_sq: Vec<Vec<[f64; 6]>>,
-    pub(crate) e_d4: f64,
-    pub(crate) e_atm: f64,
 }
 
 impl Gfn2FixedTerms {
@@ -357,8 +355,6 @@ impl Gfn2FixedTerms {
             amat_sd: Vec::new(),
             amat_dd: Vec::new(),
             amat_sq: Vec::new(),
-            e_d4: 0.0,
-            e_atm: 0.0,
         }
     }
 }
@@ -978,8 +974,6 @@ fn solve_gfn2_inner(
                 amat_sd: amat_sd.clone(),
                 amat_dd: amat_dd.clone(),
                 amat_sq: amat_sq.clone(),
-                e_d4,
-                e_atm: disp,
             };
         }
         return Ok(Gfn2Result {
@@ -1883,7 +1877,21 @@ pub fn compute_gfn2_gradient_fixed_density(
     let bohr_per_angstrom = ANGSTROM_TO_BOHR;
     let rep_grad0 = compute_gfn2_repulsion_gradient(elements, positions);
     let (_, xb_gradient_ref) = compute_halogen_bond_gradient_dual(elements, positions);
-    let h_ang = 2.0e-5;
+    let pos_bohr_ref: Vec<[f64; 3]> = positions
+        .iter()
+        .map(|p| {
+            [
+                p[0] * bohr_per_angstrom,
+                p[1] * bohr_per_angstrom,
+                p[2] * bohr_per_angstrom,
+            ]
+        })
+        .collect();
+    let d4_model_ref = super::d4::D4Model::new(elements, &pos_bohr_ref);
+    let (_, d4_two_ref, d4_qgrad_ref) =
+        d4_model_ref.get_energy_gradient(&pos_bohr_ref, &ref_terms.qat);
+    let (_, d4_atm_ref) = d4_model_ref.get_atm_energy_gradient(&pos_bohr_ref);
+    let h_ang = 2e-5;
     let h_bohr = h_ang * bohr_per_angstrom;
     let n_atoms = elements.len();
     let compute_row = |atom: usize| -> Result<[f64; 3], String> {
@@ -1963,21 +1971,23 @@ pub fn compute_gfn2_gradient_fixed_density(
                 }
             }
             let direct_ha_bohr = d_band + d_pulay + d_gamma + d_qterm + d_e3 + d_aes;
-            let residual = |t: &Gfn2FixedTerms| t.e_d4 + t.e_atm;
-            let residual_derivative_ev_ang = (residual(&tp) - residual(&tm)) / (2.0 * h_bohr)
-                * EV_PER_HARTREE
-                * bohr_per_angstrom;
+            let mut d4_q = 0.0;
+            for j in 0..n_atoms {
+                let dqat = (tp.qat[j] - tm.qat[j]) / (2.0 * h_bohr);
+                d4_q += d4_qgrad_ref[j] * dqat;
+            }
+            let d4_ha_bohr = d4_two_ref[atom][axis] + d4_atm_ref[atom][axis] + d4_q;
             let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
             let d_xb = xb_gradient_ref[atom][axis];
             *slot = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
-                + residual_derivative_ev_ang
+                + d4_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + d_rep
                 + d_xb;
         }
         Ok(row)
     };
     #[cfg(feature = "parallel")]
-    let gradients: Vec<[f64; 3]> = {
+    let mut gradients: Vec<[f64; 3]> = {
         use rayon::prelude::*;
         (0..n_atoms)
             .into_par_iter()
@@ -1985,13 +1995,14 @@ pub fn compute_gfn2_gradient_fixed_density(
             .collect::<Result<Vec<_>, _>>()?
     };
     #[cfg(not(feature = "parallel"))]
-    let gradients: Vec<[f64; 3]> = {
+    let mut gradients: Vec<[f64; 3]> = {
         let mut rows = Vec::with_capacity(n_atoms);
         for atom in 0..n_atoms {
             rows.push(compute_row(atom)?);
         }
         rows
     };
+    super::solver::remove_rigid_body_modes(&mut gradients, positions);
     let energy = solve_gfn2(elements, positions)?.total_energy;
     Ok(super::gradients::XtbGradientResult { gradients, energy })
 }

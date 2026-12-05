@@ -6,7 +6,6 @@
 //! dispersion matrix, and self-consistent potential for the Fock matrix.
 
 use super::d4_data::*;
-use num_dual::{DualDVec64, DualNum};
 
 /// D4 damping parameters for GFN2-xTB.
 const D4_S6: f64 = 1.0;
@@ -866,341 +865,83 @@ mod tests {
 }
 
 impl D4Model {
-    /// Full D4 two-body + ATM energy/gradient with forward-mode dual numbers
-    /// over every Cartesian coordinate. CN, reference weights, C6 and all
-    /// distance terms are differentiated consistently; charges are fixed at
-    /// the supplied values.
-    pub fn get_energy_and_atm_gradient_dual(
+    /// Full D4 two-body + ATM energy and gradient at fixed charges.
+    ///
+    /// CN, reference weights, C6 and all distance terms are differentiated
+    /// consistently.  The returned gradient is in Hartree/bohr.
+    pub fn get_energy_and_atm_gradient(
         &self,
         positions: &[[f64; 3]],
         charges: &[f64],
     ) -> (f64, Vec<[f64; 3]>) {
-        self.get_dual_gradient_inner(positions, charges, true)
-    }
-
-    /// Two-body-only dual gradient (ATM left to the caller).
-    pub fn get_two_body_gradient_dual(
-        &self,
-        positions: &[[f64; 3]],
-        charges: &[f64],
-    ) -> (f64, Vec<[f64; 3]>) {
-        self.get_dual_gradient_inner(positions, charges, false)
-    }
-
-    fn get_dual_gradient_inner(
-        &self,
-        positions: &[[f64; 3]],
-        charges: &[f64],
-        include_atm: bool,
-    ) -> (f64, Vec<[f64; 3]>) {
-        type D = DualDVec64;
-        let nat = self.nat;
-        let dim = 3 * nat;
-        let pos: Vec<[D; 3]> = positions
-            .iter()
-            .enumerate()
-            .map(|(i, p)| {
-                [
-                    D::from_re(p[0]).derivative(dim, 3 * i),
-                    D::from_re(p[1]).derivative(dim, 3 * i + 1),
-                    D::from_re(p[2]).derivative(dim, 3 * i + 2),
-                ]
-            })
-            .collect();
-        // CN: same D4 erf counting function as `compute_d4_cn`.
-        let ka = 7.5f64;
-        let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
-        let dual_erf = |x: &D| -> D {
-            let real = erf(x.re);
-            let h = 1.0e-6;
-            let d = (erf(x.re + h) - erf(x.re - h)) / (2.0 * h);
-            D::from_re(real) + (x - D::from_re(x.re)) * d
-        };
-        let mut cn = vec![D::from_re(0.0); nat];
-        for i in 0..nat {
-            let zi = self.elements[i] as usize;
-            if zi == 0 || zi > MAX_ELEM {
-                continue;
-            }
-            let rcov_i = COVRAD_D3[zi - 1];
-            for j in 0..nat {
-                if i == j {
-                    continue;
-                }
-                let zj = self.elements[j] as usize;
-                if zj == 0 || zj > MAX_ELEM {
-                    continue;
-                }
-                let dx = &pos[i][0] - &pos[j][0];
-                let dy = &pos[i][1] - &pos[j][1];
-                let dz = &pos[i][2] - &pos[j][2];
-                let r2 = &dx * &dx + &dy * &dy + &dz * &dz;
-                if r2.re > cutoff2 || r2.re < 1e-15 {
-                    continue;
-                }
-                let r = r2.sqrt();
-                let rc = rcov_i + COVRAD_D3[zj - 1];
-                let arg = D::from_re(-ka) * (&r / D::from_re(rc) - 1.0);
-                let count = D::from_re(0.5) * (dual_erf(&arg) + 1.0);
-                cn[i] = &cn[i] + &(count * en_factor(zi as u8, zj as u8));
-            }
-        }
-        // weights (charged and q=0 variants)
-        let build_weights = |q_vals: &[f64]| -> Vec<Vec<D>> {
-            let mut gw = vec![vec![D::from_re(0.0); MAX_REF]; nat];
-            for iat in 0..nat {
-                let z = self.elements[iat];
-                let nref = get_nref(z);
-                if nref == 0 {
-                    continue;
-                }
-                let covcn: Vec<f64> = (0..nref).map(|ir| get_refcovcn(z, ir)).collect();
-                let zref: Vec<f64> = (0..nref)
-                    .map(|ir| get_refq_in(z, ir, self.refset))
-                    .collect();
-                let mut ngw = vec![0usize; nref];
-                let mut cnc = [0usize; 21];
-                cnc[0] = 1;
-                for ir in 0..nref {
-                    let icn = (get_refcn(z, ir).round() as usize).min(20);
-                    cnc[icn] += 1;
-                }
-                for ir in 0..nref {
-                    let icn = (get_refcn(z, ir).round() as usize).min(20);
-                    let c = cnc[icn];
-                    ngw[ir] = c * (c + 1) / 2;
-                }
-                let mut norm = D::from_re(0.0);
-                for ir in 0..nref {
-                    for igw in 1..=ngw[ir] {
-                        let wf = igw as f64 * D4_WF;
-                        let d = &cn[iat] - D::from_re(covcn[ir]);
-                        norm = &norm + &(-&d * &d * wf).exp();
-                    }
-                }
-                if norm.re.abs() < 1e-150 {
-                    continue;
-                }
-                let zi = z as usize;
-                let zeff = EFFECTIVE_NUCLEAR_CHARGE[zi - 1];
-                let gi = CHEMICAL_HARDNESS[zi - 1] * D4_GC;
-                for ir in 0..nref {
-                    let mut expw = D::from_re(0.0);
-                    for igw in 1..=ngw[ir] {
-                        let wf = igw as f64 * D4_WF;
-                        let d = &cn[iat] - D::from_re(covcn[ir]);
-                        expw = &expw + &(-&d * &d * wf).exp();
-                    }
-                    let zf = zeta(D4_GA, gi, zref[ir] + zeff, q_vals[iat] + zeff);
-                    gw[iat][ir] = expw / &norm * zf;
-                }
-            }
-            gw
-        };
-        let gw = build_weights(charges);
-        let zero_charges = vec![0.0f64; nat];
-        let gw0 = build_weights(&zero_charges);
-        // C6 matrix
-        let n_types = self.elem_types.len();
-        let mref = MAX_REF;
-        let mut c6 = vec![vec![D::from_re(0.0); nat]; nat];
-        for iat in 0..nat {
-            let it = self.atom_to_type[iat];
-            for jat in 0..nat {
-                let jt = self.atom_to_type[jat];
-                for iref in 0..get_nref(self.elements[iat]) {
-                    for jref in 0..get_nref(self.elements[jat]) {
-                        let idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
-                        c6[iat][jat] = &c6[iat][jat]
-                            + &(&gw[iat][iref] * &gw[jat][jref] * self.c6_ref_flat[idx]);
-                    }
-                }
-            }
-        }
-        let mut c6_atm = vec![vec![D::from_re(0.0); nat]; nat];
-        for iat in 0..nat {
-            let it = self.atom_to_type[iat];
-            for jat in 0..nat {
-                let jt = self.atom_to_type[jat];
-                for iref in 0..get_nref(self.elements[iat]) {
-                    for jref in 0..get_nref(self.elements[jat]) {
-                        let idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
-                        c6_atm[iat][jat] = &c6_atm[iat][jat]
-                            + &(&gw0[iat][iref] * &gw0[jat][jref] * self.c6_ref_flat[idx]);
-                    }
-                }
-            }
-        }
-        let mut energy = D::from_re(0.0);
-        // two-body
-        let cutoff2 = D4_DISP2_CUTOFF * D4_DISP2_CUTOFF;
-        for iat in 0..nat {
-            let iz = self.elements[iat] as usize;
-            for jat in 0..nat {
-                if jat == iat {
-                    continue;
-                }
-                let jz = self.elements[jat] as usize;
-                let dx = &pos[iat][0] - &pos[jat][0];
-                let dy = &pos[iat][1] - &pos[jat][1];
-                let dz = &pos[iat][2] - &pos[jat][2];
-                let r2 = &dx * &dx + &dy * &dy + &dz * &dz;
-                if r2.re > cutoff2 || r2.re < 1e-15 {
-                    continue;
-                }
-                let rrij = 3.0 * R4R2[iz - 1] * R4R2[jz - 1];
-                let r0 = self.damping.a1 * rrij.sqrt() + self.damping.a2;
-                let t6 = D::from_re(1.0) / (r2.powf(3.0) + D::from_re(r0.powi(6)));
-                let t8 = D::from_re(1.0) / (r2.powf(4.0) + D::from_re(r0.powi(8)));
-                let de =
-                    -(D::from_re(self.damping.s6) * t6 + D::from_re(self.damping.s8 * rrij) * t8);
-                for iref in 0..get_nref(self.elements[iat]) {
-                    for jref in 0..get_nref(self.elements[jat]) {
-                        energy = &energy
-                            + &(D::from_re(0.5)
-                                * &gw[iat][iref]
-                                * &de
-                                * &c6[iat][jat]
-                                * &gw[jat][jref]);
-                    }
-                }
-            }
-        }
-        if include_atm {
-            // ATM
-            let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
-            let alp3 = 16.0 / 3.0;
-            for iat in 0..nat {
-                let iz = self.elements[iat] as usize;
-                for jat in 0..iat {
-                    let jz = self.elements[jat] as usize;
-                    let r0ij = self.damping.a1 * (3.0 * R4R2[iz - 1] * R4R2[jz - 1]).sqrt()
-                        + self.damping.a2;
-                    let vij = [
-                        &pos[jat][0] - &pos[iat][0],
-                        &pos[jat][1] - &pos[iat][1],
-                        &pos[jat][2] - &pos[iat][2],
-                    ];
-                    let r2ij = &vij[0] * &vij[0] + &vij[1] * &vij[1] + &vij[2] * &vij[2];
-                    if r2ij.re > cutoff2 || r2ij.re < 1e-15 {
-                        continue;
-                    }
-                    for kat in 0..jat {
-                        let kz = self.elements[kat] as usize;
-                        let c9 = D::from_re(-self.damping.s9)
-                            * (c6_atm[iat][jat].clone()
-                                * c6_atm[iat][kat].clone()
-                                * c6_atm[jat][kat].clone())
-                            .sqrt();
-                        let r0ik = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[iz - 1]).sqrt()
-                            + self.damping.a2;
-                        let r0jk = self.damping.a1 * (3.0 * R4R2[kz - 1] * R4R2[jz - 1]).sqrt()
-                            + self.damping.a2;
-                        let r0 = r0ij * r0ik * r0jk;
-                        let triple = triple_scale(iat, jat, kat);
-                        let vik = [
-                            &pos[kat][0] - &pos[iat][0],
-                            &pos[kat][1] - &pos[iat][1],
-                            &pos[kat][2] - &pos[iat][2],
-                        ];
-                        let r2ik = &vik[0] * &vik[0] + &vik[1] * &vik[1] + &vik[2] * &vik[2];
-                        if r2ik.re > cutoff2 || r2ik.re < 1e-15 {
-                            continue;
-                        }
-                        let vjk = [&vik[0] - &vij[0], &vik[1] - &vij[1], &vik[2] - &vij[2]];
-                        let r2jk = &vjk[0] * &vjk[0] + &vjk[1] * &vjk[1] + &vjk[2] * &vjk[2];
-                        if r2jk.re > cutoff2 || r2jk.re < 1e-15 {
-                            continue;
-                        }
-                        let r2 = &r2ij * &r2ik * &r2jk;
-                        let r1 = r2.sqrt();
-                        let r3 = &r2 * &r1;
-                        let r5 = &r3 * &r2;
-                        let ang = D::from_re(0.375)
-                            * (&r2ij + &r2jk - &r2ik)
-                            * (&r2ij - &r2jk + &r2ik)
-                            * (-&r2ij + &r2jk + &r2ik)
-                            / r5
-                            + D::from_re(1.0) / r3;
-                        let ratio = D::from_re(r0) / r1;
-                        let fdmp = D::from_re(1.0)
-                            / (D::from_re(1.0) + D::from_re(6.0) * ratio.powf(alp3));
-                        energy = &energy - &(ang * fdmp * c9 * triple);
-                    }
-                }
-            }
-        }
-        let eps = energy.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
-        let mut gradient = vec![[0.0f64; 3]; nat];
-        for i in 0..nat {
+        let (e2, mut gradient, _) = self.get_energy_gradient(positions, charges);
+        let (e3, g3) = self.get_atm_energy_gradient(positions);
+        for (g, dg) in gradient.iter_mut().zip(g3) {
             for k in 0..3 {
-                gradient[i][k] = eps[(3 * i + k, 0)];
+                g[k] += dg[k];
             }
         }
-        (energy.re, gradient)
+        (e2 + e3, gradient)
+    }
+
+    /// Two-body-only gradient (ATM left to the caller).
+    pub fn get_two_body_gradient(
+        &self,
+        positions: &[[f64; 3]],
+        charges: &[f64],
+    ) -> (f64, Vec<[f64; 3]>) {
+        let (energy, gradient, _) = self.get_energy_gradient(positions, charges);
+        (energy, gradient)
     }
 
     /// D4 two-body dispersion energy and its nuclear gradient (Hartree/bohr),
     /// including the CN/weight response and the charge response of the
     /// reference weights.
     ///
-    /// `charges` are the atomic charges used by the D4 weighting. The CN
-    /// response is obtained from the analytic logistic-CN derivative; the
-    /// weight derivative with respect to CN/charge is a one-dimensional
-    /// central difference of the reference-weight kernel.
+    /// `charges` are the atomic charges used by the D4 weighting. The returned
+    /// gradient is the derivative of `get_energy(weight_references(charges))`
+    /// with respect to the Cartesian coordinates. The third return value is
+    /// dE/dq, for the caller's charge-response contraction.
     pub fn get_energy_gradient(
         &self,
         positions: &[[f64; 3]],
         charges: &[f64],
     ) -> (f64, Vec<[f64; 3]>, Vec<f64>) {
-        let energy = self.get_energy(&self.weight_references(charges));
-        let weights = self.weight_references(charges);
         let nat = self.nat;
-        let mref = self.mref;
-        let n_types = self.elem_types.len();
-        // dE/dw_i[iref]
+        let weights = self.weight_references(charges);
+        let (c6, dc6_dcn_i, dc6_dcn_j) = self.c6_and_dc6dcn_endpoints(&weights);
+
+        // dE/dq: contract the atomic reference-weight derivatives with the
+        // pair potential of every reference.  For
+        // E = 1/2 Σ_i v_i(q,CN) w_i(q,CN), the derivative is Σ_i v_i dw_i/dq.
         let mut vvec = vec![vec![0.0f64; MAX_REF]; nat];
+        let mref = self.mref;
         for iat in 0..nat {
-            let nref_i = get_nref(self.elements[iat]);
-            for iref in 0..nref_i {
+            for iref in 0..get_nref(self.elements[iat]) {
                 for jat in 0..nat {
-                    let nref_j = get_nref(self.elements[jat]);
-                    for jref in 0..nref_j {
+                    for jref in 0..get_nref(self.elements[jat]) {
                         let idx = ((iref * nat + iat) * mref + jref) * nat + jat;
                         vvec[iat][iref] += self.dispmat_flat[idx] * weights.gwvec[jat][jref];
                     }
                 }
             }
         }
-        // dE/dq and dE/dCN via 1-D central differences of the weight kernel.
-        let h = 1.0e-6;
-        let mut dq = vec![0.0f64; nat];
-        let mut dcn = vec![0.0f64; nat];
-        for iat in 0..nat {
-            let mut qp = charges.to_vec();
-            let mut qm = charges.to_vec();
-            qp[iat] += h;
-            qm[iat] -= h;
-            let ep = self.get_energy(&self.weight_references(&qp));
-            let em = self.get_energy(&self.weight_references(&qm));
-            dq[iat] = (ep - em) / (2.0 * h);
-            dcn[iat] = (0..get_nref(self.elements[iat]))
-                .map(|iref| vvec[iat][iref] * weights.dgwdcn[iat][iref])
-                .sum();
-        }
-        let dcn_dr = crate::hf::d3::coordination_numbers_exp_gradient(&self.elements, positions);
-        // Explicit geometry derivative of the BJ-damped dispersion matrix.
+        let dq: Vec<f64> = (0..nat)
+            .map(|iat| {
+                (0..get_nref(self.elements[iat]))
+                    .map(|iref| vvec[iat][iref] * weights.dgwdq[iat][iref])
+                    .sum()
+            })
+            .collect();
+
+        let mut energy = 0.0f64;
         let mut gradient = vec![[0.0f64; 3]; nat];
+        let mut dedcn = vec![0.0f64; nat];
         let cutoff2 = D4_DISP2_CUTOFF * D4_DISP2_CUTOFF;
         for iat in 0..nat {
             let iz = self.elements[iat] as usize;
-            let it = self.atom_to_type[iat];
-            for jat in 0..nat {
-                if jat >= iat {
-                    continue;
-                }
+            for jat in 0..iat {
                 let jz = self.elements[jat] as usize;
-                let jt = self.atom_to_type[jat];
                 let dx = positions[iat][0] - positions[jat][0];
                 let dy = positions[iat][1] - positions[jat][1];
                 let dz = positions[iat][2] - positions[jat][2];
@@ -1208,48 +949,47 @@ impl D4Model {
                 if r2 > cutoff2 || r2 < 1e-15 {
                     continue;
                 }
-                let nref_i = get_nref(self.elements[iat]);
-                let nref_j = get_nref(self.elements[jat]);
-                let mut c6sum = 0.0;
-                for iref in 0..nref_i {
-                    for jref in 0..nref_j {
-                        let c6_idx = (it * n_types + jt) * mref * mref + iref * mref + jref;
-                        c6sum += weights.gwvec[iat][iref]
-                            * weights.gwvec[jat][jref]
-                            * self.c6_ref_flat[c6_idx];
-                    }
-                }
                 let rrij = 3.0 * R4R2[iz - 1] * R4R2[jz - 1];
                 let r0 = self.damping.a1 * rrij.sqrt() + self.damping.a2;
-                let r23 = r2.powi(3);
-                let r24 = r2.powi(4);
-                let d6 = r23 + r0.powi(6);
-                let d8 = r24 + r0.powi(8);
-                let dde_dr2 = self.damping.s6 * 3.0 * r2 * r2 / (d6 * d6)
-                    + self.damping.s8 * rrij * 4.0 * r2 * r2 * r2 / (d8 * d8);
-                let de_dr2 = c6sum * dde_dr2;
-                for k in 0..3 {
-                    let d = de_dr2 * 2.0 * [dx, dy, dz][k];
-                    gradient[iat][k] += d;
-                    gradient[jat][k] -= d;
-                }
+                let t6 = 1.0 / (r2.powi(3) + r0.powi(6));
+                let t8 = 1.0 / (r2.powi(4) + r0.powi(8));
+                let edisp = self.damping.s6 * t6 + self.damping.s8 * rrij * t8;
+                let c6ij = c6[jat * nat + iat];
+                energy -= c6ij * edisp;
+
+                let d6 = -3.0 * r2 * r2 * t6 * t6;
+                let d8 = -4.0 * r2 * r2 * r2 * t8 * t8;
+                let d_edisp_dr2 = self.damping.s6 * d6 + self.damping.s8 * rrij * d8;
+                let d_e_dr2 = -c6ij * d_edisp_dr2;
+                let force = 2.0 * d_e_dr2;
+                gradient[iat][0] += force * dx;
+                gradient[iat][1] += force * dy;
+                gradient[iat][2] += force * dz;
+                gradient[jat][0] -= force * dx;
+                gradient[jat][1] -= force * dy;
+                gradient[jat][2] -= force * dz;
+
+                dedcn[iat] -= edisp * dc6_dcn_i[jat * nat + iat];
+                dedcn[jat] -= edisp * dc6_dcn_j[jat * nat + iat];
             }
         }
-        for i in 0..nat {
-            for k in 0..3 {
-                gradient[i][k] += dcn[i] * dcn_dr[i][k];
-            }
-        }
+        self.add_cn_gradient(positions, &dedcn, &mut gradient);
         (energy, gradient, dq)
     }
 
-    /// C6 matrix and its derivative w.r.t. the D4 coordination numbers.
-    fn c6_and_dc6dcn(&self, weights: &D4Weights) -> (Vec<f64>, Vec<f64>) {
+    /// C6 matrix and the derivatives of each pair with respect to the two
+    /// endpoint coordination numbers.
+    ///
+    /// `dc_i[j * nat + i]` is ∂C6(i,j)/∂CN_i and `dc_j[j * nat + i]` is
+    /// ∂C6(i,j)/∂CN_j.  Keeping the endpoints separate is required by the CN
+    /// chain rule; summing them first assigns the wrong response to each atom.
+    fn c6_and_dc6dcn_endpoints(&self, weights: &D4Weights) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
         let nat = self.nat;
         let n_types = self.elem_types.len();
         let mref = MAX_REF;
         let mut c6 = vec![0.0f64; nat * nat];
-        let mut dc6 = vec![0.0f64; nat * nat];
+        let mut dc_i = vec![0.0f64; nat * nat];
+        let mut dc_j = vec![0.0f64; nat * nat];
         for iat in 0..nat {
             let it = self.atom_to_type[iat];
             for jat in 0..nat {
@@ -1261,31 +1001,31 @@ impl D4Model {
                         let wi = weights.gwvec[iat][iref];
                         let wj = weights.gwvec[jat][jref];
                         c6[jat * nat + iat] += wi * wj * c;
-                        dc6[jat * nat + iat] +=
-                            (weights.dgwdcn[iat][iref] * wj + wi * weights.dgwdcn[jat][jref]) * c;
+                        dc_i[jat * nat + iat] += weights.dgwdcn[iat][iref] * wj * c;
+                        dc_j[jat * nat + iat] += wi * weights.dgwdcn[jat][jref] * c;
                     }
                 }
             }
         }
-        (c6, dc6)
+        (c6, dc_i, dc_j)
     }
 
-    /// D4 coordination-number gradient for the erf counting function.
-    fn d4_cn_gradient(&self, positions: &[[f64; 3]]) -> Vec<[f64; 3]> {
+    /// Add the CN chain-rule term to a Cartesian gradient.
+    ///
+    /// Every pair contributes to both endpoint CNs.  Keeping the pair
+    /// contraction explicit avoids the common mistake of differentiating a
+    /// single per-atom CN vector twice.
+    fn add_cn_gradient(&self, positions: &[[f64; 3]], dedcn: &[f64], gradient: &mut [[f64; 3]]) {
         let nat = self.nat;
         let ka = 7.5f64;
         let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
-        let mut grad = vec![[0.0f64; 3]; nat];
         for i in 0..nat {
             let zi = self.elements[i] as usize;
             if zi == 0 || zi > MAX_ELEM {
                 continue;
             }
             let rc_i = COVRAD_D3[zi - 1];
-            for j in 0..nat {
-                if i == j {
-                    continue;
-                }
+            for j in (i + 1)..nat {
                 let zj = self.elements[j] as usize;
                 if zj == 0 || zj > MAX_ELEM {
                     continue;
@@ -1303,16 +1043,15 @@ impl D4Model {
                 let h = 1.0e-6;
                 let derf = (erf(arg + h) - erf(arg - h)) / (2.0 * h);
                 let dcn_dr = 0.5 * derf * (-ka / rc) * en_factor(zi as u8, zj as u8);
-                let scale = dcn_dr / r;
-                grad[i][0] += scale * dx;
-                grad[i][1] += scale * dy;
-                grad[i][2] += scale * dz;
-                grad[j][0] -= scale * dx;
-                grad[j][1] -= scale * dy;
-                grad[j][2] -= scale * dz;
+                let scale = (dedcn[i] + dedcn[j]) * dcn_dr / r;
+                gradient[i][0] += scale * dx;
+                gradient[i][1] += scale * dy;
+                gradient[i][2] += scale * dz;
+                gradient[j][0] -= scale * dx;
+                gradient[j][1] -= scale * dy;
+                gradient[j][2] -= scale * dz;
             }
         }
-        grad
     }
 
     /// Analytic D4 ATM gradient following the dftd4 ATM derivative.
@@ -1320,8 +1059,7 @@ impl D4Model {
         let nat = self.nat;
         let zero = vec![0.0f64; nat];
         let w = self.weight_references(&zero);
-        let (c6, dc6dcn) = self.c6_and_dc6dcn(&w);
-        let dcn_dr = self.d4_cn_gradient(positions);
+        let (c6, dc6_dcn_i, dc6_dcn_j) = self.c6_and_dc6dcn_endpoints(&w);
         let cutoff2 = D4_CN_CUTOFF * D4_CN_CUTOFF;
         let alp = 16.0;
         let alp3 = alp / 3.0;
@@ -1388,23 +1126,19 @@ impl D4Model {
                     let d_e = ang * fdmp * c9 * triple;
                     energy -= d_e;
                     let mut dg = [[0.0f64; 3]; 3];
-                    for (idx, (a, b, r2ab, vab)) in [
-                        (iat, jat, r2ij, vij),
-                        (iat, kat, r2ik, vik),
-                        (jat, kat, r2jk, vjk),
+                    for (idx, (r2ab, r2p, r2q, vab)) in [
+                        (r2ij, r2jk, r2ik, vij),
+                        (r2ik, r2jk, r2ij, vik),
+                        (r2jk, r2ik, r2ij, vjk),
                     ]
                     .iter()
                     .enumerate()
                     {
-                        let _ = (a, b);
                         let dang = -0.375
                             * (r2ab.powi(3)
-                                + r2ab.powi(2) * (r2jk + r2ik)
-                                + r2ab
-                                    * (3.0 * r2jk.powi(2)
-                                        + 2.0 * r2jk * r2ik
-                                        + 3.0 * r2ik.powi(2))
-                                - 5.0 * (r2jk - r2ik).powi(2) * (r2jk + r2ik))
+                                + r2ab.powi(2) * (r2p + r2q)
+                                + r2ab * (3.0 * r2p.powi(2) + 2.0 * r2p * r2q + 3.0 * r2q.powi(2))
+                                - 5.0 * (r2p - r2q).powi(2) * (r2p + r2q))
                             / r5;
                         let coef = c9 * (-dang * fdmp + ang * dfdmp) / r2ab;
                         dg[idx] = [coef * vab[0], coef * vab[1], coef * vab[2]];
@@ -1416,30 +1150,24 @@ impl D4Model {
                     }
                     dedcn[iat] -= d_e
                         * 0.5
-                        * (dc6dcn[jat * nat + iat] / c6ij + dc6dcn[kat * nat + iat] / c6ik);
+                        * (dc6_dcn_i[jat * nat + iat] / c6ij + dc6_dcn_i[kat * nat + iat] / c6ik);
                     dedcn[jat] -= d_e
                         * 0.5
-                        * (dc6dcn[iat * nat + jat] / c6ij + dc6dcn[kat * nat + jat] / c6jk);
+                        * (dc6_dcn_j[jat * nat + iat] / c6ij + dc6_dcn_i[kat * nat + jat] / c6jk);
                     dedcn[kat] -= d_e
                         * 0.5
-                        * (dc6dcn[iat * nat + kat] / c6ik + dc6dcn[jat * nat + kat] / c6jk);
+                        * (dc6_dcn_j[kat * nat + iat] / c6ik + dc6_dcn_j[kat * nat + jat] / c6jk);
                 }
             }
         }
-        for i in 0..nat {
-            for k in 0..3 {
-                gradient[i][k] += dedcn[i] * dcn_dr[i][k];
-            }
-        }
+        self.add_cn_gradient(positions, &dedcn, &mut gradient);
         (energy, gradient)
     }
 
     /// D4 ATM energy and its nuclear gradient (Hartree/bohr).
     ///
-    /// The triple-distance part is differentiated analytically with a
-    /// three-variable forward-mode dual number. The reference weights/C6
-    /// coefficients are held at the model's stored coordination numbers; the
-    /// caller is responsible for rebuilding the model when CN changes.
+    /// The triple-distance geometry and the endpoint C6/CN response are
+    /// differentiated analytically; no displaced model is evaluated.
     pub fn get_atm_energy_gradient(&self, positions: &[[f64; 3]]) -> (f64, Vec<[f64; 3]>) {
         self.atm_gradient_analytic(positions)
     }
@@ -1468,7 +1196,7 @@ mod gradient_tests {
         let mut minus = positions.to_vec();
         minus[0][1] -= h;
         let reference = (model.get_atm_energy(&plus) - model.get_atm_energy(&minus)) / (2.0 * h);
-        assert!((gradient[0][1] - reference).abs() < 1e-9);
+        assert!((gradient[0][1] - reference).abs() < 1e-10);
     }
     #[test]
     fn two_body_gradient_matches_rebuilt_model_finite_difference() {
@@ -1495,7 +1223,7 @@ mod gradient_tests {
                 minus[atom][axis] -= h;
                 let fd = (energy_at(&plus) - energy_at(&minus)) / (2.0 * h);
                 assert!(
-                    (gradient[atom][axis] - fd).abs() < 1e-6,
+                    (gradient[atom][axis] - fd).abs() < 1e-8,
                     "two-body {atom},{axis}: {} vs {fd}",
                     gradient[atom][axis]
                 );
@@ -1528,7 +1256,7 @@ mod gradient_tests {
                 minus[atom][axis] -= h;
                 let fd = (energy_at(&plus) - energy_at(&minus)) / (2.0 * h);
                 assert!(
-                    (gradient[atom][axis] - fd).abs() < 1e-6,
+                    (gradient[atom][axis] - fd).abs() < 1e-8,
                     "water {atom},{axis}: {} vs {fd}",
                     gradient[atom][axis]
                 );
@@ -1561,7 +1289,7 @@ mod gradient_tests {
         }
     }
     #[test]
-    fn dual_full_d4_gradient_matches_rebuilt_model_fd() {
+    fn full_d4_gradient_matches_rebuilt_model_fd() {
         let elements = [6u8, 8, 1, 1];
         let positions = [
             [0.0, 0.0, 0.0],
@@ -1571,7 +1299,7 @@ mod gradient_tests {
         ];
         let charges = [0.2f64, -0.15, 0.05, 0.05];
         let model = D4Model::new(&elements, &positions);
-        let (_, grad) = model.get_energy_and_atm_gradient_dual(&positions, &charges);
+        let (_, grad) = model.get_energy_and_atm_gradient(&positions, &charges);
         let energy_at = |p: &[[f64; 3]]| {
             let m = D4Model::new(&elements, p);
             m.get_energy(&m.weight_references(&charges)) + m.get_atm_energy(p)
@@ -1585,15 +1313,15 @@ mod gradient_tests {
                 minus[atom][axis] -= h;
                 let fd = (energy_at(&plus) - energy_at(&minus)) / (2.0 * h);
                 assert!(
-                    (grad[atom][axis] - fd).abs() < 1e-6,
-                    "dual {atom},{axis}: {} vs {fd}",
+                    (grad[atom][axis] - fd).abs() < 1e-8,
+                    "full D4 {atom},{axis}: {} vs {fd}",
                     grad[atom][axis]
                 );
             }
         }
     }
     #[test]
-    fn dual_full_d4_gradient_benzene_gfn2_charges() {
+    fn full_d4_gradient_benzene_gfn2_charges() {
         let mut positions_ang = Vec::new();
         for k in 0..6 {
             let a = std::f64::consts::PI * k as f64 / 3.0;
@@ -1609,7 +1337,7 @@ mod gradient_tests {
             .map(|p| [p[0] * b2a, p[1] * b2a, p[2] * b2a])
             .collect();
         let model = D4Model::new(&elements, &positions);
-        let (_, grad) = model.get_energy_and_atm_gradient_dual(&positions, &charges);
+        let (_, grad) = model.get_energy_and_atm_gradient(&positions, &charges);
         let energy_at = |p: &[[f64; 3]]| {
             let m = D4Model::new(&elements, p);
             m.get_energy(&m.weight_references(&charges)) + m.get_atm_energy(p)
@@ -1626,9 +1354,44 @@ mod gradient_tests {
                 worst = worst.max((grad[atom][axis] - fd).abs());
             }
         }
-        eprintln!("benzene dual D4 worst {worst:.3e}");
-        assert!(worst < 1e-5, "{worst}");
+        eprintln!("benzene full D4 worst {worst:.3e}");
+        assert!(worst < 1e-8, "{worst}");
     }
+    #[test]
+    fn atm_gradient_matches_rebuilt_model_on_long_alkane() {
+        let conf = crate::embed("CCCCCCCCCCCCCCCC", 42);
+        let positions: Vec<[f64; 3]> = conf
+            .coords
+            .chunks_exact(3)
+            .map(|c| {
+                [
+                    c[0] * 1.889_726_124_625_770_2,
+                    c[1] * 1.889_726_124_625_770_2,
+                    c[2] * 1.889_726_124_625_770_2,
+                ]
+            })
+            .collect();
+        let model = D4Model::new(&conf.elements, &positions);
+        let (_, gradient) = model.get_atm_energy_gradient(&positions);
+        let h = 1.0e-4;
+        for atom in 0..conf.elements.len() {
+            for axis in 0..3 {
+                let mut plus = positions.clone();
+                let mut minus = positions.clone();
+                plus[atom][axis] += h;
+                minus[atom][axis] -= h;
+                let mp = D4Model::new(&conf.elements, &plus);
+                let mm = D4Model::new(&conf.elements, &minus);
+                let fd = (mp.get_atm_energy(&plus) - mm.get_atm_energy(&minus)) / (2.0 * h);
+                assert!(
+                    (gradient[atom][axis] - fd).abs() < 1e-8,
+                    "alkane {atom},{axis}: {} vs {fd}",
+                    gradient[atom][axis]
+                );
+            }
+        }
+    }
+
     #[test]
     fn two_body_charge_gradient_benzene_gfn2() {
         let mut pos_ang = Vec::new();

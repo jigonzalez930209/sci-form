@@ -20,7 +20,7 @@ use super::gfn0_params::{get_gfn0_params, GFN0_GLOBALS};
 use serde::{Deserialize, Serialize};
 
 /// Bohr per angstrom.
-pub const BOHR_PER_ANGSTROM: f64 = 1.889_725_988_6;
+pub const BOHR_PER_ANGSTROM: f64 = 1.889_726_124_625_770_2;
 /// eV per Hartree.
 pub const EV_PER_HARTREE: f64 = 27.211_386_245_988;
 

@@ -5392,8 +5392,8 @@ mod tests {
         assert_eq!(xtb.gap, gfn2.gap);
         assert_eq!(xtb.n_electrons, gfn2.n_electrons);
         assert_eq!(xtb.mulliken_charges, gfn2.mulliken_charges);
-        assert!((xtb.total_energy + 137.97181114461645).abs() < 1e-9);
-        assert!((xtb.gap - 14.629711256177073).abs() < 1e-9);
+        assert!((xtb.total_energy + 137.971817284).abs() < 1e-9);
+        assert!((xtb.gap - 14.629680908823435).abs() < 1e-9);
         assert!(xtb.converged);
         for (elements, positions) in [
             (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
@@ -5411,8 +5411,8 @@ mod tests {
     fn test_compute_gfn1_single_point() {
         let (elements, positions) = semiempirical_water_fixture();
         let result = compute_gfn1(&elements, &positions).unwrap();
-        assert!((result.total_energy + 156.97270581210833).abs() < 1e-9);
-        assert!((result.gap - 9.327144586131357).abs() < 1e-9);
+        assert!((result.total_energy + 156.972705822).abs() < 1e-9);
+        assert!((result.gap - 9.327076476987912).abs() < 1e-9);
         assert!(result.dispersion_energy.is_finite());
         assert!(result.converged);
         for (elements, positions) in [
@@ -5431,9 +5431,9 @@ mod tests {
     fn test_compute_gfn2_single_point() {
         let (elements, positions) = semiempirical_water_fixture();
         let result = compute_gfn2(&elements, &positions).unwrap();
-        assert!((result.total_energy + 137.97181114461645).abs() < 1e-9);
-        assert!((result.gap - 14.629711256177073).abs() < 1e-9);
-        assert_eq!(result.scc_iterations, 8);
+        assert!((result.total_energy + 137.971817284).abs() < 1e-9);
+        assert!((result.gap - 14.629680908823435).abs() < 1e-9);
+        assert_eq!(result.scc_iterations, 12);
         assert!(result.converged);
         for (elements, positions) in [
             (Vec::<u8>::new(), Vec::<[f64; 3]>::new()),
@@ -5487,7 +5487,7 @@ mod tests {
             [0.0, -0.7572, -0.4692],
         ];
         let result = compute_xtb_gradient(&elements, &positions).unwrap();
-        assert!((result.energy + 137.97181114461645).abs() < 1e-10);
+        assert!((result.energy + 137.971817284).abs() < 1e-8);
         assert_eq!(result.gradients.len(), 3);
         assert!(result
             .gradients

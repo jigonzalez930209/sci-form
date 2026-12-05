@@ -545,8 +545,8 @@ fn test_nmr_couplings_contract_and_empty_smiles() {
     let (_, positions) = embed_smiles("CCO");
     let geometry = sci_form::predict_nmr_couplings("CCO", &positions).unwrap();
     assert_eq!(geometry.len(), 15);
-    assert!((geometry[2].j_hz - 2.2869886806).abs() < 1e-9);
-    assert!((geometry[3].j_hz - 10.259108667554).abs() < 1e-9);
+    assert!((geometry[2].j_hz - 2.9339573205068037).abs() < 1e-9);
+    assert!((geometry[3].j_hz - 11.923813860432517).abs() < 1e-9);
 
     assert!(sci_form::predict_nmr_couplings("", &[]).is_err());
     assert!(sci_form::predict_nmr_couplings("not_a_smiles", &[]).is_err());

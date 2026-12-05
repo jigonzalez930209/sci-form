@@ -49,3 +49,11 @@ names items from every domain; the reusable parsing helpers are re-exported by
 
 The facade preserves every previous `sci_form::*` path; this is verified by
 `tests/stage4_facade_parity.rs`.
+
+## Formal status of the blueprint edges
+
+The three edges above are the minimal acyclic realization of the blueprint's
+intended ownership.  Inverting any of them creates a compile-time dependency
+cycle, so the actual graph in this document is authoritative.  The facade keeps
+the public module paths stable regardless of which sub-crate owns the
+implementation.

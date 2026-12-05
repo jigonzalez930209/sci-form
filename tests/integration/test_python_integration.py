@@ -1366,7 +1366,7 @@ def test_xtb_gradient():
     water = [8, 1, 1]
     coords = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
     result = sci_form.compute_xtb_gradient(water, coords)
-    assert result.energy == pytest.approx(-137.97181114461645, abs=1e-10)
+    assert result.energy == pytest.approx(-137.97181728423735, abs=1e-10)
     assert len(result.gradients) == 3
     assert all(finite(*g) for g in result.gradients)
     for dimension in range(3):

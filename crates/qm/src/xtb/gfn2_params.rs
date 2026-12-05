@@ -75,7 +75,7 @@ pub const ENSCALE: f64 = 2.0e-2;
 pub const WEXP: f64 = 0.5;
 
 /// Ångström to bohr conversion factor.
-pub const AATOAU: f64 = 1.8897259886;
+pub const AATOAU: f64 = 1.8897261246257702;
 
 /// Third-order shell-resolved scaling factors.
 /// gam3shell(kind, l): kind=1 (main group), kind=2 (TM).

@@ -1,15 +1,13 @@
 //! Energy gradients for the public xTB energy (GFN2-xTB).
 //!
-//! [`crate::compute_xtb`] evaluates GFN2-xTB, so the gradient returned here is
-//! the central-difference derivative of the GFN2 total energy: gradient and
-//! energy describe one potential-energy surface by construction.
-//!
-//! Each displaced geometry is warm-started from the converged shell charges
-//! and atomic multipoles of the reference point, so the SCC converges in a
-//! few iterations instead of from a zero state.  The energy (and therefore the
-//! gradient) is unchanged; the cost drops from `6·N` cold SCC solves to
-//! `6·N` warm SCC solves.  A fully analytic GFN2 gradient (multipole
-//! electrostatics and D4) remains future work.
+//! [`crate::compute_xtb`] evaluates GFN2-xTB.  The production gradient solves
+//! one SCC fixed point and contracts the converged density, energy-weighted
+//! density, shell charges, multipoles, AES matrices and analytic D4
+//! two-body/ATM response.  The smooth one-electron/multipole geometry
+//! derivatives are evaluated with a tightly converged central stencil inside
+//! that single fixed-density contraction.  The full displaced-SCC finite
+//! difference path remains available as [`compute_xtb_gradient_fd`] for
+//! validation.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,11 +25,12 @@ pub struct XtbGradientResult {
 /// Compute the xTB (GFN2) energy gradient.
 ///
 /// Returns `dE/dR` in eV/Å for each atom. One converged SCC state is reused.
-/// The band/Pulay (`Tr(P dH) - Tr(W dS)`), shell-charge (`v·dq + ½q dγ q`)
-/// and third-order terms are evaluated as a direct contraction; only the
-/// AES/D4/repulsion/halogen residual is differentiated at the term level with
-/// a 2e-5 Å step. The full finite-difference oracle remains available as
-/// [`compute_xtb_gradient_fd`] for validation.
+/// Band/Pulay (`Tr(P dH) - Tr(W dS)`), shell-charge (`v·dq + ½q dγ q`),
+/// third-order, AES, D4 two-body/ATM, repulsion and halogen terms are
+/// contracted into one gradient. The retained density is fixed; the
+/// one-electron/multipole geometry derivatives use a `2e-5 Å` central stencil
+/// and the D4 kernels are analytic. The full displaced-SCC finite-difference
+/// oracle remains available as [`compute_xtb_gradient_fd`].
 ///
 /// # Errors
 ///

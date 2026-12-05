@@ -1,9 +1,9 @@
 # Stage 3 → 4 Architectural Blueprint: Modular Workspace & Competitive Physics (`v3.0`)
 
-> **Status:** Implemented on branch `dev` and **explicitly accepted by the
-> user on 2026-12-04** with the limitations in
-> [`docs/stage-4-implementation.md`](./stage-4-implementation.md#accepted-v30-deviation-closure)
-> (D4 residual wiring, tblite tolerance, workspace DAG mapping).
+> **Status:** Implemented on branch `dev`. Workstream B closure (D4 two-body/ATM
+> wiring, five-point parity, tblite energy-surface parity) and the measured
+> residuals are recorded in
+> [`docs/stage-4-implementation.md`](./stage-4-implementation.md#workstream-b-closure).
 > **Parent roadmap:** [`docs/maturity-roadmap.md`](./maturity-roadmap.md)
 
 ## Overview

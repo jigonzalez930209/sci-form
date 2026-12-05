@@ -453,7 +453,7 @@ fn dos_multimethod_reports_lowercase_methods_and_validates_inputs() {
     let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
     for (method, gap) in [
         ("eht", 6.3626366667205545),
-        ("xtb", 14.629711256177073),
+        ("xtb", 14.629680908823435),
         ("hf3c", 27.11367030927162),
     ] {
         let out = Command::new(bin())

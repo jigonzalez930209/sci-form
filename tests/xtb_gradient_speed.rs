@@ -52,7 +52,7 @@ fn xtb_gradient_is_at_least_10x_faster_than_finite_differences() {
         "N={} engine={engine_time:.4}s fd={fd_time:.4}s speedup={speedup:.2}x max|Δg|={max_error:.3e}",
         conformer.num_atoms
     );
-    assert!(max_error < 2e-3, "parity lost: {max_error:.3e}");
+    assert!(max_error < 1e-6, "parity lost: {max_error:.3e}");
     assert!(
         speedup >= 10.0,
         "gradient engine speedup {speedup:.2}x is below the 10x gate"

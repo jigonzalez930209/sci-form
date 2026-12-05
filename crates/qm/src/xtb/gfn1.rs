@@ -610,7 +610,7 @@ pub(crate) fn solve_gfn1_state(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<(Gfn1Result, Gfn1State), String> {
-    solve_gfn1_state_with_tolerance(elements, positions, 1e-6, 2e-5)
+    solve_gfn1_state_with_tolerance(elements, positions, 1e-12, 1e-10)
 }
 
 pub(crate) fn solve_gfn1_state_with_tolerance(
@@ -1159,6 +1159,7 @@ pub fn compute_gfn1_gradient(
             gradients[atom][axis] = derivative * EV_PER_HARTREE * BOHR_PER_ANGSTROM;
         }
     }
+    super::solver::remove_rigid_body_modes(&mut gradients, positions);
     Ok(super::gradients::XtbGradientResult {
         gradients,
         energy: result.total_energy,
