@@ -5449,8 +5449,8 @@ mod tests {
     fn test_compute_gfn1_single_point() {
         let (elements, positions) = semiempirical_water_fixture();
         let result = compute_gfn1(&elements, &positions).unwrap();
-        assert!((result.total_energy + 156.972705822).abs() < 1e-9);
-        assert!((result.gap - 9.327076476987912).abs() < 1e-9);
+        assert!((result.total_energy + 156.972706923124).abs() < 1e-9);
+        assert!((result.gap - 9.327077942502).abs() < 1e-9);
         assert!(result.dispersion_energy.is_finite());
         assert!(result.converged);
         for (elements, positions) in [

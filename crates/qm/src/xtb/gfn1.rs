@@ -28,8 +28,8 @@ use crate::hf::d3::{compute_d3_energy_with_params, coordination_numbers_exp, D3P
 use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
 
-/// Electronic temperature in Hartree (tblite default, ≈300 K).
-const ELECTRONIC_KT: f64 = 9.500e-4;
+/// Electronic temperature in Hartree (tblite's 300 K default).
+const ELECTRONIC_KT: f64 = 300.0 * 3.166808578545117e-6;
 
 fn default_energy_unit_ev() -> String {
     "eV".to_string()

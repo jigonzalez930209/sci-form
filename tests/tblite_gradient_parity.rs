@@ -72,7 +72,7 @@ fn gradients_match_tblite_energy_fixtures() {
         "worst tblite energy-gradient parity {worst_fd:.3e} eV/Å (native API {worst_api:.3e})"
     );
     assert!(
-        worst_fd < 2e-5,
+        worst_fd < 1e-6,
         "worst tblite energy-gradient parity {worst_fd:.3e}"
     );
     assert!(

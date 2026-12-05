@@ -254,7 +254,7 @@ static GFN1_TABLE: [Gfn1ElementParams; 86] = [
         kcn: [0.005159246975, -0.001971956293, 0.0],
         shpoly: [-0.13729047, -0.04453341, 0.0],
         refocc: [2.0, 4.0, 0.0],
-        shell_hubbard: [1.0, 1.037461, 0.0],
+        shell_hubbard: [1.0, 1.0374608, 0.0],
         rep_alpha: 2.004253,
         rep_zeff: 5.171786,
         hubbard: 0.583349,

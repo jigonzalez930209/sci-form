@@ -132,7 +132,7 @@ Tests: `cargo test -p sci-form-core periodic_boundary` and
 
 ```bash
 cargo test --release --test xtb_analytical_gradients
-# 11 passed
+# 14 passed
 # GFN1 H2/water/methane/ethanol/benzene/ZnH/CuH/FeO: five-point max 1e-8 eV/Å
 # GFN2 water/ethanol/benzene/ZnH/CuH/FeO: five-point max 3.6e-9 eV/Å
 # charged H3O+/OH-: five-point < 1e-8 eV/Å
@@ -143,11 +143,11 @@ cargo test --release -p sci-form-qm --lib d4::gradient_tests
 # two-body, ATM, charge response, benzene and long-alkane rebuilt-model FD
 
 cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
-# N=50 engine=0.869s fd=9.265s speedup=10.66x max|Δg|=3.5e-7 eV/Å
+# N=50 engine=0.834s fd=8.852s speedup=10.61x max|Δg|=3.5e-7 eV/Å
 
 cargo test --release --test tblite_gradient_parity -- --nocapture
-# worst tblite energy-gradient parity 7.93e-6 eV/Å
-# (native tblite analytic API deviation 9.05e-4 eV/Å)
+# worst tblite energy-gradient parity 1.44e-7 eV/Å
+# (native tblite analytic API deviation 9.13e-4 eV/Å)
 ```
 
 | Gate | Result |
@@ -158,9 +158,9 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | Charged H3O+/OH- | five-point `< 1e-8 eV/Å` |
 | Transition-metal diatomics | ZnH/CuH/FeO five-point `< 1e-6 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
-| Speedup, N=50 | `10.66×` (gate `≥10×`) |
-| `tblite` energy-gradient parity | `7.93e-6 eV/Å` worst |
-| `tblite` native-gradient API | `9.05e-4 eV/Å`; not thermodynamically consistent |
+| Speedup, N=50 | `10.61×` (gate `≥10×`) |
+| `tblite` energy-gradient parity | `1.44e-7 eV/Å` worst (gate `<1e-6`) |
+| `tblite` native-gradient API | `9.13e-4 eV/Å`; not thermodynamically consistent |
 
 ### Why the tblite oracle is the energy derivative
 
@@ -174,11 +174,22 @@ both values:
 * `gradient_fd_ev_per_angstrom` — five-point derivative of the tblite total
   energy, the physical oracle used by the parity test.
 
-Against that energy surface the remaining absolute residual is `7.93e-6 eV/Å`
-(GFN1 ethanol; GFN2 worst is `7.6e-7`). The residual is in the GFN1
-integral/parameter surface, not in D4: our gradient matches our own total
-energy to `3.6e-9 eV/Å`, and the D4 kernels match rebuilt-model finite
-differences to `<1e-8`.
+Against that energy surface the worst absolute residual is `1.44e-7 eV/Å`
+(GFN1 ethanol; GFN2 worst is `1.43e-7`). The last GFN1 discrepancy was traced
+to three exact constants rather than to the analytic contraction:
+
+* the electronic temperature must be `300 K` in Hartree
+  (`3.166808578545117e-6` Ha/K), not the rounded `9.5e-4` Ha;
+* `GFN0_ATOMIC_RAD` must use mctc's CODATA-2018 `aatoau`; the previous table
+  was generated with the obsolete `0.529177249 Å` Bohr radius;
+* the oxygen shell hardness is `1.0374608`, not the rounded `1.037461`.
+
+With those values, the GFN1 H0 matrix matches tblite to `1.5e-10 Ha`, the SCC
+density to `5e-8`, and the energy-derivative parity clears the `<1e-6 eV/Å`
+gate. The native tblite gradient remains inconsistent with its own energy by
+`~9e-4 eV/Å` and is kept only as provenance. Our analytic gradient still
+matches our own total energy to `3.6e-9 eV/Å`, and the D4 kernels match
+rebuilt-model finite differences to `<1e-8`.
 
 ### Why this design
 
