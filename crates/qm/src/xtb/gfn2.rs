@@ -224,9 +224,19 @@ pub(crate) fn build_gfn2_basis_map(elements: &[u8]) -> Vec<(usize, usize, u8, u8
 /// molecules this function accepts, because the parameter lookup is
 /// validated before the calculation starts.
 pub fn solve_gfn2(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn2Result, String> {
+    solve_gfn2_charged(elements, positions, 0)
+}
+
+/// GFN2-xTB single point with an explicit total molecular charge.
+pub fn solve_gfn2_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<Gfn2Result, String> {
     solve_gfn2_inner(
         elements,
         positions,
+        charge,
         None,
         250,
         None,
@@ -249,6 +259,7 @@ pub fn solve_gfn2_warm(
     solve_gfn2_inner(
         elements,
         positions,
+        0,
         Some(initial),
         250,
         None,
@@ -278,10 +289,10 @@ pub struct Gfn2FixedState {
     pub ref_occ: Vec<f64>,
 }
 
-/// Solve GFN2 and retain density/multipoles for the closed-form gradient.
-pub(crate) fn solve_gfn2_with_state(
+pub(crate) fn solve_gfn2_with_state_charged(
     elements: &[u8],
     positions: &[[f64; 3]],
+    charge: i32,
 ) -> Result<(Gfn2Result, Gfn2State), String> {
     let mut state = Gfn2State {
         density: DMatrix::zeros(0, 0),
@@ -297,6 +308,7 @@ pub(crate) fn solve_gfn2_with_state(
     let result = solve_gfn2_inner(
         elements,
         positions,
+        charge,
         None,
         250,
         None,
@@ -318,6 +330,7 @@ pub(crate) fn solve_gfn2_fixed_terms(
     solve_gfn2_inner(
         elements,
         positions,
+        0,
         None,
         1,
         Some(fixed),
@@ -362,6 +375,7 @@ impl Gfn2FixedTerms {
 fn solve_gfn2_inner(
     elements: &[u8],
     positions: &[[f64; 3]],
+    charge: i32,
     initial: Option<&Gfn2WarmStart>,
     iteration_limit: usize,
     fixed: Option<&Gfn2FixedState>,
@@ -379,7 +393,14 @@ fn solve_gfn2_inner(
     let n_atoms = elements.len();
     let basis_map = build_gfn2_basis_map(elements);
     let n_basis = basis_map.len();
-    let n_electrons = gfn2_params::gfn2_electron_count(elements);
+    let neutral_electrons = gfn2_params::gfn2_electron_count(elements) as i32;
+    let n_electrons_i = neutral_electrons - charge;
+    if n_electrons_i <= 0 || n_electrons_i as usize > 2 * n_basis {
+        return Err(format!(
+            "GFN2-xTB charge {charge} gives invalid electron count {n_electrons_i}"
+        ));
+    }
+    let n_electrons = n_electrons_i as usize;
     let n_occ = n_electrons / 2;
     let debug_diag = std::env::var("GFN2_DEBUG").is_ok();
 
@@ -1850,7 +1871,16 @@ pub fn compute_gfn2_gradient_fixed_density(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<super::gradients::XtbGradientResult, String> {
-    let (_reference, state) = solve_gfn2_with_state(elements, positions)?;
+    compute_gfn2_gradient_fixed_density_charged(elements, positions, 0)
+}
+
+/// GFN2-xTB fixed-density gradient with an explicit total molecular charge.
+pub fn compute_gfn2_gradient_fixed_density_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<super::gradients::XtbGradientResult, String> {
+    let (_reference, state) = solve_gfn2_with_state_charged(elements, positions, charge)?;
     let fixed = Gfn2FixedState {
         density: state.density.clone(),
         energy_weighted_density: state.energy_weighted_density.clone(),
@@ -2003,7 +2033,7 @@ pub fn compute_gfn2_gradient_fixed_density(
         rows
     };
     super::solver::remove_rigid_body_modes(&mut gradients, positions);
-    let energy = solve_gfn2(elements, positions)?.total_energy;
+    let energy = solve_gfn2_charged(elements, positions, charge)?.total_energy;
     Ok(super::gradients::XtbGradientResult { gradients, energy })
 }
 

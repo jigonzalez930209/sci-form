@@ -7,7 +7,9 @@
 
 use sci_form::compute_gfn1;
 use sci_form::compute_xtb;
-use sci_form::xtb::gfn1::compute_gfn1_gradient;
+use sci_form::xtb::gfn1::{
+    compute_gfn1_gradient, compute_gfn1_gradient_charged, solve_gfn1_charged,
+};
 
 fn fd_gradient(elements: &[u8], positions: &[[f64; 3]], step: f64) -> Vec<[f64; 3]> {
     let mut gradient = vec![[0.0; 3]; elements.len()];
@@ -137,6 +139,85 @@ fn check_gfn2(name: &str, elements: &[u8], positions: &[[f64; 3]]) {
             "{name}: GFN2 net force {axis} = {net:.3e}"
         );
     }
+}
+
+fn check_gfn1_charged(name: &str, elements: &[u8], positions: &[[f64; 3]], charge: i32) {
+    let analytical = compute_gfn1_gradient_charged(elements, positions, charge).unwrap();
+    let h = 2e-4;
+    let mut numerical = vec![[0.0; 3]; elements.len()];
+    for atom in 0..elements.len() {
+        for axis in 0..3 {
+            let at = |delta: f64| {
+                let mut p = positions.to_vec();
+                p[atom][axis] += delta;
+                solve_gfn1_charged(elements, &p, charge)
+                    .unwrap()
+                    .total_energy
+            };
+            numerical[atom][axis] =
+                (-at(2.0 * h) + 8.0 * at(h) - 8.0 * at(-h) + at(-2.0 * h)) / (12.0 * h);
+        }
+    }
+    let max_error = analytical
+        .gradients
+        .iter()
+        .flatten()
+        .zip(numerical.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f64, f64::max);
+    eprintln!("{name} charged GFN1 max |g_analytic - g_fd| = {max_error:.3e} eV/Å");
+    assert!(
+        max_error < 1e-6,
+        "{name}: charged GFN1 max |g_analytic - g_fd| = {max_error:.3e} eV/Å"
+    );
+}
+
+fn check_gfn2_charged(name: &str, elements: &[u8], positions: &[[f64; 3]], charge: i32) {
+    let analytical =
+        sci_form::xtb::gradients::compute_xtb_gradient_charged(elements, positions, charge)
+            .unwrap();
+    let h = 2e-4;
+    let mut numerical = vec![[0.0; 3]; elements.len()];
+    for atom in 0..elements.len() {
+        for axis in 0..3 {
+            let at = |delta: f64| {
+                let mut p = positions.to_vec();
+                p[atom][axis] += delta;
+                sci_form::xtb::gfn2::solve_gfn2_charged(elements, &p, charge)
+                    .unwrap()
+                    .total_energy
+            };
+            numerical[atom][axis] =
+                (-at(2.0 * h) + 8.0 * at(h) - 8.0 * at(-h) + at(-2.0 * h)) / (12.0 * h);
+        }
+    }
+    let max_error = analytical
+        .gradients
+        .iter()
+        .flatten()
+        .zip(numerical.iter().flatten())
+        .map(|(a, b)| (a - b).abs())
+        .fold(0.0f64, f64::max);
+    eprintln!("{name} charged GFN2 max |g_engine - g_fd| = {max_error:.3e} eV/Å");
+    assert!(
+        max_error < 1e-6,
+        "{name}: charged GFN2 max |g_engine - g_fd| = {max_error:.3e} eV/Å"
+    );
+}
+
+#[test]
+fn charged_gradients_match_finite_differences() {
+    let hydronium = [
+        [0.0, 0.0, 0.10],
+        [0.95, 0.0, 0.0],
+        [-0.475, 0.823, 0.0],
+        [-0.475, -0.823, 0.0],
+    ];
+    let hydroxide = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0]];
+    check_gfn1_charged("H3O+", &[8, 1, 1, 1], &hydronium, 1);
+    check_gfn1_charged("OH-", &[8, 1], &hydroxide, -1);
+    check_gfn2_charged("H3O+", &[8, 1, 1, 1], &hydronium, 1);
+    check_gfn2_charged("OH-", &[8, 1], &hydroxide, -1);
 }
 
 #[test]

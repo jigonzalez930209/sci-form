@@ -272,6 +272,16 @@ pub use sci_form_qm::periodic;
 pub use sci_form_qm::periodic_linear;
 pub use sci_form_qm::pm3;
 pub use sci_form_qm::population;
+/// Compute GFN2-xTB gradients for a charged molecule (eV/Å).
+pub fn compute_xtb_gradient_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<xtb::XtbGradientResult, SciFormError> {
+    xtb::gradients::compute_xtb_gradient_charged(elements, positions, charge)
+        .map_err(SciFormError::from)
+}
+
 #[cfg(feature = "alpha-qmmm")]
 pub use sci_form_qm::qmmm;
 pub use sci_form_qm::rand_nla;
@@ -2268,6 +2278,15 @@ pub fn compute_gfn1(
     xtb::gfn1::solve_gfn1(elements, positions).map_err(SciFormError::from)
 }
 
+/// Compute a GFN1-xTB single point with an explicit total molecular charge.
+pub fn compute_gfn1_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<xtb::Gfn1Result, SciFormError> {
+    xtb::gfn1::solve_gfn1_charged(elements, positions, charge).map_err(SciFormError::from)
+}
+
 /// Compute a GFN2-xTB single point (electrical structure + total energy).
 ///
 /// This is the root-level entry point for the GFN2-xTB method; the
@@ -2296,6 +2315,15 @@ pub fn compute_gfn2(
     positions: &[[f64; 3]],
 ) -> Result<xtb::Gfn2Result, SciFormError> {
     xtb::gfn2::solve_gfn2(elements, positions).map_err(SciFormError::from)
+}
+
+/// Compute a GFN2-xTB single point with an explicit total molecular charge.
+pub fn compute_gfn2_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<xtb::Gfn2Result, SciFormError> {
+    xtb::gfn2::solve_gfn2_charged(elements, positions, charge).map_err(SciFormError::from)
 }
 
 /// Compute a generic xTB single point (electrical structure + total energy).
@@ -2355,6 +2383,16 @@ pub fn compute_gfn1_gradient(
     positions: &[[f64; 3]],
 ) -> Result<xtb::gradients::XtbGradientResult, SciFormError> {
     sci_form_qm::compute_gfn1_gradient(elements, positions)
+}
+
+/// Compute analytic GFN1-xTB nuclear gradients for a charged molecule (eV/Å).
+pub fn compute_gfn1_gradient_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<xtb::gradients::XtbGradientResult, SciFormError> {
+    xtb::gfn1::compute_gfn1_gradient_charged(elements, positions, charge)
+        .map_err(SciFormError::from)
 }
 
 /// Compute xTB (GFN2) energy gradients.

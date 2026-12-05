@@ -593,6 +593,16 @@ pub fn solve_gfn1(elements: &[u8], positions: &[[f64; 3]]) -> Result<Gfn1Result,
     solve_gfn1_state(elements, positions).map(|(result, _)| result)
 }
 
+/// GFN1-xTB single point with an explicit total molecular charge.
+pub fn solve_gfn1_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<Gfn1Result, String> {
+    solve_gfn1_state_with_tolerance(elements, positions, charge, 1e-12, 1e-10)
+        .map(|(result, _)| result)
+}
+
 /// State retained from a converged GFN1 calculation for analytic gradients.
 #[allow(dead_code)]
 pub(crate) struct Gfn1State {
@@ -611,12 +621,13 @@ pub(crate) fn solve_gfn1_state(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<(Gfn1Result, Gfn1State), String> {
-    solve_gfn1_state_with_tolerance(elements, positions, 1e-12, 1e-10)
+    solve_gfn1_state_with_tolerance(elements, positions, 0, 1e-12, 1e-10)
 }
 
 pub(crate) fn solve_gfn1_state_with_tolerance(
     elements: &[u8],
     positions: &[[f64; 3]],
+    charge: i32,
     energy_tolerance: f64,
     charge_tolerance: f64,
 ) -> Result<(Gfn1Result, Gfn1State), String> {
@@ -652,10 +663,17 @@ pub(crate) fn solve_gfn1_state_with_tolerance(
         return Err("No basis functions for GFN1-xTB".to_string());
     }
 
-    let n_electrons: usize = elements
+    let neutral_electrons: i32 = elements
         .iter()
-        .map(|&z| GFN1_NVALENCE[z as usize - 1] as usize)
+        .map(|&z| GFN1_NVALENCE[z as usize - 1] as i32)
         .sum();
+    let n_electrons_i = neutral_electrons - charge;
+    if n_electrons_i <= 0 || n_electrons_i as usize > 2 * n_basis {
+        return Err(format!(
+            "GFN1-xTB charge {charge} gives invalid electron count {n_electrons_i}"
+        ));
+    }
+    let n_electrons = n_electrons_i as usize;
     let n_occ = n_electrons / 2;
 
     // Coordination numbers: tblite `cn_count%exp` (kcn = 16, D3 covalent radii).
@@ -1020,7 +1038,25 @@ pub fn compute_gfn1_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<super::gradients::XtbGradientResult, String> {
-    let (result, state) = solve_gfn1_state_with_tolerance(elements, positions, 1e-12, 1e-10)?;
+    compute_gfn1_gradient_inner(elements, positions, 0)
+}
+
+/// Closed-form GFN1-xTB gradient with an explicit total molecular charge.
+pub fn compute_gfn1_gradient_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<super::gradients::XtbGradientResult, String> {
+    compute_gfn1_gradient_inner(elements, positions, charge)
+}
+
+fn compute_gfn1_gradient_inner(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<super::gradients::XtbGradientResult, String> {
+    let (result, state) =
+        solve_gfn1_state_with_tolerance(elements, positions, charge, 1e-12, 1e-10)?;
     let n_basis = state.basis.n_basis;
     let n_shells = state.shell_charges.len();
     let n_atoms = state.n_atoms;

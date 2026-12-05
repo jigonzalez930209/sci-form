@@ -44,6 +44,15 @@ pub fn compute_xtb_gradient(
     super::gfn2::compute_gfn2_gradient_fixed_density(elements, positions)
 }
 
+/// GFN2-xTB gradient for a molecule with an explicit total charge.
+pub fn compute_xtb_gradient_charged(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<XtbGradientResult, String> {
+    super::gfn2::compute_gfn2_gradient_fixed_density_charged(elements, positions, charge)
+}
+
 /// Reference finite-difference GFN2 gradient retained as a test oracle.
 pub fn compute_xtb_gradient_fd(
     elements: &[u8],
