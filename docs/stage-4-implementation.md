@@ -144,7 +144,7 @@ cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
 # N=50 engine=0.733s fd=8.868s speedup=12.09x max|Δg|=3.5e-7 eV/Å
 
 cargo test --release --test tblite_gradient_parity -- --nocapture
-# worst tblite energy-gradient parity 7.96e-6 eV/Å
+# worst tblite energy-gradient parity 7.93e-6 eV/Å
 # (native tblite analytic API deviation 9.05e-4 eV/Å)
 ```
 
@@ -157,7 +157,7 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | Transition-metal diatomics | ZnH/CuH/FeO five-point `< 1e-6 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
 | Speedup, N=50 | `12.09×` (gate `≥10×`) |
-| `tblite` energy-gradient parity | `7.96e-6 eV/Å` worst |
+| `tblite` energy-gradient parity | `7.93e-6 eV/Å` worst |
 | `tblite` native-gradient API | `9.05e-4 eV/Å`; not thermodynamically consistent |
 
 ### Why the tblite oracle is the energy derivative
@@ -172,7 +172,7 @@ both values:
 * `gradient_fd_ev_per_angstrom` — five-point derivative of the tblite total
   energy, the physical oracle used by the parity test.
 
-Against that energy surface the remaining absolute residual is `7.96e-6 eV/Å`
+Against that energy surface the remaining absolute residual is `7.93e-6 eV/Å`
 (GFN1 ethanol; GFN2 worst is `7.6e-7`). The residual is in the GFN1
 integral/parameter surface, not in D4: our gradient matches our own total
 energy to `3.6e-9 eV/Å`, and the D4 kernels match rebuilt-model finite
