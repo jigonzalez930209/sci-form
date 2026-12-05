@@ -221,7 +221,7 @@ pub struct DftResult {
 /// # Example
 ///
 /// ```no_run
-/// use sci_form::dft::ks_fock::{solve_ks_dft, DftConfig, DftMethod};
+/// use sci_form_qm::dft::ks_fock::{solve_ks_dft, DftConfig, DftMethod};
 ///
 /// fn main() -> Result<(), String> {
 ///     let elements = [8u8, 1, 1];

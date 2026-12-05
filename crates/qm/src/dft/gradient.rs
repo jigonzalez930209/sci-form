@@ -41,8 +41,8 @@ const STEP: f64 = 1.0e-3;
 /// # Example
 ///
 /// ```no_run
-/// use sci_form::dft::gradient::ks_nuclear_gradient;
-/// use sci_form::dft::ks_fock::DftConfig;
+/// use sci_form_qm::dft::gradient::ks_nuclear_gradient;
+/// use sci_form_qm::dft::ks_fock::DftConfig;
 ///
 /// fn main() -> Result<(), String> {
 ///     let gradient = ks_nuclear_gradient(

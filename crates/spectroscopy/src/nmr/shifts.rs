@@ -979,9 +979,9 @@ fn predict_s_shift(mol: &Molecule, s_idx: NodeIndex) -> (f64, String, f64) {
 /// # Example
 ///
 /// ```
-/// use sci_form::graph::Molecule;
-/// use sci_form::nmr::nucleus::NmrNucleus;
-/// use sci_form::nmr::shifts::predict_chemical_shifts_for_nucleus;
+/// use sci_form_spectroscopy::graph::Molecule;
+/// use sci_form_spectroscopy::nmr::nucleus::NmrNucleus;
+/// use sci_form_spectroscopy::nmr::shifts::predict_chemical_shifts_for_nucleus;
 ///
 /// let mol = Molecule::from_smiles("CCO").unwrap();
 /// let shifts = predict_chemical_shifts_for_nucleus(&mol, NmrNucleus::H1);

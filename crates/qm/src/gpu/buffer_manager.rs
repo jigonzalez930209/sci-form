@@ -15,7 +15,7 @@
 //! # Example
 //!
 //! ```
-//! use sci_form::gpu::buffer_manager::{BufferManager, BufferRole};
+//! use sci_form_qm::gpu::buffer_manager::{BufferManager, BufferRole};
 //!
 //! let mut mgr = BufferManager::new(256); // 256 MB budget
 //! let idx = mgr.allocate(BufferRole::OverlapMatrix, 1024, "overlap").unwrap();

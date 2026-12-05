@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 /// # Example
 ///
 /// ```
-/// use sci_form::nmr::nucleus::NmrNucleus;
+/// use sci_form_spectroscopy::nmr::nucleus::NmrNucleus;
 ///
 /// let nucleus = NmrNucleus::parse("13C").unwrap();
 /// assert_eq!(nucleus.atomic_number(), 6);
@@ -732,7 +732,7 @@ impl NmrNucleus {
     /// # Example
     ///
     /// ```
-    /// use sci_form::nmr::nucleus::NmrNucleus;
+    /// use sci_form_spectroscopy::nmr::nucleus::NmrNucleus;
     ///
     /// assert_eq!(NmrNucleus::parse("proton").unwrap(), NmrNucleus::H1);
     /// assert!(NmrNucleus::parse("not-an-isotope").is_err());
@@ -1363,7 +1363,7 @@ impl NmrNucleus {
     /// # Example
     ///
     /// ```
-    /// use sci_form::nmr::nucleus::NmrNucleus;
+    /// use sci_form_spectroscopy::nmr::nucleus::NmrNucleus;
     ///
     /// assert_eq!(NmrNucleus::default_for_element(6), Some(NmrNucleus::C13));
     /// assert_eq!(NmrNucleus::default_for_element(2), Some(NmrNucleus::He3));

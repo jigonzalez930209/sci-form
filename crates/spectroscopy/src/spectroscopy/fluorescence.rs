@@ -176,7 +176,7 @@ fn select_emitter(
 /// # Example
 ///
 /// ```
-/// use sci_form::spectroscopy::fluorescence::{compute_fluorescence_spectrum, FluorescenceConfig};
+/// use sci_form_spectroscopy::spectroscopy::fluorescence::{compute_fluorescence_spectrum, FluorescenceConfig};
 ///
 /// // Formaldehyde, H2C=O.
 /// let elements = [6u8, 8, 1, 1];

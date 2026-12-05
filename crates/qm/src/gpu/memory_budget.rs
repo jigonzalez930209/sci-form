@@ -35,7 +35,7 @@
 //! # Example
 //!
 //! ```
-//! use sci_form::gpu::memory_budget::GpuMemoryBudget;
+//! use sci_form_qm::gpu::memory_budget::GpuMemoryBudget;
 //!
 //! let budget = GpuMemoryBudget::webgpu_default();
 //! // 1 MB buffer is well inside the 128 MB per-binding limit.
@@ -107,7 +107,7 @@ impl GpuMemoryBudget {
     /// # Example
     ///
     /// ```
-    /// use sci_form::gpu::memory_budget::{GpuMemoryBudget, GpuMemoryLimits};
+    /// use sci_form_qm::gpu::memory_budget::{GpuMemoryBudget, GpuMemoryLimits};
     ///
     /// let budget = GpuMemoryBudget::new(GpuMemoryLimits::default());
     /// assert_eq!(budget.allocated_bytes, 0);

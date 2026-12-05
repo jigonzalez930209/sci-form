@@ -62,7 +62,7 @@ impl GpuAtom {
     /// # Example
     ///
     /// ```
-    /// use sci_form::gpu::aligned_types::GpuAtom;
+    /// use sci_form_qm::gpu::aligned_types::GpuAtom;
     ///
     /// let atom = GpuAtom::new(0.0, 0.0, 0.0, 6, 1.625, 1.625, 10.0, 4.0);
     /// assert_eq!(atom.atomic_number(), 6);

@@ -166,7 +166,7 @@ fn eht_surface_energy(elements: &[u8], positions: &[[f64; 3]]) -> Result<f64, St
 /// # Example
 ///
 /// ```
-/// use sci_form::eht::gradients::compute_eht_gradient;
+/// use sci_form_qm::eht::gradients::compute_eht_gradient;
 ///
 /// fn main() -> Result<(), String> {
 ///     let gradient = compute_eht_gradient(&[8, 1, 1], &[[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [-0.24, 0.93, 0.0]])?;

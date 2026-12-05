@@ -199,9 +199,9 @@ fn failed_spectroscopy_result(error: String) -> SpectroscopyResult {
 /// supplied:
 ///
 /// ```no_run
-/// use sci_form::scf::basis::BasisSet;
-/// use sci_form::scf::two_electron::TwoElectronIntegrals;
-/// # use sci_form::spectroscopy::{compute_stda_with_exchange, ScfInput, StdaConfig};
+/// use sci_form_spectroscopy::scf::basis::BasisSet;
+/// use sci_form_spectroscopy::scf::two_electron::TwoElectronIntegrals;
+/// # use sci_form_spectroscopy::spectroscopy::{compute_stda_with_exchange, ScfInput, StdaConfig};
 /// # fn run(scf: ScfInput, basis: &BasisSet) {
 /// let eris = TwoElectronIntegrals::compute(basis);
 /// let spectrum = compute_stda_with_exchange(

@@ -19,8 +19,8 @@ use super::basis::BasisSet;
 /// # Example
 ///
 /// ```
-/// use sci_form::hf::basis::build_sto3g_basis;
-/// use sci_form::hf::integrals::{compute_eris, get_eri};
+/// use sci_form_qm::hf::basis::build_sto3g_basis;
+/// use sci_form_qm::hf::integrals::{compute_eris, get_eri};
 ///
 /// let basis = build_sto3g_basis(&[1, 1], &[[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]]);
 /// let eris = compute_eris(&basis);

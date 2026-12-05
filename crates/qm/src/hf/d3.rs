@@ -301,7 +301,7 @@ impl D3Params {
 /// # Example
 ///
 /// ```
-/// use sci_form::hf::d3::compute_d3_energy;
+/// use sci_form_qm::hf::d3::compute_d3_energy;
 ///
 /// let energy = compute_d3_energy(&[1, 1], &[[0.0, 0.0, 0.0], [0.0, 0.0, 1.4]]);
 /// // Dispersion is attractive, so the correction is negative.
