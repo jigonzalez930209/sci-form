@@ -143,7 +143,7 @@ cargo test --release -p sci-form-qm --lib d4::gradient_tests
 # two-body, ATM, charge response, benzene and long-alkane rebuilt-model FD
 
 cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
-# N=50 engine=0.845s fd=9.253s speedup=10.95x max|Δg|=3.5e-7 eV/Å
+# N=50 engine=0.869s fd=9.265s speedup=10.66x max|Δg|=3.5e-7 eV/Å
 
 cargo test --release --test tblite_gradient_parity -- --nocapture
 # worst tblite energy-gradient parity 7.93e-6 eV/Å
@@ -158,7 +158,7 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | Charged H3O+/OH- | five-point `< 1e-8 eV/Å` |
 | Transition-metal diatomics | ZnH/CuH/FeO five-point `< 1e-6 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
-| Speedup, N=50 | `10.95×` (gate `≥10×`) |
+| Speedup, N=50 | `10.66×` (gate `≥10×`) |
 | `tblite` energy-gradient parity | `7.93e-6 eV/Å` worst |
 | `tblite` native-gradient API | `9.05e-4 eV/Å`; not thermodynamically consistent |
 
