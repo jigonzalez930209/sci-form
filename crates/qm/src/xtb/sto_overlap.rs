@@ -1097,6 +1097,12 @@ fn primitive_multipole(
 /// to the first centre (`pos_a`), the last three with respect to `pos_b`.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StoMultipoleGradient {
+    /// Overlap value.
+    pub overlap_value: f64,
+    /// Dipole values.
+    pub dipole_value: [f64; 3],
+    /// Raw quadrupole values.
+    pub quadrupole_value: [f64; 6],
     /// ∂overlap/∂(A_x, A_y, A_z, B_x, B_y, B_z).
     pub overlap: [f64; 6],
     /// ∂dipole[k]/∂(A_x, ..., B_z).
@@ -1309,6 +1315,9 @@ pub fn sto_multipole_gradient(
     let tr = &totals[4] + &totals[6] + &totals[9];
     let tr = &tr * D::from_re(0.5);
     let mut out = [[0.0f64; 6]; 10];
+    let mut overlap_value = 0.0f64;
+    let mut dipole_value = [0.0f64; 3];
+    let mut quadrupole_value = [0.0f64; 6];
     let fields = [
         (0usize, 0usize),
         (1, 1),
@@ -1331,12 +1340,23 @@ pub fn sto_multipole_gradient(
                 value = &value * D::from_re(1.5);
             }
         }
+        let real = value.re;
         let eps = value.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
         for k in 0..6 {
             out[slot][k] = eps[(k, 0)];
         }
+        if slot == 0 {
+            overlap_value = real;
+        } else if slot <= 3 {
+            dipole_value[slot - 1] = real;
+        } else {
+            quadrupole_value[slot - 4] = real;
+        }
     }
     StoMultipoleGradient {
+        overlap_value,
+        dipole_value,
+        quadrupole_value,
         overlap: out[0],
         dipole: [out[1], out[2], out[3]],
         quadrupole: [out[4], out[5], out[6], out[7], out[8], out[9]],

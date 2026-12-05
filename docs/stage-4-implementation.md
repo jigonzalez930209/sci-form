@@ -108,9 +108,11 @@ Tests: `cargo test -p sci-form-core periodic_boundary` and
   `dq = -diag(P dS)` is the Mulliken basis response and `dE3` is contracted
   with `qat²·hd`; no displaced SCC solve is used.
 * `crates/qm/src/xtb/gfn2.rs` retains `P`, `W`, shell charges, atomic
-  dipoles/quadrupoles and the AES interaction matrices. Band/Pulay, shell
-  charge/gamma/E3, AES, repulsion and halogen are contracted from the
-  converged state; one SCC solve is reused.
+  dipoles/quadrupoles and the AES interaction matrices.  The fixed-term
+  derivatives are analytic: `dS/dR`, `dH0/dR`, `dγ/dR`, `dq/dR`,
+  `d(dipat)/dR`, `d(qpat)/dR` and `d(amat_*)/dR`.  The STO-nG overlap and
+  multipole kernels use forward-mode AD; the AES damping matrices chain the
+  CN response of `mrad`; no displaced SCC or `tp/tm` stencil is used.
 * `crates/qm/src/xtb/d4.rs` now supplies the **wired** two-body and ATM
   gradients. The two-body path differentiates the BJ dispersion matrix,
   endpoint C6/CN derivatives, reference-weight response and the dE/dq
@@ -141,7 +143,7 @@ cargo test --release -p sci-form-qm --lib d4::gradient_tests
 # two-body, ATM, charge response, benzene and long-alkane rebuilt-model FD
 
 cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
-# N=50 engine=0.733s fd=8.868s speedup=12.09x max|Δg|=3.5e-7 eV/Å
+# N=50 engine=0.845s fd=9.253s speedup=10.95x max|Δg|=3.5e-7 eV/Å
 
 cargo test --release --test tblite_gradient_parity -- --nocapture
 # worst tblite energy-gradient parity 7.93e-6 eV/Å
@@ -156,7 +158,7 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | Charged H3O+/OH- | five-point `< 1e-8 eV/Å` |
 | Transition-metal diatomics | ZnH/CuH/FeO five-point `< 1e-6 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
-| Speedup, N=50 | `12.09×` (gate `≥10×`) |
+| Speedup, N=50 | `10.95×` (gate `≥10×`) |
 | `tblite` energy-gradient parity | `7.93e-6 eV/Å` worst |
 | `tblite` native-gradient API | `9.05e-4 eV/Å`; not thermodynamically consistent |
 
@@ -181,11 +183,11 @@ differences to `<1e-8`.
 ### Why this design
 
 The expensive self-consistent charge/multipole cycle is solved once per
-gradient. The remaining smooth one-electron/multipole geometry derivatives are
-evaluated with tightly converged central stencils inside that single
-fixed-density contraction; the full `6N` displaced-SCC oracle remains only as a
-test function. This avoids the `O(6N)` SCC cost while keeping the gradient and
-energy on the same surface at the `1e-8` level.
+gradient.  The one-electron, multipole, gamma and AES geometry derivatives are
+evaluated analytically inside that fixed-density contraction; the full `6N`
+displaced-SCC oracle remains only as a test function.  This avoids the `O(6N)`
+SCC cost while keeping the gradient and energy on the same surface at the
+`1e-9` level.
 
 ## Workstream C — Standard chemical IO and external-weight MLIP
 

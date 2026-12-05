@@ -344,6 +344,7 @@ pub(crate) fn solve_gfn2_fixed_terms(
 /// Geometry-resolved terms of the fixed-density GFN2 functional.
 pub(crate) struct Gfn2FixedTerms {
     pub(crate) s_mat: DMatrix<f64>,
+    #[allow(dead_code)]
     pub(crate) h_mat: DMatrix<f64>,
     pub(crate) gamma: Vec<Vec<f64>>,
     pub(crate) qsh: Vec<f64>,
@@ -762,56 +763,22 @@ fn solve_gfn2_inner(
         None
     };
 
-    let mut gamma_sh = vec![vec![0.0f64; n_shells]; n_shells];
+    let shell_atom: Vec<usize> = shells.iter().map(|s| s.atom).collect();
+    let shell_hardness: Vec<f64> = shells.iter().map(|s| s.eta).collect();
     #[cfg(feature = "experimental-gpu")]
-    if let Some(g_gpu) = gpu_gamma {
+    let gamma_sh = if let Some(g_gpu) = gpu_gamma {
+        let mut gamma = vec![vec![0.0f64; n_shells]; n_shells];
         for i in 0..n_shells {
             for j in 0..n_shells {
-                gamma_sh[i][j] = g_gpu[(i, j)];
+                gamma[i][j] = g_gpu[(i, j)];
             }
         }
+        gamma
     } else {
-        let gexp = 2.0f64;
-        for i in 0..n_shells {
-            let si = &shells[i];
-            gamma_sh[i][i] = si.eta;
-            for j in (i + 1)..n_shells {
-                let sj = &shells[j];
-                let eta_avg = 0.5 * (si.eta + sj.eta);
-                if si.atom == sj.atom {
-                    gamma_sh[i][j] = eta_avg;
-                    gamma_sh[j][i] = eta_avg;
-                } else {
-                    let r_bohr = dist_raw(&pos_bohr[si.atom], &pos_bohr[sj.atom]);
-                    let gamma = (r_bohr.powf(gexp) + eta_avg.powf(-gexp)).powf(-1.0 / gexp);
-                    gamma_sh[i][j] = gamma;
-                    gamma_sh[j][i] = gamma;
-                }
-            }
-        }
-    }
-
+        build_gamma_matrix(&shell_atom, &shell_hardness, &pos_bohr)
+    };
     #[cfg(not(feature = "experimental-gpu"))]
-    {
-        let gexp = 2.0f64;
-        for i in 0..n_shells {
-            let si = &shells[i];
-            gamma_sh[i][i] = si.eta;
-            for j in (i + 1)..n_shells {
-                let sj = &shells[j];
-                let eta_avg = 0.5 * (si.eta + sj.eta);
-                if si.atom == sj.atom {
-                    gamma_sh[i][j] = eta_avg;
-                    gamma_sh[j][i] = eta_avg;
-                } else {
-                    let r_bohr = dist_raw(&pos_bohr[si.atom], &pos_bohr[sj.atom]);
-                    let gamma = (r_bohr.powf(gexp) + eta_avg.powf(-gexp)).powf(-1.0 / gexp);
-                    gamma_sh[i][j] = gamma;
-                    gamma_sh[j][i] = gamma;
-                }
-            }
-        }
-    }
+    let gamma_sh = build_gamma_matrix(&shell_atom, &shell_hardness, &pos_bohr);
 
     // ── Löwdin S^{-1/2} ──
     let s_eigen = s_mat.clone().symmetric_eigen();
@@ -830,67 +797,7 @@ fn solve_gfn2_inner(
     }
 
     // ── SCC loop (all in Hartree, shell-resolved) ──
-    // ── AES: Multipole damping radii (CN-dependent) ──
-    let mut mrad = vec![0.0f64; n_atoms];
-    for iat in 0..n_atoms {
-        let p = gfn2_params::get_gfn2_params(elements[iat]).unwrap();
-        let arg = cn[iat] - p.mp_vcn - gfn2_params::MP_SHIFT;
-        let t1 = (-gfn2_params::MP_KEXP_MULTI * arg).exp();
-        let t2 = (gfn2_params::MP_RMAX - p.mp_rad) / (1.0 + t1);
-        mrad[iat] = p.mp_rad + t2;
-    }
-
-    // ── AES: Atom-pair interaction matrices (0d, finite molecule) ──
-    // amat_sd[iat][jat] = [3] (charge-dipole)
-    // amat_dd[iat][jat] = [3][3] (dipole-dipole)
-    // amat_sq[iat][jat] = [6] (charge-quadrupole)
-    let mut amat_sd = vec![vec![[0.0f64; 3]; n_atoms]; n_atoms];
-    let mut amat_dd = vec![vec![[[0.0f64; 3]; 3]; n_atoms]; n_atoms];
-    let mut amat_sq = vec![vec![[0.0f64; 6]; n_atoms]; n_atoms];
-
-    for iat in 0..n_atoms {
-        for jat in 0..n_atoms {
-            if iat == jat {
-                continue;
-            }
-            let vec3 = [
-                pos_bohr[iat][0] - pos_bohr[jat][0],
-                pos_bohr[iat][1] - pos_bohr[jat][1],
-                pos_bohr[iat][2] - pos_bohr[jat][2],
-            ];
-            let r1 = (vec3[0] * vec3[0] + vec3[1] * vec3[1] + vec3[2] * vec3[2]).sqrt();
-            let g1 = 1.0 / r1;
-            let g3 = g1 * g1 * g1;
-            let g5 = g3 * g1 * g1;
-
-            let rr = 0.5 * (mrad[jat] + mrad[iat]) * g1;
-            let fdmp3 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP3));
-            let fdmp5 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP5));
-
-            // charge-dipole: amat_sd[:, jat, iat] += vec * g3 * fdmp3
-            for k in 0..3 {
-                amat_sd[iat][jat][k] += vec3[k] * g3 * fdmp3;
-            }
-            // dipole-dipole: amat_dd[:, jat, :, iat] += I*g3*fdmp5 - 3*vec⊗vec*g5*fdmp5
-            for a in 0..3 {
-                for b in 0..3 {
-                    let mut val = -3.0 * vec3[a] * vec3[b] * g5 * fdmp5;
-                    if a == b {
-                        val += g3 * fdmp5;
-                    }
-                    amat_dd[iat][jat][a][b] += val;
-                }
-            }
-            // charge-quadrupole: tc components
-            // tc = [v1v1, 2*v1v2, v2v2, 2*v1v3, 2*v2v3, v3v3] * g5 * fdmp5
-            amat_sq[iat][jat][0] += vec3[0] * vec3[0] * g5 * fdmp5; // xx
-            amat_sq[iat][jat][1] += 2.0 * vec3[0] * vec3[1] * g5 * fdmp5; // 2xy
-            amat_sq[iat][jat][2] += vec3[1] * vec3[1] * g5 * fdmp5; // yy
-            amat_sq[iat][jat][3] += 2.0 * vec3[0] * vec3[2] * g5 * fdmp5; // 2xz
-            amat_sq[iat][jat][4] += 2.0 * vec3[1] * vec3[2] * g5 * fdmp5; // 2yz
-            amat_sq[iat][jat][5] += vec3[2] * vec3[2] * g5 * fdmp5; // zz
-        }
-    }
+    let (amat_sd, amat_dd, amat_sq) = build_aes_matrices(elements, &pos_bohr, &cn);
 
     let max_iter = iteration_limit;
     if let Some(state) = fixed {
@@ -1588,6 +1495,629 @@ pub(crate) fn compute_coordination_numbers(elements: &[u8], pos_bohr: &[[f64; 3]
     cn
 }
 
+/// Shell atom and hardness metadata in GFN2 shell order.
+pub(crate) fn gfn2_shell_meta(elements: &[u8]) -> (Vec<usize>, Vec<f64>) {
+    let mut atoms = Vec::new();
+    let mut hardness = Vec::new();
+    for (iat, &z) in elements.iter().enumerate() {
+        let p = gfn2_params::get_gfn2_params(z).unwrap();
+        for sh in 0..p.nshell {
+            atoms.push(iat);
+            hardness.push(p.hubbard * p.shell_hubbard[sh]);
+        }
+    }
+    (atoms, hardness)
+}
+
+/// Build the GFN2 isotropic Klopman-Ohno gamma matrix.
+pub(crate) fn build_gamma_matrix(
+    shell_atom: &[usize],
+    shell_hardness: &[f64],
+    positions: &[[f64; 3]],
+) -> Vec<Vec<f64>> {
+    let n = shell_atom.len();
+    let mut gamma = vec![vec![0.0f64; n]; n];
+    for i in 0..n {
+        gamma[i][i] = shell_hardness[i];
+        for j in (i + 1)..n {
+            let eta_avg = 0.5 * (shell_hardness[i] + shell_hardness[j]);
+            let val = if shell_atom[i] == shell_atom[j] {
+                eta_avg
+            } else {
+                let a = shell_atom[i];
+                let b = shell_atom[j];
+                let dx = positions[a][0] - positions[b][0];
+                let dy = positions[a][1] - positions[b][1];
+                let dz = positions[a][2] - positions[b][2];
+                let r = (dx * dx + dy * dy + dz * dz).sqrt();
+                1.0 / (r * r + eta_avg.powi(-2)).sqrt()
+            };
+            gamma[i][j] = val;
+            gamma[j][i] = val;
+        }
+    }
+    gamma
+}
+
+/// Analytic derivative of the GFN2 gamma matrix with respect to one atom
+/// coordinate.  `out[i][j] = ∂γ_ij/∂R_{target,axis}`.
+pub(crate) fn gamma_derivative(
+    shell_atom: &[usize],
+    shell_hardness: &[f64],
+    positions: &[[f64; 3]],
+    target: usize,
+    axis: usize,
+) -> Vec<Vec<f64>> {
+    let n = shell_atom.len();
+    let mut out = vec![vec![0.0f64; n]; n];
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let a = shell_atom[i];
+            let b = shell_atom[j];
+            if a == b || (a != target && b != target) {
+                continue;
+            }
+            let gam = 0.5 * (shell_hardness[i] + shell_hardness[j]);
+            let dx = positions[a][0] - positions[b][0];
+            let dy = positions[a][1] - positions[b][1];
+            let dz = positions[a][2] - positions[b][2];
+            let r = (dx * dx + dy * dy + dz * dz).sqrt();
+            let u = [dx / r, dy / r, dz / r];
+            let d = -(r * (r * r + gam.powi(-2)).powf(-1.5)) * u[axis];
+            let d = if a == target { d } else { -d };
+            out[i][j] = d;
+            out[j][i] = d;
+        }
+    }
+    out
+}
+
+/// Analytic derivative of the GFN2 dexp coordination numbers.
+pub(crate) fn gfn2_cn_gradient(elements: &[u8], pos_bohr: &[[f64; 3]]) -> Vec<Vec<[f64; 3]>> {
+    let n = elements.len();
+    let mut out = vec![vec![[0.0f64; 3]; n]; n];
+    const KA: f64 = 10.0;
+    const KB: f64 = 20.0;
+    const R_SHIFT: f64 = 2.0;
+    for i in 0..n {
+        let ri = covalent_radius_d3_bohr(elements[i]);
+        for j in (i + 1)..n {
+            let rj = covalent_radius_d3_bohr(elements[j]);
+            let dx = pos_bohr[i][0] - pos_bohr[j][0];
+            let dy = pos_bohr[i][1] - pos_bohr[j][1];
+            let dz = pos_bohr[i][2] - pos_bohr[j][2];
+            let r = (dx * dx + dy * dy + dz * dz).sqrt();
+            if !(0.1..=25.0).contains(&r) {
+                continue;
+            }
+            let rc = ri + rj;
+            let rc2 = rc + R_SHIFT;
+            let e1 = (-KA * (rc / r - 1.0)).exp();
+            let f1 = 1.0 / (1.0 + e1);
+            let e2 = (-KB * (rc2 / r - 1.0)).exp();
+            let f2 = 1.0 / (1.0 + e2);
+            let df1 = -KA * rc * e1 * f1 * f1 / (r * r);
+            let df2 = -KB * rc2 * e2 * f2 * f2 / (r * r);
+            let dcount = df1 * f2 + f1 * df2;
+            let u = [dx / r, dy / r, dz / r];
+            for k in 0..3 {
+                let d = dcount * u[k];
+                out[i][i][k] += d;
+                out[i][j][k] -= d;
+                out[j][i][k] += d;
+                out[j][j][k] -= d;
+            }
+        }
+    }
+    out
+}
+
+/// Derivative of `mrad(CN)`.
+pub(crate) fn mrad_cn_derivative(elements: &[u8], cn: &[f64]) -> Vec<f64> {
+    elements
+        .iter()
+        .enumerate()
+        .map(|(i, &z)| {
+            let p = gfn2_params::get_gfn2_params(z).unwrap();
+            let arg = cn[i] - p.mp_vcn - gfn2_params::MP_SHIFT;
+            let e = (-gfn2_params::MP_KEXP_MULTI * arg).exp();
+            (gfn2_params::MP_RMAX - p.mp_rad) * gfn2_params::MP_KEXP_MULTI * e / (1.0 + e).powi(2)
+        })
+        .collect()
+}
+
+/// Derivatives of the GFN2 overlap, dipole and quadrupole integral matrices.
+pub(crate) struct Gfn2IntegralDerivatives {
+    pub(crate) ds: Vec<DMatrix<f64>>,
+    pub(crate) d_dp: [Vec<DMatrix<f64>>; 3],
+    pub(crate) d_qp: [Vec<DMatrix<f64>>; 6],
+}
+
+/// Analytic `dS`, `d⟨r⟩` and `d⟨rr⟩` for the GFN2 basis, indexed by
+/// `3 * atom + axis`.
+pub(crate) fn gfn2_integral_derivatives(
+    elements: &[u8],
+    pos_bohr: &[[f64; 3]],
+) -> Gfn2IntegralDerivatives {
+    let basis_map = build_gfn2_basis_map(elements);
+    let n = basis_map.len();
+    let n_atoms = elements.len();
+    let mut ds = vec![DMatrix::zeros(n, n); 3 * n_atoms];
+    let mut d_dp = std::array::from_fn(|_| vec![DMatrix::zeros(n, n); 3 * n_atoms]);
+    let mut d_qp = std::array::from_fn(|_| vec![DMatrix::zeros(n, n); 3 * n_atoms]);
+    for i in 0..n {
+        let (a, sha, la, ma) = basis_map[i];
+        let pa = gfn2_params::get_gfn2_params(elements[a]).unwrap();
+        for j in (i + 1)..n {
+            let (b, shb, lb, mb) = basis_map[j];
+            if a == b {
+                continue;
+            }
+            let pb = gfn2_params::get_gfn2_params(elements[b]).unwrap();
+            let za = pa.slater[sha];
+            let zb = pb.slater[shb];
+            if za < 1e-10 || zb < 1e-10 {
+                continue;
+            }
+            let g = super::sto_overlap::sto_multipole_gradient(
+                pa.pqn[sha],
+                la,
+                ma,
+                za,
+                &pos_bohr[a],
+                pa.ngauss[sha],
+                pb.pqn[shb],
+                lb,
+                mb,
+                zb,
+                &pos_bohr[b],
+                pb.ngauss[shb],
+            );
+            let sij = g.overlap_value;
+            let dij = g.dipole_value;
+            let rab = [
+                pos_bohr[a][0] - pos_bohr[b][0],
+                pos_bohr[a][1] - pos_bohr[b][1],
+                pos_bohr[a][2] - pos_bohr[b][2],
+            ];
+            for axis in 0..3 {
+                ds[3 * a + axis][(i, j)] = g.overlap[axis];
+                ds[3 * a + axis][(j, i)] = g.overlap[axis];
+                ds[3 * b + axis][(i, j)] = g.overlap[3 + axis];
+                ds[3 * b + axis][(j, i)] = g.overlap[3 + axis];
+            }
+            for k in 0..3 {
+                for axis in 0..3 {
+                    let da = g.dipole[k][axis];
+                    let db = g.dipole[k][3 + axis];
+                    d_dp[k][3 * a + axis][(i, j)] = da;
+                    d_dp[k][3 * b + axis][(i, j)] = db;
+                    let drab_a = if axis == k { 1.0 } else { 0.0 };
+                    let drab_b = if axis == k { -1.0 } else { 0.0 };
+                    d_dp[k][3 * a + axis][(j, i)] = da + drab_a * sij + rab[k] * g.overlap[axis];
+                    d_dp[k][3 * b + axis][(j, i)] =
+                        db + drab_b * sij + rab[k] * g.overlap[3 + axis];
+                }
+            }
+            let shift_grad = |axis: usize, a_side: bool| -> [f64; 6] {
+                let d_rab = |k: usize| -> f64 {
+                    if a_side {
+                        if axis == k {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    } else if axis == k {
+                        -1.0
+                    } else {
+                        0.0
+                    }
+                };
+                let dd = |k: usize| -> f64 {
+                    if a_side {
+                        g.dipole[k][axis]
+                    } else {
+                        g.dipole[k][3 + axis]
+                    }
+                };
+                let ds_axis = if a_side {
+                    g.overlap[axis]
+                } else {
+                    g.overlap[3 + axis]
+                };
+                let mut out = [0.0f64; 6];
+                out[0] = 2.0 * (dd(0) * rab[0] + dij[0] * d_rab(0))
+                    + ds_axis * rab[0] * rab[0]
+                    + sij * 2.0 * rab[0] * d_rab(0);
+                out[1] = dd(0) * rab[1]
+                    + dij[0] * d_rab(1)
+                    + dd(1) * rab[0]
+                    + dij[1] * d_rab(0)
+                    + ds_axis * rab[0] * rab[1]
+                    + sij * (d_rab(0) * rab[1] + rab[0] * d_rab(1));
+                out[2] = 2.0 * (dd(1) * rab[1] + dij[1] * d_rab(1))
+                    + ds_axis * rab[1] * rab[1]
+                    + sij * 2.0 * rab[1] * d_rab(1);
+                out[3] = dd(0) * rab[2]
+                    + dij[0] * d_rab(2)
+                    + dd(2) * rab[0]
+                    + dij[2] * d_rab(0)
+                    + ds_axis * rab[0] * rab[2]
+                    + sij * (d_rab(0) * rab[2] + rab[0] * d_rab(2));
+                out[4] = dd(1) * rab[2]
+                    + dij[1] * d_rab(2)
+                    + dd(2) * rab[1]
+                    + dij[2] * d_rab(1)
+                    + ds_axis * rab[1] * rab[2]
+                    + sij * (d_rab(1) * rab[2] + rab[1] * d_rab(2));
+                out[5] = 2.0 * (dd(2) * rab[2] + dij[2] * d_rab(2))
+                    + ds_axis * rab[2] * rab[2]
+                    + sij * 2.0 * rab[2] * d_rab(2);
+                out
+            };
+            for axis in 0..3 {
+                let sa = shift_grad(axis, true);
+                let sb = shift_grad(axis, false);
+                let tra = 0.5 * (sa[0] + sa[2] + sa[5]);
+                let trb = 0.5 * (sb[0] + sb[2] + sb[5]);
+                for c in 0..6 {
+                    let ta = if c == 0 || c == 2 || c == 5 { tra } else { 0.0 };
+                    let tb = if c == 0 || c == 2 || c == 5 { trb } else { 0.0 };
+                    d_qp[c][3 * a + axis][(j, i)] = g.quadrupole[c][axis] + 1.5 * sa[c] - ta;
+                    d_qp[c][3 * b + axis][(j, i)] = g.quadrupole[c][3 + axis] + 1.5 * sb[c] - tb;
+                }
+            }
+            for c in 0..6 {
+                for axis in 0..3 {
+                    d_qp[c][3 * a + axis][(i, j)] = g.quadrupole[c][axis];
+                    d_qp[c][3 * b + axis][(i, j)] = g.quadrupole[c][3 + axis];
+                }
+            }
+        }
+    }
+    Gfn2IntegralDerivatives { ds, d_dp, d_qp }
+}
+
+/// Density-dependent fixed-term derivatives: shell/atom charges and atomic
+/// multipoles.
+pub(crate) struct Gfn2DensityDerivatives {
+    pub(crate) dqsh: Vec<Vec<f64>>,
+    pub(crate) dqat: Vec<Vec<f64>>,
+    pub(crate) ddpat: Vec<Vec<[f64; 3]>>,
+    pub(crate) dqpat: Vec<Vec<[f64; 6]>>,
+}
+
+/// Contract `dS`, `d⟨r⟩` and `d⟨rr⟩` with the fixed density.
+pub(crate) fn gfn2_density_derivatives(
+    elements: &[u8],
+    density: &DMatrix<f64>,
+    integ: &Gfn2IntegralDerivatives,
+) -> Gfn2DensityDerivatives {
+    let basis_map = build_gfn2_basis_map(elements);
+    let n_basis = basis_map.len();
+    let n_atoms = elements.len();
+    let mut basis_to_shell = vec![0usize; n_basis];
+    let mut shell_atom = Vec::new();
+    let mut shell = 0usize;
+    for (iat, &z) in elements.iter().enumerate() {
+        let p = gfn2_params::get_gfn2_params(z).unwrap();
+        for sh in 0..p.nshell {
+            let l = p.ang_shell[sh];
+            for mu in 0..n_basis {
+                if basis_map[mu].0 == iat && basis_map[mu].1 == sh {
+                    basis_to_shell[mu] = shell;
+                }
+            }
+            let _ = l;
+            shell_atom.push(iat);
+            shell += 1;
+        }
+    }
+    let n_shells = shell;
+    let n_targets = 3 * n_atoms;
+    let mut dqsh = vec![vec![0.0f64; n_shells]; n_targets];
+    let mut dqat = vec![vec![0.0f64; n_atoms]; n_targets];
+    let mut ddpat = vec![vec![[0.0f64; 3]; n_atoms]; n_targets];
+    let mut dqpat = vec![vec![[0.0f64; 6]; n_atoms]; n_targets];
+    for t in 0..n_targets {
+        for mu in 0..n_basis {
+            let sh_mu = basis_to_shell[mu];
+            for nu in 0..n_basis {
+                let dsv = integ.ds[t][(mu, nu)];
+                if dsv != 0.0 {
+                    dqsh[t][sh_mu] -= density[(mu, nu)] * dsv;
+                }
+                let p_mu_nu = density[(nu, mu)];
+                if p_mu_nu.abs() < 1e-18 {
+                    continue;
+                }
+                let iat = basis_map[mu].0;
+                for k in 0..3 {
+                    ddpat[t][iat][k] -= p_mu_nu * integ.d_dp[k][t][(mu, nu)];
+                }
+                for c in 0..6 {
+                    dqpat[t][iat][c] -= p_mu_nu * integ.d_qp[c][t][(mu, nu)];
+                }
+            }
+        }
+        for sh in 0..n_shells {
+            dqat[t][shell_atom[sh]] += dqsh[t][sh];
+        }
+    }
+    Gfn2DensityDerivatives {
+        dqsh,
+        dqat,
+        ddpat,
+        dqpat,
+    }
+}
+
+/// Derivatives of the three AES interaction matrices with respect to every
+/// Cartesian coordinate.
+pub(crate) struct AesDerivatives {
+    pub(crate) d_sd: Vec<Vec<Vec<[f64; 3]>>>,
+    pub(crate) d_dd: Vec<Vec<Vec<[[f64; 3]; 3]>>>,
+    pub(crate) d_sq: Vec<Vec<Vec<[f64; 6]>>>,
+}
+
+/// Analytic derivatives of `amat_sd`, `amat_dd` and `amat_sq`, including the
+/// CN response of the pairwise damping radii.
+pub(crate) fn aes_matrix_derivatives(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    cn: &[f64],
+) -> AesDerivatives {
+    let n = elements.len();
+    let dcn = gfn2_cn_gradient(elements, positions);
+    let dmrad = mrad_cn_derivative(elements, cn);
+    let mut mrad = vec![0.0f64; n];
+    for i in 0..n {
+        let p = gfn2_params::get_gfn2_params(elements[i]).unwrap();
+        let arg = cn[i] - p.mp_vcn - gfn2_params::MP_SHIFT;
+        let e = (-gfn2_params::MP_KEXP_MULTI * arg).exp();
+        mrad[i] = p.mp_rad + (gfn2_params::MP_RMAX - p.mp_rad) / (1.0 + e);
+    }
+    let zero_sd = [0.0f64; 3];
+    let zero_dd = [[0.0f64; 3]; 3];
+    let zero_sq = [0.0f64; 6];
+    let mut d_sd = vec![vec![vec![zero_sd; n]; n]; 3 * n];
+    let mut d_dd = vec![vec![vec![zero_dd; n]; n]; 3 * n];
+    let mut d_sq = vec![vec![vec![zero_sq; n]; n]; 3 * n];
+    for i in 0..n {
+        for j in 0..n {
+            if i == j {
+                continue;
+            }
+            let v = [
+                positions[i][0] - positions[j][0],
+                positions[i][1] - positions[j][1],
+                positions[i][2] - positions[j][2],
+            ];
+            let r = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            let u = [v[0] / r, v[1] / r, v[2] / r];
+            let g3 = r.powi(-3);
+            let g5 = r.powi(-5);
+            let rr = 0.5 * (mrad[j] + mrad[i]) / r;
+            let fdmp3 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP3));
+            let fdmp5 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP5));
+            for t in 0..n {
+                for axis in 0..3 {
+                    let dv = if t == i {
+                        [
+                            if axis == 0 { 1.0 } else { 0.0 },
+                            if axis == 1 { 1.0 } else { 0.0 },
+                            if axis == 2 { 1.0 } else { 0.0 },
+                        ]
+                    } else if t == j {
+                        [
+                            if axis == 0 { -1.0 } else { 0.0 },
+                            if axis == 1 { -1.0 } else { 0.0 },
+                            if axis == 2 { -1.0 } else { 0.0 },
+                        ]
+                    } else {
+                        [0.0; 3]
+                    };
+                    let dr = if t == i {
+                        u[axis]
+                    } else if t == j {
+                        -u[axis]
+                    } else {
+                        0.0
+                    };
+                    let dmi = dmrad[i] * dcn[i][t][axis];
+                    let dmj = dmrad[j] * dcn[j][t][axis];
+                    let drr = 0.5 * (dmi + dmj) / r - 0.5 * (mrad[i] + mrad[j]) * dr / (r * r);
+                    let dg3 = -3.0 * r.powi(-4) * dr;
+                    let dg5 = -5.0 * r.powi(-6) * dr;
+                    let dfdmp3 = -6.0
+                        * gfn2_params::MP_DMP3
+                        * rr.powf(gfn2_params::MP_DMP3 - 1.0)
+                        * fdmp3
+                        * fdmp3
+                        * drr;
+                    let dfdmp5 = -6.0
+                        * gfn2_params::MP_DMP5
+                        * rr.powf(gfn2_params::MP_DMP5 - 1.0)
+                        * fdmp5
+                        * fdmp5
+                        * drr;
+                    let da3 = dg3 * fdmp3 + g3 * dfdmp3;
+                    let da5 = dg5 * fdmp5 + g5 * dfdmp5;
+                    let idx = 3 * t + axis;
+                    for k in 0..3 {
+                        d_sd[idx][i][j][k] = dv[k] * g3 * fdmp3 + v[k] * da3;
+                    }
+                    for a in 0..3 {
+                        for b in 0..3 {
+                            let bval = if a == b { g3 } else { 0.0 } - 3.0 * v[a] * v[b] * g5;
+                            let db = if a == b { dg3 } else { 0.0 }
+                                - 3.0 * (dv[a] * v[b] + v[a] * dv[b]) * g5
+                                - 3.0 * v[a] * v[b] * dg5;
+                            d_dd[idx][i][j][a][b] = db * fdmp5 + bval * dfdmp5;
+                        }
+                    }
+                    let mut dq = [0.0f64; 6];
+                    dq[0] = 2.0 * v[0] * dv[0] * g5 * fdmp5 + v[0] * v[0] * da5;
+                    dq[1] =
+                        2.0 * (dv[0] * v[1] + v[0] * dv[1]) * g5 * fdmp5 + 2.0 * v[0] * v[1] * da5;
+                    dq[2] = 2.0 * v[1] * dv[1] * g5 * fdmp5 + v[1] * v[1] * da5;
+                    dq[3] =
+                        2.0 * (dv[0] * v[2] + v[0] * dv[2]) * g5 * fdmp5 + 2.0 * v[0] * v[2] * da5;
+                    dq[4] =
+                        2.0 * (dv[1] * v[2] + v[1] * dv[2]) * g5 * fdmp5 + 2.0 * v[1] * v[2] * da5;
+                    dq[5] = 2.0 * v[2] * dv[2] * g5 * fdmp5 + v[2] * v[2] * da5;
+                    d_sq[idx][i][j] = dq;
+                }
+            }
+        }
+    }
+    AesDerivatives { d_sd, d_dd, d_sq }
+}
+
+/// Analytic derivative of the GFN2 H0 matrix.
+pub(crate) fn gfn2_h0_derivatives(
+    elements: &[u8],
+    pos_bohr: &[[f64; 3]],
+    cn: &[f64],
+    dcn: &[Vec<[f64; 3]>],
+    s_mat: &DMatrix<f64>,
+    ds: &[DMatrix<f64>],
+) -> Vec<DMatrix<f64>> {
+    let basis_map = build_gfn2_basis_map(elements);
+    let n = basis_map.len();
+    let n_atoms = elements.len();
+    let mut dh = vec![DMatrix::zeros(n, n); 3 * n_atoms];
+    let se: Vec<f64> = (0..n)
+        .map(|i| {
+            let (atom, sh, _, _) = basis_map[i];
+            let p = gfn2_params::get_gfn2_params(elements[atom]).unwrap();
+            (p.selfenergy[sh] - p.kcn[sh] * cn[atom]) * EV_TO_HARTREE
+        })
+        .collect();
+    for i in 0..n {
+        let (a, sha, la, _) = basis_map[i];
+        let pa = gfn2_params::get_gfn2_params(elements[a]).unwrap();
+        for t in 0..n_atoms {
+            for axis in 0..3 {
+                dh[3 * t + axis][(i, i)] = -pa.kcn[sha] * EV_TO_HARTREE * dcn[a][t][axis];
+            }
+        }
+        for j in (i + 1)..n {
+            let (b, shb, lb, _) = basis_map[j];
+            if a == b {
+                continue;
+            }
+            let pb = gfn2_params::get_gfn2_params(elements[b]).unwrap();
+            let zi = pa.slater[sha];
+            let zj = pb.slater[shb];
+            let zij = (2.0 * (zi * zj).sqrt() / (zi + zj)).sqrt();
+            let den = pa.pauling_en - pb.pauling_en;
+            let enp = 1.0 + 0.02 * den * den;
+            let k = gfn2_params::kshell_factor(la, lb);
+            let dx = pos_bohr[a][0] - pos_bohr[b][0];
+            let dy = pos_bohr[a][1] - pos_bohr[b][1];
+            let dz = pos_bohr[a][2] - pos_bohr[b][2];
+            let r = (dx * dx + dy * dy + dz * dz).sqrt();
+            let u = [dx / r, dy / r, dz / r];
+            let rad_sum = pa.atomic_rad + pb.atomic_rad;
+            let rr = (r / rad_sum).sqrt();
+            let shpoly = (1.0 + pa.shpoly[sha] * rr) * (1.0 + pb.shpoly[shb] * rr);
+            let s = s_mat[(i, j)];
+            for t in 0..n_atoms {
+                let drr_axis = |axis: usize| -> f64 {
+                    if t == a {
+                        u[axis] / (2.0 * rr * rad_sum)
+                    } else if t == b {
+                        -u[axis] / (2.0 * rr * rad_sum)
+                    } else {
+                        0.0
+                    }
+                };
+                for axis in 0..3 {
+                    let idx = 3 * t + axis;
+                    let drr = drr_axis(axis);
+                    let dshpoly = pa.shpoly[sha] * drr * (1.0 + pb.shpoly[shb] * rr)
+                        + (1.0 + pa.shpoly[sha] * rr) * pb.shpoly[shb] * drr;
+                    let dse_a = -pa.kcn[sha] * EV_TO_HARTREE * dcn[a][t][axis];
+                    let dse_b = -pb.kcn[shb] * EV_TO_HARTREE * dcn[b][t][axis];
+                    let dh_ij = 0.5 * (dse_a + dse_b) * s * zij * k * enp * shpoly
+                        + 0.5
+                            * (se[i] + se[j])
+                            * (ds[idx][(i, j)] * zij * k * enp * shpoly
+                                + s * zij * k * enp * dshpoly);
+                    dh[idx][(i, j)] = dh_ij;
+                    dh[idx][(j, i)] = dh_ij;
+                }
+            }
+        }
+    }
+    dh
+}
+
+/// Build the GFN2 AES interaction matrices from positions and CNs.
+#[allow(clippy::type_complexity)]
+pub(crate) fn build_aes_matrices(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    cn: &[f64],
+) -> (
+    Vec<Vec<[f64; 3]>>,
+    Vec<Vec<[[f64; 3]; 3]>>,
+    Vec<Vec<[f64; 6]>>,
+) {
+    let n = elements.len();
+    let mut mrad = vec![0.0f64; n];
+    for iat in 0..n {
+        let p = gfn2_params::get_gfn2_params(elements[iat]).unwrap();
+        let arg = cn[iat] - p.mp_vcn - gfn2_params::MP_SHIFT;
+        let t1 = (-gfn2_params::MP_KEXP_MULTI * arg).exp();
+        mrad[iat] = p.mp_rad + (gfn2_params::MP_RMAX - p.mp_rad) / (1.0 + t1);
+    }
+    let mut amat_sd = vec![vec![[0.0f64; 3]; n]; n];
+    let mut amat_dd = vec![vec![[[0.0f64; 3]; 3]; n]; n];
+    let mut amat_sq = vec![vec![[0.0f64; 6]; n]; n];
+    for iat in 0..n {
+        for jat in 0..n {
+            if iat == jat {
+                continue;
+            }
+            let vec3 = [
+                positions[iat][0] - positions[jat][0],
+                positions[iat][1] - positions[jat][1],
+                positions[iat][2] - positions[jat][2],
+            ];
+            let r1 = (vec3[0] * vec3[0] + vec3[1] * vec3[1] + vec3[2] * vec3[2]).sqrt();
+            let g1 = 1.0 / r1;
+            let g3 = g1 * g1 * g1;
+            let g5 = g3 * g1 * g1;
+            let rr = 0.5 * (mrad[jat] + mrad[iat]) * g1;
+            let fdmp3 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP3));
+            let fdmp5 = 1.0 / (1.0 + 6.0 * rr.powf(gfn2_params::MP_DMP5));
+            for k in 0..3 {
+                amat_sd[iat][jat][k] = vec3[k] * g3 * fdmp3;
+            }
+            for a in 0..3 {
+                for b in 0..3 {
+                    let mut val = -3.0 * vec3[a] * vec3[b] * g5 * fdmp5;
+                    if a == b {
+                        val += g3 * fdmp5;
+                    }
+                    amat_dd[iat][jat][a][b] = val;
+                }
+            }
+            amat_sq[iat][jat] = [
+                vec3[0] * vec3[0] * g5 * fdmp5,
+                2.0 * vec3[0] * vec3[1] * g5 * fdmp5,
+                vec3[1] * vec3[1] * g5 * fdmp5,
+                2.0 * vec3[0] * vec3[2] * g5 * fdmp5,
+                2.0 * vec3[1] * vec3[2] * g5 * fdmp5,
+                vec3[2] * vec3[2] * g5 * fdmp5,
+            ];
+        }
+    }
+    (amat_sd, amat_dd, amat_sq)
+}
+
 /// D3 covalent radii in bohr for CN computation.
 /// Pyykko & Atsumi 2009 (metals decreased 10%) scaled by 4/3
 /// (matching mctc-lib `covalent_rad_d3` from `covrad.f90`).
@@ -1849,7 +2379,6 @@ fn atomic_c6_d4(z: u8) -> f64 {
     }
 }
 
-#[allow(dead_code)]
 fn get_r2r4_d4(z: u8) -> f64 {
     match z {
         1 => 2.00,
@@ -1921,61 +2450,62 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
     let (_, d4_two_ref, d4_qgrad_ref) =
         d4_model_ref.get_energy_gradient(&pos_bohr_ref, &ref_terms.qat);
     let (_, d4_atm_ref) = d4_model_ref.get_atm_energy_gradient(&pos_bohr_ref);
-    let h_ang = 2e-5;
-    let h_bohr = h_ang * bohr_per_angstrom;
     let n_atoms = elements.len();
+    let n_basis = ref_terms.s_mat.nrows();
+    let cn_ref = compute_coordination_numbers(elements, &pos_bohr_ref);
+    let dcn_ref = gfn2_cn_gradient(elements, &pos_bohr_ref);
+    let integ = gfn2_integral_derivatives(elements, &pos_bohr_ref);
+    let dh_ref = gfn2_h0_derivatives(
+        elements,
+        &pos_bohr_ref,
+        &cn_ref,
+        &dcn_ref,
+        &ref_terms.s_mat,
+        &integ.ds,
+    );
+    let dens_deriv = gfn2_density_derivatives(elements, &state.density, &integ);
+    let aes_deriv = aes_matrix_derivatives(elements, &pos_bohr_ref, &cn_ref);
+    let (shell_atom, shell_hardness) = gfn2_shell_meta(elements);
+    let ga = aes_gradient(
+        elements,
+        &ref_terms.qat,
+        &ref_terms.dpat,
+        &ref_terms.qpat,
+        &ref_terms.amat_sd,
+        &ref_terms.amat_dd,
+        &ref_terms.amat_sq,
+    );
     let compute_row = |atom: usize| -> Result<[f64; 3], String> {
         let mut row = [0.0f64; 3];
-        for (axis, slot) in row.iter_mut().enumerate() {
-            let mut pp = positions.to_vec();
-            let mut pm = positions.to_vec();
-            pp[atom][axis] += h_ang;
-            pm[atom][axis] -= h_ang;
-            let tp = solve_gfn2_fixed_terms(elements, &pp, &fixed)?;
-            let tm = solve_gfn2_fixed_terms(elements, &pm, &fixed)?;
+        for axis in 0..3 {
+            let idx = 3 * atom + axis;
             let mut d_band = 0.0;
             let mut d_pulay = 0.0;
-            let n_basis = ref_terms.s_mat.nrows();
             for i in 0..n_basis {
                 for j in 0..n_basis {
-                    let ds = (tp.s_mat[(i, j)] - tm.s_mat[(i, j)]) / (2.0 * h_bohr);
-                    let dh = (tp.h_mat[(i, j)] - tm.h_mat[(i, j)]) / (2.0 * h_bohr);
-                    d_band += state.density[(i, j)] * dh;
-                    d_pulay -= state.energy_weighted_density[(i, j)] * ds;
+                    d_band += state.density[(i, j)] * dh_ref[idx][(i, j)];
+                    d_pulay -= state.energy_weighted_density[(i, j)] * integ.ds[idx][(i, j)];
                 }
             }
+            let dgam = gamma_derivative(&shell_atom, &shell_hardness, &pos_bohr_ref, atom, axis);
             let mut d_gamma = 0.0;
             let mut d_qterm = 0.0;
             let mut d_e3 = 0.0;
             for i in 0..n_shells {
-                let dq = (tp.qsh[i] - tm.qsh[i]) / (2.0 * h_bohr);
-                d_qterm += vsh0[i] * dq;
-                d_e3 += shell_gam3[i] * ref_terms.qsh[i].powi(2) * dq;
+                d_qterm += vsh0[i] * dens_deriv.dqsh[idx][i];
+                d_e3 += shell_gam3[i] * ref_terms.qsh[i].powi(2) * dens_deriv.dqsh[idx][i];
                 for j in 0..n_shells {
-                    let dg = (tp.gamma[i][j] - tm.gamma[i][j]) / (2.0 * h_bohr);
-                    d_gamma += 0.5 * ref_terms.qsh[i] * dg * ref_terms.qsh[j];
+                    d_gamma += 0.5 * ref_terms.qsh[i] * dgam[i][j] * ref_terms.qsh[j];
                 }
             }
-            let ga = aes_gradient(
-                elements,
-                &ref_terms.qat,
-                &ref_terms.dpat,
-                &ref_terms.qpat,
-                &ref_terms.amat_sd,
-                &ref_terms.amat_dd,
-                &ref_terms.amat_sq,
-            );
             let mut d_aes = 0.0;
             for j in 0..n_atoms {
-                let dqat = (tp.qat[j] - tm.qat[j]) / (2.0 * h_bohr);
-                d_aes += ga.dq[j] * dqat;
+                d_aes += ga.dq[j] * dens_deriv.dqat[idx][j];
                 for k in 0..3 {
-                    let dd = (tp.dpat[j][k] - tm.dpat[j][k]) / (2.0 * h_bohr);
-                    d_aes += ga.dd[j][k] * dd;
+                    d_aes += ga.dd[j][k] * dens_deriv.ddpat[idx][j][k];
                 }
                 for c in 0..6 {
-                    let dq4 = (tp.qpat[j][c] - tm.qpat[j][c]) / (2.0 * h_bohr);
-                    d_aes += ga.dq4[j][c] * dq4;
+                    d_aes += ga.dq4[j][c] * dens_deriv.dqpat[idx][j][c];
                 }
             }
             for i in 0..n_atoms {
@@ -1984,32 +2514,27 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
                         continue;
                     }
                     for k in 0..3 {
-                        let da = (tp.amat_sd[i][j][k] - tm.amat_sd[i][j][k]) / (2.0 * h_bohr);
-                        d_aes += ga.d_sd[i][j][k] * da;
+                        d_aes += ga.d_sd[i][j][k] * aes_deriv.d_sd[idx][i][j][k];
                     }
                     for k in 0..3 {
                         for l in 0..3 {
-                            let da =
-                                (tp.amat_dd[i][j][k][l] - tm.amat_dd[i][j][k][l]) / (2.0 * h_bohr);
-                            d_aes += ga.d_dd[i][j][k][l] * da;
+                            d_aes += ga.d_dd[i][j][k][l] * aes_deriv.d_dd[idx][i][j][k][l];
                         }
                     }
                     for c in 0..6 {
-                        let da = (tp.amat_sq[i][j][c] - tm.amat_sq[i][j][c]) / (2.0 * h_bohr);
-                        d_aes += ga.d_sq[i][j][c] * da;
+                        d_aes += ga.d_sq[i][j][c] * aes_deriv.d_sq[idx][i][j][c];
                     }
                 }
             }
             let direct_ha_bohr = d_band + d_pulay + d_gamma + d_qterm + d_e3 + d_aes;
             let mut d4_q = 0.0;
             for j in 0..n_atoms {
-                let dqat = (tp.qat[j] - tm.qat[j]) / (2.0 * h_bohr);
-                d4_q += d4_qgrad_ref[j] * dqat;
+                d4_q += d4_qgrad_ref[j] * dens_deriv.dqat[idx][j];
             }
             let d4_ha_bohr = d4_two_ref[atom][axis] + d4_atm_ref[atom][axis] + d4_q;
             let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
             let d_xb = xb_gradient_ref[atom][axis];
-            *slot = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
+            row[axis] = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + d4_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + d_rep
                 + d_xb;
@@ -2738,6 +3263,270 @@ mod tests {
         for (deb, raw) in r.atomic_dipoles.iter().zip(r.atomic_dipoles_raw.iter()) {
             for k in 0..3 {
                 assert!((deb[k] - raw[k] * AU_TO_DEBYE).abs() < 1e-12);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod analytic_deriv_tests {
+    use super::*;
+
+    fn water() -> (Vec<u8>, Vec<[f64; 3]>) {
+        (
+            vec![8, 1, 1],
+            vec![[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]],
+        )
+    }
+
+    #[test]
+    fn gamma_derivative_matches_fd() {
+        let (elements, positions) = water();
+        let pos: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|p| {
+                [
+                    p[0] * ANGSTROM_TO_BOHR,
+                    p[1] * ANGSTROM_TO_BOHR,
+                    p[2] * ANGSTROM_TO_BOHR,
+                ]
+            })
+            .collect();
+        let (atoms, hardness) = gfn2_shell_meta(&elements);
+        let gamma = build_gamma_matrix(&atoms, &hardness, &pos);
+        let h = 1.0e-5;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = pos.clone();
+                let mut pm = pos.clone();
+                pp[atom][axis] += h;
+                pm[atom][axis] -= h;
+                let gp = build_gamma_matrix(&atoms, &hardness, &pp);
+                let gm = build_gamma_matrix(&atoms, &hardness, &pm);
+                let d = gamma_derivative(&atoms, &hardness, &pos, atom, axis);
+                for i in 0..gamma.len() {
+                    for j in 0..gamma.len() {
+                        let fd = (gp[i][j] - gm[i][j]) / (2.0 * h);
+                        assert!(
+                            (d[i][j] - fd).abs() < 1e-8,
+                            "gamma {atom},{axis} {i},{j}: {} vs {fd}",
+                            d[i][j]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn integral_derivatives_match_sh_fd() {
+        let (elements, positions) = water();
+        let (_res, state) = solve_gfn2_with_state_charged(&elements, &positions, 0).unwrap();
+        let fixed = Gfn2FixedState {
+            density: state.density.clone(),
+            energy_weighted_density: state.energy_weighted_density.clone(),
+            ref_occ: state.ref_occ.clone(),
+        };
+        let base = solve_gfn2_fixed_terms(&elements, &positions, &fixed).unwrap();
+        let pos_bohr: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|p| {
+                [
+                    p[0] * ANGSTROM_TO_BOHR,
+                    p[1] * ANGSTROM_TO_BOHR,
+                    p[2] * ANGSTROM_TO_BOHR,
+                ]
+            })
+            .collect();
+        let integ = gfn2_integral_derivatives(&elements, &pos_bohr);
+        let h_ang = 1.0e-5;
+        let hb = h_ang * ANGSTROM_TO_BOHR;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = positions.clone();
+                let mut pm = positions.clone();
+                pp[atom][axis] += h_ang;
+                pm[atom][axis] -= h_ang;
+                let tp = solve_gfn2_fixed_terms(&elements, &pp, &fixed).unwrap();
+                let tm = solve_gfn2_fixed_terms(&elements, &pm, &fixed).unwrap();
+                for i in 0..base.s_mat.nrows() {
+                    for j in 0..base.s_mat.ncols() {
+                        let fd = (tp.s_mat[(i, j)] - tm.s_mat[(i, j)]) / (2.0 * hb);
+                        let d = integ.ds[3 * atom + axis][(i, j)];
+                        assert!(
+                            (d - fd).abs() < 1e-8,
+                            "dS {atom},{axis} {i},{j}: {d} vs {fd}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn density_derivatives_match_fd() {
+        let (elements, positions) = water();
+        let (_res, state) = solve_gfn2_with_state_charged(&elements, &positions, 0).unwrap();
+        let fixed = Gfn2FixedState {
+            density: state.density.clone(),
+            energy_weighted_density: state.energy_weighted_density.clone(),
+            ref_occ: state.ref_occ.clone(),
+        };
+        let base = solve_gfn2_fixed_terms(&elements, &positions, &fixed).unwrap();
+        let pos_bohr: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|p| {
+                [
+                    p[0] * ANGSTROM_TO_BOHR,
+                    p[1] * ANGSTROM_TO_BOHR,
+                    p[2] * ANGSTROM_TO_BOHR,
+                ]
+            })
+            .collect();
+        let integ = gfn2_integral_derivatives(&elements, &pos_bohr);
+        let d = gfn2_density_derivatives(&elements, &state.density, &integ);
+        let h_ang = 1e-5;
+        let hb = h_ang * ANGSTROM_TO_BOHR;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = positions.clone();
+                let mut pm = positions.clone();
+                pp[atom][axis] += h_ang;
+                pm[atom][axis] -= h_ang;
+                let tp = solve_gfn2_fixed_terms(&elements, &pp, &fixed).unwrap();
+                let tm = solve_gfn2_fixed_terms(&elements, &pm, &fixed).unwrap();
+                let idx = 3 * atom + axis;
+                for i in 0..base.qsh.len() {
+                    let fd = (tp.qsh[i] - tm.qsh[i]) / (2.0 * hb);
+                    assert!(
+                        (d.dqsh[idx][i] - fd).abs() < 1e-8,
+                        "dqsh {atom},{axis} {i}: {} vs {fd}",
+                        d.dqsh[idx][i]
+                    );
+                }
+                for i in 0..elements.len() {
+                    let fd = (tp.qat[i] - tm.qat[i]) / (2.0 * hb);
+                    assert!(
+                        (d.dqat[idx][i] - fd).abs() < 1e-8,
+                        "dqat {atom},{axis} {i}: {} vs {fd}",
+                        d.dqat[idx][i]
+                    );
+                    for k in 0..3 {
+                        let fd = (tp.dpat[i][k] - tm.dpat[i][k]) / (2.0 * hb);
+                        assert!(
+                            (d.ddpat[idx][i][k] - fd).abs() < 1e-8,
+                            "ddpat {atom},{axis} {i},{k}: {} vs {fd}",
+                            d.ddpat[idx][i][k]
+                        );
+                    }
+                    for c in 0..6 {
+                        let fd = (tp.qpat[i][c] - tm.qpat[i][c]) / (2.0 * hb);
+                        assert!(
+                            (d.dqpat[idx][i][c] - fd).abs() < 1e-8,
+                            "dqpat {atom},{axis} {i},{c}: {} vs {fd}",
+                            d.dqpat[idx][i][c]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn h0_derivatives_match_fd() {
+        let (elements, positions) = water();
+        let (_res, state) = solve_gfn2_with_state_charged(&elements, &positions, 0).unwrap();
+        let fixed = Gfn2FixedState {
+            density: state.density.clone(),
+            energy_weighted_density: state.energy_weighted_density.clone(),
+            ref_occ: state.ref_occ.clone(),
+        };
+        let base = solve_gfn2_fixed_terms(&elements, &positions, &fixed).unwrap();
+        let pos_bohr: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|p| {
+                [
+                    p[0] * ANGSTROM_TO_BOHR,
+                    p[1] * ANGSTROM_TO_BOHR,
+                    p[2] * ANGSTROM_TO_BOHR,
+                ]
+            })
+            .collect();
+        let cn = compute_coordination_numbers(&elements, &pos_bohr);
+        let dcn = gfn2_cn_gradient(&elements, &pos_bohr);
+        let integ = gfn2_integral_derivatives(&elements, &pos_bohr);
+        let dh = gfn2_h0_derivatives(&elements, &pos_bohr, &cn, &dcn, &base.s_mat, &integ.ds);
+        let h_ang = 1e-5;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = positions.clone();
+                let mut pm = positions.clone();
+                pp[atom][axis] += h_ang;
+                pm[atom][axis] -= h_ang;
+                let tp = solve_gfn2_fixed_terms(&elements, &pp, &fixed).unwrap();
+                let tm = solve_gfn2_fixed_terms(&elements, &pm, &fixed).unwrap();
+                let hb = h_ang * ANGSTROM_TO_BOHR;
+                for i in 0..base.h_mat.nrows() {
+                    for j in 0..base.h_mat.ncols() {
+                        let fd = (tp.h_mat[(i, j)] - tm.h_mat[(i, j)]) / (2.0 * hb);
+                        assert!(
+                            (dh[3 * atom + axis][(i, j)] - fd).abs() < 2e-8,
+                            "H0 d {atom},{axis} {i},{j}: {} vs {fd}",
+                            dh[3 * atom + axis][(i, j)]
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn aes_derivatives_match_fd() {
+        let (elements, positions) = water();
+        let pos: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|p| {
+                [
+                    p[0] * ANGSTROM_TO_BOHR,
+                    p[1] * ANGSTROM_TO_BOHR,
+                    p[2] * ANGSTROM_TO_BOHR,
+                ]
+            })
+            .collect();
+        let cn = compute_coordination_numbers(&elements, &pos);
+        let base = build_aes_matrices(&elements, &pos, &cn);
+        let deriv = aes_matrix_derivatives(&elements, &pos, &cn);
+        let h = 1.0e-5;
+        for atom in 0..elements.len() {
+            for axis in 0..3 {
+                let mut pp = pos.clone();
+                let mut pm = pos.clone();
+                pp[atom][axis] += h;
+                pm[atom][axis] -= h;
+                let cp = compute_coordination_numbers(&elements, &pp);
+                let cm = compute_coordination_numbers(&elements, &pm);
+                let mp = build_aes_matrices(&elements, &pp, &cp);
+                let mm = build_aes_matrices(&elements, &pm, &cm);
+                let idx = 3 * atom + axis;
+                for i in 0..elements.len() {
+                    for j in 0..elements.len() {
+                        for k in 0..3 {
+                            let fd = (mp.0[i][j][k] - mm.0[i][j][k]) / (2.0 * h);
+                            assert!((deriv.d_sd[idx][i][j][k] - fd).abs() < 1e-7);
+                        }
+                        for a in 0..3 {
+                            for b in 0..3 {
+                                let fd = (mp.1[i][j][a][b] - mm.1[i][j][a][b]) / (2.0 * h);
+                                assert!((deriv.d_dd[idx][i][j][a][b] - fd).abs() < 1e-6);
+                            }
+                        }
+                        for c in 0..6 {
+                            let fd = (mp.2[i][j][c] - mm.2[i][j][c]) / (2.0 * h);
+                            assert!((deriv.d_sq[idx][i][j][c] - fd).abs() < 1e-6);
+                        }
+                    }
+                }
+                let _ = base;
             }
         }
     }

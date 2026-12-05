@@ -3,11 +3,10 @@
 //! [`crate::compute_xtb`] evaluates GFN2-xTB.  The production gradient solves
 //! one SCC fixed point and contracts the converged density, energy-weighted
 //! density, shell charges, multipoles, AES matrices and analytic D4
-//! two-body/ATM response.  The smooth one-electron/multipole geometry
-//! derivatives are evaluated with a tightly converged central stencil inside
-//! that single fixed-density contraction.  The full displaced-SCC finite
-//! difference path remains available as [`compute_xtb_gradient_fd`] for
-//! validation.
+//! two-body/ATM response.  The geometry derivatives of the STO-nG overlap and
+//! multipoles use forward-mode AD, and the gamma/AES terms are analytic.  The
+//! full displaced-SCC finite difference path remains available as
+//! [`compute_xtb_gradient_fd`] for validation.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,9 +27,10 @@ pub struct XtbGradientResult {
 /// Band/Pulay (`Tr(P dH) - Tr(W dS)`), shell-charge (`v·dq + ½q dγ q`),
 /// third-order, AES, D4 two-body/ATM, repulsion and halogen terms are
 /// contracted into one gradient. The retained density is fixed; the
-/// one-electron/multipole geometry derivatives use a `2e-5 Å` central stencil
-/// and the D4 kernels are analytic. The full displaced-SCC finite-difference
-/// oracle remains available as [`compute_xtb_gradient_fd`].
+/// one-electron/multipole geometry derivatives use forward-mode AD, the AES
+/// damping matrices chain the CN response and the D4 kernels are analytic.
+/// The full displaced-SCC finite-difference oracle remains available as
+/// [`compute_xtb_gradient_fd`].
 ///
 /// # Errors
 ///
