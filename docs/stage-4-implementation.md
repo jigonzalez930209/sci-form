@@ -131,8 +131,9 @@ Tests: `cargo test -p sci-form-core periodic_boundary` and
 ```bash
 cargo test --release --test xtb_analytical_gradients
 # 11 passed
-# GFN1 H2/water/methane/ethanol/benzene: five-point max 1e-8 eV/Å
-# GFN2 water/ethanol/benzene: five-point max 3.6e-9 eV/Å
+# GFN1 H2/water/methane/ethanol/benzene/ZnH/CuH/FeO: five-point max 1e-8 eV/Å
+# GFN2 water/ethanol/benzene/ZnH/CuH/FeO: five-point max 3.6e-9 eV/Å
+# charged H3O+/OH-: five-point < 1e-8 eV/Å
 # GFN2 invariance: |ΣF| and |Σr×F| < 1e-10
 
 cargo test --release -p sci-form-qm --lib d4::gradient_tests
@@ -152,6 +153,8 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | D4 two-body + ATM wired | yes; isolated and production five-point parity |
 | Five-point parity, GFN1 | `1e-8 eV/Å` (benzene `8.3e-9`) |
 | Five-point parity, GFN2 | `3.6e-9 eV/Å` |
+| Charged H3O+/OH- | five-point `< 1e-8 eV/Å` |
+| Transition-metal diatomics | ZnH/CuH/FeO five-point `< 1e-6 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
 | Speedup, N=50 | `12.09×` (gate `≥10×`) |
 | `tblite` energy-gradient parity | `7.96e-6 eV/Å` worst |
