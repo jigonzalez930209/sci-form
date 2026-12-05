@@ -79,6 +79,8 @@ jobs:
             cargo check -p "sci-form-$crate"
             cargo test -p "sci-form-$crate" --lib
           done
+      - name: xtalforge-core adapter
+        run: cargo test -p sci-form-core --features xtalforge periodic_boundary
       - name: Facade parity
         run: cargo test --test stage4_facade_parity
       - name: Compile-time reduction gate
@@ -116,6 +118,9 @@ jobs:
         with:
           shared-key: wasm
           workspaces: crates/wasm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
       - name: Install wasm-pack
         run: curl https://rustwasm.github.io/wasm-pack/installer/init.sh -sSf | sh
       - name: Build the packages (web, node and the docs build)
@@ -127,5 +132,11 @@ jobs:
         run: node scripts/test-wasm-typed-parity.mjs
       - name: Browser-parallel fallback
         run: node scripts/test-wasm-parallel-fallback.mjs
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Browser COOP/COEP and fallback
+        run: node scripts/test-wasm-browser-parallel.mjs
       - name: Build @sci-form/conformer and enforce the 500 KB Brotli gate
         run: bash crates/wasm-conformer/build.sh

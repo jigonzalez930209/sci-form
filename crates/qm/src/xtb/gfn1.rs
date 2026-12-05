@@ -452,6 +452,7 @@ pub(crate) fn build_overlap_hamiltonian(
             let r = (dx * dx + dy * dy + dz * dz).sqrt();
             let rad_sum = GFN0_ATOMIC_RAD[elements[a] as usize - 1]
                 + GFN0_ATOMIC_RAD[elements[b] as usize - 1];
+            // tblite h0: rr = sqrt(sqrt(r2) / (rad_a + rad_b)) = sqrt(r/rad_sum).
             let rr = (r / rad_sum).sqrt();
             for sh_a in 0..basis.atom_shells[a].len() {
                 let l_a = basis.atom_shells[a][sh_a].l;

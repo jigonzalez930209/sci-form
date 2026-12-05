@@ -140,6 +140,52 @@ fn check_gfn2(name: &str, elements: &[u8], positions: &[[f64; 3]]) {
 }
 
 #[test]
+fn gfn1_gradient_matches_finite_differences_on_transition_metals() {
+    for (name, elements, positions) in [
+        (
+            "ZnH",
+            &[30u8, 1][..],
+            &[[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]][..],
+        ),
+        (
+            "CuH",
+            &[29u8, 1][..],
+            &[[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]][..],
+        ),
+        (
+            "FeO",
+            &[26u8, 8][..],
+            &[[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]][..],
+        ),
+    ] {
+        check(name, elements, positions);
+    }
+}
+
+#[test]
+fn gfn2_gradient_matches_finite_differences_on_transition_metals() {
+    for (name, elements, positions) in [
+        (
+            "ZnH",
+            &[30u8, 1][..],
+            &[[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]][..],
+        ),
+        (
+            "CuH",
+            &[29u8, 1][..],
+            &[[0.0, 0.0, 0.0], [1.5, 0.0, 0.0]][..],
+        ),
+        (
+            "FeO",
+            &[26u8, 8][..],
+            &[[0.0, 0.0, 0.0], [1.6, 0.0, 0.0]][..],
+        ),
+    ] {
+        check_gfn2(name, elements, positions);
+    }
+}
+
+#[test]
 fn gfn2_gradient_matches_finite_differences_on_water() {
     let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
     check_gfn2("water", &[8, 1, 1], &positions);

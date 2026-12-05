@@ -153,3 +153,46 @@ mod tests {
         );
     }
 }
+
+#[cfg(feature = "xtalforge")]
+impl PeriodicBackend for xtalforge_core::Lattice {
+    fn lattice_vectors(&self) -> [[f64; 3]; 3] {
+        self.matrix()
+    }
+
+    fn space_group_number(&self) -> u16 {
+        // `Lattice` carries cell geometry only; the space group belongs to
+        // `xtalforge_core::Structure`.  Zero means "not specified here".
+        0
+    }
+
+    fn fractional_to_cartesian(&self, fractional: [f64; 3]) -> [f64; 3] {
+        self.to_cart(fractional)
+    }
+
+    fn cartesian_to_fractional(&self, cartesian: [f64; 3]) -> [f64; 3] {
+        self.to_frac(cartesian)
+    }
+
+    fn volume(&self) -> f64 {
+        xtalforge_core::Lattice::volume(self)
+    }
+}
+
+#[cfg(all(test, feature = "xtalforge"))]
+mod xtalforge_tests {
+    use super::*;
+
+    #[test]
+    fn published_lattice_adapter_round_trips() {
+        let lattice = xtalforge_core::Lattice::cubic(4.2).unwrap();
+        let frac = [0.25, 0.5, 0.75];
+        let cart = lattice.to_cart(frac);
+        let back = lattice.to_frac(cart);
+        for k in 0..3 {
+            assert!((back[k] - frac[k]).abs() < 1e-12);
+        }
+        assert!((PeriodicBackend::volume(&lattice) - 4.2_f64.powi(3)).abs() < 1e-10);
+        assert_eq!(lattice.lattice_vectors(), lattice.matrix());
+    }
+}

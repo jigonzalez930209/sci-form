@@ -1852,6 +1852,7 @@ dependencies = [
  "sha2",
  "tract-onnx",
  "wgpu",
+ "xtalforge-core",
 ]
 
 [[package]]
@@ -2885,6 +2886,19 @@ name = "xml-rs"
 version = "0.8.28"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
+
+[[package]]
+name = "xtalforge-core"
+version = "1.14.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "30b9c106dba57f3540565ff71f35dc5aa58954c98abf45d927fb2cd2ec79461f"
+dependencies = [
+ "flate2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
 
 [[package]]
 name = "zerocopy"

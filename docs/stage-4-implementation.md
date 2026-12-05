@@ -87,12 +87,13 @@ each side so incremental state cannot flatter either measurement.
 
 `crates/core/src/periodic_boundary.rs` defines the dependency-free
 `PeriodicBackend` trait (`lattice_vectors`, `space_group_number`, fractional ↔
-Cartesian, volume) plus `SimplePeriodicCell`. `sci-form-qm` implements the
-trait for its `materials::UnitCell`; a future `xtalforge-core` adapter can
-implement the same trait without `sci-form` duplicating the 288 KB space-group
-table or framework assembly.
+Cartesian, volume) plus `SimplePeriodicCell`. The optional `xtalforge` feature
+adds the published `xtalforge-core 1.14.2` adapter for `Lattice`; `sci-form-qm`
+implements the same trait for its `materials::UnitCell`. No space-group table
+or framework assembly is duplicated in `sci-form`.
 
-Tests: `cargo test -p sci-form-core periodic_boundary`.
+Tests: `cargo test -p sci-form-core periodic_boundary` and
+`cargo test -p sci-form-core --features xtalforge periodic_boundary`.
 
 ---
 
@@ -142,7 +143,7 @@ cargo test --release --test xtb_gradient_speed -- --ignored --nocapture
 # N=50 engine=0.733s fd=8.868s speedup=12.09x max|Δg|=3.5e-7 eV/Å
 
 cargo test --release --test tblite_gradient_parity -- --nocapture
-# worst tblite energy-gradient parity 9.29e-6 eV/Å
+# worst tblite energy-gradient parity 7.96e-6 eV/Å
 # (native tblite analytic API deviation 9.05e-4 eV/Å)
 ```
 
@@ -153,7 +154,7 @@ cargo test --release --test tblite_gradient_parity -- --nocapture
 | Five-point parity, GFN2 | `3.6e-9 eV/Å` |
 | Net force / net torque | `< 1e-10` after rigid-body projection |
 | Speedup, N=50 | `12.09×` (gate `≥10×`) |
-| `tblite` energy-gradient parity | `9.29e-6 eV/Å` worst |
+| `tblite` energy-gradient parity | `7.96e-6 eV/Å` worst |
 | `tblite` native-gradient API | `9.05e-4 eV/Å`; not thermodynamically consistent |
 
 ### Why the tblite oracle is the energy derivative
@@ -168,7 +169,7 @@ both values:
 * `gradient_fd_ev_per_angstrom` — five-point derivative of the tblite total
   energy, the physical oracle used by the parity test.
 
-Against that energy surface the remaining absolute residual is `9.29e-6 eV/Å`
+Against that energy surface the remaining absolute residual is `7.96e-6 eV/Å`
 (GFN1 ethanol; GFN2 worst is `7.6e-7`). The residual is in the GFN1
 integral/parameter surface, not in D4: our gradient matches our own total
 energy to `3.6e-9 eV/Å`, and the D4 kernels match rebuilt-model finite
@@ -269,10 +270,13 @@ node scripts/test-wasm-typed-parity.mjs   # PASS: typed/JSON parity
 `SharedArrayBuffer`, calls the wasm-bindgen-rayon pool when both are available,
 and returns a single-threaded status otherwise (including when worker startup
 throws). `scripts/test-wasm-parallel-fallback.mjs` exercises both paths in
-Node without a browser.
+Node without a browser. `scripts/test-wasm-browser-parallel.mjs` runs the
+package in real Chromium with and without COOP/COEP headers, checking the
+parallel branch and the graceful fallback.
 
-CI runs typed/JSON parity, the parallel-fallback test and the conformer size
-gate in `.github/workflows/ci.yml` (`build-wasm` job).
+CI runs typed/JSON parity, the Node fallback test, the real-browser COOP/COEP
+test and the conformer size gate in `.github/workflows/ci.yml` (`build-wasm`
+job).
 
 ---
 
@@ -307,8 +311,9 @@ the same fixtures.
 3. **Workspace DAG:** the literal blueprint edges form cycles; the authoritative
    graph and the cyclic-edge justification are in
    [`workspace-dag.md`](./workspace-dag.md).
-4. **`xtalforge`:** the boundary is a trait/adapter; consuming a published
-   `xtalforge-core` crate is a follow-up once that crate is released.
+4. **`xtalforge`:** the optional `xtalforge` feature now consumes the published
+   `xtalforge-core 1.14.2`; the trait remains the dependency-free boundary for
+   callers that do not enable it.
 5. **WASM browser threads:** CI proves the fallback contract and the package
    build; a real COOP/COEP browser run is covered by the Playwright harness in
    the browser environment, not the headless CI job.
