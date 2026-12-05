@@ -230,7 +230,7 @@ fn classify_geometry(vectors: &[[f64; 3]]) -> (CoordinationGeometryGuess, f64) {
 /// # Example
 ///
 /// ```
-/// use sci_form::topology::analyze_topology;
+/// use sci_form_core::topology::analyze_topology;
 ///
 /// // A square-planar Pt(II) centre with four chloride ligands.
 /// let elements = [78u8, 17, 17, 17, 17];

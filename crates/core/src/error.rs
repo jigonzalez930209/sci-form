@@ -4,15 +4,11 @@
 //! callers can react to the *kind* of failure instead of matching substrings:
 //!
 //! ```rust
-//! use sci_form::{parse, SciFormError};
+//! use sci_form_core::SciFormError;
 //!
-//! match parse("Q") {
-//!     Ok(_) => unreachable!(),
-//!     Err(error) if error.is_parse() => {
-//!         assert!(!error.to_string().is_empty());
-//!     }
-//!     Err(other) => panic!("unexpected error kind: {other}"),
-//! }
+//! let error = SciFormError::parse("Q");
+//! assert!(error.is_parse());
+//! assert!(!error.to_string().is_empty());
 //! ```
 //!
 //! Internal modules still return `String` in a few legacy paths; the

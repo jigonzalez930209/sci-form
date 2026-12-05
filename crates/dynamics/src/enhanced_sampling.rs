@@ -18,7 +18,7 @@
 //! # Example
 //!
 //! ```
-//! use sci_form::enhanced_sampling::{
+//! use sci_form_dynamics::enhanced_sampling::{
 //!     CollectiveVariable, MetaDynamicsConfig, run_metadynamics, DoubleWell,
 //! };
 //!
