@@ -47,6 +47,7 @@ step "CI / release feature lists agree" python3 scripts/check_feature_parity.py
 
 # ── 2. Rust ────────────────────────────────────────────────────────────────
 step "cargo fmt" cargo fmt --all -- --check
+step "compile-time reduction (sci-form-conformer vs facade, >= 40 %)" bash scripts/ci/compile_time_gate.sh 40
 step "clippy -D warnings" cargo clippy --workspace --all-targets --features "$RUST_FEATS" -- -D warnings
 # Cargo runs test binaries one at a time; many integration binaries contain a
 # single expensive test. Run the built binaries in a bounded pool instead.

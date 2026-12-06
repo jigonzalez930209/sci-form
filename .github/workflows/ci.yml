@@ -83,8 +83,8 @@ jobs:
         run: cargo test -p sci-form-core --features xtalforge periodic_boundary
       - name: Facade parity
         run: cargo test --test stage4_facade_parity
-      - name: Compile-time reduction gate
-        run: bash scripts/ci/compile_time_gate.sh 40
+      - name: Compile-time reduction (informative; blocking in release-check)
+        run: bash scripts/ci/compile_time_gate.sh --warn-only 40
 
   build-python:
     name: Build (Python wheel)

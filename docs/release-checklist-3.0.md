@@ -116,6 +116,10 @@ Post-release review of `3.0.0` against the maturity roadmap.
       wall-clock assertions in `sci-form-qm` unit tests (k-mesh assembly,
       EDL scan) that failed under rayon-pool contention; they now check
       results only. Test-only change, no republish.
+- [x] The compile-time gate is machine-dependent: `43 %` on the release
+      machine, `34 %` on the 4-vCPU GitHub runner (the conformer's
+      `wide → simba → nalgebra` critical path is serial). CI now reports it as
+      a warning; the blocking `≥ 40 %` gate runs in `scripts/release-check.sh`.
 
 Accepted, unchanged: ANI keeps its internal test weights behind
 `experimental-ani` (the published Python and WASM builds include it, as in
