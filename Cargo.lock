@@ -1818,7 +1818,6 @@ dependencies = [
  "rayon",
  "sci-form-core",
  "sci-form-ff",
- "sci-form-qm",
  "serde",
  "serde_json",
 ]
