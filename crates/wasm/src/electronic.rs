@@ -104,17 +104,58 @@ pub fn compute_hf3c_custom(
     }
 }
 
-/// Compute ANI neural-network potential energy.
+/// A trained ANI model (TorchANI's ANI-2x, Devereux et al., J. Chem. Theory
+/// Comput. 2020, 16, 4192; weights from aiqm/ani-model-zoo, MIT).
+///
+/// Fetch the converted file from the sci-form `ani2x-weights-1` release
+/// (`ani2x-8x.safetensors`, or `ani2x-member0.safetensors` for a single
+/// network) and pass its bytes to `AniModel.fromBytes`.
 #[cfg(feature = "experimental-ani")]
 #[wasm_bindgen]
-pub fn compute_ani(elements_json: &str, coords_flat_json: &str) -> String {
-    let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
-        Ok(v) => v,
-        Err(e) => return json_error(&e),
-    };
-    match sci_form::compute_ani(&elems, &positions) {
-        Ok(result) => serialize_or_error(&result),
-        Err(e) => json_error(&e),
+pub struct AniModel {
+    inner: sci_form::ani::AniModel,
+}
+
+#[cfg(feature = "experimental-ani")]
+#[wasm_bindgen]
+impl AniModel {
+    /// Load from the bytes of a weights file; throws on an invalid file.
+    #[wasm_bindgen(js_name = fromBytes)]
+    pub fn from_bytes(bytes: &[u8]) -> Result<AniModel, JsValue> {
+        sci_form::ani::AniModel::from_bytes(bytes)
+            .map(|inner| AniModel { inner })
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
+    /// The file's model id (e.g. `ani2x-8x`).
+    #[wasm_bindgen(getter, js_name = modelId)]
+    pub fn model_id(&self) -> String {
+        self.inner.model_id().to_string()
+    }
+
+    /// Human-readable label.
+    #[wasm_bindgen(getter)]
+    pub fn label(&self) -> String {
+        self.inner.label().to_string()
+    }
+
+    /// Whether this is an official file with a verified checksum.
+    #[wasm_bindgen(getter)]
+    pub fn verified(&self) -> bool {
+        self.inner.verified()
+    }
+
+    /// Energy (Hartree) and forces (Hartree/Å) as JSON, or `{"error": ...}`.
+    pub fn compute(&self, elements_json: &str, coords_flat_json: &str) -> String {
+        let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json)
+        {
+            Ok(v) => v,
+            Err(e) => return json_error(&e),
+        };
+        match sci_form::compute_ani(&elems, &positions, &self.inner) {
+            Ok(result) => serialize_or_error(&result),
+            Err(e) => json_error(&e),
+        }
     }
 }
 

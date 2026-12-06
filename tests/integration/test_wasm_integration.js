@@ -3251,11 +3251,14 @@ test('System capabilities handle empty and invalid element sets', () => {
 
 test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
-  const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));
+  const toyPath = path.join(__dirname, '..', 'fixtures', 'ani_toy.safetensors');
+  const toy = wasm.AniModel.fromBytes(new Uint8Array(fs.readFileSync(toyPath)));
+  assert(toy.verified === false && toy.modelId === 'toy-untrained', 'toy model is unverified');
+  const ani = JSON.parse(toy.compute('[8,1,1]', water));
   assert(!ani.error, `ANI error: ${ani.error}`);
-  assert(Math.abs(ani.energy - 0.039934928230188245) < 1e-12, 'ANI energy');
+  assert(Number.isFinite(ani.energy), 'ANI energy');
   assert(ani.forces.length === 3 && ani.atomic_energies.length === 3, 'ANI payload');
-  assert(ani.forces.every((force) => force.every(Number.isFinite)), 'ANI forces finite');
+  assert(ani.model.includes('not an official'), 'unverified provenance');
 
   for (const [elements, coords] of [
     ['[0]', '[0,0,0]'],
@@ -3267,9 +3270,31 @@ test('ANI validates geometry and element coverage', () => {
     ['[8,1,1]', '[0,0,0,0.757,0,0]'],
   ]) {
     assert(
-      JSON.parse(wasm.compute_ani(elements, coords)).error !== undefined,
+      JSON.parse(toy.compute(elements, coords)).error !== undefined,
       `invalid ANI input ${elements}/${coords} must be an error`,
     );
+  }
+
+  let threw = false;
+  try {
+    wasm.AniModel.fromBytes(new Uint8Array([1, 2, 3]));
+  } catch (error) {
+    threw = true;
+  }
+  assert(threw, 'AniModel.fromBytes rejects a corrupt file');
+
+  const weights = process.env.SCI_FORM_ANI2X_WEIGHTS;
+  if (weights) {
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(__dirname, '..', 'fixtures', 'ani2x_parity.json'), 'utf8'),
+    );
+    const ref = fixture.molecules.find((m) => m.name === 'water');
+    const model = wasm.AniModel.fromBytes(new Uint8Array(fs.readFileSync(weights)));
+    assert(model.verified && model.modelId === 'ani2x-8x', 'official model verified');
+    const got = JSON.parse(
+      model.compute(JSON.stringify(ref.elements), JSON.stringify(ref.positions.flat())),
+    );
+    assert(Math.abs(got.energy - ref.energy) < 1e-7, `ANI-2x water ${got.energy} vs ${ref.energy}`);
   }
 });
 
