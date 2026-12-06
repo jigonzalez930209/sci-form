@@ -1,6 +1,6 @@
 # Release checklist `3.0.0` — Stage 4
 
-**Status: released 2026-12-06.** The `v3.0.0` tag, all eight crates.io
+**Status: released 2026-12-06; patch `3.0.1` released the same day (see the end of this file).** The `v3.0.0` tag, all eight crates.io
 packages, the Python wheel and the npm package are live. This checklist
 freezes the `v3.0` scope: the modular workspace, the analytic xTB gradient
 engine, standard chemical IO, external-weight MLIP loading and the lightweight
@@ -105,9 +105,17 @@ Post-release review of `3.0.0` against the maturity roadmap.
 - [x] `sciforma` shim published by `release.yml` (`publish-python-shim`);
       install docs and release notes use `sci-form-rs`.
 - [x] 3.0 migration guide and Stage 3 changes in `CHANGELOG.md`.
-- [ ] `scripts/release-check.sh` passed for the 3.0.1 commit.
-- [ ] `main` contains the 3.0 line; documentation deployed from `main`.
-- [ ] Tag `v3.0.1` and publish.
+- [x] `scripts/release-check.sh` passed for `5b6288f` (73 test binaries,
+      doctests, CLI, Python wheel, WASM, cross-language, docs).
+- [x] Tag `v3.0.1` pushed and `main` fast-forwarded to the 3.0 line.
+- [x] Published 2026-12-06: the eight crates at `3.0.1`, PyPI `sci-form-rs`
+      and `sciforma` `3.0.1`, npm `sci-form-wasm` and `sci-form-conformer`
+      `3.0.1`, GitHub Release, documentation (deployed by the tag's release
+      run, which the `github-pages` environment allows for `v*` tags).
+- [x] First CI run on `main` with the workspace matrix exposed two
+      wall-clock assertions in `sci-form-qm` unit tests (k-mesh assembly,
+      EDL scan) that failed under rayon-pool contention; they now check
+      results only. Test-only change, no republish.
 
 Accepted, unchanged: ANI keeps its internal test weights behind
 `experimental-ani` (the published Python and WASM builds include it, as in
