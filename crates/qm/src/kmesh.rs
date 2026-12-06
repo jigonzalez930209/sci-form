@@ -1230,9 +1230,11 @@ mod tests {
     // CPU scaling benchmarks
     // ═══════════════════════════════════════════════════════════════════════
 
-    /// CPU benchmark: k-mesh generation and operator assembly scaling.
+    /// One Bloch operator pair per k-point for growing meshes. Timing belongs
+    /// in benches: a wall-clock bound here measured rayon-pool contention
+    /// with the other tests on CI, not the assembly itself.
     #[test]
-    fn cpu_benchmark_kmesh_operator_assembly() {
+    fn kmesh_operator_assembly_covers_every_kpoint() {
         use nalgebra::DMatrix;
         let h_real = DMatrix::<f64>::identity(4, 4);
         let h_pairs: Vec<(&DMatrix<f64>, [i32; 3])> = vec![(&h_real, [0, 0, 0])];
@@ -1243,19 +1245,14 @@ mod tests {
                 centering: KMeshCentering::MonkhorstPack,
             })
             .unwrap();
-            let start = std::time::Instant::now();
             let (hk, sk) = assemble_periodic_operators(&h_pairs, &s_pairs, &mesh);
-            let elapsed = start.elapsed();
             assert_eq!(hk.len(), mesh.points.len());
             assert_eq!(sk.len(), mesh.points.len());
-            assert!(
-                elapsed.as_secs() < 5,
-                "operator assembly for {}x{}x{} mesh took {:?}",
-                n,
-                n,
-                n,
-                elapsed
-            );
+            // Only the Γ-image term: H(k) = S(k) = I at every k-point.
+            for (h, s) in hk.iter().zip(&sk) {
+                assert!((h - &h_real).abs().max() < 1e-12);
+                assert!((s - &h_real).abs().max() < 1e-12);
+            }
         }
     }
 

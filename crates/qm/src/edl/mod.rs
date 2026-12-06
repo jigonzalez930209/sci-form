@@ -1932,10 +1932,10 @@ mod tests {
     // CPU scaling benchmarks — record workload thresholds for GPU promotion
     // ═══════════════════════════════════════════════════════════════════════
 
-    /// CPU benchmark: capacitance scan scaling with number of bias points.
-    /// Records execution time for 10, 50, 200 points to identify GPU threshold.
+    /// Capacitance scans return one point per bias for growing scans. Timing
+    /// belongs in benches, not in a wall-clock assertion that depends on CI load.
     #[test]
-    fn cpu_benchmark_capacitance_scan_scaling() {
+    fn capacitance_scan_returns_one_point_per_bias() {
         let config = EdlConfig {
             model: EdlModel::GouyChapmanStern,
             ionic_strength_m: 0.1,
@@ -1946,17 +1946,8 @@ mod tests {
             ..Default::default()
         };
         for n_bias in [10, 50, 200] {
-            let start = std::time::Instant::now();
             let scan = scan_edl_capacitance(-0.2, 0.2, n_bias, &config).unwrap();
-            let elapsed = start.elapsed();
             assert_eq!(scan.len(), n_bias);
-            // Just verify it completes — actual thresholds are recorded, not enforced
-            assert!(
-                elapsed.as_secs() < 10,
-                "EDL scan with {} points took {:?} — too slow for CPU",
-                n_bias,
-                elapsed
-            );
         }
     }
 }
