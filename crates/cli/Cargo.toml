@@ -1,6 +1,6 @@
 [package]
 name = "sci-form-cli"
-version = "2.3.0"
+version = "3.0.0"
 edition = "2021"
 # MSRV — same floor as the core crate (see the root Cargo.toml).
 rust-version = "1.89"
@@ -94,7 +94,7 @@ alpha-v2 = [
 ]
 
 [dependencies]
-sci-form = { path = "../..", version = "2.3.0", default-features = false }
+sci-form = { path = "../..", version = "3.0.0", default-features = false }
 clap = { version = "4", features = ["derive", "wrap_help"] }
 clap_complete = "4"
 rayon = "1.10"

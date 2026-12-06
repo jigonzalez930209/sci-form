@@ -6,27 +6,35 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
-## v3.0.0 - Stage 4 (unreleased)
+## v3.0.0 - Stage 4
 
 ### Architecture
 
 - Split the single crate into `sci-form-core`, `sci-form-conformer`,
   `sci-form-ff`, `sci-form-qm`, `sci-form-spectroscopy`, `sci-form-dynamics`
-  and the `sci-form` facade. Facade paths remain type-identical; a fresh-target
-  compile gate measures a **42.5 %** reduction for `sci-form-conformer`.
+  and the `sci-form` facade. Facade paths remain type-identical; the
+  fresh-target compile gate measures a **42.9 %** reduction for
+  `sci-form-conformer` (gate `≥ 40 %`).
 - Added the dependency-free `PeriodicBackend` trait and a `UnitCell` adapter as
-  the `xtalforge` boundary.
+  the `xtalforge` boundary; the optional adapter consumes
+  `xtalforge-core 1.14.2`.
 
 ### Physics
 
-- Replaced the `6N`-SCC xTB gradient with a one-SCC engine: GFN1 closed-form
-  Hellmann–Feynman (density-weighted overlap, Mulliken basis response, D3 and
-  third-order terms) and GFN2 fixed-density gradients (one SCC, frozen
-  density/multipoles, explicit geometry rebuilding), with
-  `sto_multipole_derivative` and `D4Model::get_atm_energy_gradient` kernels.
-  GFN1 parity is `≤ 1.1e-6 eV/Å`; GFN2 uses a fixed-density functional at
-  `1e-6`-level parity, the 50-atom speed gate is `12.3×`, and real tblite
-  0.8.0 gradient fixtures are checked (`8.9e-4 eV/Å` worst).
+- Replaced the `6N`-SCC xTB gradient with one-SCC analytic engines. GFN1 uses
+  the closed-form Hellmann–Feynman contraction plus Mulliken/third-order/D3
+  terms; GFN2 contracts `dS`, `dH0`, `dγ`, charge, multipole, AES and D4
+  two-body/ATM derivatives. STO-nG overlap and multipole kernels use
+  forward-mode AD, and the AES damping matrices chain `dCN/dR`.
+- Five-point parity with our own GFN1/GFN2 energies is `≤ 1e-8 eV/Å`; net
+  force and torque are `< 1e-10`. The eight `tblite 0.8.0` energy-derivative
+  fixtures agree to **`1.44e-7 eV/Å` worst** (gate `< 1e-6`). The native
+  `tblite` gradient API remains provenance only: it differs from its own
+  energy derivative by `~9e-4 eV/Å`.
+- The 50-atom speed gate measures **`10.6–10.8×`** versus displaced-SCC
+  finite differences (`max |Δg| = 3.5e-7 eV/Å`). NEB, MD and reaction
+  dynamics now consume the analytic GFN1/GFN2 gradients; HF-3c remains the
+  only numerical NEB backend.
 
 ### IO and MLIP
 
@@ -43,17 +51,26 @@ human-written changelog for the repository.
 - Added optional `wasm-bindgen-rayon` initialization with COOP/COEP detection
   and single-thread fallback.
 
-### Accepted v3.0 limitations (user-accepted 2026-12-04)
+### Release gates
 
-- D4 two-body/ATM analytic kernels are implemented and unit-validated but the
-  production GFN2 gradient keeps the D4 residual term-level; wiring degraded
-  the N=50 parity (`9.6e-3–7.5e-2 eV/Å`).
-- `tblite 0.8.0` gradient fixtures are gated at `1e-3 eV/Å` (worst `8.923e-4`);
-  the `1e-6` parity gate is met against the five-point oracle.
+- Full Rust workspace with every experimental feature: **2475 tests passed,
+  0 failed, 83 ignored** across 72 suites.
+- Python wheel with the published feature set: **254 passed, 1 skipped**.
+- CLI guide with every command compiled in: **83 passed**.
+- `cargo fmt`, full-feature `clippy -D warnings`, doctests, feature parity,
+  documentation build, WASM/node build and CLI packaging are green.
+
+### Boundaries
+
+- `tblite`'s native gradient API is not used as the parity oracle for the
+  reason above.
+- The V2 scientific gaps recorded in the 2.3 checklist remain explicitly
+  alpha; Stage 4 does not promote them.
 - The workspace DAG intentionally differs from the literal blueprint mapping
   where the blueprint would create cycles; see `docs/workspace-dag.md`.
 
-See [docs/stage-4-implementation.md](docs/stage-4-implementation.md).
+See [docs/stage-4-implementation.md](docs/stage-4-implementation.md) and the
+[v3.0 release checklist](docs/release-checklist-3.0.md).
 
 ## v2.3.0 - 2026-11-29
 

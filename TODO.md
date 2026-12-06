@@ -47,9 +47,11 @@ The guiding plan after `v2.3.0` is to pause adding new quantum/force-field metho
 > UKS: el gradiente de capa abierta estaba mal (1.4e-2 Ha/Bohr en OH); corregido con densidades por espín y gate nuevo. SCF PM3 con DIIS (27 iteraciones vs 200). `xtb` = GFN2 en toda la
 > documentación. Detalle: `docs/algorithm/semiempirical-gradients.md`.
 >
-> **Pendiente**: gradiente analítico NDDO/GFN2 (hoy 6·N SCF); (hecho en
-> esta ronda: `"xtb"` = GFN2 en NEB/MD/GSM, las energías sueltas de
-> `reaction_dynamics` ya no piden gradiente y el gate UKS está activo).
+> **Cerrado en Stage 4 (`v3.0`)**: los gradientes GFN1/GFN2 son analíticos
+> (una SCC), la paridad de cinco puntos es `≤1e-8 eV/Å`, los fixtures de
+> energía de `tblite 0.8.0` dan `1.44e-7 eV/Å` y NEB/MD/reaction dynamics usan
+> el motor analítico. El gradiente NDDO de PM3 sigue siendo de densidad
+> estacionaria.
 
 ## Ciclo actual — Kohn–Sham DFT en la librería
 
