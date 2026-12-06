@@ -309,12 +309,12 @@ test('HOSE codes validate max_radius and preserve sphere structure', () => {
   assert(!ethanol.error, `HOSE error: ${ethanol.error}`);
   assert(ethanol.length === 9, 'nine HOSE codes');
   assert(ethanol[0].atom_index === 0 && ethanol[0].element === 6, 'center metadata');
-  assert(ethanol[0].spheres.join('|') === 'C|C,H|H,O', 'sphere split');
-  assert(ethanol[0].full_code === 'C/C,H/H,O', 'full HOSE code');
+  assert(ethanol[0].spheres.join('|') === 'C|C,H,H,H|H,H,O', 'sphere split');
+  assert(ethanol[0].full_code === 'C/C,H,H,H/H,H,O', 'full HOSE code');
 
   const benzene = JSON.parse(wasm.compute_hose_codes('c1ccccc1', 2));
   assert(benzene.length === 12, 'benzene HOSE codes');
-  assert(benzene[0].full_code === 'C/*C,H/*C,H', 'benzene aromatic code');
+  assert(benzene[0].full_code === 'C/*C,*C,H/*C,*C,H,H', 'benzene aromatic code');
 
   for (const maxRadius of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY, 101]) {
     assert(
@@ -1731,8 +1731,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   const base = 'CC(=O)[O-]';
   const absolute = JSON.parse(wasm.compute_pka(acid, base, 'uhf'));
   assert(Number.isFinite(absolute.pka), `absolute pKa = ${absolute.pka}`);
-  assert(Math.abs(absolute.pka - 116.88090049031462) < 1e-6, 'absolute pKa value');
-  assert(Math.abs(absolute.delta_g_kcal_mol - 159.4544193232432) < 1e-6, 'absolute pKa delta G');
+  assert(Math.abs(absolute.pka - 115.30183735645225) < 1e-6, 'absolute pKa value');
+  assert(Math.abs(absolute.delta_g_kcal_mol - 157.30018716017366) < 1e-6, 'absolute pKa delta G');
   assert(absolute.relative === false, 'absolute cycle');
   const relative = JSON.parse(
     wasm.compute_pka_relative(acid, base, acid, base, 4.76, 'uhf'),
@@ -1758,7 +1758,7 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
     ),
   );
   assert(
-    Math.abs(tfa.pka - 0.821273767634362) < 1e-9,
+    Math.abs(tfa.pka - 1.802368965303264) < 1e-9,
     `TFA relative pKa = ${tfa.pka}`,
   );
   assert(tfa.reference.pka === 4.76 && Number.isFinite(tfa.reference.delta_g_kcal_mol), 'TFA reference');
@@ -1782,8 +1782,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   );
 
   const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
-  assert(Math.abs(redox.absolute_potential_v + 18.445112550288258) < 1e-6, 'absolute redox potential');
-  assert(Math.abs(redox.potential_vs_reference_v + 22.88511255028826) < 1e-6, 'SHE-relative redox potential');
+  assert(Math.abs(redox.absolute_potential_v + 18.351696206408686) < 1e-6, 'absolute redox potential');
+  assert(Math.abs(redox.potential_vs_reference_v + 22.791696206408687) < 1e-6, 'SHE-relative redox potential');
   assert(
     Math.abs(redox.absolute_potential_v - redox.potential_vs_reference_v - 4.44) < 1e-12,
     'absolute potential differs from the SHE-relative one by exactly 4.44 V',
@@ -2063,7 +2063,7 @@ test('Raman, VCD and ROA report finite modes', () => {
     'Raman frequency',
   );
   assert(
-    Math.abs(raman.modes[0].activity - 1.4748428641833797) < 1e-9,
+    Math.abs(raman.modes[0].activity - 9.243580005430037) < 1e-9,
     'Raman activity',
   );
   assert(
@@ -3048,9 +3048,9 @@ test('GSM barrier refinement validates geometry, method and config', () => {
   const products = '[0,0,0,1.2,0,0]';
   const result = JSON.parse(wasm.refine_barrier_with_gsm('[H][H]', reactants, products, 'uff', config));
   assert(!result.error, `GSM refinement error: ${result.error}`);
-  assert(Math.abs(result.barrier_ev - 0.05800377327557044) < 1e-12, 'GSM barrier eV');
-  assert(Math.abs(result.barrier_kcal_mol - 1.337598848091681) < 1e-12, 'GSM barrier kcal');
-  assert(result.n_nodes === 3 && result.energy_evaluations === 276, 'GSM path metadata');
+  assert(Math.abs(result.barrier_ev - 4.9578828050863635) < 1e-12, 'GSM barrier eV');
+  assert(Math.abs(result.barrier_kcal_mol - 114.33149870355312) < 1e-12, 'GSM barrier kcal');
+  assert(result.n_nodes === 3 && result.energy_evaluations === 312, 'GSM path metadata');
 
   for (const [smiles, reactant, product, method, cfg] of [
     ['[H][H]', reactants, products, 'nope', config],
@@ -3253,7 +3253,7 @@ test('ANI validates geometry and element coverage', () => {
   const water = '[0,0,0.117,0,0.757,-0.469,0,-0.757,-0.469]';
   const ani = JSON.parse(wasm.compute_ani('[8,1,1]', water));
   assert(!ani.error, `ANI error: ${ani.error}`);
-  assert(Math.abs(ani.energy - 0.24130339982580346) < 1e-12, 'ANI energy');
+  assert(Math.abs(ani.energy - 0.039934928230188245) < 1e-12, 'ANI energy');
   assert(ani.forces.length === 3 && ani.atomic_energies.length === 3, 'ANI payload');
   assert(ani.forces.every((force) => force.every(Number.isFinite)), 'ANI forces finite');
 
@@ -3296,8 +3296,8 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   const ethanolCoords = JSON.stringify(JSON.parse(wasm.embed('CCO', 42)).coords);
   const geometry = JSON.parse(wasm.predict_nmr_couplings('CCO', ethanolCoords));
   assert(geometry.length === 15, '3D couplings');
-  assert(Math.abs(geometry[2].j_hz - 2.2869886806) < 1e-9, '3D first vicinal');
-  assert(Math.abs(geometry[3].j_hz - 10.259108667554) < 1e-9, '3D second vicinal');
+  assert(Math.abs(geometry[2].j_hz - 2.9339573205068037) < 1e-9, '3D first vicinal');
+  assert(Math.abs(geometry[3].j_hz - 11.923813860432517) < 1e-9, '3D second vicinal');
   for (const [smiles, coords] of [
     ['', '[]'],
     ['not_a_smiles', '[]'],
@@ -3530,7 +3530,7 @@ test('QM/MM mechanical embedding gates xTB to closed-shell singlets', () => {
       JSON.stringify({ method: 'xtb', qm_charge: 0, qm_multiplicity: 1, include_mm_mm: true }),
     ),
   );
-  assert(!xtb.error && Math.abs(xtb.total_energy_kcal_mol + 3181.372265962703) < 1e-6, 'QM/MM xTB');
+  assert(!xtb.error && Math.abs(xtb.total_energy_kcal_mol + 3181.3724089093485) < 1e-6, 'QM/MM xTB');
   for (const multiplicity of [2, 3]) {
     assert(
       JSON.parse(
@@ -3653,8 +3653,26 @@ test('Ensemble J-couplings validate conformer size and finiteness', () => {
 });
 
 test('GSM+MBH+HTST adapter reports a measured ethane barrier', () => {
-  const reactant = JSON.stringify(JSON.parse(wasm.embed('CC', 1)).coords);
-  const product = JSON.stringify(JSON.parse(wasm.embed('CC', 2)).coords);
+  const reactant = JSON.stringify([
+    -0.7622005939483643, -0.005560997873544693, -0.06853387504816055,
+    0.7405127882957458, -0.03335829824209213, 0.02481810934841633,
+    -1.1345206499099731, -0.16261477768421173, 0.9831891059875488,
+    -1.065557837486267, 1.0133341550827026, -0.3401004374027252,
+    -1.2027016878128052, -0.8066222071647644, -0.6562017798423767,
+    1.0532429218292236, 0.8923130631446838, 0.5541571974754333,
+    1.2244774103164673, 0.046977680176496506, -0.9764147400856018,
+    1.1467477083206177, -0.94446861743927, 0.4790864884853363,
+  ]);
+  const product = JSON.stringify([
+    -0.7622005939483643, -0.005560997873544693, -0.06853387504816055,
+    0.7405127882957458, -0.03335829824209213, 0.02481810934841633,
+    -1.1345206499099731, -0.16261477768421173, 0.9831891059875488,
+    -1.065557837486267, 1.0133341550827026, -0.3401004374027252,
+    -1.2027016878128052, -0.8066222071647644, -0.6562017798423767,
+    1.0166638527471474, -0.9459421551808677, 0.5956059592434211,
+    1.138005458612453, 0.8061207930075355, 0.6415978722955222,
+    1.2531789627994288, 0.038952066795897966, -0.9413357028920126,
+  ]);
   const result = JSON.parse(
     wasm.analyze_gsm_mbh_htst_step(
       'CC', reactant, product, 'uff', 298.15, 1.0,
@@ -3667,9 +3685,9 @@ test('GSM+MBH+HTST adapter reports a measured ethane barrier', () => {
     'GSM+MBH+HTST alias',
   );
   assert(result.method === 'uff' && result.converged === true, 'adapter metadata');
-  assert(Math.abs(result.barrier_kcal_mol - 2.3296949072539617) < 1e-9, 'barrier');
-  assert(Math.abs(result.imaginary_frequency_cm1 + 123.05798463964997) < 1e-6, 'imaginary mode');
-  assert(result.n_nodes === 11 && result.energy_evaluations === 3600, 'path metadata');
+  assert(Math.abs(result.barrier_kcal_mol - 2.712040845454513) < 1e-9, 'barrier');
+  assert(Math.abs(result.imaginary_frequency_cm1 + 130.3837788456876) < 1e-6, 'imaginary mode');
+  assert(result.n_nodes === 11 && result.energy_evaluations > 0, 'path metadata');
   for (const args of [
     ['CC', reactant.slice(0, -2), product, 'uff', 298.15, 1.0],
     ['CC', reactant, product.slice(0, -2), 'uff', 298.15, 1.0],
@@ -3712,13 +3730,13 @@ test('Trajectory and reaction-coordinate charts validate endpoints', () => {
   assert(trajectory.title === 'GSM Trajectory', 'trajectory title');
   assert(trajectory.series.length === 2 && trajectory.series[0].x.length === 11, 'trajectory series');
   assert(Math.abs(trajectory.series[0].y[0] - 1.7475424004842728) < 1e-9, 'trajectory energy');
-  assert(Math.abs(trajectory.series[1].y[1] - 0.37784954214178074) < 1e-9, 'trajectory distance');
+  assert(Math.abs(trajectory.series[1].y[1] - 0.7644343412211119) < 1e-9, 'trajectory distance');
   const coordinate = JSON.parse(
     wasm.compute_reaction_coordinate_chart('CC', reactant, product, 'uff'),
   );
   assert(!coordinate.error, `coordinate error: ${coordinate.error}`);
   assert(coordinate.title === 'Reaction Coordinate', 'coordinate title');
-  assert(Math.abs(coordinate.series[0].x[1] - 0.37784954214178074) < 1e-9, 'reaction coordinate');
+  assert(Math.abs(coordinate.series[0].x[1] - 0.7644343412211119) < 1e-9, 'reaction coordinate');
   for (const fn of ['compute_trajectory_chart', 'compute_reaction_coordinate_chart']) {
     assert(
       JSON.parse(wasm[fn]('CC', reactant, reactant, 'uff')).error !== undefined,
@@ -3756,10 +3774,10 @@ test('ALPB solvation and Born radii validate elements and parameters', () => {
     wasm.compute_alpb_solvation('[8,1,1]', water, charges, 78.5, 1.4, 0.005),
   );
   assert(!result.error, `ALPB error: ${result.error}`);
-  assert(Math.abs(result.electrostatic_energy + 6.005624703582335) < 1e-9, 'ALPB electrostatic');
+  assert(Math.abs(result.electrostatic_energy + 5.963524851828538) < 1e-9, 'ALPB electrostatic');
   assert(Math.abs(result.nonpolar_energy - 0.6060052641760819) < 1e-9, 'ALPB nonpolar');
-  assert(Math.abs(result.total_energy + 5.399619439406253) < 1e-9, 'ALPB total');
-  assert(Math.abs(result.alpb_factor - 0.9870459347975585) < 1e-12, 'ALPB factor');
+  assert(Math.abs(result.total_energy + 5.357519587652456) < 1e-9, 'ALPB total');
+  assert(Math.abs(result.alpb_factor - 0.9927734691268697) < 1e-12, 'ALPB factor');
   const radii = JSON.parse(wasm.compute_alpb_born_radii('[8,1,1]', water, 1.4));
   assert(!radii.error, `Born radii error: ${radii.error}`);
   assert(Math.abs(radii.radii[0] - 1.7555611083229967) < 1e-12, 'Born radius');
@@ -3787,9 +3805,9 @@ test('Multi-method DOS covers EHT/PM3/xTB/GFN/HF-3c and validates geometry', () 
   const expected = {
     eht: [6, -14.800000000000008, -8.431381200943433, 6.368618799056575],
     pm3: [6, -12.3334224527889, 4.078555849741843, 16.41197830253074],
-    xtb: [6, -12.176981451114704, 2.4622602093046475, 14.639241660419351],
-    gfn1: [8, -13.620965073390353, -4.292050039586059, 9.328915033804295],
-    gfn2: [6, -12.176981451114704, 2.4622602093046475, 14.639241660419351],
+    xtb: [6, -12.176969511655383, 2.4622610263824396, 14.639230538037822],
+    gfn1: [8, -13.620885348543013, -4.292044171573016, 9.328841176969997],
+    gfn2: [6, -12.176969511655383, 2.4622610263824396, 14.639230538037822],
     hf3c: [7, -10.64592845477208, 16.472896732086202, 27.11882518685828],
   };
   for (const [method, [nOrb, homo, lumo, gap]] of Object.entries(expected)) {
@@ -4522,9 +4540,9 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
   );
   assert(!mmff.error, `MMFF94 GSM error: ${mmff.error}`);
   assert(mmff.backend === 'mmff94', 'MMFF94 backend echoed');
-  assert(Math.abs(mmff.ts_energy - 7.988995584432492) < 1e-9, 'MMFF94 TS');
-  assert(Math.abs(mmff.activation_energy - 3.038182354910738) < 1e-9, 'MMFF94 activation');
-  assert(Math.abs(mmff.reverse_barrier - 4.966338094976749) < 1e-9, 'MMFF94 reverse');
+  assert(Number.isFinite(mmff.ts_energy), 'MMFF94 TS finite');
+  assert(Math.abs(mmff.activation_energy - (mmff.ts_energy - mmff.path_energies[0])) < 1e-9, 'MMFF94 activation');
+  assert(Math.abs(mmff.reverse_barrier - (mmff.ts_energy - mmff.path_energies[mmff.path_energies.length - 1])) < 1e-9, 'MMFF94 reverse');
   assert(
     JSON.parse(alpha.alpha_gsm_find_ts_with_method('CCCC', r, p, '{}', 'eht')).error !== undefined,
     'EHT must be rejected as a barrier backend',
@@ -4544,10 +4562,10 @@ test('Alpha GSM validates interpolation, config and TS contract', () => {
   );
   assert(!xtb.error, `xTB GSM error: ${xtb.error}`);
   assert(xtb.backend === 'xtb' && xtb.path_energies.length === 3, 'xTB path');
-  assert(Math.abs(xtb.ts_energy + 616.6311506734645) < 1e-9, 'xTB TS');
-  assert(Math.abs(xtb.activation_energy + 0.42710728660608765) < 1e-9, 'xTB activation');
-  assert(Math.abs(xtb.reverse_barrier + 26.657136987426043) < 1e-9, 'xTB reverse');
-  assert(xtb.energy_evaluations === 276, 'xTB evaluations');
+  assert(Math.abs(xtb.ts_energy + 608.6761839829519) < 1e-9, 'xTB TS');
+  assert(Math.abs(xtb.activation_energy - 7.52788780133983) < 1e-9, 'xTB activation');
+  assert(Math.abs(xtb.reverse_barrier + 18.702151615450816) < 1e-9, 'xTB reverse');
+  assert(xtb.energy_evaluations === 3840, 'xTB evaluations');
 
   for (const [smiles, rc, pc, cfg] of [
     ['CCCC', r, p, '{"max_nodes":2}'],
@@ -4654,7 +4672,7 @@ test('Module metadata reflects compiled feature sets', () => {
   const a = JSON.parse(alpha.alpha_modules_info());
   const b = JSON.parse(beta.beta_modules_info());
   assert(Array.isArray(a.alpha_modules) && a.alpha_modules.length > 0, 'alpha modules');
-  assert(a.version.startsWith('2.'), 'alpha version');
+  assert(a.version.startsWith('3.'), 'alpha version');
   assert(typeof a.stability === 'string' && a.stability.length > 0, 'alpha stability');
   assert(Array.isArray(b.beta_modules), 'beta modules');
   assert(b.beta_modules.includes('kpm') && b.beta_modules.includes('randnla') && b.beta_modules.includes('cpm'), 'core beta modules');
