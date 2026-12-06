@@ -392,13 +392,6 @@
   "code": "return sci.compute_dft(waterEl, waterCo, \"svwn\");"
  },
  {
-  "id": "compute_ani",
-  "group": "Quantum chemistry",
-  "title": "ANI neural-network potential",
-  "about": "Machine-learned energy for H, C, N, O, F, S, Cl.",
-  "code": "return sci.compute_ani(elements, coords);"
- },
- {
   "id": "compare_methods",
   "group": "Quantum chemistry",
   "title": "Compare methods side by side",
