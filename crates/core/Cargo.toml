@@ -22,7 +22,9 @@ parallel = ["rayon"]
 # Optional adapter for the published xtalforge-core crate.
 xtalforge = ["dep:xtalforge-core"]
 # Active opt-in experimental gates (excluded from default builds)
-experimental-ani = []
+experimental-ani = ["sha256"]
+# SHA-256 helper for weight-file verification.
+sha256 = ["dep:sha2"]
 experimental-gpu-rendering = ["dep:bytemuck"]
 experimental-gpu = ["experimental-gpu-rendering", "dep:wgpu", "dep:pollster"]
 # Legacy experimental aliases (kept for backwards compatibility)
@@ -91,7 +93,7 @@ alpha-v2 = [
     "alpha-nmr-all",
 ]
 mlip-onnx = ["alpha-mlip", "dep:tract-onnx"]
-mlip-safetensors = ["alpha-mlip", "dep:sha2"]
+mlip-safetensors = ["alpha-mlip", "sha256"]
 # Beta — tested, approaching core readiness
 # (beta-cpm/F95 and beta-riemannian/F94 core since 2026-10; kept as aliases)
 # KPM is core since 2026-11-07; the feature is retained as a compatibility alias.

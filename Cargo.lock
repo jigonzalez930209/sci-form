@@ -1870,7 +1870,6 @@ dependencies = [
  "sci-form-qm",
  "serde",
  "serde_json",
- "sha2",
  "tract-onnx",
 ]
 

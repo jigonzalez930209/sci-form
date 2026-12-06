@@ -29,6 +29,7 @@ pub mod io;
 pub mod method;
 pub mod periodic_boundary;
 pub mod rings;
+pub mod safetensors;
 pub mod smiles;
 pub mod stereo;
 pub mod topology;
