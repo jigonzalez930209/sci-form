@@ -91,7 +91,7 @@ python_tests() {
     echo "no venv backend (ensurepip or uv) available"; return 1
   fi
   (cd /tmp && "$WORK/venv/bin/python" -I -m pytest -q --no-header -p no:cacheprovider \
-      "$ROOT/tests/integration/test_python_integration.py" "$ROOT/crates/python/tests/test_bindings.py") || return 1
+      "$ROOT/tests/integration/test_python_integration.py" "$ROOT/crates/python/tests/test_bindings.py" "$ROOT/crates/python/tests/test_ani_download.py") || return 1
   (cd /tmp && "$WORK/venv/bin/python" -I "$ROOT/tests/integration/test_smirks_reactions.py") || return 1
 }
 step "python wheel + pytest + smirks" python_tests

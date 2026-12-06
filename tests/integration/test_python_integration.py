@@ -897,14 +897,18 @@ def test_getaway():
 
 
 def test_ani():
-    result = sci_form.ani_calculate(E, C)
+    from pathlib import Path
+
+    toy = Path(__file__).resolve().parents[1] / "fixtures" / "ani_toy.safetensors"
+    model = sci_form.AniModel.from_path(str(toy))
+    result = sci_form.ani_calculate(E, C, model)
     assert len(result.forces) == 3
     assert finite(result.energy)
     for element in (9, 16, 17):
-        assert finite(sci_form.compute_ani([element], [0.0, 0.0, 0.0]).energy)
+        assert finite(sci_form.compute_ani([element], [0.0, 0.0, 0.0], model).energy)
     for element in (0, 2, 119, 104):
         with pytest.raises(ValueError):
-            sci_form.compute_ani([element], [0.0, 0.0, 0.0])
+            sci_form.compute_ani([element], [0.0, 0.0, 0.0], model)
 
 
 def test_aevs_tm():

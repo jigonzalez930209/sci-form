@@ -117,6 +117,18 @@ pub(crate) const __ALL__: &[&str] = &[
     "Hf3cExcitation",
     #[cfg(feature = "experimental-ani")]
     "AniResult",
+    #[cfg(feature = "experimental-ani")]
+    "AniModel",
+    #[cfg(feature = "experimental-ani")]
+    "ANI2X_WEIGHTS_RELEASE",
+    #[cfg(feature = "experimental-ani")]
+    "ANI2X_8X_FILE",
+    #[cfg(feature = "experimental-ani")]
+    "ANI2X_8X_SHA256",
+    #[cfg(feature = "experimental-ani")]
+    "ANI2X_MEMBER0_FILE",
+    #[cfg(feature = "experimental-ani")]
+    "ANI2X_MEMBER0_SHA256",
     "CisdResult",
     "CisdExcitation",
     "AniTmAevs",

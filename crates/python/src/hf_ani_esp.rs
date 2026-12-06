@@ -65,6 +65,9 @@ pub(crate) struct Hf3cResultPy {
     mulliken_charges: Vec<f64>,
 }
 
+/// ANI-2x result: energy (Hartree, self energies included), forces
+/// (Hartree/Å), per-atom and per-member energies, their spread, and the
+/// model's provenance.
 #[cfg(feature = "experimental-ani")]
 #[pyclass(name = "AniResult")]
 #[derive(Clone)]
@@ -77,6 +80,88 @@ pub(crate) struct AniResultPy {
     species: Vec<u8>,
     #[pyo3(get)]
     atomic_energies: Vec<f64>,
+    #[pyo3(get)]
+    member_energies: Vec<f64>,
+    #[pyo3(get)]
+    energy_std: f64,
+    #[pyo3(get)]
+    model: String,
+    #[pyo3(get)]
+    verified: bool,
+}
+
+/// A trained ANI model loaded from a sci-form safetensors file.
+///
+/// The official model is TorchANI's ANI-2x (Devereux et al., J. Chem. Theory
+/// Comput. 2020, 16, 4192), converted from aiqm/ani-model-zoo (MIT). Use
+/// ``sci_form.ani.load_ani2x()`` to download and verify it.
+#[cfg(feature = "experimental-ani")]
+#[pyclass(name = "AniModel", frozen)]
+pub(crate) struct AniModelPy {
+    inner: sci_form_core::ani::AniModel,
+}
+
+#[cfg(feature = "experimental-ani")]
+#[pymethods]
+impl AniModelPy {
+    /// Load from the bytes of a weights file.
+    #[staticmethod]
+    fn from_bytes(data: &[u8]) -> PyResult<Self> {
+        sci_form_core::ani::AniModel::from_bytes(data)
+            .map(|inner| Self { inner })
+            .map_err(crate::errors::value_error)
+    }
+
+    /// Load from a weights file path.
+    #[staticmethod]
+    fn from_path(path: std::path::PathBuf) -> PyResult<Self> {
+        sci_form_core::ani::AniModel::from_path(&path)
+            .map(|inner| Self { inner })
+            .map_err(crate::errors::value_error)
+    }
+
+    #[getter]
+    fn model_id(&self) -> &str {
+        self.inner.model_id()
+    }
+
+    #[getter]
+    fn label(&self) -> &str {
+        self.inner.label()
+    }
+
+    #[getter]
+    fn verified(&self) -> bool {
+        self.inner.verified()
+    }
+
+    #[getter]
+    fn ensemble_size(&self) -> usize {
+        self.inner.ensemble_size()
+    }
+
+    #[getter]
+    fn species(&self) -> Vec<u8> {
+        self.inner.species().to_vec()
+    }
+
+    #[getter]
+    fn provenance(&self) -> String {
+        self.inner.provenance()
+    }
+
+    #[getter]
+    fn citations(&self) -> Vec<String> {
+        self.inner.citations().to_vec()
+    }
+
+    fn __repr__(&self) -> String {
+        format!(
+            "AniModel({:?}, members={})",
+            self.inner.label(),
+            self.inner.ensemble_size()
+        )
+    }
 }
 
 #[pyclass(name = "EspGrid")]
@@ -167,23 +252,34 @@ fn compute_hf3c(
         .map_err(crate::errors::core_error)
 }
 
+/// ANI-2x energy and forces with a trained model (see ``AniModel``).
+///
+/// ``coords`` is a flat ``[x0, y0, z0, ...]`` list or an ``(N, 3)`` array in Å.
 #[cfg(feature = "experimental-ani")]
 #[pyfunction]
-fn compute_ani(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<AniResultPy> {
-    if coords.len() != elements.len() * 3 {
+fn compute_ani(
+    elements: Vec<u8>,
+    coords: &Bound<'_, PyAny>,
+    model: PyRef<'_, AniModelPy>,
+) -> PyResult<AniResultPy> {
+    let positions = crate::coords::extract_coords(coords)?;
+    if positions.len() != elements.len() {
         return Err(crate::errors::value_error(format!(
             "coords length {} != elements.len() * 3 = {}",
-            coords.len(),
+            positions.len() * 3,
             elements.len() * 3
         )));
     }
-    let positions = coords_to_positions(&coords);
-    sci_form_core::compute_ani(&elements, &positions)
+    sci_form_core::compute_ani(&elements, &positions, &model.inner)
         .map(|r| AniResultPy {
             energy: r.energy,
             forces: r.forces.iter().map(|f| (f[0], f[1], f[2])).collect(),
             species: r.species,
             atomic_energies: r.atomic_energies,
+            member_energies: r.member_energies,
+            energy_std: r.energy_std,
+            model: r.model,
+            verified: r.verified,
         })
         .map_err(crate::errors::value_error)
 }
@@ -278,6 +374,16 @@ pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Hf3cExcitationPy>()?;
     #[cfg(feature = "experimental-ani")]
     m.add_class::<AniResultPy>()?;
+    #[cfg(feature = "experimental-ani")]
+    {
+        use sci_form_core::ani::official;
+        m.add_class::<AniModelPy>()?;
+        m.add("ANI2X_WEIGHTS_RELEASE", official::WEIGHTS_RELEASE)?;
+        m.add("ANI2X_8X_FILE", official::ANI2X_8X_FILE)?;
+        m.add("ANI2X_8X_SHA256", official::ANI2X_8X_SHA256)?;
+        m.add("ANI2X_MEMBER0_FILE", official::ANI2X_MEMBER0_FILE)?;
+        m.add("ANI2X_MEMBER0_SHA256", official::ANI2X_MEMBER0_SHA256)?;
+    }
     #[cfg(feature = "experimental-ani")]
     m.add_class::<AniTmAevsPy>()?;
     m.add_class::<EspGridPy>()?;
