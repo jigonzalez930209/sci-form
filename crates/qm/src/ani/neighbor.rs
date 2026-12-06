@@ -105,17 +105,36 @@ impl CellList {
         }
 
         let origin = [min[0] - padding, min[1] - padding, min[2] - padding];
-        let cell_size = cutoff;
+        let span = [
+            max[0] - origin[0] + padding,
+            max[1] - origin[1] + padding,
+            max[2] - origin[2] + padding,
+        ];
+        // Cells are at least `cutoff` wide (so neighbours are always in
+        // adjacent cells), and wider when the geometry is sparse (distant
+        // fragments): the grid never holds more than ~8 cells per atom.
+        let budget = (8 * positions.len()).max(27) as f64;
+        let mut cell_size = cutoff;
         let mut n_cells = [1usize; 3];
-        for d in 0..3 {
-            let extent = (max[d] - origin[d] + padding) / cell_size;
-            if !extent.is_finite() {
-                return Err(format!(
-                    "cell count along axis {} is not finite (the geometry does not fit in a cell list with cutoff {})",
-                    d, cell_size
-                ));
+        loop {
+            let mut count = 1.0f64;
+            for d in 0..3 {
+                let extent = (span[d] / cell_size).ceil().max(1.0);
+                if !extent.is_finite() {
+                    return Err(format!(
+                        "cell count along axis {} is not finite (the geometry does not fit in a cell list with cutoff {})",
+                        d, cell_size
+                    ));
+                }
+                count *= extent;
             }
-            n_cells[d] = (extent.ceil().max(1.0) as usize).max(1);
+            if count <= budget {
+                for d in 0..3 {
+                    n_cells[d] = ((span[d] / cell_size).ceil().max(1.0) as usize).max(1);
+                }
+                break;
+            }
+            cell_size *= (count / budget).cbrt().max(1.01);
         }
 
         let total = n_cells[0]
@@ -267,6 +286,28 @@ const HALF_NEIGHBOR_OFFSETS: [(isize, isize, isize); 13] = [
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn distant_fragments_keep_the_grid_small() {
+        // Two water-like pairs 10^4 Å apart on the diagonal: a dense grid of
+        // 5.1 Å cells would need ~7.5e9 cells (and abort the process).
+        let far = 1.0e4;
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [0.96, 0.0, 0.0],
+            [far, far, far],
+            [far + 0.96, far, far],
+        ];
+        let list = CellList::try_new(&positions, 5.1).unwrap();
+        assert!(list.cells.len() <= 64, "{} cells", list.cells.len());
+        let mut pairs: Vec<_> = list
+            .find_neighbors(&positions)
+            .iter()
+            .map(|p| (p.i, p.j))
+            .collect();
+        pairs.sort();
+        assert_eq!(pairs, vec![(0, 1), (2, 3)]);
+    }
 
     #[test]
     fn test_water_neighbors() {

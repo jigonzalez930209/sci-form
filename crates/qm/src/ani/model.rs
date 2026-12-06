@@ -97,6 +97,18 @@ impl AevConstants {
         n_species * self.radial_len() + n_species * (n_species + 1) / 2 * self.angular_len()
     }
 
+    /// [`Self::aev_len`] with overflow checking, for untrusted files.
+    fn checked_aev_len(&self, n_species: usize) -> Option<usize> {
+        let radial = self.eta_r.len().checked_mul(self.shf_r.len())?;
+        let angular = [self.zeta.len(), self.shf_a.len(), self.shf_z.len()]
+            .iter()
+            .try_fold(self.eta_a.len(), |acc, &n| acc.checked_mul(n))?;
+        let pairs = n_species.checked_mul(n_species.checked_add(1)?)? / 2;
+        n_species
+            .checked_mul(radial)?
+            .checked_add(pairs.checked_mul(angular)?)
+    }
+
     fn validate(&self) -> Result<(), String> {
         let finite = |v: &[f64]| !v.is_empty() && v.iter().all(|x| x.is_finite());
         if !(self.rcr.is_finite() && self.rcr > 0.0 && self.rca.is_finite() && self.rca > 0.0) {
@@ -118,10 +130,23 @@ impl AevConstants {
                     "ANI model AEV constant {name} is empty or not finite"
                 ));
             }
+            if v.len() > MAX_AEV_CONSTANTS {
+                return Err(format!(
+                    "ANI model AEV constant {name} has {} values (at most {MAX_AEV_CONSTANTS})",
+                    v.len()
+                ));
+            }
         }
         Ok(())
     }
 }
+
+/// Limits on sizes read from untrusted files: generous for any ANI model
+/// (ANI-2x has 16 constants per list, 8 members and a 1008-entry AEV), but
+/// low enough that a small crafted file cannot request gigabytes.
+const MAX_AEV_CONSTANTS: usize = 64;
+const MAX_AEV_LEN: usize = 65_536;
+const MAX_MEMBERS: usize = 64;
 
 #[derive(Deserialize)]
 struct LayerSpec {
@@ -217,10 +242,21 @@ impl AniModel {
                     .ok_or_else(|| format!("ANI model has no self energy for {s}"))
             })
             .collect::<Result<Vec<_>, _>>()?;
-        if meta.members.is_empty() {
-            return Err("ANI model has no ensemble members".into());
+        if meta.members.is_empty() || meta.members.len() > MAX_MEMBERS {
+            return Err(format!(
+                "ANI model must have 1 to {MAX_MEMBERS} ensemble members, found {}",
+                meta.members.len()
+            ));
         }
-        let aev_len = meta.aev.aev_len(meta.species.len());
+        let mut seen_members = std::collections::HashSet::new();
+        if !meta.members.iter().all(|m| seen_members.insert(*m)) {
+            return Err("ANI model lists duplicate ensemble members".into());
+        }
+        let aev_len = meta
+            .aev
+            .checked_aev_len(meta.species.len())
+            .filter(|&n| n <= MAX_AEV_LEN)
+            .ok_or_else(|| format!("ANI model AEV length exceeds {MAX_AEV_LEN}"))?;
         let mut members = Vec::with_capacity(meta.members.len());
         for &member in &meta.members {
             let mut nets = HashMap::new();
@@ -332,6 +368,11 @@ fn build_net(
     let mut expected_in = aev_len;
     for (index, spec) in specs.iter().enumerate() {
         let n = index + 1;
+        if spec.out == 0 {
+            return Err(format!(
+                "ANI model network {symbol} layer {n} has no outputs"
+            ));
+        }
         if spec.n_in != expected_in {
             return Err(format!(
                 "ANI model network {symbol} layer {n}: input {} but expected {expected_in}",
@@ -398,6 +439,16 @@ pub(crate) mod test_support {
 
     /// Two species (H, O); AEV length 2·2 + 3·4 = 16; nets 16-4-1.
     pub fn synthetic_model_bytes(model_id: &str, label: &str, members: usize) -> Vec<u8> {
+        synthetic_with(model_id, label, members, |_| {})
+    }
+
+    /// [`synthetic_model_bytes`] with the metadata edited by `edit`.
+    pub fn synthetic_with(
+        model_id: &str,
+        label: &str,
+        members: usize,
+        edit: impl FnOnce(&mut serde_json::Value),
+    ) -> Vec<u8> {
         let species = [("H", 1u8), ("O", 8u8)];
         let mut tensors: BTreeMap<String, (Vec<usize>, Vec<f32>)> = BTreeMap::new();
         let dims = [16usize, 4, 1];
@@ -421,7 +472,7 @@ pub(crate) mod test_support {
             {"in": 16, "out": 4, "activation": "celu", "alpha": 0.1},
             {"in": 4, "out": 1, "activation": "identity", "alpha": null}
         ]);
-        let meta = serde_json::json!({
+        let mut meta = serde_json::json!({
             "format_version": 1,
             "model_id": model_id,
             "label": label,
@@ -435,6 +486,7 @@ pub(crate) mod test_support {
             "layers": {"H": layers, "O": layers},
             "citations": ["synthetic"],
         });
+        edit(&mut meta);
         write(&tensors, &meta.to_string())
     }
 
@@ -517,6 +569,48 @@ mod tests {
         edited[at + needle.len() - 1] = b'5';
         let err = AniModel::from_bytes(&edited).unwrap_err();
         assert!(err.contains("input"), "{err}");
+    }
+
+    #[test]
+    fn rejects_oversized_aev_constants() {
+        // A long constant list would make the AEV (and every compute call)
+        // allocate gigabytes from a tiny file.
+        let bytes = synthetic_with("toy", "toy", 1, |m| {
+            m["aev"]["ShfR"] = serde_json::json!(vec![1.0; 100_000]);
+        });
+        let err = AniModel::from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("ShfR"), "{err}");
+        // Lists within the per-list cap whose product is still enormous.
+        let bytes = synthetic_with("toy", "toy", 1, |m| {
+            for k in ["EtaA", "Zeta", "ShfA", "ShfZ"] {
+                m["aev"][k] = serde_json::json!(vec![1.0; 64]);
+            }
+        });
+        let err = AniModel::from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("AEV length"), "{err}");
+    }
+
+    #[test]
+    fn rejects_empty_layer() {
+        let bytes = synthetic_with("toy", "toy", 1, |m| {
+            m["layers"]["H"][0]["out"] = serde_json::json!(0);
+        });
+        let err = AniModel::from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("no outputs"), "{err}");
+    }
+
+    #[test]
+    fn rejects_duplicate_or_too_many_members() {
+        let bytes = synthetic_with("toy", "toy", 1, |m| {
+            m["members"] = serde_json::json!(vec![0; 100_000]);
+        });
+        let err = AniModel::from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("members"), "{err}");
+        let bytes = synthetic_with("toy", "toy", 1, |m| {
+            m["members"] = serde_json::json!([0, 0]);
+        });
+        let err = AniModel::from_bytes(&bytes).unwrap_err();
+        assert!(err.contains("duplicate"), "{err}");
     }
 
     #[test]
