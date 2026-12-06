@@ -138,5 +138,5 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Browser COOP/COEP and fallback
         run: node scripts/test-wasm-browser-parallel.mjs
-      - name: Build @sci-form/conformer and enforce the 500 KB Brotli gate
+      - name: Build sci-form-conformer and enforce the 500 KB Brotli gate
         run: bash crates/wasm-conformer/build.sh

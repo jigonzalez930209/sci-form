@@ -4,7 +4,7 @@ import warnings
 
 warnings.warn(
     "`sciforma` is deprecated and has been renamed to `sci-form-rs` (`import sci_form`). "
-    "Install `pip install sci-form-rs` and update your imports.",
+    "Run `pip install sci-form-rs`; `import sci_form` is unchanged.",
     DeprecationWarning,
     stacklevel=2,
 )

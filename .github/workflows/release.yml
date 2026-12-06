@@ -102,6 +102,9 @@ jobs:
           check_toml crates/qm/Cargo.toml sci-form-qm
           check_toml crates/dynamics/Cargo.toml sci-form-dynamics
           check_toml crates/spectroscopy/Cargo.toml sci-form-spectroscopy
+          # The lightweight npm package (sci-form-conformer) takes its version
+          # from this crate.
+          check_toml crates/wasm-conformer/Cargo.toml sci-form-conformer-wasm
 
           # The Python distribution (PyPI) and the npm package carry their own
           # version strings and must not drift from the tag either.
@@ -111,6 +114,14 @@ jobs:
             status=1
           else
             echo "OK  sci-form-rs ${py_version}  (crates/python/pyproject.toml)"
+          fi
+
+          shim_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' crates/python-shim/pyproject.toml | head -1)
+          if [ "$shim_version" != "$tag" ]; then
+            echo "::error file=crates/python-shim/pyproject.toml::sciforma (shim) is ${shim_version} but the release tag is ${tag}"
+            status=1
+          else
+            echo "OK  sciforma (shim) ${shim_version}  (crates/python-shim/pyproject.toml)"
           fi
 
           npm_version=$(node -p "require('./package.json').version" 2>/dev/null || echo "")
@@ -284,10 +295,16 @@ jobs:
         run: cd crates/wasm && bash build.sh --web-features "${WASM_WEB_FEATURES}" --node-features "${WASM_NODE_FEATURES}"
       - name: Build the single-threaded package for the documentation site
         run: cd crates/wasm && bash build.sh --docs-only --node-features "${WASM_NODE_FEATURES}"
+      - name: Build the lightweight sci-form-conformer package (500 KB gate)
+        run: bash crates/wasm-conformer/build.sh
       - uses: actions/upload-artifact@v6
         with:
           name: wasm-pkg
           path: crates/wasm/pkg/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: wasm-conformer-pkg
+          path: crates/wasm-conformer/pkg/
       - uses: actions/upload-artifact@v6
         with:
           name: wasm-docs
@@ -379,6 +396,48 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
+  # The two jobs below publish secondary packages. They are not dependencies
+  # of the GitHub Release or the docs: if a token lacks the scope for a new
+  # package name, only that job fails. NPM_TOKEN must also have Read+Write on
+  # sci-form-conformer, and PYPI_API_TOKEN must cover the sciforma project.
+  publish-npm-conformer:
+    name: Publish sci-form-conformer to npm
+    needs: [publish-npm]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: wasm-conformer-pkg
+          path: pkg/
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Publish
+        run: cd pkg && npm publish --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  publish-python-shim:
+    name: Publish the sciforma transition shim to PyPI
+    needs: [publish-python]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build the shim
+        run: python -m pip install build && python -m build crates/python-shim --outdir shim-dist
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: shim-dist/
+          password: ${{ secrets.PYPI_API_TOKEN }}
+          skip-existing: true
+
   # ─── GitHub Release: CLI packages + wheels + checksums ─────────────────────
   github-release:
     name: GitHub Release
@@ -417,8 +476,9 @@ jobs:
             `sci-form examples pm3 --run` for a ready-to-run example.
 
             ```bash
-            pip install sciforma          # Python
+            pip install sci-form-rs       # Python
             npm install sci-form-wasm     # JavaScript / TypeScript
+            npm install sci-form-conformer  # conformers + UFF only (139 KB)
             cargo add sci-form            # Rust
             cargo install sci-form-cli    # CLI from source
             ```

@@ -1,4 +1,4 @@
-//! `@sci-form/conformer` — the lightweight WASM profile.
+//! `sci-form-conformer` (npm) — the lightweight WASM profile.
 //!
 //! Only conformer embedding and UFF force-field evaluation are linked into
 //! this cdylib. Every hot path is typed-array based; no JSON is produced or
