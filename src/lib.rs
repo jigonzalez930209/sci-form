@@ -278,6 +278,8 @@ pub fn compute_xtb_gradient_charged(
     positions: &[[f64; 3]],
     charge: i32,
 ) -> Result<xtb::XtbGradientResult, SciFormError> {
+    validation::validate_geometry(elements, positions)?;
+    validation::validate_atomic_numbers(elements)?;
     xtb::gradients::compute_xtb_gradient_charged(elements, positions, charge)
         .map_err(SciFormError::from)
 }
@@ -5547,6 +5549,21 @@ mod tests {
         assert!(compute_xtb_gradient(&[2], &origin)
             .unwrap_err()
             .is_unsupported());
+
+        assert!(compute_xtb_gradient_charged(&[0], &origin, 1)
+            .unwrap_err()
+            .is_validation());
+        assert!(compute_xtb_gradient_charged(&[119], &origin, 1)
+            .unwrap_err()
+            .is_validation());
+        assert!(compute_xtb_gradient_charged(&[8, 1], &origin, -1)
+            .unwrap_err()
+            .is_geometry());
+        assert!(
+            compute_xtb_gradient_charged(&[6], &[[f64::NAN, 0.0, 0.0]], 0)
+                .unwrap_err()
+                .is_geometry()
+        );
     }
 
     #[test]
