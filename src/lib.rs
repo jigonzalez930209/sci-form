@@ -2397,8 +2397,8 @@ pub fn compute_gfn1_gradient_charged(
 
 /// Compute xTB (GFN2) energy gradients.
 ///
-/// Returns dE/dR in eV/Å for each atom, computed by
-/// central differences of the GFN2-xTB energy (consistent with [`compute_xtb`]).
+/// Returns dE/dR in eV/Å for each atom from the analytic fixed-density
+/// gradient of the GFN2-xTB energy (consistent with [`compute_xtb`]).
 pub fn compute_xtb_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],

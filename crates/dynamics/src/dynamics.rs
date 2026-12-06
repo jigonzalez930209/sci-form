@@ -4,8 +4,9 @@
 //!
 //! - **Integrators** — Velocity Verlet (NVE and Berendsen-NVT) and a
 //!   Nosé–Hoover chain thermostat for canonical sampling.
-//! - **Force backends** — UFF (analytical gradients), PM3 and the xTB family
-//!   (`xtb`/GFN1/GFN2) and HF-3c (numerical central differences).
+//! - **Force backends** — UFF and the xTB family (`xtb`/GFN1/GFN2) with
+//!   analytic gradients, PM3 with the stationary-density gradient, and HF-3c
+//!   with numerical central differences.
 //! - **Reaction paths** — a simplified, spring-coupled NEB for low-cost
 //!   pathway exploration, plus the shared energy/gradient helpers that the
 //!   `alpha::reaction_dynamics` module (behind the `alpha-reaction-dynamics`
@@ -44,7 +45,7 @@ pub enum MdBackend {
     /// PM3 semi-empirical (slower, more accurate).
     Pm3,
     /// GFN2-xTB tight-binding (`"xtb"` is its public name, as in `compute_xtb`);
-    /// central-difference gradients of the GFN2 energy.
+    /// analytic fixed-density gradient of the GFN2 energy.
     Xtb,
 }
 
@@ -93,11 +94,11 @@ pub enum NebBackend {
     Uff,
     /// MMFF94 force field — better organic coverage than UFF.
     Mmff94,
-    /// PM3 semi-empirical — central-difference gradients of the PM3 energy.
+    /// PM3 semi-empirical — stationary-density (Pulay-free) gradient.
     Pm3,
-    /// GFN1-xTB — numerical gradients (energy-only + finite differences).
+    /// GFN1-xTB — analytic fixed-density gradient.
     Gfn1,
-    /// GFN2-xTB — numerical gradients (energy-only + finite differences).
+    /// GFN2-xTB — analytic fixed-density gradient.
     /// `"xtb"` (and the legacy `"gfn0"` spellings) select this backend.
     #[serde(alias = "xtb")]
     Gfn2,
@@ -622,7 +623,7 @@ fn neb_point_energy_kcal(
 }
 
 /// Compute energy and numerical gradient (central finite differences) for
-/// backends without analytical gradients.
+/// HF-3c, the only NEB backend without an analytic gradient.
 ///
 /// When the `parallel` feature is enabled, displacement evaluations are
 /// distributed across the rayon thread pool for ~Nx speedup.
@@ -673,9 +674,9 @@ fn neb_numerical_gradient(
 
 /// Energy (kcal/mol) of one geometry with any NEB backend, **without** a gradient.
 ///
-/// PM3 and xTB gradients are central differences (`6·N` extra SCF runs), so
-/// callers that only need the energy must not go through
-/// [`neb_energy_and_gradient`].
+/// HF-3c gradients are central differences (`6·N` extra SCF runs). PM3, GFN1
+/// and GFN2 expose analytic gradients, but callers that only need the energy
+/// still avoid the gradient work by using this function.
 pub fn neb_energy_kcal(
     backend: NebBackend,
     smiles: &str,
@@ -743,9 +744,29 @@ pub fn neb_energy_and_gradient(
             }
             Ok(energy_kcal)
         }
-        NebBackend::Gfn1 | NebBackend::Gfn2 | NebBackend::Hf3c => {
-            neb_numerical_gradient(backend, elements, coords, grad)
+        NebBackend::Gfn1 => {
+            let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+            let r = crate::xtb::gfn1::compute_gfn1_gradient(elements, &positions)?;
+            let energy_kcal = r.energy * EV_TO_KCAL_MOL;
+            for (a, g) in r.gradients.iter().enumerate() {
+                for d in 0..3 {
+                    grad[a * 3 + d] = g[d] * EV_TO_KCAL_MOL;
+                }
+            }
+            Ok(energy_kcal)
         }
+        NebBackend::Gfn2 => {
+            let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+            let r = crate::xtb::gradients::compute_xtb_gradient(elements, &positions)?;
+            let energy_kcal = r.energy * EV_TO_KCAL_MOL;
+            for (a, g) in r.gradients.iter().enumerate() {
+                for d in 0..3 {
+                    grad[a * 3 + d] = g[d] * EV_TO_KCAL_MOL;
+                }
+            }
+            Ok(energy_kcal)
+        }
+        NebBackend::Hf3c => neb_numerical_gradient(backend, elements, coords, grad),
     }
 }
 
@@ -1047,8 +1068,8 @@ pub fn compute_backend_energy_and_gradients(
 
 /// Run molecular dynamics using Velocity Verlet with a configurable force backend.
 ///
-/// Supports UFF, PM3, and xTB backends. Note that PM3/xTB use numerical gradients
-/// and are significantly slower than UFF.
+/// Supports UFF, PM3, and xTB backends. PM3 and xTB use analytic gradients but
+/// remain slower than UFF.
 ///
 /// `dt_fs` is the time step in **fs**; the returned frames carry the energies
 /// in **kcal/mol** and the temperature in **K**.
@@ -2821,6 +2842,41 @@ mod tests {
             .unwrap_err()
             .contains("empty SMILES"));
         assert!(super::neb_backend_energy_and_gradient("uff", "CCO", &coords).is_ok());
+    }
+
+    #[test]
+    fn test_neb_backend_gfn_gradients_are_analytic() {
+        let water = crate::embed("O", 42);
+        let mol = crate::graph::Molecule::from_smiles("O").unwrap();
+        let positions: Vec<[f64; 3]> = water.coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+        let elements: Vec<u8> = (0..mol.graph.node_count())
+            .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
+            .collect();
+        let ev_to_kcal = super::EV_TO_KCAL_MOL;
+
+        let gfn2 = crate::xtb::gradients::compute_xtb_gradient(&elements, &positions).unwrap();
+        let (e2, g2) = super::neb_backend_energy_and_gradient("gfn2", "O", &water.coords).unwrap();
+        assert!((e2 - gfn2.energy * ev_to_kcal).abs() < 1e-9);
+        for (atom, gradient) in gfn2.gradients.iter().enumerate() {
+            for axis in 0..3 {
+                assert!(
+                    (g2[3 * atom + axis] - gradient[axis] * ev_to_kcal).abs() < 1e-9,
+                    "GFN2 NEB gradient differs from the analytic engine at atom {atom}, axis {axis}"
+                );
+            }
+        }
+
+        let gfn1 = crate::xtb::gfn1::compute_gfn1_gradient(&elements, &positions).unwrap();
+        let (e1, g1) = super::neb_backend_energy_and_gradient("gfn1", "O", &water.coords).unwrap();
+        assert!((e1 - gfn1.energy * ev_to_kcal).abs() < 1e-9);
+        for (atom, gradient) in gfn1.gradients.iter().enumerate() {
+            for axis in 0..3 {
+                assert!(
+                    (g1[3 * atom + axis] - gradient[axis] * ev_to_kcal).abs() < 1e-9,
+                    "GFN1 NEB gradient differs from the analytic engine at atom {atom}, axis {axis}"
+                );
+            }
+        }
     }
 
     #[test]

@@ -206,9 +206,9 @@ pub(crate) fn build_basis_map(elements: &[u8]) -> Vec<(usize, u8, u8)> {
 ///
 /// `elements`: atomic numbers.
 /// `positions`: Cartesian coordinates in Å.
-/// SCF state for xTB gradient computation and GFN1 shell SCC.
-// The gradient is now a finite difference of the GFN2 energy (see
-// `xtb::gradients`), so most of the state is unused.
+/// SCF state retained by the legacy `solve_xtb_with_state` entry point.
+// The production GFN2 gradient uses `gfn2`'s own state; this legacy solver
+// state is kept for the historical `solve_xtb` wrapper and tests.
 #[allow(dead_code)]
 pub(crate) struct XtbScfState {
     pub density: DMatrix<f64>,
