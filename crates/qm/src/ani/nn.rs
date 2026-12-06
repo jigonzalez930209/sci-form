@@ -17,15 +17,16 @@ pub struct DenseLayer {
 }
 
 /// Activation function type.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 // The variant set may grow in a future release; downstream crates must
 // match with a wildcard arm.
 #[non_exhaustive]
 pub enum Activation {
     /// Gaussian Error Linear Unit.
     Gelu,
-    /// Continuously Differentiable Exponential Linear Unit.
-    Celu,
+    /// Continuously Differentiable Exponential Linear Unit with scale `alpha`
+    /// (ANI-2x uses `alpha = 0.1`).
+    Celu { alpha: f64 },
     /// No activation (identity, used on the output layer).
     None,
 }
@@ -122,9 +123,9 @@ fn apply_activation(x: &mut DVector<f64>, act: Activation) {
                 *v = gelu(*v);
             }
         }
-        Activation::Celu => {
+        Activation::Celu { alpha } => {
             for v in x.iter_mut() {
-                *v = celu(*v, 1.0);
+                *v = celu(*v, alpha);
             }
         }
         Activation::None => {}
@@ -134,7 +135,9 @@ fn apply_activation(x: &mut DVector<f64>, act: Activation) {
 fn activation_derivative(z: &DVector<f64>, act: Activation) -> DVector<f64> {
     match act {
         Activation::Gelu => DVector::from_iterator(z.len(), z.iter().map(|&v| gelu_deriv(v))),
-        Activation::Celu => DVector::from_iterator(z.len(), z.iter().map(|&v| celu_deriv(v, 1.0))),
+        Activation::Celu { alpha } => {
+            DVector::from_iterator(z.len(), z.iter().map(|&v| celu_deriv(v, alpha)))
+        }
         Activation::None => DVector::from_element(z.len(), 1.0),
     }
 }

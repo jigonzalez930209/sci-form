@@ -65,7 +65,7 @@ pub fn load_weights<R: Read>(reader: &mut R) -> Result<HashMap<u8, FeedForwardNe
             reader.read_exact(&mut buf1).map_err(|e| e.to_string())?;
             let activation = match buf1[0] {
                 1 => Activation::Gelu,
-                2 => Activation::Celu,
+                2 => Activation::Celu { alpha: 1.0 },
                 _ => Activation::None,
             };
 
@@ -129,7 +129,7 @@ pub fn save_weights<W: Write>(
 
             let act_byte: u8 = match layer.activation {
                 Activation::Gelu => 1,
-                Activation::Celu => 2,
+                Activation::Celu { .. } => 2,
                 Activation::None => 0,
             };
             writer.write_all(&[act_byte]).map_err(|e| e.to_string())?;
