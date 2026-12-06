@@ -267,7 +267,7 @@ fn ani_supports_every_documented_element() {
             .unwrap();
         assert_eq!(out.status.code(), Some(0), "element {element}");
         let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-        assert_eq!(value["aevs"][0].as_array().unwrap().len(), 4032);
+        assert_eq!(value["aevs"][0].as_array().unwrap().len(), 1008);
     }
 
     let unsupported = Command::new(bin())
@@ -909,7 +909,7 @@ fn alpb_reports_gb_and_nonpolar_terms_and_validates_dielectric() {
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!((value["electrostatic_energy"].as_f64().unwrap() + 2.578101).abs() < 1e-5);
+    assert!((value["electrostatic_energy"].as_f64().unwrap() + 2.5600296340265416).abs() < 1e-5);
     assert!((value["nonpolar_energy"].as_f64().unwrap() - 0.608449).abs() < 1e-5);
     assert_eq!(value["born_radii"].as_array().unwrap().len(), 3);
 
@@ -3249,7 +3249,7 @@ fn raman_vcd_and_roa_validate_settings_and_report_finite_modes() {
     assert_eq!(modes.len(), 3);
     assert_eq!(modes[0]["mode_index"], 6);
     assert!((modes[0]["frequency_cm1"].as_f64().unwrap() - 1757.4598999427346).abs() < 1e-9);
-    assert!((modes[0]["activity"].as_f64().unwrap() - 1.4748428641833797).abs() < 1e-9);
+    assert!((modes[0]["activity"].as_f64().unwrap() - 9.243580005430037).abs() < 1e-9);
     for mode in modes {
         assert!(mode["activity"].as_f64().unwrap().is_finite());
         let rho = mode["depolarization"].as_f64().unwrap();

@@ -185,7 +185,7 @@ mlip-safetensors = ["alpha-mlip", "dep:sha2", "sci-form-dynamics/mlip-safetensor
 # (beta-cpm/F95 and beta-riemannian/F94 core since 2026-10; kept as aliases)
 # KPM is core since 2026-11-07; the feature is retained as a compatibility alias.
 beta-kpm = []
-beta-mbh = []
+beta-mbh = ["sci-form-dynamics/beta-mbh"]
 beta-cpm = []
 beta-randnla = []
 beta-riemannian = []
