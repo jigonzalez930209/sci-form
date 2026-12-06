@@ -1,6 +1,6 @@
 # Release checklist `3.1.0` — ANI-2x with trained weights
 
-**Status: candidate.** 3.1.0 replaces ANI's internal test weights with
+**Status: released 2026-12-06.** The `v3.1.0` tag, the crates.io packages, the Python wheels and the npm packages are live; the weights are on the `ani2x-weights-1` release. 3.1.0 replaces ANI's internal test weights with
 TorchANI's trained ANI-2x network (Devereux *et al.*, *J. Chem. Theory
 Comput.* 2020, 16, 4192; weights from `aiqm/ani-model-zoo` at commit
 `3a3368bb1b6d3ae707235f7f1dedcbb7b8b8cbc2`, MIT licence). Nothing outside
@@ -29,6 +29,18 @@ ANI changes. The design is in
 
 - [x] Version `3.1.0` in every manifest, `Cargo.lock` and the README status line.
 - [x] `CHANGELOG.md` has a `v3.1.0` section with the breaking change and the parity numbers.
-- [ ] `scripts/release-check.sh`, including the new step "ANI-2x weights + TorchANI parity": ALL CHECKS PASSED.
-- [ ] `ani2x-weights-1` release created with both files; re-downloaded and SHA-256 verified.
-- [ ] `v3.1.0` tagged; crates.io, PyPI and npm published and smoke-tested.
+- [x] `scripts/release-check.sh`, including the new step "ANI-2x weights + TorchANI parity": ALL CHECKS PASSED for `39a8183`.
+- [x] `ani2x-weights-1` release created with both files; re-downloaded and SHA-256 verified.
+- [x] `v3.1.0` tagged; every job of the Release workflow succeeded (crates.io, PyPI, npm, GitHub Release, docs).
+- [x] Smoke test from the registries with the official weights: `sci-form-rs` 3.1.0 (PyPI) and
+      `sci-form-wasm` 3.1.0 (npm) both give water −76.38823117448054 Ha, `verified = true`;
+      Fe is rejected with the supported-element list; crates.io shows 3.1.0 for every crate.
+
+## Known follow-ups (from the final review, not blocking)
+
+- Non-physical constants in a custom file (ζ ≤ 0, η < 0) give inf/NaN instead of an error.
+- The safetensors header length is cast with `as usize` (truncates on wasm32).
+- The unverified-label rename only matches the spelling "ani-2x".
+- `load_ani2x` downloads have no timeout and concurrent downloads share one `.part` file.
+- Stale ANI text in a `crates/qm/Cargo.toml` comment, `.github/copilot-instructions.md` and two audit docs.
+- WASM `AniModel` lacks `species`/`ensembleSize`; CHANGELOG omits that `Activation` lost `Eq`.
