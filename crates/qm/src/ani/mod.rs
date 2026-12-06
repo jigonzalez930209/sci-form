@@ -12,6 +12,7 @@ pub mod aev_params;
 pub mod ani_tm;
 pub mod api;
 pub mod cutoff;
+pub mod engine;
 pub mod gradients;
 pub mod model;
 pub mod neighbor;

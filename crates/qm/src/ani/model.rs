@@ -114,7 +114,9 @@ impl AevConstants {
             ("ShfZ", &self.shf_z),
         ] {
             if !finite(v) {
-                return Err(format!("ANI model AEV constant {name} is empty or not finite"));
+                return Err(format!(
+                    "ANI model AEV constant {name} is empty or not finite"
+                ));
             }
         }
         Ok(())
@@ -170,8 +172,8 @@ impl AniModel {
         let raw = file.metadata.get(METADATA_KEY).ok_or_else(|| {
             format!("not a sci-form ANI weights file: metadata entry {METADATA_KEY:?} is missing")
         })?;
-        let meta: Metadata = serde_json::from_str(raw)
-            .map_err(|e| format!("invalid ANI weights metadata: {e}"))?;
+        let meta: Metadata =
+            serde_json::from_str(raw).map_err(|e| format!("invalid ANI weights metadata: {e}"))?;
         if meta.format_version != FORMAT_VERSION {
             return Err(format!(
                 "unsupported ANI weights format_version {} (expected {FORMAT_VERSION})",
@@ -197,7 +199,11 @@ impl AniModel {
             return Err("ANI model species and atomic_numbers differ in length".into());
         }
         let mut seen = std::collections::HashSet::new();
-        if !meta.atomic_numbers.iter().all(|z| *z > 0 && seen.insert(*z)) {
+        if !meta
+            .atomic_numbers
+            .iter()
+            .all(|z| *z > 0 && seen.insert(*z))
+        {
             return Err("ANI model atomic_numbers must be unique and non-zero".into());
         }
         let self_energies = meta
@@ -332,8 +338,16 @@ fn build_net(
                 spec.n_in
             ));
         }
-        let weight = tensor(tensors, &format!("m{member}.{symbol}.l{n}.weight"), &[spec.out, spec.n_in])?;
-        let bias = tensor(tensors, &format!("m{member}.{symbol}.l{n}.bias"), &[spec.out])?;
+        let weight = tensor(
+            tensors,
+            &format!("m{member}.{symbol}.l{n}.weight"),
+            &[spec.out, spec.n_in],
+        )?;
+        let bias = tensor(
+            tensors,
+            &format!("m{member}.{symbol}.l{n}.bias"),
+            &[spec.out],
+        )?;
         let activation = match (spec.activation.as_str(), spec.alpha) {
             ("celu", Some(alpha)) if alpha.is_finite() && alpha > 0.0 => Activation::Celu { alpha },
             ("gelu", _) => Activation::Gelu,
@@ -366,7 +380,10 @@ fn tensor<'a>(
         .get(name)
         .ok_or_else(|| format!("ANI weights file lacks tensor {name}"))?;
     if t.shape != shape {
-        return Err(format!("ANI tensor {name} has shape {:?}, expected {shape:?}", t.shape));
+        return Err(format!(
+            "ANI tensor {name} has shape {:?}, expected {shape:?}",
+            t.shape
+        ));
     }
     if !t.data.iter().all(|v| v.is_finite()) {
         return Err(format!("ANI tensor {name} contains non-finite values"));
@@ -475,7 +492,9 @@ mod tests {
         let mut header = b"{}".to_vec();
         let mut bytes = (header.len() as u64).to_le_bytes().to_vec();
         bytes.append(&mut header);
-        assert!(AniModel::from_bytes(&bytes).unwrap_err().contains("sci_form_ani"));
+        assert!(AniModel::from_bytes(&bytes)
+            .unwrap_err()
+            .contains("sci_form_ani"));
     }
 
     #[test]
@@ -509,7 +528,8 @@ mod tests {
 
     #[test]
     fn unknown_id_loads_unverified() {
-        let model = AniModel::from_bytes(&synthetic_model_bytes("my-net", "My ANI-2x clone", 2)).unwrap();
+        let model =
+            AniModel::from_bytes(&synthetic_model_bytes("my-net", "My ANI-2x clone", 2)).unwrap();
         assert!(!model.verified());
         assert!(!model.label().contains("ANI-2x"), "{}", model.label());
         assert!(model.provenance().contains("not an official"));

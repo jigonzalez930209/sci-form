@@ -354,3 +354,42 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod golden {
+    use super::*;
+
+    /// ANI-TM descriptors are frozen: the ANI-2x engine rewrite must not move them.
+    #[test]
+    fn ani_tm_descriptors_unchanged() {
+        let elements = [8u8, 1, 1, 26];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+            [2.0, 0.0, 0.0],
+        ];
+        let aevs = compute_aevs_tm(&elements, &positions, &default_ani_tm_params());
+        let digest: Vec<f64> = aevs
+            .iter()
+            .map(|a| {
+                a.iter()
+                    .enumerate()
+                    .map(|(k, v)| v * (k as f64 + 1.0))
+                    .sum()
+            })
+            .collect();
+        assert_eq!(aevs[0].len(), 176256);
+        let expected: [f64; 4] = GOLDEN;
+        for (d, e) in digest.iter().zip(expected) {
+            assert!((d - e).abs() <= 1e-9 * e.abs().max(1.0), "{d} vs {e}");
+        }
+    }
+
+    const GOLDEN: [f64; 4] = [
+        913524.9076557019,
+        1973338.5526528982,
+        1973338.5526528982,
+        192302.7528764065,
+    ];
+}

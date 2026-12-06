@@ -55,6 +55,11 @@ crate-type = ["rlib"]
 # The target is therefore gated behind this never-enabled feature so the
 # exhaustive CI gate stays green.  Delete the `[[test]]` section above (and
 # the `internal-debug-scratch` feature) once the scratch harness compiles.
+[[test]]
+name = "ani2x_parity"
+path = "tests/ani2x_parity.rs"
+required-features = ["experimental-ani"]
+
 [[bench]]
 name = "core"
 path = "benches/core.rs"

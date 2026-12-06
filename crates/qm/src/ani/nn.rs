@@ -106,6 +106,29 @@ impl FeedForwardNet {
         grad
     }
 
+    /// Scalar output and its gradient with respect to the input, in one pass.
+    pub fn forward_and_gradient(&self, input: &DVector<f64>) -> (f64, DVector<f64>) {
+        let mut pre_acts = Vec::with_capacity(self.layers.len());
+        let mut x = input.clone();
+        for layer in &self.layers {
+            let z = &layer.weights * &x + &layer.bias;
+            let mut a = z.clone();
+            apply_activation(&mut a, layer.activation);
+            pre_acts.push(z);
+            x = a;
+        }
+        assert_eq!(x.len(), 1, "Output layer must produce a scalar");
+        let mut grad = DVector::from_element(1, 1.0);
+        for l in (0..self.layers.len()).rev() {
+            grad = grad.component_mul(&activation_derivative(
+                &pre_acts[l],
+                self.layers[l].activation,
+            ));
+            grad = self.layers[l].weights.tr_mul(&grad);
+        }
+        (x[0], grad)
+    }
+
     /// Input dimension expected by the network.
     pub fn input_dim(&self) -> usize {
         if self.layers.is_empty() {
