@@ -29,10 +29,10 @@ fn main() {
 
 ## Python
 
-The package is published as **`sciforma`** on PyPI. The import name is `sci_form`.
+The package is published as **`sci-form-rs`** on PyPI (formerly `sciforma`). The import name is `sci_form`.
 
 ```bash
-pip install sciforma
+pip install sci-form-rs
 ```
 
 ```python

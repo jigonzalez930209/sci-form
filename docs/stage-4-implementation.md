@@ -270,7 +270,7 @@ JSON strings.
 
 ### Packages
 
-* `crates/wasm-conformer` builds `@sci-form/conformer` (conformer + UFF).
+* `crates/wasm-conformer` builds the npm package `sci-form-conformer` (conformer + UFF).
   Measured Brotli size: **139,469 B**, below the 500 KB gate.
 * `crates/wasm` remains the full suite, including QM and spectroscopy.
 

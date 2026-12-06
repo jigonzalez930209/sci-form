@@ -7,13 +7,13 @@ Generates chemically valid 3D coordinates from SMILES strings with RDKit-quality
 Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and a **cross-platform CLI**.
 
 [![crates.io](https://img.shields.io/crates/v/sci-form)](https://crates.io/crates/sci-form)
-[![PyPI](https://img.shields.io/pypi/v/sciforma)](https://pypi.org/project/sciforma)
+[![PyPI](https://img.shields.io/pypi/v/sci-form-rs)](https://pypi.org/project/sci-form-rs)
 [![npm](https://img.shields.io/npm/v/sci-form-wasm)](https://www.npmjs.com/package/sci-form-wasm)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/jigonzalez930209/sci-form/blob/main/LICENSE)
 
 See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md) · [**Migrating to 2.0**](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) · [Migrating to 1.0 (historical)](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) · [Release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-2.3) · [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md) · [Roadmap: v2.x feature roadmap](https://jigonzalez930209.github.io/sci-form/v2-roadmap) · [Dynamics & reactivity](https://jigonzalez930209.github.io/sci-form/dynamics_reactivity_roadmap) · [Maturity roadmap](https://github.com/jigonzalez930209/sci-form/blob/main/docs/maturity-roadmap.md)
 
-> **Status: 3.0.0 — modular Stage 4 workspace, analytic xTB gradients, standard IO and lightweight WASM.**
+> **Status: 3.0.1 — modular Stage 4 workspace, analytic xTB gradients, standard IO and lightweight WASM.**
 > The 2.0 baseline removed panics on malformed input and made force-field
 > results reproducible. 2.1 promoted GCMC, reaction networks and kMC to core;
 > 2.2 promoted enhanced sampling and active learning. 2.3 ships all three v2
@@ -34,7 +34,7 @@ facade preserves every previous `sci_form::*` path, while lightweight tools can
 depend on a single sub-crate. Stage 4 also adds SDF/PDB/mmCIF/extended-XYZ/
 QCSchema IO, SHA-256-verified external-weight MLIP loading, the one-SCC xTB
 gradient engine, typed-array WASM hot paths and the 139 KB
-`@sci-form/conformer` bundle.
+`sci-form-conformer` npm bundle.
 
 See [docs/stage-4-implementation.md](docs/stage-4-implementation.md) for the
 subtask-by-subtask report and reproducible commands.
@@ -182,7 +182,7 @@ println!("HOMO–LUMO gap: {:.3} eV", dos.homo_lumo_gap.unwrap_or(0.0));
 ### Python
 
 ```bash
-pip install sciforma
+pip install sci-form-rs
 ```
 
 ```python
@@ -563,7 +563,7 @@ serial execution.
 | Secret | Used for |
 |--------|----------|
 | `CARGO_REGISTRY_TOKEN` | Publishing to crates.io |
-| `PYPI_API_TOKEN` | Publishing to PyPI (`sciforma`) |
+| `PYPI_API_TOKEN` | Publishing to PyPI (`sci-form-rs`) |
 | `NPM_TOKEN` | Publishing to npm (`sci-form-wasm`) — must be a **Granular Automation token** |
 
 ---
