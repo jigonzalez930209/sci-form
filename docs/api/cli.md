@@ -1115,28 +1115,36 @@ approximation and its validation limits.
 
 ### `ani`
 
-Run an ANI ML-potential calculation. Energy in **Hartree**, forces in **Hartree/Å**.
+ANI-2x energy and forces with TorchANI's trained ANI-2x network (Devereux
+*et al.*, *J. Chem. Theory Comput.* 2020, 16, 4192; weights from
+`aiqm/ani-model-zoo`, MIT licence). Energy in **Hartree** (self-atomic
+energies included), forces in **Hartree/Å**.
 
 ```
-sci-form ani <ELEMENTS_JSON> <COORDS_JSON>
+sci-form ani <ELEMENTS_JSON> <COORDS_JSON> [--weights <FILE>] [--aevs]
 ```
 
-Supported elements are H, C, N, O, F, S and Cl. The CLI builds a small
-internally generated network whose input dimension matches the real AEV length
-(4032 with the default parameters), so the reported energies are **not**
-physically meaningful ANI-2x energies — see
-[Machine Learning Potentials](../algorithm/machine-learning-potentials.md).
-The CLI prints a warning to **stderr** on every successful call.
+Supported elements are H, C, N, O, S, F and Cl. The weights are not bundled:
+download `ani2x-8x.safetensors` (or the single-network
+`ani2x-member0.safetensors`) from the
+[`ani2x-weights-1`](https://github.com/jigonzalez930209/sci-form/releases/tag/ani2x-weights-1)
+release and pass it with `--weights`, or set `SCI_FORM_ANI2X_WEIGHTS`.
+Without weights the command exits with status 2 and prints the download URL.
+A file that is not an official one prints a note on **stderr** and reports
+`"verified": false`. `--aevs` adds the per-atom AEVs. See [ANI-2x](../guide/ani2x.md).
 
 ```bash
-$ sci-form ani "[8,1,1]" "$WATER"
-note: using randomly-initialized test networks (4032 AEV inputs); energies are not physically meaningful.
+$ sci-form ani "[8,1,1]" "$WATER" --weights ani2x-8x.safetensors
 {
-  "energy": 0.24039815639211026,
-  "forces": [[-0.0, -2.908800286085117e-16, 1.085656768540342], "..."],
+  "energy": -76.38823117448054,
+  "forces": [[-0.0, 1.734723475976807e-18, 0.014803911692243925], "..."],
   "species": [8, 1, 1],
-  "atomic_energies": [0.15279084744382998, 0.043803654474140134, 0.043803654474140134],
-  "aevs": [[1.1250764966181825, 0.07290117844712722, "..."], "..."]
+  "atomic_energies": [-75.19340406487159, -0.5974135548044862, -0.5974135548044862],
+  "member_energies": [-76.38823733858852, -76.38823360704018, "..."],
+  "energy_std": 4.550772088684373e-05,
+  "model": "ANI-2x (8-model ensemble) (TorchANI ANI-2x weights from aiqm/ani-model-zoo, MIT licence; cite Devereux et al., J. Chem. Theory Comput. 2020, 16, 4192)",
+  "verified": true,
+  "aevs": null
 }
 ```
 

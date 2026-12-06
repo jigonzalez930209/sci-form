@@ -40,7 +40,7 @@ features:
     details: "Coulomb ESP grids (red/white/blue mapping), total/per-atom DOS with Gaussian smearing, volumetric orbital grids, Marching Cubes isosurfaces."
   - icon: 🧬
     title: ML Potentials & Descriptors
-    details: "ANI Neural Network exact replication for energies/forces. Plus 17 descriptors, LogP, solubility, Lipinski Ro5."
+    details: "ANI-2x with TorchANI's trained weights (Devereux et al. 2020), matched to TorchANI. Plus 17 descriptors, LogP, solubility, Lipinski Ro5."
   - icon: 🧲
     title: Force Fields
     details: "UFF (50+ elements + TM) and complete MMFF94 (stretch-bend, out-of-plane, buffered 14-7 vdW, electrostatics), validated against RDKit."

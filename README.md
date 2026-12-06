@@ -45,7 +45,7 @@ subtask-by-subtask report and reproducible commands.
 | :--- | :--- | :--- | :--- |
 | **Stable** | *(default)* | ETKDG, UFF/MMFF94, EHT, PM3, GFN0/1/2-xTB, HF-3c, UHF/ROHF, CISD, EEQ, D3/D4, SASA, ALPB, CPM, EDL, IR/NMR/sTDA, SMIRKS, CIF/Materials | Production APIs cross-validated against RDKit / PySCF / MOPAC / tblite |
 | **Beta** | *(core / `beta-*`)* | KPM, RandNLA, Riemannian PSD, MBH (`beta-mbh`), CGA, SDR, GSM, Kinetics, Live MD | Validated against external oracles; API stable within minor versions |
-| **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-2x/ANI-TM (`experimental-ani`, test weights only), wgpu GPU (`experimental-gpu`), v2 research (`alpha-*`) | Opt-in only; not included in default build |
+| **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-2x with trained TorchANI weights (`experimental-ani`, Beta, [guide](https://jigonzalez930209.github.io/sci-form/guide/ani2x)), ANI-TM descriptors, wgpu GPU (`experimental-gpu`), v2 research (`alpha-*`) | Opt-in only; not included in default build |
 
 See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module accuracy and valid use cases.
 
@@ -82,7 +82,7 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 - **NMR** — Chemical shifts via HOSE codes for NMR-active nuclei including metals (Ce omitted, I = 0), J-coupling (Karplus 2J–5J including long-range), ensemble averaging
 
 ### Machine Learning
-- **ANI-2x / ANI-TM** — Neural network potentials with analytical gradients (24 elements including transition metals)
+- **ANI-2x** — TorchANI's trained ANI-2x network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT), matched to TorchANI to 1e-12 Ha, with analytic forces; H, C, N, O, S, F, Cl. Weights are downloaded separately ([guide](https://jigonzalez930209.github.io/sci-form/guide/ani2x), [notices](THIRD_PARTY_NOTICES.md)). ANI-TM: experimental descriptors only (24 elements)
 - **ML Properties** — LogP, molar refractivity, solubility, Lipinski Ro5, druglikeness
 - **3D Descriptors** — WHIM, RDF, GETAWAY molecular descriptors
 - **ML Models** — Decision Trees, Random Forest, Gradient Boosting with cross-validation

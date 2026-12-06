@@ -200,7 +200,7 @@ sci-form dos-multimethod "[6,8,1,1,1,1,1,1,1]" "[0.76,0.01,-0.08, ...]" --method
 
 `dos-multimethod` accepts `--method eht|pm3|xtb|gfn1|gfn2|hf3c`; `dos` is EHT-only.
 
-> The `ani` and `aevs-tm` commands exercise the ANI engine, but the CLI builds an internally generated test network, so **the reported energies are not physically meaningful ANI-2x values**. See [Machine Learning Potentials](../algorithm/machine-learning-potentials.md).
+> `ani` evaluates TorchANI's trained ANI-2x network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT). Download `ani2x-8x.safetensors` from the `ani2x-weights-1` release and pass `--weights <file>` or set `SCI_FORM_ANI2X_WEIGHTS`; see [ANI-2x](./ani2x.md). `aevs-tm` prints experimental transition-metal descriptors only.
 
 ---
 

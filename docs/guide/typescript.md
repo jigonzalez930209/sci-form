@@ -873,7 +873,7 @@ with payload shapes and units, is in the [TypeScript / JavaScript API reference]
 | Charges, surface, electrostatics | `compute_charges`, `compute_charges_configured`, `compute_sasa`, `compute_population`, `compute_dipole`, `compute_esp`, `compute_esp_grid_info`, `compute_esp_grid_typed` |
 | DOS and alignment | `compute_dos`, `compute_dos_multimethod`, `compute_rmsd`, `compute_rmsd_matrix` |
 | Extended Hückel theory | `eht_calculate`, `solve_eht`, `eht_support`, `get_eht_support`, `compute_eht_or_uff_fallback`, `eht_or_uff_fallback`, `compute_eht_gradient`, `optimize_geometry_eht` |
-| Electronic structure | `compute_pm3`, `compute_xtb`, `compute_gfn1`, `compute_gfn2`, `compute_hf3c`, `compute_hf3c_custom`, `compute_ani`, `compute_cisd`, `compute_aevs_tm` |
+| Electronic structure | `compute_pm3`, `compute_xtb`, `compute_gfn1`, `compute_gfn2`, `compute_hf3c`, `compute_hf3c_custom`, `AniModel` (ANI-2x, see [ANI-2x](./ani2x.md)), `compute_cisd`, `compute_aevs_tm` |
 | Force fields | `compute_uff_energy`, `compute_uff_energy_with_aromatic_heuristics`, `compute_mmff94_energy`, `compute_empirical_pka` |
 | Spectroscopy | `compute_stda_uvvis`, `compute_fluorescence`, `compute_vibrational_analysis`, `compute_vibrational_analysis_uff`, `compute_ir_spectrum`, `compute_ir_spectrum_broadened`, `assign_peaks` |
 | NMR | `predict_nmr_shifts`, `predict_nmr_shifts_for_nucleus`, `predict_nmr_couplings`, `compute_ensemble_j_couplings`, `compute_nmr_spectrum`, `compute_nmr_spectrum_with_coords`, `compute_giao_nmr`, `compute_hose_codes` |

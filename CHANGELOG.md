@@ -6,6 +6,50 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## v3.1.0 - 2026-12-06
+
+### ANI-2x with trained weights
+
+- ANI now evaluates TorchANI's trained **ANI-2x** network (C. Devereux,
+  J. S. Smith, K. K. Huddleston, K. Barros, R. Zubatyuk, O. Isayev,
+  A. E. Roitberg, *J. Chem. Theory Comput.* 2020, 16, 4192–4202,
+  doi:10.1021/acs.jctc.0c00121). The weights come from `aiqm/ani-model-zoo`
+  (MIT licence, © 2020 AIQM) and are converted unmodified by
+  `scripts/ani/convert_ani2x.py`. They are published on the
+  `ani2x-weights-1` release (`ani2x-8x.safetensors`, 8-network ensemble;
+  `ani2x-member0.safetensors`, one network) with SHA-256 pinned in
+  `ani::official`, and are not bundled in any package. Licence texts are in
+  `THIRD_PARTY_NOTICES.md`.
+- The engine follows TorchANI exactly: 5.1/3.5 Å cutoffs, the 0.25 radial
+  factor, `acos(0.95·cos θ)`, the H C N O S F Cl species order, CELU(α=0.1),
+  self-atomic energies and the ensemble mean. It matches TorchANI 2.16
+  `ANI2x()` to 3.4e-13 Ha in energy and 1.5e-9 Ha/Å in force on seven
+  molecules (`tests/ani2x_parity.rs`, blocking in `release-check`).
+- Results add `member_energies`, `energy_std` (ensemble spread), `model`
+  (label and attribution) and `verified`.
+- Python: `sci_form.ani.load_ani2x()` downloads the official file once,
+  verifies its checksum and caches it; `AniModel.from_path/from_bytes`.
+  WASM: `AniModel.fromBytes(bytes).compute(...)`. CLI: `ani --weights`.
+- ANI-2x moves from Experimental to Beta in the stability matrix (the feature
+  is still `experimental-ani`). ANI-TM keeps its descriptors only.
+
+### Breaking changes (ANI only)
+
+- `compute_ani(elements, positions)` → `compute_ani(elements, positions, &model)`
+  in Rust; Python's `compute_ani` takes a model; WASM's `compute_ani` function
+  is replaced by the `AniModel` class.
+- Removed: `compute_ani_with_models`, `ani::api`, `ani::weights`
+  (`load_weights`, `save_weights`, `make_test_model`), `ani::aev`,
+  `ani::gradients`, `aev_params::{default_ani2x_params, species_index,
+  ANI_ELEMENTS}`, `ani_tm::make_tm_test_models` and `AniTmResult`.
+  `AniConfig` loses `cutoff`. `Activation::Celu` carries `alpha`.
+- See the [3.0 → 3.1 migration notes](docs/guide/migration-3.0.md#ani-3-1).
+
+### Internal
+
+- The safetensors reader moved to `sci_form_core::safetensors` (shared by
+  `mlip-safetensors` and ANI); core gains a `sha256` feature.
+
 ## v3.0.1 - 2026-12-06
 
 ### Fixes

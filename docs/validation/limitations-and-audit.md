@@ -49,7 +49,7 @@ This document records all physical, mathematical, GPU, and test-coverage limitat
 8. **Periodic Bloch Hamiltonian Drops `sin_phase` (`src/kmesh.rs:472-486`)**
    - `build_bloch_hamiltonian` discards `_sin_phase` (`let (cos_phase, _sin_phase) = ...`), keeping only the real cosine sum. Invalid for non-centrosymmetric crystals or general multi-atom unit cells requiring complex Hermitian `H(k)`.
 
-9. **ANI-2x Parameter Bloat & Broken TM-ANI (`src/ani/aev_params.rs:107-120`, `src/ani/ani_tm.rs:147-241`)**
+9. **(Resolved in 3.1.0 for ANI-2x: trained TorchANI weights, TorchANI AEV layout, parity gate; ANI-TM is descriptors only.)** **ANI-2x Parameter Bloat & Broken TM-ANI (`src/ani/aev_params.rs:107-120`, `src/ani/ani_tm.rs:147-241`)**
    - `compute_ani()` ships only synthetic `sin`/`cos` test weights (`src/ani/weights.rs:142-156`) and `default_ani2x_params()` duplicates `radial_eta`/`angular_eta` to bloat AEV length to **4,032** instead of true ANI-2x's **1,008**, preventing real ANI-2x weights from loading.
    - `ani_tm.rs` has no energy/force evaluation function, accumulates unordered `(i < j)` pairs only into `aevs[pair.i]` (leaving the last atom with an all-zero AEV), omits the `2^(1-ζ)` factor, and allocates 176,256 floats/atom.
 

@@ -339,7 +339,7 @@ a passing gate.
 | HF-3c full energy | the D3(BJ) component is gated against dftd4 (6.8e-9 Ha); the SCF and integral layers share the HF/PySCF gates | no independent full-HF-3c energy oracle in this campaign; the historical "0.01%" claim is not a substitute |
 | GIAO NMR shieldings | unit and integration tests of the RHF/GIAO path | no ORCA or experimental shielding parity in this campaign |
 | Fluorescence | implementation tests | no external emission benchmark |
-| ANI production weights | architecture and finite-difference force tests | no official ANI-2x weight comparison; no MD17/SPICE benchmark |
+| ANI-2x | TorchANI 2.16 `ANI2x()` parity (3.4e-13 Ha, 1.5e-9 Ha/Å, 7 molecules) and finite-difference forces | accuracy against DFT is the published model's; no independent MD17/SPICE benchmark here |
 | MMFF94 parameter coverage | full-energy parity on 7 molecules | no broad parameter-table sweep across all MMFF94 atom types |
 | Large-system scaling | KPM at 5000 sites; RandNLA at N=600 | no 10k+ atom or periodic production benchmark in this campaign |
 

@@ -1,4 +1,6 @@
-# Migrating from 2.x to 3.0
+# Migrating from 2.x to 3.0 (and 3.0 to 3.1)
+
+> **3.0 → 3.1:** only ANI changes. See [section 8](#ani-3-1).
 
 `sci-form` 3.0 splits the single crate into a Cargo workspace, replaces the
 finite-difference xTB gradients with analytic ones and adds standard chemical
@@ -53,9 +55,10 @@ Do not mix 2.x and 3.x crates in one build: the subcrates must all be `3.0`.
 
 ## 2. ANI is behind `experimental-ani`
 
-In 2.x the `ani` module was compiled by default. Its networks are built from
-internal test weights, not trained ANI-2x parameters, so 3.0 moves it behind an
-opt-in feature.
+In 2.x the `ani` module was compiled by default. In 2.x and 3.0 its networks
+were built from internal test weights, not trained ANI-2x parameters, so 3.0
+moved it behind an opt-in feature. Since 3.1 it evaluates TorchANI's trained
+ANI-2x weights; see [section 8](#ani-3-1).
 
 ```toml
 sci-form = { version = "3.0", features = ["experimental-ani"] }
@@ -164,3 +167,35 @@ What changes for you:
 - [ ] Replace `sciforma` with `sci-form-rs` in Python dependency files.
 - [ ] Regenerate stored xTB gradient or trajectory references.
 - [ ] Run your test suite.
+
+## 8. 3.0 → 3.1: ANI-2x with trained weights {#ani-3-1}
+
+3.1 replaces ANI's internal test weights with TorchANI's trained **ANI-2x**
+network (Devereux *et al.*, *J. Chem. Theory Comput.* 2020, 16, 4192; weights
+from `aiqm/ani-model-zoo`, MIT licence). The results match TorchANI 2.16 to
+about 1e-12 Hartree. The weights are not bundled: get them as described in
+[ANI-2x](./ani2x.md). Nothing outside ANI changes.
+
+| 3.0 | 3.1 |
+|---|---|
+| `sci_form::compute_ani(elements, positions)` | `sci_form::compute_ani(elements, positions, &model)` with `let model = sci_form::ani::AniModel::from_path(path)?` |
+| `compute_ani_with_models(..., &AniConfig, &HashMap<u8, FeedForwardNet>)` | `model.compute(elements, positions, &AniConfig)`; your own networks go into a safetensors file in the same format |
+| `ani::api::*`, `ani::weights::{load_weights, save_weights, make_test_model}`, `ani::aev::*`, `ani::gradients::*`, `ani::aev_params::default_ani2x_params`, `ani::ani_tm::make_tm_test_models`, `AniTmResult` | removed |
+| `AniConfig { cutoff, compute_forces, output_aevs }` | `AniConfig { compute_forces, output_aevs }`; the cutoffs come from the model |
+| Python `sci_form.compute_ani(elements, coords)` | `sci_form.compute_ani(elements, coords, sci_form.ani.load_ani2x())` |
+| WASM `compute_ani(elements_json, coords_json)` | `AniModel.fromBytes(bytes).compute(elements_json, coords_json)` |
+| CLI `sci-form ani E C` | `sci-form ani E C --weights ani2x-8x.safetensors` (or `SCI_FORM_ANI2X_WEIGHTS`) |
+
+The energies are different numbers, and now meaningful ones: total energies
+in Hartree with self-atomic energies included (water is about −76.388 Ha).
+`AniResult` gains `member_energies`, `energy_std`, `model` and `verified`.
+ANI-TM keeps `compute_aevs_tm` with unchanged values; its test-weight energy
+path is gone. The feature is still called `experimental-ani`, but ANI-2x is
+now Beta in the [stability matrix](./stability-matrix.md).
+
+Checklist for 3.1:
+
+- [ ] Download `ani2x-8x.safetensors` (or call `load_ani2x()` in Python).
+- [ ] Pass the model to `compute_ani`.
+- [ ] Regenerate any stored ANI energies: the old ones came from test weights.
+- [ ] Cite ANI-2x (Devereux *et al.* 2020) in work that uses it.

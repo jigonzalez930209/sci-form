@@ -1,6 +1,12 @@
 # Machine Learning Potentials (ANI)
 
-The ANI (ANAKIN-ME) family of machine learning potentials seeks to deliver quantum-mechanical accuracy at speeds comparable to classical force fields. `sci-form` ships with a purely-Rust implementation of the ANI inference engine.
+The ANI (ANAKIN-ME) family of machine-learning potentials delivers energies
+close to DFT at speeds near classical force fields. `sci-form` has a pure-Rust
+ANI inference engine, and it evaluates the **trained ANI-2x network** of
+Devereux *et al.* (*J. Chem. Theory Comput.* 2020, 16, 4192). The weights come
+from TorchANI's `aiqm/ani-model-zoo` (MIT licence) and are converted to
+sci-form's format, unmodified. sci-form did not train them; see
+[ANI-2x](../guide/ani2x.md) for attribution, the weight files and usage.
 
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
@@ -9,38 +15,51 @@ The ANI (ANAKIN-ME) family of machine learning potentials seeks to deliver quant
 
 At its core, ANI maps local chemical environments to atomic energy contributions using a fully connected neural network (NN).
 
-<SvgDiagram src="/svg/ani-architecture.svg" alt="ANI inference: 5.2 Å neighbor cutoff, 448 radial + 3584 angular AEV entries, per-element networks and analytic forces; only a random test model ships." />
+<SvgDiagram src="/svg/ani-architecture.svg" alt="ANI inference: neighbour list, atomic environment vectors, per-element networks and analytic forces." />
 
-### 1. Spatial Partitioning & Neighbor Lists
-To evaluate interactions efficiently in large systems, `sci-form` implements a cell-list algorithm for spatial partitioning (`src/ani/neighbor.rs`), bound by a configuration cutoff (5.2 Å for the default ANI-2x-style parameters). Atoms are binned into a 3D grid of cells with side length equal to the cutoff and only the 13 forward half-neighbour cells are scanned, which gives O(N) scaling for uniformly distributed systems.
+### 1. Neighbour lists
+A cell list (`crates/qm/src/ani/neighbor.rs`) finds every pair within the
+model's radial cutoff (5.1 Å for ANI-2x). Atoms are binned into cells with
+side equal to the cutoff, which gives O(N) scaling for uniform systems.
 
 ### 2. Atomic Environment Vectors (AEVs)
-The cartesian geometry is transformed into translationally and rotationally invariant features called AEVs, utilizing Behler-Parrinello symmetry functions (`src/ani/aev.rs`):
-- **Radial Functions**: Probe the interatomic distances between the center atom and its neighbors.
-- **Angular Functions**: Probe the angular relationships between the center atom and pairs of neighboring atoms.
+`crates/qm/src/ani/engine.rs` follows TorchANI and NeuroChem exactly. For atom *i*:
 
-### 3. Neural Network Engine
-The AEVs are independently fed through element-specific forward-feed neural networks:
-- Architectures leverage **CELU** (Continuously Differentiable Exponential Linear Units) and **GELU** activations for smooth gradients (`src/ani/nn.rs`, enum `Activation`).
-- Evaluated entirely on CPU natively without heavy dependencies like PyTorch, accelerating single-shot inference.
+```text
+radial   G = 0.25 · exp(-η_R (r_ij - s_R)²) · f_c(r_ij; 5.1 Å)
+angular  G = 2 · ((1 + cos(θ_ijk - θ_s)) / 2)^ζ · exp(-η_A ((r_ij + r_ik)/2 - s_A)²)
+             · f_c(r_ij; 3.5 Å) · f_c(r_ik; 3.5 Å),   θ_ijk = acos(0.95 · cos θ)
+```
 
-### 4. Analytical Gradients (Forces)
-The engine provides analytic derivations of atomic forces by back-propagating through both the neural network layers (`FeedForwardNet::backward`) and the underlying AEV coordinate transformations (`src/ani/gradients.rs`). The returned forces are the exact negative gradient of the total ANI energy and are checked against central finite differences in the unit tests `test_forces_match_finite_difference_energy` and `test_forces_match_finite_difference_methane` (`src/ani/gradients.rs`).
+`f_c` is the cosine cutoff. The constants (η_R = 19.7, 16 radial shifts,
+η_A = 12.5, ζ = 14.1, 8 angular shifts, 4 angle sections) are read from the
+weights file, stored float32-rounded as TorchANI evaluates them.
+
+### 3. Neural network ensemble
+Each element (H, C, N, O, S, F, Cl) has its own network (for example
+1008-256-192-160-1 for H) with CELU(α = 0.1) hidden activations
+(`crates/qm/src/ani/nn.rs`). ANI-2x is an ensemble of 8 such network sets: the
+energy is the mean of their outputs plus the self-atomic energies of the atoms.
+
+### 4. Analytical gradients (forces)
+Forces are the exact negative gradient of the ensemble energy. They
+back-propagate through every network and through the AEV equations, and they
+are checked against five-point finite differences.
 
 ## AEV layout
 
 There are **two different descriptor layouts** in the repository, and they are not interchangeable.
 
-### `sci_form::ani` — species-split layout (`src/ani/aev.rs`)
+### `sci_form::ani` — TorchANI layout
 
-With the default parameters from `ani::aev_params::default_ani2x_params()` the AEV of one atom has **4032** entries, laid out as:
+The AEV of one atom has **1008** entries for ANI-2x:
 
 | Block | Layout | Entries |
 |-------|--------|---------|
-| Radial | 7 species blocks (H, C, N, O, F, S, Cl), each `radial_eta.len() × radial_rs.len()` = 8 × 8 = 64 values, eta-major then shift-minor | 448 |
-| Angular | 28 unordered species pairs (`lo ≤ hi`), each `angular_eta.len() × angular_rs.len() × angular_zeta.len() × angular_theta_s.len()` = 4 × 4 × 1 × 8 = 128 values | 3584 |
+| Radial | 7 neighbour-species blocks in the model's order (H, C, N, O, S, F, Cl), 16 shifts each | 112 |
+| Angular | 28 unordered species pairs in row-major upper-triangle order (TorchANI `triu_index`), each 8 shifts × 4 sections, shift-major | 896 |
 
-The pair index is the row-major enumeration of the upper triangle, `lo * N - lo * (lo + 1) / 2 + hi`, which is bijective over the 28 pairs (unit test `test_angular_pair_index_is_bijective`). Every `(eta, shift)` pair in the radial block contributes its own symmetry function — the radial block is **not** a zip of the two lists.
+Each unordered neighbour pair (*j*, *k*) contributes once.
 
 ### `sci_form::ml::symmetry_functions` — species-agnostic layout (feature `alpha-mlff`)
 
@@ -88,122 +107,72 @@ once and caching it.
 
 ## Weights
 
-`src/ani/weights.rs` implements a **bespoke binary container**:
+The weights are loaded at run time from a safetensors file
+(`crates/qm/src/ani/model.rs`). Its `sci_form_ani` metadata entry carries the
+AEV constants, species order, self-atomic energies, layer shapes and
+activations, ensemble members, source commit, both MIT licence texts and the
+citations. `scripts/ani/convert_ani2x.py` writes it from the NeuroChem files of
+`aiqm/ani-model-zoo` without PyTorch.
 
-```text
-u32  : number of element types
-  per element:
-    u8  : atomic number
-    u32 : number of layers
-      per layer:
-        u32 : rows (output dim)
-        u32 : cols  (input dim)
-        f64 * (rows * cols) : weights, row-major
-        f64 * rows          : bias
-        u8                  : activation (0 = None, 1 = GELU, 2 = CELU)
-```
-
-Two consequences worth stating plainly:
-
-- **The official ANI-2x `.netFormat` weight files cannot be loaded.** That container (the TorchANI/pickle format) has a different layout, and `sci-form` ships no converter for it. `ani::weights::load_weights` only reads the format above.
-- The only weights available in-tree are `ani::weights::make_test_model(input_dim)`, which builds a small random two-layer network. It exists to exercise the code paths and is **not physically meaningful** — it must not be used to report ANI energies.
+The two official files (`ani2x-8x`, the ensemble, and `ani2x-member0`, one
+network) are published on the `ani2x-weights-1` release, with their SHA-256
+pinned in `ani::official`. Any other file in the same format loads as an
+*unverified* custom model and is never labelled ANI-2x.
 
 ## Usage
 
 ### Rust API
 
 ```rust
-use sci_form::ani::api::{compute_ani, AniConfig};
-use sci_form::ani::weights::make_test_model;
-use sci_form::ani::aev_params::default_ani2x_params;
-use std::collections::HashMap;
-use std::io::Cursor;
+use sci_form::ani::{AniConfig, AniModel};
 
+let model = AniModel::from_path("ani2x-8x.safetensors".as_ref())?;
 let elements = [8u8, 1, 1];
-let positions = [
-    [0.0, 0.0, 0.117],
-    [0.0, 0.757, -0.469],
-    [0.0, -0.757, -0.469],
-];
-
-// The network input dimension must match the real AEV length (4032 with the
-// default parameters), otherwise the call fails with a dimension mismatch.
-let aev_len = default_ani2x_params().total_aev_length();
-let mut models: HashMap<u8, _> = HashMap::new();
-for &z in &sci_form::ani::aev_params::ANI_ELEMENTS {
-    models.insert(z, make_test_model(aev_len));
-}
-
-let config = AniConfig {
-    compute_forces: true,
-    ..Default::default()
-};
-
-let result = compute_ani(&elements, &positions, &config, &models)?;
-println!("E = {} Ha", result.energy);
+let positions = [[0.0, 0.0, 0.117], [0.0, 0.757, -0.469], [0.0, -0.757, -0.469]];
+let r = model.compute(&elements, &positions, &AniConfig::default())?;
+println!("E = {} Ha, spread {} Ha, {}", r.energy, r.energy_std, r.model);
+// or, with geometry validation: sci_form::compute_ani(&elements, &positions, &model)?
 ```
-
-To read weights back from the bespoke container:
-
-```rust
-use sci_form::ani::weights::load_weights;
-
-let mut file = std::fs::File::open("model.bin")?;
-let models = load_weights(&mut file)?;
-```
-
-`sci_form::compute_ani_with_models` is the root convenience wrapper: it validates
-the geometry and maps the engine error string to `SciFormError`. The engine
-rejects a non-finite/non-positive cutoff, an element outside the ANI table, a
-missing model, and an AEV/model input-dimension mismatch.
-
-`ani::api::compute_ani_batch` runs the same computation over a slice of molecules. It is backed by rayon when the `parallel` feature is on and falls back to a sequential loop otherwise.
 
 ### Python API
 
 ```python
 import sci_form
+from sci_form.ani import load_ani2x
 
-elements = [8, 1, 1]
-coords = [0.0, 0.0, 0.117, 0.0, 0.757, -0.469, 0.0, -0.757, -0.469]
-
-ani = sci_form.compute_ani(elements, coords)   # H, C, N, O, F, S, Cl
-print(ani.energy, ani.forces)                  # Hartree, Hartree/Å
+model = load_ani2x()   # downloads once, verifies SHA-256, caches
+ani = sci_form.compute_ani([8, 1, 1], coords, model)   # H, C, N, O, S, F, Cl
+print(ani.energy, ani.forces, ani.model)               # Hartree, Hartree/Å
 ```
-
-The same caveat applies: `compute_ani` uses the in-tree test networks, so the
-numbers exercise the inference path but are not ANI-2x energies. For method
-selection inside the larger workflow, `system_method_plan` and
-`compare_methods` report ANI as an available force-field/energy method.
 
 ### CLI
 
 ```bash
-sci-form ani "[8,1,1]" "$WATER"
+sci-form ani "[8,1,1]" "$WATER" --weights ani2x-8x.safetensors
 ```
-
-The command writes the test-network warning to stderr and the JSON result
-(energy, forces, species, per-atom energies and AEVs) to stdout.
 
 ## Benchmarks & Validation
 
-> **Correction (2026-10-14).** An earlier paragraph claimed 0.0000%
-> equivalence with TorchANI. That comparison never existed: the AEVs are
-> species-agnostic in `ml::symmetry_functions`, while TorchANI splits by
-> species. The real F79 gate (`tests/alpha_mlff_validation.rs`,
-> `--features alpha-mlff`) compares against an independent NumPy
-> implementation of the Behler-Parrinello formulas (8 molecules × 2 parameter
-> sets, verified ANI-2x constants), tiny-network energies, and finite-difference
-> forces. Tolerances live in `tests/fixtures/validation/mlff_bp.json` (AEV
-> 1e-9, energy 1e-9, GELU energy 2e-6, force 1e-4); the oracle is
-> `scripts/validation/oracle_mlff.py`.
->
-> Open gaps: a tensor comparison against TorchANI (different design) and
-> MD17/SPICE benchmarks (they need trained weights; see *Weights*).
+The `ani::` engine has an external gate: parity with **TorchANI 2.16
+`ANI2x()`** in float64 (`tests/ani2x_parity.rs`, fixtures from
+`scripts/ani/make_parity_fixtures.py`). The fixture generator first checks that
+TorchANI holds exactly the 448 weight tensors, self energies and AEV constants
+of the converted file. On seven molecules (water, ethanol, benzene,
+2-chloro-4-fluorothiophene, trialanine, a water pair 5 Å apart, an isolated H)
+the maximum deviations are **3.4 × 10⁻¹³ Ha** in total energy (each of the 8
+members within 10⁻⁷ Ha) and **1.5 × 10⁻⁹ Ha/Å** in force. The gate is
+10⁻⁷ Ha and 10⁻⁶ Ha/Å, and `scripts/release-check.sh` runs it before every
+release.
 
-> **Correction (2026-10-21).** F79 exists and runs, but it only covers the
-> `ml::symmetry_functions` route. The `ani::` engine (4032 features,
-> per-species networks) has **no external gate**: its accuracy rests on the
-> unit tests in `src/ani/gradients.rs` (analytic force vs central differences)
-> and `src/ani/aev.rs`. Without loadable official ANI-2x weights, there is also
-> no energy comparison against the literature.
+The accuracy of ANI-2x against DFT and experiment is that of the published
+model; see Devereux *et al.* 2020. sci-form adds no error beyond the deviations
+above.
+
+The separate `ml::symmetry_functions` route (feature `alpha-mlff`, F79) is
+still validated against an independent NumPy implementation
+(`tests/alpha_mlff_validation.rs`).
+
+> **History.** Before 3.1.0 the `ani::` engine used synthetic test weights and
+> an AEV layout that differed from TorchANI (5.2 Å cutoff, other grids, no
+> 0.25 radial factor, no self energies). Those weights and that layout were
+> removed in 3.1.0.

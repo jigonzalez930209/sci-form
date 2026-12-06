@@ -19,7 +19,8 @@
 //! | **Beta** | KPM, RandNLA, Riemannian PSD | *(core / `beta-*`)* | Numpy / Scipy (`1e-14`–`3.8e-4`) | Large-scale DOS, Nyström EHT, PSD opt |
 //! | **Beta** | MBH (Mobile Block Hessian) | `beta-mbh` | Analytic Hessian (`<= 2.6%`) | Coarse-grained vibrational modes |
 //! | **Beta** | CGA, SDR, GSM, Kinetics, Live MD | *(core / `alpha-*`)* | `clifford`, CVXPY, ASE, `scipy`, RDKit | Reaction paths, steering, interactive MD |
-//! | **Experimental** | ANI-2x / ANI-TM | `experimental-ani` | **Test weights only (non-physical)** | AEV descriptors, architecture/API testing |
+//! | **Beta** | ANI-2x (trained TorchANI weights, loaded at run time) | `experimental-ani` | TorchANI 2.16 `ANI2x()` (`3.4e-13` Ha, `1.5e-9` Ha/Å) | Organic H/C/N/O/S/F/Cl energies and forces |
+//! | **Experimental** | ANI-TM descriptors | `experimental-ani` | No trained weights (descriptors only) | Transition-metal AEV research |
 //! | **Experimental** | WebGPU / Vulkan compute kernels | `experimental-gpu` | CPU parity (`1e-7`–`1e-6` f32) | Orbital/ESP grids, large HF-3c, WASM hybrid |
 //! | **Experimental** | v2 research (DFT, MP2, QMMM, ReaxFF, MLIP, Raman, EPR, XPS, 3D-RISM) | `alpha-*` / `alpha-v2` | Proof-of-concept / partial gates | Research prototypes; APIs may evolve |
 //!

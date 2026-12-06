@@ -696,22 +696,35 @@ interface Hf3cResult {
 }
 ```
 
-### `compute_ani`
+### `AniModel`
 
 ```typescript
-function compute_ani(elements_json: string, coords_flat_json: string): string
+class AniModel {
+  static fromBytes(bytes: Uint8Array): AniModel;  // throws on an invalid file
+  readonly modelId: string;                        // "ani2x-8x", "ani2x-member0", ...
+  readonly label: string;
+  readonly verified: boolean;                      // official file, checksum matched
+  compute(elements_json: string, coords_flat_json: string): string;  // AniResult JSON or {"error"}
+}
 ```
 
-The geometry must be a non-empty finite `3N` array with atomic numbers in
-`1..=118`; elements outside the ANI species set (H, C, N, O, F, S, Cl) return
-`{"error": ...}`.
+ANI-2x with TorchANI's trained weights (Devereux *et al.*, *J. Chem. Theory
+Comput.* 2020, 16, 4192; `aiqm/ani-model-zoo`, MIT licence). Pass the bytes
+of `ani2x-8x.safetensors`, or of the lighter single-network
+`ani2x-member0.safetensors`, from the `ani2x-weights-1` release. Covers H, C,
+N, O, S, F, Cl; other elements and invalid geometries return
+`{"error": ...}`. See [ANI-2x](../guide/ani2x.md).
 
 ```typescript
 interface AniResult {
-  energy: number;             // Hartree
+  energy: number;             // Hartree, self-atomic energies included
   forces: [number, number, number][];  // Hartree/Å
   species: number[];
   atomic_energies: number[];  // Hartree
+  member_energies: number[];  // Hartree, one per network
+  energy_std: number;         // Hartree, spread across members
+  model: string;              // label and attribution
+  verified: boolean;
   aevs: number[][] | null;
 }
 ```

@@ -20,16 +20,18 @@
 //! - **UFF** ([`forcefield`]) and **MMFF94** ([`forcefield::mmff94`]) are **classical force
 //!   fields** for geometry and energy ranking. They have no electronic structure at all and
 //!   cannot produce orbitals, charges or spectra.
-//! - **ANI** ([`ani`], gated behind `experimental-ani`) is a neural-network potential whose
-//!   bundled weights are test weights, not a trained production model.
+//! - **ANI** ([`ani`], gated behind `experimental-ani`) evaluates TorchANI's trained ANI-2x
+//!   network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT), loaded at
+//!   run time from the converted file; it matches TorchANI to ~1e-12 Ha. Organic molecules
+//!   with H, C, N, O, S, F, Cl only.
 //!
 //! # Stability Matrix
 //!
 //! | Tier | Feature Gate | Subsystems | Contract |
 //! | :--- | :--- | :--- | :--- |
 //! | **Stable** | *(default)* | ETKDG (`embed`), UFF/MMFF94, EHT, PM3, GFN0/1/2-xTB, HF-3c, UHF/ROHF, CISD, EEQ, D3/D4, SASA, ALPB, CPM, EDL, IR/NMR/sTDA, SMIRKS, CIF/Materials | Production APIs; cross-validated against RDKit / PySCF / MOPAC / tblite |
-//! | **Beta** | *(core / `beta-*`)* | KPM, RandNLA, Riemannian PSD, MBH (`beta-mbh`), CGA, SDR, GSM, HTST Kinetics, Live MD | Validated against external oracles; API stable within minor versions |
-//! | **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-2x/ANI-TM (`experimental-ani`, test weights only), wgpu GPU kernels (`experimental-gpu`), DFT/MP2/QMMM/ReaxFF/MLIP (`alpha-*`) | Opt-in only; may change API or lack trained production weights |
+//! | **Beta** | *(core / `beta-*`)* | KPM, RandNLA, Riemannian PSD, MBH (`beta-mbh`), CGA, SDR, GSM, HTST Kinetics, Live MD, ANI-2x (`experimental-ani`, trained TorchANI weights) | Validated against external oracles; API stable within minor versions |
+//! | **Experimental** | `experimental-ani`, `experimental-gpu`, `alpha-*` | ANI-TM descriptors (`experimental-ani`), wgpu GPU kernels (`experimental-gpu`), DFT/MP2/QMMM/ReaxFF/MLIP (`alpha-*`) | Opt-in only; may change API or lack trained production weights |
 //!
 //! See [`experimental_status`] for the full module-by-module validation ledger.
 //!
@@ -461,7 +463,7 @@ pub enum ScientificMethod {
     Xtb,
     /// MMFF94 classical force field ([`forcefield::mmff94`]) — energy in kcal/mol.
     Mmff94,
-    /// ANI neural-network potential ([`ani`]) — energy in kcal/mol with bundled test weights.
+    /// ANI-2x neural-network potential ([`ani`]) — energy in Hartree; trained TorchANI weights loaded at run time.
     Ani,
     /// HF-3c minimal-basis Hartree–Fock with dispersion and gCP corrections ([`hf`]).
     Hf3c,

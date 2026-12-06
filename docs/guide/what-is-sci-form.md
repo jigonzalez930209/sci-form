@@ -5,7 +5,7 @@
 1. **3D Molecular Conformer Generation** — SMILES → 3D coordinates via ETKDGv2 algorithm
 2. **Semi-Empirical Quantum Chemistry** — EHT, PM3/PM3(tm), GFN0/GFN1/GFN2-xTB
 3. **Ab-initio Methods** — HF-3c (D3+gCP+SRB), CISD excited states
-4. **Neural Network Potentials** — ANI-2x, ANI-TM (24 elements incl. transition metals)
+4. **Neural Network Potentials** — ANI-2x with TorchANI's trained weights (H, C, N, O, S, F, Cl); ANI-TM descriptors (24 elements incl. transition metals)
 5. **Molecular Properties** — HOMO/LUMO gaps, charges, dipole moments, ESP grids, DOS/PDOS, NPA/NBO
 6. **Force Fields** — UFF and MMFF94 energy evaluation + strain analysis
 7. **Machine Learning** — LogP, solubility, Lipinski, druglikeness, Random Forest, Gradient Boosting
@@ -36,7 +36,7 @@ For the reaction-specific split between interpretation, path construction, and b
 | **EHT / DOS / ESP** | ✅ Built-in | Partial (custom) | ❌ |
 | **PM3 / xTB / HF-3c** | ✅ Built-in | ❌ | ❌ |
 | **GFN1/GFN2-xTB** | ✅ Built-in | ❌ | ❌ |
-| **ANI Neural Potentials** | ✅ ANI-2x + ANI-TM | ❌ | ❌ |
+| **ANI Neural Potentials** | ✅ ANI-2x (trained TorchANI weights) + ANI-TM descriptors | ❌ | ❌ |
 | **CISD Excited States** | ✅ Built-in | ❌ | ❌ |
 | **NMR / IR / UV-Vis** | ✅ Built-in | ❌ | ❌ |
 | **Transition Metals** | ✅ 24 elements | Limited | Limited |

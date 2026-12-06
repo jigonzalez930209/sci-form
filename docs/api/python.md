@@ -779,14 +779,26 @@ print(hf.cis.excitations)                               # optional CIS states
 ### `compute_ani`
 
 ```python
-def compute_ani(elements: list[int], coords: list[float]) -> AniResult
+def compute_ani(elements: list[int], coords: list[float] | ndarray, model: AniModel) -> AniResult
 ```
 
-ANI neural-network potential for H, C, N, O, F, S, Cl. `energy` and `atomic_energies` are in
-**Hartree**, `forces` in **Hartree/Å**. The bundled weights are *test* weights, so the energies
-are not physically meaningful ANI-2x energies. The geometry must be a non-empty finite
-`3N` array with atomic numbers in `1..=118`; elements outside the ANI species set are
-rejected with `ValueError`.
+ANI-2x energy and forces with TorchANI's trained ANI-2x network (Devereux
+*et al.*, *J. Chem. Theory Comput.* 2020, 16, 4192; weights from
+`aiqm/ani-model-zoo`, MIT licence). Get the model with
+`sci_form.ani.load_ani2x()`, which downloads the converted weights once,
+verifies their SHA-256 and caches them, or with `AniModel.from_path(path)` or
+`AniModel.from_bytes(data)`. Covers H, C, N, O, S, F, Cl; other elements raise
+`ValueError`. `energy`, `atomic_energies` and `member_energies` are in
+**Hartree** (self-atomic energies included), `forces` in **Hartree/Å**,
+`energy_std` is the spread across the ensemble, `model` names the model and
+its attribution, and `verified` is `True` only for an official file. See
+[ANI-2x](../guide/ani2x.md).
+
+```python
+from sci_form.ani import load_ani2x
+model = load_ani2x()                     # AniModel: model_id, label, verified, ensemble_size, species, citations
+r = sci_form.compute_ani([8, 1, 1], coords, model)
+```
 
 > **Deprecated alias:** `ani_calculate` → `compute_ani`.
 

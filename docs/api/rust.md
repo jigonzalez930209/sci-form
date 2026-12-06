@@ -1512,8 +1512,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::butina_cluster` | Cluster conformers using Butina (Taylor-Butina) algorithm based on RMSD. |
 | `sci_form::compare_methods` | Compare multiple supported methods on the same geometry/system. |
 | `sci_form::compute_alpb_solvation` | Compute ALPB (Analytical Linearized Poisson-Boltzmann) solvation energy. |
-| `sci_form::compute_ani` | Compute ANI neural-network potential energy (and optionally forces). |
-| `sci_form::compute_ani_with_models` | Compute ANI neural-network potential energy with custom config and pre-loaded models. |
+| `sci_form::compute_ani` | ANI-2x energy and forces with a trained `ani::AniModel` (TorchANI ANI-2x weights, loaded at run time; see [ANI-2x](../guide/ani2x.md)). |
 | `sci_form::compute_bond_orders` | Compute Wiberg-like and Mayer-like bond orders from EHT. |
 | `sci_form::compute_charges` | Compute Gasteiger-Marsili partial charges from a SMILES string. |
 | `sci_form::compute_charges_configured` | Compute Gasteiger-Marsili charges with configurable parameters. |
@@ -1659,7 +1658,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::hf` | `solve_hf3c()`, `HfConfig`, `Hf3cResult` (D3 + gCP + SRB corrections) |
 | `sci_form::hf::cisd` | `compute_cisd()`, `CisdResult`, `CisdExcitation` (excited states) |
 | `sci_form::scf::extended_basis` | `build_basis_set()`, `BasisSetType` (STO-3G, 3-21G, 6-31G) |
-| `sci_form::ani` | `compute_ani()`, `AniConfig`, `AniResult`, `FeedForwardNet` |
+| `sci_form::ani` | `AniModel` (`from_path`, `from_bytes`, `compute`), `AniConfig`, `AniResult`, `official` (release URL and SHA-256 of the converted ANI-2x files) |
 | `sci_form::ani::ani_tm` | `compute_aevs_tm()`, `species_index_tm()` (24 elements incl. transition metals) |
 | `sci_form::materials` | `UnitCell`, `Sbu`, `Topology`, `CrystalStructure`, `assemble_framework()` |
 | `sci_form::materials::space_groups` | `space_group_by_number()`, `space_group_by_symbol()`, `all_space_groups()`, `crystal_system_for_number()`, `SpaceGroup` (230 ITC groups) |
