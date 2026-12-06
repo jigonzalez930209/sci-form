@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sciforma"
-version = "3.0.0"
+version = "3.0.1"
 description = "Deprecated package name shim for sci-form-rs"
 requires-python = ">=3.8"
 license = { text = "MIT" }

@@ -6,7 +6,59 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## v3.0.1 - 2026-12-06
+
+### Fixes
+
+- `sci-form-qm` and `sci-form-dynamics` now gate the `ani` module behind
+  their own `experimental-ani` feature, as the facade already did in 3.0.0;
+  `sci-form/experimental-ani` forwards to both. Direct users of
+  `sci_form_qm::ani` or `sci_form_dynamics::ani` must enable the feature.
+- `compute_xtb_gradient_charged` validates the geometry and atomic numbers
+  like `compute_xtb_gradient` (mismatched lengths, non-finite coordinates,
+  `Z = 0` or `Z > 118` now return typed errors).
+
+### Packaging
+
+- The lightweight conformer + UFF WASM build is published to npm as
+  `sci-form-conformer` (the `@sci-form` scope does not exist on npm).
+- The `sciforma` transition shim is published at 3.0.1: it depends on
+  `sci-form-rs` and emits a `DeprecationWarning`.
+- Install instructions, the PyPI badge and the release notes use
+  `pip install sci-form-rs`.
+- Added the [3.0 migration guide](docs/guide/migration-3.0.md).
+
 ## v3.0.0 - 2026-12-06
+
+Upgrading from 2.x: read the [3.0 migration guide](docs/guide/migration-3.0.md).
+
+### Breaking changes
+
+- The Rust `ani` module and `compute_ani*` now require the
+  `experimental-ani` feature (they use internal test weights, not trained
+  ANI-2x parameters). The published Python wheel and npm package keep them.
+- The PyPI distribution is now `sci-form-rs`; `import sci_form` is unchanged.
+  `sciforma` becomes a deprecated shim that depends on `sci-form-rs`.
+- `compute_xtb`, `compute_pm3`, `compute_uff_energy`, `compute_mmff94_energy`
+  and `compute_population` take `impl IntoCoordsRef` (triples or flat
+  slices/`Vec`s/arrays). Existing slice and `Vec` calls compile unchanged.
+- GFN1/GFN2 gradients are analytic; values differ from 2.x by `< 1e-6 eV/Å`,
+  so stored gradients and xTB NEB/MD trajectories must be regenerated.
+
+### Consolidation (Stage 3)
+
+- Three-tier stability matrix (`Stable`/`Beta`/`Experimental`) in
+  `docs/guide/stability-matrix.md`.
+- Cross-library gates: core (`Stable`) **124/124 PASS**; total 164/167 with
+  the three remaining GAPs in `alpha-v2`. The release error report with
+  MAE/RMSE/max metric per scope and level is generated into
+  `docs/validation/error-report.md`.
+- New `sci_form::{Energy, EnergyUnit, Length, Gradient}` (eV internal, with
+  `as_hartree()`, `as_kcal_mol()`, `as_kj_mol()`) and
+  `CoordsRef`/`Geometry`; `energy()` accessors on PM3, xTB and HF-3c results.
+- Python: RDKit (`from_rdkit_mol`/`to_rdkit_mol`) and ASE
+  (`from_ase_atoms`/`to_ase_atoms`, `SciFormCalculator`) bridges in
+  `sci_form.interop`; multi-arch wheels.
 
 ### Architecture
 
@@ -47,7 +99,8 @@ human-written changelog for the repository.
 ### WASM
 
 - Added typed-array entry points for embedding, UFF/MMFF94, EHT, xTB and MD.
-- Added `@sci-form/conformer` (139 KB Brotli) with a 500 KB CI gate.
+- Added the lightweight conformer + UFF WASM build (139 KB Brotli) with a
+  500 KB CI gate; published to npm as `sci-form-conformer` from 3.0.1.
 - Added optional `wasm-bindgen-rayon` initialization with COOP/COEP detection
   and single-thread fallback.
 
@@ -69,8 +122,9 @@ human-written changelog for the repository.
 - The workspace DAG intentionally differs from the literal blueprint mapping
   where the blueprint would create cycles; see `docs/workspace-dag.md`.
 
-See [docs/stage-4-implementation.md](docs/stage-4-implementation.md) and the
-[v3.0 release checklist](docs/release-checklist-3.0.md).
+See [docs/stage-4-implementation.md](docs/stage-4-implementation.md), the
+[v3.0 release checklist](docs/release-checklist-3.0.md) and the
+[3.0 migration guide](docs/guide/migration-3.0.md).
 
 ## v2.3.0 - 2026-11-29
 

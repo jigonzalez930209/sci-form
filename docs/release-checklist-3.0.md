@@ -14,7 +14,7 @@ alpha and are **not** promoted by this release.
 | A — workspace | `sci-form-core`, `-ff`, `-conformer`, `-qm`, `-spectroscopy`, `-dynamics` and the `sci-form` facade; `xtalforge-core 1.14.2` adapter | facade parity test; compile-time gate **42.9 %** (`≥ 40 %`); per-crate checks |
 | B — xTB gradients | one-SCC analytic GFN1/GFN2 gradients, analytic D4 two-body/ATM, analytic γ/AES/STO derivatives | five-point `≤ 1e-8 eV/Å`; `tblite` energy-derivative parity **`1.44e-7 eV/Å`** worst; net force/torque `< 1e-10`; N=50 speedup **`10.6–10.8×`** |
 | C — IO and MLIP | SDF/MOL V2000+V3000, PDB, mmCIF, extended XYZ, QCSchema; SHA-256 external-weight `.safetensors` | round-trip, malformed-input and official QCSchema schema tests; no embedded weights |
-| D — WASM | typed-array hot paths, `@sci-form/conformer` **139 KB Brotli** (`< 500 KB`), COOP/COEP parallelism with fallback | typed/JSON parity; Node fallback; real Chromium COOP/COEP test; size gate |
+| D — WASM | typed-array hot paths, npm `sci-form-conformer` **139 KB Brotli** (`< 500 KB`), COOP/COEP parallelism with fallback | typed/JSON parity; Node fallback; real Chromium COOP/COEP test; size gate |
 
 ## Release decisions
 
@@ -91,3 +91,24 @@ scripts/release.sh 3.0.0
 - Published binaries are built by the release workflow from the tagged
   commit; the local gate verifies the CLI package, wheel and npm package
   before the tag is created.
+
+## Patch `3.0.1`
+
+Post-release review of `3.0.0` against the maturity roadmap.
+
+- [x] `experimental-ani` gate in `sci-form-qm` and `sci-form-dynamics`;
+      facade forwards to both.
+- [x] `compute_xtb_gradient_charged` input validation, with a regression test
+      that fails without the fix.
+- [x] npm package renamed to `sci-form-conformer` and published by
+      `release.yml` (`publish-npm-conformer`).
+- [x] `sciforma` shim published by `release.yml` (`publish-python-shim`);
+      install docs and release notes use `sci-form-rs`.
+- [x] 3.0 migration guide and Stage 3 changes in `CHANGELOG.md`.
+- [ ] `scripts/release-check.sh` passed for the 3.0.1 commit.
+- [ ] `main` contains the 3.0 line; documentation deployed from `main`.
+- [ ] Tag `v3.0.1` and publish.
+
+Accepted, unchanged: ANI keeps its internal test weights behind
+`experimental-ani` (the published Python and WASM builds include it, as in
+3.0.0); removing them is deferred until trained external weights replace them.
