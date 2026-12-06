@@ -1355,11 +1355,11 @@ with code 1. This is mechanical embedding; see [QM/MM](/algorithm/qmmm).
 ### `pm3-gradient`, `xtb-gradient`
 
 Energy gradients in **eV/Å** per atom. PM3 uses stationary-density (Pulay-free)
-differentiation; xTB uses warm-started central differences (5·10⁻⁴ Å) of the
+differentiation; GFN1/GFN2 use the analytic fixed-density gradient of the
 energy that the matching command returns: `pm3-gradient` differentiates the
 `pm3` total energy and `xtb-gradient` the `xtb` total energy (which is GFN2-xTB).
-Cost: `6·N` fixed-density integral rebuilds plus one SCF for PM3, and `6·N`
-warm-started SCC solves plus one reference solve for xTB. See
+Cost: `6·N` fixed-density integral rebuilds plus one SCF for PM3, and one SCC
+plus the analytic contraction for xTB. See
 [PM3 and xTB gradients](/algorithm/semiempirical-gradients).
 
 ```
@@ -2221,9 +2221,9 @@ $ sci-form simplified-neb-path "CCO" "$COORDS" "$COORDS" --n-images 2 --n-iter 2
 Single-point energy and energy + gradient with any NEB-capable backend.
 
 `neb-energy` evaluates the energy only (one SCF for `pm3`/`xtb`). `neb-gradient`
-returns the analytic gradient for `uff`/`mmff94`, the stationary-density
-gradient for `pm3`, and warm-started central differences for `xtb`, `gfn1`,
-`gfn2` and `hf3c`. `xtb` is
+returns the analytic gradient for `uff`/`mmff94`/`gfn1`/`gfn2`, the
+stationary-density gradient for `pm3`, and central differences only for
+`hf3c`. `xtb` is
 GFN2, the same model as the `xtb` command and as `gfn2`; see
 [Reaction backends](/guide/reaction-backends). For ethanol `neb-energy` returns
 −14379.2 kcal/mol for `pm3`, −7146.0 for `xtb`/`gfn2` and 6.99 for `uff`; the absolute zero differs between methods.

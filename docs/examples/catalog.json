@@ -297,14 +297,14 @@
   "id": "compute_pm3_gradient",
   "group": "Force fields & optimisation",
   "title": "PM3 gradient",
-  "about": "Central differences of the PM3 energy: it always matches the reported energy (eV/\u00c5).",
+  "about": "Stationary-density (Pulay-free) PM3 gradient: fixed-density integral rebuilds, no SCF per displacement (eV/\u00c5).",
   "code": "return sci.compute_pm3_gradient(waterEl, waterCo);"
  },
  {
   "id": "compute_xtb_gradient",
   "group": "Force fields & optimisation",
   "title": "xTB (GFN2) gradient",
-  "about": "Central differences of the GFN2 energy (eV/\u00c5).",
+  "about": "Analytic fixed-density GFN2 gradient: one SCC, analytic dS/dH0/d\u03b3/charge/multipole/AES/D4 response (eV/\u00c5).",
   "code": "return sci.compute_xtb_gradient(waterEl, waterCo);"
  },
  {
@@ -717,7 +717,7 @@
   "id": "neb_energy_and_gradient",
   "group": "Reactions, paths & kinetics",
   "title": "Energy and gradient (any backend)",
-  "about": "Energy plus gradient (analytic for force fields, central differences for PM3/xTB).",
+  "about": "Energy plus gradient (analytic for force fields, PM3 and GFN1/GFN2; central differences for HF-3c).",
   "code": "return sci.neb_energy_and_gradient(\"uff\", smiles, coords);"
  },
  {

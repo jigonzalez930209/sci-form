@@ -1468,9 +1468,10 @@ let uhf = sci_form::compute_uhf(&elements, &positions, 0, 2)?;   // doublet
 let rohf = sci_form::compute_rohf(&elements, &positions, 0, 2)?;
 
 // Energy gradients (eV/Å per atom): PM3 uses the stationary-density (Pulay-free)
-// form (fixed-density integral rebuilds, no SCF per displacement); xTB uses
-// warm-started central differences (5e-4 Å) of the GFN2 energy.
+// form (fixed-density integral rebuilds, no SCF per displacement); GFN1/GFN2
+// use the analytic fixed-density gradient (one SCC, analytic dS/dH0/dγ/dq).
 let pm3_grad = sci_form::compute_pm3_gradient(&elements, &positions)?;
+let gfn1_grad = sci_form::compute_gfn1_gradient(&elements, &positions)?;
 let xtb_grad = sci_form::compute_xtb_gradient(&elements, &positions)?;
 
 // Force-field energy split by term type (kcal/mol).

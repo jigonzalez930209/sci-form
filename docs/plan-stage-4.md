@@ -1,8 +1,8 @@
 # Stage 3 → 4 Architectural Blueprint: Modular Workspace & Competitive Physics (`v3.0`)
 
-> **Status:** Implemented on branch `dev`. Workstream B closure (D4 two-body/ATM
-> wiring, five-point parity, tblite energy-surface parity) and the measured
-> residuals are recorded in
+> **Status:** Implemented on branch `dev`. Workstream B is closed: D4
+> two-body/ATM wiring, five-point parity and tblite energy-surface parity at
+> `1.44e-7 eV/Å` worst. The measured evidence is recorded in
 > [`docs/stage-4-implementation.md`](./stage-4-implementation.md#workstream-b-closure).
 > **Parent roadmap:** [`docs/maturity-roadmap.md`](./maturity-roadmap.md)
 

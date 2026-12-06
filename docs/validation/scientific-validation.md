@@ -122,10 +122,13 @@ of the confidence region.
 | GFN0-xTB | xtb 6.7.1 | 1.65e-4 eV | 18 cases | closed shell only |
 | D3 / D4 dispersion | dftd4 4.3.0 | D3(HF-3c) 6.8e-9 Ha; D4(PBE) 6.2e-10 Ha | 25 molecules | the standalone D4 path uses element-level C6 coefficients without coordination or charge dependence |
 
-The PM3 and xTB gradients are not symbolic derivatives of every NDDO/GFN2
-integral. PM3 differentiates a **stationary-density** energy (no SCF per
-displacement); xTB uses **warm-started central differences**. Both are
-documented as method choices, not as exact analytic gradients.
+PM3 differentiates a **stationary-density** energy (fixed-density integral
+rebuilds, no SCF per displacement). GFN1/GFN2 use the analytic fixed-density
+gradient: one SCC, analytic `dS`, `dH0`, `dγ` and charge/multipole/AES/D4
+responses. Five-point parity with our own energies is `≤1e-8 eV/Å`; the
+`tblite` energy-derivative fixtures agree to `1.44e-7 eV/Å` worst. `tblite`'s
+native gradient API is not used as the oracle because it differs from its own
+energy derivative by `~9e-4 eV/Å`.
 
 ## Charges, electrostatics and solvation
 

@@ -309,27 +309,25 @@ The two Workstream B gaps from the earlier draft are closed:
   derivatives of their own total energies at `≤1e-8 eV/Å`, with net-force and
   net-torque invariance below `1e-10`.
 
-The only remaining absolute reference residual is GFN1 versus the *tblite
-energy surface* (`9.3e-6 eV/Å` worst). It is not a missing D4 or density term:
-it is the small difference between the two GFN1 integral/parameter surfaces.
-The native tblite gradient API is not a usable `1e-6` oracle because tblite's
-own analytic gradient differs from its energy derivative by `~9e-4 eV/Å` on
-the same fixtures.
+The absolute reference residual is closed too. The eight GFN1/GFN2 fixtures
+match the five-point derivative of the tblite total energy to `1.44e-7 eV/Å`
+worst, below the `<1e-6` gate. The last GFN1 offset came from three exact
+constants, not from a missing gradient term: the 300 K electronic temperature
+(`3.166808578545117e-6 Ha/K`), mctc's CODATA-2018 atomic radii, and the
+full-precision oxygen shell hardness `1.0374608`. The native tblite gradient
+API remains unusable as an oracle because it differs from its own energy
+derivative by `~9e-4 eV/Å` on the same fixtures.
 
 ## Remaining risks / boundaries
 
-1. **GFN1 reference surface:** five-point self-parity is `≤1e-8`; parity against
-   the tblite *energy* is `9.3e-6` worst. Tightening that absolute number
-   requires matching the remaining GFN1 integral/parameter details, not
-   changing the gradient algorithm.
-2. **`tblite` native API:** retained in the fixture for provenance, but the
+1. **`tblite` native API:** retained in the fixture for provenance, but the
    parity test uses the five-point energy derivative for the reason above.
-3. **Workspace DAG:** the literal blueprint edges form cycles; the authoritative
+2. **Workspace DAG:** the literal blueprint edges form cycles; the authoritative
    graph and the cyclic-edge justification are in
    [`workspace-dag.md`](./workspace-dag.md).
-4. **`xtalforge`:** the optional `xtalforge` feature now consumes the published
+3. **`xtalforge`:** the optional `xtalforge` feature now consumes the published
    `xtalforge-core 1.14.2`; the trait remains the dependency-free boundary for
    callers that do not enable it.
-5. **WASM browser threads:** CI proves the fallback contract and the package
+4. **WASM browser threads:** CI proves the fallback contract and the package
    build; a real COOP/COEP browser run is covered by the Playwright harness in
    the browser environment, not the headless CI job.

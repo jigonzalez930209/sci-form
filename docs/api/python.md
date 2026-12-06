@@ -869,8 +869,7 @@ any displaced geometry, and a numerical error for non-finite output.
 def compute_xtb_gradient(elements: list[int], coords: list[float]) -> XtbGradientResult
 ```
 
-xTB energy gradient: warm-started central differences (step 5·10⁻⁴ Å) of the GFN2-xTB energy, the one `compute_xtb`
-returns. Each displaced geometry is warm-started from the reference charges/multipoles. `XtbGradientResult.gradients` is in **eV/Å** per atom and `.energy` in **eV**. Raises `ValueError` for malformed geometry, atomic numbers outside `1..=118` or elements without GFN2 parameters; non-finite output is a numerical error.
+xTB energy gradient: analytic fixed-density gradient of the GFN2-xTB energy that `compute_xtb` returns. One converged SCC state is reused; the overlap, Hamiltonian, gamma, charge-response, multipole, AES and D4 derivatives are analytic. `XtbGradientResult.gradients` is in **eV/Å** per atom and `.energy` in **eV**. Raises `ValueError` for malformed geometry, atomic numbers outside `1..=118` or elements without GFN2 parameters; non-finite output is a numerical error.
 
 ### `compute_aevs_tm`
 

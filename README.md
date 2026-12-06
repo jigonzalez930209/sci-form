@@ -434,7 +434,7 @@ More detailed coverage notes live in [TESTING.md](https://github.com/jigonzalez9
 | `sci_form::compute_rmsd` | RMSD after Kabsch alignment |
 | `sci_form::compute_pm3` | PM3/PM3(tm) semi-empirical SCF |
 | `sci_form::compute_xtb` | xTB tight binding — runs GFN2-xTB (same numbers as `compute_gfn2`) |
-| `sci_form::compute_pm3_gradient` / `compute_xtb_gradient` | Energy gradients (eV/Å): PM3 stationary-density (Pulay-free, no SCF per displacement), xTB warm-started central differences |
+| `sci_form::compute_pm3_gradient` / `compute_xtb_gradient` | Energy gradients (eV/Å): PM3 stationary-density (Pulay-free, no SCF per displacement), GFN2 analytic fixed-density gradient |
 | `sci_form::compute_uhf` | Unrestricted Hartree-Fock SCF |
 | `sci_form::compute_rohf` | Restricted open-shell Hartree-Fock SCF |
 | `sci_form::compute_uff_energy` | UFF force field energy evaluation |

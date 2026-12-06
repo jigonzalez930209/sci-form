@@ -47,9 +47,9 @@ geometry in the catalogue, `uff` gives 6.993 kcal/mol, `mmff94` 2.325,
 energies only along a path computed with one backend.
 
 `neb-energy` evaluates one SCF for `pm3`/`xtb`; `neb-gradient` uses the
-analytic gradient for `uff`/`mmff94`, the stationary-density gradient for
-`pm3`, and warm-started central differences for `xtb`, `gfn1`, `gfn2` and
-`hf3c`. See [reaction backends](/guide/reaction-backends).
+analytic gradient for `uff`/`mmff94`/`gfn1`/`gfn2`, the stationary-density
+gradient for `pm3`, and central differences only for `hf3c`. See
+[reaction backends](/guide/reaction-backends).
 
 ## Output
 

@@ -16,9 +16,9 @@ they were attached to.
 | Public name | Where | Energy surface | Gradient |
 |---|---|---|---|
 | `pm3`, `compute_pm3`, `pm3_calculate` | all four surfaces | MOPAC-parity PM3 (`pm3::faithful`) when every element has `Z ≤ 17` and the SCF accepts the molecule; the legacy NDDO path for `Z > 17` and as a **recorded** fallback (`notes`) | `compute_pm3_gradient` — stationary-density (Pulay-free) gradient: fixed-density integral rebuild, no SCF per displacement |
-| `xtb`, `compute_xtb`, `xtb_calculate` | all four surfaces | **GFN2-xTB** (`solve_gfn2`) repackaged as `XtbResult`; numerically identical to `gfn2` | `compute_xtb_gradient` — warm-started central differences (same energy, fewer SCC iterations) |
-| `gfn1`, `gfn2` | all four surfaces | `solve_gfn1`, `solve_gfn2` | none public; NEB/MD use finite differences |
-| `"xtb"` (legacy spellings `"gfn0"`, `"gfn0-xtb"`) in **NEB, MD and reaction dynamics** | `NebBackend::Gfn2`, `MdBackend::Xtb` | **GFN2** (`solve_gfn2`) — the same surface as `compute_xtb` | central differences of that energy |
+| `xtb`, `compute_xtb`, `xtb_calculate` | all four surfaces | **GFN2-xTB** (`solve_gfn2`) repackaged as `XtbResult`; numerically identical to `gfn2` | `compute_xtb_gradient` — analytic fixed-density GFN2 gradient |
+| `gfn1`, `gfn2` | all four surfaces | `solve_gfn1`, `solve_gfn2` | `compute_gfn1_gradient` / `compute_xtb_gradient` — analytic fixed-density gradients |
+| `"xtb"` (legacy spellings `"gfn0"`, `"gfn0-xtb"`) in **NEB, MD and reaction dynamics** | `NebBackend::Gfn2`, `MdBackend::Xtb` | **GFN2** (`solve_gfn2`) — the same surface as `compute_xtb` | analytic GFN2 gradient; HF-3c remains the only numerical NEB backend |
 | `"xtb"` / `"gfn0"` in **GSM** | `GsmEnergyBackend::Xtb` | `compute_xtb`, i.e. **GFN2** | — (GSM evaluates energies) |
 | `xtb::solve_gfn0` | Rust only | faithful GFN0 (xtb 6.7.1, validation F43), takes a `charge` argument, closed shell only | none |
 | IR/Hessian `"xtb"` | `HessianMethod::Xtb` | GFN2 | energy differences |
@@ -106,41 +106,46 @@ matches the full central difference of `solve_pm3` to better than
 `1·10⁻³ eV/Å`. The legacy NDDO path (`Z > 17`) keeps the full central
 difference because it does not expose a stationary density.
 
-### xTB: warm-started central differences
+### xTB: analytic fixed-density gradient
 
-GFN2-xTB does not expose a fixed-state energy evaluator, so
-`compute_xtb_gradient` still differentiates `solve_gfn2` by central
-differences. Each displaced geometry is warm-started from the reference shell
-charges and atomic multipoles (`Gfn2Result::warm_start`), so the SCC converges
-in a few iterations instead of from a zero state. The energy is identical to a
-cold SCC run; only the iteration count drops.
+`solve_gfn1` and `solve_gfn2` run the SCC once and retain the converged density
+`P`, energy-weighted density `W`, shell charges, atomic multipoles and, for
+GFN2, the AES interaction matrices. `compute_gfn1_gradient` and
+`compute_xtb_gradient` then contract the fixed-density gradient:
 
-<SvgDiagram src="/svg/gradient-central-difference.svg" alt="Central difference: secant versus tangent, and the error versus step size trade-off at h = 5e-4 Å." />
+* band/Pulay: `Tr(P dH0) − Tr(W dS)`;
+* shell electrostatics: `v·dq + ½ q dγ q`, with the Mulliken response
+  `dq = −diag(P dS)`;
+* GFN1 third order (`qat²·hd`), D3 dispersion, halogen and repulsion;
+* GFN2 anisotropic multipoles and AES (`d(dpat)`, `d(qpat)`,
+  `d(amat_sd/dd/sq)`), with the AES damping matrices chained through
+  `dCN/dR`; D4 two-body/ATM including the `dE/dq` response.
 
-* The `3N` coordinates are independent, so they run on the rayon pool when the
-  `parallel` feature is on. Each component is collected in order, so the result
-  does not depend on the number of threads.
-* Truncation error is `O(h²·E‴) ≈ 5·10⁻⁶ eV/Å`; the SCC is smooth enough (see
-  §2) that the noise term `ε/2h` is smaller than that.
-* **Cost:** PM3 `6N` integral rebuilds + one SCF; xTB `6N` warm SCC solves +
-  one reference solve.
+`dS`, `dH0`, `dγ` and the multipole derivatives are analytic. The STO-nG
+overlap and multipole kernels use forward-mode AD. No displaced SCC solve and
+no `tp/tm` energy stencil is used. The full displaced-SCC path remains only as
+the `compute_xtb_gradient_fd` test oracle.
 
-### Why the remaining derivative is still numerical
+Measured gates:
 
-Until 1.0 the repository carried hand-written Hellmann-Feynman/Pulay
-expressions. They differentiated the *legacy* simplified models, not the
-energies the API reports (the MOPAC-parity PM3 and GFN2), so they could not
-agree with those energies however carefully they were written:
+| Gate | Result |
+|---|---|
+| five-point derivative of our own GFN1/GFN2 energy (`tests/xtb_analytical_gradients.rs`) | `≤1e-8 eV/Å` |
+| `tblite` energy-derivative fixtures, 8 cases (`tests/tblite_gradient_parity.rs`) | worst `1.44e-7 eV/Å` |
+| net force / net torque | `<1e-10` |
+| N=50 speedup vs displaced SCC (`tests/xtb_gradient_speed.rs`) | `10.61×`, `max|Δg|=3.5e-7 eV/Å` |
 
-| Gate (`tests/gradient_parity.rs`, H₂O₂) | Before | Now |
-|---|---|---|
-| PM3 max \|Δg\| against the numerical derivative of `solve_pm3` | 18.4 eV/Å | 1.1·10⁻⁵ eV/Å (tolerance 1·10⁻⁴) |
-| xTB max \|Δg\| against the numerical derivative of the xTB energy | 209–263 eV/Å (of a different, simplified model) | 4.8·10⁻⁵ eV/Å (tolerance 1·10⁻⁴) |
+`tblite`'s native analytic gradient is **not** the oracle: it differs from the
+five-point derivative of its own energy by `~9e-4 eV/Å` on the same fixtures,
+so the parity fixture stores both and the physical oracle is the energy
+derivative.
 
-The symbolic NDDO derivative (rotated two-centre integrals) and the GFN2
-derivative (multipole electrostatics, D4) remain research work. When they land
-they will replace the fixed-density / warm-start steps behind the same
-function signature.
+### HF-3c and PM3
+
+PM3 keeps the stationary-density gradient: the SCF runs once and the integral
+rebuild at `R ± h` is used for the fixed-density energy. HF-3c and the legacy
+NDDO PM3 fallback still use full central differences (`6N` SCF or integral
+rebuilds).
 
 ### Behaviour you should know about
 
@@ -169,29 +174,29 @@ function signature.
 
 | Consumer | Backend `"pm3"` | Backend `"xtb"` |
 |---|---|---|
-| `neb-gradient`, simplified NEB, MD, reaction dynamics | `compute_pm3_gradient` | finite differences of `solve_gfn2` (§1) |
+| `neb-gradient`, simplified NEB, MD, reaction dynamics | `compute_pm3_gradient` | analytic GFN2 gradient (`compute_xtb_gradient`, §3) |
 | `neb-energy` and the final image energies of the simplified NEB | `solve_pm3` — **energy only, one SCF** | `solve_gfn2` — energy only, one SCF |
 | `compute_semianalytical_hessian` | second finite difference of the gradient (`36·N²` energies) | the same, on GFN2 |
 
-The semi-analytical Hessian used to be the cheap alternative to
-`compute_numerical_hessian` because it differentiated analytic gradients. That
-is no longer true, so prefer `compute_numerical_hessian` (or the `ir`
-functions, which use it).
+The semi-analytical Hessian still differentiates the gradient numerically, so
+prefer `compute_numerical_hessian` (or the `ir` functions, which use it).
 
 NEB, MD and reaction dynamics call the gradient once per image per iteration.
-With PM3 the call costs `6N` integral rebuilds plus one SCF; with `xtb` it
-costs `6N` warm SCC solves plus one reference solve. Use `uff` or `mmff94`
-for exploratory paths and `gfn2` or `pm3` for the final refinement.
+PM3 costs `6N` integral rebuilds plus one SCF; GFN2 costs one SCC plus the
+analytic contraction. HF-3c remains the only numerical NEB backend (`6N` SCF
+solves). Use `uff` or `mmff94` for exploratory paths and `gfn2` or `pm3` for
+the final refinement.
 
 ## 5. API
 
 ### Rust
 
 ```rust
-use sci_form::{compute_pm3_gradient, compute_xtb_gradient};
+use sci_form::{compute_gfn1_gradient, compute_pm3_gradient, compute_xtb_gradient};
 
 let pm3 = compute_pm3_gradient(&elements, &positions)?;   // Pm3GradientResult
-let xtb = compute_xtb_gradient(&elements, &positions)?;   // XtbGradientResult
+let gfn1 = compute_gfn1_gradient(&elements, &positions)?; // XtbGradientResult
+let xtb = compute_xtb_gradient(&elements, &positions)?;   // XtbGradientResult (GFN2)
 ```
 
 | Type | Field | Unit |
@@ -215,7 +220,7 @@ The single-point roots use the same geometry/element contract:
 mismatched or non-finite geometries and elements outside their parameter sets.
 At the `[0,0,0, 0.96,0,0, -0.24,0.93,0]` water geometry they return
 `-324.89715678977433` (PM3), `-137.97214676885812` (xTB/GFN2) and
-`-156.9727351187298 eV` (GFN1); `compute_xtb` is numerically identical to
+`-156.9727362112446 eV` (GFN1); `compute_xtb` is numerically identical to
 `compute_gfn2` (same total energy, gap, electron count and Mulliken charges).
 
 ### Python
@@ -257,6 +262,9 @@ Both gradients run here, in your browser, on a water geometry:
 
 | Gate | What it checks | Result |
 |---|---|---|
+| `tests/xtb_analytical_gradients.rs` | GFN1/GFN2 five-point derivative of our own total energy, neutral/charged/aromatic/transition-metal fixtures; net force and torque | five-point `≤1e-8 eV/Å`; invariance `<1e-10` |
+| `tests/tblite_gradient_parity.rs` | eight GFN1/GFN2 fixtures against five-point derivatives of the tblite energy | worst `1.44e-7 eV/Å` |
+| `tests/xtb_gradient_speed.rs` | N=50 analytic vs displaced-SCC wall clock and agreement | `10.61×`, `max\|Δg\|=3.5e-7 eV/Å` |
 | `tests/gradient_parity.rs::f80_pm3` | PM3 gradient against a 1·10⁻⁴ Å difference of `solve_pm3`, tolerance `max(1·10⁻⁴, 1·10⁻⁵·max\|g\|)` eV/Å | 1.1·10⁻⁵ eV/Å (tolerance 1·10⁻⁴) |
 | `tests/gradient_parity.rs::f80_xtb` | xTB gradient against a 1·10⁻⁴ Å difference of `solve_gfn2` | 4.8·10⁻⁵ eV/Å (tolerance 1·10⁻⁴) |
 | unit tests `pm3::gradients`, `xtb::gradients` | Newton's third law, zero net force, agreement with an independent step, finiteness | pass |

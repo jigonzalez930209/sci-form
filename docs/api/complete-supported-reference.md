@@ -172,7 +172,8 @@ Practical note:
 | `compute_xtb` | `compute_xtb` | `xtb_calculate` | `compute_xtb` | `xtb` | GFN2-xTB tight-binding (identical to `compute_gfn2`) | SCC tight-binding with multipole electrostatics and D4 |
 | `compute_gfn1` | `compute_gfn1` | `gfn1_calculate` | `compute_gfn1` | `gfn1` | GFN1-xTB workflow with shell charges and D3-style dispersion | Shell-resolved SCC tight-binding |
 | `compute_gfn2` | `compute_gfn2` | `gfn2_calculate` | `compute_gfn2` | `gfn2` | GFN2-xTB workflow with multipoles, D4-style dispersion, and XB correction | Multipole SCC tight-binding |
-| `compute_xtb_gradient` | `compute_xtb_gradient` | – | `compute_xtb_gradient` | `xtb-gradient` | xTB gradients | Warm-started central differences of the GFN2-xTB energy (consistent with `compute_xtb`) |
+| `compute_xtb_gradient` | `compute_xtb_gradient` | – | `compute_xtb_gradient` | `xtb-gradient` | xTB gradients | Analytic fixed-density GFN2 gradient (consistent with `compute_xtb`) |
+| `compute_gfn1_gradient` | – | – | – | – | GFN1 gradients (Rust only) | Analytic fixed-density GFN1 gradient |
 | `compute_hf3c` | `compute_hf3c` | `hf3c_calculate` | `compute_hf3c` / `compute_hf3c_custom` | `hf3c` | HF-3c quantum workflow | HF + D3 + gCP + SRB |
 | `compute_ani` | `compute_ani` | `ani_calculate` | `compute_ani` | `ani` | ANI neural potential using available test/default models | Atomic environment vectors + feed-forward NN |
 | `compute_ani_with_models` | – | – | – | – | ANI with explicit models/config (Rust only: the ANI networks are Rust objects) | Same ANI formalism with custom weights |

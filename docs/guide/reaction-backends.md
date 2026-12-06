@@ -36,8 +36,8 @@ Available backends are grouped by role:
 |---|---|---|
 | `uff`, `mmff94` | classical force field | analytic |
 | `pm3` | MOPAC-parity PM3 for `Z ≤ 17`, legacy NDDO otherwise | stationary-density gradient: fixed-density integral rebuilds, no SCF per displacement |
-| `xtb` (legacy `gfn0`) | GFN2 (`solve_gfn2`) on every surface, identical to `gfn2` | warm-started central differences of the GFN2 energy (GSM evaluates energies only) |
-| `gfn1`, `gfn2` | `solve_gfn1`, `solve_gfn2` | central differences |
+| `xtb` (legacy `gfn0`) | GFN2 (`solve_gfn2`) on every surface, identical to `gfn2` | analytic GFN2 fixed-density gradient (GSM evaluates energies only) |
+| `gfn1`, `gfn2` | `solve_gfn1`, `solve_gfn2` | analytic GFN1/GFN2 fixed-density gradient |
 | `hf3c` | HF-3c | central differences |
 
 > **Absolute energies of different backends are not comparable.** For ethanol

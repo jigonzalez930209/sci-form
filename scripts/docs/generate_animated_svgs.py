@@ -3466,8 +3466,8 @@ def diagram_energy_surface_map() -> None:
     rows = [
         (["uff", "mmff94"], "classical force field", "analytic", "var(--sf-accent2)"),
         (["pm3"], "MOPAC-parity PM3 (Z ≤ 17)", "stationary density: rebuild H, G(P), E_nuc at R ± h", "var(--sf-accent)"),
-        (["xtb", "gfn2", "gfn0*"], "GFN2-xTB (solve_gfn2)", "warm-started central differences", "var(--sf-violet)"),
-        (["gfn1"], "GFN1-xTB (solve_gfn1)", "central differences", "var(--sf-warm)"),
+        (["xtb", "gfn2", "gfn0*"], "GFN2-xTB (solve_gfn2)", "analytic fixed-density gradient", "var(--sf-violet)"),
+        (["gfn1"], "GFN1-xTB (solve_gfn1)", "analytic fixed-density gradient", "var(--sf-warm)"),
         (["hf3c"], "HF-3c", "central differences", "var(--sf-rose)"),
     ]
     for i, (names, surf, grad, col) in enumerate(rows):
@@ -3490,7 +3490,7 @@ def diagram_energy_surface_map() -> None:
     b.append(text(56, y + 22, "* \"gfn0\" is only a legacy alias of the GFN2 surface. The faithful GFN0 is xtb::solve_gfn0 (Rust only, closed shell, no gradient).", size=9.5, weight=600, anchor="start"))
     b.append(text(56, y + 42, "PM3 for Z > 17 falls back to the legacy NDDO path (recorded in notes) with full central differences.", size=9.5, weight=500, anchor="start"))
     b.append(text(56, y + 58, "Absolute energies are not comparable across backends (ethanol: −7146 kcal/mol xtb vs −14379 pm3).", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
-    write(slug, 900, 446, "".join(b), label="Public method names mapped to their energy surfaces and gradients: uff and mmff94 analytic, pm3 stationary-density, xtb, gfn2 and the legacy gfn0 alias on GFN2 with warm-started differences, gfn1 and hf3c central differences.")
+    write(slug, 900, 446, "".join(b), label="Public method names mapped to their energy surfaces and gradients: uff and mmff94 analytic, pm3 stationary-density, xtb, gfn2 and the legacy gfn0 alias on GFN2 with analytic fixed-density gradients, gfn1 with the same analytic gradient and hf3c central differences.")
 
 
 def diagram_pm3_scf_diis() -> None:
