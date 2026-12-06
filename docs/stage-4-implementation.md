@@ -2,8 +2,9 @@
 
 > **Scope:** the four workstreams of [`plan-stage-4.md`](./plan-stage-4.md)
 > and the Stage 4 gate in [`maturity-roadmap.md`](./maturity-roadmap.md).
-> **Status:** implemented on `dev`; this file records what changed, why each
-> subtask exists, and the commands that prove it.
+> **Status:** released as `3.0.0` on 2026-12-06; this file records what changed,
+> why each subtask exists, and the commands that prove it. The release gate is
+> recorded in [`release-checklist-3.0.md`](./release-checklist-3.0.md).
 
 Stage 4 moved the project from a single crate to a layered Cargo workspace,
 replaced the per-displacement SCC loop in the xTB gradient with a one-SCC

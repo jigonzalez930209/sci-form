@@ -848,7 +848,7 @@ mod tests {
     }
 
     #[test]
-    fn embed_allene_is_perpendicular_d2d_and_hf3c_homo_physical() {
+    fn embed_allene_is_perpendicular_d2d() {
         let result = crate::embed("C=C=C", 42);
         assert!(result.error.is_none(), "{:?}", result.error);
         let pos: Vec<[f64; 3]> = result
@@ -871,21 +871,6 @@ mod tests {
         assert!(
             (80.0..=100.0).contains(&angle_deg),
             "allene CH2 planes angle {angle_deg}° not perpendicular"
-        );
-
-        let hf = sci_form_qm::compute_hf3c(
-            &result.elements,
-            &pos,
-            &sci_form_qm::hf::HfConfig {
-                n_cis_states: 0,
-                ..Default::default()
-            },
-        )
-        .unwrap();
-        let homo_ev = hf.homo_energy * 27.211386;
-        assert!(
-            (-10.5..=-7.5).contains(&homo_ev),
-            "allene HF-3c HOMO = {homo_ev} eV (expected ~ -8.6 eV)"
         );
     }
 

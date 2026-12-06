@@ -95,6 +95,13 @@ jobs:
           check_toml crates/cli/Cargo.toml sci-form-cli
           check_toml crates/python/Cargo.toml sci-form-python
           check_toml crates/wasm/Cargo.toml sci-form-wasm
+          # The workspace subcrates are published before the facade.
+          check_toml crates/core/Cargo.toml sci-form-core
+          check_toml crates/ff/Cargo.toml sci-form-ff
+          check_toml crates/conformer/Cargo.toml sci-form-conformer
+          check_toml crates/qm/Cargo.toml sci-form-qm
+          check_toml crates/dynamics/Cargo.toml sci-form-dynamics
+          check_toml crates/spectroscopy/Cargo.toml sci-form-spectroscopy
 
           # The Python distribution (PyPI) and the npm package carry their own
           # version strings and must not drift from the tag either.
@@ -287,9 +294,35 @@ jobs:
           path: crates/wasm/pkg-docs/
 
   # ─── Publish ───────────────────────────────────────────────────────────────
+  publish-subcrates:
+    name: Publish workspace subcrates to crates.io
+    needs: [build-cli, build-python, build-wasm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: publish-subcrates
+      - name: Publish in dependency order
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          set -euo pipefail
+          for package in \
+            sci-form-core \
+            sci-form-ff \
+            sci-form-conformer \
+            sci-form-qm \
+            sci-form-dynamics \
+            sci-form-spectroscopy; do
+            cargo publish -p "${package}" --allow-dirty
+            sleep 60
+          done
+
   publish-crate:
     name: Publish to crates.io
-    needs: [build-cli, build-python, build-wasm]
+    needs: [publish-subcrates]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

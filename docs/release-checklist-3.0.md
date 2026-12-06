@@ -1,6 +1,7 @@
 # Release checklist `3.0.0` — Stage 4
 
-**Status: release candidate; local publication gate pending.** This checklist
+**Status: released 2026-12-06.** The `v3.0.0` tag, all eight crates.io
+packages, the Python wheel and the npm package are live. This checklist
 freezes the `v3.0` scope: the modular workspace, the analytic xTB gradient
 engine, standard chemical IO, external-weight MLIP loading and the lightweight
 WASM package. It follows the 2.3 policy: the V2 research gaps remain explicitly
@@ -46,11 +47,24 @@ alpha and are **not** promoted by this release.
 - [x] Documentation site builds.
 - [x] WASM node feature check; typed/JSON parity and browser fallback are
       covered by the release gate.
-- [ ] `scripts/release-check.sh` passes and writes `.release-check.ok` for the
-      release commit. This includes CLI packaging (`.tar.gz`/`.deb`/`.rpm`),
-      the published WASM build and Node tests, the Python wheel pytest and the
-      cross-language check.
-- [ ] Tag `v3.0.0` and publish after the local gate stamp.
+- [x] `scripts/release-check.sh` passed and wrote `.release-check.ok` for
+      commit `7b00803`. This included CLI packaging, the published WASM build
+      and Node tests, the Python wheel pytest, the cross-language check and the
+      documentation build.
+- [x] Tag `v3.0.0` and publish after the local gate stamp.
+
+## Published artifacts
+
+- GitHub Release: <https://github.com/jigonzalez930209/sci-form/releases/tag/v3.0.0>
+- crates.io: `sci-form`, `sci-form-core`, `sci-form-ff`,
+  `sci-form-conformer`, `sci-form-qm`, `sci-form-dynamics`,
+  `sci-form-spectroscopy` and `sci-form-cli` at `3.0.0`.
+- PyPI: `sci-form-rs 3.0.0`.
+- npm: `sci-form-wasm 3.0.0`.
+- Documentation: <https://jigonzalez930209.github.io/sci-form/>
+
+The six subcrates are published before the facade in dependency order;
+`release.yml` now does this automatically.
 
 ## Release commands
 

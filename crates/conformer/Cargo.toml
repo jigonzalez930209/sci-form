@@ -25,6 +25,5 @@ rand = "0.8.8"
 petgraph = "0.6.4"
 rayon = { version = "1.10", optional = true }
 [dev-dependencies]
-sci-form-qm = { path = "../qm", version = "3.0.0" }
 approx = "0.5"
 rayon = "1.10"
