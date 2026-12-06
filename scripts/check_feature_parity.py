@@ -110,6 +110,7 @@ def check_manifest_parity() -> list[str]:
         "experimental-gpu-rendering",
         # Core/native-only flags not exposed across language bindings
         "mlip-onnx",
+        "mlip-safetensors",
         "alpha-reaction-dynamics",
     }
     manifests = {
