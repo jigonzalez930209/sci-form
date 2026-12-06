@@ -11,9 +11,6 @@
 
 use super::aev_params::AevParams;
 use super::neighbor::CellList;
-use super::nn::FeedForwardNet;
-use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
 
 /// Extended element support: 25 elements (#7 base + 18 extended).
 pub const ANI_TM_ELEMENTS: [u8; 25] = [
@@ -24,21 +21,6 @@ pub const ANI_TM_ELEMENTS: [u8; 25] = [
 
 /// Actual element count (excluding padding).
 pub const N_SPECIES_TM: usize = 24;
-
-/// ANI-TM result.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AniTmResult {
-    /// Total energy (Hartree).
-    pub energy: f64,
-    /// Forces on each atom (Hartree/Å).
-    pub forces: Vec<[f64; 3]>,
-    /// Per-atom energies.
-    pub atomic_energies: Vec<f64>,
-    /// Element list.
-    pub species: Vec<u8>,
-    /// Whether transition metals were present.
-    pub has_transition_metals: bool,
-}
 
 /// Map atomic number to ANI-TM species index.
 pub fn species_index_tm(z: u8) -> Option<usize> {
@@ -256,15 +238,6 @@ fn compute_cos_angle(
         dot += vij * vik;
     }
     dot / (rij * rik + 1e-30)
-}
-
-/// Generate default model weights for ANI-TM elements (for testing/initialization).
-pub fn make_tm_test_models(aev_length: usize) -> HashMap<u8, FeedForwardNet> {
-    let mut models = HashMap::new();
-    for &z in ANI_TM_ELEMENTS[..N_SPECIES_TM].iter() {
-        models.insert(z, super::weights::make_test_model(aev_length));
-    }
-    models
 }
 
 #[cfg(test)]

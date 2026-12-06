@@ -219,32 +219,44 @@ pub fn cmd_assemble(topology: &str, a: f64, metal: u8, geometry: &str, supercell
 }
 
 #[cfg(feature = "experimental-ani")]
-pub fn cmd_ani(elements: &str, coords: &str) {
+pub fn cmd_ani(elements: &str, coords: &str, weights: Option<std::path::PathBuf>, aevs: bool) {
+    use sci_form::ani::official;
     let (elems, _, positions) = parse_elems_coords(elements, coords);
-    // The network input dimension must match the real AEV length (4032 for the
-    // default ANI-2x-style parameters); using a different value makes every
-    // call fail with an input-dimension mismatch.
-    let aev_len = sci_form::ani::aev_params::default_ani2x_params().total_aev_length();
-    let mut network_map = std::collections::HashMap::new();
-    for &element in &sci_form::ani::aev_params::ANI_ELEMENTS {
-        network_map.insert(element, sci_form::ani::weights::make_test_model(aev_len));
-    }
-    let config = sci_form::ani::api::AniConfig {
-        compute_forces: true,
-        output_aevs: true,
-        ..Default::default()
+    let Some(path) = weights.or_else(|| std::env::var_os("SCI_FORM_ANI2X_WEIGHTS").map(Into::into))
+    else {
+        eprintln!(
+            "ANI error: no weights given. Download the converted TorchANI ANI-2x weights\n  {}{}\n\
+             (SHA-256 {}) and pass --weights <file> or set SCI_FORM_ANI2X_WEIGHTS.\n\
+             {}.",
+            official::WEIGHTS_RELEASE,
+            official::ANI2X_8X_FILE,
+            official::ANI2X_8X_SHA256,
+            official::ATTRIBUTION
+        );
+        std::process::exit(2);
     };
-    match sci_form::ani::api::compute_ani(&elems, &positions, &config, &network_map) {
-        Ok(result) => {
-            eprintln!(
-                "note: using randomly-initialized test networks ({} AEV inputs); \
-                 energies are not physically meaningful.",
-                aev_len
-            );
-            println!("{}", serde_json::to_string_pretty(&result).unwrap());
-        }
+    let model = match sci_form::ani::AniModel::from_path(&path) {
+        Ok(model) => model,
         Err(e) => {
-            eprintln!("ANI error: {}", e);
+            eprintln!("ANI error: {e}");
+            std::process::exit(2);
+        }
+    };
+    if !model.verified() {
+        eprintln!("note: {}", model.provenance());
+    }
+    let config = sci_form::ani::AniConfig {
+        compute_forces: true,
+        output_aevs: aevs,
+    };
+    if let Err(e) = sci_form::validation::validate_geometry(&elems, &positions) {
+        eprintln!("ANI error: {e}");
+        std::process::exit(1);
+    }
+    match model.compute(&elems, &positions, &config) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(e) => {
+            eprintln!("ANI error: {e}");
             std::process::exit(1);
         }
     }

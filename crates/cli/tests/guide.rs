@@ -259,23 +259,45 @@ fn cisd_reports_full_ci_for_water_and_rejects_invalid_inputs() {
 
 #[cfg(feature = "experimental-ani")]
 #[test]
-fn ani_supports_every_documented_element() {
+fn ani_requires_weights_and_reports_where_to_get_them() {
+    let out = Command::new(bin())
+        .env_remove("SCI_FORM_ANI2X_WEIGHTS")
+        .args([
+            "ani",
+            "[8,1,1]",
+            "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("ani2x-weights-1"), "{err}");
+    assert!(err.contains("Devereux"), "{err}");
+}
+
+#[cfg(feature = "experimental-ani")]
+#[test]
+fn ani_runs_with_a_weights_file_and_rejects_uncovered_elements() {
+    let toy = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../tests/fixtures/ani_toy.safetensors"
+    );
     for element in ["[9]", "[16]", "[17]"] {
         let out = Command::new(bin())
-            .args(["ani", element, "[0,0,0]"])
+            .args(["ani", element, "[0,0,0]", "--weights", toy, "--aevs"])
             .output()
             .unwrap();
         assert_eq!(out.status.code(), Some(0), "element {element}");
         let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         assert_eq!(value["aevs"][0].as_array().unwrap().len(), 1008);
+        assert_eq!(value["verified"], false);
     }
-
     let unsupported = Command::new(bin())
-        .args(["ani", "[2]", "[0,0,0]"])
+        .args(["ani", "[2]", "[0,0,0]", "--weights", toy])
         .output()
         .unwrap();
     assert_eq!(unsupported.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&unsupported.stderr).contains("Unsupported element Z=2"));
+    assert!(String::from_utf8_lossy(&unsupported.stderr).contains("He (Z=2)"));
 }
 
 #[test]

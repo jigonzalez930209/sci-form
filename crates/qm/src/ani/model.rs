@@ -429,7 +429,7 @@ pub(crate) mod test_support {
             "atomic_numbers": [1, 8],
             "aev": {"Rcr": 4.0, "Rca": 3.0, "EtaR": [16.0], "ShfR": [0.9, 1.5],
                     "EtaA": [8.0], "Zeta": [32.0], "ShfA": [0.9, 1.5],
-                    "ShfZ": [0.39269908169872414, 1.1780972450961724]},
+                    "ShfZ": [std::f64::consts::FRAC_PI_8, 3.0 * std::f64::consts::FRAC_PI_8]},
             "sae": {"H": -0.5, "O": -75.0},
             "members": (0..members).collect::<Vec<_>>(),
             "layers": {"H": layers, "O": layers},

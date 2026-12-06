@@ -148,7 +148,12 @@ fn a_c2_xtb_rejects_nan_coordinates() {
 #[test]
 fn a_c2_ani_rejects_nan_coordinates() {
     let (elements, positions) = water_with_nan();
-    let err = sci_form::compute_ani(&elements, &positions)
+    let model = sci_form::ani::AniModel::from_path(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/ani_toy.safetensors"
+    )))
+    .unwrap();
+    let err = sci_form::compute_ani(&elements, &positions, &model)
         .expect_err("a NaN coordinate must be rejected by ANI");
     assert!(err.contains("non-finite"), "unexpected error: {}", err);
 }
@@ -157,7 +162,12 @@ fn a_c2_ani_rejects_nan_coordinates() {
 #[test]
 fn a_c2_ani_rejects_inf_coordinates() {
     let (elements, positions) = water_with_inf();
-    let err = sci_form::compute_ani(&elements, &positions)
+    let model = sci_form::ani::AniModel::from_path(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/ani_toy.safetensors"
+    )))
+    .unwrap();
+    let err = sci_form::compute_ani(&elements, &positions, &model)
         .expect_err("an Inf coordinate must be rejected by ANI");
     assert!(err.contains("non-finite"), "unexpected error: {}", err);
 }

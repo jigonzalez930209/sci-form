@@ -197,9 +197,23 @@ pub enum Commands {
         #[arg(long, default_value_t = 1, allow_hyphen_values = true)]
         supercell: usize,
     },
-    /// Run ANI ML Potential calculation (experimental: uses randomly-initialized test weights, non-physical)
+    /// ANI-2x energy and forces (Hartree, Hartree/Å) with TorchANI's trained
+    /// ANI-2x weights (Devereux et al., JCTC 2020; aiqm/ani-model-zoo, MIT).
+    /// Covers H, C, N, O, S, F, Cl.
     #[cfg(feature = "experimental-ani")]
-    Ani { elements: String, coords: String },
+    Ani {
+        /// JSON array of atomic numbers
+        elements: String,
+        /// JSON array of flat xyz coords (Å)
+        coords: String,
+        /// Converted ANI-2x weights (ani2x-8x.safetensors); defaults to
+        /// $SCI_FORM_ANI2X_WEIGHTS
+        #[arg(long)]
+        weights: Option<std::path::PathBuf>,
+        /// Also print the per-atom AEVs
+        #[arg(long)]
+        aevs: bool,
+    },
     /// Run PM3 semi-empirical quantum calculation
     Pm3 { elements: String, coords: String },
     /// Optimize molecular geometry using PM3 + BFGS (energies in eV, gradients in eV/Å)

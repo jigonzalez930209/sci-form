@@ -120,7 +120,12 @@ fn main() {
             supercell,
         } => calc_cmds::cmd_assemble(&topology, a, metal, &geometry, supercell),
         #[cfg(feature = "experimental-ani")]
-        Commands::Ani { elements, coords } => calc_cmds::cmd_ani(&elements, &coords),
+        Commands::Ani {
+            elements,
+            coords,
+            weights,
+            aevs,
+        } => calc_cmds::cmd_ani(&elements, &coords, weights, aevs),
         Commands::Pm3 { elements, coords } => calc_cmds::cmd_pm3(&elements, &coords),
         Commands::Pm3Opt {
             elements,

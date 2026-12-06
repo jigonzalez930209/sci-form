@@ -25,10 +25,14 @@ fn stable_core_apis_work_in_all_feature_configurations() {
 #[cfg(feature = "experimental-ani")]
 #[test]
 fn experimental_ani_is_available_when_opted_in() {
-    let params = sci_form::ani::aev_params::default_ani2x_params();
-    assert!(params.total_aev_length() > 0);
+    let model = sci_form::ani::AniModel::from_path(std::path::Path::new(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/ani_toy.safetensors"
+    )))
+    .unwrap();
+    assert_eq!(model.aev().aev_len(model.species().len()), 1008);
     let water = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
-    let res = sci_form::compute_ani(&[8, 1, 1], &water).unwrap();
+    let res = sci_form::compute_ani(&[8, 1, 1], &water, &model).unwrap();
     assert!(res.energy.is_finite());
     assert_eq!(res.forces.len(), 3);
 }

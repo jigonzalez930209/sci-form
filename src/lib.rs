@@ -4025,45 +4025,32 @@ pub fn compute_mp2_energy(
 }
 
 #[cfg(feature = "experimental-ani")]
-/// Compute ANI neural-network potential energy (and optionally forces).
+/// ANI-2x energy and forces with a trained model.
 ///
-/// Uses internally-generated test weights — suitable for testing and demonstration.
-/// For physically meaningful results, use `ani::compute_ani()` with trained weights.
+/// The model is TorchANI's ANI-2x (Devereux et al., *J. Chem. Theory
+/// Comput.* 2020, 16, 4192), converted from `aiqm/ani-model-zoo` (MIT). Load
+/// it with [`ani::AniModel::from_path`] or [`ani::AniModel::from_bytes`]; the
+/// file is published at [`ani::official::WEIGHTS_RELEASE`]. The result's
+/// `model` field names the model and its attribution.
 ///
-/// `elements`: atomic numbers (supported: H, C, N, O, F, S, Cl).
-/// `positions`: Cartesian coordinates in Å, one `[x,y,z]` per atom.
-///
-/// The energy is in Hartree and the forces (when requested) in Hartree/Å.
+/// `elements`: atomic numbers (ANI-2x covers H, C, N, O, S, F, Cl).
+/// `positions`: Cartesian coordinates in Å. Energy in Hartree (self-atomic
+/// energies included), forces in Hartree/Å.
 ///
 /// # Errors
 ///
-/// Returns `Err` when the geometry fails validation or when an element has
-/// no ANI network.
+/// Returns `Err` when the geometry fails validation, an element is not
+/// covered by the model, or two atoms coincide.
 pub fn compute_ani(
     elements: &[u8],
     positions: &[[f64; 3]],
+    model: &ani::AniModel,
 ) -> Result<ani::AniResult, SciFormError> {
     validation::validate_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
-    ani::api::compute_ani_test(elements, positions).map_err(SciFormError::from)
-}
-
-#[cfg(feature = "experimental-ani")]
-/// Compute ANI neural-network potential energy with custom config and pre-loaded models.
-///
-/// `elements`: atomic numbers.
-/// `positions`: Cartesian coordinates in Å.
-/// `config`: ANI configuration (cutoff, force computation flag).
-/// `models`: pre-loaded element→network map from `ani::weights::load_weights()`.
-pub fn compute_ani_with_models(
-    elements: &[u8],
-    positions: &[[f64; 3]],
-    config: &ani::AniConfig,
-    models: &std::collections::HashMap<u8, ani::nn::FeedForwardNet>,
-) -> Result<ani::AniResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
-    validation::validate_atomic_numbers(elements)?;
-    ani::compute_ani(elements, positions, config, models).map_err(SciFormError::from)
+    model
+        .compute(elements, positions, &ani::AniConfig::default())
+        .map_err(SciFormError::from)
 }
 
 /// Compute ESP grid and return full result with values, origin, spacing and dimensions.
@@ -4841,51 +4828,36 @@ mod tests {
     }
 
     #[cfg(feature = "experimental-ani")]
+    fn toy_ani_model() -> ani::AniModel {
+        ani::AniModel::from_path(std::path::Path::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/ani_toy.safetensors"
+        )))
+        .unwrap()
+    }
+
+    #[cfg(feature = "experimental-ani")]
     #[test]
-    fn test_compute_ani_with_models_validates_the_contract() {
-        use std::collections::HashMap;
-        let params = ani::aev_params::default_ani2x_params();
-        let mut models = HashMap::new();
-        for z in [8u8, 1u8] {
-            models.insert(z, ani::weights::make_test_model(params.total_aev_length()));
-        }
+    fn test_compute_ani_validates_the_contract() {
+        let model = toy_ani_model();
+        assert!(!model.verified());
         let water = [
             [0.0, 0.0, 0.117],
             [0.0, 0.757, -0.469],
             [0.0, -0.757, -0.469],
         ];
-        let result =
-            compute_ani_with_models(&[8, 1, 1], &water, &ani::AniConfig::default(), &models)
-                .unwrap();
+        let result = compute_ani(&[8, 1, 1], &water, &model).unwrap();
         assert!(result.energy.is_finite());
         assert_eq!(result.forces.len(), 3);
-        assert_eq!(result.atomic_energies.len(), 3);
         let sum: f64 = result.atomic_energies.iter().sum();
-        assert!((result.energy - sum).abs() < 1e-12);
-
-        for cutoff in [0.0, -1.0, f64::NAN, f64::INFINITY] {
-            let config = ani::AniConfig {
-                cutoff,
-                ..ani::AniConfig::default()
-            };
-            assert!(
-                compute_ani_with_models(&[8, 1, 1], &water, &config, &models).is_err(),
-                "cutoff={cutoff}"
-            );
-        }
-        let mut missing = models.clone();
-        missing.remove(&1);
-        assert!(
-            compute_ani_with_models(&[8, 1, 1], &water, &ani::AniConfig::default(), &missing)
-                .is_err()
-        );
-        assert!(compute_ani_with_models(
-            &[2],
-            &[[0.0, 0.0, 0.0]],
-            &ani::AniConfig::default(),
-            &models
-        )
-        .is_err());
+        assert!((result.energy - sum).abs() < 1e-9 * result.energy.abs().max(1.0));
+        assert!(!result.verified);
+        assert!(result.model.contains("not an official"));
+        assert!(compute_ani(&[2], &[[0.0, 0.0, 0.0]], &model).is_err());
+        assert!(compute_ani(&[26, 8], &[[0.0; 3], [2.0, 0.0, 0.0]], &model).is_err());
+        assert!(compute_ani(&[8, 1], &water, &model)
+            .unwrap_err()
+            .is_geometry());
     }
 
     #[test]
@@ -5614,21 +5586,6 @@ mod tests {
         assert_eq!(to_canonical_smiles("[Cl-].[Na+]").unwrap(), "[Cl-].[Na+]");
         assert!(to_canonical_smiles("").unwrap_err().is_parse());
         assert!(to_canonical_smiles("   ").unwrap_err().is_parse());
-    }
-
-    #[cfg(feature = "experimental-ani")]
-    #[test]
-    fn test_compute_ani_water() {
-        let conf = embed("O", 42);
-        assert!(conf.error.is_none());
-        let pos: Vec<[f64; 3]> = conf.coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-
-        let result = compute_ani(&conf.elements, &pos);
-        assert!(result.is_ok(), "ANI should succeed for water");
-        let r = result.unwrap();
-        assert!(r.energy.is_finite());
-        assert_eq!(r.forces.len(), 3); // 3 atoms in water
-        assert_eq!(r.species.len(), 3);
     }
 
     #[test]

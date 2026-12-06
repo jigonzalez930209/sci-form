@@ -671,7 +671,29 @@ mod f80_mmff94 {
 #[cfg(feature = "experimental-ani")]
 mod f80_ani {
     use super::*;
-    use sci_form::ani::api::compute_ani_test;
+
+    /// The official ANI-2x ensemble when `SCI_FORM_ANI2X_WEIGHTS` is set,
+    /// otherwise the untrained toy fixture (same AEV, still a valid check).
+    fn model() -> sci_form::ani::AniModel {
+        let path = std::env::var("SCI_FORM_ANI2X_WEIGHTS").unwrap_or_else(|_| {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/ani_toy.safetensors"
+            )
+            .to_string()
+        });
+        sci_form::ani::AniModel::from_path(std::path::Path::new(&path)).unwrap()
+    }
+
+    fn compute_ani_test(
+        elements: &[u8],
+        positions: &[[f64; 3]],
+    ) -> Result<sci_form::ani::AniResult, String> {
+        thread_local! {
+            static MODEL: sci_form::ani::AniModel = model();
+        }
+        MODEL.with(|m| m.compute(elements, positions, &sci_form::ani::AniConfig::default()))
+    }
 
     #[test]
     fn f80_ani_forces_match_numerical_gradient() {
