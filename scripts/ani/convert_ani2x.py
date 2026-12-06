@@ -56,6 +56,11 @@ class ConversionError(ValueError):
     pass
 
 
+def f32(value: float) -> float:
+    """Round to the nearest float32, returned as a Python float."""
+    return struct.unpack("<f", struct.pack("<f", value))[0]
+
+
 def parse_params(text: str) -> tuple[dict, list[str]]:
     """Parse a NeuroChem `.params` file into AEV constants and species order."""
     values: dict[str, str] = {}
@@ -69,7 +74,9 @@ def parse_params(text: str) -> tuple[dict, list[str]]:
             raise ConversionError(f"params file lacks {key}")
         raw = values[key]
         if raw.startswith("["):
-            aev[key] = [float(x) for x in raw.strip("[]").split(",")]
+            # NeuroChem and TorchANI evaluate these constants in float32; store
+            # the float32-rounded values so f64 inference reproduces them.
+            aev[key] = [f32(float(x)) for x in raw.strip("[]").split(",")]
         else:
             aev[key] = float(raw)
     species = [s.strip() for s in values.get("Atyp", "").strip("[]").split(",") if s.strip()]
