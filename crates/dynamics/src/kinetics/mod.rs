@@ -791,8 +791,15 @@ pub fn analyze_gsm_mbh_htst_step_with_backend(
         }
     };
 
-    let result =
-        analyze_gsm_mbh_htst_step(&elements, reactant, product, &rings, &energy_fn, config);
+    let aligned_product = crate::gsm::backend::align_gsm_endpoints(reactant, product);
+    let result = analyze_gsm_mbh_htst_step(
+        &elements,
+        reactant,
+        &aligned_product,
+        &rings,
+        &energy_fn,
+        config,
+    );
     if let Some(err) = first_error.into_inner() {
         return Err(err);
     }

@@ -414,6 +414,8 @@ pub fn refine_barrier_with_gsm(
     };
     let result =
         crate::gsm::find_transition_state(reactant_coords, product_coords, &energy_fn, config);
+    let e_reactant = energy_fn(reactant_coords);
+    let e_product = energy_fn(product_coords);
     if let Some(error) = first_error.into_inner() {
         return Err(error);
     }
@@ -427,10 +429,21 @@ pub fn refine_barrier_with_gsm(
             "GSM barrier refinement produced a non-finite transition-state energy",
         ));
     }
+    // A monotonic path (for example H₂ bond stretching) has no interior
+    // saddle. The highest point is then the product endpoint, not the
+    // refined string node; clamping to the path/endpoint maximum keeps the
+    // reported barrier non-negative and physically meaningful.
+    let path_max = result
+        .path_energies
+        .iter()
+        .copied()
+        .fold(e_product, f64::max);
+    let ts_energy_kcal_mol = result.ts_energy.max(path_max);
+    let barrier_kcal_mol = (ts_energy_kcal_mol - e_reactant).max(0.0);
     Ok(BarrierRefinementResult {
-        barrier_ev: result.activation_energy / 23.060_548_867,
-        barrier_kcal_mol: result.activation_energy,
-        ts_energy_kcal_mol: result.ts_energy,
+        barrier_ev: barrier_kcal_mol / 23.060_548_867,
+        barrier_kcal_mol,
+        ts_energy_kcal_mol,
         n_nodes: result.n_nodes,
         energy_evaluations: result.energy_evaluations,
     })

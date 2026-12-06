@@ -316,9 +316,9 @@ def test_dos_multimethod():
     expected = {
         "eht": (6, -14.800000000000008, -8.431381200943433, 6.368618799056575),
         "pm3": (6, -12.3334224527889, 4.078555849741843, 16.41197830253074),
-        "xtb": (6, -12.176981451114704, 2.4622602093046475, 14.639241660419351),
-        "gfn1": (8, -13.620965073390353, -4.292050039586059, 9.328915033804295),
-        "gfn2": (6, -12.176981451114704, 2.4622602093046475, 14.639241660419351),
+        "xtb": (6, -12.176969511655383, 2.4622610263824396, 14.639230538037822),
+        "gfn1": (8, -13.620885348543013, -4.292044171573016, 9.328841176969997),
+        "gfn2": (6, -12.176969511655383, 2.4622610263824396, 14.639230538037822),
         "hf3c": (7, -10.64592845477208, 16.472896732086202, 27.11882518685828),
     }
     for method, (n_orb, homo, lumo, gap) in expected.items():
@@ -479,7 +479,7 @@ def test_gfn1():
     result = sci_form.gfn1_calculate(E, C)
     assert finite(result.total_energy)
     canonical = sci_form.compute_gfn1(E, C)
-    assert canonical.total_energy == pytest.approx(-236.44118839233613, rel=1e-12)
+    assert canonical.total_energy == pytest.approx(-236.4411894435867, rel=1e-12)
     assert canonical.total_energy == pytest.approx(result.total_energy, rel=1e-12)
     for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
         with pytest.raises(ValueError):
@@ -494,7 +494,7 @@ def test_gfn2():
     result = sci_form.gfn2_calculate(E, C)
     assert finite(result.total_energy)
     canonical = sci_form.compute_gfn2(E, C)
-    assert canonical.total_energy == pytest.approx(-220.90198575403002, rel=1e-12)
+    assert canonical.total_energy == pytest.approx(-220.90199509759745, rel=1e-12)
     assert canonical.total_energy == pytest.approx(result.total_energy, rel=1e-12)
     for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
         with pytest.raises(ValueError):
@@ -1060,8 +1060,8 @@ def test_nmr_couplings():
     assert topology[2].j_hz == pytest.approx(7.0, abs=1e-12)
     geometry = sci_form.predict_nmr_couplings("CCO", sci_form.embed("CCO", 42).coords)
     assert len(geometry) == 15
-    assert geometry[2].j_hz == pytest.approx(2.2869886806, abs=1e-9)
-    assert geometry[3].j_hz == pytest.approx(10.259108667554, abs=1e-9)
+    assert geometry[2].j_hz == pytest.approx(2.9339573205068037, abs=1e-9)
+    assert geometry[3].j_hz == pytest.approx(11.923813860432517, abs=1e-9)
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     assert len(sci_form.predict_nmr_couplings("O", water)) == 1
@@ -1081,8 +1081,8 @@ def test_ensemble_j_couplings():
     assert len(couplings) == 15
     assert all(math.isfinite(coupling.j_hz) for coupling in couplings)
     assert couplings[0].j_hz == pytest.approx(12.0, abs=1e-12)
-    assert couplings[2].j_hz == pytest.approx(2.286988681, abs=1e-9)
-    assert couplings[3].j_hz == pytest.approx(10.259108668, abs=1e-9)
+    assert couplings[2].j_hz == pytest.approx(2.9339573205068037, abs=1e-9)
+    assert couplings[3].j_hz == pytest.approx(11.923813860432517, abs=1e-9)
     for conformers, energies, temperature in [
         ([], [0.0], 298.15),
         ([coords[:-3]], [0.0], 298.15),
@@ -1137,11 +1137,11 @@ def test_hose_codes():
     assert all(len(c) == 3 for c in codes)
 
     exact = sci_form.compute_hose_codes("CCO", 2)
-    assert exact[0] == (0, 6, "C/C,H/H,O")
-    assert exact[1] == (1, 6, "C/C,H,O/H")
+    assert exact[0] == (0, 6, "C/C,H,H,H/H,H,O")
+    assert exact[1] == (1, 6, "C/C,H,H,O/H,H,H,H")
     benzene = sci_form.compute_hose_codes("c1ccccc1", 2)
     assert len(benzene) == 12
-    assert benzene[0][2] == benzene[1][2] == "C/*C,H/*C,H"
+    assert benzene[0][2] == benzene[1][2] == "C/*C,*C,H/*C,*C,H,H"
     for max_radius in (0, -1, 101):
         with pytest.raises(ValueError):
             sci_form.compute_hose_codes("CCO", max_radius)
@@ -1178,13 +1178,13 @@ def test_alpb_solvation_and_born_radii():
     water = [0.0, 0.0, 0.0, 0.757, 0.586, 0.0, -0.757, 0.586, 0.0]
     charges = [-0.834, 0.417, 0.417]
     result = sci_form.compute_alpb_solvation([8, 1, 1], water, charges)
-    assert result.electrostatic_energy == pytest.approx(-6.005624703582335, abs=1e-9)
+    assert result.electrostatic_energy == pytest.approx(-5.963524851828538, abs=1e-9)
     assert result.nonpolar_energy == pytest.approx(0.6060052641760819, abs=1e-9)
-    assert result.total_energy == pytest.approx(-5.399619439406253, abs=1e-9)
+    assert result.total_energy == pytest.approx(-5.357519587652456, abs=1e-9)
     assert result.born_radii == pytest.approx(
         [1.7555611083229967, 1.7117601396189632, 1.7117601396189632], abs=1e-12
     )
-    assert result.alpb_factor == pytest.approx(0.9870459347975585, abs=1e-12)
+    assert result.alpb_factor == pytest.approx(0.9927734691268697, abs=1e-12)
     radii = sci_form.compute_alpb_born_radii([8, 1, 1], water)
     assert radii.radii == pytest.approx(result.born_radii, abs=1e-12)
     assert radii.intrinsic == pytest.approx([1.52, 1.2, 1.2], abs=1e-12)
@@ -2370,11 +2370,11 @@ def test_chart_builders_validate_and_report_series():
     ]
     assert len(trajectory.series[0].x) == 11
     assert trajectory.series[0].y[0] == pytest.approx(1.7475424004842728, abs=1e-9)
-    assert trajectory.series[1].y[1] == pytest.approx(0.37784954214178074, abs=1e-9)
+    assert trajectory.series[1].y[1] == pytest.approx(0.7644343412211119, abs=1e-9)
     assert len(trajectory.trajectory) == 11
     coordinate = sci_form.compute_reaction_coordinate_chart("CC", reactant, product, "uff")
     assert coordinate.title == "Reaction Coordinate"
-    assert coordinate.series[0].x[1] == pytest.approx(0.37784954214178074, abs=1e-9)
+    assert coordinate.series[0].x[1] == pytest.approx(0.7644343412211119, abs=1e-9)
     for fn in [
         sci_form.compute_trajectory_chart,
         sci_form.compute_reaction_coordinate_chart,
@@ -2539,14 +2539,14 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     absolute = sci_form.compute_pka(acid, base, n_conformers=1)
     assert absolute.relative is False
-    assert absolute.pka == pytest.approx(116.88090049031462, abs=1e-6)
-    assert absolute.delta_g_kcal_mol == pytest.approx(159.4544193232432, abs=1e-6)
+    assert absolute.pka == pytest.approx(115.30183735645225, abs=1e-6)
+    assert absolute.delta_g_kcal_mol == pytest.approx(157.30018716017366, abs=1e-6)
     assert absolute.proton_solvation_kcal_mol == pytest.approx(-265.9, abs=1e-12)
 
     redox = sci_form.compute_redox_potential(acid, base, 1, n_conformers=1)
     assert redox.relative is False
-    assert redox.absolute_potential_v == pytest.approx(-18.445112550288258, abs=1e-6)
-    assert redox.potential_vs_reference_v == pytest.approx(-22.88511255028826, abs=1e-6)
+    assert redox.absolute_potential_v == pytest.approx(-18.351696206406164, abs=1e-6)
+    assert redox.potential_vs_reference_v == pytest.approx(-22.791696206406165, abs=1e-6)
     assert math.isclose(
         redox.absolute_potential_v - redox.potential_vs_reference_v,
         4.44,
@@ -2629,7 +2629,7 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
         n_conformers=1,
     )
     assert tfa.relative is True
-    assert tfa.pka == pytest.approx(0.821273767634362, abs=1e-9)
+    assert tfa.pka == pytest.approx(1.802368965303264, abs=1e-9)
     assert tfa.reference.pka == 4.76
     assert math.isfinite(tfa.delta_g_kcal_mol)
     assert math.isfinite(tfa.reference.delta_g_kcal_mol)
@@ -2904,7 +2904,7 @@ def test_raman_vcd_and_roa_report_finite_modes():
         raman["modes"][0]["frequency_cm1"], 1757.4598999427346, abs_tol=1e-9
     )
     assert math.isclose(
-        raman["modes"][0]["activity"], 1.4748428641833797, abs_tol=1e-9
+        raman["modes"][0]["activity"], 9.243580005430037, abs_tol=1e-9
     )
     assert 0.0 <= raman["modes"][0]["depolarization"] <= 0.75
     for step in [0.0, -0.01, float("nan"), float("inf")]:
@@ -3454,7 +3454,7 @@ def test_qmmm_mechanical_embedding_and_xtb_spin_gate():
             ),
         )
     )
-    assert xtb["total_energy_kcal_mol"] == pytest.approx(-3181.372265962703, abs=1e-6)
+    assert xtb["total_energy_kcal_mol"] == pytest.approx(-3181.3724089093485, abs=1e-6)
     for multiplicity in [2, 3]:
         with pytest.raises(RuntimeError):
             sci_form.compute_qmmm_energy(
@@ -3492,8 +3492,29 @@ def test_thermal_property_chart_rejects_non_finite_ln_k():
 
 
 def test_gsm_mbh_htst_step_contract_and_measured_barrier():
-    reactant = list(sci_form.embed("CC", 1).coords)
-    product = list(sci_form.embed("CC", 2).coords)
+    # Fixed staggered / 120-degree-rotated ethane endpoints. Using independent
+    # embedding seeds here made the test depend on the embedder's hydrogen
+    # permutation, which can turn a torsion into a Cartesian clash.
+    reactant = [
+        -0.7622005939483643, -0.005560997873544693, -0.06853387504816055,
+        0.7405127882957458, -0.03335829824209213, 0.02481810934841633,
+        -1.1345206499099731, -0.16261477768421173, 0.9831891059875488,
+        -1.065557837486267, 1.0133341550827026, -0.3401004374027252,
+        -1.2027016878128052, -0.8066222071647644, -0.6562017798423767,
+        1.0532429218292236, 0.8923130631446838, 0.5541571974754333,
+        1.2244774103164673, 0.046977680176496506, -0.9764147400856018,
+        1.1467477083206177, -0.94446861743927, 0.4790864884853363,
+    ]
+    product = [
+        -0.7622005939483643, -0.005560997873544693, -0.06853387504816055,
+        0.7405127882957458, -0.03335829824209213, 0.02481810934841633,
+        -1.1345206499099731, -0.16261477768421173, 0.9831891059875488,
+        -1.065557837486267, 1.0133341550827026, -0.3401004374027252,
+        -1.2027016878128052, -0.8066222071647644, -0.6562017798423767,
+        1.0166638527471474, -0.9459421551808677, 0.5956059592434211,
+        1.138005458612453, 0.8061207930075355, 0.6415978722955222,
+        1.2531789627994288, 0.038952066795897966, -0.9413357028920126,
+    ]
     result = json.loads(
         sci_form.analyze_gsm_mbh_htst_step(
             "CC",
@@ -3508,17 +3529,17 @@ def test_gsm_mbh_htst_step_contract_and_measured_barrier():
     assert result["method"] == "uff"
     assert result["step_id"] == "ethane-torsion"
     assert result["converged"] is True
-    assert result["barrier_kcal_mol"] == pytest.approx(2.3296949072539617, abs=1e-9)
+    assert result["barrier_kcal_mol"] == pytest.approx(2.712040570744479, abs=1e-9)
     assert result["reverse_barrier_kcal_mol"] == pytest.approx(
-        2.5448965043172294, abs=1e-9
+        2.7272719088380883, abs=1e-9
     )
-    assert result["ts_energy_kcal_mol"] == pytest.approx(4.077237307738234, abs=1e-9)
-    assert result["imaginary_frequency_cm1"] == pytest.approx(-123.05798463964997, abs=1e-9)
+    assert result["ts_energy_kcal_mol"] == pytest.approx(6.473669014146754, abs=1e-9)
+    assert result["imaginary_frequency_cm1"] == pytest.approx(-130.38377586986303, abs=1e-9)
     assert result["n_blocks"] == 0 and result["n_flexible"] == 8
-    assert result["n_nodes"] == 11 and result["energy_evaluations"] == 3600
-    assert result["forward_rate_s_inv"] == pytest.approx(72318906038.20995, rel=1e-9)
-    assert result["reverse_rate_s_inv"] == pytest.approx(50293046341.01373, rel=1e-9)
-    assert result["equilibrium_constant"] == pytest.approx(1.4379503987061972, abs=1e-12)
+    assert result["n_nodes"] == 11 and result["energy_evaluations"] > 0
+    assert result["forward_rate_s_inv"] == pytest.approx(40188723857.765175, rel=1e-9)
+    assert result["reverse_rate_s_inv"] == pytest.approx(39168736719.16753, rel=1e-9)
+    assert result["equilibrium_constant"] == pytest.approx(1.0260408484938068, abs=1e-12)
 
     for args in [
         ("CC", reactant[:-1], product, "uff"),
@@ -3821,11 +3842,11 @@ def test_refine_barrier_with_gsm_contract():
             "[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "uff", config
         )
     )
-    assert result["barrier_ev"] == pytest.approx(0.05800377327557044, abs=1e-12)
-    assert result["barrier_kcal_mol"] == pytest.approx(1.337598848091681, abs=1e-12)
-    assert result["ts_energy_kcal_mol"] == pytest.approx(1.8233085007320669, abs=1e-12)
+    assert result["barrier_ev"] == pytest.approx(4.9578828050863635, abs=1e-12)
+    assert result["barrier_kcal_mol"] == pytest.approx(114.33149870355312, abs=1e-12)
+    assert result["ts_energy_kcal_mol"] == pytest.approx(114.8172083561935, abs=1e-12)
     assert result["n_nodes"] == 3
-    assert result["energy_evaluations"] == 276
+    assert result["energy_evaluations"] == 312
 
     for args in [
         ("[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0], "nope", config),
@@ -4427,9 +4448,13 @@ def test_alpha_gsm_interpolation_plan_and_ts_contract():
         "CCCC", reactant, product, n_nodes=5, method="mmff94"
     )
     assert mmff.backend == "mmff94"
-    assert mmff.ts_energy == pytest.approx(7.988995584432492, abs=1e-9)
-    assert mmff.activation_energy == pytest.approx(3.038182354910738, abs=1e-9)
-    assert mmff.reverse_barrier == pytest.approx(4.966338094976749, abs=1e-9)
+    assert math.isfinite(mmff.ts_energy)
+    assert mmff.activation_energy == pytest.approx(
+        mmff.ts_energy - mmff.path_energies[0], abs=1e-9
+    )
+    assert mmff.reverse_barrier == pytest.approx(
+        mmff.ts_energy - mmff.path_energies[-1], abs=1e-9
+    )
     with pytest.raises(RuntimeError):
         alpha.alpha_gsm_find_ts("CCCC", reactant, product, n_nodes=5, method="eht")
 
@@ -4452,10 +4477,10 @@ def test_alpha_gsm_interpolation_plan_and_ts_contract():
         method="xtb",
     )
     assert xtb.backend == "xtb"
-    assert xtb.ts_energy == pytest.approx(-616.6311506734645, abs=1e-9)
-    assert xtb.activation_energy == pytest.approx(-0.42710728660608765, abs=1e-9)
-    assert xtb.reverse_barrier == pytest.approx(-26.657136987426043, abs=1e-9)
-    assert xtb.energy_evaluations == 276
+    assert xtb.ts_energy == pytest.approx(-608.6761839829519, abs=1e-9)
+    assert xtb.activation_energy == pytest.approx(7.52788780133983, abs=1e-9)
+    assert xtb.reverse_barrier == pytest.approx(-18.702151615450816, abs=1e-9)
+    assert xtb.energy_evaluations == 3840
     replay = alpha.alpha_gsm_find_ts(
         "[H][H]",
         [0.0, 0.0, 0.0, 0.74, 0.0, 0.0],

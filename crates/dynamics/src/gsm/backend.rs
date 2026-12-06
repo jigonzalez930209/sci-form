@@ -35,6 +35,26 @@ const EV_TO_KCAL: f64 = EV_TO_HARTREE * HARTREE_TO_KCAL;
 const HF_EXPLICIT_BASIS_ELEMENTS: [u8; 8] = [1, 6, 7, 8, 9, 15, 16, 17];
 const REAXFF_CHON_ELEMENTS: [u8; 4] = [1, 6, 7, 8];
 
+/// Rigid-body align the product onto the reactant frame.
+///
+/// The caller supplies both endpoint coordinate arrays in the same atom
+/// order, so only a global rotation/translation is removed. Atom permutation
+/// is deliberately not applied: for symmetric molecules the minimum-RMSD
+/// graph automorphism can erase the intended conformational change (for
+/// example an ethane methyl torsion). If the arrays cannot be aligned, the
+/// original product coordinates are returned unchanged.
+pub fn align_gsm_endpoints(reactant: &[f64], product: &[f64]) -> Vec<f64> {
+    if reactant.len() != product.len() {
+        return product.to_vec();
+    }
+    let aligned = crate::alignment::align_coordinates(product, reactant);
+    if aligned.is_valid() {
+        aligned.aligned_coords
+    } else {
+        product.to_vec()
+    }
+}
+
 /// Energy backend usable to drive the Growing String Method.
 ///
 /// Each variant names a *method* that can supply a total energy (and a
@@ -345,6 +365,8 @@ pub fn find_transition_state_with_backend(
         return Err(capability_message(&capability));
     }
 
+    let product = align_gsm_endpoints(reactant, product);
+
     let owned_smiles = smiles.to_string();
     let owned_elements = elements.clone();
     let first_error = RefCell::new(None::<String>);
@@ -361,7 +383,7 @@ pub fn find_transition_state_with_backend(
         }
     };
 
-    let result = find_transition_state(reactant, product, &energy_fn, config);
+    let result = find_transition_state(reactant, &product, &energy_fn, config);
     if let Some(err) = first_error.into_inner() {
         return Err(err);
     }
