@@ -20,6 +20,7 @@ alpha-mlff = []
 alpha-reaxff = []
 beta-mbh = []
 experimental-gpu = []
+experimental-ani = ["sci-form-qm/experimental-ani"]
 
 [dependencies]
 sci-form-core = { path = "../core", version = "3.0.0" }

@@ -14,6 +14,8 @@ crate-type = ["rlib"]
 [features]
 default = ["parallel"]
 parallel = ["dep:rayon"]
+# ANI-2x/ANI-TM with internal test weights only (non-physical): opt-in.
+experimental-ani = []
 alpha-dft = []
 alpha-dft-hybrid = ["alpha-dft"]
 alpha-mp2 = []

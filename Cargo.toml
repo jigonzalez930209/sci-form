@@ -111,7 +111,7 @@ required-features = ["alpha-v2"]
 default = ["parallel"]
 parallel = ["rayon", "sci-form-core/parallel", "sci-form-conformer/parallel", "sci-form-ff/parallel", "sci-form-qm/parallel", "sci-form-spectroscopy/parallel", "sci-form-dynamics/parallel"]
 # Active opt-in experimental gates (excluded from default builds)
-experimental-ani = []
+experimental-ani = ["sci-form-qm/experimental-ani", "sci-form-dynamics/experimental-ani"]
 experimental-gpu-rendering = ["dep:bytemuck"]
 experimental-gpu = ["experimental-gpu-rendering", "dep:wgpu", "dep:pollster"]
 # Legacy experimental aliases (kept for backwards compatibility)

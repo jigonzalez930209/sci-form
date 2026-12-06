@@ -11,9 +11,11 @@ pub use sci_form_ff::{
     charges, charges_eeq, cpm, forcefield, optimization, potentials, solvation, solvation_alpb,
     surface,
 };
+#[cfg(feature = "experimental-ani")]
+pub use sci_form_qm::ani;
 pub use sci_form_qm::{
-    ani, dipole, dos, eht, esp, gpu, hf, kmesh, kpm, materials, mbh, mesh, pm3, population,
-    rand_nla, reactivity, riemannian, scf, xtb,
+    dipole, dos, eht, esp, gpu, hf, kmesh, kpm, materials, mbh, mesh, pm3, population, rand_nla,
+    reactivity, riemannian, scf, xtb,
 };
 
 pub mod active_learning;

@@ -14,6 +14,7 @@ pub use sci_form_ff::{
     surface,
 };
 
+#[cfg(feature = "experimental-ani")]
 pub mod ani;
 pub mod cga;
 pub mod dipole;
