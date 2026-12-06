@@ -13,7 +13,7 @@ Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and 
 
 See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md) · [**Migrating to 2.0**](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) · [Migrating to 1.0 (historical)](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) · [Release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-2.3) · [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md) · [Roadmap: v2.x feature roadmap](https://jigonzalez930209.github.io/sci-form/v2-roadmap) · [Dynamics & reactivity](https://jigonzalez930209.github.io/sci-form/dynamics_reactivity_roadmap) · [Maturity roadmap](https://github.com/jigonzalez930209/sci-form/blob/main/docs/maturity-roadmap.md)
 
-> **Status: 3.0.1 — modular Stage 4 workspace, analytic xTB gradients, standard IO and lightweight WASM.**
+> **Status: 3.1.0 — ANI-2x with TorchANI's trained weights (Beta), on the modular Stage 4 workspace with analytic xTB gradients, standard IO and lightweight WASM.**
 > The 2.0 baseline removed panics on malformed input and made force-field
 > results reproducible. 2.1 promoted GCMC, reaction networks and kMC to core;
 > 2.2 promoted enhanced sampling and active learning. 2.3 ships all three v2

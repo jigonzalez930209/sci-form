@@ -49,6 +49,28 @@ step "CI / release feature lists agree" python3 scripts/check_feature_parity.py
 step "cargo fmt" cargo fmt --all -- --check
 step "compile-time reduction (sci-form-conformer vs facade, >= 40 %)" bash scripts/ci/compile_time_gate.sh 40
 step "clippy -D warnings" cargo clippy --workspace --all-targets --features "$RUST_FEATS" -- -D warnings
+# ANI-2x: rebuild both official weight files from the pinned upstream commit,
+# check they are byte-identical to the published ones (SHA-256 pinned in
+# crates/qm/src/ani/model.rs), and gate on TorchANI parity. The exported paths
+# are picked up by the python and wasm ANI tests below.
+ANI2X_COMMIT=3a3368bb1b6d3ae707235f7f1dedcbb7b8b8cbc2
+ani2x_weights() {
+  local d="$ROOT/target/ani2x" model="crates/qm/src/ani/model.rs"
+  bash scripts/ani/fetch_upstream.sh "$ANI2X_COMMIT" "$d/upstream" || return 1
+  python3 -I scripts/ani/convert_ani2x.py --upstream "$d/upstream" --out "$d/ani2x-8x.safetensors" || return 1
+  python3 -I scripts/ani/convert_ani2x.py --upstream "$d/upstream" --out "$d/ani2x-member0.safetensors" \
+    --members 0 --model-id ani2x-member0 || return 1
+  local want got
+  for pair in "ani2x-8x:ANI2X_8X_SHA256" "ani2x-member0:ANI2X_MEMBER0_SHA256"; do
+    want="$(grep -A1 "${pair#*:}: &str" "$model" | grep -oE '[0-9a-f]{64}')"
+    got="$(sha256sum "$d/${pair%%:*}.safetensors" | cut -d' ' -f1)"
+    echo "   ${pair%%:*}: $got"
+    [ "$want" = "$got" ] || { echo "   expected $want"; return 1; }
+  done
+  export SCI_FORM_ANI2X_WEIGHTS="$d/ani2x-8x.safetensors" SCI_FORM_ANI2X_MEMBER0="$d/ani2x-member0.safetensors"
+  cargo test --release --features experimental-ani --test ani2x_parity
+}
+step "ANI-2x weights + TorchANI parity" ani2x_weights
 # Cargo runs test binaries one at a time; many integration binaries contain a
 # single expensive test. Run the built binaries in a bounded pool instead.
 step "rust tests (workspace, release)" python3 scripts/run_test_binaries_parallel.py \

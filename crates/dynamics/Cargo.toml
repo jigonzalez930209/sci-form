@@ -1,6 +1,6 @@
 [package]
 name = "sci-form-dynamics"
-version = "3.0.1"
+version = "3.1.0"
 edition = "2021"
 rust-version = "1.89"
 authors = ["Sci-Form Team"]
@@ -23,10 +23,10 @@ experimental-gpu = []
 experimental-ani = ["sci-form-qm/experimental-ani"]
 
 [dependencies]
-sci-form-core = { path = "../core", version = "3.0.1" }
-sci-form-ff = { path = "../ff", version = "3.0.1" }
-sci-form-qm = { path = "../qm", version = "3.0.1" }
-sci-form-conformer = { path = "../conformer", version = "3.0.1" }
+sci-form-core = { path = "../core", version = "3.1.0" }
+sci-form-ff = { path = "../ff", version = "3.1.0" }
+sci-form-qm = { path = "../qm", version = "3.1.0" }
+sci-form-conformer = { path = "../conformer", version = "3.1.0" }
 nalgebra = { version = "0.35", default-features = false, features = ["std", "macros"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"

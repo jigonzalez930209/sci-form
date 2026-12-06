@@ -3,7 +3,7 @@ members = [".", "crates/core", "crates/conformer", "crates/ff", "crates/qm", "cr
 
 [package]
 name = "sci-form"
-version = "3.0.1"
+version = "3.1.0"
 edition = "2021"
 # MSRV. Two floors meet here:
 #   * the dependency graph: indexmap 2.13 requires 1.82;
@@ -199,12 +199,12 @@ beta-riemannian = []
 internal-debug-scratch = []
 
 [dependencies]
-sci-form-core = { path = "crates/core", version = "3.0.1" }
-sci-form-conformer = { path = "crates/conformer", version = "3.0.1" }
-sci-form-ff = { path = "crates/ff", version = "3.0.1" }
-sci-form-qm = { path = "crates/qm", version = "3.0.1" }
-sci-form-spectroscopy = { path = "crates/spectroscopy", version = "3.0.1" }
-sci-form-dynamics = { path = "crates/dynamics", version = "3.0.1" }
+sci-form-core = { path = "crates/core", version = "3.1.0" }
+sci-form-conformer = { path = "crates/conformer", version = "3.1.0" }
+sci-form-ff = { path = "crates/ff", version = "3.1.0" }
+sci-form-qm = { path = "crates/qm", version = "3.1.0" }
+sci-form-spectroscopy = { path = "crates/spectroscopy", version = "3.1.0" }
+sci-form-dynamics = { path = "crates/dynamics", version = "3.1.0" }
 flate2 = "1.1"
 libm = "0.2"
 petgraph = "0.6.4"
