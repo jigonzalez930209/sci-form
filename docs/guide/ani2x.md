@@ -84,7 +84,8 @@ print(r.energy, r.energy_std, r.model)
 
 `load_ani2x(member0=True)` selects the single-network file, and
 `load_ani2x("path/to/file")` loads a local file. The cache is
-`$SCI_FORM_CACHE`, `$XDG_CACHE_HOME/sci-form` or `~/.cache/sci-form`.
+`$SCI_FORM_CACHE` if set, otherwise `%LOCALAPPDATA%\sci-form` on Windows and
+`$XDG_CACHE_HOME/sci-form` or `~/.cache/sci-form` elsewhere.
 
 ### JavaScript / TypeScript
 

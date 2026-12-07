@@ -72,7 +72,7 @@ The published Python wheel and the npm package are built with
 there. From 3.0.1, `sci-form-qm` and `sci-form-dynamics` used directly gate
 `ani` behind their own `experimental-ani` feature as well.
 
-For production ML potentials, use external trained weights with the
+For other ML potentials, load your own trained weights with the
 `mlip-safetensors` feature (section 6).
 
 ## 3. Python: the package is now `sci-form-rs`
@@ -173,7 +173,7 @@ What changes for you:
 3.1 replaces ANI's internal test weights with TorchANI's trained **ANI-2x**
 network (Devereux *et al.*, *J. Chem. Theory Comput.* 2020, 16, 4192; weights
 from `aiqm/ani-model-zoo`, MIT licence). The results match TorchANI 2.16 to
-about 1e-12 Hartree. The weights are not bundled: get them as described in
+3.4e-13 Hartree in energy and 1.5e-9 Ha/Å in forces. The weights are not bundled: get them as described in
 [ANI-2x](./ani2x.md). Nothing outside ANI changes.
 
 | 3.0 | 3.1 |
@@ -189,6 +189,8 @@ about 1e-12 Hartree. The weights are not bundled: get them as described in
 The energies are different numbers, and now meaningful ones: total energies
 in Hartree with self-atomic energies included (water is about −76.388 Ha).
 `AniResult` gains `member_energies`, `energy_std`, `model` and `verified`.
+`ani::nn::Activation` gains `Celu { alpha }`, so it is `PartialEq` but no
+longer `Eq`.
 ANI-TM keeps `compute_aevs_tm` with unchanged values; its test-weight energy
 path is gone. The feature is still called `experimental-ani`, but ANI-2x is
 now Beta in the [stability matrix](./stability-matrix.md).
