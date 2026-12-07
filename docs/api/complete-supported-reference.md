@@ -175,7 +175,7 @@ Practical note:
 | `compute_xtb_gradient` | `compute_xtb_gradient` | – | `compute_xtb_gradient` | `xtb-gradient` | xTB gradients | Analytic fixed-density GFN2 gradient (consistent with `compute_xtb`) |
 | `compute_gfn1_gradient` | – | – | – | – | GFN1 gradients (Rust only) | Analytic fixed-density GFN1 gradient |
 | `compute_hf3c` | `compute_hf3c` | `hf3c_calculate` | `compute_hf3c` / `compute_hf3c_custom` | `hf3c` | HF-3c quantum workflow | HF + D3 + gCP + SRB |
-| `compute_ani` | `compute_ani` (+ `sci_form.ani.load_ani2x`) | `ani_calculate` | `AniModel.fromBytes(...).compute` | `ani --weights` | ANI-2x with TorchANI's trained weights (Devereux et al. 2020; `aiqm/ani-model-zoo`, MIT) | Atomic environment vectors + 8-network ensemble; matches TorchANI to 1e-12 Ha |
+| `compute_ani` | `compute_ani` (+ `sci_form.ani.load_ani2x`) | `ani_calculate` | `AniModel.fromBytes(...).compute` | `ani --weights` | ANI-2x with TorchANI's trained weights (Devereux et al. 2020; `aiqm/ani-model-zoo`, MIT) | Atomic environment vectors + 8-network ensemble; matches TorchANI to 3.4e-13 Ha |
 | `hf::cisd::compute_cisd` | `compute_cisd` | – | `compute_cisd` | `cisd` | CISD excited states from an internal STO-3G RHF | Configuration interaction with singles and doubles |
 | `compute_uhf` | `compute_uhf` | – | `compute_uhf` | `uhf` | Unrestricted Hartree-Fock for open-shell systems | UHF SCF with alpha/beta orbitals |
 | `compute_rohf` | `compute_rohf` | – | `compute_rohf` | `rohf` | Restricted open-shell Hartree-Fock | ROHF SCF with canonical projection |

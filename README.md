@@ -82,7 +82,7 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 - **NMR** — Chemical shifts via HOSE codes for NMR-active nuclei including metals (Ce omitted, I = 0), J-coupling (Karplus 2J–5J including long-range), ensemble averaging
 
 ### Machine Learning
-- **ANI-2x** — TorchANI's trained ANI-2x network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT), matched to TorchANI to 1e-12 Ha, with analytic forces; H, C, N, O, S, F, Cl. Weights are downloaded separately ([guide](https://jigonzalez930209.github.io/sci-form/guide/ani2x), [notices](THIRD_PARTY_NOTICES.md)). ANI-TM: experimental descriptors only (24 elements)
+- **ANI-2x** — TorchANI's trained ANI-2x network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT), matched to TorchANI to 3.4e-13 Ha, with analytic forces; H, C, N, O, S, F, Cl. Weights are downloaded separately ([guide](https://jigonzalez930209.github.io/sci-form/guide/ani2x), [notices](THIRD_PARTY_NOTICES.md)). ANI-TM: experimental descriptors only (24 elements)
 - **ML Properties** — LogP, molar refractivity, solubility, Lipinski Ro5, druglikeness
 - **3D Descriptors** — WHIM, RDF, GETAWAY molecular descriptors
 - **ML Models** — Decision Trees, Random Forest, Gradient Boosting with cross-validation

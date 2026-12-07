@@ -157,7 +157,7 @@ energy derivative by `~9e-4 eV/Å`.
 | CIS / TDA | PySCF 2.14.0 | excitation energy 1.72e-6 eV; oscillator 0.0041 | 8 molecules | STO-3G, no solvent, no triplets |
 | sTDA UV-Vis | PySCF TDA/TDHF | implementation parity 3.3e-6 eV; vs full TD-SCF 16.0 eV (tolerance 20), oscillator 0.93 | 7 molecules | monopole Coulomb is a method gap, not a bug; systematic blue shift |
 | Kohn-Sham DFT | PySCF 2.14.0 | total energy 7.2e-5 Ha; gap 9.7e-3 eV | 6 small molecules, STO-3G, SVWN/PBE | target is 1e-5 Ha; `coulomb_energy` is zero; ECP is not fitted; no exact exchange |
-| Machine-learned force field | independent NumPy Behler-Parrinello oracle | AEV exact; energy 5.1e-14; force 6.4e-6 | 8 molecules, two parameter sets, tiny networks | no trained production weights; no MD17/SPICE; the ANI engine has no external gate |
+| Machine-learned force field | independent NumPy Behler-Parrinello oracle | AEV exact; energy 5.1e-14; force 6.4e-6 | 8 molecules, two parameter sets, tiny networks | covers the generic MLIP path; ANI-2x has its own TorchANI gate (see below); no MD17/SPICE |
 
 ## Spectroscopy
 
