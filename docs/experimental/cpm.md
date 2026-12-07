@@ -25,15 +25,7 @@ Extends charge and electronic property calculations by coupling the molecule to 
 
 <SvgDiagram src="/svg/experimental-cpm.svg" alt="Constant-potential toy cell: plate charges from one linear solve, linear Q(V), and why the damped fixed point diverges." />
 
-```mermaid
-flowchart LR
-    A[elements + positions + μ] --> B[validate geometry and CPM elements]
-    B --> C[Screened Coulomb matrix J]
-    C --> D[Build M: η on diagonal, J off-diagonal]
-    D --> E[LU solve M q = μ − χ]
-    E --> F[charges and total Q]
-    F --> G[Ω = E_elec − Σ μ q]
-```
+<SvgDiagram src="/svg/cpm-overview.svg" alt="Constant-potential charges" />
 
 ---
 

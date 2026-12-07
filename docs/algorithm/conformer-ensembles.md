@@ -37,16 +37,7 @@ consecutive seeds, preconditions each with Monte Carlo torsion sampling and a
 greedy rotatable-bond pass, scores it with UFF, sorts by energy, and collapses
 structures whose Kabsch RMSD is below `rmsd_threshold`.
 
-```mermaid
-flowchart LR
-    A[SMILES] --> B[n_samples embeddings]
-    B --> C[MC torsion sampling]
-    C --> D[Greedy torsion refinement]
-    D --> E[UFF energy]
-    E --> F[Sort by energy]
-    F --> G[Kabsch RMSD dedup]
-    G --> H[Clusters + representatives]
-```
+<SvgDiagram src="/svg/conformer-uff-search.svg" alt="UFF conformer search" />
 
 ```rust
 let result = sci_form::search_conformers_with_uff("CCCC", 10, 42, 0.2)?;

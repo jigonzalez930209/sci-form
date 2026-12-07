@@ -115,15 +115,7 @@ let mulliken = compute_kpm_mulliken_atoms(
 let simple = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &z_per_site, &config);
 ```
 
-```mermaid
-flowchart LR
-    A[H, S] --> B[Löwdin orthogonalization<br/>S^-1/2 H S^-1/2]
-    B --> C[Fermi-level bisection<br/>N/2 occupied spatial orbitals]
-    C --> D[Chebyshev density matrix]
-    D --> E[P_AO = 2 S^-1/2 P_orth S^-1/2]
-    E --> F["Orbital populations<br/>(P_AO S)_μμ"]
-    F --> G["Atom charges<br/>q_A = Z_A − Σ_μ∈A (P_AO S)_μμ"]
-```
+<SvgDiagram src="/svg/kpm-density.svg" alt="KPM density matrix and charges" />
 
 ---
 

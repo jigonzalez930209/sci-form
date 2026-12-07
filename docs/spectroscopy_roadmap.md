@@ -10,27 +10,7 @@ Building on the existing electronic structure (Track B) and ML (Track C) foundat
 
 ## Overview Diagram
 
-```mermaid
-graph TD
-    A[Semiempirical Core: EHT/xTB] --> B(Vertical Excitations)
-    A --> C(Numerical Hessian)
-    
-    B --> B1[sTDA-xTB Module]
-    B1 --> B2[Oscillator Strengths]
-    B2 --> B3[UV-Vis Spectrum]
-    
-    C --> C1[Mass-Weighted Hessian]
-    C --> C2[Dipole Derivatives]
-    C1 --> C3[Normal Modes / Freqs]
-    C2 --> C4[IR Intensities]
-    C3 & C4 --> C5[IR Spectrum]
-    
-    D[Local Topology / GNN] --> E1[1H-NMR Shifts]
-    D --> E2[13C-NMR Shifts]
-    E1 & E2 --> E3[NMR Spectrum Visualization]
-    
-    B3 & C5 & E3 --> F[Web Platform Export]
-```
+<SvgDiagram src="/svg/spectroscopy-roadmap.svg" alt="Spectroscopy roadmap" />
 
 ---
 

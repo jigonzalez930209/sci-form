@@ -52,14 +52,7 @@ binding runs a neutral molecule at multiplicity 1 (the core switches to UKS
 when the electron count is odd) and is intended for systems up to roughly 20
 atoms. It does not expose charge or multiplicity.
 
-```mermaid
-flowchart LR
-    A[SMILES → elements + coords] --> B[validate 3N and Z]
-    B --> C[minimal KS basis]
-    C --> D[Becke grid + Vxc]
-    D --> E[SCF + DIIS]
-    E --> F[total energy, orbitals, Mulliken]
-```
+<SvgDiagram src="/svg/alpha-dft.svg" alt="Kohn–Sham DFT (alpha-dft)" />
 
 ### Rust
 
@@ -238,15 +231,7 @@ $$E_q = \sum_i \left(\chi_i q_i + \frac12 \eta_i q_i^2\right)
 subject to $\sum_i q_i = Q_\text{total}$ (the bindings use $Q=0$). The
 Lagrange-multiplier system is solved by LU factorization.
 
-```mermaid
-flowchart LR
-    A[elements + 3N coords] --> B[validate geometry/Z]
-    B --> C[χ, η, γ per atom]
-    C --> D[build shielded Coulomb matrix]
-    D --> E[augmented system with Σq = 0]
-    E --> F[LU solve]
-    F --> G[charges + total]
-```
+<SvgDiagram src="/svg/alpha-eem.svg" alt="EEM partial charges" />
 
 ### Rust
 
@@ -308,14 +293,7 @@ E 5.1e-14, F 6.4e-6; TorchANI/MD17 gaps)
 Machine-learned force field using Behler–Parrinello symmetry functions (AEVs)
 and element-specific dense networks.
 
-```mermaid
-flowchart LR
-    A[elements + 3N coords] --> B[validate geometry/Z]
-    B --> C[AEVs: radial G2 + angular G4]
-    C --> D[element network forward]
-    D --> E[atomic energies → total]
-    E --> F[central-difference forces]
-```
+<SvgDiagram src="/svg/alpha-mlff.svg" alt="Machine-learned force field (alpha-mlff)" />
 
 ### Rust
 
@@ -412,14 +390,7 @@ Boys 5.6e-14, ERI 3.1e-14)
 Obara–Saika building blocks for Gaussian integrals: the Boys function
 $F_n(x)$, the primitive $(ss|ss)$ ERI and the Schwarz screening bound.
 
-```mermaid
-flowchart LR
-    A[shell exponents + centers] --> B[ShellPairData: p, μ, K]
-    B --> C["Boys F₀(T)"]
-    C --> D["(ss|ss) ERI"]
-    D --> E["Schwarz Q = √(ab|ab)"]
-    D --> F[SCF Coulomb matrix]
-```
+<SvgDiagram src="/svg/eri-boys.svg" alt="Electron-repulsion integrals and the Boys function" />
 
 **Units:** exponents in **Bohr⁻²**, centers in **Bohr**, ERIs in **Hartree**
 and Schwarz bounds in **√Hartree**. The bindings do not convert Å; convert
@@ -500,13 +471,7 @@ CGA motors rotate a molecular subtree about an arbitrary bond axis exactly
 (rotation + translation in one multivector), avoiding small-angle Cartesian
 torsion updates.
 
-```mermaid
-flowchart LR
-    A[coords + subtree + axis A→B] --> B[dihedral_motor]
-    B --> C[apply motor to subtree]
-    C --> D[new coords]
-    D --> E[optional target-dihedral refinement]
-```
+<SvgDiagram src="/svg/cga-dihedral.svg" alt="Torsion with a conformal geometric algebra motor" />
 
 Coordinates are in **Å** and angles in **radians**. The dihedral convention is
 the mirror convention ($\equiv -\text{NumPy} \bmod 2\pi$): a **positive motor
@@ -591,16 +556,7 @@ MB barrier 1.6e-3 vs ASE; arc-length fix)
 Interpolates a reaction path and searches for the highest-energy node
 (transition-state candidate) by growing a string from both endpoints.
 
-```mermaid
-flowchart LR
-    A[reactant + product 3N Å] --> B[validate endpoints/config]
-    B --> C[3-node linear string]
-    C --> D[grow + perpendicular relaxation]
-    D --> E[arc-length reparametrization]
-    E --> F[highest interior node]
-    F --> G[saddle refinement]
-    G --> H[TS coords, energies, barriers]
-```
+<SvgDiagram src="/svg/alpha-gsm.svg" alt="Growing string method" />
 
 **Units:** coordinates Å, energies kcal/mol (UFF/MMFF/ReaxFF) and
 kcal/(mol·Å) for gradients.
@@ -748,14 +704,7 @@ distance-constraint projections (semidefinite relaxation of distance
 geometry). The result is a flat `3N` coordinate array; the input is a set of
 distance triples, not a SMILES graph.
 
-```mermaid
-flowchart LR
-    A["distance pairs (i,j,d) Å"] --> B[validate indices/distances/config]
-    B --> C[double-centered Gram warm start]
-    C --> D[project PSD ↔ distances]
-    D --> E[top-3 eigenvector extraction]
-    E --> F[coords + max distance error]
-```
+<SvgDiagram src="/svg/sdr-embedding.svg" alt="Semidefinite relaxation embedding" />
 
 ### Rust
 
@@ -1446,20 +1395,7 @@ separates from the reactive complex).
 > frame/energy contract, not as transition-state barriers. See
 > [scope boundaries](/audit/scope-exclusions).
 
-```mermaid
-flowchart LR
-    A[Reactant fragments] --> B[Embed + atom map]
-    B --> C{Same bonding topology?}
-    C -- yes --> D[UFF / MMFF / PM3]
-    C -- no --> E[PM3, GFN1/2, xTB or HF-3c]
-    D --> F[Minimise endpoints]
-    E --> F
-    F --> G[CI-NEB: IDPP + band forces]
-    G --> H[Approach / reaction / departure frames]
-    H --> I{neb_converged?}
-    I -- true --> J[Report barrier under the ASE gate]
-    I -- false --> K[Exploratory path only]
-```
+<SvgDiagram src="/svg/alpha-reaction-dynamics.svg" alt="Reaction dynamics (alpha-reaction-dynamics)" />
 
 The default config (`500` NEB iterations, `5.0 kcal/mol/Å` threshold,
 `optimise_complex=true` with `1000` endpoint-relaxation steps, a

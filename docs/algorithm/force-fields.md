@@ -195,16 +195,7 @@ kcal/mol. `compute_uff_energy_breakdown` returns the same energy split by term
 helper. It counts aromatic bonds in the parsed graph and applies a fixed
 stabilization:
 
-```mermaid
-flowchart LR
-    A[SMILES] --> B[Parse graph]
-    B --> C[Raw UFF energy]
-    B --> D[Count aromatic bonds]
-    D --> E[E_aromatic = -0.08 * N_aromatic]
-    C --> F[Corrected energy = raw + E_aromatic]
-    E --> F
-    F --> G[UffHeuristicEnergy]
-```
+<SvgDiagram src="/svg/uff-aromatic-heuristic.svg" alt="UFF energy with the aromatic heuristic" />
 
 The correction is **not** part of UFF and is not a calibrated aromaticity
 model. It is a ranking heuristic: the result exposes `raw_energy_kcal_mol`,

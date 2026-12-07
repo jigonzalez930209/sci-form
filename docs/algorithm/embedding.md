@@ -4,17 +4,7 @@ This page covers the embedding step in detail: converting a smoothed bounds matr
 
 ## Overview
 
-```mermaid
-flowchart LR
-    A[SMILES] --> B[Molecular graph]
-    B --> C[Bounds matrix]
-    C --> D[Distance picking]
-    D --> E[Cayley-Menger metric matrix]
-    E --> F[Eigendecomposition]
-    F --> G[Initial 3D coordinates]
-    G --> H[UFF/ETKDG refinement]
-    H --> I[Final conformer]
-```
+<SvgDiagram src="/svg/embedding-pipeline.svg" alt="Distance-geometry embedding" />
 
 The embedding process has four stages:
 

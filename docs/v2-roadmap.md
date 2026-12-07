@@ -95,16 +95,7 @@ already exist. A v2.x feature must add a capability, not rename one of these.
 
 ## 4. Portfolio at a glance
 
-```mermaid
-graph LR
-    CORE["2.0 core<br/>SCF · FF · MD · spectra"]
-    CORE --> A["Wave A<br/>response · solvation · sampling"]
-    CORE --> B["Wave B<br/>QM/MM · EPR · free energy"]
-    CORE --> C["Wave C<br/>hybrid DFT · RI-MP2 · RISM"]
-    A --> D["v2.1 band<br/>5 candidates"]
-    B --> E["v2.2 band<br/>5 candidates"]
-    C --> F["v2.3 band<br/>5 candidates"]
-```
+<SvgDiagram src="/svg/v2-portfolio.svg" alt="v2 portfolio at a glance" />
 
 | ID | Candidate | Impact | Fit | Effort | Risk | Score | Target band |
 |---|---|---:|---:|---:|---:|---:|---|

@@ -140,14 +140,7 @@ conformer whose flat coordinate array is not exactly `3N` for the SMILES
 molecule. A short or ragged conformer previously produced plausible but wrong
 couplings because missing atoms looked like the Karplus fallback.
 
-```mermaid
-flowchart LR
-    A[Conformer coordinates] --> B[Karplus J per conformer]
-    C[Energies] --> D[Boltzmann weights]
-    B --> E[Weighted average]
-    D --> E
-    E --> F[Ensemble J-couplings]
-```
+<SvgDiagram src="/svg/nmr-boltzmann-j.svg" alt="Boltzmann-averaged J-couplings" />
 
 
 ### Per-molecule J-couplings (`predict_nmr_couplings`)

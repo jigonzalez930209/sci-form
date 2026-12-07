@@ -230,14 +230,7 @@ randomized residual exceeds `max_error` and the exact solver is used.
 Operations on positive-semidefinite (PSD) matrices used by SDR embedding and
 the Riemannian L-BFGS optimizer.
 
-```mermaid
-flowchart LR
-    A[symmetric matrix] --> B[validation: square, finite, symmetric]
-    B --> C[eigendecomposition]
-    C --> D[clamp negative eigenvalues]
-    D --> E[PSD matrix]
-    A --> F[Frobenius distance to B]
-```
+<SvgDiagram src="/svg/riemannian-psd.svg" alt="Projection onto the PSD cone" />
 
 ### Key operations
 

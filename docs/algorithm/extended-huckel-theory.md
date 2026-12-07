@@ -233,14 +233,7 @@ The EHT surface energy is the sum of the occupied orbital band and the
 nuclear-repulsion term. Its gradient is evaluated by central differences of
 that surface:
 
-```mermaid
-flowchart LR
-    A[Geometry] --> B[EHT surface energy]
-    B --> C[Displace each coordinate by ±h]
-    C --> D[Central difference]
-    D --> E[Gradient eV/Å]
-    E --> F[Optional BFGS optimization]
-```
+<SvgDiagram src="/svg/eht-gradient.svg" alt="EHT gradients by central differences" />
 
 - Step: `h = 1e-5 Å`, chosen small enough for the smooth EHT surface.
 - Cost: `6N` EHT solves (one per Cartesian coordinate), plus the reference.

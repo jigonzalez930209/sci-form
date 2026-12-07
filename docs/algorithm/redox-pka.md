@@ -68,14 +68,7 @@ exactly, which is the unit-test invariant of the implementation. Adding
 trifluoroacetic-acid/acetic-acid pair the measured relative value is
 **0.821273767634362** (experimental 0.23).
 
-```mermaid
-flowchart LR
-    A["target<br/>HA → A⁻"] --> C["ΔG_target"]
-    B["reference<br/>HA_ref → A⁻_ref<br/>pKa_ref"] --> D["ΔG_ref"]
-    C --> E["pKa = pKa_ref + (ΔG_target − ΔG_ref)/(RT ln 10)"]
-    D --> E
-    E --> F["PkaResult<br/>relative=true + reference summary"]
-```
+<SvgDiagram src="/svg/relative-pka.svg" alt="Relative pKa against a reference acid" />
 
 Validation: empty or whitespace target/reference SMILES raise `ValueError`
 (WASM `{"error": ...}`); `reference_pka` must be finite; `n_conformers >= 1`;
@@ -148,14 +141,7 @@ integer in `1..=4`; a reference with a different electron count is rejected.
 Both reference SMILES must be non-empty and the reference potential finite.
 `RedoxResult.reference` carries the reference potential, ΔG and state energies.
 
-```mermaid
-flowchart LR
-    A["target<br/>Ox + n e⁻ → Red"] --> C["ΔG_target"]
-    B["reference couple<br/>Ox_ref + n e⁻ → Red_ref<br/>E_ref"] --> D["ΔG_ref"]
-    C --> E["E = E_ref − (ΔG_target − ΔG_ref)/(nF)"]
-    D --> E
-    E --> F["RedoxResult<br/>relative=true + reference summary"]
-```
+<SvgDiagram src="/svg/relative-redox.svg" alt="Relative redox potential against a reference couple" />
 
 ## Method
 

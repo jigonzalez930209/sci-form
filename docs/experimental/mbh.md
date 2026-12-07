@@ -42,18 +42,7 @@ wall-clock speedup.
 
 ## Pipeline
 
-```mermaid
-flowchart LR
-    A[SMILES + elements + coords] --> B[Validate 3N, elements, fd_step]
-    B --> C[SSSR rings]
-    C --> D[Rings ≤ 8 atoms<br/>overlaps merged]
-    D --> E[Rigid blocks + flexible atoms]
-    E --> F[Projection L<br/>translations, rotations, Cartesian]
-    F --> G[Reduced Hessian<br/>central differences with UFF]
-    G --> H[M_red = Lᵀ M L]
-    H --> I[Generalized eigenproblem]
-    I --> J[Frequencies in cm⁻¹]
-```
+<SvgDiagram src="/svg/mbh-pipeline.svg" alt="Mobile block Hessian" />
 
 ---
 

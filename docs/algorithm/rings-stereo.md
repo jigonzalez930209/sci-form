@@ -12,15 +12,7 @@ implementation removes each edge in turn, finds the shortest alternative path
 between its endpoints and keeps a linearly independent set of the shortest
 cycles.
 
-```mermaid
-flowchart LR
-    A[Molecular graph] --> B[Adjacency list]
-    B --> C[For each edge: remove it]
-    C --> D[Shortest path between endpoints]
-    D --> E[Cycle candidate]
-    E --> F[Minimum-weight independent basis]
-    F --> G[Rings + atom membership + histogram]
-```
+<SvgDiagram src="/svg/sssr.svg" alt="Smallest set of smallest rings (SSSR)" />
 
 For naphthalene the result is two six-membered rings; the two fused carbons
 belong to both rings. Acyclic molecules return an empty ring list. Empty or
@@ -47,19 +39,7 @@ leaves `configuration` empty. R/S requires 3D coordinates; the sign of the
 tetrahedron formed by substituents 1–2–3 with the lowest-priority group
 pointing away gives the configuration.
 
-```mermaid
-flowchart LR
-    A[SMILES graph] --> B[Tetrahedral centre detection]
-    B --> C[CIP priority trees]
-    A --> D[Double-bond detection]
-    D --> E[E/Z priority comparison]
-    C --> F{3D coordinates?}
-    F -- yes --> G[Signed tetrahedron: R/S]
-    F -- no --> H[Topology only]
-    E --> I[Stereo analysis]
-    G --> I
-    H --> I
-```
+<SvgDiagram src="/svg/stereochemistry.svg" alt="Stereochemistry analysis" />
 
 | Surface | Entry point |
 |---|---|

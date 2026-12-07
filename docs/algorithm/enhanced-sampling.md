@@ -290,16 +290,7 @@ $$
 {\overline{w}_{b,s}} .
 $$
 
-```mermaid
-flowchart LR
-    A["CV trace<br/>cv, bias"] --> B["validate config + finite values"]
-    B --> C["per-bin weights<br/>exp(bias/kBT)"]
-    C --> D["surface<br/>-kBT ln(sum w)"]
-    C --> E["blocks of block_size"]
-    E --> F["per-bin block SE"]
-    D --> G["ReweightResult"]
-    F --> G
-```
+<SvgDiagram src="/svg/metadynamics-reweighting.svg" alt="Reweighting a biased CV trace" />
 
 Validation contracts:
 

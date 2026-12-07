@@ -27,14 +27,7 @@ tetrahedral, square-planar, trigonal-bipyramidal and octahedral geometries. The
 best score is returned together with the coordination number and ligand
 indices.
 
-```mermaid
-flowchart LR
-    A[elements + finite 3N coords] --> B[Find transition-metal centres]
-    B --> C[Distance cutoff per ligand]
-    C --> D[Ligand direction vectors]
-    D --> E[Compare with ideal geometries]
-    E --> F[Best geometry + score + warnings]
-```
+<SvgDiagram src="/svg/metal-topology-detection.svg" alt="Coordination-geometry detection" />
 
 ## API
 

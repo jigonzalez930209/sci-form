@@ -80,13 +80,7 @@ consistency check. `SmirksRule` accepts one-component transforms; multi-componen
 product templates are rejected by the rule adapter, although the public
 `apply_smirks` accepts dot-separated reactants.
 
-```mermaid
-flowchart LR
-    A["[C:1](=O)[OH:2]"] --> B["match + atom map<br/>1 → C, 2 → O"]
-    B --> C["product template<br/>[C:1](=O)[O-:2]"]
-    C --> D["apply element / charge / H / bonds"]
-    D --> E["canonical product<br/>C([O-])(C)=O"]
-```
+<SvgDiagram src="/svg/smirks-adapter.svg" alt="SMARTS/SMIRKS adapter, worked example" />
 
 
 ## GSM barrier refinement

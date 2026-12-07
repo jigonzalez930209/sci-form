@@ -166,14 +166,7 @@ corresponding indices over all partners of each atom. Distances are in Å;
 single-pair entries are not a bond perception list, so nonbonded pairs also
 appear with small indices.
 
-```mermaid
-flowchart LR
-    A[elements + positions] --> B[EHT: basis, S, occupied coefficients]
-    B --> C[Density matrix P]
-    C --> D[PS and Löwdin P]
-    D --> E[Pairwise Wiberg/Mayer sums]
-    E --> F[BondOrderResult + per-atom valences]
-```
+<SvgDiagram src="/svg/wiberg-mayer.svg" alt="Wiberg and Mayer bond orders" />
 
 ```rust
 let h2 = sci_form::compute_bond_orders(&[1, 1], &[[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]])?;

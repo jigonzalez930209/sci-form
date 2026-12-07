@@ -31,18 +31,7 @@ trajectory with `n_steps` therefore contains `n_steps + 1` frames at times
 `0, Δt, …, n_steps·Δt`. The reported `energy_drift_percent` compares the total
 NVE energy of the first and last frames; it is `null` for thermostatted runs.
 
-```mermaid
-flowchart LR
-    A[SMILES + coords] --> B[Parse and validate 3N finite coords]
-    B --> C[Build UFF force field and gradient]
-    C --> D[Initialize velocities: zero for NVE, Maxwell-Boltzmann for NVT]
-    D --> E[Velocity Verlet step]
-    E --> F[NVT: Berendsen velocity rescale]
-    F --> G[Record frame: x, U, K, T]
-    G --> H{step == n_steps?}
-    H -- no --> E
-    H -- yes --> I[MdTrajectory: frames, dt, notes, drift]
-```
+<SvgDiagram src="/svg/md-nve-propagation.svg" alt="Velocity-Verlet MD on UFF" />
 
 ## Berendsen NVT
 
@@ -131,17 +120,7 @@ the product into the reactant atom order, runs a simplified NEB for the reactive
 zone, and adds approach/departure frames with UFF/MMFF94/PM3/xTB/GFN/HF-3c
 energies.
 
-```mermaid
-flowchart LR
-    A[Reactant SMILES] --> B[Embed]
-    C[Product SMILES] --> D[Embed]
-    B --> E[Element/bond-order graph-isomorphism atom mapping]
-    D --> E
-    E --> F[Product-guided reactant complex]
-    F --> G[Simplified NEB]
-    G --> H[Approach + reaction + departure frames]
-    H --> I[TS = highest-energy frame]
-```
+<SvgDiagram src="/svg/reaction-dynamics-1d.svg" alt="1D reaction dynamics (WASM)" />
 
 **Scope.** The 1D path accepts exactly **one molecule per side** and requires
 the reactant and product to be isomorphic as **element/connectivity/bond-order

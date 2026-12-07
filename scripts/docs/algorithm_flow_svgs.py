@@ -1,6 +1,6 @@
 """Pipeline diagrams for the algorithm pages that had none.
 
-Each page gets one ``<page>-flow.svg``: a row of numbered stage cards joined by
+Each page gets one ``<page>-flow.svg``: a column of numbered stage cards joined by
 animated arrows (the house style of ``generate_animated_svgs.py``), plus a
 scope strip that states what the method does *not* do. The text is taken from
 the page itself; keep the two in step when a page changes.
@@ -24,7 +24,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     ], "Model-agnostic wrapper: the interval is only as good as the exchangeability of calibration and new data."),
     "canonical-smiles": ("Canonical SMILES: one deterministic string per molecular graph", [
         ("Initial rank", ["Z, degree, Σ bond order", "H count, charge,", "aromaticity"]),
-        ("Refine", ["hash(rank, neighbour ranks", "+ bond orders)", "until the partition is stable", "(separates O=O–O ends)"]),
+        ("Refine", ["hash(rank, neighbour ranks + bond orders)", "until the partition is stable", "(separates O=O–O ends)"]),
         ("Break ties", ["individualise each tied atom", "re-refine, keep the", "smallest signature"]),
         ("Write", ["DFS from rank 0", "bracket atoms keep [OH], [nH]", "explicit H count"]),
     ], "Used to deduplicate reaction-network species and to compare molecules parsed in different atom orders."),
@@ -61,7 +61,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     ], "A fast 2D screen; it does not replace the thermodynamic cycle in redox-pka."),
     "enhanced-sampling": ("Well-tempered metadynamics on a collective variable", [
         ("Potential", ["any Potential trait", "e.g. UFF molecule"]),
-        ("CV", ["s(x): distance, angle,", "torsion…"]),
+        ("CV", ["s(x): distance, angle, torsion…"]),
         ("Deposit bias", ["Gaussians along s", "h = h₀ exp(−V_b/RΔT)", "ΔT = (γ−1)T"]),
         ("Langevin MD", ["F = −∇(U + V)", "thermostat at T"]),
         ("Free energy", ["F(s) ≈ −γ/(γ−1) · V_b(s)", "or OPES / reweighting"]),
@@ -108,7 +108,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Rings", ["DFS cycle detection", "over the bond list"]),
         ("Contacts", ["r < r_cov(M) + r_cov(C) + 0.8 Å", "per transition metal"]),
         ("Group", ["contiguous ring atoms", "η = group size"]),
-        ("Classify", ["metallocene: one metal,", "two η⁵ rings", "centroid distance in Å"]),
+        ("Classify", ["metallocene: one metal, two η⁵ rings", "centroid distance in Å"]),
     ], "Geometric screen from the graph and coordinates; no electronic structure."),
     "hybrid-dft": ("PBE0: PBE plus 25 % exact exchange (closed shell)", [
         ("Densities", ["P from the KS SCF", "closed shell only"]),
@@ -139,7 +139,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Metals", ["find transition-metal atoms"]),
         ("Ligands", ["r ≤ 1.3 (r_M + r_L) + 0.25 Å", "hydrogen excluded"]),
         ("Directions", ["unit vectors M → L"]),
-        ("Classify", ["best match: linear, trigonal,", "tetrahedral, square planar,", "TBP, octahedral + CN"]),
+        ("Classify", ["best match: linear, trigonal, tetrahedral, square planar, TBP, octahedral + CN"]),
     ], "Geometric screen: no oxidation states, bond orders or full molecular graph."),
     "microkinetic-networks": ("Microkinetic networks: mass-action ODEs from HTST rates", [
         ("Network", ["species + steps", "stoichiometry (index, ν)", "inline JSON or file"]),
@@ -192,7 +192,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     ], "Unknown symbols return null; non-integer group numbers are input errors."),
     "property-ensemble": ("ensemble: transparent proxy models for drug-like properties", [
         ("Descriptors", ["2D graph features", "deterministic"]),
-        ("Models", ["three LogP proxies,", "ESOL-like solubility,", "basic pKa (needs N), BBB"]),
+        ("Models", ["three LogP proxies, ESOL-like solubility, basic pKa (needs N), BBB"]),
         ("Combine", ["ensemble value", "confidence from LogP", "agreement + size"]),
         ("Report", ["per-property proxies", "JSON"]),
     ], "Not a trained GNN; pKa and BBB are group heuristics, the confidence is not calibrated."),
@@ -277,7 +277,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Report", ["window.__SCI_FORM_", "WEBGPU_REPORT__", "→ Playwright"]),
     ], "Without a WebGPU adapter the CPU reference runs and GPU comparisons report skip."),
     "whim": ("WHIM descriptors: weighted covariance of the conformer", [
-        ("Weights", ["unit, mass, vdW volume,", "electronegativity,", "polarisability"]),
+        ("Weights", ["unit, mass, vdW volume, electronegativity, polarisability"]),
         ("Centre", ["r̄ = Σ w r / Σ w"]),
         ("Covariance", ["C_ab weighted", "λ₁ ≥ λ₂ ≥ λ₃"]),
         ("Descriptors", ["ν = λ / Σλ", "γ, η from 3rd, 4th moments"]),
@@ -291,33 +291,122 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
 }
 
 
+WIDTH = 720
+
+
+def wrap(value: str, size: float, max_px: float) -> list[str]:
+    """Greedy word wrap with an average glyph width of 0.56 em (sans-serif)."""
+    limit = max(8, int(max_px / (0.53 * size)))
+    lines: list[str] = []
+    cur = ""
+    for word in value.split():
+        if cur and len(cur) + 1 + len(word) > limit:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = f"{cur} {word}" if cur else word
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+CONTINUES = {"a", "an", "the", "of", "to", "with", "from", "under", "by", "and", "or", "in", "on",
+             "for", "per", "at", "is", "are", "into", "than", "via", "as", "keep", "more"}
+
+
+def sentences(fragments: list[str]) -> list[str]:
+    """Rejoin caption fragments that were hand-wrapped mid-phrase.
+
+    A fragment continues the previous one when that one ends in a comma, an
+    operator or a function word, or when it opens with "(" or an operator;
+    anything else starts a new caption line.
+    """
+    out: list[str] = []
+    for frag in fragments:
+        frag = frag.strip()
+        prev = out[-1] if out else ""
+        last = prev.split()[-1].lower() if prev else ""
+        if prev and (prev.endswith((",", "+", "−", "=", "→", "(", "/")) or last in CONTINUES
+                     or frag.startswith(("(", "+", "−", "→", "=", "× ", "/ ", "and ", "or "))):
+            out[-1] = f"{prev} {frag}"
+        else:
+            out.append(frag)
+    return out
+
+
+def down_arrow(x: float, y1: float, y2: float, color: str) -> str:
+    """A clearly visible downward arrow with a moving particle."""
+    d = f"M{x},{y1} L{x},{y2 - 7}"
+    head = f'<path d="M{x - 6},{y2 - 8} L{x + 6},{y2 - 8} L{x},{y2} Z" fill="{color}"/>'
+    return g.path(d, stroke=color, sw=2.4, cls="sf-flow") + head + g.particle(d, fill=color, r=3)
+
+
+def render_flow(slug: str, title: str, stages: list, note: str) -> None:
+    """Vertical pipeline: one full-width card per stage, arrows pointing down.
+
+    Each stage is (name, [key line, caption fragment, ...]); the caption
+    fragments are joined into one sentence and wrapped to the card width.
+    """
+    g.begin(slug)
+    x0, pad = 20, 18
+    cw = WIDTH - 2 * x0
+    name_w = 200                       # left column: badge + stage name
+    body_x = x0 + name_w
+    body_w = cw - name_w - pad
+    b: list[str] = []
+    y = 16
+    for line in wrap(title, 19, cw):
+        y += 26
+        b.append(g.text(WIDTH / 2, y, line, size=19, weight=700))
+    y += 20
+    for i, (name, lines) in enumerate(stages):
+        color = COLORS[i % len(COLORS)]
+        joined = sentences(lines)          # a fragment may continue the key line
+        key = wrap(joined[0], 16, body_w - 24)
+        cap = [ln for s in joined[1:] for ln in wrap(s, 15, body_w)]
+        nm = wrap(name, 16 * 1.15, name_w - 62)      # bold glyphs run wider
+        h = max(16 + 14 + 22 * len(key) + 22 * len(cap) + 12, 22 + 21 * len(nm) + 12, 66)
+        b.append(g.rect(x0, y, cw, h, rx=14, sw=1.3))
+        b.append(g.rect(x0 + 1.5, y + 1.5, 5, h - 3, rx=2.5, fill=color, stroke="none"))
+        b.append(g.circle(x0 + 34, y + 32, 15, fill=color))
+        b.append(g.text(x0 + 34, y + 37.5, str(i + 1), size=15, fill="#fff", weight=700))
+        for k, ln in enumerate(nm):
+            b.append(g.text(x0 + 58, y + 38 + 21 * k, ln, size=16, weight=700, anchor="start"))
+        ky = y + 14
+        b.append(g.rect(body_x, ky, body_w, 10 + 22 * len(key), rx=7, fill="var(--sf-soft)", stroke=color, sw=0.9))
+        for k, ln in enumerate(key):
+            b.append(g.text(body_x + 12, ky + 21 + 22 * k, ln, size=16, fill=color, weight=700, anchor="start"))
+        ky += 14 + 22 * len(key)
+        for k, ln in enumerate(cap):
+            b.append(g.text(body_x + 2, ky + 18 + 22 * k, ln, size=15, fill="var(--sf-muted)", weight=500, anchor="start"))
+        y += h
+        if i < len(stages) - 1:
+            b.append(down_arrow(x0 + 34, y + 3, y + 31, color))
+            y += 34
+    if note:
+        nl = wrap(note, 14.5, cw - 32)
+        y += 14
+        nh = 18 + 21 * len(nl)
+        b.append(g.rect(x0, y, cw, nh, rx=10, fill="var(--sf-card2)", stroke="var(--sf-line)", sw=0.8))
+        for k, ln in enumerate(nl):
+            b.append(g.text(WIDTH / 2, y + 25 + 21 * k, ln, size=14.5, fill="var(--sf-muted)", weight=550))
+        y += nh
+    label = f"{title}. " + " → ".join(f"{name}: {lines[0]}" for name, lines in stages) + (f". {note}" if note else "")
+    g.write(slug, WIDTH, int(y + 16), "".join(b), label=label)
+
+
 def diagram_flow(page: str) -> None:
     title, stages, note = FLOWS[page]
-    slug = f"{page}-flow"
-    g.begin(slug)
-    n = len(stages)
-    width, gap, x0, top, card_h = 1100, 18, 24, 54, 152
-    w = (width - 2 * x0 - gap * (n - 1)) / n
-    b: list[str] = [g.text(width / 2, 30, title, size=15, weight=700)]
-    cards = [(str(i + 1), name, COLORS[i % len(COLORS)]) for i, (name, _) in enumerate(stages)]
-    xs = g.stage_row(b, x0, top, w, card_h, gap, cards)
-    for i, (_, lines) in enumerate(stages):
-        cx, color = xs[i] + w / 2, COLORS[i % len(COLORS)]
-        b.append(g.circle(xs[i] + w - 18, top + 24, 4, fill=color, cls="sf-pulse"))
-        b.append(g.rect(xs[i] + 12, top + 50, w - 24, 34, rx=8, fill="var(--sf-soft)", stroke=color, sw=0.8))
-        b.append(g.text(cx, top + 72, lines[0], size=11 if n < 5 else 10.5, fill=color, weight=700))
-        for k, line in enumerate(lines[1:]):
-            b.append(g.text(cx, top + 106 + k * 17, line, size=10, fill="var(--sf-muted)", weight=500))
-    ny = top + card_h + 16
-    b.append(g.rect(x0, ny, width - 2 * x0, 30, rx=9, fill="var(--sf-card2)", stroke="var(--sf-line)", sw=0.8))
-    b.append(g.text(width / 2, ny + 19, note, size=10, fill="var(--sf-muted)", weight=550))
-    label = f"{title}. " + " → ".join(f"{name}: {lines[0]}" for name, lines in stages) + f". {note}"
-    g.write(slug, width, ny + 46, "".join(b), label=label)
+    render_flow(f"{page}-flow", title, stages, note)
 
 
 def main() -> None:
+    from section_flows import SECTION_FLOWS
+
     for page in FLOWS:
         diagram_flow(page)
+    for slug, (title, stages, note) in SECTION_FLOWS.items():
+        render_flow(slug, title, stages, note)
 
 
 if __name__ == "__main__":

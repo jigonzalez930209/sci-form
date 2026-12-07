@@ -9,16 +9,7 @@ unpaired electrons. Both report energies in Hartree and the HOMO–LUMO gap in e
 
 Unrestricted HF gives the α and β electrons separate spatial orbitals:
 
-```mermaid
-flowchart LR
-    A[Geometry + charge + multiplicity] --> B[Guess density]
-    B --> C[Fock alpha and beta]
-    C --> D[Diagonalise each spin]
-    D --> E[New alpha/beta densities]
-    E --> F{Converged?}
-    F -- no --> C
-    F -- yes --> G[Energy, S², Mulliken]
-```
+<SvgDiagram src="/svg/uhf-scf.svg" alt="Unrestricted Hartree–Fock SCF" />
 
 The reported energy is the energy of the reported densities:
 

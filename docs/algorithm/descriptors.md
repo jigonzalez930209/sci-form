@@ -14,16 +14,7 @@ towards the more electronegative atom, damped by a factor that halves each
 step. The loop stops when the largest transfer falls below the convergence
 threshold (default `1e-10`) or after the iteration cap (default 100).
 
-```mermaid
-flowchart LR
-    A[Molecular graph] --> B[Formal charges]
-    B --> C[Electronegativity polynomials]
-    C --> D[Bond charge transfer]
-    D --> E[Apply damping]
-    E --> F{max transfer < tol?}
-    F -- no --> C
-    F -- yes --> G[Converged charges]
-```
+<SvgDiagram src="/svg/gasteiger-charges.svg" alt="Gasteiger–Marsili iterative charges" />
 
 For ethanol the result sums to zero, the oxygen carries about −0.397 e and the
 hydroxyl hydrogen about +0.210 e. `charges` uses the converging default;
@@ -55,17 +46,7 @@ the property proxies. Charges are Gasteiger–Marsili and aromatic atoms are
 derived from aromatic bonds, so the charge and aromatic fields are populated
 even when the caller only supplies a SMILES.
 
-```mermaid
-flowchart LR
-    A[SMILES] --> B[Molecular graph]
-    B --> C[Gasteiger charges]
-    B --> D[Aromatic bonds]
-    B --> E[Topology: rings, Wiener, Balaban]
-    C --> F[MolecularDescriptors]
-    D --> F
-    E --> F
-    F --> G[predict_ml_properties]
-```
+<SvgDiagram src="/svg/ml-descriptors.svg" alt="ML descriptors and proxy properties" />
 
 | Field | Meaning |
 |---|---|
@@ -100,15 +81,7 @@ models are Additive proxies, not trained GNNs or publication-grade predictors.
 
 The Extended-Connectivity Fingerprint hashes Morgan-style atom environments:
 
-```mermaid
-flowchart LR
-    A[Molecular graph] --> B[Initial atom invariants]
-    B --> C[Neighbourhood refinement]
-    C --> D[Hash each environment]
-    D --> E[Set bits modulo n_bits]
-    E --> F[ECFP fingerprint]
-    F --> G["Tanimoto: |A∩B| / |A∪B|"]
-```
+<SvgDiagram src="/svg/ecfp-tanimoto.svg" alt="ECFP fingerprints and Tanimoto similarity" />
 
 Radius 2 is ECFP4 and radius 3 is ECFP6. Hashes are deterministic and the
 output keeps the raw feature hashes alongside the on-bit indices. Tanimoto is
