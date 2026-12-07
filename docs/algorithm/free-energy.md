@@ -12,6 +12,8 @@ differences and, when a temperature is set, kcal/mol values.
 >
 > **Feature.** `alpha-free-energy` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/free-energy-flow.svg" alt="Alchemical free energies: the estimator layer" />
+
 ## Why an estimator layer
 
 Alchemical free energy is a workflow:

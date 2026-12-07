@@ -8,6 +8,8 @@ ranked list of graph environments with coarse pKa estimates.
 > **Status.** Available on the Rust, Python and WASM surfaces. It has no
 > dedicated CLI command.
 
+<SvgDiagram src="/svg/empirical-pka-flow.svg" alt="Empirical pKa: rule-based screen for acidic and basic sites" />
+
 ## Pipeline
 
 ```mermaid

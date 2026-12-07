@@ -42,7 +42,8 @@ human-written changelog for the repository.
   (`load_weights`, `save_weights`, `make_test_model`), `ani::aev`,
   `ani::gradients`, `aev_params::{default_ani2x_params, species_index,
   ANI_ELEMENTS}`, `ani_tm::make_tm_test_models` and `AniTmResult`.
-  `AniConfig` loses `cutoff`. `Activation::Celu` carries `alpha`.
+  `AniConfig` loses `cutoff`. `Activation::Celu` carries `alpha`, so
+  `Activation` no longer derives `Eq` (only `PartialEq`).
 - See the [3.0 → 3.1 migration notes](docs/guide/migration-3.0.md#ani-3-1).
 
 ### Internal

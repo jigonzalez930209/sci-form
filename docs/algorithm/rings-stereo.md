@@ -3,6 +3,8 @@
 Two graph analyses sit next to each other because both answer structural
 questions without requiring 3D coordinates for their topology stage.
 
+<SvgDiagram src="/svg/rings-stereo-flow.svg" alt="Rings (SSSR) and stereochemistry analysis" />
+
 ## SSSR
 
 The Smallest Set of Smallest Rings is a minimum-weight cycle basis. The

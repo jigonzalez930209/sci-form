@@ -15,6 +15,8 @@ flowchart LR
     F --> G[Group matches + confidence]
 ```
 
+<SvgDiagram src="/svg/ir-peak-assignment-flow.svg" alt="assign-peaks: wavenumbers → functional groups" />
+
 ## Matching
 
 For each frequency, every group whose range contains the wavenumber is a

@@ -14,6 +14,8 @@ orchestration layer that answers two practical questions:
 >
 > **Feature.** `alpha-nmr-all` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/nmr-all-flow.svg" alt="All-nucleus NMR: isotope registry + GIAO driver" />
+
 ## Registry
 
 `active_isotopes(z)` returns every isotope in `NmrNucleus::ALL` with that atomic

@@ -12,6 +12,8 @@ integer species counts with the Gillespie direct method.
 >
 > **Feature.** `alpha-reaction-network` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/kmc-flow.svg" alt="Gillespie kinetic Monte Carlo for an explicit network" />
+
 ## Why kMC
 
 A deterministic ODE is the right tool for large, well-mixed populations. A

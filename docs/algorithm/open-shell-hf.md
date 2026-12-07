@@ -3,6 +3,8 @@
 The `uhf` and `rohf` commands solve the Hartree–Fock equations for systems with
 unpaired electrons. Both report energies in Hartree and the HOMO–LUMO gap in eV.
 
+<SvgDiagram src="/svg/open-shell-hf-flow.svg" alt="Open-shell Hartree–Fock: UHF and ROHF" />
+
 ## UHF
 
 Unrestricted HF gives the α and β electrons separate spatial orbitals:

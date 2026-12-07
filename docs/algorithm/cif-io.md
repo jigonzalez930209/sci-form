@@ -13,6 +13,8 @@ flowchart LR
     C --> F[periodic-molecule / assembly]
 ```
 
+<SvgDiagram src="/svg/cif-io-flow.svg" alt="CIF round trip: parse-cif → JSON structure → write-cif" />
+
 ## Parsed fields
 
 | Field | Meaning |

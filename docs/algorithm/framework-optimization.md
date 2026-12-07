@@ -16,6 +16,8 @@ flowchart LR
     G --> B
 ```
 
+<SvgDiagram src="/svg/framework-optimization-flow.svg" alt="optimize-framework: UFF geometry relaxation" />
+
 ## Optimizers
 
 ### BFGS

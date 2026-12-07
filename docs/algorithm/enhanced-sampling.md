@@ -17,6 +17,8 @@ replica exchange**, all with a Langevin thermostat.
 > **Feature.** Core since 2.2.0; `alpha-enhanced-sampling` remains as an empty
 > compatibility alias.
 
+<SvgDiagram src="/svg/enhanced-sampling-flow.svg" alt="Well-tempered metadynamics on a collective variable" />
+
 ## Why metadynamics
 
 A plain MD trajectory visits the basins it can reach on the simulation time

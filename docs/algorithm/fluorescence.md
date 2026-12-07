@@ -2,6 +2,8 @@
 
 Fluorescence is built from the same EHT sTDA singlets as the UV-Vis absorption spectrum. It is a vertical emission model with a spontaneous-emission lineshape and an Einstein A radiative rate. It does not optimize the S1 geometry and it does not report a quantum yield.
 
+<SvgDiagram src="/svg/fluorescence-flow.svg" alt="Fluorescence: vertical emission from EHT sTDA singlets" />
+
 ## Selection of the emitting state
 
 Excitations are the occupied→virtual gaps of the EHT orbitals, including dark states. They are ordered by energy.

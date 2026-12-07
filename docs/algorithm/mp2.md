@@ -10,6 +10,8 @@ not yet the RI/local variant.
 >
 > **Feature.** `alpha-mp2` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/mp2-flow.svg" alt="Closed-shell MP2 on RHF/STO-3G orbitals" />
+
 ## Theory
 
 For closed-shell spatial orbitals,

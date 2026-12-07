@@ -28,6 +28,8 @@ flowchart LR
     I --> J
 ```
 
+<SvgDiagram src="/svg/reaction-networks-flow.svg" alt="Rule-based reaction network discovery" />
+
 ## Why explicit rules
 
 Automatic reaction discovery has two separate parts:

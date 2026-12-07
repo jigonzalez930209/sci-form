@@ -12,6 +12,8 @@ trends are the useful output.
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/vcd-roa-flow.svg" alt="VCD and ROA from UFF normal modes" />
+
 ## VCD
 
 For a normal mode `k`, the electric and magnetic dipole derivatives are

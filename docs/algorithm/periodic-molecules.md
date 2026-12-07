@@ -16,6 +16,8 @@ flowchart LR
     H --> I[PeriodicMolecule]
 ```
 
+<SvgDiagram src="/svg/periodic-molecules-flow.svg" alt="Space groups and periodic molecular graphs" />
+
 ## Space groups
 
 The catalogue contains all **230** ITC groups. Each `SpaceGroup` record has:

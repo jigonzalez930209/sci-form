@@ -27,6 +27,8 @@ flowchart LR
     I --> J[Isotherm + standard error]
 ```
 
+<SvgDiagram src="/svg/gcmc-flow.svg" alt="Grand-canonical Monte Carlo adsorption in a rigid framework" />
+
 ## Grand-canonical ensemble
 
 In the grand-canonical ensemble the number of adsorbed molecules fluctuates.

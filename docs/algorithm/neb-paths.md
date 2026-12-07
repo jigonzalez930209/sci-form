@@ -20,6 +20,8 @@ flowchart LR
     D --> H[Path energies]
 ```
 
+<SvgDiagram src="/svg/neb-paths-flow.svg" alt="Reaction-path primitives: interpolate, relax with springs" />
+
 ## Simplified NEB
 
 The path is linearly interpolated into `n_images` points. The endpoints are

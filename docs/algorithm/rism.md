@@ -13,6 +13,8 @@ solute–solvent potential and the solvent susceptibility are caller-supplied.
 >
 > **Feature.** `alpha-rism` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/rism-flow.svg" alt="3D-RISM: Ornstein–Zernike on a periodic grid" />
+
 ## Equations
 
 In Fourier space, for a one-component solvent,

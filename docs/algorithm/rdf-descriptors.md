@@ -13,6 +13,8 @@ flowchart LR
     E --> F[Unweighted, mass, EN, charge]
 ```
 
+<SvgDiagram src="/svg/rdf-descriptors-flow.svg" alt="RDF descriptor: smoothed pair-distance distribution" />
+
 ## Formula
 
 For a grid radius $r_k$, atom weights $w_i$ and pair distances $r_{ij}$:

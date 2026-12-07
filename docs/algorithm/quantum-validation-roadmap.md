@@ -2,6 +2,8 @@
 
 This note collects the current validation surface for PM3, GFN0/xTB, GFN1, GFN2, and HF-3c, and defines a practical reference strategy for turning the current implementations into a defensible benchmarked stack.
 
+<SvgDiagram src="/svg/quantum-validation-roadmap-flow.svg" alt="Quantum methods validation: from implementation to benchmark" />
+
 ## Current state in the repo
 
 - PM3 lives in [src/pm3/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/pm3/solver.rs) and already exposes SCF results, gradients, and heat-of-formation estimates.

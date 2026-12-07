@@ -15,6 +15,8 @@ flowchart LR
     F --> H[Excited states]
 ```
 
+<SvgDiagram src="/svg/configuration-interaction-flow.svg" alt="CISD excited states on a closed-shell RHF/STO-3G reference" />
+
 ## Pipeline
 
 1. Validate the geometry and the element set.

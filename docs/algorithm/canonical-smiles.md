@@ -4,6 +4,8 @@ Canonical SMILES gives every molecular graph one deterministic string. It is
 used to deduplicate reaction-network species, compare molecules parsed from
 different input orders and stabilise fixtures.
 
+<SvgDiagram src="/svg/canonical-smiles-flow.svg" alt="Canonical SMILES: one deterministic string per molecular graph" />
+
 ## Pipeline
 
 ```mermaid

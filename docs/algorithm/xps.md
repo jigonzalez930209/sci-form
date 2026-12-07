@@ -11,6 +11,8 @@ XANES.
 >
 > **Feature.** `alpha-core-spectroscopy` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/xps-flow.svg" alt="XPS core-level binding energies (Koopmans)" />
+
 ## Koopmans estimate
 
 For a core-like orbital `c`,

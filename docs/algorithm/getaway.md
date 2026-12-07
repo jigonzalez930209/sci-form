@@ -15,6 +15,8 @@ flowchart LR
     F --> G[Totals and information]
 ```
 
+<SvgDiagram src="/svg/getaway-flow.svg" alt="GETAWAY: molecular influence matrix + topology" />
+
 ## Influence matrix and leverages
 
 With the centered coordinate matrix $X$ ($n \times 3$),

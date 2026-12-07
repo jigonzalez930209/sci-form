@@ -4,6 +4,8 @@ This page covers the fast 2D descriptors that share only the molecular graph:
 Gasteiger–Marsili charges, topological polar surface area (TPSA) and ECFP
 fingerprints with Tanimoto similarity.
 
+<SvgDiagram src="/svg/descriptors-flow.svg" alt="Graph-only descriptors: Gasteiger charges, TPSA, ECFP + Tanimoto" />
+
 ## Gasteiger–Marsili charges
 
 Each atom starts with its formal charge and an electronegativity polynomial

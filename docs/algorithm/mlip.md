@@ -23,6 +23,8 @@ flowchart LR
     G --> H[MlipResult]
 ```
 
+<SvgDiagram src="/svg/mlip-flow.svg" alt="MLIP contract: a user-supplied universal potential" />
+
 ## Root entry point
 
 `evaluate_mlip(model, elements, positions, cell)` validates the model manifest,

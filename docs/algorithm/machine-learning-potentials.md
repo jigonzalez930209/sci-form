@@ -19,8 +19,10 @@ At its core, ANI maps local chemical environments to atomic energy contributions
 
 ### 1. Neighbour lists
 A cell list (`crates/qm/src/ani/neighbor.rs`) finds every pair within the
-model's radial cutoff (5.1 Å for ANI-2x). Atoms are binned into cells with
-side equal to the cutoff, which gives O(N) scaling for uniform systems.
+model's radial cutoff (5.1 Å for ANI-2x). Atoms are binned into cells whose
+side is at least the cutoff, which gives O(N) scaling for uniform systems. For
+sparse inputs (distant fragments) the side is widened until there are at most
+max(8N, 27) cells, so memory stays proportional to the atom count.
 
 ### 2. Atomic Environment Vectors (AEVs)
 `crates/qm/src/ani/engine.rs` follows TorchANI and NeuroChem exactly. For atom *i*:

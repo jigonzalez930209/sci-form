@@ -11,6 +11,8 @@ The exact-exchange path is currently restricted to closed-shell systems.
 >
 > **Feature.** `alpha-dft-hybrid` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/hybrid-dft-flow.svg" alt="PBE0: PBE plus 25 % exact exchange (closed shell)" />
+
 ## Theory
 
 The hybrid exchange-correlation energy is

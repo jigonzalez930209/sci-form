@@ -12,6 +12,8 @@ flowchart LR
     D --> E
 ```
 
+<SvgDiagram src="/svg/transition-state-theory-flow.svg" alt="Harmonic transition-state theory rate" />
+
 ## Equations
 
 The forward rate uses the Eyring form with a transmission coefficient of one:

@@ -17,6 +17,8 @@ flowchart LR
     H -- yes --> I[Metallocene]
 ```
 
+<SvgDiagram src="/svg/hapticity-flow.svg" alt="Hapticity detection for metal–ring interactions" />
+
 ## Method
 
 1. Ring atoms are found with a DFS cycle detection over the bond list.

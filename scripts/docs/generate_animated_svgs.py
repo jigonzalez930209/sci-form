@@ -1345,6 +1345,9 @@ def main() -> None:
     diagram_benchmarks_success()
     diagram_ani_architecture()
     diagram_hf3c_architecture()
+    # One pipeline diagram per algorithm page that has no bespoke figure
+    import algorithm_flow_svgs
+    algorithm_flow_svgs.main()
 
 
 
@@ -3744,7 +3747,7 @@ def diagram_ani_architecture() -> None:
     slug = "ani-architecture"
     begin(slug)
     b = [element_defs(slug)]
-    b.append(text(550, 30, "ANI inference in sci-form: per-atom AEV (4032 values) → element network → E = Σ Eᵢ", size=15, weight=700))
+    b.append(text(550, 30, "ANI-2x in sci-form: per-atom AEV (1008 values) → 8-member ensemble → E = mean + Σ SAE", size=15, weight=700))
     W, H, Y = 196, 270, 54
     cards = [("1", "Cell-list neighbors", "var(--sf-accent)"), ("2", "Radial AEV", "var(--sf-accent2)"), ("3", "Angular AEV", "var(--sf-violet)"), ("4", "Element network", "var(--sf-warm)"), ("5", "Energy + forces", "var(--sf-rose)")]
     xs = stage_row(b, 24, Y, W, H, 18, cards)
@@ -3758,28 +3761,28 @@ def diagram_ani_architecture() -> None:
             b.append(path(f"M{cx},{cy} L{px_:.1f},{py_:.1f}", stroke="var(--sf-accent)", sw=1, dash="3 3"))
         b.append(atom_ball(slug, px_, py_, el, 7 if el != "H" else 5, label=False))
     b.append(atom_ball(slug, cx, cy, "C", 10))
-    b.append(text(cx - 40, cy + 78, "R_c = 5.2 Å", size=9.5, fill="var(--sf-accent)", weight=700))
-    b.append(text(x + W / 2, Y + 226, "src/ani/neighbor.rs", size=9.5, weight=600, mono=True))
+    b.append(text(cx - 40, cy + 78, "R_c = 5.1 Å", size=9.5, fill="var(--sf-accent)", weight=700))
+    b.append(text(x + W / 2, Y + 226, "crates/qm/src/ani/neighbor.rs", size=9.5, weight=600, mono=True))
     b.append(text(x + W / 2, Y + 246, "atoms outside R_c ignored", **CAPTION))
     # 2 radial
     x = xs[1]
-    for k in range(8):
-        rs = 0.9 + k * 0.55
-        pts = [(x + 20 + r * 30, Y + 180 - 110 * math.exp(-16 * (r - rs) ** 2) * 0.5 * (math.cos(math.pi * r / 5.2) + 1)) for r in [i * 0.05 for i in range(105)]]
+    for k in range(16):
+        rs = 0.8 + k * 0.26875
+        pts = [(x + 20 + r * 30, Y + 180 - 110 * math.exp(-19.7 * (r - rs) ** 2) * 0.5 * (math.cos(math.pi * r / 5.1) + 1)) for r in [i * 0.05 for i in range(103)]]
         b.append(path("M" + " L".join(f"{a:.1f},{c:.1f}" for a, c in pts), stroke="var(--sf-accent2)", sw=1.4, opacity=0.8))
     b.append(path(f"M{x+20},{Y+180} L{x+178},{Y+180}", sw=1))
     b.append(text(x + 178, Y + 194, "r (Å)", size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
-    b.append(text(x + W / 2, Y + 226, "7 species × (8 η × 8 Rₛ) = 448", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 246, "Gaussians × cosine cutoff f_c(r)", **CAPTION))
+    b.append(text(x + W / 2, Y + 226, "7 species × 16 Rₛ = 112", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 246, "η_R = 19.7, cosine cutoff f_c(r)", **CAPTION))
     # 3 angular
     x = xs[2]; cx, cy = x + 98, Y + 140
     b.append(path(f"M{cx-50},{cy-50} L{cx},{cy} L{cx+56},{cy-40}", stroke="var(--sf-ink)", sw=2))
     b.append(path(f"M{cx-20},{cy-20} A28,28 0 0 1 {cx+23},{cy-16}", stroke="var(--sf-violet)", sw=1.8))
     b.append(text(cx + 2, cy - 34, "θ", size=12, fill="var(--sf-violet)", weight=700))
     b.append(atom_ball(slug, cx, cy, "C", 10)); b.append(atom_ball(slug, cx - 50, cy - 50, "O", 8, label=False)); b.append(atom_ball(slug, cx + 56, cy - 40, "H", 6))
-    b.append(text(x + W / 2, Y + 206, "28 species pairs (lo ≤ hi)", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 226, "× 4 η × 4 Rₛ × 1 ζ × 8 θₛ = 3584", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 246, "448 + 3584 = 4032 per atom", size=9.5, fill="var(--sf-violet)", weight=700))
+    b.append(text(x + W / 2, Y + 206, "28 species pairs, R_c = 3.5 Å", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 226, "× 8 Rₛ × 4 θₛ = 896", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 246, "112 + 896 = 1008 per atom", size=9.5, fill="var(--sf-violet)", weight=700))
     # 4 network per element
     x = xs[3]
     layers = [5, 4, 3, 1]
@@ -3795,21 +3798,21 @@ def diagram_ani_architecture() -> None:
             b.append(circle(x + 40 + li * 40, Y + 130 + (j - (n - 1) / 2) * 24, 6, fill="var(--sf-warm)" if li < 3 else "var(--sf-rose)"))
     b.append(text(x + 40, Y + 76, "AEV", size=8.5, fill="var(--sf-muted)"))
     b.append(text(x + 160, Y + 116, "Eᵢ", size=10, fill="var(--sf-rose)", weight=700))
-    b.append(text(x + W / 2, Y + 206, "one net per element (H, C, N, O…)", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 226, "CELU / GELU activations", **CAPTION))
-    b.append(text(x + W / 2, Y + 246, "in-tree weights: random test model", size=9.5, fill="var(--sf-rose)", weight=600))
+    b.append(text(x + W / 2, Y + 206, "one net per element (H C N O S F Cl)", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 226, "e.g. H: 1008-256-192-160-1, CELU(α=0.1)", **CAPTION))
+    b.append(text(x + W / 2, Y + 246, "× 8 ensemble members", size=9.5, fill="var(--sf-rose)", weight=600))
     # 5 energy + forces
     x = xs[4]
-    b.append(text(x + W / 2, Y + 80, "E = Σᵢ Eᵢ(AEVᵢ)", size=12, weight=700))
+    b.append(text(x + W / 2, Y + 80, "E = ⟨Σᵢ Eᵢ⟩₈ + Σᵢ SAEᵢ", size=12, weight=700))
     b.append(text(x + W / 2, Y + 112, "Fᵢ = −∂E/∂Rᵢ", size=12, weight=700))
     b.append(text(x + W / 2, Y + 138, "backward through the net", size=9.5, weight=500))
-    b.append(text(x + W / 2, Y + 156, "and through the AEV (gradients.rs)", size=9.5, weight=500))
-    b.append(rect(x + 14, Y + 180, W - 28, 74, rx=9, fill="var(--sf-soft)", stroke="var(--sf-rose)", sw=1))
-    b.append(text(x + W / 2, Y + 200, "ANI-2x .netFormat weights", size=9.5, fill="var(--sf-rose)", weight=700))
-    b.append(text(x + W / 2, Y + 218, "cannot be loaded; outputs of", size=9, weight=500))
-    b.append(text(x + W / 2, Y + 234, "make_test_model are not", size=9, weight=500))
-    b.append(text(x + W / 2, Y + 250, "physically meaningful", size=9, weight=500))
-    write(slug, 1100, 344, "".join(b), label="ANI inference: a 5.2 angstrom cell-list cutoff, 448 radial and 3584 angular AEV entries per atom, per-element networks summed to the energy, analytic forces by back-propagation, and the caveat that only a random test model ships in-tree.")
+    b.append(text(x + W / 2, Y + 156, "and through the AEV (engine.rs)", size=9.5, weight=500))
+    b.append(rect(x + 14, Y + 180, W - 28, 74, rx=9, fill="var(--sf-soft)", stroke="var(--sf-accent2)", sw=1))
+    b.append(text(x + W / 2, Y + 200, "trained TorchANI weights", size=9.5, fill="var(--sf-accent2)", weight=700))
+    b.append(text(x + W / 2, Y + 218, "ani2x-weights-1, SHA-256 pinned", size=9, weight=500))
+    b.append(text(x + W / 2, Y + 234, "parity: 3.4e-13 Ha (energy),", size=9, weight=500))
+    b.append(text(x + W / 2, Y + 250, "1.5e-9 Ha/Å (forces)", size=9, weight=500))
+    write(slug, 1100, 344, "".join(b), label="ANI-2x inference: cell-list neighbours within 5.1 angstrom, 112 radial and 896 angular AEV entries per atom (3.5 angstrom angular cutoff), per-element CELU networks averaged over an 8-member ensemble plus self-atomic energies, and analytic forces by back-propagation; trained TorchANI weights match TorchANI to 3.4e-13 Ha.")
 
 
 def diagram_hf3c_architecture() -> None:

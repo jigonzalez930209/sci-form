@@ -10,6 +10,8 @@ relaxation, viewer demos), not for production thermodynamic sampling.
 >
 > **Feature.** Core.
 
+<SvgDiagram src="/svg/molecular-dynamics-flow.svg" alt="Exploratory MD: velocity Verlet on UFF" />
+
 ## NVE propagation
 
 For Cartesian coordinate $x_i$, velocity $v_i$ and mass $m_i$,

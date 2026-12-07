@@ -4,6 +4,8 @@
 keeps one representative per Butina RMSD cluster. It is the cheapest way to
 answer "what conformers exist?" without a full force-field search.
 
+<SvgDiagram src="/svg/conformer-ensembles-flow.svg" alt="embed_diverse: several embeddings, one representative per RMSD cluster" />
+
 ## Pipeline
 
 ```mermaid

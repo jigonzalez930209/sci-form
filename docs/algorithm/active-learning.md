@@ -13,6 +13,8 @@ can use it. The existing Random Forest already exposes both through
 > **Feature.** Core since 2.2.0; `alpha-active-learning` remains as an empty
 > compatibility alias.
 
+<SvgDiagram src="/svg/active-learning-flow.svg" alt="Conformal intervals and query-by-committee acquisition" />
+
 ## Why conformal calibration
 
 An ensemble standard deviation is not a coverage guarantee. Conformal prediction

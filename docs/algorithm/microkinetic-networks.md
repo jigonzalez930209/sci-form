@@ -14,6 +14,8 @@ flowchart LR
     E --> G[Steady-state check]
 ```
 
+<SvgDiagram src="/svg/microkinetic-networks-flow.svg" alt="Microkinetic networks: mass-action ODEs from HTST rates" />
+
 ## Network configuration
 
 The `--network` option accepts inline JSON or a file path:

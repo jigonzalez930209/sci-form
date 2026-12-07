@@ -14,6 +14,8 @@ flowchart LR
     F --> G[Per-atom and total SASA]
 ```
 
+<SvgDiagram src="/svg/surface-area-flow.svg" alt="Solvent-accessible surface: Shrake–Rupley" />
+
 ## Method
 
 For each atom $i$ with van der Waals radius $r_i$ and probe radius $r_p$, the

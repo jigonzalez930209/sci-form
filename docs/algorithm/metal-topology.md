@@ -10,6 +10,8 @@ molecular graph.
 >
 > **Feature.** Core.
 
+<SvgDiagram src="/svg/metal-topology-flow.svg" alt="compute_topology: transition-metal coordination geometry" />
+
 ## Detection
 
 For each transition-metal atom $M$, a neighbour $L$ is considered coordinated

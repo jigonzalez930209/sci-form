@@ -14,6 +14,8 @@ flowchart LR
     E --> F[Total spread, anisotropy, directional, kurtosis]
 ```
 
+<SvgDiagram src="/svg/whim-flow.svg" alt="WHIM descriptors: weighted covariance of the conformer" />
+
 ## Definitions
 
 With atom weights $w_i$ (unit, mass, van der Waals volume, electronegativity

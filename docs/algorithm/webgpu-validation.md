@@ -7,6 +7,8 @@ comparisons and fills `window.__SCI_FORM_WEBGPU_REPORT__` for the Playwright
 runner.
 :::
 
+<SvgDiagram src="/svg/webgpu-validation-flow.svg" alt="WebGPU validation harness" />
+
 ## Artifacts
 
 | Artifact | Path | State |

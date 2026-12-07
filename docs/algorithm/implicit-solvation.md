@@ -14,6 +14,8 @@ flowchart LR
     F --> E
 ```
 
+<SvgDiagram src="/svg/implicit-solvation-flow.svg" alt="Implicit solvation: non-polar SASA + Generalized Born" />
+
 ## Non-polar term
 
 The non-polar contribution uses the solvent-accessible surface and per-element

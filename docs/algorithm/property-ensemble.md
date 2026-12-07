@@ -4,6 +4,8 @@ The `ensemble` command is a fast, transparent set of proxy models for drug-like
 properties. It is not a trained graph neural network; every value is a
 deterministic function of 2D descriptors.
 
+<SvgDiagram src="/svg/property-ensemble-flow.svg" alt="ensemble: transparent proxy models for drug-like properties" />
+
 ## Pipeline
 
 ```mermaid

@@ -12,6 +12,8 @@ charges, and the MM-MM point-charge term is added.
 >
 > **Feature.** `alpha-qmmm` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/qmmm-flow.svg" alt="QM/MM with mechanical embedding" />
+
 ## Why mechanical embedding first
 
 Electrostatic embedding adds the MM point charges to the QM Hamiltonian:

@@ -12,6 +12,8 @@ documented in [VCD and ROA](/algorithm/vcd-roa).
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/raman-flow.svg" alt="Raman activities for UFF normal modes" />
+
 ## Why a response polarizability
 
 IR intensities need the derivative of the dipole moment along a normal mode.

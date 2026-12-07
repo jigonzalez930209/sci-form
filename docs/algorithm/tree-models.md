@@ -14,6 +14,8 @@ flowchart LR
     D --> E
 ```
 
+<SvgDiagram src="/svg/tree-models-flow.svg" alt="Deterministic tree regressors: random forest and gradient boosting" />
+
 ## Random Forest
 
 Each tree is trained on a bootstrap sample of the rows. `sample_fraction`

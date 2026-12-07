@@ -12,6 +12,8 @@ the solvent term comes from the existing ALPB model.
 >
 > **Feature.** `alpha-redox-pka` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/redox-pka-flow.svg" alt="pKa and redox potentials from a thermodynamic cycle" />
+
 ## Why an explicit pair
 
 Automatic protonation-site enumeration and automatic redox-state assignment are

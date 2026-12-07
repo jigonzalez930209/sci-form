@@ -11,6 +11,8 @@ are documented follow-ups.
 >
 > **Feature.** `alpha-epr` (included in `alpha-v2`).
 
+<SvgDiagram src="/svg/epr-flow.svg" alt="EPR: isotropic Fermi-contact hyperfine coupling from UHF" />
+
 ## Fermi-contact coupling
 
 For a nucleus `A`, the isotropic hyperfine coupling is proportional to the
