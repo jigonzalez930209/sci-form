@@ -6,31 +6,6 @@ deterministic function of 2D descriptors.
 
 <SvgDiagram src="/svg/property-ensemble-flow.svg" alt="ensemble: transparent proxy models for drug-like properties" />
 
-## Pipeline
-
-```mermaid
-flowchart LR
-    A[SMILES] --> B[2D descriptors]
-    B --> C[Three LogP models]
-    C --> D[Consensus LogP + std]
-    B --> E[ESOL-like solubility]
-    B --> F[TPSA / Veber]
-    B --> G{Acidic group?}
-    G -- yes --> H[pKa acidic]
-    G -- no --> I[null]
-    B --> J{Nitrogen present?}
-    J -- yes --> K[pKa basic]
-    J -- no --> L[null]
-    D --> M[BBB score]
-    F --> M
-    M --> N[Confidence]
-    H --> O[EnsembleResult]
-    I --> O
-    K --> O
-    L --> O
-    N --> O
-```
-
 ## Fields
 
 | Field | Meaning |

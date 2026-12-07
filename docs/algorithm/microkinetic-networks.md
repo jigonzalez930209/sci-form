@@ -4,16 +4,6 @@
 `extract-kinetics-diagnostics` integrate a mass-action network built from
 HTST rates.
 
-```mermaid
-flowchart LR
-    A[Species + elementary steps] --> B[HTST forward/reverse rates]
-    B --> C[Mass-action derivatives]
-    C --> D[Adaptive RK4]
-    D --> E[Trace frames]
-    E --> F[Diagnostics]
-    E --> G[Steady-state check]
-```
-
 <SvgDiagram src="/svg/microkinetic-networks-flow.svg" alt="Microkinetic networks: mass-action ODEs from HTST rates" />
 
 ## Network configuration

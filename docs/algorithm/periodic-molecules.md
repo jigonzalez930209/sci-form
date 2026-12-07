@@ -5,17 +5,6 @@ space groups and a periodic molecular-graph builder. Together they cover the
 two common entry points for crystal data: **symmetry metadata** and an explicit
 **fractional-coordinate geometry with bonds across cell boundaries**.
 
-```mermaid
-flowchart LR
-    A["ITC number or Hermann–Mauguin symbol"] --> B[SpaceGroup lookup]
-    B --> C["number · symbol · crystal system<br/>lattice type · point group · operations"]
-    C --> D["generate_equivalent_positions(site)<br/>(Rust)"]
-    E["elements + fractional coords + cell"] --> F[frac_to_cart]
-    F --> G["pair distances over images<br/>(-1,0,+1)³"]
-    G --> H["bonds with image + distance + order"]
-    H --> I[PeriodicMolecule]
-```
-
 <SvgDiagram src="/svg/periodic-molecules-flow.svg" alt="Space groups and periodic molecular graphs" />
 
 ## Space groups

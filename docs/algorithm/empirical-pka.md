@@ -12,21 +12,6 @@ ranked list of graph environments with coarse pKa estimates.
 
 ## Pipeline
 
-```mermaid
-flowchart LR
-    A[SMILES] --> B[Parse molecular graph]
-    B --> C[Gasteiger charges]
-    C --> D{Acidic environment?}
-    D -- yes --> E[Acidic site + pKa]
-    D -- no --> F{Basic environment?}
-    F -- yes --> G[Basic site + pKa]
-    F -- no --> H[No site]
-    E --> I[Sort acidic ascending]
-    G --> J[Sort basic descending]
-    I --> K[EmpiricalPkaResult]
-    J --> K
-```
-
 Each atom is tested once against the acidic rules and once against the basic
 rules. A molecule can therefore return one acidic and one basic site on
 different atoms, as imidazole does.

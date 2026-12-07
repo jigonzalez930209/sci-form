@@ -6,20 +6,6 @@ answer "what conformers exist?" without a full force-field search.
 
 <SvgDiagram src="/svg/conformer-ensembles-flow.svg" alt="embed_diverse: several embeddings, one representative per RMSD cluster" />
 
-## Pipeline
-
-```mermaid
-flowchart LR
-    A[SMILES] --> B[Seed base..base+n-1]
-    B --> C[N independent embeddings]
-    C --> D{Any success?}
-    D -- no --> E[Return error records]
-    D -- yes --> F[Pairwise Kabsch RMSD]
-    F --> G[Butina neighbour lists]
-    G --> H[Cluster centroids]
-    H --> I[Diverse ensemble]
-```
-
 ## Seeds and attempts
 
 `n_conformers` is the number of attempts, not a promise of that many output

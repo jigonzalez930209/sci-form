@@ -5,16 +5,6 @@ built-in group-frequency table and, optionally, the normal-mode
 displacements. It is the standalone version of the assignment used by
 `ir-spectrum-broadened`.
 
-```mermaid
-flowchart LR
-    A[Frequencies] --> B[Frequency range table]
-    C[Elements] --> D{Group possible?}
-    B --> D
-    E[Mode displacements] --> F{Dominant atoms match?}
-    D --> F
-    F --> G[Group matches + confidence]
-```
-
 <SvgDiagram src="/svg/ir-peak-assignment-flow.svg" alt="assign-peaks: wavenumbers → functional groups" />
 
 ## Matching

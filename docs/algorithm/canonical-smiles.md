@@ -6,21 +6,6 @@ different input orders and stabilise fixtures.
 
 <SvgDiagram src="/svg/canonical-smiles-flow.svg" alt="Canonical SMILES: one deterministic string per molecular graph" />
 
-## Pipeline
-
-```mermaid
-flowchart LR
-    A[Molecule graph] --> B[Initial invariants]
-    B --> C[Weisfeiler-Lehman refinement]
-    C --> D{Equivalent atoms?}
-    D -- yes --> E[Individualisation]
-    E --> C
-    D -- no --> F[Choose lexicographically smallest start]
-    F --> G[DFS traversal + ring closures]
-    G --> H[Canonical SMILES]
-    H --> I[Re-parse and compare]
-```
-
 ## Invariants include bond order
 
 The initial rank combines atomic number, degree, bond-order sum, hydrogen

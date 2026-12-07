@@ -4,15 +4,6 @@ The radial distribution function (RDF) descriptor summarises the distribution
 of pairwise distances in a conformer. `sci-form rdf` samples a radial grid and
 smooths each pair distance with a Gaussian.
 
-```mermaid
-flowchart LR
-    A[Elements + coordinates] --> B[All atom pairs]
-    B --> C[Pair distances]
-    C --> D[Gaussian smoothing beta]
-    D --> E[Weighted RDF curves]
-    E --> F[Unweighted, mass, EN, charge]
-```
-
 <SvgDiagram src="/svg/rdf-descriptors-flow.svg" alt="RDF descriptor: smoothed pair-distance distribution" />
 
 ## Formula

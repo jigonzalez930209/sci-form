@@ -5,17 +5,6 @@ steepest-descent engine. The energy and forces come from the UFF force field
 built from the SMILES; UFF evaluates in kcal/mol and the command reports eV
 and eV/Å.
 
-```mermaid
-flowchart LR
-    A[SMILES + coordinates] --> B[UFF energy and gradients]
-    B --> C{Max force < force_tol?}
-    C -- yes --> D[Converged]
-    C -- no --> E[BFGS or steepest-descent step]
-    E --> F[Cap at max_step]
-    F --> G[Optional minimum-image wrap]
-    G --> B
-```
-
 <SvgDiagram src="/svg/framework-optimization-flow.svg" alt="optimize-framework: UFF geometry relaxation" />
 
 ## Optimizers

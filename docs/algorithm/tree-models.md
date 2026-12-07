@@ -5,15 +5,6 @@ models. They are used by the `train-random-forest` and
 `train-gradient-boosting` CLI commands and the matching Rust/Python/WASM
 functions.
 
-```mermaid
-flowchart LR
-    A[Feature matrix + targets] --> B[Regression tree]
-    B --> C[Random Forest: bootstrap + average]
-    B --> D[Gradient Boosting: residual stages]
-    C --> E[Predictions + train RMSE]
-    D --> E
-```
-
 <SvgDiagram src="/svg/tree-models-flow.svg" alt="Deterministic tree regressors: random forest and gradient boosting" />
 
 ## Random Forest

@@ -4,17 +4,6 @@
 and doubles (CISD) on top of an internal STO-3G restricted Hartree–Fock
 reference.
 
-```mermaid
-flowchart LR
-    A[Geometry] --> B[RHF / STO-3G]
-    B --> C[Canonical orbitals + MO ERIs]
-    C --> D[Reference, singles, doubles determinants]
-    D --> E[CI matrix]
-    E --> F[Diagonalise]
-    F --> G[Ground-state correlation]
-    F --> H[Excited states]
-```
-
 <SvgDiagram src="/svg/configuration-interaction-flow.svg" alt="CISD excited states on a closed-shell RHF/STO-3G reference" />
 
 ## Pipeline

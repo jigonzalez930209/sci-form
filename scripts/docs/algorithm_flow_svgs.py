@@ -119,7 +119,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     "implicit-solvation": ("Implicit solvation: non-polar SASA + Generalized Born", [
         ("SASA", ["Shrake–Rupley", "probe 1.4 Å"]),
         ("Non-polar", ["ΔG_np = Σ σ_i A_i", "per-element ASP"]),
-        ("Born radii", ["effective R_i", "per atom"]),
+        ("Born radii", ["HCT/OBC analytic", "effective R_i per atom"]),
         ("GB", ["Still kernel f_ij", "ΔG_GB = −½(1/ε_in − 1/ε_out) Σ q q / f"]),
     ], "The GB term needs per-atom charges; without them only the surface term is reported."),
     "ir-peak-assignment": ("assign-peaks: wavenumbers → functional groups", [

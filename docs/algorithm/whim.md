@@ -5,15 +5,6 @@ shape and mass distribution of a conformer through the moments of its
 atom-weighted covariance matrix. They are invariant to translation and
 rotation.
 
-```mermaid
-flowchart LR
-    A[Elements + coordinates + weighting] --> B[Weighted centroid]
-    B --> C[Weighted covariance]
-    C --> D[Eigenvalues lambda]
-    D --> E[nu, gamma, eta]
-    E --> F[Total spread, anisotropy, directional, kurtosis]
-```
-
 <SvgDiagram src="/svg/whim-flow.svg" alt="WHIM descriptors: weighted covariance of the conformer" />
 
 ## Definitions

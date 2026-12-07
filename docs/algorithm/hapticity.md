@@ -5,18 +5,6 @@ coordinates. It reports the ring atoms coordinated to each transition metal,
 the hapticity $\eta$ (number of contiguous ring atoms) and whether the system
 is a metallocene.
 
-```mermaid
-flowchart LR
-    A[Bonds] --> B[Ring atoms]
-    C[Metal + coordinates] --> D{Distance < r_M + r_C + 0.8 Å?}
-    B --> D
-    D --> E[Coordinated ring atoms]
-    E --> F[Contiguous groups]
-    F --> G[eta and centroid]
-    G --> H{Two eta-5 rings on one metal?}
-    H -- yes --> I[Metallocene]
-```
-
 <SvgDiagram src="/svg/hapticity-flow.svg" alt="Hapticity detection for metal–ring interactions" />
 
 ## Method

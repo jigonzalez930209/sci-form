@@ -5,16 +5,6 @@ molecular influence matrix with the molecular graph. They describe how each
 atom contributes to the overall shape and how that influence decays with
 topological distance.
 
-```mermaid
-flowchart LR
-    A[Coordinates] --> B[Centered X]
-    B --> C[Leverages from X X+]
-    D[Bonds] --> E[Topological distances]
-    C --> F[HAT and R autocorrelations]
-    E --> F
-    F --> G[Totals and information]
-```
-
 <SvgDiagram src="/svg/getaway-flow.svg" alt="GETAWAY: molecular influence matrix + topology" />
 
 ## Influence matrix and leverages

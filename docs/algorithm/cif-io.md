@@ -4,15 +4,6 @@
 used by the materials tools; `write-cif` serialises that JSON back to CIF.
 The path `-` reads standard input.
 
-```mermaid
-flowchart LR
-    A[CIF text] --> B[parse-cif]
-    B --> C[JSON structure]
-    C --> D[write-cif]
-    D --> E[CIF text]
-    C --> F[periodic-molecule / assembly]
-```
-
 <SvgDiagram src="/svg/cif-io-flow.svg" alt="CIF round trip: parse-cif → JSON structure → write-cif" />
 
 ## Parsed fields

@@ -14,20 +14,6 @@ edges and converts the result into a kMC configuration.
 > **Feature.** Core since 2.1.0; `alpha-reaction-network` remains as an empty
 > compatibility alias.
 
-```mermaid
-flowchart LR
-    A[Initial species] --> B[Template/SMIRKS rules]
-    B --> C[BFS closure]
-    C --> D[Canonical species]
-    D --> E[Directed edges + barriers]
-    E --> F[kMC configuration]
-    E --> G[Mean-field ODE]
-    F --> H[kMC trace]
-    G --> I[ODE trace]
-    H --> J[Compare populations]
-    I --> J
-```
-
 <SvgDiagram src="/svg/reaction-networks-flow.svg" alt="Rule-based reaction network discovery" />
 
 ## Why explicit rules

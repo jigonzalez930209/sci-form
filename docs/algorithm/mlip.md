@@ -12,18 +12,10 @@ that a random or test-weight model is a production potential.
 >
 > **Feature.** `alpha-mlip` (included in `alpha-v2`).
 
-```mermaid
-flowchart LR
-    A[Manifest: elements, cutoff, license, unit] --> B[Validate manifest]
-    B --> C[Register model]
-    C --> D[Evaluate elements + positions + optional cell]
-    D --> E[Check coverage, cell, stress flag]
-    E --> F[Convert eV to kcal/mol at boundary]
-    F --> G[Validate energy/force/stress shapes and finiteness]
-    G --> H[MlipResult]
-```
-
 <SvgDiagram src="/svg/mlip-flow.svg" alt="MLIP contract: a user-supplied universal potential" />
+
+This contract is for models you supply. For a trained potential that ships
+with sci-form, see [ANI-2x](/guide/ani2x) (H, C, N, O, F, S, Cl).
 
 ## Root entry point
 

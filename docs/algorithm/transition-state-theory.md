@@ -3,15 +3,6 @@
 `htst-rate` evaluates a harmonic transition-state-theory rate from an
 activation free energy and a reaction free energy.
 
-```mermaid
-flowchart LR
-    A[Delta G‡, Delta G_rxn, T] --> B[Eyring forward rate]
-    A --> C[Equilibrium constant]
-    C --> D[Reverse rate = forward / K]
-    B --> E[Rate pair]
-    D --> E
-```
-
 <SvgDiagram src="/svg/transition-state-theory-flow.svg" alt="Harmonic transition-state theory rate" />
 
 ## Equations

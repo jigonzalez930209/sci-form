@@ -4,16 +4,6 @@ The solvent-accessible surface is the surface traced by the centre of a probe
 sphere rolled over the molecule. `sci-form sasa` computes it with the
 Shrake-Rupley point-sampling algorithm.
 
-```mermaid
-flowchart LR
-    A[Elements + coordinates] --> B[vdW radius + probe]
-    B --> C[Sphere of 960 points per atom]
-    C --> D{Point buried by another atom?}
-    D -- yes --> E[Discard]
-    D -- no --> F[Accessible area]
-    F --> G[Per-atom and total SASA]
-```
-
 <SvgDiagram src="/svg/surface-area-flow.svg" alt="Solvent-accessible surface: Shrake–Rupley" />
 
 ## Method

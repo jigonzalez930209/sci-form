@@ -8,18 +8,6 @@ sci-form provides three reaction-path primitives:
 | `neb-energy` | single-point energy with any NEB-capable backend |
 | `neb-gradient` | single-point energy plus the gradient of that same backend |
 
-```mermaid
-flowchart LR
-    A[Reactant coords] --> C[Linear interpolation]
-    B[Product coords] --> C
-    C --> D[Internal images]
-    D --> E[Backend energy + gradient]
-    E --> F[Spring-coupled Euler step]
-    F --> G[Clamped displacement]
-    G --> D
-    D --> H[Path energies]
-```
-
 <SvgDiagram src="/svg/neb-paths-flow.svg" alt="Reaction-path primitives: interpolate, relax with springs" />
 
 ## Simplified NEB

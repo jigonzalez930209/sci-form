@@ -12,21 +12,6 @@ given pressure and temperature?
 > **Feature.** Core since 2.1.0; `alpha-gcmc` remains as an empty
 > compatibility alias.
 
-```mermaid
-flowchart LR
-    A[Framework CIF/JSON] --> B[GcmcFramework]
-    C[Guest model + critical constants] --> B
-    B --> D[GCMC move loop]
-    D --> E[Insertion/deletion with PR fugacity]
-    D --> F[Translation/rotation]
-    E --> G[LJ + Ewald energy]
-    F --> G
-    G --> H[Metropolis acceptance]
-    H --> D
-    D --> I[Block samples]
-    I --> J[Isotherm + standard error]
-```
-
 <SvgDiagram src="/svg/gcmc-flow.svg" alt="Grand-canonical Monte Carlo adsorption in a rigid framework" />
 
 ## Grand-canonical ensemble

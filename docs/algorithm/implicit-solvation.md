@@ -4,16 +4,6 @@
 terms: a non-polar surface term and, when per-atom charges are supplied, a
 Generalized Born (GB) electrostatic term.
 
-```mermaid
-flowchart LR
-    A[Geometry] --> B[SASA per atom]
-    B --> C[Non-polar: sum sigma_i A_i]
-    A --> D[Born radii HCT/OBC]
-    C --> E[Total]
-    D --> F[GB electrostatic]
-    F --> E
-```
-
 <SvgDiagram src="/svg/implicit-solvation-flow.svg" alt="Implicit solvation: non-polar SASA + Generalized Born" />
 
 ## Non-polar term
