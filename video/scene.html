@@ -1,0 +1,561 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#05070c;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script src="data/data.js"></script>
+<script>
+// ============================================================================
+//  sci-form — "One line of text" — deterministic frame renderer.
+//  window.render(t) draws the frame at time t (seconds). All chemistry values
+//  come from data/data.js, produced by gather.py running the real library.
+// ============================================================================
+const W = 1080, H = 1350;
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const SANS = '"Nimbus Sans", "Liberation Sans", "DejaVu Sans", sans-serif';
+const MONO = '"DejaVu Sans Mono", "Liberation Mono", monospace';
+const C = { bg: '#05070c', ink: '#eef3ff', dim: '#7d8aa5', faint: '#2a3347',
+  cyan: '#5ef2ff', mag: '#ff4fd8', amber: '#ffb547', lime: '#9dff6a', red: '#ff5470', blue: '#4f8bff' };
+const EL = { 1: ['#dfe6f2', 0.31], 6: ['#7f8aa0', 0.47], 7: ['#4f7dff', 0.45], 8: ['#ff4d64', 0.44], 9: ['#7dff9a', .4], 16: ['#ffd44f', .6], 17: ['#5dff7a', .6] };
+const SYM = { 1: 'H', 6: 'C', 7: 'N', 8: 'O' };
+
+// ---------- math / easing ----------
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eio = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const eout = t => 1 - Math.pow(1 - t, 3);
+const eback = t => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgba(h, a) { const [r, g, b] = hex2rgb(h); return `rgba(${r},${g},${b},${a})`; }
+function mix(h1, h2, t) { const a = hex2rgb(h1), b = hex2rgb(h2); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`; }
+
+// ---------- data adapters ----------
+const D = window.D;
+function mol(elements, coords, bonds) {
+  const n = elements.length, P = [];
+  for (let i = 0; i < n; i++) P.push([coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]]);
+  const c = P.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, s[2] + p[2] / n], [0, 0, 0]);
+  return { el: elements, P: P.map(p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]]), B: bonds.map(b => [b[0], b[1], String(b[2] || 'SINGLE').toUpperCase()]) };
+}
+const HERO = mol(D.hero.elements, D.hero.coords, D.hero.bonds);
+const ENS = D.ensemble.confs.map(cf => mol(D.ensemble.elements, cf, D.ensemble.bonds));
+// align ensemble frames by principal axes is overkill; Kabsch already applied in gather.
+
+// ---------- canvas helpers ----------
+function txt(s, x, y, { size = 40, font = SANS, weight = 400, color = C.ink, align = 'left', alpha = 1, spacing = 0, base = 'alphabetic' } = {}) {
+  X.save(); X.globalAlpha *= alpha; X.font = `${weight} ${size}px ${font}`; X.fillStyle = color; X.textAlign = align; X.textBaseline = base;
+  if (spacing) X.letterSpacing = spacing + 'px';
+  X.fillText(s, x, y); X.restore();
+}
+function tw(s, size, font = SANS, weight = 400, spacing = 0) { X.save(); X.font = `${weight} ${size}px ${font}`; if (spacing) X.letterSpacing = spacing + 'px'; const w = X.measureText(s).width; X.restore(); return w; }
+function rrect(x, y, w, h, r) { X.beginPath(); X.roundRect(x, y, w, h, r); }
+function panel(x, y, w, h, a = 1, accent = C.cyan) {
+  X.save(); X.globalAlpha *= a;
+  rrect(x, y, w, h, 22); X.fillStyle = 'rgba(14,19,32,0.78)'; X.fill();
+  X.strokeStyle = 'rgba(120,150,210,0.18)'; X.lineWidth = 1.5; X.stroke();
+  const g = X.createLinearGradient(x, y, x + w, y); g.addColorStop(0, rgba(accent, .0)); g.addColorStop(.5, rgba(accent, .9)); g.addColorStop(1, rgba(accent, 0));
+  X.fillStyle = g; X.fillRect(x + 30, y, w - 60, 2); X.restore();
+}
+function chip(s, x, y, { color = C.cyan, a = 1, size = 24, fill = false } = {}) {
+  const w = tw(s, size, MONO, 600) + 32, h = size + 22;
+  X.save(); X.globalAlpha *= a; rrect(x, y, w, h, h / 2);
+  X.fillStyle = fill ? color : rgba(color, .1); X.fill(); X.strokeStyle = rgba(color, .6); X.lineWidth = 1.5; X.stroke(); X.restore();
+  txt(s, x + 16, y + h / 2 + 1, { size, font: MONO, weight: 600, color: fill ? C.bg : color, alpha: a, base: 'middle' });
+  return w;
+}
+
+// ---------- 3D molecule renderer ----------
+function rot(p, ry, rx, rz = 0) {
+  let [x, y, z] = p;
+  let c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+  c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(rx); s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+  return [x, y, z];
+}
+function project(M, o) {
+  const f = 22;
+  return M.P.map((p, i) => {
+    let q = p;
+    if (o.from) q = [lerp(o.from[i][0], p[0], o.morph), lerp(o.from[i][1], p[1], o.morph), lerp(o.from[i][2], p[2], o.morph)];
+    if (o.explode) { const k = 1 + o.explode; q = [q[0] * k, q[1] * k, q[2] * k]; }
+    const r = rot(q, o.ry || 0, o.rx || 0, o.rz || 0);
+    const sc = f / (f - r[2]);
+    return [o.cx + r[0] * o.scale * sc, o.cy - r[1] * o.scale * sc, r[2], sc];
+  });
+}
+function drawMol(M, o) {
+  const S = project(M, o), a = o.alpha ?? 1;
+  const color = i => o.colorFn ? o.colorFn(i) : EL[M.el[i]][0];
+  const rad = i => EL[M.el[i]][1] * o.scale * (o.rmul ?? 0.62) * S[i][3];
+  const items = [];
+  const bp = o.bondProg ?? 1;
+  M.B.forEach((b, k) => { if (k / M.B.length <= bp) items.push({ z: (S[b[0]][2] + S[b[1]][2]) / 2 - 0.01, bond: b }); });
+  M.el.forEach((e, i) => { const ap = o.atomProg ?? 1; if (i / M.el.length <= ap) items.push({ z: S[i][2], atom: i }); });
+  items.sort((p, q) => p.z - q.z);
+  X.save(); X.globalAlpha *= a;
+  for (const it of items) {
+    const fog = clamp(0.55 + it.z * 0.09, 0.25, 1);
+    if (it.bond) {
+      const [i, j, ty] = it.bond, A = S[i], B = S[j];
+      const w = o.scale * 0.13 * (A[3] + B[3]) / 2 * (o.bw ?? 1);
+      const offs = ty === 'DOUBLE' ? [-1, 1] : ty === 'AROMATIC' ? [-0.7, 0.7] : ty === 'TRIPLE' ? [-1.6, 0, 1.6] : [0];
+      const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (const of of offs) {
+        const ox = nx * of * w * 0.9, oy = ny * of * w * 0.9;
+        const g = X.createLinearGradient(A[0], A[1], B[0], B[1]);
+        g.addColorStop(0, color(i)); g.addColorStop(.5, color(i)); g.addColorStop(.5, color(j)); g.addColorStop(1, color(j));
+        X.globalAlpha = a * fog; X.strokeStyle = g; X.lineCap = 'round';
+        X.lineWidth = offs.length > 1 ? w * 0.6 : w; X.beginPath(); X.moveTo(A[0] + ox, A[1] + oy); X.lineTo(B[0] + ox, B[1] + oy); X.stroke();
+      }
+    } else {
+      const i = it.atom, [x, y] = S[i], r = rad(i), col = color(i);
+      X.globalAlpha = a * fog;
+      if (o.glow) { const gg = X.createRadialGradient(x, y, 0, x, y, r * 3); gg.addColorStop(0, rgba(o.glowColor ? o.glowColor(i) : col.startsWith('#') ? col : '#ffffff', .35 * o.glow)); gg.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = gg; X.beginPath(); X.arc(x, y, r * 3, 0, 7); X.fill(); }
+      const g = X.createRadialGradient(x - r * .35, y - r * .4, r * .05, x, y, r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.25, col); g.addColorStop(1, '#05070c');
+      X.fillStyle = g; X.beginPath(); X.arc(x, y, r, 0, 7); X.fill();
+    }
+  }
+  X.restore();
+  return S;
+}
+
+// ---------- background ----------
+const grain = document.createElement('canvas'); grain.width = 256; grain.height = 256;
+{ const g = grain.getContext('2d'), id = g.createImageData(256, 256); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 14; } g.putImageData(id, 0, 0); }
+function background(t, hue) {
+  X.fillStyle = C.bg; X.fillRect(0, 0, W, H);
+  // drifting aurora blobs
+  const blobs = [[0.2, 0.25, C.cyan], [0.85, 0.7, C.mag], [0.5, 1.0, C.blue]];
+  blobs.forEach(([bx, by, col], k) => {
+    const x = W * (bx + 0.06 * Math.sin(t * 0.21 + k * 2)), y = H * (by + 0.05 * Math.cos(t * 0.17 + k));
+    const g = X.createRadialGradient(x, y, 0, x, y, 620); g.addColorStop(0, rgba(col, 0.085 * (hue ?? 1))); g.addColorStop(1, 'rgba(0,0,0,0)');
+    X.fillStyle = g; X.fillRect(0, 0, W, H);
+  });
+  // dot lattice
+  X.fillStyle = 'rgba(140,170,230,0.07)';
+  const off = (t * 6) % 54;
+  for (let y = -54; y < H + 54; y += 54) for (let x = 0; x < W; x += 54) X.fillRect(x + 27, y + off, 2, 2);
+}
+function finish(t) {
+  const v = X.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)');
+  X.fillStyle = v; X.fillRect(0, 0, W, H);
+  const p = X.createPattern(grain, 'repeat'); X.save(); X.translate((hash(Math.floor(t * 30)) * 256) | 0, (hash(Math.floor(t * 30) + 7) * 256) | 0); X.fillStyle = p; X.fillRect(-256, -256, W + 512, H + 512); X.restore();
+}
+
+// ---------- chapter frame (rail + header) ----------
+const CHAPTERS = ['Structure', 'Conformers', 'Quantum', 'Surfaces', 'Spectra', 'ML', 'Crystals', 'Scale', 'Everywhere'];
+function header(num, title, sub, lt, dur) {
+  const a = seg(lt, 0, .6) * (1 - seg(lt, dur - .5, dur));
+  const ap = eout(seg(lt, 0, .8));
+  txt(String(num).padStart(2, '0'), 80, 150, { size: 26, font: MONO, weight: 700, color: C.cyan, alpha: a, spacing: 4 });
+  X.save(); X.globalAlpha = a; X.fillStyle = C.cyan; X.fillRect(130, 141, 60 * ap, 2); X.restore();
+  txt(CHAPTERS[num - 1].toUpperCase(), 205, 150, { size: 22, font: MONO, weight: 600, color: C.dim, alpha: a, spacing: 6 });
+  X.save(); X.beginPath(); X.rect(0, 160, W, 100); X.clip();
+  txt(title, 80, 160 + 76 + (1 - ap) * 80, { size: 66, weight: 700, alpha: a, spacing: -1.5 });
+  X.restore();
+  txt(sub, 80, 300, { size: 29, color: C.dim, alpha: a * seg(lt, .4, 1.2) });
+}
+function rail(t, idx, a) {
+  if (a <= 0) return;
+  const x = W - 46, y0 = 380, step = 70;
+  X.save(); X.globalAlpha = a;
+  X.strokeStyle = 'rgba(140,170,230,0.15)'; X.lineWidth = 2; X.beginPath(); X.moveTo(x, y0); X.lineTo(x, y0 + step * 8); X.stroke();
+  CHAPTERS.forEach((c, i) => {
+    const on = i === idx, done = i < idx, y = y0 + i * step;
+    X.fillStyle = on ? C.cyan : done ? 'rgba(94,242,255,0.5)' : 'rgba(140,170,230,0.25)';
+    X.beginPath(); X.arc(x, y, on ? 7 : 4, 0, 7); X.fill();
+    if (on) { X.strokeStyle = rgba(C.cyan, .4); X.beginPath(); X.arc(x, y, 14 + 3 * Math.sin(t * 4), 0, 7); X.stroke(); }
+  });
+  X.restore();
+}
+function codeCard(lines, x, y, w, prog, a, lang = 'python') {
+  const lh = 36, h = lines.length * lh + 74;
+  panel(x, y, w, h, a, C.mag);
+  txt(lang, x + 26, y + 40, { size: 20, font: MONO, color: C.dim, alpha: a });
+  [C.red, C.amber, C.lime].forEach((c, i) => { X.save(); X.globalAlpha = a * .8; X.fillStyle = c; X.beginPath(); X.arc(x + w - 30 - i * 22, y + 33, 6, 0, 7); X.fill(); X.restore(); });
+  const total = lines.reduce((s, l) => s + l.length, 0); let budget = Math.floor(total * prog);
+  lines.forEach((l, i) => {
+    if (budget <= 0) return; const s = l.slice(0, budget); budget -= l.length;
+    let cx = x + 26; const cy = y + 84 + i * lh;
+    // tiny highlighter
+    const toks = s.split(/(\s+|[(),=.\[\]"'])/);
+    let inStr = false;
+    for (const tk of toks) {
+      if (!tk) continue;
+      let col = C.ink;
+      if (tk === '"' || tk === "'") { inStr = !inStr; col = C.lime; }
+      else if (inStr) col = C.lime;
+      else if (/^(import|from|as|let|const|use|fn|await|print|console)$/.test(tk)) col = C.mag;
+      else if (/^#|^\/\//.test(tk)) col = C.dim;
+      else if (/^[0-9.]+$/.test(tk)) col = C.amber;
+      else if (/^(sf|sci_form|sci_form_wasm|sci-form)$/.test(tk)) col = C.cyan;
+      txt(tk, cx, cy, { size: 24, font: MONO, color: s.trim().startsWith('#') || s.trim().startsWith('//') || s.trim().startsWith('$') && false ? C.dim : col, alpha: a });
+      cx += tw(tk, 24, MONO);
+    }
+  });
+  return h;
+}
+function counter(v, digits = 0) { return v.toFixed(digits).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function lineChart(x, y, w, h, xs, ys, { xmin, xmax, reverse = false, color = C.cyan, prog = 1, a = 1, fill = true, ticks = [], label = '', norm } = {}) {
+  xmin = xmin ?? Math.min(...xs); xmax = xmax ?? Math.max(...xs);
+  const ymax = norm ?? Math.max(...ys) * 1.08;
+  const px = v => reverse ? x + w - (v - xmin) / (xmax - xmin) * w : x + (v - xmin) / (xmax - xmin) * w;
+  const py = v => y + h - v / ymax * h;
+  X.save(); X.globalAlpha = a;
+  X.strokeStyle = 'rgba(140,170,230,0.18)'; X.lineWidth = 1.5; X.beginPath(); X.moveTo(x, y + h); X.lineTo(x + w, y + h); X.stroke();
+  ticks.forEach(tv => { const tx = px(tv); X.fillStyle = 'rgba(140,170,230,0.3)'; X.fillRect(tx, y + h, 1.5, 8); txt(String(tv), tx, y + h + 34, { size: 19, font: MONO, color: C.dim, align: 'center' }); });
+  if (label) txt(label, x + w, y + h + 66, { size: 19, font: MONO, color: C.dim, align: 'right' });
+  X.beginPath(); X.rect(reverse ? x + w * (1 - prog) : x, y - 40, w * prog, h + 41); X.clip();
+  X.beginPath(); xs.forEach((v, i) => { const X_ = px(v), Y_ = py(ys[i]); i ? X.lineTo(X_, Y_) : X.moveTo(X_, Y_); });
+  if (fill) { X.save(); X.lineTo(px(xs[xs.length - 1]), y + h); X.lineTo(px(xs[0]), y + h); X.closePath(); const g = X.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, rgba(color, .35)); g.addColorStop(1, rgba(color, 0)); X.fillStyle = g; X.fill(); X.restore(); X.beginPath(); xs.forEach((v, i) => { const X_ = px(v), Y_ = py(ys[i]); i ? X.lineTo(X_, Y_) : X.moveTo(X_, Y_); }); }
+  X.shadowColor = color; X.shadowBlur = 14; X.strokeStyle = color; X.lineWidth = 3; X.lineJoin = 'round'; X.stroke();
+  X.restore();
+  return { px, py };
+}
+
+// ============================ SCENES ========================================
+const SM = D.hero.smiles;
+const T = {}; // scene start times
+const SCENES = [];
+function scene(name, dur, fn) { const start = SCENES.length ? SCENES[SCENES.length - 1].end : 0; SCENES.push({ name, start, end: start + dur, dur, fn }); T[name] = start; }
+
+// common hero rotation
+const heroRot = t => ({ ry: 0.9 * Math.sin(t * 0.32), rx: 0.25 * Math.sin(t * 0.21), rz: 0.15 });
+
+// ---- 0. Hook: typing SMILES ----
+scene('hook', 6.5, (lt, t) => {
+  const n = Math.floor(clamp((lt - 0.8) / 2.4) * SM.length);
+  const s = SM.slice(0, n), size = 54, w = tw(SM, size, MONO, 500);
+  const x0 = (W - w) / 2, y = H / 2;
+  txt(s, x0, y, { size, font: MONO, weight: 500, color: C.ink });
+  if (Math.floor(lt * 2.2) % 2 === 0 || n < SM.length) { X.fillStyle = C.cyan; X.fillRect(x0 + tw(s, size, MONO, 500) + 4, y - 44, 4, 54); }
+  txt('One line of text.', W / 2, y - 140, { size: 34, color: C.dim, align: 'center', alpha: seg(lt, 3.2, 3.9) });
+  txt('How much chemistry can you get out of it?', W / 2, y + 120, { size: 34, color: C.ink, align: 'center', alpha: seg(lt, 4.2, 4.9), weight: 600 });
+  txt('aspirin · 21 atoms · 0 coordinates', W / 2, y + 60, { size: 22, font: MONO, color: C.cyan, align: 'center', alpha: seg(lt, 3.4, 4) * .8, spacing: 3 });
+});
+
+// ---- 1. Title: characters become atoms ----
+scene('title', 6, (lt, t) => {
+  const size = 54, w = tw(SM, size, MONO, 500), x0 = (W - w) / 2, y = H / 2;
+  const p = eio(seg(lt, 0.2, 2.0));
+  // heavy atoms in SMILES order correspond to the first 13 atoms
+  const S = project(HERO, { cx: W / 2, cy: 520, scale: 70, ...heroRot(t) });
+  let k = 0, cx = x0;
+  for (let i = 0; i < SM.length; i++) {
+    const ch = SM[i], cw = tw(ch, size, MONO, 500);
+    if (/[A-Za-z]/.test(ch) && k < 13) {
+      const tgt = S[k]; const xx = lerp(cx, tgt[0], p), yy = lerp(y - 18, tgt[1], p);
+      txt(ch.toUpperCase(), xx, yy, { size: lerp(size, 20, p), font: MONO, weight: 700, color: mix('#eef3ff', EL[HERO.el[k]][0], p), align: 'center', base: 'middle', alpha: 1 - seg(lt, 1.8, 2.3) });
+      k++;
+    } else txt(ch, cx, y, { size, font: MONO, weight: 500, alpha: 1 - seg(lt, 0, .6) });
+    cx += cw;
+  }
+  const ma = seg(lt, 1.6, 2.4);
+  if (ma > 0) drawMol(HERO, { cx: W / 2, cy: 520, scale: 70, ...heroRot(t), alpha: ma, glow: .8, explode: (1 - eout(ma)) * 0.4 });
+  const ta = eout(seg(lt, 2.4, 3.4)), out = 1 - seg(lt, 5.4, 6);
+  txt('sci-form', W / 2, 960 + (1 - ta) * 40, { size: 128, weight: 700, align: 'center', alpha: ta * out, spacing: -4 });
+  txt('Computational chemistry, from a single string.', W / 2, 1035, { size: 32, color: C.dim, align: 'center', alpha: seg(lt, 3, 3.8) * out });
+  const cs = ['Pure Rust', 'Python', 'TypeScript / WASM', 'CLI'];
+  let tot = cs.reduce((s, c) => s + tw(c, 22, MONO, 600) + 32 + 14, -14), xx = (W - tot) / 2;
+  cs.forEach((c, i) => { xx += chip(c, xx, 1090, { a: seg(lt, 3.4 + i * .15, 3.9 + i * .15) * out, size: 22, color: i ? C.cyan : C.amber }) + 14; });
+});
+
+// ---- 2. Structure ----
+scene('structure', 9, (lt, t) => {
+  header(1, 'SMILES → 3D in milliseconds', 'ETKDGv2 distance geometry with 846 CSD torsion patterns.', lt, 9);
+  const a = 1 - seg(lt, 8.4, 9);
+  // morph from flat (z=0) to real 3D
+  const flat = HERO.P.map((p, i) => [(hash(i) - .5) * 9, (hash(i + 50) - .5) * 9, (hash(i + 99) - .5) * 9]); // random start, like DG
+  const m = eio(seg(lt, 0.4, 2.6));
+  drawMol(HERO, { cx: W / 2, cy: 610, scale: 70, ...heroRot(t), from: flat, morph: m, glow: .6, alpha: a });
+  txt(m < 1 ? 'embedding…' : 'embedded ✓', W / 2, 880, { size: 22, font: MONO, color: m < 1 ? C.amber : C.lime, align: 'center', alpha: a, spacing: 3 });
+  const pa = seg(lt, 2.4, 3.2) * a;
+  panel(80, 905, 440, 170, pa, C.cyan);
+  txt(`${D.hero.embed_ms.toFixed(1)} ms`, 110, 995, { size: 64, weight: 700, color: C.cyan, alpha: pa });
+  txt('wall-clock, single thread, this exact molecule', 110, 1040, { size: 19, color: C.dim, alpha: pa });
+  panel(560, 905, 440, 170, seg(lt, 2.8, 3.6) * a, C.lime);
+  txt('0.00 %', 590, 995, { size: 64, weight: 700, color: C.lime, alpha: seg(lt, 2.8, 3.6) * a });
+  txt('of 2,000 GDB-20 molecules > 0.5 Å vs RDKit', 590, 1040, { size: 19, color: C.dim, alpha: seg(lt, 2.8, 3.6) * a });
+  codeCard(['import sci_form as sf', `m = sf.embed("${SM}")`, 'm.elements, m.coords   # Z, flat xyz (Å)'], 80, 1110, 920, seg(lt, 3.6, 6), seg(lt, 3.4, 4) * a);
+});
+
+// ---- 3. Conformers ----
+scene('conformers', 8, (lt, t) => {
+  header(2, 'Flexible? Sample it.', `Diverse conformer ensembles, Butina-clustered by RMSD.`, lt, 8);
+  const a = 1 - seg(lt, 7.4, 8);
+  const N = ENS.length, show = Math.ceil(seg(lt, 0.8, 4) * N);
+  const pal = [C.cyan, C.mag, C.amber, C.lime, C.blue, C.red];
+  for (let k = 0; k < show; k++) {
+    const fresh = seg(lt, 0.8 + k * (3.2 / N), 1.3 + k * (3.2 / N));
+    drawMol(ENS[k], { cx: W / 2, cy: 640, scale: 62, ry: t * .35, rx: .4, alpha: a * (0.25 + 0.6 * fresh) * (k === show - 1 ? 1 : .55), colorFn: () => pal[k % pal.length], rmul: .38, bw: .7 });
+  }
+  const pa = seg(lt, 3.6, 4.4) * a;
+  panel(80, 960, 920, 150, pa, C.mag);
+  const st = [[`${D.ensemble.n_attempts}`, 'embedding seeds'], [`${D.ensemble.n_unique}`, 'diverse (> 0.5 Å RMSD)'], [`${D.ensemble.ms.toFixed(0)} ms`, 'total, incl. clustering']];
+  st.forEach(([v, l], i) => { txt(v, 120 + i * 300, 1040, { size: 54, weight: 700, color: [C.ink, C.mag, C.cyan][i], alpha: pa }); txt(l, 120 + i * 300, 1080, { size: 20, color: C.dim, alpha: pa }); });
+  txt('ibuprofen · ' + D.ensemble.smiles, W / 2, 1180, { size: 22, font: MONO, color: C.dim, align: 'center', alpha: seg(lt, 4, 4.6) * a });
+  txt('+ UFF / MMFF94 force fields · L-BFGS minimizers · Kabsch & quaternion alignment', W / 2, 1230, { size: 21, color: C.ink, align: 'center', alpha: seg(lt, 4.6, 5.2) * a });
+});
+
+// ---- 4. Quantum ----
+const QM = D.quantum_list; // [{name, homo, lumo, gap, ms, occ:[...], virt:[...]}]
+scene('quantum', 13, (lt, t) => {
+  header(3, 'Real electronic structure', 'Semi-empirical, tight-binding and ab-initio, in one library.', lt, 13);
+  const a = 1 - seg(lt, 12.4, 13);
+  // molecule colored by Gasteiger charges
+  const q = D.hero.charges, qm = Math.max(...q.map(Math.abs));
+  const cfn = i => q[i] < 0 ? mix('#e8ecf5', C.red, clamp(-q[i] / qm)) : mix('#e8ecf5', C.blue, clamp(q[i] / qm));
+  drawMol(HERO, { cx: 300, cy: 640, scale: 52, ...heroRot(t), colorFn: cfn, alpha: a * seg(lt, .3, 1), glow: .5, glowColor: i => q[i] < 0 ? C.red : C.blue });
+  txt('Gasteiger–Marsili charges', 300, 860, { size: 20, font: MONO, color: C.dim, align: 'center', alpha: a * seg(lt, 1, 1.5) });
+  // colorbar
+  const cbx = 170, cby = 885; for (let i = 0; i < 260; i++) { X.save(); X.globalAlpha = a * seg(lt, 1, 1.5); X.fillStyle = i < 130 ? mix(C.red, '#e8ecf5', i / 130) : mix('#e8ecf5', C.blue, (i - 130) / 130); X.fillRect(cbx + i, cby, 1.2, 8); X.restore(); }
+  txt('δ−', cbx - 10, cby + 9, { size: 18, color: C.red, align: 'right', alpha: a * seg(lt, 1, 1.5) }); txt('δ+', cbx + 270, cby + 9, { size: 18, color: C.blue, alpha: a * seg(lt, 1, 1.5) });
+
+  // orbital ladder for current method
+  const per = 3.4, k = clamp(Math.floor((lt - 1.2) / per), 0, QM.length - 1), lk = lt - 1.2 - k * per;
+  const M = QM[k], la = a * seg(lt, 1.2, 1.8);
+  const x0 = 580, x1 = 1000, ytop = 400, ybot = 900;
+  const emin = -20, emax = 6, py = e => ybot - (e - emin) / (emax - emin) * (ybot - ytop);
+  X.save(); X.globalAlpha = la; X.strokeStyle = 'rgba(140,170,230,0.2)'; X.beginPath(); X.moveTo(x0, ytop); X.lineTo(x0, ybot); X.stroke(); X.restore();
+  for (let e = -20; e <= 5; e += 5) txt(String(e), x0 - 12, py(e) + 6, { size: 17, font: MONO, color: C.dim, align: 'right', alpha: la });
+  txt('eV', x0 - 12, ytop - 18, { size: 17, font: MONO, color: C.dim, align: 'right', alpha: la });
+  const levels = [...M.occ.map(e => [e, 1]), ...M.virt.map(e => [e, 0])].filter(([e]) => e > emin && e < emax);
+  levels.forEach(([e, occ], i) => {
+    const pk = eout(seg(lk, 0.05 + 0.4 * hash(i + k * 31), 0.5 + 0.4 * hash(i + k * 31)));
+    const y = py(e), col = occ ? C.cyan : C.mag, isF = e === M.homo || e === M.lumo;
+    X.save(); X.globalAlpha = la * pk * (isF ? 1 : 0.55); X.strokeStyle = col; X.lineWidth = isF ? 4 : 2; if (isF) { X.shadowColor = col; X.shadowBlur = 16; }
+    const xs = x0 + 40 + (i % 3) * 8, xe = x1 - 150 - (i % 3) * 8; X.beginPath(); X.moveTo(xs, y); X.lineTo(lerp(xs, xe, pk), y); X.stroke(); X.restore();
+  });
+  // gap arrow
+  const ga = la * seg(lk, .7, 1.1), yh = py(M.homo), yl = py(M.lumo), gx = x1 - 120;
+  X.save(); X.globalAlpha = ga; X.strokeStyle = C.amber; X.lineWidth = 2; X.setLineDash([6, 6]); X.beginPath(); X.moveTo(gx, yh); X.lineTo(gx, yl); X.stroke(); X.restore();
+  txt('HOMO', x1 - 140, yh + 26, { size: 17, font: MONO, color: C.cyan, align: 'right', alpha: ga }); txt('LUMO', x1 - 140, yl - 12, { size: 17, font: MONO, color: C.mag, align: 'right', alpha: ga });
+  txt(`${M.gap.toFixed(2)}`, gx + 14, (yh + yl) / 2 + 4, { size: 38, weight: 700, color: C.amber, alpha: ga });
+  txt('eV gap', gx + 14, (yh + yl) / 2 + 34, { size: 18, font: MONO, color: C.dim, alpha: ga });
+  // method chips
+  let cx = 80; const cy = 960;
+  QM.forEach((m, i) => { const on = i === k; cx += chip(m.name, cx, cy, { color: on ? C.cyan : C.dim, fill: on, a: a * seg(lt, 1 + i * .1, 1.5 + i * .1), size: 22 }) + 12; });
+  txt(`${M.name}: ${M.ms < 1 ? M.ms.toFixed(2) : M.ms.toFixed(0)} ms for aspirin${M.extra ? ' · ' + M.extra : ''}`, 80, 1060, { size: 24, font: MONO, color: C.ink, alpha: la });
+  const pa = a * seg(lt, 2, 2.6);
+  txt('Also: UHF / ROHF open-shell · CISD excited states · ANI-2x neural potential', 80, 1130, { size: 23, color: C.dim, alpha: pa });
+  txt('D3/D4 dispersion · ALPB solvation · Mulliken/Löwdin · ESP · DOS', 80, 1168, { size: 23, color: C.dim, alpha: pa });
+  txt('PM3 matches MOPAC on 24/24 reference molecules.', 80, 1230, { size: 26, weight: 700, color: C.lime, alpha: a * seg(lt, 5, 5.6) });
+});
+
+// ---- 5. Surfaces ----
+const SURF = (() => { // Fibonacci-sphere solvent surface, ESP from real charges
+  const pts = [], P = HERO.P, q = D.hero.charges, rv = { 1: 1.2, 6: 1.7, 7: 1.55, 8: 1.52 };
+  const n = 110;
+  P.forEach((c, i) => {
+    const R = rv[HERO.el[i]] * 0.95;
+    for (let k = 0; k < n; k++) {
+      const yy = 1 - (k + .5) / n * 2, r = Math.sqrt(1 - yy * yy), th = k * 2.39996;
+      const p = [c[0] + R * Math.cos(th) * r, c[1] + R * yy, c[2] + R * Math.sin(th) * r];
+      if (P.some((o, j) => j !== i && Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]) < rv[HERO.el[j]] * 0.95 - 1e-6)) continue;
+      let v = 0; P.forEach((o, j) => { v += q[j] / Math.max(Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2]), .5); });
+      pts.push([p, v]);
+    }
+  });
+  const vm = Math.max(...pts.map(p => Math.abs(p[1])));
+  return pts.map(([p, v]) => [p, v / vm]);
+})();
+scene('surfaces', 8, (lt, t) => {
+  header(4, 'See the electrostatics', 'Molecular surface colored by electrostatic potential.', lt, 8);
+  const a = 1 - seg(lt, 7.4, 8);
+  const r = heroRot(t), cx = W / 2, cy = 640, sc = 74;
+  drawMol(HERO, { cx, cy, scale: sc, ...r, alpha: a * .9, rmul: .45 });
+  const grow = eout(seg(lt, .6, 2.6));
+  const proj = SURF.map(([p, v], i) => { const q = rot(p, r.ry, r.rx); const s = 22 / (22 - q[2]); return [cx + q[0] * sc * s, cy - q[1] * sc * s, q[2], v, i]; }).sort((p, q) => p[2] - q[2]);
+  X.save();
+  for (const [x, y, z, v, i] of proj) {
+    if (hash(i) > grow) continue;
+    const col = v < 0 ? mix('#f2f4fa', C.red, clamp(-v * 1.6)) : mix('#f2f4fa', C.blue, clamp(v * 1.6));
+    X.globalAlpha = a * clamp(.25 + z * .1, .12, .95); X.fillStyle = col; X.beginPath(); X.arc(x, y, 2.6, 0, 7); X.fill();
+  }
+  X.restore();
+  const pa = a * seg(lt, 2.6, 3.4);
+  panel(80, 960, 920, 150, pa, C.blue);
+  [[`${D.hero.sasa.toFixed(0)} Å²`, 'SASA (Shrake–Rupley)'], [`${D.hero.tpsa.toFixed(1)} Å²`, 'topological PSA'], ['.cube', 'ESP grid export']].forEach(([v, l], i) => { txt(v, 120 + i * 300, 1040, { size: 50, weight: 700, color: [C.blue, C.cyan, C.ink][i], alpha: pa }); txt(l, 120 + i * 300, 1080, { size: 20, color: C.dim, alpha: pa }); });
+  txt('Red: electron-rich carbonyl & ester oxygens · Blue: acidic H', W / 2, 1180, { size: 22, color: C.dim, align: 'center', alpha: a * seg(lt, 3.4, 4) });
+  txt('Marching-cubes orbital isosurfaces & EDL models included.', W / 2, 1225, { size: 22, color: C.dim, align: 'center', alpha: a * seg(lt, 3.8, 4.4) });
+});
+
+// ---- 6. Spectra ----
+scene('spectra', 14, (lt, t) => {
+  header(5, 'Predict the spectra', 'IR, NMR and UV-Vis straight from the structure.', lt, 14);
+  const a = 1 - seg(lt, 13.4, 14);
+  const x = 90, w = 900;
+  // IR
+  const ia = a * seg(lt, .5, 1);
+  txt('IR', x, 400, { size: 30, weight: 700, color: C.amber, alpha: ia }); txt(`numerical Hessian · dipole intensities · Lorentzian`, x + 60, 400, { size: 20, font: MONO, color: C.dim, alpha: ia });
+  lineChart(x, 420, w, 170, D.ir.x, D.ir.y, { xmin: 400, xmax: 4000, reverse: true, color: C.amber, prog: eio(seg(lt, .8, 3.2)), a: ia, ticks: [4000, 3000, 2000, 1000, 400], label: 'cm⁻¹' });
+  (D.ir.labels || []).forEach((p, i) => { const la = a * seg(lt, 3 + i * .2, 3.4 + i * .2); const px = x + w - (p.wn - 400) / 3600 * w; txt(p.label, px, 448, { size: 17, font: MONO, color: C.ink, align: 'center', alpha: la }); });
+  // NMR
+  const na = a * seg(lt, 3.8, 4.3);
+  txt('¹H NMR', x, 720, { size: 30, weight: 700, color: C.cyan, alpha: na }); txt(`HOSE-code shifts + J-coupling multiplets`, x + 130, 720, { size: 20, font: MONO, color: C.dim, alpha: na });
+  lineChart(x, 740, w, 170, D.nmr_h.x, D.nmr_h.y, { xmin: 0, xmax: 12, reverse: true, color: C.cyan, prog: eio(seg(lt, 4, 6.4)), a: na, ticks: [12, 10, 8, 6, 4, 2, 0], label: 'ppm', fill: false });
+  (D.nmr_h.labels || []).forEach((p, i) => { const la = a * seg(lt, 6.2 + i * .2, 6.6 + i * .2); const px = x + w - p.ppm / 12 * w; txt(p.label, px, 768 - (i % 2) * 22, { size: 17, font: MONO, color: C.ink, align: 'center', alpha: la }); });
+  // UV
+  const ua = a * seg(lt, 7, 7.5);
+  txt('UV-Vis', x, 1040, { size: 30, weight: 700, color: C.mag, alpha: ua }); txt(`sTDA excitations · ${D.uv.ms.toFixed(0)} ms`, x + 125, 1040, { size: 20, font: MONO, color: C.dim, alpha: ua });
+  const uvp = lineChart(x, 1060, w, 150, D.uv.x, D.uv.y, { color: C.mag, prog: eio(seg(lt, 7.2, 9.4)), a: ua, ticks: D.uv.ticks, label: 'nm' });
+  txt('+ ¹³C NMR · Raman · VCD · ROA · XPS · EPR · fluorescence · RRHO thermochemistry', W / 2, 1310, { size: 21, color: C.dim, align: 'center', alpha: a * seg(lt, 9.8, 10.5) });
+});
+
+// ---- 7. ML / cheminformatics ----
+scene('ml', 9, (lt, t) => {
+  header(6, 'Cheminformatics & ML', 'Fingerprints, similarity, descriptors and models — built in.', lt, 9);
+  const a = 1 - seg(lt, 8.4, 9);
+  const N = D.tanimoto.names, Mx = D.tanimoto.m, cs = 74, gx = 330, gy = 400;
+  N.forEach((n, i) => {
+    txt(n, gx - 16, gy + i * cs + cs / 2 + 7, { size: 21, align: 'right', color: C.ink, alpha: a * seg(lt, .4 + i * .05, .9 + i * .05) });
+    N.forEach((m, j) => {
+      const p = eback(seg(lt, .6 + (i + j) * .08, 1.1 + (i + j) * .08)), v = Mx[i][j];
+      const col = mix('#121a2b', i === j ? '#3a4560' : C.cyan, i === j ? 1 : clamp(v * 1.6));
+      X.save(); X.globalAlpha = a; const s = (cs - 6) * clamp(p, 0, 1.2); rrect(gx + j * cs + (cs - s) / 2, gy + i * cs + (cs - s) / 2, s, s, 10); X.fillStyle = col; X.fill(); X.restore();
+      if (i !== j) txt(v.toFixed(2), gx + j * cs + cs / 2, gy + i * cs + cs / 2 + 7, { size: 19, font: MONO, align: 'center', color: v > .35 ? C.bg : C.ink, alpha: a * seg(lt, 1.6, 2.1) });
+    });
+  });
+  txt('Tanimoto similarity · ECFP4 · 2048 bits', gx, gy + N.length * cs + 34, { size: 20, font: MONO, color: C.dim, alpha: a * seg(lt, 1.5, 2) });
+  // ECFP barcode
+  const bits = D.ecfp_on, ba = a * seg(lt, 2.2, 2.8);
+  X.save(); X.globalAlpha = ba; for (let b = 0; b < 2048; b++) { if (!bits.includes(b)) continue; const bx = 90 + b / 2048 * 900; X.fillStyle = C.cyan; X.fillRect(bx, 925, 2, 46 * eout(seg(lt, 2.2 + b / 2048, 2.6 + b / 2048))); } X.strokeStyle = 'rgba(140,170,230,.2)'; X.strokeRect(90, 920, 900, 56); X.restore();
+  txt(`aspirin fingerprint · ${bits.length} bits set`, 90, 1005, { size: 19, font: MONO, color: C.dim, alpha: ba });
+  // property row
+  const P = D.ml.Aspirin, pa = a * seg(lt, 3, 3.6);
+  const props = [[P.logp?.toFixed(2), 'cLogP'], [P.molar_refractivity?.toFixed(1), 'molar refr.'], [P.log_solubility?.toFixed(2), 'log S'], [P.lipinski_passes ? '✓ Ro5' : '✗', 'Lipinski']];
+  panel(80, 1040, 920, 140, pa, C.lime);
+  props.forEach(([v, l], i) => { txt(String(v), 115 + i * 225, 1112, { size: 44, weight: 700, color: i == 3 ? C.lime : C.ink, alpha: pa }); txt(l, 115 + i * 225, 1150, { size: 19, color: C.dim, alpha: pa }); });
+  txt('WHIM · RDF · GETAWAY descriptors · Random Forest · Gradient Boosting · conformal prediction', W / 2, 1235, { size: 20, color: C.dim, align: 'center', alpha: a * seg(lt, 3.8, 4.4) });
+});
+
+// ---- 8. Crystals ----
+scene('crystals', 7.5, (lt, t) => {
+  header(7, 'Into the solid state', 'Unit cells, all 230 space groups, CIF in and out.', lt, 7.5);
+  const a = 1 - seg(lt, 6.9, 7.5);
+  const cell = D.cell_vectors; // 3 lattice vectors (Å)
+  const r = { ry: t * .3 + .6, rx: .45 };
+  const sc = 40, cx = W / 2, cy = 660;
+  const corners = []; for (let i = 0; i < 8; i++) { const f = [i & 1, i >> 1 & 1, i >> 2 & 1]; corners.push([0, 1, 2].map(d => f[0] * cell[0][d] + f[1] * cell[1][d] + f[2] * cell[2][d])); }
+  const ctr = [0, 1, 2].map(d => corners.reduce((s, c) => s + c[d], 0) / 8);
+  const P2 = p => { const q = rot([p[0] - ctr[0], p[1] - ctr[1], p[2] - ctr[2]], r.ry, r.rx); return [cx + q[0] * sc, cy - q[1] * sc, q[2]]; };
+  const edges = []; for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) { const d = i ^ j; if (d === 1 || d === 2 || d === 4) edges.push([i, j]); }
+  const ep = eio(seg(lt, .4, 1.8));
+  X.save(); X.globalAlpha = a; X.strokeStyle = C.cyan; X.lineWidth = 2.5; X.shadowColor = C.cyan; X.shadowBlur = 12;
+  edges.forEach(([i, j]) => { const A = P2(corners[i]), B = P2(corners[j]); X.beginPath(); X.moveTo(A[0], A[1]); X.lineTo(lerp(A[0], B[0], ep), lerp(A[1], B[1], ep)); X.stroke(); }); X.restore();
+  // 4 molecules from P21/c symmetry operations (x,y,z), (-x,y+1/2,-z+1/2), (-x,-y,-z), (x,-y+1/2,z+1/2) applied to fractional centroid offsets
+  const ops = [[1, 1, 1, 0, 0, 0], [-1, 1, -1, 0, .5, .5], [-1, -1, -1, 0, 0, 0], [1, -1, 1, 0, .5, .5]];
+  const base = [.25, .2, .22];
+  ops.forEach((o, k) => {
+    const f = [o[0] * base[0] + o[3], o[1] * base[1] + o[4], o[2] * base[2] + o[5]].map(v => ((v % 1) + 1) % 1);
+    const cart = [0, 1, 2].map(d => f[0] * cell[0][d] + f[1] * cell[1][d] + f[2] * cell[2][d]);
+    const Mk = { el: HERO.el, B: HERO.B, P: HERO.P.map(p => [o[0] * p[0] * .6 + cart[0], o[1] * p[1] * .6 + cart[1], o[2] * p[2] * .6 + cart[2]]) };
+    const S = Mk.P.map(p => P2(p));
+    X.save(); X.globalAlpha = a * seg(lt, 1.6 + k * .3, 2.2 + k * .3);
+    HERO.B.forEach(([i, j]) => { X.strokeStyle = 'rgba(200,215,240,.55)'; X.lineWidth = 3; X.beginPath(); X.moveTo(S[i][0], S[i][1]); X.lineTo(S[j][0], S[j][1]); X.stroke(); });
+    S.forEach((s, i) => { X.fillStyle = EL[HERO.el[i]][0]; X.beginPath(); X.arc(s[0], s[1], HERO.el[i] === 1 ? 3 : 5.5, 0, 7); X.fill(); });
+    X.restore();
+  });
+  const pa = a * seg(lt, 2.6, 3.2), sg = D.sg;
+  panel(80, 975, 920, 150, pa, C.cyan);
+  [[sg.symbol || 'P 21/c', `space group #${sg.number}`], [`${D.cell.volume.toFixed(0)} Å³`, 'cell volume'], [`${sg.crystal_system || 'monoclinic'}`, 'crystal system']].forEach(([v, l], i) => { txt(v, 120 + i * 300, 1052, { size: 44, weight: 700, color: [C.cyan, C.ink, C.ink][i], alpha: pa }); txt(l, 120 + i * 300, 1090, { size: 20, color: C.dim, alpha: pa }); });
+  txt('aspirin form I · a=11.43 b=6.59 c=11.40 Å · β=95.7°', W / 2, 1180, { size: 22, font: MONO, color: C.dim, align: 'center', alpha: a * seg(lt, 3.2, 3.8) });
+  txt('Periodic graphs · hapticity detection · band structures · Bloch Hamiltonians', W / 2, 1225, { size: 21, color: C.dim, align: 'center', alpha: a * seg(lt, 3.6, 4.2) });
+});
+
+// ---- 9. Scale ----
+scene('scale', 7.5, (lt, t) => {
+  header(8, 'Built to scale', 'Rayon work-stealing on every core. WGSL kernels for the GPU.', lt, 7.5);
+  const a = 1 - seg(lt, 6.9, 7.5);
+  const B = D.batch, p = eout(seg(lt, .8, 3.6));
+  // particle grid of molecules
+  const cols = 34, rows = 30, n = cols * rows;
+  X.save();
+  for (let i = 0; i < n; i++) {
+    const gx = 90 + (i % cols) * 26.5, gy = 400 + Math.floor(i / cols) * 17;
+    const on = i / n < p; X.globalAlpha = a * (on ? .95 : .18);
+    X.fillStyle = on ? (hash(i) < .5 ? C.cyan : C.mag) : '#3a4560'; X.beginPath(); X.arc(gx, gy, on ? 4 : 2.5, 0, 7); X.fill();
+  }
+  X.restore();
+  const v = Math.round(p * B.n);
+  txt(counter(v), 90, 1020, { size: 130, weight: 700, alpha: a, spacing: -4 });
+  txt('molecules → 3D', 90 + tw(counter(B.n), 130, SANS, 700, -4) + 26, 1020, { size: 36, color: C.dim, alpha: a });
+  const pa = a * seg(lt, 3.6, 4.2);
+  txt(`in ${(B.ms / 1000).toFixed(2)} s on this laptop  →  ${counter(B.n / (B.ms / 1000))} molecules / s`, 90, 1080, { size: 28, font: MONO, color: C.cyan, alpha: pa });
+  txt(`embed_batch(smiles, num_threads=0)   # 0 = all cores · ${B.ok}/${B.n} succeeded`, 90, 1130, { size: 21, font: MONO, color: C.dim, alpha: pa });
+  txt('GPU: ERI, Fock, orbital & density grids, ESP — 11 GPU↔CPU parity gates.', 90, 1210, { size: 23, color: C.ink, alpha: a * seg(lt, 4.4, 5) });
+});
+
+// ---- 10. Everywhere ----
+scene('everywhere', 9, (lt, t) => {
+  header(9, 'One core. Four front doors.', 'Same Rust engine, same numbers — wherever you work.', lt, 9);
+  const a = 1 - seg(lt, 8.4, 9);
+  const cards = [
+    ['rust', ['use sci_form::*;', `let m = embed("${SM.slice(0, 14)}…", 42);`, 'let q = compute_gfn2(&m.elements, &pos)?;']],
+    ['python · pip install sci-form-rs', ['import sci_form as sf', 'm = sf.embed("CCO")', 'ir = sf.compute_ir_spectrum_broadened(', '    m.elements, m.coords)']],
+    ['typescript · npm i sci-form-wasm', ["import init, { embed } from 'sci-form-wasm'", 'await init()  // runs in the browser', "const m = JSON.parse(embed('CCO', 42))"]],
+    ['shell · sci-form CLI', ['$ sci-form embed "CCO" | jq .coords', '$ sci-form gfn2 "[8,1,1]" "[0,0,0.12,…]"', '$ sci-form commands   # 73 commands']],
+  ];
+  let y = 390;
+  cards.forEach(([lang, lines], i) => {
+    const ca = a * seg(lt, .5 + i * .9, 1 + i * .9); const off = (1 - eout(seg(lt, .5 + i * .9, 1.2 + i * .9))) * 80;
+    X.save(); X.translate(off, 0); const h = codeCard(lines, 80, y, 920, seg(lt, .7 + i * .9, 2 + i * .9), ca, lang); X.restore(); y += h + 22;
+  });
+});
+
+// ---- 11. Why ----
+scene('why', 10, (lt, t) => {
+  const a = seg(lt, 0, .6) * (1 - seg(lt, 9.4, 10));
+  txt('WHY SCI-FORM', 80, 170, { size: 24, font: MONO, weight: 700, color: C.cyan, alpha: a, spacing: 6 });
+  txt('Serious chemistry,', 80, 250, { size: 66, weight: 700, alpha: a, spacing: -1.5 });
+  txt('zero friction.', 80, 325, { size: 66, weight: 700, color: C.dim, alpha: a, spacing: -1.5 });
+  const items = [
+    [C.amber, 'Pure Rust, no C++ toolchain', 'Memory-safe, single dependency, ships as a wheel, crate, npm package or binary.'],
+    [C.lime, 'Validated, not vibes', '129 cross-library validation rows vs RDKit, PySCF, MOPAC, tblite · 0 failures.'],
+    [C.cyan, 'Runs in the browser', 'WASM build: quantum chemistry client-side, no server, no install.'],
+    [C.mag, 'Deterministic & typed', 'Seeded, reproducible results. Typed errors across Rust, Python and TS.'],
+    [C.blue, 'Batteries included', '73 CLI commands: structure → QM → spectra → ML → crystals in one API.'],
+    [C.ink, 'MIT licensed', 'Use it in research, teaching and commercial products.'],
+  ];
+  items.forEach(([col, h, d], i) => {
+    const ia = a * seg(lt, .8 + i * .45, 1.3 + i * .45), y = 420 + i * 140, off = (1 - eout(seg(lt, .8 + i * .45, 1.5 + i * .45))) * 60;
+    X.save(); X.globalAlpha = ia; X.fillStyle = col; X.fillRect(80 + off, y, 5, 96); X.restore();
+    txt(h, 110 + off, y + 38, { size: 34, weight: 700, alpha: ia });
+    txt(d, 110 + off, y + 80, { size: 22, color: C.dim, alpha: ia });
+  });
+});
+
+// ---- 12. CTA / loop back ----
+scene('cta', 8, (lt, t) => {
+  const a = seg(lt, 0, .8);
+  const m = eio(seg(lt, 5.2, 7.2));
+  drawMol(HERO, { cx: W / 2, cy: 440, scale: 60, ...heroRot(t), glow: .8, alpha: a * (1 - m), explode: m * 2 });
+  const ta = eout(seg(lt, .3, 1.3)) * (1 - seg(lt, 5.2, 6));
+  txt('sci-form', W / 2, 760, { size: 120, weight: 700, align: 'center', alpha: ta, spacing: -4 });
+  txt('Open-source computational chemistry for everyone.', W / 2, 830, { size: 30, color: C.dim, align: 'center', alpha: ta });
+  const cmds = ['pip install sci-form-rs', 'npm install sci-form-wasm', 'cargo add sci-form'];
+  cmds.forEach((c, i) => { const ca = ta * seg(lt, 1 + i * .25, 1.5 + i * .25); const w = tw(c, 28, MONO, 600) + 60; panel((W - w) / 2, 890 + i * 84, w, 64, ca, [C.lime, C.cyan, C.amber][i]); txt(c, W / 2, 932 + i * 84, { size: 28, font: MONO, weight: 600, color: [C.lime, C.cyan, C.amber][i], align: 'center', alpha: ca }); });
+  txt('github.com/jigonzalez930209/sci-form', W / 2, 1190, { size: 26, font: MONO, align: 'center', alpha: ta * seg(lt, 2, 2.5) });
+  txt('Docs → jigonzalez930209.github.io/sci-form', W / 2, 1232, { size: 22, font: MONO, color: C.dim, align: 'center', alpha: ta * seg(lt, 2.2, 2.7) });
+  // loop: collapse back into the SMILES line
+  const n = Math.floor(seg(lt, 6.2, 7.6) * SM.length), s = SM.slice(0, n), w = tw(SM, 54, MONO, 500);
+  txt(s, (W - w) / 2, H / 2, { size: 54, font: MONO, weight: 500, alpha: seg(lt, 6, 6.3) });
+});
+
+const TOTAL = SCENES[SCENES.length - 1].end;
+window.TOTAL = TOTAL;
+window.render = function (t) {
+  background(t);
+  for (const s of SCENES) if (t >= s.start && t < s.end) s.fn(t - s.start, t);
+  const ci = SCENES.findIndex(s => t >= s.start && t < s.end) - 2;
+  const ra = ci >= 0 && ci < 9 ? 1 : 0;
+  rail(t, ci, ra * 0.9);
+  // progress bar
+  X.fillStyle = rgba(C.cyan, .7); X.fillRect(0, H - 4, W * t / TOTAL, 4);
+  finish(t);
+};
+if (!navigator.webdriver) { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % TOTAL); requestAnimationFrame(loop); })(); }
+</script></body></html>

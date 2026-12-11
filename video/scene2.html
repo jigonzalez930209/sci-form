@@ -1,0 +1,499 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#05070c;overflow:hidden}canvas{display:block}</style>
+</head><body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script src="data/data2.js"></script>
+<script>
+const W = 1080, H = 1350;
+const cv = document.getElementById('c'), X = cv.getContext('2d');
+const SANS = '"Nimbus Sans", "Liberation Sans", "DejaVu Sans", sans-serif';
+const MONO = '"DejaVu Sans Mono", "Liberation Mono", monospace';
+const C = { bg: '#05070c', ink: '#eef3ff', dim: '#7d8aa5', faint: '#2a3347',
+  cyan: '#5ef2ff', mag: '#ff4fd8', amber: '#ffb547', lime: '#9dff6a', red: '#ff5470', blue: '#4f8bff' };
+const EL = { 1: ['#dfe6f2', 0.30], 6: ['#7f8aa0', 0.46], 7: ['#4f7dff', 0.45], 8: ['#ff4d64', 0.44], 26: ['#ff9c42', 0.72] };
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const eio = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const eout = t => 1 - Math.pow(1 - t, 3);
+function hash(n) { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }
+function hex2rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgba(h, a) { const [r, g, b] = hex2rgb(h); return `rgba(${r},${g},${b},${a})`; }
+function mix(h1, h2, t) { const a = hex2rgb(h1), b = hex2rgb(h2); return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], t))).join(',')})`; }
+
+const D = window.D;
+function mol(elements, coords, bonds) {
+  const n = elements.length, P = [];
+  for (let i = 0; i < n; i++) P.push([coords[3 * i], coords[3 * i + 1], coords[3 * i + 2]]);
+  const c = P.reduce((s, p) => [s[0] + p[0] / n, s[1] + p[1] / n, s[2] + p[2] / n], [0, 0, 0]);
+  return { el: elements, P: P.map(p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]]), B: (bonds || []).map(b => [b[0], b[1], String(b[2] || 'SINGLE').toUpperCase()]) };
+}
+const STEREO_M = mol(D.stereo.elements, D.stereo.coords, D.stereo.bonds);
+const CAF_M = mol(D.elec.elements, D.elec.coords, D.elec.bonds);
+const PARA_M = mol(D.reactivity.elements, D.reactivity.coords, D.reactivity.bonds);
+const ANT_M = mol(D.spectra2.anthracene.elements, D.spectra2.anthracene.coords, D.spectra2.anthracene.bonds);
+const NEB_M = D.dynamics.neb.images.map(im => mol(D.dynamics.butane.elements, im.coords, D.dynamics.butane.bonds));
+// Ferrocene bonds: C-C in each Cp ring (1..5 and 6..10) + C-H (1..5->11..15, 6..10->16..20)
+const fcBonds = [];
+for (let k = 0; k < 5; k++) {
+  fcBonds.push([1 + k, 1 + (k + 1) % 5, 'AROMATIC']);
+  fcBonds.push([6 + k, 6 + (k + 1) % 5, 'AROMATIC']);
+  fcBonds.push([1 + k, 11 + k, 'SINGLE']);
+  fcBonds.push([6 + k, 16 + k, 'SINGLE']);
+}
+const FC_M = mol(D.hapticity.elements, D.hapticity.coords, fcBonds);
+
+function txt(s, x, y, { size = 40, font = SANS, weight = 400, color = C.ink, align = 'left', alpha = 1, spacing = 0, base = 'alphabetic' } = {}) {
+  X.save(); X.globalAlpha *= alpha; X.font = `${weight} ${size}px ${font}`; X.fillStyle = color; X.textAlign = align; X.textBaseline = base;
+  if (spacing) X.letterSpacing = spacing + 'px';
+  X.fillText(s, x, y); X.restore();
+}
+function tw(s, size, font = SANS, weight = 400, spacing = 0) { X.save(); X.font = `${weight} ${size}px ${font}`; if (spacing) X.letterSpacing = spacing + 'px'; const w = X.measureText(s).width; X.restore(); return w; }
+function rrect(x, y, w, h, r) { X.beginPath(); X.roundRect(x, y, w, h, r); }
+function panel(x, y, w, h, a = 1, accent = C.cyan) {
+  X.save(); X.globalAlpha *= a;
+  rrect(x, y, w, h, 22); X.fillStyle = 'rgba(14,19,32,0.8)'; X.fill();
+  X.strokeStyle = 'rgba(120,150,210,0.18)'; X.lineWidth = 1.5; X.stroke();
+  const g = X.createLinearGradient(x, y, x + w, y); g.addColorStop(0, rgba(accent, 0)); g.addColorStop(.5, rgba(accent, .9)); g.addColorStop(1, rgba(accent, 0));
+  X.fillStyle = g; X.fillRect(x + 30, y, w - 60, 2); X.restore();
+}
+function chip(s, x, y, { color = C.cyan, a = 1, size = 22, fill = false } = {}) {
+  const w = tw(s, size, MONO, 600) + 30, h = size + 20;
+  X.save(); X.globalAlpha *= a; rrect(x, y, w, h, h / 2);
+  X.fillStyle = fill ? color : rgba(color, .12); X.fill(); X.strokeStyle = rgba(color, .6); X.lineWidth = 1.5; X.stroke(); X.restore();
+  txt(s, x + 15, y + h / 2 + 1, { size, font: MONO, weight: 600, color: fill ? C.bg : color, alpha: a, base: 'middle' });
+  return w;
+}
+
+function rot(p, ry, rx, rz = 0) {
+  let [x, y, z] = p;
+  let c = Math.cos(rz), s = Math.sin(rz); [x, y] = [x * c - y * s, x * s + y * c];
+  c = Math.cos(ry); s = Math.sin(ry); [x, z] = [x * c + z * s, -x * s + z * c];
+  c = Math.cos(rx); s = Math.sin(rx); [y, z] = [y * c - z * s, y * s + z * c];
+  return [x, y, z];
+}
+function project(M, o) {
+  const f = 22;
+  return M.P.map((p, i) => {
+    let q = p;
+    if (o.from) q = [lerp(o.from[i][0], p[0], o.morph), lerp(o.from[i][1], p[1], o.morph), lerp(o.from[i][2], p[2], o.morph)];
+    const r = rot(q, o.ry || 0, o.rx || 0, o.rz || 0);
+    const sc = f / (f - r[2]);
+    return [o.cx + r[0] * o.scale * sc, o.cy - r[1] * o.scale * sc, r[2], sc];
+  });
+}
+function drawMol(M, o) {
+  const S = project(M, o), a = o.alpha ?? 1;
+  const color = i => o.colorFn ? o.colorFn(i) : (EL[M.el[i]] || ['#b8c4dc', 0.45])[0];
+  const rad = i => (EL[M.el[i]] || ['#b8c4dc', 0.45])[1] * o.scale * (o.rmul ?? 0.62) * S[i][3];
+  const items = [];
+  M.B.forEach(b => items.push({ z: (S[b[0]][2] + S[b[1]][2]) / 2 - 0.01, bond: b }));
+  M.el.forEach((e, i) => items.push({ z: S[i][2], atom: i }));
+  items.sort((p, q) => p.z - q.z);
+  X.save(); X.globalAlpha *= a;
+  for (const it of items) {
+    const fog = clamp(0.58 + it.z * 0.09, 0.25, 1);
+    if (it.bond) {
+      const [i, j, ty] = it.bond, A = S[i], B = S[j];
+      const w = o.scale * 0.13 * (A[3] + B[3]) / 2 * (o.bw ?? 1);
+      const offs = ty === 'DOUBLE' ? [-1, 1] : ty === 'AROMATIC' ? [-0.7, 0.7] : [0];
+      const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+      for (const of of offs) {
+        const ox = nx * of * w * 0.9, oy = ny * of * w * 0.9;
+        const g = X.createLinearGradient(A[0], A[1], B[0], B[1]);
+        g.addColorStop(0, color(i)); g.addColorStop(.5, color(i)); g.addColorStop(.5, color(j)); g.addColorStop(1, color(j));
+        X.globalAlpha = a * fog; X.strokeStyle = g; X.lineCap = 'round';
+        X.lineWidth = offs.length > 1 ? w * 0.6 : w; X.beginPath(); X.moveTo(A[0] + ox, A[1] + oy); X.lineTo(B[0] + ox, B[1] + oy); X.stroke();
+      }
+    } else {
+      const i = it.atom, [x, y] = S[i], r = rad(i), col = color(i);
+      X.globalAlpha = a * fog;
+      if (o.glow) {
+        const gc = o.glowColor ? o.glowColor(i) : col;
+        if (gc) { const gg = X.createRadialGradient(x, y, 0, x, y, r * 3.2); gg.addColorStop(0, rgba(gc.startsWith('#') ? gc : '#5ef2ff', .42 * o.glow)); gg.addColorStop(1, 'rgba(0,0,0,0)'); X.fillStyle = gg; X.beginPath(); X.arc(x, y, r * 3.2, 0, 7); X.fill(); }
+      }
+      const g = X.createRadialGradient(x - r * .35, y - r * .4, r * .05, x, y, r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(.25, col); g.addColorStop(1, '#05070c');
+      X.fillStyle = g; X.beginPath(); X.arc(x, y, r, 0, 7); X.fill();
+    }
+  }
+  X.restore();
+  return S;
+}
+
+const grain = document.createElement('canvas'); grain.width = 256; grain.height = 256;
+{ const g = grain.getContext('2d'), id = g.createImageData(256, 256); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 10; } g.putImageData(id, 0, 0); }
+function background(t) {
+  X.fillStyle = C.bg; X.fillRect(0, 0, W, H);
+  [[0.25, 0.2, C.mag], [0.8, 0.65, C.cyan], [0.45, 0.95, C.amber]].forEach(([bx, by, col], k) => {
+    const x = W * (bx + 0.06 * Math.sin(t * 0.23 + k * 2)), y = H * (by + 0.05 * Math.cos(t * 0.19 + k));
+    const g = X.createRadialGradient(x, y, 0, x, y, 620); g.addColorStop(0, rgba(col, 0.08)); g.addColorStop(1, 'rgba(0,0,0,0)');
+    X.fillStyle = g; X.fillRect(0, 0, W, H);
+  });
+  X.fillStyle = 'rgba(140,170,230,0.065)';
+  const off = (t * 6) % 54;
+  for (let y = -54; y < H + 54; y += 54) for (let x = 0; x < W; x += 54) X.fillRect(x + 27, y + off, 2, 2);
+}
+function finish(t) {
+  const v = X.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.8); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.52)');
+  X.fillStyle = v; X.fillRect(0, 0, W, H);
+  const p = X.createPattern(grain, 'repeat'); X.save(); X.fillStyle = p; X.fillRect(0, 0, W, H); X.restore();
+}
+
+const CHAPTERS = ['Stereo', 'Ab-Initio', 'Anatomy', 'Optimize', 'Reactivity', 'Solvation', 'Spectra II', 'Dynamics', 'Metals & ML'];
+function header(num, title, sub, lt, dur) {
+  const a = seg(lt, 0, .45) * (1 - seg(lt, dur - .45, dur));
+  const ap = eout(seg(lt, 0, .65));
+  txt(String(num).padStart(2, '0'), 80, 145, { size: 26, font: MONO, weight: 700, color: C.mag, alpha: a, spacing: 4 });
+  X.save(); X.globalAlpha = a; X.fillStyle = C.mag; X.fillRect(130, 136, 60 * ap, 2); X.restore();
+  txt(CHAPTERS[num - 1].toUpperCase(), 205, 145, { size: 22, font: MONO, weight: 600, color: C.dim, alpha: a, spacing: 6 });
+  X.save(); X.beginPath(); X.rect(0, 155, W, 100); X.clip();
+  txt(title, 80, 155 + 74 + (1 - ap) * 80, { size: 62, weight: 700, alpha: a, spacing: -1.5 });
+  X.restore();
+  txt(sub, 80, 290, { size: 27, color: C.dim, alpha: a * seg(lt, .3, .9) });
+}
+function rail(t, idx, a) {
+  if (a <= 0) return;
+  const x = W - 44, y0 = 380, step = 70;
+  X.save(); X.globalAlpha = a;
+  X.strokeStyle = 'rgba(140,170,230,0.15)'; X.lineWidth = 2; X.beginPath(); X.moveTo(x, y0); X.lineTo(x, y0 + step * 8); X.stroke();
+  CHAPTERS.forEach((c, i) => {
+    const on = i === idx, done = i < idx, y = y0 + i * step;
+    X.fillStyle = on ? C.mag : done ? 'rgba(255,79,216,0.5)' : 'rgba(140,170,230,0.25)';
+    X.beginPath(); X.arc(x, y, on ? 7 : 4, 0, 7); X.fill();
+    if (on) { X.strokeStyle = rgba(C.mag, .4); X.beginPath(); X.arc(x, y, 14 + 3 * Math.sin(t * 4), 0, 7); X.stroke(); }
+  });
+  X.restore();
+}
+function lineChart(x, y, w, h, xs, ys, { xmin, xmax, ymin, ymax, reverse = false, color = C.cyan, prog = 1, a = 1, fill = true, ticks = [], label = '' } = {}) {
+  xmin = xmin ?? Math.min(...xs); xmax = xmax ?? Math.max(...xs);
+  ymin = ymin ?? 0; ymax = ymax ?? Math.max(...ys) * 1.08;
+  const px = v => reverse ? x + w - (v - xmin) / (xmax - xmin) * w : x + (v - xmin) / (xmax - xmin) * w;
+  const py = v => y + h - (v - ymin) / (ymax - ymin) * h;
+  X.save(); X.globalAlpha = a;
+  X.strokeStyle = 'rgba(140,170,230,0.18)'; X.lineWidth = 1.5; X.beginPath(); X.moveTo(x, y + h); X.lineTo(x + w, y + h); X.stroke();
+  ticks.forEach(tv => { const tx = px(tv); X.fillStyle = 'rgba(140,170,230,0.3)'; X.fillRect(tx, y + h, 1.5, 8); txt(String(tv), tx, y + h + 32, { size: 18, font: MONO, color: C.dim, align: 'center' }); });
+  if (label) txt(label, x + w, y + h + 62, { size: 18, font: MONO, color: C.dim, align: 'right' });
+  X.beginPath(); X.rect(reverse ? x + w * (1 - prog) : x, y - 40, w * prog, h + 41); X.clip();
+  X.beginPath(); xs.forEach((v, i) => { const X_ = px(v), Y_ = py(ys[i]); i ? X.lineTo(X_, Y_) : X.moveTo(X_, Y_); });
+  if (fill) { X.save(); X.lineTo(px(xs[xs.length - 1]), y + h); X.lineTo(px(xs[0]), y + h); X.closePath(); const g = X.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, rgba(color, .32)); g.addColorStop(1, rgba(color, 0)); X.fillStyle = g; X.fill(); X.restore(); X.beginPath(); xs.forEach((v, i) => { const X_ = px(v), Y_ = py(ys[i]); i ? X.lineTo(X_, Y_) : X.moveTo(X_, Y_); }); }
+  X.shadowColor = color; X.shadowBlur = 12; X.strokeStyle = color; X.lineWidth = 3; X.lineJoin = 'round'; X.stroke();
+  X.restore();
+  return { px, py };
+}
+
+const SCENES = [];
+function scene(name, dur, fn) { const start = SCENES.length ? SCENES[SCENES.length - 1].end : 0; SCENES.push({ name, start, end: start + dur, dur, fn }); }
+const spin = t => ({ ry: 0.85 * Math.sin(t * 0.45), rx: 0.28 * Math.sin(t * 0.3), rz: 0.12 });
+
+// 0. Hook
+scene('hook', 4.5, (lt, t) => {
+  const out = 1 - seg(lt, 4.0, 4.5);
+  txt('PART 2', W / 2, H / 2 - 140, { size: 28, font: MONO, weight: 700, color: C.mag, align: 'center', alpha: seg(lt, 0, .5) * out, spacing: 8 });
+  txt('Part 1 covered 3D, xTB & spectra.', W / 2, H / 2 - 40, { size: 38, color: C.dim, align: 'center', alpha: seg(lt, .3, .9) * out });
+  txt('Now: open-shell QM, reactivity,', W / 2, H / 2 + 45, { size: 48, weight: 700, color: C.ink, align: 'center', alpha: seg(lt, 1.3, 1.9) * out });
+  txt('dynamics, solvation & reactions.', W / 2, H / 2 + 110, { size: 48, weight: 700, color: C.cyan, align: 'center', alpha: seg(lt, 1.8, 2.4) * out });
+});
+
+// 1. Title
+scene('title', 4.5, (lt, t) => {
+  const a = seg(lt, 0, .6) * (1 - seg(lt, 4.0, 4.5));
+  drawMol(CAF_M, { cx: W / 2, cy: 470, scale: 68, ...spin(t), alpha: a, glow: .7 });
+  txt('sci-form', W / 2, 870, { size: 118, weight: 700, align: 'center', alpha: a, spacing: -4 });
+  txt('Beyond structure: the full physics & reactivity suite.', W / 2, 945, { size: 30, color: C.dim, align: 'center', alpha: a });
+  const cs = ['UHF / ROHF', 'CISD', 'Fukui', 'NEB', 'MD / OPES', 'Hapticity'];
+  let tot = cs.reduce((s, c) => s + tw(c, 20, MONO, 600) + 30 + 10, -10), xx = (W - tot) / 2;
+  cs.forEach((c, i) => { xx += chip(c, xx, 1005, { a: a * seg(lt, .5 + i * .15, .9 + i * .15), size: 20, color: i % 2 ? C.cyan : C.mag }) + 10; });
+});
+
+// 2. Stereochemistry, SSSR & SMIRKS
+scene('stereo', 7.5, (lt, t) => {
+  header(1, 'Stereochemistry & SMIRKS', 'CIP R/S & E/Z perception, SSSR rings, and reaction transforms.', lt, 7.5);
+  const a = 1 - seg(lt, 7.0, 7.5);
+  const S = drawMol(STEREO_M, { cx: W / 2, cy: 560, scale: 76, ...spin(t), alpha: a, glow: .6,
+    colorFn: i => i === 3 ? C.mag : (i === 1 || i === 2) ? C.cyan : (EL[STEREO_M.el[i]] || ['#b8c4dc'])[0],
+    glowColor: i => i === 3 ? C.mag : (i === 1 || i === 2) ? C.cyan : null });
+  // Live callouts on C3 (S) and C1=C2 (Z)
+  const ba = a * seg(lt, 1.0, 1.6);
+  chip('(S) stereocenter · C3', S[3][0] + 35, S[3][1] - 25, { color: C.mag, a: ba, size: 20 });
+  chip('(Z) alkene · C1=C2', (S[1][0] + S[2][0]) / 2 - 220, (S[1][1] + S[2][1]) / 2 - 70, { color: C.cyan, a: ba, size: 20 });
+  txt(D.stereo.smiles, W / 2, 825, { size: 24, font: MONO, color: C.dim, align: 'center', alpha: a });
+  // SSSR + SMIRKS panels
+  const pa = a * seg(lt, 2.0, 2.6);
+  panel(80, 870, 920, 145, pa, C.cyan);
+  txt('SSSR RING PERCEPTION', 115, 915, { size: 19, font: MONO, color: C.cyan, alpha: pa, spacing: 3 });
+  txt('Aspirin → 1 aromatic 6-membered ring detected', 115, 965, { size: 29, weight: 700, alpha: pa });
+  txt('atoms [4, 9, 8, 7, 6, 5] · is_aromatic: true', 115, 998, { size: 19, font: MONO, color: C.dim, alpha: pa });
+
+  const sa = a * seg(lt, 3.0, 3.6);
+  panel(80, 1040, 920, 195, sa, C.mag);
+  txt('SMIRKS REACTION TRANSFORM', 115, 1085, { size: 19, font: MONO, color: C.mag, alpha: sa, spacing: 3 });
+  txt('[C:1](=[O:2])[OH:3]  >>  [C:1](=[O:2])[O-]', 115, 1135, { size: 25, font: MONO, color: C.lime, alpha: sa });
+  txt(`→ ${D.stereo.smirks.products[0]}   (3 atoms mapped)`, 115, 1185, { size: 23, font: MONO, color: C.ink, alpha: sa });
+});
+
+// 3. Open-Shell Ab-Initio (UHF vs ROHF + CISD)
+scene('abinitio', 9.0, (lt, t) => {
+  header(2, 'Open-shell & post-HF', 'UHF, ROHF spin-restricted SCF and CISD excited states.', lt, 9.0);
+  const a = 1 - seg(lt, 8.5, 9.0);
+  const u = D.abinitio.uhf, r = D.abinitio.rohf, ci = D.abinitio.cisd;
+  // Left: UHF vs ROHF on triplet O2
+  const pa = a * seg(lt, .5, 1.1);
+  panel(80, 360, 920, 440, pa, C.cyan);
+  txt('TRIPLET O₂ (³Σg⁻ · multiplicity = 3)', 115, 405, { size: 21, font: MONO, color: C.cyan, alpha: pa, spacing: 3 });
+  // α and β orbital ladders for UHF
+  const drawLadder = (title, obj, ox, col, la) => {
+    txt(title, ox, 452, { size: 26, weight: 700, color: col, alpha: la });
+    txt(`E = ${obj.total_energy.toFixed(4)} Ha`, ox, 484, { size: 19, font: MONO, color: C.dim, alpha: la });
+    txt(`⟨S²⟩ = ${obj.s2_expectation.toFixed(4)}`, ox, 514, { size: 21, font: MONO, color: obj.spin_contamination > 1e-4 ? C.amber : C.lime, alpha: la });
+    const py = e => 740 - clamp((e + 1.5) / 2.2, 0, 1) * 185;
+    [['α', obj.alpha_orbital_energies, ox, obj.n_alpha, C.cyan], ['β', obj.beta_orbital_energies, ox + 170, obj.n_beta, C.mag]].forEach(([sp, arr, lx, nocc, sc]) => {
+      txt(sp + ' spin', lx + 55, 545, { size: 18, font: MONO, color: sc, align: 'center', alpha: la });
+      arr.forEach((e, i) => {
+        const y = py(e), occ = i < nocc;
+        X.save(); X.globalAlpha = la * (occ ? .95 : .35); X.strokeStyle = sc; X.lineWidth = occ ? 3 : 1.5;
+        X.beginPath(); X.moveTo(lx + 10, y); X.lineTo(lx + 100, y); X.stroke(); X.restore();
+      });
+    });
+  };
+  drawLadder('UHF (unrestricted)', u, 115, C.cyan, pa);
+  drawLadder('ROHF (spin-pure)', r, 570, C.lime, pa);
+  txt(`spin contamination: UHF ${u.spin_contamination.toFixed(4)} vs ROHF 0.0000`, 115, 780, { size: 19, font: MONO, color: C.dim, alpha: pa });
+
+  // Right/Bottom: CISD on CH2O
+  const ca = a * seg(lt, 3.0, 3.7);
+  panel(80, 830, 920, 385, ca, C.mag);
+  txt('CISD CORRELATED EXCITED STATES · CH₂O', 115, 875, { size: 21, font: MONO, color: C.mag, alpha: ca, spacing: 3 });
+  txt(`${ci.n_csfs.toLocaleString()} CSFs`, 115, 950, { size: 54, weight: 700, color: C.ink, alpha: ca });
+  txt(`E_corr = ${ci.correlation_energy.toFixed(4)} Ha`, 420, 945, { size: 32, font: MONO, color: C.cyan, alpha: ca });
+  ci.excitations.slice(0, 3).forEach((ex, i) => {
+    const ea = ca * seg(lt, 3.6 + i * .4, 4.1 + i * .4);
+    const y = 1015 + i * 56;
+    chip(`S${i + 1}`, 115, y - 22, { color: C.mag, a: ea, size: 19, fill: i === 0 });
+    txt(`${ex.energy_ev.toFixed(2)} eV  (${ex.wavelength_nm.toFixed(1)} nm)`, 200, y + 6, { size: 24, font: MONO, color: C.ink, alpha: ea });
+    txt(`f = ${ex.oscillator_strength.toFixed(3)} · ${Math.round(ex.singles_weight * 100)}% singles`, 580, y + 6, { size: 21, font: MONO, color: C.dim, alpha: ea });
+  });
+});
+
+// 4. Electronic Anatomy (Dipole, Bond Orders, Population)
+scene('anatomy', 8.0, (lt, t) => {
+  header(3, 'Electronic anatomy', 'Dipole vectors, Wiberg/Mayer bond orders & populations.', lt, 8.0);
+  const a = 1 - seg(lt, 7.5, 8.0);
+  const r = spin(t);
+  const S = drawMol(CAF_M, { cx: W / 2, cy: 580, scale: 82, ...r, alpha: a, glow: .6 });
+  // Draw 3D Dipole Vector arrow from center of caffeine
+  const dv = D.elec.dipole.vector, dm = D.elec.dipole.magnitude;
+  const dp = eout(seg(lt, 1.0, 2.2));
+  const dScale = 0.25 * dp;
+  const tip = rot([dv[0] * dScale, dv[1] * dScale, dv[2] * dScale], r.ry, r.rx, r.rz);
+  const ax = W / 2, ay = 580, bx = ax + tip[0] * 82, by = ay - tip[1] * 82;
+  X.save(); X.globalAlpha = a * seg(lt, .9, 1.3);
+  X.strokeStyle = C.amber; X.lineWidth = 6; X.shadowColor = C.amber; X.shadowBlur = 18;
+  X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, by); X.stroke();
+  const ang = Math.atan2(by - ay, bx - ax);
+  X.fillStyle = C.amber; X.beginPath(); X.moveTo(bx, by); X.lineTo(bx - 22 * Math.cos(ang - .4), by - 22 * Math.sin(ang - .4)); X.lineTo(bx - 22 * Math.cos(ang + .4), by - 22 * Math.sin(ang + .4)); X.closePath(); X.fill();
+  X.restore();
+  txt(`μ = ${dm.toFixed(2)} Debye`, bx - 20, by - 28, { size: 26, font: MONO, weight: 700, color: C.amber, alpha: a * seg(lt, 1.4, 2.0) });
+
+  // Bond orders overlay on first few heavy bonds
+  const bo = D.elec.bond_orders, ba = a * seg(lt, 2.2, 2.8);
+  for (let k = 0; k < Math.min(6, bo.atom_pairs.length); k++) {
+    const [i, j] = bo.atom_pairs[k], mv = bo.mayer[k];
+    if (mv < 0.45) continue;
+    const mx = (S[i][0] + S[j][0]) / 2, my = (S[i][1] + S[j][1]) / 2;
+    txt(mv.toFixed(2), mx, my, { size: 17, font: MONO, weight: 700, color: C.cyan, align: 'center', alpha: ba });
+  }
+
+  const pa = a * seg(lt, 2.6, 3.2);
+  panel(80, 910, 920, 290, pa, C.amber);
+  txt('CAFFEINE · ELECTRONIC METRICS', 115, 955, { size: 20, font: MONO, color: C.amber, alpha: pa, spacing: 3 });
+  [[`${dm.toFixed(2)} D`, 'dipole magnitude'], [`${D.elec.population.gap.toFixed(2)} eV`, 'EHT HOMO–LUMO'], [`${D.elec.dipole.ms.toFixed(1)} ms`, 'compute time']].forEach(([v, l], i) => {
+    txt(v, 115 + i * 300, 1030, { size: 46, weight: 700, color: [C.amber, C.cyan, C.lime][i], alpha: pa });
+    txt(l, 115 + i * 300, 1066, { size: 19, color: C.dim, alpha: pa });
+  });
+  txt('Mulliken & Löwdin charges · Mayer & Wiberg bond orders & valences', 115, 1140, { size: 22, color: C.ink, alpha: pa });
+});
+
+// 5. Force Fields & Geometry Optimization
+scene('optimize', 8.0, (lt, t) => {
+  header(4, 'Force fields & optimization', 'UFF & MMFF94 term-by-term energy + BFGS geometry optimization.', lt, 8.0);
+  const a = 1 - seg(lt, 7.5, 8.0);
+  const uff = D.ff.uff.data, mmff = D.ff.mmff94.data;
+  const pa = a * seg(lt, .4, 1.0);
+  panel(80, 360, 920, 410, pa, C.cyan);
+  txt('ASPIRIN ENERGY BREAKDOWN (kcal/mol)', 115, 405, { size: 20, font: MONO, color: C.cyan, alpha: pa, spacing: 3 });
+  const terms = [['bond', 5.85, 0.75], ['angle', 22.06, 3.29], ['torsion', 8.15, 13.48], ['vdW', 26.07, 21.98], ['electrostatic', -16.37, 0.0]];
+  terms.forEach(([nm, mv, uv], i) => {
+    const y = 450 + i * 60, p = eout(seg(lt, .7 + i * .15, 1.6 + i * .15));
+    txt(nm, 115, y + 18, { size: 21, font: MONO, color: C.ink, alpha: pa });
+    const bx = 310, mw = 480;
+    const zeroX = bx + 160;
+    // MMFF94 bar
+    const wM = (mv / 30) * 280 * p;
+    X.save(); X.globalAlpha = pa; X.fillStyle = mv < 0 ? C.lime : C.mag;
+    X.fillRect(mv < 0 ? zeroX + wM : zeroX, y, Math.abs(wM), 16);
+    // UFF bar
+    const wU = (uv / 30) * 280 * p;
+    X.fillStyle = C.cyan; X.fillRect(zeroX, y + 20, wU, 12); X.restore();
+    txt(`${mv.toFixed(1)}`, 830, y + 14, { size: 18, font: MONO, color: mv < 0 ? C.lime : C.mag, alpha: pa });
+    txt(`${uv.toFixed(1)}`, 920, y + 14, { size: 18, font: MONO, color: C.cyan, alpha: pa });
+  });
+  txt('MMFF94 (0.41 ms) · UFF (0.20 ms)', 965, 405, { size: 18, font: MONO, color: C.dim, align: 'right', alpha: pa });
+
+  // EHT geometry optimization convergence
+  const ca = a * seg(lt, 2.2, 2.8);
+  panel(80, 800, 920, 410, ca, C.lime);
+  txt('BFGS GEOMETRY OPTIMIZATION · EHT SURFACE', 115, 845, { size: 20, font: MONO, color: C.lime, alpha: ca, spacing: 3 });
+  const Es = D.ff.opt_eht.energies, xs = Es.map((_, i) => i + 1);
+  lineChart(140, 880, 800, 230, xs, Es, { ymin: 12000, ymax: 20500, color: C.lime, prog: eio(seg(lt, 2.5, 5.2)), a: ca, ticks: [1, 10, 20, 30, 40], label: 'BFGS step' });
+  txt('20,048 → 12,854 kcal/mol in 40 steps', 140, 1185, { size: 23, font: MONO, color: C.lime, alpha: ca * seg(lt, 4.5, 5.2) });
+});
+
+// 6. Reactivity & pKa
+scene('reactivity', 8.0, (lt, t) => {
+  header(5, 'Reactivity & pKa', 'Fukui indices, frontier orbitals & empirical acid/base sites.', lt, 8.0);
+  const a = 1 - seg(lt, 7.5, 8.0);
+  const fp = D.reactivity.fukui.condensed_f_plus, fm = D.reactivity.fukui.condensed_f_minus;
+  const sw = seg(lt, 3.8, 4.4);
+  const S = drawMol(PARA_M, { cx: W / 2, cy: 560, scale: 82, ...spin(t), alpha: a, glow: .9,
+    colorFn: i => sw < .5 ? mix('#505a70', C.cyan, clamp(fp[i] * 2.2)) : mix('#505a70', C.mag, clamp(fm[i] * 4.5)),
+    glowColor: i => sw < .5 ? (fp[i] > .15 ? C.cyan : null) : (fm[i] > .1 ? C.mag : null) });
+  txt(sw < .5 ? 'Fukui f⁺ — nucleophilic attack site (C=O: 0.936)' : 'Fukui f⁻ — electrophilic attack sites (ring / OH)', W / 2, 815,
+    { size: 23, font: MONO, color: sw < .5 ? C.cyan : C.mag, align: 'center', alpha: a });
+
+  const pa = a * seg(lt, 1.5, 2.2);
+  panel(80, 860, 920, 330, pa, C.amber);
+  txt('PARACETAMOL · REACTIVITY & EMPIRICAL pKa', 115, 905, { size: 20, font: MONO, color: C.amber, alpha: pa, spacing: 3 });
+  const pk = D.reactivity.pka.acidic_sites[0];
+  txt(`pKa = ${pk.estimated_pka.toFixed(2)}`, 115, 985, { size: 64, weight: 700, color: C.amber, alpha: pa });
+  txt(`${pk.environment} (atom #${pk.atom_index}) · ${D.reactivity.pka.ms.toFixed(2)} ms`, 115, 1028, { size: 22, font: MONO, color: C.dim, alpha: pa });
+  txt(`Frontier gap: ${D.reactivity.frontier.gap.toFixed(2)} eV  ·  HOMO: ${D.reactivity.frontier.homo_energy.toFixed(2)} eV`, 115, 1095, { size: 23, font: MONO, color: C.ink, alpha: pa });
+  txt('Condensed dual descriptor Δf = f⁺ − f⁻ for site-selective synthesis.', 115, 1145, { size: 21, color: C.dim, alpha: pa });
+});
+
+// 7. Solvation
+scene('solvation', 7.0, (lt, t) => {
+  header(6, 'Implicit solvation', 'Generalized Born + SASA cavitation across solvents.', lt, 7.0);
+  const a = 1 - seg(lt, 6.5, 7.0);
+  const sv = [
+    ['Water', 78.5, D.solvation.water, C.cyan],
+    ['Chloroform', 4.81, D.solvation.chloroform, C.mag],
+    ['Benzene', 2.27, D.solvation.benzene, C.amber],
+  ];
+  sv.forEach(([nm, eps, obj, col], i) => {
+    const y = 370 + i * 245, pa = a * seg(lt, .4 + i * .5, 1.0 + i * .5);
+    panel(80, y, 920, 210, pa, col);
+    txt(nm.toUpperCase(), 115, y + 50, { size: 26, font: MONO, weight: 700, color: col, alpha: pa, spacing: 3 });
+    txt(`ε = ${eps}`, 360, y + 50, { size: 24, font: MONO, color: C.dim, alpha: pa });
+    txt(`${obj.total_energy_kcal_mol.toFixed(2)} kcal/mol`, 115, y + 125, { size: 54, weight: 700, color: C.ink, alpha: pa });
+    txt(`elec: ${obj.electrostatic_energy_kcal_mol.toFixed(3)}   nonpolar: ${obj.nonpolar_energy_kcal_mol.toFixed(2)} kcal/mol`, 115, y + 172, { size: 21, font: MONO, color: C.dim, alpha: pa });
+  });
+  txt(`Aspirin Born radii + GB energy in ${D.solvation.water.ms.toFixed(2)} ms`, W / 2, 1170, { size: 24, font: MONO, color: C.lime, align: 'center', alpha: a * seg(lt, 2.2, 2.8) });
+  txt('Also: ALPB analytical linearized Poisson–Boltzmann & 3D-RISM.', W / 2, 1220, { size: 22, color: C.dim, align: 'center', alpha: a * seg(lt, 2.6, 3.2) });
+});
+
+// 8. Spectra II: 13C NMR & Fluorescence
+scene('spectra2', 8.0, (lt, t) => {
+  header(7, '¹³C NMR & fluorescence', 'Carbon shifts and Kasha excited-state emission.', lt, 8.0);
+  const a = 1 - seg(lt, 7.5, 8.0);
+  // 13C NMR
+  const na = a * seg(lt, .3, .9);
+  txt('¹³C NMR · ASPIRIN', 90, 390, { size: 26, font: MONO, weight: 700, color: C.cyan, alpha: na });
+  lineChart(90, 415, 900, 220, D.spectra2.nmr13c.ppm_axis, D.spectra2.nmr13c.intensities, { xmin: 0, xmax: 200, reverse: true, color: C.cyan, prog: eio(seg(lt, .5, 2.5)), a: na, ticks: [200, 150, 100, 50, 0], label: 'ppm', fill: false });
+  D.spectra2.nmr13c.peaks.forEach((p, i) => {
+    const px = 90 + 900 - (p.shift_ppm / 200) * 900;
+    txt(`${p.shift_ppm.toFixed(0)}`, px, 455 + (i % 2) * 24, { size: 17, font: MONO, color: C.ink, align: 'center', alpha: a * seg(lt, 2.0 + i * .15, 2.5 + i * .15) });
+  });
+
+  // Fluorescence
+  const fa = a * seg(lt, 2.6, 3.2), fl = D.spectra2.fluorescence;
+  txt('FLUORESCENCE · ANTHRACENE (Kasha emission)', 90, 745, { size: 26, font: MONO, weight: 700, color: C.mag, alpha: fa });
+  const xs = [], ys = [];
+  for (let i = 0; i < fl.wavelengths_nm.length; i++) { if (fl.wavelengths_nm[i] >= 200 && fl.wavelengths_nm[i] <= 700) { xs.push(fl.wavelengths_nm[i]); ys.push(fl.intensity[i]); } }
+  xs.reverse(); ys.reverse();
+  lineChart(90, 770, 900, 200, xs, ys, { color: C.mag, prog: eio(seg(lt, 2.9, 5.0)), a: fa, ticks: [200, 300, 400, 500, 600, 700], label: 'nm' });
+  panel(80, 1060, 920, 145, fa, C.mag);
+  [[`${fl.ms.toFixed(1)} ms`, 'compute time'], [`${(fl.radiative_lifetime_ns / 1000).toFixed(1)} µs`, 'Einstein A lifetime'], [`f = ${fl.oscillator_strength.toFixed(3)}`, 'oscillator strength']].forEach(([v, l], i) => {
+    txt(v, 115 + i * 300, 1135, { size: 40, weight: 700, color: [C.mag, C.ink, C.cyan][i], alpha: fa });
+    txt(l, 115 + i * 300, 1170, { size: 19, color: C.dim, alpha: fa });
+  });
+});
+
+// 9. Reaction Paths (NEB), MD & OPES
+scene('dynamics', 9.5, (lt, t) => {
+  header(8, 'Paths, MD & free energy', 'NEB barriers, NVT molecular dynamics & OPES sampling.', lt, 9.5);
+  const a = 1 - seg(lt, 9.0, 9.5);
+  // Animate butane along the 9 NEB images
+  const p = seg(lt, .5, 4.8);
+  const idx = clamp(Math.floor(p * 8), 0, 7), frac = p * 8 - idx;
+  const mDraw = { el: NEB_M[0].el, B: NEB_M[0].B, P: NEB_M[idx].P.map((q, i) => [lerp(q[0], NEB_M[idx + 1].P[i][0], frac), lerp(q[1], NEB_M[idx + 1].P[i][1], frac), lerp(q[2], NEB_M[idx + 1].P[i][2], frac)]) };
+  drawMol(mDraw, { cx: W / 2, cy: 500, scale: 82, ...spin(t), alpha: a, glow: .6 });
+  txt(`NEB image ${idx + 1}/9  ·  butane conformational path`, W / 2, 680, { size: 22, font: MONO, color: C.cyan, align: 'center', alpha: a });
+
+  // NEB Energy curve
+  const nebE = D.dynamics.neb.images.map(im => im.potential_energy_kcal_mol);
+  const nebX = nebE.map((_, i) => i + 1);
+  lineChart(110, 725, 860, 175, nebX, nebE, { ymin: 0, ymax: 205, color: C.amber, prog: clamp(p * 1.15), a: a, ticks: [1, 3, 5, 7, 9], label: 'NEB image' });
+  txt('TS barrier', 540, 745, { size: 18, font: MONO, color: C.amber, align: 'center', alpha: a * seg(lt, 2.6, 3.2) });
+
+  // MD + OPES summary panel
+  const ma = a * seg(lt, 3.6, 4.3);
+  panel(80, 980, 920, 220, ma, C.lime);
+  txt('NVT MD & OPES ENHANCED SAMPLING', 115, 1025, { size: 20, font: MONO, color: C.lime, alpha: ma, spacing: 3 });
+  txt(`${D.dynamics.md.frames.length} MD steps`, 115, 1095, { size: 46, weight: 700, color: C.ink, alpha: ma });
+  txt(`1.0 fs · 300 K thermostat (${D.dynamics.md.ms.toFixed(1)} ms)`, 115, 1135, { size: 20, font: MONO, color: C.dim, alpha: ma });
+  txt(`OPES: ${D.dynamics.opes.ms.toFixed(0)} ms`, 540, 1095, { size: 46, weight: 700, color: C.cyan, alpha: ma });
+  txt('kernel-density bias + reweighted FES', 540, 1135, { size: 19, font: MONO, color: C.dim, alpha: ma });
+});
+
+// 10. Hapticity (Metallocenes) + 3D Descriptors & Conformal ML
+scene('metals', 8.0, (lt, t) => {
+  header(9, 'Organometallics & ML+', 'Hapticity detection, 3D WHIM/RDF & conformal uncertainty.', lt, 8.0);
+  const a = 1 - seg(lt, 7.5, 8.0);
+  const r = { ry: t * .6, rx: 0.32 + 0.15 * Math.sin(t * .4) };
+  const S = drawMol(FC_M, { cx: W / 2, cy: 560, scale: 82, ...r, alpha: a, glow: .85, glowColor: i => i === 0 ? C.amber : null });
+  // Draw glowing Fe -> Cp centroid hapticity lines
+  const ptop = rot([0, 0, 1.65], r.ry, r.rx), pbot = rot([0, 0, -1.65], r.ry, r.rx);
+  const scT = 22 / (22 - ptop[2]), scB = 22 / (22 - pbot[2]);
+  const cT = [W / 2 + ptop[0] * 82 * scT, 560 - ptop[1] * 82 * scT], cB = [W / 2 + pbot[0] * 82 * scB, 560 - pbot[1] * 82 * scB];
+  X.save(); X.globalAlpha = a * seg(lt, .8, 1.5); X.strokeStyle = C.amber; X.lineWidth = 3; X.setLineDash([7, 7]);
+  X.beginPath(); X.moveTo(S[0][0], S[0][1]); X.lineTo(cT[0], cT[1]); X.moveTo(S[0][0], S[0][1]); X.lineTo(cB[0], cB[1]); X.stroke(); X.restore();
+  chip('η⁵-Cp · 1.65 Å', 760, 460, { color: C.amber, a: a * seg(lt, 1.2, 1.8), size: 20 });
+  chip('η⁵-Cp · 1.65 Å', 120, 620, { color: C.amber, a: a * seg(lt, 1.2, 1.8), size: 20 });
+  txt(`Ferrocene · is_metallocene: true · ${D.hapticity.ms.toFixed(2)} ms`, W / 2, 845, { size: 22, font: MONO, color: C.amber, align: 'center', alpha: a });
+
+  const pa = a * seg(lt, 2.0, 2.7);
+  panel(80, 895, 920, 290, pa, C.cyan);
+  txt('3D DESCRIPTORS & CONFORMAL UNCERTAINTY', 115, 940, { size: 20, font: MONO, color: C.cyan, alpha: pa, spacing: 3 });
+  [[`${D.ml2.whim.anisotropy.toFixed(2)}`, 'WHIM anisotropy'], [`${D.ml2.whim.total_spread.toFixed(2)}`, 'WHIM spread'], [`±0.20`, '90% conformal radius']].forEach(([v, l], i) => {
+    txt(v, 115 + i * 300, 1020, { size: 48, weight: 700, color: [C.cyan, C.ink, C.lime][i], alpha: pa });
+    txt(l, 115 + i * 300, 1058, { size: 19, color: C.dim, alpha: pa });
+  });
+  txt('RDF (128 pts) · GETAWAY · Random Forest · Gradient Boosting · Active Learning', 115, 1135, { size: 20, color: C.dim, alpha: pa });
+});
+
+// 11. CTA
+scene('cta', 5.5, (lt, t) => {
+  const a = seg(lt, 0, .6);
+  drawMol(CAF_M, { cx: W / 2, cy: 420, scale: 58, ...spin(t), glow: .8, alpha: a });
+  txt('sci-form', W / 2, 740, { size: 118, weight: 700, align: 'center', alpha: a, spacing: -4 });
+  txt('73 commands · 1 Rust engine · MIT licensed.', W / 2, 810, { size: 30, color: C.dim, align: 'center', alpha: a });
+  const cmds = ['pip install sci-form-rs', 'npm install sci-form-wasm', 'cargo add sci-form'];
+  cmds.forEach((c, i) => { const ca = a * seg(lt, .6 + i * .2, 1.0 + i * .2); const w = tw(c, 28, MONO, 600) + 60; panel((W - w) / 2, 875 + i * 84, w, 64, ca, [C.lime, C.cyan, C.amber][i]); txt(c, W / 2, 917 + i * 84, { size: 28, font: MONO, weight: 600, color: [C.lime, C.cyan, C.amber][i], align: 'center', alpha: ca }); });
+  txt('github.com/jigonzalez930209/sci-form', W / 2, 1185, { size: 26, font: MONO, align: 'center', alpha: a });
+});
+
+const TOTAL = SCENES[SCENES.length - 1].end;
+window.TOTAL = TOTAL;
+window.render = function (t) {
+  background(t);
+  for (const s of SCENES) if (t >= s.start && t < s.end) s.fn(t - s.start, t);
+  const ci = SCENES.findIndex(s => t >= s.start && t < s.end) - 2;
+  rail(t, ci, ci >= 0 && ci < 9 ? 0.9 : 0);
+  X.fillStyle = rgba(C.mag, .75); X.fillRect(0, H - 4, W * t / TOTAL, 4);
+  finish(t);
+};
+if (!navigator.webdriver) { const t0 = performance.now(); (function loop() { render(((performance.now() - t0) / 1000) % TOTAL); requestAnimationFrame(loop); })(); }
+</script></body></html>

@@ -5,6 +5,36 @@
   --vp-home-hero-image-filter: blur(44px);
 }
 
+/* ── Home hero looping video on the right ── */
+.hero-video-frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-video {
+  display: block;
+  width: min(360px, 88vw);
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 18px;
+  border: 1px solid rgba(94, 242, 255, 0.28);
+  background: #05070c;
+  box-shadow:
+    0 24px 60px -18px rgba(0, 0, 0, 0.7),
+    0 0 36px -12px rgba(94, 242, 255, 0.25);
+}
+
+@media (min-width: 960px) {
+  .hero-video {
+    width: 380px;
+  }
+}
+
 /* ── Inline math: prevent vertical scrollbar & baseline shift ── */
 mjx-container {
   display: inline-block;

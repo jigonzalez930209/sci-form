@@ -1,0 +1,9 @@
+node_modules/
+pylib/
+wheel/
+*.wav
+package-lock.json
+stills/
+irtest.py
+data/aspirin.json
+data/ir_uff.json
