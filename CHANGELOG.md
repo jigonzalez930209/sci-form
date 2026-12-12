@@ -8,6 +8,8 @@ human-written changelog for the repository.
 
 ## Unreleased
 
+## v3.2.0 - 2026-12-12
+
 ### Stereochemistry read from SMILES
 
 - Conformers of `@`/`@@` centres could come out mirrored: the tags were applied
