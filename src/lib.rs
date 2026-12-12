@@ -4645,7 +4645,11 @@ mod tests {
         assert!(conf.error.is_none());
         let result = analyze_stereo(smiles, &conf.coords).unwrap();
         assert_eq!(result.n_stereocenters, 1);
-        assert_eq!(result.stereocenters[0].configuration.as_deref(), Some("S"));
+        assert_eq!(result.stereocenters[0].configuration.as_deref(), Some("R"));
+
+        let mirror = "C[C@@H](F)Cl";
+        let other = analyze_stereo(mirror, &embed(mirror, 42).coords).unwrap();
+        assert_eq!(other.stereocenters[0].configuration.as_deref(), Some("S"));
 
         let topology = analyze_stereo(smiles, &[]).unwrap();
         assert_eq!(topology.stereocenters[0].configuration, None);

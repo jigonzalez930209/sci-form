@@ -6,6 +6,24 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## Unreleased
+
+### Stereochemistry read from SMILES
+
+- Conformers of `@`/`@@` centres could come out mirrored: the tags were applied
+  to the graph's neighbour order, not the order the SMILES names the neighbours.
+  Implicit hydrogens, ring closures and branches are now accounted for.
+- `/` and `\\` were stored on single bonds and did not fix cis or trans. The
+  parser now works out E or Z (by CIP priority) for each double bond with marks
+  on both ends, including marks on ring closures and marks written before the
+  first atom's branch.
+- Behaviour changes: `Atom::chiral_tag` refers to the neighbours in the order
+  their bonds were added, so it can differ from the `@`/`@@` in the string.
+  `Bond::stereo` is set on the double bond and is `None` on single bonds.
+  `analyze_stereo` on embedded coordinates reports corrected R/S descriptors.
+- Not covered: SMARTS chirality still compares tags without regard to the
+  pattern's neighbour order, so some `@`/`@@` matches can differ from 3.1.0.
+
 ## v3.1.0 - 2026-12-06
 
 ### ANI-2x with trained weights

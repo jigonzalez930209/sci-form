@@ -213,6 +213,23 @@ fn cip_compare(a: &CipNode, b: &CipNode) -> std::cmp::Ordering {
     std::cmp::Ordering::Equal
 }
 
+/// The substituent of `end` with the highest CIP priority, leaving out `other`, the far
+/// end of its double bond. E and Z in [`crate::graph::BondStereo`] refer to it. Of
+/// substituents that tie, the lowest index is returned.
+pub(crate) fn highest_priority_substituent(
+    mol: &Molecule,
+    end: usize,
+    other: usize,
+) -> Option<usize> {
+    mol.graph
+        .neighbors(NodeIndex::new(end))
+        .map(|neighbor| neighbor.index())
+        .filter(|&neighbor| neighbor != other)
+        .map(|neighbor| (neighbor, build_cip_tree(mol, neighbor, end, 6)))
+        .max_by(|a, b| cip_compare(&a.1, &b.1).then(b.0.cmp(&a.0)))
+        .map(|(neighbor, _)| neighbor)
+}
+
 /// Detect stereocenters: sp3 atoms with 4 different substituents.
 pub fn find_stereocenters(mol: &Molecule) -> Vec<usize> {
     let mut centers = Vec::new();

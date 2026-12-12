@@ -112,13 +112,13 @@ pub fn identify_chiral_sets(mol: &Molecule) -> Vec<ChiralSet> {
         let ni = NodeIndex::new(i);
         let atom = &mol.graph[ni];
         if atom.chiral_tag != crate::graph::ChiralType::Unspecified {
-            let neighbors: Vec<_> = mol.graph.neighbors(ni).map(|n| n.index()).collect();
+            let neighbors = mol.tag_neighbors(ni);
             if neighbors.len() == 4 {
                 let canonical = canonicalize_chiral_neighbors(mol, ni, &neighbors);
                 let parity_odd = permutation_is_odd(&neighbors, &canonical);
                 let (mut lower, mut upper) = match atom.chiral_tag {
-                    crate::graph::ChiralType::TetrahedralCW => (2.0, 50.0),
-                    crate::graph::ChiralType::TetrahedralCCW => (-50.0, -2.0),
+                    crate::graph::ChiralType::TetrahedralCW => (-50.0, -2.0),
+                    crate::graph::ChiralType::TetrahedralCCW => (2.0, 50.0),
                     _ => (0.0, 0.0),
                 };
                 if parity_odd {
@@ -289,7 +289,8 @@ mod tests {
         let sets = identify_chiral_sets(&mol);
 
         assert_eq!(sets.len(), 1);
-        assert!(sets[0].lower_vol < 0.0);
-        assert!(sets[0].upper_vol < 0.0);
+        // `@@` wants a negative volume in bond order; an odd reordering makes it positive.
+        assert!(sets[0].lower_vol > 0.0);
+        assert!(sets[0].upper_vol > 0.0);
     }
 }

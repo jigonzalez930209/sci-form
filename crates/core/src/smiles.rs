@@ -24,6 +24,8 @@ use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
 
+mod marks;
+
 /// Recursive-descent parser that converts a SMILES string into a [`Molecule`] graph.
 ///
 /// Handles:
@@ -35,7 +37,8 @@ use std::collections::HashMap;
 pub struct SmilesParser<'a> {
     input: &'a [u8],
     pos: usize,
-    rings: HashMap<u32, (NodeIndex, BondOrder, BondStereo, bool)>,
+    rings: HashMap<u32, (NodeIndex, BondOrder, bool)>,
+    marks: marks::Marks,
     mol: &'a mut Molecule,
 }
 
@@ -46,6 +49,7 @@ impl<'a> SmilesParser<'a> {
             input: smiles.as_bytes(),
             pos: 0,
             rings: HashMap::new(),
+            marks: marks::Marks::default(),
             mol,
         }
     }
@@ -68,6 +72,7 @@ impl<'a> SmilesParser<'a> {
         }
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
+        self.marks.apply(self.mol);
         Ok(())
     }
 
@@ -101,7 +106,8 @@ impl<'a> SmilesParser<'a> {
 
     fn parse_chain(&mut self, mut prev_node: Option<NodeIndex>) -> Result<(), String> {
         let mut prev_bond_order = BondOrder::Single;
-        let mut prev_bond_stereo = BondStereo::None;
+        // The `/` (`true`) or `\\` written before the next atom.
+        let mut prev_mark = None::<bool>;
         let mut prev_bond_explicit = false;
 
         let get_bond_order = |m: &Molecule,
@@ -163,19 +169,19 @@ impl<'a> SmilesParser<'a> {
                     self.advance();
                     prev_node = None;
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 b'/' => {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::E;
+                    prev_mark = Some(true);
                     prev_bond_explicit = true;
-                } // Simplify E/Z for now
+                }
                 b'\\' => {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::Z;
+                    prev_mark = Some(false);
                     prev_bond_explicit = true;
                 }
                 b'%' | b'0'..=b'9' => {
@@ -195,7 +201,7 @@ impl<'a> SmilesParser<'a> {
                     }
                     if ring_num > 0 {
                         if let Some(prev) = prev_node {
-                            if let Some((target, order, stereo, order_explicit)) =
+                            if let Some((target, order, order_explicit)) =
                                 self.rings.remove(&ring_num)
                             {
                                 let mut final_order = if prev_bond_order != BondOrder::Single {
@@ -211,28 +217,23 @@ impl<'a> SmilesParser<'a> {
                                     final_order,
                                     final_explicit,
                                 );
-                                let final_stereo = if prev_bond_stereo != BondStereo::None {
-                                    prev_bond_stereo
-                                } else {
-                                    stereo
-                                };
                                 self.mol.add_bond(
                                     prev,
                                     target,
                                     Bond {
                                         order: final_order,
-                                        stereo: final_stereo,
+                                        stereo: BondStereo::None,
                                     },
                                 );
+                                self.marks.close(ring_num, target, prev, prev_mark);
                             } else {
-                                self.rings.insert(
-                                    ring_num,
-                                    (prev, prev_bond_order, prev_bond_stereo, prev_bond_explicit),
-                                );
+                                self.rings
+                                    .insert(ring_num, (prev, prev_bond_order, prev_bond_explicit));
+                                self.marks.open(ring_num, prev, prev_mark);
                             }
                             // Reset bond state after closing/opening ring
                             prev_bond_order = BondOrder::Single;
-                            prev_bond_stereo = BondStereo::None;
+                            prev_mark = None;
                             prev_bond_explicit = false;
                         }
                     }
@@ -253,13 +254,15 @@ impl<'a> SmilesParser<'a> {
                             node,
                             Bond {
                                 order,
-                                stereo: prev_bond_stereo,
+                                stereo: BondStereo::None,
                             },
                         );
                     }
+                    let hydrogen = self.mol.graph[node].explicit_h == 1;
+                    self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 _ if c.is_ascii_alphabetic() || c == b'*' => {
@@ -277,13 +280,15 @@ impl<'a> SmilesParser<'a> {
                             node,
                             Bond {
                                 order,
-                                stereo: prev_bond_stereo,
+                                stereo: BondStereo::None,
                             },
                         );
                     }
+                    let hydrogen = self.mol.graph[node].explicit_h == 1;
+                    self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 _ => return Err(format!("Unexpected character: {}", c as char)),

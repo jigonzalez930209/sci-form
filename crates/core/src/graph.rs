@@ -7,6 +7,7 @@
 use nalgebra::Vector3;
 pub use petgraph::graph::NodeIndex;
 use petgraph::graph::UnGraph;
+use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -38,9 +39,11 @@ pub enum Hybridization {
 pub enum ChiralType {
     /// No tetrahedral stereochemistry assigned.
     Unspecified,
-    /// Clockwise (`@@`) tetrahedral configuration, usually the *R* descriptor.
+    /// Clockwise (`@@`) tetrahedral configuration: seen from the first neighbour, the
+    /// others turn clockwise. Neighbours count in the order their bonds were added,
+    /// which the SMILES parser converts to from the order they were written in.
     TetrahedralCW,
-    /// Counter-clockwise (`@`) tetrahedral configuration, usually the *S* descriptor.
+    /// Counter-clockwise (`@`) tetrahedral configuration, counted the same way.
     TetrahedralCCW,
     /// A stereochemistry that is not tetrahedral. The SMILES parser does not
     /// currently produce this variant.
@@ -253,6 +256,25 @@ impl Molecule {
     /// Add an atom node to the graph, returning its index.
     pub fn add_atom(&mut self, atom: Atom) -> NodeIndex {
         self.graph.add_node(atom)
+    }
+
+    /// The neighbours of `atom` in the order its [`ChiralType`] refers to: the order in
+    /// which their bonds were added.
+    pub(crate) fn tag_neighbors(&self, atom: NodeIndex) -> Vec<usize> {
+        let mut edges: Vec<_> = self
+            .graph
+            .edges(atom)
+            .map(|edge| {
+                let other = if edge.source() == atom {
+                    edge.target()
+                } else {
+                    edge.source()
+                };
+                (edge.id().index(), other.index())
+            })
+            .collect();
+        edges.sort_unstable();
+        edges.into_iter().map(|(_, other)| other).collect()
     }
 
     /// Add a bond edge between two atom indices.
