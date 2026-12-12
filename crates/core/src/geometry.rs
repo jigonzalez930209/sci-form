@@ -57,9 +57,7 @@ impl<'a> CoordsRef<'a> {
         self.n_atoms()?;
         match self {
             CoordsRef::Triples(triples) => Ok(Cow::Borrowed(triples)),
-            CoordsRef::Flat(flat) => Ok(Cow::Owned(
-                flat.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect(),
-            )),
+            CoordsRef::Flat(flat) => Ok(Cow::Owned(flat.as_chunks::<3>().0.to_vec())),
         }
     }
 

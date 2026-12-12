@@ -1664,7 +1664,7 @@ pub fn compute_uv_vis_spectrum(
 /// let ethanol = sci_form::embed("CCO", 42);
 /// let positions: Vec<[f64; 3]> = ethanol
 ///     .coords
-///     .chunks_exact(3)
+///     .as_chunks::<3>().0.iter()
 ///     .map(|p| [p[0], p[1], p[2]])
 ///     .collect();
 /// let orders = sci_form::compute_bond_orders(&ethanol.elements, &positions).unwrap();

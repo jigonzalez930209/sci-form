@@ -1362,7 +1362,9 @@ mod gradient_tests {
         let conf = crate::embed("CCCCCCCCCCCCCCCC", 42);
         let positions: Vec<[f64; 3]> = conf
             .coords
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| {
                 [
                     c[0] * 1.889_726_124_625_770_2,

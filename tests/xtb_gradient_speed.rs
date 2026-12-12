@@ -25,7 +25,9 @@ fn xtb_gradient_is_at_least_10x_faster_than_finite_differences() {
     );
     let positions: Vec<[f64; 3]> = conformer
         .coords
-        .chunks_exact(3)
+        .as_chunks::<3>()
+        .0
+        .iter()
         .map(|c| [c[0], c[1], c[2]])
         .collect();
 

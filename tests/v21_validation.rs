@@ -998,7 +998,9 @@ fn f130_raman_positions_vs_experimental_fundamentals() {
         assert!(conformer.error.is_none(), "{smiles}: {:?}", conformer.error);
         let positions: Vec<[f64; 3]> = conformer
             .coords
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|chunk| [chunk[0], chunk[1], chunk[2]])
             .collect();
         let spectrum = compute_raman_spectrum(
