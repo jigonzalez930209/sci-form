@@ -25,6 +25,45 @@ use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
 
 mod marks;
+mod sanitize;
+
+/// The hydrogens a reader adds to an unbracketed atom carrying bonds of these orders.
+pub(crate) fn implicit_hydrogens(
+    element: u8,
+    formal_charge: i8,
+    orders: impl Iterator<Item = BondOrder>,
+) -> usize {
+    let (mut valence, mut aromatic) = (0i32, 0);
+    for order in orders {
+        valence += match order {
+            BondOrder::Double => 2,
+            BondOrder::Triple => 3,
+            _ => 1,
+        };
+        aromatic += i32::from(order == BondOrder::Aromatic);
+    }
+    let target = match element {
+        5 => 3,
+        6 | 14 | 32 | 50 => 4,
+        7 if formal_charge == 1 => 4,
+        7 | 15 | 33 | 51 => 3,
+        8 if formal_charge == 1 => 3,
+        8 | 16 | 34 | 52 => 2,
+        9 | 17 | 35 | 53 => 1,
+        _ => 0,
+    };
+    let mut needed = target - valence - i32::from(formal_charge).abs();
+    if element == 6 && aromatic == 2 {
+        needed = 1 - (valence - 2);
+    } else if element == 6 && aromatic == 3 {
+        needed = 0;
+    }
+    // A bare aromatic nitrogen is pyridine-like; pyrrole's is written [nH].
+    if element == 7 && aromatic > 0 {
+        needed = 0;
+    }
+    needed.max(0) as usize
+}
 
 /// Recursive-descent parser that converts a SMILES string into a [`Molecule`] graph.
 ///
@@ -72,6 +111,7 @@ impl<'a> SmilesParser<'a> {
         }
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
+        sanitize::apply(self.mol);
         self.marks.apply(self.mol);
         Ok(())
     }
@@ -176,13 +216,11 @@ impl<'a> SmilesParser<'a> {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
                     prev_mark = Some(true);
-                    prev_bond_explicit = true;
                 }
                 b'\\' => {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
                     prev_mark = Some(false);
-                    prev_bond_explicit = true;
                 }
                 b'%' | b'0'..=b'9' => {
                     let mut ring_num = 0;
@@ -383,7 +421,10 @@ impl<'a> SmilesParser<'a> {
                 elem_str.push(c as char);
                 self.advance();
                 if let Some(nc) = self.peek() {
-                    if nc.is_ascii_lowercase() && c.is_ascii_uppercase() {
+                    if nc.is_ascii_lowercase()
+                        && (c.is_ascii_uppercase()
+                            || matches!((c, nc), (b's' | b'a', b'e' | b's') | (b't', b'e')))
+                    {
                         elem_str.push(nc as char);
                         self.advance();
                     }
@@ -603,7 +644,6 @@ impl<'a> SmilesParser<'a> {
                 continue;
             } // H or dummy
 
-            let mut current_valents = 0;
             let mut double_bonds = 0;
             let mut double_bonds_to_oxygen = 0;
             let mut triple_bonds = 0;
@@ -613,11 +653,7 @@ impl<'a> SmilesParser<'a> {
             for edge in self.mol.graph.edges(ni) {
                 degree += 1;
                 match edge.weight().order {
-                    BondOrder::Single => {
-                        current_valents += 1;
-                    }
                     BondOrder::Double => {
-                        current_valents += 2;
                         double_bonds += 1;
                         let nb = if edge.source() == ni {
                             edge.target()
@@ -629,16 +665,12 @@ impl<'a> SmilesParser<'a> {
                         }
                     }
                     BondOrder::Triple => {
-                        current_valents += 3;
                         triple_bonds += 1;
                     }
                     BondOrder::Aromatic => {
-                        current_valents += 1;
                         aromatic_bonds += 1;
                     }
-                    _ => {
-                        current_valents += 1;
-                    }
+                    _ => {}
                 };
             }
 
@@ -706,76 +738,18 @@ impl<'a> SmilesParser<'a> {
             }
 
             let atom = &self.mol.graph[ni];
-            // If it's aromatic, an uncharged Carbon expects 3 bonds normally (2 from ring, 1 external or 1 H).
-            let target_val = match atom.element {
-                5 => 3, // B
-                6 => 4, // C
-                7 => {
-                    if atom.formal_charge == 1 {
-                        4
-                    } else {
-                        3
-                    }
-                } // N
-                8 => {
-                    if atom.formal_charge == 1 {
-                        3
-                    } else {
-                        2
-                    }
-                } // O
-                9 | 17 | 35 | 53 => 1, // Halogens
-                14 => 4, // Si
-                15 => 3, // P
-                16 => 2, // S
-                32 => 4, // Ge
-                33 => 3, // As
-                34 => 2, // Se
-                50 => 4, // Sn
-                51 => 3, // Sb
-                52 => 2, // Te
-                _ => 0,
-            };
-
-            let mut h_needed = target_val - current_valents - atom.formal_charge.abs() as i32;
-
-            if atom.hybridization == Hybridization::SP2 && atom.element == 6 {
-                // simple aromatic C checks
-                let aromatic_bonds = self
-                    .mol
-                    .graph
-                    .edges(ni)
-                    .filter(|e| e.weight().order == BondOrder::Aromatic)
-                    .count();
-                if aromatic_bonds == 2 {
-                    h_needed = 1 - (current_valents - 2); // 1 H max on a standard aromatic carbon in a ring
-                } else if aromatic_bonds == 3 {
-                    h_needed = 0; // Bridgehead aromatic carbon
-                }
-            }
-
-            // Bare aromatic nitrogen (lowercase 'n', no bracket/explicit H) is pyridine-type:
-            // lone pair NOT in pi system, only 2 bonds needed → 0 implicit H.
-            // [nH] form has explicit_h > 0 and keeps its H (pyrrole-type).
-            if aromatic_bonds > 0 && atom.element == 7 && atom.explicit_h == 0 {
-                h_needed = 0;
-            }
-
-            // Bracket atoms ([...]) carry exactly the hydrogens written inside
-            // the brackets; unbracketed atoms take valence-derived implicit H.
-            let total_h_for_this_atom = if atom.no_implicit_h {
-                atom.explicit_h as i32
+            // Bracket atoms ([...]) carry exactly the hydrogens written inside the
+            // brackets; unbracketed atoms take valence-derived implicit H.
+            let total = if atom.no_implicit_h {
+                atom.explicit_h as usize
             } else {
-                atom.explicit_h as i32
-                    + if h_needed - (atom.explicit_h as i32) > 0 {
-                        h_needed - (atom.explicit_h as i32)
-                    } else {
-                        0
-                    }
+                let orders = self.mol.graph.edges(ni).map(|edge| edge.weight().order);
+                implicit_hydrogens(atom.element, atom.formal_charge, orders)
+                    .max(atom.explicit_h as usize)
             };
 
-            if total_h_for_this_atom > 0 {
-                to_add.push((ni, total_h_for_this_atom as u8));
+            if total > 0 {
+                to_add.push((ni, total as u8));
             }
         }
 

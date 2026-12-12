@@ -24,6 +24,8 @@ pub(super) struct Marks {
     written: HashMap<NodeIndex, Vec<Slot>>,
     /// The `/` or `\` an open ring closure carried.
     ring_marks: HashMap<u32, bool>,
+    /// How many ring closures each atom takes part in.
+    closures: HashMap<NodeIndex, usize>,
     /// `(first, second, rising)`: `/` says the second atom written is above the first.
     directions: Vec<(usize, usize, bool)>,
 }
@@ -59,6 +61,7 @@ impl Marks {
             .entry(atom)
             .or_default()
             .push(Slot::Ring(number));
+        *self.closures.entry(atom).or_default() += 1;
         if let Some(rising) = mark {
             self.ring_marks.insert(number, rising);
         }
@@ -78,6 +81,7 @@ impl Marks {
             .entry(atom)
             .or_default()
             .push(Slot::Atom(opener));
+        *self.closures.entry(atom).or_default() += 1;
         if let Some(rising) = self.ring_marks.remove(&number) {
             self.directions.push((opener.index(), atom.index(), rising));
         } else if let Some(rising) = mark {
@@ -116,10 +120,19 @@ impl Marks {
             let Some(order) = order.filter(|order| order.len() == stored.len()) else {
                 continue;
             };
-            let inversions = (0..order.len())
-                .flat_map(|i| (i + 1..order.len()).map(move |j| (i, j)))
-                .filter(|&(i, j)| order[i] > order[j])
-                .count();
+            // RDKit's reading of a lone-pair centre that closes exactly one ring.
+            let swapped = order.len() == 3
+                && !slots.contains(&Slot::Hydrogen)
+                && self.closures.get(&atom) == Some(&1)
+                && mol
+                    .graph
+                    .edges(atom)
+                    .all(|edge| edge.weight().order == BondOrder::Single);
+            let inversions = usize::from(swapped)
+                + (0..order.len())
+                    .flat_map(|i| (i + 1..order.len()).map(move |j| (i, j)))
+                    .filter(|&(i, j)| order[i] > order[j])
+                    .count();
             if inversions % 2 == 1 {
                 let tag = &mut mol.graph[atom].chiral_tag;
                 *tag = match *tag {

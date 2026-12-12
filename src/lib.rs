@@ -5587,7 +5587,7 @@ mod tests {
 
     #[test]
     fn test_to_canonical_smiles_preserves_fragments_and_rejects_empty() {
-        assert_eq!(to_canonical_smiles("OCC").unwrap(), "OCC");
+        assert_eq!(to_canonical_smiles("OCC").unwrap(), "CCO");
         assert_eq!(to_canonical_smiles("[Na+].[Cl-]").unwrap(), "[Cl-].[Na+]");
         assert_eq!(to_canonical_smiles("[Cl-].[Na+]").unwrap(), "[Cl-].[Na+]");
         assert!(to_canonical_smiles("").unwrap_err().is_parse());

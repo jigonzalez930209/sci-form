@@ -235,7 +235,8 @@ mod f01_parse {
         formal_charges: Vec<i8>,
         #[serde(default)]
         hybridizations: Vec<String>,
-        bonds: Vec<[usize; 3]>,
+        /// Bond orders after RDKit sanitization, aromaticity included.
+        sanitized_bonds: Vec<[usize; 3]>,
     }
 
     #[derive(Deserialize)]
@@ -322,14 +323,14 @@ mod f01_parse {
                 })
                 .collect();
             if bond_multiset(&elements, &bonds)
-                != bond_multiset_from_json(&case.elements, &case.bonds)
+                != bond_multiset_from_json(&case.elements, &case.sanitized_bonds)
             {
                 mismatched.push(format!("{}: bond multiset", case.smiles));
                 continue;
             }
             // Heavy-atom hybridization sequence (orders must match first).
             if case.hybridizations.is_empty() {
-                continue; // aromaticity re-perception: not a parser invariant
+                continue; // Kekulé input: the fixture records no hybridizations
             }
             let heavy_idx: Vec<usize> = (0..n).filter(|&i| elements[i] != 1).collect();
             let ref_heavy: Vec<usize> = (0..case.elements.len())

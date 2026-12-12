@@ -24,6 +24,25 @@ human-written changelog for the repository.
 - Not covered: SMARTS chirality still compares tags without regard to the
   pattern's neighbour order, so some `@`/`@@` matches can differ from 3.1.0.
 
+### SMILES reading and writing aligned with RDKit
+
+Measured against RDKit on 10,000 flat and 2,000 stereo SMILES.
+
+- The parser now perceives aromaticity like RDKit sanitization: fused ring
+  systems are tried together (azulene), `c(=O)` positions give no electron,
+  rings written in lowercase that are not aromatic (alloxan) become Kekulé,
+  and the bond between two aromatic rings stays single. Aromatic-atom
+  disagreements with RDKit went from 279 to 0.
+- Nitro groups written `N(=O)=O` become `[N+](=O)[O-]`; `se`, `as` and `te`
+  are accepted in brackets; `/` and `\\` no longer count as stating a bond.
+- `to_canonical_smiles` has a new writer. It keeps `@`/`@@` and `/`/`\\`
+  (the old one dropped them on 1,985 of 2,000 stereo molecules and changed the
+  molecule in 162 of 10,000), reuses ring digits and does not depend on the
+  order of the input atoms. Output strings change: they start at a terminal
+  atom, so `OCC` is now `CCO` and `CC(=O)[O-]` is written `CC([O-])=O`.
+- Not covered: isotopes are not stored, so the canonical string drops them;
+  dative bonds, `$` and square-planar chirality are not read.
+
 ## v3.1.0 - 2026-12-06
 
 ### ANI-2x with trained weights
