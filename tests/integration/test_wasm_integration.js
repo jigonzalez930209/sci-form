@@ -1253,7 +1253,13 @@ test('Stereo analysis validates its coordinate slice', () => {
   const stereo = JSON.parse(wasm.analyze_stereo(smiles, JSON.stringify(conf.coords)));
   assert(!stereo.error, `stereo analysis error: ${stereo.error}`);
   assert(stereo.n_stereocenters === 1, 'one stereocentre');
-  assert(stereo.stereocenters[0].configuration === 'S', 'S configuration');
+  // Seen from the methyl, H, F and Cl turn anticlockwise (@): with H at the back,
+  // Cl > F > CH3 turn clockwise, so this is R. The mirror image is S.
+  assert(stereo.stereocenters[0].configuration === 'R', 'R configuration');
+  const mirror = 'C[C@@H](F)Cl';
+  const mirrorConf = JSON.parse(wasm.embed(mirror, 42));
+  const mirrorStereo = JSON.parse(wasm.analyze_stereo(mirror, JSON.stringify(mirrorConf.coords)));
+  assert(mirrorStereo.stereocenters[0].configuration === 'S', 'S configuration of the mirror image');
 
   const topology = JSON.parse(wasm.analyze_stereo(smiles, '[]'));
   assert(!topology.error && topology.stereocenters[0].configuration === null, 'topology-only config');
@@ -3073,7 +3079,7 @@ test('SMIRKS parses maps and applies real products', () => {
 
   const applied = JSON.parse(wasm.apply_smirks('[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]', 'CC(=O)O'));
   assert(applied.success === true, 'deprotonation succeeds');
-  assert(JSON.stringify(applied.products) === '["C([O-])(C)=O"]', 'applied product');
+  assert(JSON.stringify(applied.products) === '["CC([O-])=O"]', 'applied product');
   assert(JSON.stringify(applied.atom_mapping) === '{"1":1,"2":3}', 'result mapping');
 
   const chlorination = JSON.parse(wasm.apply_smirks('[c:1][H:2]>>[c:1][Cl:2]', 'c1ccccc1'));

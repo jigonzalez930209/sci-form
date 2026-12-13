@@ -1623,7 +1623,12 @@ def test_stereo_analysis():
     coords = list(sci_form.embed(smiles, 42).coords)
     result = sci_form.analyze_stereo(smiles, coords)
     assert result.n_stereocenters == 1
-    assert result.stereocenters[0].configuration == "S"
+    # Seen from the methyl, H, F and Cl turn anticlockwise (@): with H at the back,
+    # Cl > F > CH3 turn clockwise, so this is R. The mirror image is S.
+    assert result.stereocenters[0].configuration == "R"
+    mirror = "C[C@@H](F)Cl"
+    mirror_coords = list(sci_form.embed(mirror, 42).coords)
+    assert sci_form.analyze_stereo(mirror, mirror_coords).stereocenters[0].configuration == "S"
     topology = sci_form.analyze_stereo(smiles, [])
     assert topology.stereocenters[0].configuration is None
 
@@ -4885,7 +4890,7 @@ def test_smirks_roundtrip():
         "[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]", "CC(=O)O"
     )
     assert result.success is True
-    assert result.products == ["C([O-])(C)=O"]
+    assert result.products == ["CC([O-])=O"]
     assert result.atom_mapping == {1: 1, 2: 3}
     assert result.n_transforms == 1
     assert result.is_ok() is True

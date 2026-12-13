@@ -462,12 +462,6 @@ mod tests {
         }
         let s = DMatrix::identity(n, n);
 
-        let t_exact = Instant::now();
-        let exact = SymmetricEigen::new(h.clone());
-        let mut exact_low: Vec<f64> = exact.eigenvalues.iter().copied().collect();
-        exact_low.sort_by(|a, b| a.partial_cmp(b).unwrap());
-        let exact_time = t_exact.elapsed();
-
         let config = RandNlaConfig {
             sketch_size: Some(160),
             seed: 42,
@@ -475,9 +469,27 @@ mod tests {
             power_iterations: 1,
             ..Default::default()
         };
-        let t_low = Instant::now();
-        let low = solve_eht_randnla_lowrank(&h, &s, &config, 4);
-        let low_time = t_low.elapsed();
+        // The release gate runs many test binaries at once, so a single timing can be
+        // slowed by a neighbour. Alternate the two paths and compare their best runs:
+        // both see the same load, and a busy moment no longer decides the result.
+        let mut exact_time = std::time::Duration::MAX;
+        let mut low_time = std::time::Duration::MAX;
+        let mut exact_low = Vec::new();
+        let mut low = None;
+        for _ in 0..3 {
+            let t_exact = Instant::now();
+            let exact = SymmetricEigen::new(h.clone());
+            let mut values: Vec<f64> = exact.eigenvalues.iter().copied().collect();
+            values.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            exact_time = exact_time.min(t_exact.elapsed());
+            exact_low = values;
+
+            let t_low = Instant::now();
+            let result = solve_eht_randnla_lowrank(&h, &s, &config, 4);
+            low_time = low_time.min(t_low.elapsed());
+            low = Some(result);
+        }
+        let low = low.unwrap();
 
         let scale = exact_low[n - 1] - exact_low[0];
         let worst = low

@@ -654,12 +654,19 @@ fn f126_curated_networks_are_recovered() {
             .iter()
             .map(|species| species.smiles.as_str())
             .collect::<std::collections::BTreeSet<_>>();
+        // The literature species are written by hand; compare them in the same canonical
+        // form as the discovered ones, so the test does not depend on how the writer
+        // spells a molecule.
         let missing = network["species"]
             .as_array()
             .unwrap()
             .iter()
             .map(|value| value.as_str().unwrap())
-            .filter(|expected| !found.contains(expected))
+            .filter(|expected| {
+                let canonical = sci_form::to_canonical_smiles(expected)
+                    .unwrap_or_else(|_| (*expected).to_owned());
+                !found.contains(canonical.as_str())
+            })
             .collect::<Vec<_>>();
         if missing.is_empty() {
             recovered += 1;
@@ -705,10 +712,21 @@ fn f127_kmc_matches_ode_on_curated_networks() {
             .iter()
             .map(|species| species.smiles.clone())
             .collect::<Vec<_>>();
-        let counts = network["initial_counts"].as_object().unwrap();
+        // Keyed by hand-written SMILES; look them up in the canonical form the discovered
+        // species use.
+        let counts = network["initial_counts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(smiles, count)| {
+                let canonical =
+                    sci_form::to_canonical_smiles(smiles).unwrap_or_else(|_| smiles.clone());
+                (canonical, count.as_u64().unwrap_or(0))
+            })
+            .collect::<std::collections::BTreeMap<_, _>>();
         let initial_counts = species
             .iter()
-            .map(|smiles| counts.get(smiles).and_then(Value::as_u64).unwrap_or(0))
+            .map(|smiles| counts.get(smiles).copied().unwrap_or(0))
             .collect::<Vec<u64>>();
         let total: f64 = initial_counts.iter().map(|&count| count as f64).sum();
         let state = ThermodynamicState {

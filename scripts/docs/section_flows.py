@@ -103,7 +103,7 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
         ("Match", ["match + atom map", "map 1 → C, map 2 → O"]),
         ("Template", ["[C:1](=O)[O-:2]", "product side of the rule"]),
         ("Apply", ["element / charge / H / bond edits"]),
-        ("Product", ["C([O-])(C)=O", "canonical product SMILES"]),
+        ("Product", ["CC([O-])=O", "canonical product SMILES"]),
     ], ""),
     "relative-pka": ("Relative pKa against a reference acid", [
         ("Target", ["HA → A⁻", "ΔG_target"]),
