@@ -8,6 +8,21 @@ human-written changelog for the repository.
 
 ## Unreleased
 
+## v3.3.0 - 2026-12-13
+
+### Isotopes
+
+- `[13CH4]`, `[2H]O[2H]`, `[235U]` and `C[13C@H](N)O` keep their mass numbers.
+  The parser stores them and `to_canonical_smiles` writes them, so two
+  isotopologues no longer share a canonical string.
+- New `Molecule::isotope(atom)` and `Molecule::set_isotope(atom, mass)`;
+  `Molecule::is_implicit_hydrogen(atom)` tells a hydrogen the SMILES leaves
+  implicit from a labelled one. The mass numbers are kept beside the graph so
+  that `Atom` is unchanged and code that builds atoms by hand still compiles;
+  a later major release moves them into `Atom`, and these accessors will stay.
+- Not covered yet: molecular weight and the force fields still use the
+  natural-abundance masses.
+
 ## v3.2.0 - 2026-12-12
 
 ### Stereochemistry read from SMILES

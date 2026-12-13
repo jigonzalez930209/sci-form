@@ -407,7 +407,9 @@ impl<'a> SmilesParser<'a> {
         // Isotope
         while let Some(c) = self.peek() {
             if c.is_ascii_digit() {
-                isotope = isotope * 10 + (c - b'0') as u32;
+                isotope = isotope
+                    .saturating_mul(10)
+                    .saturating_add(u32::from(c - b'0'));
                 self.advance();
             } else {
                 break;
@@ -629,6 +631,10 @@ impl<'a> SmilesParser<'a> {
         };
 
         let node = self.mol.add_atom(atom);
+        if isotope > 0 {
+            self.mol
+                .set_isotope(node, Some(u16::try_from(isotope).unwrap_or(u16::MAX)));
+        }
 
         Ok(node)
     }

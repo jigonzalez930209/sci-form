@@ -27,7 +27,7 @@ fn heavy_neighbors(mol: &Molecule, atom: usize) -> Vec<usize> {
     mol.graph
         .neighbors(NodeIndex::new(atom))
         .map(|n| n.index())
-        .filter(|&n| mol.graph[NodeIndex::new(n)].element != 1)
+        .filter(|&n| !mol.is_implicit_hydrogen(NodeIndex::new(n)))
         .collect()
 }
 
@@ -187,7 +187,7 @@ fn chirality(mol: &Molecule, tree: &Tree, atom: usize) -> Option<&'static str> {
     if !(3..=4).contains(&stored.len()) || hydrogens(mol, atom) > 1 {
         return None;
     }
-    let is_hydrogen = |n: &usize| mol.graph[NodeIndex::new(*n)].element == 1;
+    let is_hydrogen = |n: &usize| mol.is_implicit_hydrogen(NodeIndex::new(*n));
     // Written order: the preceding atom, the bracket hydrogen, ring closures, branches.
     // A missing fourth neighbour (a lone pair) takes the hydrogen's place.
     const LONE_PAIR: usize = usize::MAX;
@@ -246,6 +246,7 @@ fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
         symbol = symbol.to_lowercase();
     }
     let h = hydrogens(mol, atom);
+    let isotope = mol.isotope(NodeIndex::new(atom));
     let tag = chirality(mol, tree, atom);
     // Written bare, the reader derives the hydrogens from the bonds.
     let organic = matches!(z, 0 | 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 35 | 53);
@@ -254,6 +255,7 @@ fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
         .filter_map(|n| order_of(mol, atom, n));
     let bare = organic
         && tag.is_none()
+        && isotope.is_none()
         && data.formal_charge == 0
         && (z == 0 && h == 0 || h == crate::smiles::implicit_hydrogens(z, 0, orders));
     if bare {
@@ -261,6 +263,9 @@ fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
         return;
     }
     out.push('[');
+    if let Some(mass) = isotope {
+        out.push_str(&mass.to_string());
+    }
     out.push_str(&symbol);
     out.push_str(tag.unwrap_or(""));
     if h > 0 {

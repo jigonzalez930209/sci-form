@@ -29,7 +29,7 @@ pub fn to_canonical_smiles(mol: &Molecule) -> String {
     }
 
     let heavy: Vec<usize> = (0..n)
-        .filter(|&i| mol.graph[NodeIndex::new(i)].element != 1)
+        .filter(|&i| !mol.is_implicit_hydrogen(NodeIndex::new(i)))
         .collect();
     if heavy.is_empty() {
         return match n {
@@ -95,6 +95,7 @@ pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
         let mut local = HashMap::new();
         for &atom in &component {
             let idx = sub.graph.add_node(mol.graph[NodeIndex::new(atom)].clone());
+            sub.set_isotope(idx, mol.isotope(NodeIndex::new(atom)));
             local.insert(atom, idx);
         }
         // In the order they were added: chiral tags are stated relative to it.
@@ -138,7 +139,7 @@ fn compute_morgan_ranks(mol: &Molecule, limit: usize) -> Vec<Vec<u64>> {
         let mut cells: std::collections::BTreeMap<u64, Vec<usize>> =
             std::collections::BTreeMap::new();
         for i in 0..n {
-            if mol.graph[NodeIndex::new(i)].element != 1 {
+            if !mol.is_implicit_hydrogen(NodeIndex::new(i)) {
                 cells.entry(ranks[i]).or_default().push(i);
             }
         }
@@ -188,7 +189,7 @@ fn initial_ranks(mol: &Molecule) -> Vec<u64> {
             let h_count = mol
                 .graph
                 .neighbors(idx)
-                .filter(|nb| mol.graph[*nb].element == 1)
+                .filter(|nb| mol.is_implicit_hydrogen(*nb))
                 .count();
             // The bond-order sum separates atoms that differ only by the
             // order of their bonds (for example the two terminal oxygens of
@@ -209,6 +210,7 @@ fn initial_ranks(mol: &Molecule) -> Vec<u64> {
                 h_count,
                 atom.formal_charge,
                 is_aromatic,
+                mol.isotope(idx),
             )
         })
         .collect();
@@ -577,4 +579,16 @@ fn canonical_smiles_is_independent_of_input_order_for_radicals() {
         let second = to_canonical_smiles(&Molecule::from_smiles(b).unwrap());
         assert_eq!(first, second, "{a} vs {b}");
     }
+}
+
+#[test]
+fn isotopes_survive_canonicalisation() {
+    let canonical = |smiles: &str| to_canonical_smiles(&Molecule::from_smiles(smiles).unwrap());
+    assert_eq!(canonical("[13CH4]"), "[13CH4]");
+    assert_eq!(canonical("[2H]O[2H]"), "[2H]O[2H]");
+    assert_eq!(canonical("O[13CH2]C"), canonical("C[13CH2]O"));
+    assert_ne!(canonical("[13CH3]CO"), canonical("C[13CH2]O"));
+    let again = canonical(&canonical("C[13C@H](N)O"));
+    assert_eq!(again, canonical("C[13C@H](N)O"));
+    assert_ne!(again, canonical("C[C@H](N)O"));
 }

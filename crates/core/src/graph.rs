@@ -159,6 +159,12 @@ pub struct Molecule {
     /// Name of the molecule; for molecules parsed from SMILES this is the
     /// original SMILES string.
     pub name: String,
+    /// Mass numbers of the atoms written with an isotope, by atom index.
+    ///
+    /// Read and write it through [`Molecule::isotope`] and
+    /// [`Molecule::set_isotope`]. Removing nodes from `graph` does not update
+    /// it. A later major release moves this into [`Atom`].
+    isotopes: std::collections::BTreeMap<usize, u16>,
 }
 
 impl Molecule {
@@ -167,7 +173,30 @@ impl Molecule {
         Self {
             graph: UnGraph::new_undirected(),
             name: name.to_string(),
+            isotopes: std::collections::BTreeMap::new(),
         }
+    }
+
+    /// Mass number of an atom written with an isotope, such as `13` for `[13C]`.
+    ///
+    /// `None` for atoms of natural isotopic abundance.
+    pub fn isotope(&self, atom: NodeIndex) -> Option<u16> {
+        self.isotopes.get(&atom.index()).copied()
+    }
+
+    /// Set the mass number of an atom; `None` restores natural abundance.
+    pub fn set_isotope(&mut self, atom: NodeIndex, mass_number: Option<u16>) {
+        match mass_number {
+            Some(mass) => self.isotopes.insert(atom.index(), mass),
+            None => self.isotopes.remove(&atom.index()),
+        };
+    }
+
+    /// A hydrogen that SMILES leaves implicit: bonded to one atom and of natural abundance.
+    pub fn is_implicit_hydrogen(&self, atom: NodeIndex) -> bool {
+        self.graph[atom].element == 1
+            && self.isotope(atom).is_none()
+            && self.graph.neighbors(atom).count() == 1
     }
 
     /// Parse a SMILES string into a molecule.
@@ -240,6 +269,7 @@ impl Molecule {
             if component[old_idx] == best_comp {
                 let atom = self.graph[NodeIndex::new(old_idx)].clone();
                 let new_idx = new_mol.graph.add_node(atom);
+                new_mol.set_isotope(new_idx, self.isotope(NodeIndex::new(old_idx)));
                 old_to_new[old_idx] = Some(new_idx);
             }
         }
