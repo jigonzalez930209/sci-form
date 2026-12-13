@@ -4902,7 +4902,7 @@ def test_smirks_roundtrip():
     assert chlorination.atom_mapping == {1: 0, 2: 6}
 
     reduction = sci_form.apply_smirks("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O")
-    assert reduction.products == ["[OH]CC"]
+    assert reduction.products == ["CCO"]
 
     oxidation = sci_form.parse_smirks(
         "[C:1][C:2]([OH:3])[H:4]>>[C:1][C:2](=[O:3])"
