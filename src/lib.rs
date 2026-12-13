@@ -4083,8 +4083,10 @@ pub fn to_canonical_smiles(smiles: &str) -> Result<String, SciFormError> {
             "empty SMILES: at least one atom is required",
         ));
     }
-    let mol = graph::Molecule::from_smiles_all(smiles)?;
-    Ok(canonical_smiles::to_canonical_smiles_all(&mol))
+    let (mol, isotopes) = graph::Molecule::from_smiles_all_isotopes(smiles)?;
+    Ok(canonical_smiles::to_canonical_smiles_all_with_isotopes(
+        &mol, &isotopes,
+    ))
 }
 
 // ─── Stereochemistry API ─────────────────────────────────────────────────────
@@ -5590,6 +5592,8 @@ mod tests {
         assert_eq!(to_canonical_smiles("OCC").unwrap(), "CCO");
         assert_eq!(to_canonical_smiles("[Na+].[Cl-]").unwrap(), "[Cl-].[Na+]");
         assert_eq!(to_canonical_smiles("[Cl-].[Na+]").unwrap(), "[Cl-].[Na+]");
+        assert_eq!(to_canonical_smiles("[13CH4]").unwrap(), "[13CH4]");
+        assert_eq!(to_canonical_smiles("[2H]O[2H]").unwrap(), "[2H]O[2H]");
         assert!(to_canonical_smiles("").unwrap_err().is_parse());
         assert!(to_canonical_smiles("   ").unwrap_err().is_parse());
     }

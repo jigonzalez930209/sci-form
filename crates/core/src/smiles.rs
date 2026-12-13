@@ -18,7 +18,9 @@
 //! is the convenience wrapper that also keeps only the largest connected
 //! fragment.
 
-use crate::graph::{Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Molecule};
+use crate::graph::{
+    Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Isotopes, Molecule,
+};
 use nalgebra::Vector3;
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
@@ -78,6 +80,7 @@ pub struct SmilesParser<'a> {
     pos: usize,
     rings: HashMap<u32, (NodeIndex, BondOrder, bool)>,
     marks: marks::Marks,
+    isotopes: Isotopes,
     mol: &'a mut Molecule,
 }
 
@@ -89,8 +92,14 @@ impl<'a> SmilesParser<'a> {
             pos: 0,
             rings: HashMap::new(),
             marks: marks::Marks::default(),
+            isotopes: Isotopes::new(),
             mol,
         }
+    }
+
+    /// The isotopes written in the string that was parsed.
+    pub fn into_isotopes(self) -> Isotopes {
+        self.isotopes
     }
 
     /// Parse the SMILES string, populating the molecule.
@@ -632,8 +641,8 @@ impl<'a> SmilesParser<'a> {
 
         let node = self.mol.add_atom(atom);
         if isotope > 0 {
-            self.mol
-                .set_isotope(node, Some(u16::try_from(isotope).unwrap_or(u16::MAX)));
+            self.isotopes
+                .set(node, Some(u16::try_from(isotope).unwrap_or(u16::MAX)));
         }
 
         Ok(node)

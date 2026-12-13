@@ -15,13 +15,35 @@ human-written changelog for the repository.
 - `[13CH4]`, `[2H]O[2H]`, `[235U]` and `C[13C@H](N)O` keep their mass numbers.
   The parser stores them and `to_canonical_smiles` writes them, so two
   isotopologues no longer share a canonical string.
-- New `Molecule::isotope(atom)` and `Molecule::set_isotope(atom, mass)`;
-  `Molecule::is_implicit_hydrogen(atom)` tells a hydrogen the SMILES leaves
-  implicit from a labelled one. The mass numbers are kept beside the graph so
-  that `Atom` is unchanged and code that builds atoms by hand still compiles;
-  a later major release moves them into `Atom`, and these accessors will stay.
-- Not covered yet: molecular weight and the force fields still use the
-  natural-abundance masses.
+- New `graph::Isotopes` (mass numbers by atom index),
+  `Molecule::from_smiles_all_isotopes` and
+  `canonical_smiles::to_canonical_smiles_with_isotopes` /
+  `to_canonical_smiles_all_with_isotopes`. `sci_form::to_canonical_smiles`
+  uses them, so it, the CLI and the bindings keep isotopes.
+- `Molecule` and `Atom` are unchanged, so code that builds them by hand still
+  compiles. `canonical_smiles::to_canonical_smiles(&Molecule)` and
+  `to_canonical_smiles_all` still work but cannot see isotopes: prefer the
+  `_with_isotopes` forms. A later major release moves the mass number into
+  `Atom`; those two functions will then read it and the `_with_isotopes` forms
+  will be deprecated.
+- Not covered yet: molecular weight, SMIRKS products and the force fields use
+  natural-abundance masses and drop the labels.
+
+### Known gaps against RDKit
+
+Measured on 10,000 flat and 2,000 stereo SMILES and 62 hard cases; details in
+`docs/validation/rdkit-parity.md`. sci-form does not claim full RDKit parity:
+only the surface listed there is compared.
+
+- TPSA differs from RDKit on about 7 % of flat and 11 % of stereo molecules
+  (sulfur and phosphorus, three-membered-ring nitrogen, charged atoms).
+- ECFP bits are not those of RDKit's Morgan fingerprint.
+- Embedded geometries have the wrong stereochemistry in about 4.5 % of the
+  stereo corpus (nitrogen centres in small or bridged rings) and fail to embed
+  in 0.2–0.6 %.
+- Dative bonds (`->`), `$` and non-tetrahedral chirality (`@SP1`) are rejected;
+  `c1cccc[cH-]1` is accepted where RDKit rejects it.
+- SMARTS chirality ignores the neighbour order of the pattern.
 
 ## v3.2.0 - 2026-12-12
 

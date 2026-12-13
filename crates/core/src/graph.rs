@@ -159,12 +159,48 @@ pub struct Molecule {
     /// Name of the molecule; for molecules parsed from SMILES this is the
     /// original SMILES string.
     pub name: String,
-    /// Mass numbers of the atoms written with an isotope, by atom index.
-    ///
-    /// Read and write it through [`Molecule::isotope`] and
-    /// [`Molecule::set_isotope`]. Removing nodes from `graph` does not update
-    /// it. A later major release moves this into [`Atom`].
-    isotopes: std::collections::BTreeMap<usize, u16>,
+}
+
+/// Mass numbers of the atoms written with an isotope, by atom index.
+///
+/// Kept apart from [`Molecule`] and [`Atom`] so that code building either by
+/// hand keeps compiling; a later major release moves the mass number into
+/// [`Atom`]. Read it with [`Molecule::from_smiles_all_isotopes`] and hand it
+/// to [`crate::canonical_smiles::to_canonical_smiles_all_with_isotopes`].
+/// Atoms of natural abundance have no entry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Isotopes(std::collections::BTreeMap<usize, u16>);
+
+impl Isotopes {
+    /// No labelled atom.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Mass number of an atom, such as `13` for `[13C]`; `None` at natural abundance.
+    pub fn get(&self, atom: NodeIndex) -> Option<u16> {
+        self.0.get(&atom.index()).copied()
+    }
+
+    /// Set the mass number of an atom; `None` restores natural abundance.
+    pub fn set(&mut self, atom: NodeIndex, mass_number: Option<u16>) {
+        match mass_number {
+            Some(mass) => self.0.insert(atom.index(), mass),
+            None => self.0.remove(&atom.index()),
+        };
+    }
+
+    /// True when no atom is labelled.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// A hydrogen that SMILES leaves implicit: bonded to one atom and unlabelled.
+    pub(crate) fn is_implicit_hydrogen(&self, mol: &Molecule, atom: NodeIndex) -> bool {
+        mol.graph[atom].element == 1
+            && self.get(atom).is_none()
+            && mol.graph.neighbors(atom).count() == 1
+    }
 }
 
 impl Molecule {
@@ -173,30 +209,7 @@ impl Molecule {
         Self {
             graph: UnGraph::new_undirected(),
             name: name.to_string(),
-            isotopes: std::collections::BTreeMap::new(),
         }
-    }
-
-    /// Mass number of an atom written with an isotope, such as `13` for `[13C]`.
-    ///
-    /// `None` for atoms of natural isotopic abundance.
-    pub fn isotope(&self, atom: NodeIndex) -> Option<u16> {
-        self.isotopes.get(&atom.index()).copied()
-    }
-
-    /// Set the mass number of an atom; `None` restores natural abundance.
-    pub fn set_isotope(&mut self, atom: NodeIndex, mass_number: Option<u16>) {
-        match mass_number {
-            Some(mass) => self.isotopes.insert(atom.index(), mass),
-            None => self.isotopes.remove(&atom.index()),
-        };
-    }
-
-    /// A hydrogen that SMILES leaves implicit: bonded to one atom and of natural abundance.
-    pub fn is_implicit_hydrogen(&self, atom: NodeIndex) -> bool {
-        self.graph[atom].element == 1
-            && self.isotope(atom).is_none()
-            && self.graph.neighbors(atom).count() == 1
     }
 
     /// Parse a SMILES string into a molecule.
@@ -225,6 +238,15 @@ impl Molecule {
         let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
         parser.parse()?;
         Ok(mol)
+    }
+
+    /// Like [`Molecule::from_smiles_all`], also returning the isotopes written in the string.
+    pub fn from_smiles_all_isotopes(smiles: &str) -> Result<(Self, Isotopes), String> {
+        let mut mol = Self::new(smiles);
+        let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
+        parser.parse()?;
+        let isotopes = parser.into_isotopes();
+        Ok((mol, isotopes))
     }
 
     /// Returns a new Molecule containing only the largest connected component.
@@ -269,7 +291,6 @@ impl Molecule {
             if component[old_idx] == best_comp {
                 let atom = self.graph[NodeIndex::new(old_idx)].clone();
                 let new_idx = new_mol.graph.add_node(atom);
-                new_mol.set_isotope(new_idx, self.isotope(NodeIndex::new(old_idx)));
                 old_to_new[old_idx] = Some(new_idx);
             }
         }

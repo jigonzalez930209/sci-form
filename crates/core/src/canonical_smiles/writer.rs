@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::graph::{BondOrder, BondStereo, ChiralType, Molecule};
+use crate::graph::{BondOrder, BondStereo, ChiralType, Isotopes, Molecule};
 use crate::stereo::highest_priority_substituent;
 use petgraph::graph::NodeIndex;
 
@@ -23,16 +23,16 @@ fn key(a: usize, b: usize) -> (usize, usize) {
     (a.min(b), a.max(b))
 }
 
-fn heavy_neighbors(mol: &Molecule, atom: usize) -> Vec<usize> {
+fn heavy_neighbors(mol: &Molecule, iso: &Isotopes, atom: usize) -> Vec<usize> {
     mol.graph
         .neighbors(NodeIndex::new(atom))
         .map(|n| n.index())
-        .filter(|&n| !mol.is_implicit_hydrogen(NodeIndex::new(n)))
+        .filter(|&n| !iso.is_implicit_hydrogen(mol, NodeIndex::new(n)))
         .collect()
 }
 
-fn hydrogens(mol: &Molecule, atom: usize) -> usize {
-    mol.graph.neighbors(NodeIndex::new(atom)).count() - heavy_neighbors(mol, atom).len()
+fn hydrogens(mol: &Molecule, iso: &Isotopes, atom: usize) -> usize {
+    mol.graph.neighbors(NodeIndex::new(atom)).count() - heavy_neighbors(mol, iso, atom).len()
 }
 
 fn order_of(mol: &Molecule, a: usize, b: usize) -> Option<BondOrder> {
@@ -41,16 +41,16 @@ fn order_of(mol: &Molecule, a: usize, b: usize) -> Option<BondOrder> {
         .map(|edge| mol.graph[edge].order)
 }
 
-fn visit(mol: &Molecule, ranks: &[u64], atom: usize, tree: &mut Tree) {
+fn visit(mol: &Molecule, iso: &Isotopes, ranks: &[u64], atom: usize, tree: &mut Tree) {
     tree.position[atom] = tree.order.len();
     tree.order.push(atom);
-    let mut neighbors = heavy_neighbors(mol, atom);
+    let mut neighbors = heavy_neighbors(mol, iso, atom);
     neighbors.sort_by_key(|&n| (ranks[n], n));
     for next in neighbors {
         if tree.position[next] == usize::MAX {
             tree.parent[next] = Some(atom);
             tree.children[atom].push(next);
-            visit(mol, ranks, next, tree);
+            visit(mol, iso, ranks, next, tree);
         } else if tree.parent[atom] != Some(next)
             && !tree.children[atom].contains(&next)
             && !tree.closures[atom].contains(&next)
@@ -63,7 +63,7 @@ fn visit(mol: &Molecule, ranks: &[u64], atom: usize, tree: &mut Tree) {
 
 /// The E/Z marks: for each marked bond, whether its atom written second lies above
 /// the first (`/`).
-fn direction_marks(mol: &Molecule, tree: &Tree) -> Vec<((usize, usize), bool)> {
+fn direction_marks(mol: &Molecule, iso: &Isotopes, tree: &Tree) -> Vec<((usize, usize), bool)> {
     // Each constraint says whether two marked bonds read the same way.
     let mut edges: Vec<(usize, usize)> = Vec::new();
     let mut constraints: Vec<(usize, usize, bool)> = Vec::new();
@@ -95,7 +95,7 @@ fn direction_marks(mol: &Molecule, tree: &Tree) -> Vec<((usize, usize), bool)> {
 
     for (a, b, together) in doubles {
         let pick = |end: usize, other: usize, edges: &[(usize, usize)]| {
-            let mut options: Vec<usize> = heavy_neighbors(mol, end)
+            let mut options: Vec<usize> = heavy_neighbors(mol, iso, end)
                 .into_iter()
                 .filter(|&x| {
                     x != other
@@ -176,7 +176,7 @@ fn direction_marks(mol: &Molecule, tree: &Tree) -> Vec<((usize, usize), bool)> {
 }
 
 /// `@` or `@@` for the order in which the neighbours of `atom` are written.
-fn chirality(mol: &Molecule, tree: &Tree, atom: usize) -> Option<&'static str> {
+fn chirality(mol: &Molecule, iso: &Isotopes, tree: &Tree, atom: usize) -> Option<&'static str> {
     let tag = &mol.graph[NodeIndex::new(atom)].chiral_tag;
     let mut clockwise = match tag {
         ChiralType::TetrahedralCW => true,
@@ -184,10 +184,10 @@ fn chirality(mol: &Molecule, tree: &Tree, atom: usize) -> Option<&'static str> {
         _ => return None,
     };
     let stored = mol.tag_neighbors(NodeIndex::new(atom));
-    if !(3..=4).contains(&stored.len()) || hydrogens(mol, atom) > 1 {
+    if !(3..=4).contains(&stored.len()) || hydrogens(mol, iso, atom) > 1 {
         return None;
     }
-    let is_hydrogen = |n: &usize| mol.is_implicit_hydrogen(NodeIndex::new(*n));
+    let is_hydrogen = |n: &usize| iso.is_implicit_hydrogen(mol, NodeIndex::new(*n));
     // Written order: the preceding atom, the bracket hydrogen, ring closures, branches.
     // A missing fourth neighbour (a lone pair) takes the hydrogen's place.
     const LONE_PAIR: usize = usize::MAX;
@@ -234,7 +234,7 @@ fn is_aromatic(mol: &Molecule, atom: usize) -> bool {
         .any(|e| e.weight().order == BondOrder::Aromatic)
 }
 
-fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
+fn write_atom(mol: &Molecule, iso: &Isotopes, tree: &Tree, atom: usize, out: &mut String) {
     let data = &mol.graph[NodeIndex::new(atom)];
     let z = data.element;
     let aromatic = is_aromatic(mol, atom) && matches!(z, 5 | 6 | 7 | 8 | 15 | 16 | 33 | 34 | 52);
@@ -245,12 +245,12 @@ fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
     if aromatic {
         symbol = symbol.to_lowercase();
     }
-    let h = hydrogens(mol, atom);
-    let isotope = mol.isotope(NodeIndex::new(atom));
-    let tag = chirality(mol, tree, atom);
+    let h = hydrogens(mol, iso, atom);
+    let isotope = iso.get(NodeIndex::new(atom));
+    let tag = chirality(mol, iso, tree, atom);
     // Written bare, the reader derives the hydrogens from the bonds.
     let organic = matches!(z, 0 | 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 35 | 53);
-    let orders = heavy_neighbors(mol, atom)
+    let orders = heavy_neighbors(mol, iso, atom)
         .into_iter()
         .filter_map(|n| order_of(mol, atom, n));
     let bare = organic
@@ -286,6 +286,7 @@ fn write_atom(mol: &Molecule, tree: &Tree, atom: usize, out: &mut String) {
 
 struct Output<'a> {
     mol: &'a Molecule,
+    iso: &'a Isotopes,
     tree: Tree,
     marks: Vec<((usize, usize), bool)>,
     /// Ring closures that are open, by digit.
@@ -319,7 +320,7 @@ impl Output<'_> {
     }
 
     fn atom(&mut self, atom: usize) {
-        write_atom(self.mol, &self.tree, atom, &mut self.text);
+        write_atom(self.mol, self.iso, &self.tree, atom, &mut self.text);
         for partner in self.tree.closures[atom].clone() {
             let ring = key(atom, partner);
             if let Some(number) = self.open.iter().position(|&o| o == Some(ring)) {
@@ -356,7 +357,7 @@ impl Output<'_> {
 }
 
 /// Write the component holding `start`, walking to lower ranks first.
-pub(super) fn write(mol: &Molecule, ranks: &[u64], start: usize) -> String {
+pub(super) fn write(mol: &Molecule, iso: &Isotopes, ranks: &[u64], start: usize) -> String {
     let n = mol.graph.node_count();
     let mut tree = Tree {
         order: Vec::new(),
@@ -365,15 +366,16 @@ pub(super) fn write(mol: &Molecule, ranks: &[u64], start: usize) -> String {
         children: vec![Vec::new(); n],
         closures: vec![Vec::new(); n],
     };
-    visit(mol, ranks, start, &mut tree);
+    visit(mol, iso, ranks, start, &mut tree);
     // Digits opened at one atom go out in the order their partners are written.
     for atom in 0..n {
         let position = &tree.position;
         tree.closures[atom].sort_by_key(|&p| position[p]);
     }
-    let marks = direction_marks(mol, &tree);
+    let marks = direction_marks(mol, iso, &tree);
     let mut output = Output {
         mol,
+        iso,
         tree,
         marks,
         open: Vec::new(),

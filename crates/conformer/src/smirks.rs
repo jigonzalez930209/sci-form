@@ -270,10 +270,9 @@ fn merge_reactants(
     for (mol, component_map) in components {
         let offset = combined.graph.node_count();
         for atom in 0..mol.graph.node_count() {
-            let node = combined
+            combined
                 .graph
                 .add_node(mol.graph[NodeIndex::new(atom)].clone());
-            combined.set_isotope(node, mol.isotope(NodeIndex::new(atom)));
         }
         for edge in mol.graph.edge_indices() {
             let (from, to) = mol.graph.edge_endpoints(edge).unwrap();
@@ -583,7 +582,6 @@ fn canonicalize_fragments(molecule: &Molecule) -> String {
             let idx = sub
                 .graph
                 .add_node(molecule.graph[NodeIndex::new(atom)].clone());
-            sub.set_isotope(idx, molecule.isotope(NodeIndex::new(atom)));
             local.insert(atom, idx);
         }
         // In the order they were added: chiral tags are stated relative to it.

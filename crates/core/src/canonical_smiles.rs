@@ -11,7 +11,7 @@
 //! closures are opened in the output string and every ring-closure bond is
 //! written at a deterministic position.
 
-use crate::graph::{BondOrder, BondStereo, ChiralType, Molecule};
+use crate::graph::{BondOrder, BondStereo, ChiralType, Isotopes, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
@@ -23,13 +23,21 @@ mod writer;
 /// Uses Morgan-like invariants to produce a deterministic atom ordering,
 /// then performs DFS traversal to build the SMILES string.
 pub fn to_canonical_smiles(mol: &Molecule) -> String {
+    to_canonical_smiles_with_isotopes(mol, &Isotopes::new())
+}
+
+/// [`to_canonical_smiles`] for a molecule whose atoms carry `isotopes`.
+///
+/// Labelled atoms are written in brackets with their mass number, and two
+/// isotopologues get different strings.
+pub fn to_canonical_smiles_with_isotopes(mol: &Molecule, isotopes: &Isotopes) -> String {
     let n = mol.graph.node_count();
     if n == 0 {
         return String::new();
     }
 
     let heavy: Vec<usize> = (0..n)
-        .filter(|&i| !mol.is_implicit_hydrogen(NodeIndex::new(i)))
+        .filter(|&i| !isotopes.is_implicit_hydrogen(mol, NodeIndex::new(i)))
         .collect();
     if heavy.is_empty() {
         return match n {
@@ -51,12 +59,12 @@ pub fn to_canonical_smiles(mol: &Molecule) -> String {
             .edge_weights()
             .any(|b| b.stereo != BondStereo::None);
     let labellings = if stereo { MAX_LABELLINGS } else { 1 };
-    compute_morgan_ranks(mol, labellings)
+    compute_morgan_ranks(mol, isotopes, labellings)
         .into_iter()
         .filter_map(|ranks| {
             // The traversal starts at the atom of lowest rank.
             let start = heavy.iter().copied().min_by_key(|&i| ranks[i])?;
-            Some(writer::write(mol, &ranks, start))
+            Some(writer::write(mol, isotopes, &ranks, start))
         })
         .min()
         .unwrap_or_default()
@@ -68,6 +76,11 @@ pub fn to_canonical_smiles(mol: &Molecule) -> String {
 /// lexicographic order, so salts and other multi-fragment inputs keep **all**
 /// atoms instead of silently dropping every component but one.
 pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
+    to_canonical_smiles_all_with_isotopes(mol, &Isotopes::new())
+}
+
+/// [`to_canonical_smiles_all`] for a molecule whose atoms carry `isotopes`.
+pub fn to_canonical_smiles_all_with_isotopes(mol: &Molecule, isotopes: &Isotopes) -> String {
     let n = mol.graph.node_count();
     if n == 0 {
         return String::new();
@@ -92,10 +105,11 @@ pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
         }
         component.sort_unstable();
         let mut sub = Molecule::new("fragment");
+        let mut sub_isotopes = Isotopes::new();
         let mut local = HashMap::new();
         for &atom in &component {
             let idx = sub.graph.add_node(mol.graph[NodeIndex::new(atom)].clone());
-            sub.set_isotope(idx, mol.isotope(NodeIndex::new(atom)));
+            sub_isotopes.set(idx, isotopes.get(NodeIndex::new(atom)));
             local.insert(atom, idx);
         }
         // In the order they were added: chiral tags are stated relative to it.
@@ -108,7 +122,7 @@ pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
                 sub.graph.add_edge(a, b, edge.weight().clone());
             }
         }
-        fragments.push(to_canonical_smiles(&sub));
+        fragments.push(to_canonical_smiles_with_isotopes(&sub, &sub_isotopes));
     }
     fragments.sort();
     fragments.join(".")
@@ -126,9 +140,9 @@ const MAX_LABELLINGS: usize = 128;
 /// individualisations with the smallest signature.  Up to `limit` of the resulting
 /// labellings are returned; they depend only on the molecular graph, never on the order
 /// in which the atoms were supplied.
-fn compute_morgan_ranks(mol: &Molecule, limit: usize) -> Vec<Vec<u64>> {
+fn compute_morgan_ranks(mol: &Molecule, isotopes: &Isotopes, limit: usize) -> Vec<Vec<u64>> {
     let n = mol.graph.node_count();
-    let mut pending = vec![refine_to_stability(mol, initial_ranks(mol))];
+    let mut pending = vec![refine_to_stability(mol, initial_ranks(mol, isotopes))];
     let mut labellings = Vec::new();
     while let Some(ranks) = pending.pop() {
         if labellings.len() >= limit {
@@ -139,7 +153,7 @@ fn compute_morgan_ranks(mol: &Molecule, limit: usize) -> Vec<Vec<u64>> {
         let mut cells: std::collections::BTreeMap<u64, Vec<usize>> =
             std::collections::BTreeMap::new();
         for i in 0..n {
-            if !mol.is_implicit_hydrogen(NodeIndex::new(i)) {
+            if !isotopes.is_implicit_hydrogen(mol, NodeIndex::new(i)) {
                 cells.entry(ranks[i]).or_default().push(i);
             }
         }
@@ -180,7 +194,7 @@ fn compute_morgan_ranks(mol: &Molecule, limit: usize) -> Vec<Vec<u64>> {
 /// bond orders, hydrogen count, formal charge, aromaticity.
 ///
 /// Degree comes first so that strings start at the end of a chain.
-fn initial_ranks(mol: &Molecule) -> Vec<u64> {
+fn initial_ranks(mol: &Molecule, isotopes: &Isotopes) -> Vec<u64> {
     let keys: Vec<_> = mol
         .graph
         .node_indices()
@@ -189,7 +203,7 @@ fn initial_ranks(mol: &Molecule) -> Vec<u64> {
             let h_count = mol
                 .graph
                 .neighbors(idx)
-                .filter(|nb| mol.is_implicit_hydrogen(*nb))
+                .filter(|nb| isotopes.is_implicit_hydrogen(mol, *nb))
                 .count();
             // The bond-order sum separates atoms that differ only by the
             // order of their bonds (for example the two terminal oxygens of
@@ -210,7 +224,7 @@ fn initial_ranks(mol: &Molecule) -> Vec<u64> {
                 h_count,
                 atom.formal_charge,
                 is_aromatic,
-                mol.isotope(idx),
+                isotopes.get(idx),
             )
         })
         .collect();
@@ -583,7 +597,10 @@ fn canonical_smiles_is_independent_of_input_order_for_radicals() {
 
 #[test]
 fn isotopes_survive_canonicalisation() {
-    let canonical = |smiles: &str| to_canonical_smiles(&Molecule::from_smiles(smiles).unwrap());
+    let canonical = |smiles: &str| {
+        let (mol, isotopes) = Molecule::from_smiles_all_isotopes(smiles).unwrap();
+        to_canonical_smiles_all_with_isotopes(&mol, &isotopes)
+    };
     assert_eq!(canonical("[13CH4]"), "[13CH4]");
     assert_eq!(canonical("[2H]O[2H]"), "[2H]O[2H]");
     assert_eq!(canonical("O[13CH2]C"), canonical("C[13CH2]O"));
