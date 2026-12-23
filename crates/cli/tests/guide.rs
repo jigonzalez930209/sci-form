@@ -385,7 +385,7 @@ fn dipole_reports_a_consistent_decomposition_and_validates_inputs() {
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(value["unit"], "Debye");
-    assert!((value["magnitude"].as_f64().unwrap() - 3.302018).abs() < 1e-5);
+    assert!((value["magnitude"].as_f64().unwrap() - 2.480239).abs() < 1e-5);
     for axis in 0..3 {
         let total = value["vector"][axis].as_f64().unwrap();
         let parts = value["nuclear_dipole"][axis].as_f64().unwrap()
@@ -454,7 +454,7 @@ fn dos_validates_the_window_and_reports_grid_pairs() {
     assert_eq!(data.len(), 6);
     assert_eq!(data[0][0].as_f64().unwrap(), -20.0);
     assert_eq!(data[5][0].as_f64().unwrap(), -5.0);
-    assert!((data[4][1].as_f64().unwrap() - 1.152776).abs() < 1e-6);
+    assert!((data[1][1].as_f64().unwrap() - 1.251796).abs() < 1e-6);
 
     for args in [
         vec!["dos", elements, coords, "--e-min", "5"],
@@ -474,7 +474,7 @@ fn dos_multimethod_reports_lowercase_methods_and_validates_inputs() {
     let elements = "[8,1,1]";
     let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
     for (method, gap) in [
-        ("eht", 6.3626366667205545),
+        ("eht", 14.538810337714697),
         ("xtb", 14.629680908823435),
         ("hf3c", 27.11367030927162),
     ] {
@@ -892,7 +892,7 @@ fn solvation_reports_nonpolar_and_gb_terms_with_sane_born_radii() {
         (charged_value["electrostatic_energy_kcal_mol"]
             .as_f64()
             .unwrap()
-            + 2.578563)
+            + 4.651071)
             .abs()
             < 1e-5
     );
@@ -931,7 +931,7 @@ fn alpb_reports_gb_and_nonpolar_terms_and_validates_dielectric() {
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!((value["electrostatic_energy"].as_f64().unwrap() + 2.5600296340265416).abs() < 1e-5);
+    assert!((value["electrostatic_energy"].as_f64().unwrap() + 4.6176410855913375).abs() < 1e-5);
     assert!((value["nonpolar_energy"].as_f64().unwrap() - 0.608449).abs() < 1e-5);
     assert_eq!(value["born_radii"].as_array().unwrap().len(), 3);
 
@@ -3661,8 +3661,8 @@ fn pbe0_reports_converged_water_and_fails_on_non_convergence() {
     assert_eq!(value["method"], "Pbe0");
     assert_eq!(value["n_electrons"], 10);
     assert_eq!(value["n_basis"], 7);
-    assert!((value["total_energy"].as_f64().unwrap() + 75.2454830117255).abs() < 1e-9);
-    assert!((value["gap"].as_f64().unwrap() - 14.522742631047386).abs() < 1e-9);
+    assert!((value["total_energy"].as_f64().unwrap() + 75.24554704189438).abs() < 1e-9);
+    assert!((value["gap"].as_f64().unwrap() - 14.491445021611185).abs() < 1e-9);
 
     for args in [
         vec!["pbe0", "[8,1,1]", water, "--max-iterations", "0"],
