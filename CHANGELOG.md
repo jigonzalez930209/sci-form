@@ -6,7 +6,7 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
-## v3.2.0 - 2026-12-23 - correctness review
+## v3.4.0 - unreleased - correctness review
 
 Fixes found by auditing the calculation algorithms; each has a regression test,
 and each was reproduced as a failure against v3.1.0. Validation figures and docs
@@ -56,6 +56,12 @@ This is a minor release: no public function or type was removed.
 - Additive API: `Thermochemistry::entropy_trans_rot_cal`, `LiveMolecularSystem::degrees_of_freedom`,
   `ShellType::D` and the new `Mmff94AtomType` variants. Code that builds these structs
   with a literal, or matches the enum exhaustively, needs the new field or arm.
+
+### Internal
+
+- The release workflow and `scripts/release-check.sh` share one version check
+  (`scripts/ci/check_versions.sh`); the local gate also runs the validation
+  report check and the `sci-form-conformer` size limit.
 
 ### Known gaps
 

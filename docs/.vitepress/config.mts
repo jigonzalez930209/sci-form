@@ -230,6 +230,14 @@ export default defineConfig({
               link: '/validation/cross-library-validation.es',
             },
             {
+              text: 'Release checklist 3.4',
+              link: '/release-checklist-3.4',
+            },
+            {
+              text: 'Release checklist 3.1',
+              link: '/release-checklist-3.1',
+            },
+            {
               text: 'Release checklist 3.0',
               link: '/release-checklist-3.0',
             },
@@ -320,6 +328,7 @@ export default defineConfig({
         {
           text: 'Releasing',
           items: [
+            { text: 'v3.4.0 Release Checklist', link: '/release-checklist-3.4' },
             { text: 'v2.0.0 Release Checklist', link: '/release-checklist-2.0' },
             { text: 'v1.0.0 Release Checklist', link: '/release-checklist-1.0' },
           ],

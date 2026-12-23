@@ -31,19 +31,9 @@ step() { # step "name" command...
 }
 
 # ── 1. Versions ────────────────────────────────────────────────────────────
-check_versions() {
-  python3 - <<'PY'
-import re, json, sys
-from pathlib import Path
-def toml_ver(p): return re.search(r'^version = "(.*)"$', Path(p).read_text(), re.M).group(1)
-v = {p: toml_ver(p) for p in ["Cargo.toml","crates/cli/Cargo.toml","crates/python/Cargo.toml","crates/wasm/Cargo.toml","crates/python/pyproject.toml"]}
-v["package.json"] = json.loads(Path("package.json").read_text())["version"]
-for k, x in v.items(): print(f"   {x:<10} {k}")
-sys.exit(0 if len(set(v.values())) == 1 else 1)
-PY
-}
-step "versions agree in every manifest" check_versions
+step "versions agree in every manifest" bash scripts/ci/check_versions.sh
 step "CI / release feature lists agree" python3 scripts/check_feature_parity.py
+step "validation summary and error report are current" python3 scripts/validation/collect.py --check
 
 # ── 2. Rust ────────────────────────────────────────────────────────────────
 step "cargo fmt" cargo fmt --all -- --check
@@ -126,7 +116,8 @@ wasm_tests() {
   # the published package, installed by name, as a user would
   (cd crates/wasm/pkg && npm pack --pack-destination "$WORK" >/dev/null) && mkdir "$WORK/npmt" && (cd "$WORK/npmt" && npm init -y >/dev/null && npm install --no-audit --no-fund "$WORK"/sci-form-wasm-*.tgz >/dev/null && node -e "const s=require('sci-form-wasm'); const r=JSON.parse(s.embed('CCO',42)); if(r.num_atoms!==9) throw new Error('npm package broken'); console.log('npm package ok')")
 }
-if $SKIP_WASM; then echo "(skipping wasm)"; else step "wasm build + node tests + live examples + npm install" wasm_tests; fi
+if $SKIP_WASM; then echo "(skipping wasm)"; else step "wasm build + node tests + live examples + npm install" wasm_tests
+  step "sci-form-conformer npm package (500 KB gate)" bash crates/wasm-conformer/build.sh; fi
 
 cross_language() {
   # needs the wheel venv, the release CLI and the node wasm package
