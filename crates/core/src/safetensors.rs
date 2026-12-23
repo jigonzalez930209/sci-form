@@ -154,20 +154,22 @@ pub fn parse(bytes: &[u8]) -> Result<SafeTensors, SciFormError> {
         let mut values = Vec::with_capacity(count);
         match dtype {
             "F64" => {
-                for chunk in raw.chunks_exact(8) {
-                    values.push(f64::from_le_bytes(chunk.try_into().map_err(|_| {
-                        SciFormError::parse("safetensors F64 payload is truncated")
-                    })?));
+                let (chunks, rest) = raw.as_chunks::<8>();
+                if !rest.is_empty() {
+                    return Err(SciFormError::parse("safetensors F64 payload is truncated"));
                 }
+                values.extend(chunks.iter().map(|chunk| f64::from_le_bytes(*chunk)));
             }
             "F32" => {
-                for chunk in raw.chunks_exact(4) {
-                    values.push(f32::from_le_bytes(
-                        chunk.try_into().map_err(|_| {
-                            SciFormError::parse("safetensors F32 payload is truncated")
-                        })?,
-                    ) as f64);
+                let (chunks, rest) = raw.as_chunks::<4>();
+                if !rest.is_empty() {
+                    return Err(SciFormError::parse("safetensors F32 payload is truncated"));
                 }
+                values.extend(
+                    chunks
+                        .iter()
+                        .map(|chunk| f64::from(f32::from_le_bytes(*chunk))),
+                );
             }
             _ => unreachable!(),
         }

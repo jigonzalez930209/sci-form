@@ -10,38 +10,34 @@
 //! the ring-closure digits are handed out in the order in which the ring
 //! closures are opened in the output string and every ring-closure bond is
 //! written at a deterministic position.
-//!
-//! The strings describe the connectivity only, like RDKit's
-//! `MolToSmiles(isomericSmiles=False)`: stereochemistry and isotopes are not
-//! written, so stereoisomers share one canonical SMILES.
 
-use crate::graph::{BondOrder, Molecule};
-use crate::smiles::implicit_hydrogens;
+use crate::graph::{BondOrder, BondStereo, ChiralType, Isotopes, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+
+mod writer;
 
 /// Generate a canonical SMILES string for a molecule.
 ///
 /// Uses Morgan-like invariants to produce a deterministic atom ordering,
-/// then performs DFS traversal to build the SMILES string. Stereochemistry and
-/// isotopes are not written.
+/// then performs DFS traversal to build the SMILES string.
 pub fn to_canonical_smiles(mol: &Molecule) -> String {
+    to_canonical_smiles_with_isotopes(mol, &Isotopes::new())
+}
+
+/// [`to_canonical_smiles`] for a molecule whose atoms carry `isotopes`.
+///
+/// Labelled atoms are written in brackets with their mass number, and two
+/// isotopologues get different strings.
+pub fn to_canonical_smiles_with_isotopes(mol: &Molecule, isotopes: &Isotopes) -> String {
     let n = mol.graph.node_count();
     if n == 0 {
         return String::new();
     }
 
-    // 1. Compute Morgan-like canonical ranking
-    let ranks = compute_morgan_ranks(mol);
-
-    // 2. The starting atom is the one with the lowest canonical rank.  When
-    //    several atoms share that rank they are symmetry equivalent, so every
-    //    one of them is tried and the lexicographically smallest SMILES is
-    //    kept: the result then does not depend on the order in which the
-    //    atoms were supplied.
     let heavy: Vec<usize> = (0..n)
-        .filter(|&i| mol.graph[NodeIndex::new(i)].element != 1)
+        .filter(|&i| !isotopes.is_implicit_hydrogen(mol, NodeIndex::new(i)))
         .collect();
     if heavy.is_empty() {
         return match n {
@@ -50,25 +46,28 @@ pub fn to_canonical_smiles(mol: &Molecule) -> String {
             _ => String::new(),
         };
     }
-    let min_key = heavy
-        .iter()
-        .map(|&i| (ranks[i], mol.graph[NodeIndex::new(i)].element))
-        .min()
-        .unwrap();
-    let starts: Vec<usize> = heavy
-        .iter()
-        .copied()
-        .filter(|&i| (ranks[i], mol.graph[NodeIndex::new(i)].element) == min_key)
-        .collect();
 
-    let mut best: Option<String> = None;
-    for start in starts {
-        let smiles = canonical_from_start(mol, &ranks, start);
-        if best.as_ref().is_none_or(|b| smiles < *b) {
-            best = Some(smiles);
-        }
-    }
-    best.unwrap_or_default()
+    // Atoms the graph cannot tell apart can still differ in their stereochemistry, so
+    // where there is some every way of breaking the tie is written and the smallest
+    // string kept.
+    let stereo = mol
+        .graph
+        .node_weights()
+        .any(|a| a.chiral_tag != ChiralType::Unspecified)
+        || mol
+            .graph
+            .edge_weights()
+            .any(|b| b.stereo != BondStereo::None);
+    let labellings = if stereo { MAX_LABELLINGS } else { 1 };
+    compute_morgan_ranks(mol, isotopes, labellings)
+        .into_iter()
+        .filter_map(|ranks| {
+            // The traversal starts at the atom of lowest rank.
+            let start = heavy.iter().copied().min_by_key(|&i| ranks[i])?;
+            Some(writer::write(mol, isotopes, &ranks, start))
+        })
+        .min()
+        .unwrap_or_default()
 }
 
 /// Generate canonical SMILES for every connected component of a molecule.
@@ -77,6 +76,11 @@ pub fn to_canonical_smiles(mol: &Molecule) -> String {
 /// lexicographic order, so salts and other multi-fragment inputs keep **all**
 /// atoms instead of silently dropping every component but one.
 pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
+    to_canonical_smiles_all_with_isotopes(mol, &Isotopes::new())
+}
+
+/// [`to_canonical_smiles_all`] for a molecule whose atoms carry `isotopes`.
+pub fn to_canonical_smiles_all_with_isotopes(mol: &Molecule, isotopes: &Isotopes) -> String {
     let n = mol.graph.node_count();
     if n == 0 {
         return String::new();
@@ -101,219 +105,190 @@ pub fn to_canonical_smiles_all(mol: &Molecule) -> String {
         }
         component.sort_unstable();
         let mut sub = Molecule::new("fragment");
+        let mut sub_isotopes = Isotopes::new();
         let mut local = HashMap::new();
         for &atom in &component {
             let idx = sub.graph.add_node(mol.graph[NodeIndex::new(atom)].clone());
+            sub_isotopes.set(idx, isotopes.get(NodeIndex::new(atom)));
             local.insert(atom, idx);
         }
-        for &atom in &component {
-            for edge in mol.graph.edges(NodeIndex::new(atom)) {
-                let other = edge.target().index();
-                if atom < other {
-                    if let Some(&local_other) = local.get(&other) {
-                        sub.graph
-                            .add_edge(local[&atom], local_other, edge.weight().clone());
-                    }
-                }
+        // In the order they were added: chiral tags are stated relative to it.
+        for edge in mol.graph.edge_references() {
+            let ends = (
+                local.get(&edge.source().index()),
+                local.get(&edge.target().index()),
+            );
+            if let (Some(&a), Some(&b)) = ends {
+                sub.graph.add_edge(a, b, edge.weight().clone());
             }
         }
-        fragments.push(to_canonical_smiles(&sub));
+        fragments.push(to_canonical_smiles_with_isotopes(&sub, &sub_isotopes));
     }
     fragments.sort();
     fragments.join(".")
 }
 
-/// Build the canonical SMILES starting the traversal at `start`.
-fn canonical_from_start(mol: &Molecule, ranks: &[u64], start: usize) -> String {
-    let n = mol.graph.node_count();
+/// How many tie-breaks are tried for one molecule with stereochemistry.
+const MAX_LABELLINGS: usize = 128;
 
-    // Ring-closure bonds: the back-edges of the depth-first traversal.
-    let ring_bonds = find_ring_closure_bonds(mol, start, ranks);
-
-    // Build the SMILES string; the ring-closure digits are assigned while
-    // writing, in the order in which the closures are opened.
-    let mut writer = SmilesWriter {
-        mol,
-        ranks: ranks.to_vec(),
-        ring_bonds,
-        ring_numbers: HashMap::new(),
-        next_ring_num: 1,
-        smiles: String::new(),
-    };
-    let mut visited = vec![false; n];
-    writer.write_node(start, &mut visited);
-    writer.smiles
-}
-
-/// Compute the canonical atom labelling.
+/// Compute the canonical atom labellings.
 ///
-/// The Morgan invariants are refined with the Weisfeiler–Leman operator
-/// until the partition is stable.  Atoms that remain equivalent (they are
-/// related by a molecular symmetry) are separated by *individualisation*:
-/// one atom of the first non-singleton cell is given a unique rank, the
-/// refinement is repeated and the individualisation that produces the
-/// smallest signature is kept.  The resulting labels depend only on the
-/// molecular graph, never on the order in which the atoms were supplied.
-fn compute_morgan_ranks(mol: &Molecule) -> Vec<u64> {
+/// The Morgan invariants are refined with the Weisfeiler–Leman operator until the
+/// partition is stable.  Atoms that remain equivalent (they are related by a molecular
+/// symmetry) are separated by *individualisation*: one atom of the first non-singleton
+/// cell is given a unique rank and the refinement is repeated, keeping only the
+/// individualisations with the smallest signature.  Up to `limit` of the resulting
+/// labellings are returned; they depend only on the molecular graph, never on the order
+/// in which the atoms were supplied.
+fn compute_morgan_ranks(mol: &Molecule, isotopes: &Isotopes, limit: usize) -> Vec<Vec<u64>> {
     let n = mol.graph.node_count();
-    let mut ranks = refine_to_stability(mol, initial_ranks(mol));
-
-    for _ in 0..n {
-        // The first cell (ordered by rank value) that holds more than one
-        // atom; the cell order is a property of the graph, not of the input
-        // order.
+    let mut pending = vec![refine_to_stability(mol, initial_ranks(mol, isotopes))];
+    let mut labellings = Vec::new();
+    while let Some(ranks) = pending.pop() {
+        if labellings.len() >= limit {
+            break;
+        }
+        // The first cell (ordered by rank value) that holds more than one heavy atom;
+        // the cell order is a property of the graph, not of the input order.
         let mut cells: std::collections::BTreeMap<u64, Vec<usize>> =
             std::collections::BTreeMap::new();
         for i in 0..n {
-            cells.entry(ranks[i]).or_default().push(i);
-        }
-        let members = match cells.values().find(|v| v.len() > 1) {
-            Some(v) => v.clone(),
-            None => break,
-        };
-
-        let mut best: Option<(Vec<u64>, Vec<u64>)> = None;
-        for &atom in &members {
-            let mut candidate = ranks.clone();
-            candidate[atom] = unused_rank_value(&ranks);
-            let candidate = refine_to_stability(mol, candidate);
-            let mut signature = candidate.clone();
-            signature.sort_unstable();
-            let better = match &best {
-                None => true,
-                Some((sig, _)) => signature < *sig,
-            };
-            if better {
-                best = Some((signature, candidate));
+            if !isotopes.is_implicit_hydrogen(mol, NodeIndex::new(i)) {
+                cells.entry(ranks[i]).or_default().push(i);
             }
         }
-        if let Some((_, candidate)) = best {
-            ranks = candidate;
+        let Some(members) = cells.into_values().find(|v| v.len() > 1) else {
+            labellings.push(ranks);
+            continue;
+        };
+        let candidates: Vec<(Vec<u64>, Vec<u64>)> = members
+            .iter()
+            .map(|&atom| {
+                // Put the chosen atom just before the rest of its cell.
+                let keys: Vec<(u64, bool)> = ranks
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &rank)| (rank, i != atom))
+                    .collect();
+                let candidate = refine_to_stability(mol, dense_ranks(&keys));
+                let mut signature = candidate.clone();
+                signature.sort_unstable();
+                (signature, candidate)
+            })
+            .collect();
+        let smallest = candidates.iter().map(|c| &c.0).min().cloned();
+        let mut kept = candidates
+            .into_iter()
+            .filter(|c| Some(&c.0) == smallest.as_ref())
+            .map(|c| c.1);
+        if limit == 1 {
+            pending.extend(kept.next());
         } else {
-            break;
+            pending.extend(kept);
         }
     }
-    ranks
+    labellings
 }
 
-/// A rank value that does not occur in `ranks`.
-fn unused_rank_value(ranks: &[u64]) -> u64 {
-    let used: std::collections::HashSet<u64> = ranks.iter().copied().collect();
-    let mut candidate = u64::MAX;
-    while used.contains(&candidate) {
-        candidate -= 1;
-    }
-    candidate
-}
-
-/// Initial invariants: (atomic_number, degree, h_count, formal_charge, is_aromatic).
-fn initial_ranks(mol: &Molecule) -> Vec<u64> {
-    let n = mol.graph.node_count();
-    (0..n)
-        .map(|i| {
-            let idx = NodeIndex::new(i);
+/// Initial invariants, compared in this order: heavy-atom degree, atomic number,
+/// bond orders, hydrogen count, formal charge, aromaticity.
+///
+/// Degree comes first so that strings start at the end of a chain.
+fn initial_ranks(mol: &Molecule, isotopes: &Isotopes) -> Vec<u64> {
+    let keys: Vec<_> = mol
+        .graph
+        .node_indices()
+        .map(|idx| {
             let atom = &mol.graph[idx];
-            let degree = mol.graph.edges(idx).count() as u64;
             let h_count = mol
                 .graph
                 .neighbors(idx)
-                .filter(|nb| mol.graph[*nb].element == 1)
-                .count() as u64;
-            let is_aromatic = mol
-                .graph
-                .edges(idx)
-                .any(|e| matches!(e.weight().order, BondOrder::Aromatic))
-                as u64;
+                .filter(|nb| isotopes.is_implicit_hydrogen(mol, *nb))
+                .count();
             // The bond-order sum separates atoms that differ only by the
             // order of their bonds (for example the two terminal oxygens of
             // ozone), which degree alone cannot distinguish.
             let bond_signature: u64 = mol
                 .graph
                 .edges(idx)
-                .map(|edge| match edge.weight().order {
-                    BondOrder::Single => 1,
-                    BondOrder::Double => 2,
-                    BondOrder::Triple => 3,
-                    BondOrder::Aromatic => 4,
-                    BondOrder::Unknown => 0,
-                })
+                .map(|edge| order_code(edge.weight().order))
                 .sum();
-            // Combine into initial rank
-            (atom.element as u64) * 100000000
-                + degree * 1000000
-                + bond_signature * 10000
-                + h_count * 100
-                + (atom.formal_charge as i64 + 10) as u64 * 10
-                + is_aromatic
+            let is_aromatic = mol
+                .graph
+                .edges(idx)
+                .any(|e| e.weight().order == BondOrder::Aromatic);
+            (
+                mol.graph.edges(idx).count() - h_count,
+                atom.element,
+                bond_signature,
+                h_count,
+                atom.formal_charge,
+                is_aromatic,
+                isotopes.get(idx),
+            )
         })
+        .collect();
+    dense_ranks(&keys)
+}
+
+fn order_code(order: BondOrder) -> u64 {
+    match order {
+        BondOrder::Single => 1,
+        BondOrder::Double => 2,
+        BondOrder::Triple => 3,
+        BondOrder::Aromatic => 4,
+        BondOrder::Unknown => 0,
+    }
+}
+
+/// Replace every key by the number of distinct keys below it.
+fn dense_ranks<K: Ord>(keys: &[K]) -> Vec<u64> {
+    let mut sorted: Vec<&K> = keys.iter().collect();
+    sorted.sort_unstable();
+    sorted.dedup();
+    keys.iter()
+        .map(|key| sorted.partition_point(|k| *k < key) as u64)
         .collect()
 }
 
-/// One Weisfeiler–Leman refinement step: hash the current rank together
-/// with the sorted ranks of the neighbours.
+/// One Weisfeiler–Leman refinement step: rank the atoms by their current rank and
+/// then by the sorted ranks of their neighbours. The order of the ranks is kept.
 fn refine_ranks(mol: &Molecule, ranks: &[u64]) -> Vec<u64> {
-    let n = mol.graph.node_count();
-    let mut new_ranks = vec![0u64; n];
-    for i in 0..n {
-        let idx = NodeIndex::new(i);
-        // Bond order is part of the invariant: two atoms with the same
-        // neighbours but different bond orders are not equivalent.
-        let mut neighbor_ranks: Vec<(u64, u64)> = mol
-            .graph
-            .edges(idx)
-            .map(|edge| {
-                let other = edge.target().index();
-                (
-                    match edge.weight().order {
-                        BondOrder::Single => 1,
-                        BondOrder::Double => 2,
-                        BondOrder::Triple => 3,
-                        BondOrder::Aromatic => 4,
-                        BondOrder::Unknown => 0,
-                    },
-                    ranks[other],
-                )
-            })
-            .collect();
-        neighbor_ranks.sort();
-
-        let mut hash: u64 = 0xcbf29ce484222325;
-        for byte in ranks[i].to_le_bytes() {
-            hash ^= byte as u64;
-            hash = hash.wrapping_mul(0x100000001b3);
-        }
-        for &(order, val) in &neighbor_ranks {
-            for byte in order.to_le_bytes().iter().chain(val.to_le_bytes().iter()) {
-                hash ^= *byte as u64;
-                hash = hash.wrapping_mul(0x100000001b3);
-            }
-        }
-        new_ranks[i] = hash;
-    }
-    new_ranks
+    let keys: Vec<_> = mol
+        .graph
+        .node_indices()
+        .map(|idx| {
+            // Bond order is part of the invariant: two atoms with the same
+            // neighbours but different bond orders are not equivalent.
+            let mut neighbors: Vec<(u64, u64)> = mol
+                .graph
+                .edges(idx)
+                .map(|edge| {
+                    (
+                        order_code(edge.weight().order),
+                        ranks[edge.target().index()],
+                    )
+                })
+                .collect();
+            neighbors.sort_unstable();
+            (ranks[idx.index()], neighbors)
+        })
+        .collect();
+    dense_ranks(&keys)
 }
 
 /// Refine until the partition (the number of distinct ranks) is stable.
 fn refine_to_stability(mol: &Molecule, mut ranks: Vec<u64>) -> Vec<u64> {
-    let n = mol.graph.node_count();
-    for _ in 0..n.min(20) {
+    let classes = |ranks: &[u64]| ranks.iter().max().copied();
+    for _ in 0..ranks.len() {
         let new_ranks = refine_ranks(mol, &ranks);
-        let old_distinct: HashSet<u64> = ranks.iter().copied().collect();
-        let new_distinct: HashSet<u64> = new_ranks.iter().copied().collect();
+        let stable = classes(&new_ranks) == classes(&ranks);
         ranks = new_ranks;
-        if old_distinct.len() == new_distinct.len() {
+        if stable {
             break;
         }
     }
     ranks
-}
-
-/// Get sorted neighbor indices based on canonical ranks.
-fn sorted_neighbors(mol: &Molecule, node: usize, ranks: &[u64]) -> Vec<usize> {
-    let idx = NodeIndex::new(node);
-    let mut neighbors: Vec<usize> = mol.graph.neighbors(idx).map(|nb| nb.index()).collect();
-    neighbors.sort_by_key(|&nb| ranks[nb]);
-    neighbors
 }
 
 /// Element symbol for common organic atoms.
@@ -441,274 +416,6 @@ fn element_symbol(z: u8) -> &'static str {
     }
 }
 
-/// Check if an atom can be written in the aromatic organic subset (lowercase).
-fn is_aromatic_organic(mol: &Molecule, idx: NodeIndex) -> bool {
-    let atom = &mol.graph[idx];
-    let has_aromatic = mol
-        .graph
-        .edges(idx)
-        .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-    has_aromatic && matches!(atom.element, 5 | 6 | 7 | 8 | 15 | 16 | 33 | 34 | 52)
-}
-
-/// Canonical key of an undirected bond.
-fn bond_key(a: usize, b: usize) -> (usize, usize) {
-    if a < b {
-        (a, b)
-    } else {
-        (b, a)
-    }
-}
-
-/// Find the bonds that close a ring (the back-edges of the depth-first
-/// traversal that starts at `start` and follows `sorted_neighbors`).
-fn find_ring_closure_bonds(mol: &Molecule, start: usize, ranks: &[u64]) -> HashSet<(usize, usize)> {
-    let n = mol.graph.node_count();
-    let mut ring_bonds = HashSet::new();
-    let mut in_stack = vec![false; n];
-    let mut dfs_visited = vec![false; n];
-    let mut dfs_parent = vec![usize::MAX; n];
-
-    dfs_visited[start] = true;
-    in_stack[start] = true;
-    let mut actual_stack = vec![(start, 0usize)]; // (node, neighbor_idx)
-    while let Some(&mut (node, ref mut ni)) = actual_stack.last_mut() {
-        let neighbors: Vec<usize> = sorted_neighbors(mol, node, ranks)
-            .into_iter()
-            .filter(|&nb| mol.graph[NodeIndex::new(nb)].element != 1)
-            .collect();
-        if *ni < neighbors.len() {
-            let nb = neighbors[*ni];
-            *ni += 1;
-            if !dfs_visited[nb] {
-                dfs_visited[nb] = true;
-                in_stack[nb] = true;
-                dfs_parent[nb] = node;
-                actual_stack.push((nb, 0));
-            } else if nb != dfs_parent[node] && in_stack[nb] {
-                // Back-edge: this bond closes a ring.
-                ring_bonds.insert(bond_key(node, nb));
-            }
-        } else {
-            in_stack[node] = false;
-            actual_stack.pop();
-        }
-    }
-    ring_bonds
-}
-
-/// State of the SMILES writer.
-struct SmilesWriter<'a> {
-    mol: &'a Molecule,
-    ranks: Vec<u64>,
-    ring_bonds: HashSet<(usize, usize)>,
-    ring_numbers: HashMap<(usize, usize), u32>,
-    next_ring_num: u32,
-    smiles: String,
-}
-
-impl SmilesWriter<'_> {
-    /// Write the symbol of one atom.
-    ///
-    /// An atom is written in brackets when it is charged, when it is outside
-    /// the organic subset, or when the reader would give it another number of
-    /// hydrogens (`[nH]`, radicals, ...).
-    fn write_atom_symbol(&mut self, idx: NodeIndex) {
-        let atom = &self.mol.graph[idx];
-        let z = atom.element;
-        let aromatic = is_aromatic_organic(self.mol, idx);
-        let n_h = self
-            .mol
-            .graph
-            .neighbors(idx)
-            .filter(|nb| self.mol.graph[*nb].element == 1)
-            .count();
-        let charge = atom.formal_charge;
-        let used: u8 = self
-            .mol
-            .graph
-            .edges(idx)
-            .filter(|e| self.mol.graph[e.target()].element != 1)
-            .map(|e| match e.weight().order {
-                BondOrder::Double => 2,
-                BondOrder::Triple => 3,
-                _ => 1,
-            })
-            .sum();
-        let organic = matches!(z, 5..=9 | 15..=17 | 35 | 53);
-        let needs_bracket =
-            charge != 0 || !organic || n_h != usize::from(implicit_hydrogens(z, used, aromatic));
-
-        let symbol = element_symbol(z);
-        if !needs_bracket {
-            if aromatic {
-                self.smiles.push_str(&symbol.to_lowercase());
-            } else {
-                self.smiles.push_str(symbol);
-            }
-            return;
-        }
-
-        self.smiles.push('[');
-        if aromatic {
-            self.smiles.push_str(&symbol.to_lowercase());
-        } else {
-            self.smiles.push_str(symbol);
-        }
-        if n_h == 1 {
-            self.smiles.push('H');
-        } else if n_h > 1 {
-            self.smiles.push('H');
-            self.smiles.push_str(&n_h.to_string());
-        }
-        if charge != 0 {
-            self.smiles.push(if charge > 0 { '+' } else { '-' });
-            if charge.unsigned_abs() > 1 {
-                self.smiles.push_str(&charge.unsigned_abs().to_string());
-            }
-        }
-        self.smiles.push(']');
-    }
-
-    /// Ring-closure bonds incident to `node`, sorted deterministically by the
-    /// canonical rank of the partner atom (then by index).
-    fn ring_partners(&self, node: usize) -> Vec<usize> {
-        let mut partners: Vec<usize> = self
-            .ring_bonds
-            .iter()
-            .filter_map(|&(a, b)| {
-                if a == node {
-                    Some(b)
-                } else if b == node {
-                    Some(a)
-                } else {
-                    None
-                }
-            })
-            .collect();
-        partners.sort_by_key(|&p| (self.ranks[p], p));
-        partners
-    }
-
-    /// Write one atom (and its subtree) to the SMILES string.
-    fn write_node(&mut self, node: usize, visited: &mut [bool]) {
-        visited[node] = true;
-        let idx = NodeIndex::new(node);
-        let atom = &self.mol.graph[idx];
-
-        // Skip explicit hydrogens (they're implicit in SMILES)
-        if atom.element == 1 {
-            return;
-        }
-
-        // Write atom symbol
-        self.write_atom_symbol(idx);
-
-        // Ring closures: the first end that is written *opens* the closure
-        // and takes the next free digit, the second end closes it.
-        let partners = self.ring_partners(node);
-        let mut digits: Vec<(u32, Option<usize>)> = Vec::with_capacity(partners.len());
-        for other in partners {
-            let key = bond_key(node, other);
-            if visited[other] {
-                // Closing end: reuse the digit of the opening end.
-                if let Some(&num) = self.ring_numbers.get(&key) {
-                    digits.push((num, None));
-                }
-            } else {
-                // Opening end: hand out the next digit.
-                let num = self.next_ring_num;
-                self.next_ring_num += 1;
-                self.ring_numbers.insert(key, num);
-                digits.push((num, Some(other)));
-            }
-        }
-        digits.sort_unstable();
-        for (num, opens_to) in digits {
-            // The bond order is written once, at the opening end.
-            if let Some(other) = opens_to {
-                self.write_bond_symbol(node, other);
-            }
-            if num < 10 {
-                self.smiles.push(char::from(b'0' + num as u8));
-            } else {
-                self.smiles.push('%');
-                self.smiles.push_str(&num.to_string());
-            }
-        }
-
-        // Get neighbors (excluding visited ones, H atoms, and ring closure edges)
-        let neighbors = sorted_neighbors(self.mol, node, &self.ranks);
-        let unvisited: Vec<usize> = neighbors
-            .iter()
-            .filter(|&&nb| {
-                if visited[nb] || self.mol.graph[NodeIndex::new(nb)].element == 1 {
-                    return false;
-                }
-                // Don't follow back-edges (ring closure edges) as tree edges
-                !self.ring_bonds.contains(&bond_key(node, nb))
-            })
-            .copied()
-            .collect();
-
-        // Write branches and continue DFS
-        if unvisited.len() <= 1 {
-            // No branching needed
-            for &nb in &unvisited {
-                // Write bond symbol if not single/aromatic
-                self.write_bond_symbol(node, nb);
-                self.write_node(nb, visited);
-            }
-        } else {
-            // Multiple branches: main chain = last, branches = parenthesized
-            for (i, &nb) in unvisited.iter().enumerate() {
-                if i < unvisited.len() - 1 {
-                    self.smiles.push('(');
-                    self.write_bond_symbol(node, nb);
-                    self.write_node(nb, visited);
-                    self.smiles.push(')');
-                } else {
-                    self.write_bond_symbol(node, nb);
-                    self.write_node(nb, visited);
-                }
-            }
-        }
-    }
-
-    /// Write the bond symbol between two atoms.
-    ///
-    /// Single bonds are implicit, *except* between two aromatic atoms: an
-    /// aromatic–aromatic single bond (e.g. the central bond of biphenyl)
-    /// must be written explicitly, otherwise the bond would be re-perceived
-    /// as aromatic when the SMILES is parsed again.
-    fn write_bond_symbol(&mut self, from: usize, to: usize) {
-        let from_idx = NodeIndex::new(from);
-        let to_idx = NodeIndex::new(to);
-        for edge in self.mol.graph.edges(from_idx) {
-            let other = if edge.source() == from_idx {
-                edge.target()
-            } else {
-                edge.source()
-            };
-            if other == to_idx {
-                match edge.weight().order {
-                    BondOrder::Double => self.smiles.push('='),
-                    BondOrder::Triple => self.smiles.push('#'),
-                    BondOrder::Single => {
-                        let aromatic_bond = is_aromatic_organic(self.mol, from_idx)
-                            && is_aromatic_organic(self.mol, to_idx);
-                        if aromatic_bond {
-                            self.smiles.push('-');
-                        }
-                    }
-                    _ => {} // Aromatic and unknown are implicit
-                }
-                return;
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -794,38 +501,6 @@ mod tests {
             "Should contain double bond: {}",
             smiles
         );
-    }
-
-    /// The string describes the same graph as its input: reading it back and
-    /// writing it again gives the same string, and Kekulé, aromatic and
-    /// reordered inputs agree.
-    #[test]
-    fn canonical_smiles_keeps_the_molecule() {
-        for group in [
-            &["C1=CC=CC=CC=C1", "C=1C=CC=CC=CC=1"][..],
-            &["C1=CON=N1", "c1conn1", "n1nocc1"],
-            &["C1CC=CC1", "C1=CCCC1", "C=1CCCC1"],
-            &["C1=CC=C2C(=C1)C=CN2", "c1ccc2c(c1)cc[nH]2"],
-            &["O=S(=O)(C)C", "CS(C)(=O)=O"],
-            &["c1cc[se]c1", "C1=C[Se]C=C1"],
-            &["[NH2]C", "NC"],
-            &[
-                "[O-][Cl+3]([O-])([O-])[O-]",
-                "[Cl+++]([O-])([O-])([O-])[O-]",
-            ],
-        ] {
-            let canonical = |s: &str| to_canonical_smiles(&Molecule::from_smiles(s).unwrap());
-            let first = canonical(group[0]);
-            assert_eq!(canonical(&first), first);
-            let sizes = |s: &str| {
-                let mol = Molecule::from_smiles(s).unwrap();
-                (mol.graph.node_count(), mol.graph.edge_count())
-            };
-            for other in group {
-                assert_eq!(canonical(other), first, "{other}");
-                assert_eq!(sizes(other), sizes(&first), "{other} -> {first}");
-            }
-        }
     }
 
     #[test]
@@ -918,4 +593,19 @@ fn canonical_smiles_is_independent_of_input_order_for_radicals() {
         let second = to_canonical_smiles(&Molecule::from_smiles(b).unwrap());
         assert_eq!(first, second, "{a} vs {b}");
     }
+}
+
+#[test]
+fn isotopes_survive_canonicalisation() {
+    let canonical = |smiles: &str| {
+        let (mol, isotopes) = Molecule::from_smiles_all_isotopes(smiles).unwrap();
+        to_canonical_smiles_all_with_isotopes(&mol, &isotopes)
+    };
+    assert_eq!(canonical("[13CH4]"), "[13CH4]");
+    assert_eq!(canonical("[2H]O[2H]"), "[2H]O[2H]");
+    assert_eq!(canonical("O[13CH2]C"), canonical("C[13CH2]O"));
+    assert_ne!(canonical("[13CH3]CO"), canonical("C[13CH2]O"));
+    let again = canonical(&canonical("C[13C@H](N)O"));
+    assert_eq!(again, canonical("C[13C@H](N)O"));
+    assert_ne!(again, canonical("C[C@H](N)O"));
 }

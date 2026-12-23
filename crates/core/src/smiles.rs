@@ -18,17 +18,23 @@
 //! is the convenience wrapper that also keeps only the largest connected
 //! fragment.
 
-use crate::graph::{Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Molecule};
+use crate::graph::{
+    Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Isotopes, Molecule,
+};
 use nalgebra::Vector3;
 use petgraph::graph::NodeIndex;
 use std::collections::HashMap;
 
+mod marks;
+
 /// Hydrogens that an unbracketed SMILES atom takes to reach its next allowed
-/// valence.
-///
-/// `used` is the sum of its bond orders, with 1 for each aromatic bond.
-pub(crate) fn implicit_hydrogens(element: u8, used: u8, aromatic: bool) -> u8 {
-    let valences: &[u8] = match element {
+/// valence, given the orders of its bonds.
+pub(crate) fn implicit_hydrogens(
+    element: u8,
+    aromatic: bool,
+    orders: impl Iterator<Item = BondOrder>,
+) -> usize {
+    let valences: &[usize] = match element {
         5 | 7 => &[3],
         6 => &[4],
         8 => &[2],
@@ -38,6 +44,13 @@ pub(crate) fn implicit_hydrogens(element: u8, used: u8, aromatic: bool) -> u8 {
         53 => &[1, 3, 5],
         _ => return 0,
     };
+    let used: usize = orders
+        .map(|order| match order {
+            BondOrder::Double => 2,
+            BondOrder::Triple => 3,
+            _ => 1,
+        })
+        .sum();
     if aromatic {
         // One unit of the lowest valence belongs to the ring π system.
         return valences[0].saturating_sub(used + 1);
@@ -59,7 +72,9 @@ pub(crate) fn implicit_hydrogens(element: u8, used: u8, aromatic: bool) -> u8 {
 pub struct SmilesParser<'a> {
     input: &'a [u8],
     pos: usize,
-    rings: HashMap<u32, (NodeIndex, BondOrder, BondStereo, bool)>,
+    rings: HashMap<u32, (NodeIndex, BondOrder, bool)>,
+    marks: marks::Marks,
+    isotopes: Isotopes,
     mol: &'a mut Molecule,
 }
 
@@ -70,8 +85,15 @@ impl<'a> SmilesParser<'a> {
             input: smiles.as_bytes(),
             pos: 0,
             rings: HashMap::new(),
+            marks: marks::Marks::default(),
+            isotopes: Isotopes::new(),
             mol,
         }
+    }
+
+    /// The isotopes written in the string that was parsed.
+    pub fn into_isotopes(self) -> Isotopes {
+        self.isotopes
     }
 
     /// Parse the SMILES string, populating the molecule.
@@ -93,6 +115,7 @@ impl<'a> SmilesParser<'a> {
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
         crate::rings::sanitize(self.mol);
+        self.marks.apply(self.mol);
         Ok(())
     }
 
@@ -126,7 +149,8 @@ impl<'a> SmilesParser<'a> {
 
     fn parse_chain(&mut self, mut prev_node: Option<NodeIndex>) -> Result<(), String> {
         let mut prev_bond_order = BondOrder::Single;
-        let mut prev_bond_stereo = BondStereo::None;
+        // The `/` (`true`) or `\\` written before the next atom.
+        let mut prev_mark = None::<bool>;
         let mut prev_bond_explicit = false;
 
         let get_bond_order = |m: &Molecule,
@@ -188,20 +212,18 @@ impl<'a> SmilesParser<'a> {
                     self.advance();
                     prev_node = None;
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 b'/' => {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::E;
-                    prev_bond_explicit = true;
-                } // Simplify E/Z for now
+                    prev_mark = Some(true);
+                }
                 b'\\' => {
                     self.advance();
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::Z;
-                    prev_bond_explicit = true;
+                    prev_mark = Some(false);
                 }
                 b'%' | b'0'..=b'9' => {
                     let mut ring_num = None;
@@ -221,8 +243,7 @@ impl<'a> SmilesParser<'a> {
                     let ring_num =
                         ring_num.ok_or_else(|| self.error_here("two digits after '%'"))?;
                     if let Some(prev) = prev_node {
-                        if let Some((target, order, stereo, order_explicit)) =
-                            self.rings.remove(&ring_num)
+                        if let Some((target, order, order_explicit)) = self.rings.remove(&ring_num)
                         {
                             let mut final_order = if prev_bond_order != BondOrder::Single {
                                 prev_bond_order
@@ -232,28 +253,23 @@ impl<'a> SmilesParser<'a> {
                             let final_explicit = prev_bond_explicit || order_explicit;
                             final_order =
                                 get_bond_order(self.mol, prev, target, final_order, final_explicit);
-                            let final_stereo = if prev_bond_stereo != BondStereo::None {
-                                prev_bond_stereo
-                            } else {
-                                stereo
-                            };
                             self.mol.add_bond(
                                 prev,
                                 target,
                                 Bond {
                                     order: final_order,
-                                    stereo: final_stereo,
+                                    stereo: BondStereo::None,
                                 },
                             );
+                            self.marks.close(ring_num, target, prev, prev_mark);
                         } else {
-                            self.rings.insert(
-                                ring_num,
-                                (prev, prev_bond_order, prev_bond_stereo, prev_bond_explicit),
-                            );
+                            self.rings
+                                .insert(ring_num, (prev, prev_bond_order, prev_bond_explicit));
+                            self.marks.open(ring_num, prev, prev_mark);
                         }
                         // Reset bond state after closing/opening ring
                         prev_bond_order = BondOrder::Single;
-                        prev_bond_stereo = BondStereo::None;
+                        prev_mark = None;
                         prev_bond_explicit = false;
                     }
                 }
@@ -273,13 +289,15 @@ impl<'a> SmilesParser<'a> {
                             node,
                             Bond {
                                 order,
-                                stereo: prev_bond_stereo,
+                                stereo: BondStereo::None,
                             },
                         );
                     }
+                    let hydrogen = self.mol.graph[node].explicit_h == 1;
+                    self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 _ if c.is_ascii_alphabetic() || c == b'*' => {
@@ -297,13 +315,15 @@ impl<'a> SmilesParser<'a> {
                             node,
                             Bond {
                                 order,
-                                stereo: prev_bond_stereo,
+                                stereo: BondStereo::None,
                             },
                         );
                     }
+                    let hydrogen = self.mol.graph[node].explicit_h == 1;
+                    self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
                     prev_bond_order = BondOrder::Single;
-                    prev_bond_stereo = BondStereo::None;
+                    prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 _ => return Err(format!("Unexpected character: {}", c as char)),
@@ -384,7 +404,9 @@ impl<'a> SmilesParser<'a> {
         // Isotope
         while let Some(c) = self.peek() {
             if c.is_ascii_digit() {
-                isotope = isotope * 10 + (c - b'0') as u32;
+                isotope = isotope
+                    .saturating_mul(10)
+                    .saturating_add(u32::from(c - b'0'));
                 self.advance();
             } else {
                 break;
@@ -400,7 +422,7 @@ impl<'a> SmilesParser<'a> {
                 if let Some(nc) = self.peek() {
                     if nc.is_ascii_lowercase()
                         && (c.is_ascii_uppercase()
-                            || matches!((c, nc), (b's', b'e') | (b'a', b's') | (b't', b'e')))
+                            || matches!((c, nc), (b's' | b'a', b'e' | b's') | (b't', b'e')))
                     {
                         elem_str.push(nc as char);
                         self.advance();
@@ -614,6 +636,10 @@ impl<'a> SmilesParser<'a> {
         };
 
         let node = self.mol.add_atom(atom);
+        if isotope > 0 {
+            self.isotopes
+                .set(node, Some(u16::try_from(isotope).unwrap_or(u16::MAX)));
+        }
 
         Ok(node)
     }
@@ -626,22 +652,13 @@ impl<'a> SmilesParser<'a> {
         for ni in self.mol.graph.node_indices() {
             let atom = &self.mol.graph[ni];
             if atom.no_implicit_h {
-                to_add.push((ni, atom.explicit_h));
+                to_add.push((ni, usize::from(atom.explicit_h)));
                 continue;
             }
-            let used: u8 = self
-                .mol
-                .graph
-                .edges(ni)
-                .map(|edge| match edge.weight().order {
-                    BondOrder::Double => 2,
-                    BondOrder::Triple => 3,
-                    _ => 1,
-                })
-                .sum();
             // The parser marks aromatic (lowercase) atoms as sp².
             let aromatic = atom.hybridization == Hybridization::SP2;
-            let hydrogens = implicit_hydrogens(atom.element, used, aromatic);
+            let orders = self.mol.graph.edges(ni).map(|edge| edge.weight().order);
+            let hydrogens = implicit_hydrogens(atom.element, aromatic, orders);
             to_add.push((ni, hydrogens));
         }
 

@@ -630,15 +630,14 @@ fn canonicalize_fragments(molecule: &Molecule) -> String {
                 .add_node(molecule.graph[NodeIndex::new(atom)].clone());
             local.insert(atom, idx);
         }
-        for &atom in &component {
-            for edge in molecule.graph.edges(NodeIndex::new(atom)) {
-                let other = edge.target().index();
-                if let Some(&local_other) = local.get(&other) {
-                    if atom < other {
-                        sub.graph
-                            .add_edge(local[&atom], local_other, edge.weight().clone());
-                    }
-                }
+        // In the order they were added: chiral tags are stated relative to it.
+        for edge in molecule.graph.edge_references() {
+            let ends = (
+                local.get(&edge.source().index()),
+                local.get(&edge.target().index()),
+            );
+            if let (Some(&a), Some(&b)) = ends {
+                sub.graph.add_edge(a, b, edge.weight().clone());
             }
         }
         fragments.push(crate::canonical_smiles::to_canonical_smiles(&sub));
@@ -1153,25 +1152,21 @@ mod tests {
     #[test]
     fn test_apply_smirks_returns_applied_products() {
         let cases = [
-            (
-                "[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]",
-                "CC(=O)O",
-                "C([O-])(C)=O",
-            ),
+            ("[C:1](=O)[OH:2]>>[C:1](=O)[O-:2]", "CC(=O)O", "CC([O-])=O"),
             ("[C:1][OH:2]>>[C:1][O-:2]", "CCO", "CC[O-]"),
-            ("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O", "OCC"),
+            ("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O", "CCO"),
             ("[c:1][H:2]>>[c:1][Cl:2]", "c1ccccc1", "Clc1ccccc1"),
             (
                 "[c:1][H:2]>>[c:1][N+:2](=[O:3])[O-:4]",
                 "c1ccccc1",
-                "[N+](c1ccccc1)([O-])=O",
+                "[O-][N+](=O)c1ccccc1",
             ),
             (
                 "[C:1](=[O:2])[O:3][C:4]>>[C:1](=[O:2])[OH:3]",
                 "CC(=O)OCC",
-                "C(=O)(O)C",
+                "CC(=O)O",
             ),
-            ("[N:1]>>[N+:1]", "CCN", "[NH3+]CC"),
+            ("[N:1]>>[N+:1]", "CCN", "CC[NH3+]"),
             ("[C:1][O:2]>>[C:1]", "CO", "C"),
             ("[C:1][O:2]>>[C:1]", "CCO", "CC"),
         ];

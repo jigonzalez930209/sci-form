@@ -30,6 +30,23 @@ step() { # step "name" command...
   if "$@"; then printf '\033[32m   ok: %s\033[0m\n' "$name"; else printf '\033[31m   FAILED: %s\033[0m\n' "$name"; FAILED+=("$name"); fi
 }
 
+# Steps that share neither a cargo target directory nor results can overlap:
+# start them with step_bg and collect them, in order, with step_wait.
+BG_NAMES=(); BG_PIDS=()
+step_bg() { # step_bg "name" command...
+  BG_NAMES+=("$1"); shift
+  "$@" >"$WORK/bg-${#BG_NAMES[@]}.log" 2>&1 &
+  BG_PIDS+=("$!")
+}
+wait_logged() { local rc=0; wait "$1" || rc=$?; tail -n "$([ $rc -eq 0 ] && echo 5 || echo 80)" "$2"; return $rc; }
+step_wait() {
+  local i
+  for i in "${!BG_PIDS[@]}"; do
+    step "${BG_NAMES[$i]}" wait_logged "${BG_PIDS[$i]}" "$WORK/bg-$((i + 1)).log"
+  done
+  BG_NAMES=(); BG_PIDS=()
+}
+
 # ── 1. Versions ────────────────────────────────────────────────────────────
 step "versions agree in every manifest" bash scripts/ci/check_versions.sh
 step "CI / release feature lists agree" python3 scripts/check_feature_parity.py
@@ -67,8 +84,10 @@ step "rust tests (workspace, release)" python3 scripts/run_test_binaries_paralle
   --jobs "${SCI_FORM_TEST_JOBS:-8}" --threads "${SCI_FORM_TEST_THREADS:-3}" \
   -- cargo test --workspace --exclude sci-form-python \
   --tests --release --no-fail-fast --features "$RUST_FEATS"
-step "doctests" cargo test --doc --release --features "$RUST_FEATS"
-step "CLI guide with every command compiled in" cargo test --release -p sci-form-cli --features "$CLI_FEATS" --test guide --target-dir "$WORK/clifull"
+# Every doctest links the library with LTO: one per core exhausts the memory.
+step_bg "doctests" cargo test --doc --release --features "$RUST_FEATS" -- --test-threads="${SCI_FORM_DOCTEST_THREADS:-6}"
+step_bg "CLI guide with every command compiled in" cargo test --release -p sci-form-cli --features "$CLI_FEATS" --test guide --target-dir "$WORK/clifull"
+step_wait
 if $HEAVY; then
   step "heavy tests (#[ignore])" cargo test --release --features "$RUST_FEATS" -- --ignored --skip bench
 fi

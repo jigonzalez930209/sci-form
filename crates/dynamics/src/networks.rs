@@ -873,7 +873,7 @@ mod tests {
         assert!(network
             .species
             .iter()
-            .any(|species| species.smiles == "OCC"));
+            .any(|species| species.smiles == "CCO"));
         assert!(network.edges.iter().any(|edge| edge.barrier_ev == 0.1));
 
         for (reactant, product) in [("Q", "CC"), ("CCO", "Q")] {

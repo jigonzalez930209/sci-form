@@ -72,7 +72,7 @@ def reference(smiles, rng):
         "hybridization": [
             str(a.GetHybridization()) for a in mol.GetAtoms() if a.GetAtomicNum() > 1
         ],
-        "canonical": Chem.MolToSmiles(Chem.RemoveHs(mol), isomericSmiles=False),
+        "canonical": Chem.MolToSmiles(Chem.RemoveHs(mol)),
     }
     # The MMFF functions change the bond orders of the molecule they are given.
     copy = Chem.Mol(mol)

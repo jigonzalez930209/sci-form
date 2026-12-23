@@ -144,9 +144,9 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 
 ```toml
 [dependencies]
-sci-form = "3.2"
+sci-form = "3.4"
 # For parallel batch + ESP:
-sci-form = { version = "3.2", features = ["parallel"] }
+sci-form = { version = "3.4", features = ["parallel"] }
 ```
 
 ```rust

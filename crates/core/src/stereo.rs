@@ -282,6 +282,21 @@ fn compare_substituents(mol: &Molecule, center: usize, x: usize, y: usize) -> Or
     Ordering::Equal
 }
 
+/// The substituent of `end` with the highest CIP priority, leaving out `other`, the far
+/// end of its double bond. E and Z in [`crate::graph::BondStereo`] refer to it. Of
+/// substituents that tie, the lowest index is returned.
+pub(crate) fn highest_priority_substituent(
+    mol: &Molecule,
+    end: usize,
+    other: usize,
+) -> Option<usize> {
+    mol.graph
+        .neighbors(NodeIndex::new(end))
+        .map(|neighbor| neighbor.index())
+        .filter(|&neighbor| neighbor != other)
+        .max_by(|&a, &b| compare_substituents(mol, end, a, b).then(b.cmp(&a)))
+}
+
 /// Detect stereocenters: atoms with four different substituents, and sulfoxide
 /// or sulfonium centres (also with Se) with three.
 ///

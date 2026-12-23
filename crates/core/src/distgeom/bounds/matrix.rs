@@ -198,9 +198,29 @@ pub fn calculate_bounds_matrix_opts(mol: &Molecule, use_set15: bool) -> DMatrix<
                             let stereo = mol.graph[_e].stereo;
                             let central_order = mol.graph[_e].order;
 
-                            let (l, u, path_type) = if stereo == crate::graph::BondStereo::Z {
+                            // E and Z name the CIP substituents; this path may run
+                            // through the other one on either end, which swaps them.
+                            let marked_cis = match stereo {
+                                crate::graph::BondStereo::Z => Some(true),
+                                crate::graph::BondStereo::E => Some(false),
+                                _ => None,
+                            }
+                            .map(|together| {
+                                let highest = |end: NodeIndex, other: NodeIndex| {
+                                    crate::stereo::highest_priority_substituent(
+                                        mol,
+                                        end.index(),
+                                        other.index(),
+                                    )
+                                };
+                                together
+                                    ^ (highest(n1, n2) != Some(ni.index()))
+                                    ^ (highest(n2, n1) != Some(nj.index()))
+                            });
+
+                            let (l, u, path_type) = if marked_cis == Some(true) {
                                 (dc - 0.06, dc + 0.06, Path14Type::Cis)
-                            } else if stereo == crate::graph::BondStereo::E {
+                            } else if marked_cis == Some(false) {
                                 (dt - 0.06, dt + 0.06, Path14Type::Trans)
                             } else if both_sp2 {
                                 let ring_back =

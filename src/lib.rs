@@ -1664,7 +1664,7 @@ pub fn compute_uv_vis_spectrum(
 /// let ethanol = sci_form::embed("CCO", 42);
 /// let positions: Vec<[f64; 3]> = ethanol
 ///     .coords
-///     .chunks_exact(3)
+///     .as_chunks::<3>().0.iter()
 ///     .map(|p| [p[0], p[1], p[2]])
 ///     .collect();
 /// let orders = sci_form::compute_bond_orders(&ethanol.elements, &positions).unwrap();
@@ -4056,8 +4056,8 @@ pub fn compute_esp_grid(
 /// Generate a canonical SMILES string from an input SMILES.
 ///
 /// Produces a deterministic SMILES representation regardless of
-/// input atom ordering (e.g., "CCO" and "OCC" produce the same output). Stereochemistry and isotopes are not written, so
-/// stereoisomers share one canonical SMILES.
+/// input atom ordering (e.g., "CCO" and "OCC" produce the same output).
+/// Stereochemistry and isotopes are kept.
 ///
 /// # Errors
 ///
@@ -4068,8 +4068,10 @@ pub fn to_canonical_smiles(smiles: &str) -> Result<String, SciFormError> {
             "empty SMILES: at least one atom is required",
         ));
     }
-    let mol = graph::Molecule::from_smiles_all(smiles)?;
-    Ok(canonical_smiles::to_canonical_smiles_all(&mol))
+    let (mol, isotopes) = graph::Molecule::from_smiles_all_isotopes(smiles)?;
+    Ok(canonical_smiles::to_canonical_smiles_all_with_isotopes(
+        &mol, &isotopes,
+    ))
 }
 
 // ─── Stereochemistry API ─────────────────────────────────────────────────────
@@ -4630,7 +4632,11 @@ mod tests {
         assert!(conf.error.is_none());
         let result = analyze_stereo(smiles, &conf.coords).unwrap();
         assert_eq!(result.n_stereocenters, 1);
-        assert_eq!(result.stereocenters[0].configuration.as_deref(), Some("S"));
+        assert_eq!(result.stereocenters[0].configuration.as_deref(), Some("R"));
+
+        let mirror = "C[C@@H](F)Cl";
+        let other = analyze_stereo(mirror, &embed(mirror, 42).coords).unwrap();
+        assert_eq!(other.stereocenters[0].configuration.as_deref(), Some("S"));
 
         let topology = analyze_stereo(smiles, &[]).unwrap();
         assert_eq!(topology.stereocenters[0].configuration, None);
@@ -5568,9 +5574,11 @@ mod tests {
 
     #[test]
     fn test_to_canonical_smiles_preserves_fragments_and_rejects_empty() {
-        assert_eq!(to_canonical_smiles("OCC").unwrap(), "OCC");
+        assert_eq!(to_canonical_smiles("OCC").unwrap(), "CCO");
         assert_eq!(to_canonical_smiles("[Na+].[Cl-]").unwrap(), "[Cl-].[Na+]");
         assert_eq!(to_canonical_smiles("[Cl-].[Na+]").unwrap(), "[Cl-].[Na+]");
+        assert_eq!(to_canonical_smiles("[13CH4]").unwrap(), "[13CH4]");
+        assert_eq!(to_canonical_smiles("[2H]O[2H]").unwrap(), "[2H]O[2H]");
         assert!(to_canonical_smiles("").unwrap_err().is_parse());
         assert!(to_canonical_smiles("   ").unwrap_err().is_parse());
     }

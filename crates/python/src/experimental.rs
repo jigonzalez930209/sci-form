@@ -152,7 +152,12 @@ mod alpb_py {
     ) -> PyResult<AlpbResultPy> {
         crate::errors::check_coords_len(&coords, elements.len())?;
         crate::errors::check_charges_len(&charges, elements.len())?;
-        let pos: Vec<[f64; 3]> = coords.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+        let pos: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
         let config = sci_form_core::solvation_alpb::AlpbConfig {
             solvent_dielectric,
             probe_radius,
@@ -180,7 +185,12 @@ mod alpb_py {
         probe_radius: f64,
     ) -> PyResult<AlpbBornRadiiPy> {
         crate::errors::check_coords_len(&coords, elements.len())?;
-        let pos: Vec<[f64; 3]> = coords.chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect();
+        let pos: Vec<[f64; 3]> = coords
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
         let r = sci_form_core::solvation_alpb::compute_born_radii(&elements, &pos, probe_radius)
             .map_err(crate::errors::value_error)?;
         Ok(AlpbBornRadiiPy {

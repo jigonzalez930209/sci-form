@@ -126,13 +126,11 @@ def run_charges(limit: int) -> Report:
 
 
 def run_parse(limit: int) -> Report:
-    """Topology as *written* (no aromaticity re-perception) + hybridization.
+    """Sanitized topology + hybridization.
 
-    RDKit sanitization re-perceives aromaticity for Kekule input, which
-    sci-form's parser does not; comparing sanitized bonds would flag that
-    known difference as a parse error. We therefore record the unsanitized
-    heavy-atom bond orders and only compare hybridizations when sanitization
-    did not change the bond multiset.
+    sci-form's parser re-perceives aromaticity like RDKit sanitization, so the
+    test compares ``sanitized_bonds``. ``bonds`` keeps the orders as written;
+    hybridizations are recorded only when sanitization left those unchanged.
     """
     cases = []
     skipped_multifragment = 0

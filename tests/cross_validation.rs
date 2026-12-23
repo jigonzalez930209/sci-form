@@ -333,7 +333,7 @@ mod f01_parse {
             }
             // Heavy-atom hybridization sequence (orders must match first).
             if case.hybridizations.is_empty() {
-                continue; // aromaticity re-perception: not a parser invariant
+                continue; // Kekulé input: the fixture records no hybridizations
             }
             let heavy_idx: Vec<usize> = (0..n).filter(|&i| elements[i] != 1).collect();
             let ref_heavy: Vec<usize> = (0..case.elements.len())

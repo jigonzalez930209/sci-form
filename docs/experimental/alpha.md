@@ -1313,15 +1313,15 @@ accumulated coordinate is 0.37784954214178074 Å.
 
 ```toml
 [dependencies]
-sci-form = { version = "3.2", features = ["alpha-dft", "alpha-mlff"] }
+sci-form = { version = "3.4", features = ["alpha-dft", "alpha-mlff"] }
 
 # All still-gated alpha modules:
-sci-form = { version = "3.2", features = [
+sci-form = { version = "3.4", features = [
     "alpha-dft", "alpha-mlff", "alpha-reaction-dynamics"
 ] }
 
 # Alpha + parallelization:
-sci-form = { version = "3.2", features = ["alpha-mlff", "parallel"] }
+sci-form = { version = "3.4", features = ["alpha-mlff", "parallel"] }
 ```
 
 The old `alpha-gsm`, `alpha-kinetics`, `alpha-periodic-linear`,

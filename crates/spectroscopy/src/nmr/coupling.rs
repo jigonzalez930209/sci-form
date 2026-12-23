@@ -758,11 +758,15 @@ mod tests {
         let pos_ethane = crate::embed("CC", 42).coords;
         let pos_chloro = crate::embed("CCCl", 42).coords;
         let pts_e: Vec<[f64; 3]> = pos_ethane
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect();
         let pts_c: Vec<[f64; 3]> = pos_chloro
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect();
 

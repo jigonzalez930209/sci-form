@@ -7,6 +7,7 @@
 use nalgebra::Vector3;
 pub use petgraph::graph::NodeIndex;
 use petgraph::graph::UnGraph;
+use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -38,9 +39,11 @@ pub enum Hybridization {
 pub enum ChiralType {
     /// No tetrahedral stereochemistry assigned.
     Unspecified,
-    /// Clockwise (`@@`) tetrahedral configuration, usually the *R* descriptor.
+    /// Clockwise (`@@`) tetrahedral configuration: seen from the first neighbour, the
+    /// others turn clockwise. Neighbours count in the order their bonds were added,
+    /// which the SMILES parser converts to from the order they were written in.
     TetrahedralCW,
-    /// Counter-clockwise (`@`) tetrahedral configuration, usually the *S* descriptor.
+    /// Counter-clockwise (`@`) tetrahedral configuration, counted the same way.
     TetrahedralCCW,
     /// A stereochemistry that is not tetrahedral. The SMILES parser does not
     /// currently produce this variant.
@@ -158,6 +161,48 @@ pub struct Molecule {
     pub name: String,
 }
 
+/// Mass numbers of the atoms written with an isotope, by atom index.
+///
+/// Kept apart from [`Molecule`] and [`Atom`] so that code building either by
+/// hand keeps compiling; a later major release moves the mass number into
+/// [`Atom`]. Read it with [`Molecule::from_smiles_all_isotopes`] and hand it
+/// to [`crate::canonical_smiles::to_canonical_smiles_all_with_isotopes`].
+/// Atoms of natural abundance have no entry.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Isotopes(std::collections::BTreeMap<usize, u16>);
+
+impl Isotopes {
+    /// No labelled atom.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Mass number of an atom, such as `13` for `[13C]`; `None` at natural abundance.
+    pub fn get(&self, atom: NodeIndex) -> Option<u16> {
+        self.0.get(&atom.index()).copied()
+    }
+
+    /// Set the mass number of an atom; `None` restores natural abundance.
+    pub fn set(&mut self, atom: NodeIndex, mass_number: Option<u16>) {
+        match mass_number {
+            Some(mass) => self.0.insert(atom.index(), mass),
+            None => self.0.remove(&atom.index()),
+        };
+    }
+
+    /// True when no atom is labelled.
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// A hydrogen that SMILES leaves implicit: bonded to one atom and unlabelled.
+    pub(crate) fn is_implicit_hydrogen(&self, mol: &Molecule, atom: NodeIndex) -> bool {
+        mol.graph[atom].element == 1
+            && self.get(atom).is_none()
+            && mol.graph.neighbors(atom).count() == 1
+    }
+}
+
 impl Molecule {
     /// Create an empty molecule with the given name.
     pub fn new(name: &str) -> Self {
@@ -193,6 +238,15 @@ impl Molecule {
         let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
         parser.parse()?;
         Ok(mol)
+    }
+
+    /// Like [`Molecule::from_smiles_all`], also returning the isotopes written in the string.
+    pub fn from_smiles_all_isotopes(smiles: &str) -> Result<(Self, Isotopes), String> {
+        let mut mol = Self::new(smiles);
+        let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
+        parser.parse()?;
+        let isotopes = parser.into_isotopes();
+        Ok((mol, isotopes))
     }
 
     /// Returns a new Molecule containing only the largest connected component.
@@ -253,6 +307,25 @@ impl Molecule {
     /// Add an atom node to the graph, returning its index.
     pub fn add_atom(&mut self, atom: Atom) -> NodeIndex {
         self.graph.add_node(atom)
+    }
+
+    /// The neighbours of `atom` in the order its [`ChiralType`] refers to: the order in
+    /// which their bonds were added.
+    pub(crate) fn tag_neighbors(&self, atom: NodeIndex) -> Vec<usize> {
+        let mut edges: Vec<_> = self
+            .graph
+            .edges(atom)
+            .map(|edge| {
+                let other = if edge.source() == atom {
+                    edge.target()
+                } else {
+                    edge.source()
+                };
+                (edge.id().index(), other.index())
+            })
+            .collect();
+        edges.sort_unstable();
+        edges.into_iter().map(|(_, other)| other).collect()
     }
 
     /// Add a bond edge between two atom indices.

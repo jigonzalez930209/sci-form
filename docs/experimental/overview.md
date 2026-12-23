@@ -78,12 +78,12 @@ name the historical feature.
 ```toml
 [dependencies]
 # Gated research
-sci-form = { version = "3.2", features = ["alpha-dft", "alpha-mlff"] }
-sci-form = { version = "3.2", features = ["beta-mbh"] }
-sci-form = { version = "3.2", features = ["alpha-reaction-dynamics"] }
+sci-form = { version = "3.4", features = ["alpha-dft", "alpha-mlff"] }
+sci-form = { version = "3.4", features = ["beta-mbh"] }
+sci-form = { version = "3.4", features = ["alpha-reaction-dynamics"] }
 
 # Everything + parallel
-sci-form = { version = "3.2", features = [
+sci-form = { version = "3.4", features = [
     "alpha-dft", "alpha-mlff", "alpha-reaction-dynamics",
     "beta-mbh", "parallel"
 ] }

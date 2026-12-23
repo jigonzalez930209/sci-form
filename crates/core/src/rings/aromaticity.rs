@@ -67,6 +67,10 @@ fn separate_charges(mol: &mut Molecule) {
             .edges(node)
             .map(|e| (e.id(), e.target()))
             .collect();
+        // Iodoso compounds (`CI=O`) keep their double bonds, as in RDKit.
+        if !nitrogen && edges.iter().any(|&(_, n)| mol.graph[n].element != 8) {
+            continue;
+        }
         for (edge, other) in edges.into_iter().rev() {
             // One bond is enough for nitrogen; a halogen gives up all of them.
             if total_valence(mol, node) <= normal + i32::from(nitrogen) {
@@ -581,6 +585,10 @@ mod tests {
             ("[CH-]1C=CC=C1", 5),          // cyclopentadienyl
             ("O=S1(=O)C=CC=C1", 0),        // thiophene dioxide
             ("C1=C[Se]C=C1", 5),
+            ("N=C1NC=CO1", 5),
+            ("O=c1[nH]c(=O)c(=O)[nH]c1=O", 0), // alloxan
+            ("O=c1cccc[nH]1", 6),              // 2-pyridone
+            ("c1ccc2c(c1)c1ccccc12", 12),      // biphenylene
         ] {
             let mol = Molecule::from_smiles(smiles).unwrap();
             assert_eq!(aromatic_bonds(&mol), expected, "{smiles}");
@@ -640,5 +648,8 @@ mod tests {
         assert_eq!(charges("CN=N#N"), [0, 0, 1, -1]);
         assert_eq!(charges("OCl(=O)(=O)=O"), [0, 3, -1, -1, -1]);
         assert_eq!(charges("CS(C)(=O)=O"), [0; 5]);
+        // A halogen only gives up its double bonds when every neighbour is oxygen.
+        assert_eq!(charges("OI=O"), [0, 1, -1]);
+        assert_eq!(charges("CI=O"), [0; 3]);
     }
 }

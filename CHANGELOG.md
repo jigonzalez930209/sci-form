@@ -9,7 +9,7 @@ human-written changelog for the repository.
 ## v3.4.0 - unreleased - correctness review
 
 Fixes found by auditing the calculation algorithms; each has a regression test,
-and each was reproduced as a failure against v3.1.0. Validation figures and docs
+and each was reproduced as a failure against v3.1.0, before 3.2.0 and 3.3.0. Validation figures and docs
 tables were regenerated from the fixed code (`reports/validation/summary.json`).
 This is a minor release: no public function or type was removed.
 
@@ -25,10 +25,14 @@ This is a minor release: no public function or type was removed.
   spin-resolved `functionals::spin::svwn_spin`.
 - The MMFF94 out-of-plane term was about 3283 times too small (radians
   multiplied by an extra (π/180)², sin χ not divided by the bond length).
-- SMILES parsing now sanitizes: aromaticity, conjugation and hybridization are
-  perceived as RDKit does, so Kekulé input comes back aromatic. Nitro, N-oxide
-  and halogen oxoacids are charge separated. Canonical SMILES is documented as
-  non-isomeric. Sulfoxides and sulfonium centres are stereocentres.
+- SMILES sanitization, extending 3.2.0: aromatic bonds are assigned a real Kekulé
+  structure, and conjugation and hybridization follow RDKit. Azides, N-oxides
+  and halogen oxoacids are charge separated as nitro groups already were. P, S and I
+  take the hydrogens of their next allowed valence, bare aromatic `p` and `b` get
+  none, ring closure `0` is read, and `%` without two digits is an error.
+  Against RDKit on 10,000 ChEMBL SMILES, molecules with a different aromatic
+  atom go from 13 to 2 and with a different hybridization from 126 to 102.
+- Sulfoxides and sulfonium centres are stereocentres.
 - PM3 rejects radicals (odd electron counts); ROHF is self-consistent; `solve_xtb`
   delegates to GFN2; EHT gaps changed (the old values were not converged).
 - Real OBC-II Born radii for GB/ALPB (F84 tolerance 4.0 to 5.0 kcal/mol, worst
@@ -68,6 +72,80 @@ This is a minor release: no public function or type was removed.
 - CIP rules 3 to 5 (pseudoasymmetric inositols) are unsupported.
 - Tests that depend on an arbitrary H2O2 geometry no longer use it for KS-DFT
   (PySCF does not converge on it either).
+
+## v3.3.0 - 2026-12-13
+
+### Isotopes
+
+- `[13CH4]`, `[2H]O[2H]`, `[235U]` and `C[13C@H](N)O` keep their mass numbers.
+  The parser stores them and `to_canonical_smiles` writes them, so two
+  isotopologues no longer share a canonical string.
+- New `graph::Isotopes` (mass numbers by atom index),
+  `Molecule::from_smiles_all_isotopes` and
+  `canonical_smiles::to_canonical_smiles_with_isotopes` /
+  `to_canonical_smiles_all_with_isotopes`. `sci_form::to_canonical_smiles`
+  uses them, so it, the CLI and the bindings keep isotopes.
+- `Molecule` and `Atom` are unchanged, so code that builds them by hand still
+  compiles. `canonical_smiles::to_canonical_smiles(&Molecule)` and
+  `to_canonical_smiles_all` still work but cannot see isotopes: prefer the
+  `_with_isotopes` forms. A later major release moves the mass number into
+  `Atom`; those two functions will then read it and the `_with_isotopes` forms
+  will be deprecated.
+- Not covered yet: molecular weight, SMIRKS products and the force fields use
+  natural-abundance masses and drop the labels.
+
+### Known gaps against RDKit
+
+Measured on 10,000 flat and 2,000 stereo SMILES and 62 hard cases; details in
+`docs/validation/rdkit-parity.md`. sci-form does not claim full RDKit parity:
+only the surface listed there is compared.
+
+- TPSA differs from RDKit on about 7 % of flat and 11 % of stereo molecules
+  (sulfur and phosphorus, three-membered-ring nitrogen, charged atoms).
+- ECFP bits are not those of RDKit's Morgan fingerprint.
+- Embedded geometries have the wrong stereochemistry in about 4.5 % of the
+  stereo corpus (nitrogen centres in small or bridged rings) and fail to embed
+  in 0.2–0.6 %.
+- Dative bonds (`->`), `$` and non-tetrahedral chirality (`@SP1`) are rejected;
+  `c1cccc[cH-]1` is accepted where RDKit rejects it.
+- SMARTS chirality ignores the neighbour order of the pattern.
+
+## v3.2.0 - 2026-12-12
+
+### Stereochemistry read from SMILES
+
+- Conformers of `@`/`@@` centres could come out mirrored: the tags were applied
+  to the graph's neighbour order, not the order the SMILES names the neighbours.
+  Implicit hydrogens, ring closures and branches are now accounted for.
+- `/` and `\\` were stored on single bonds and did not fix cis or trans. The
+  parser now works out E or Z (by CIP priority) for each double bond with marks
+  on both ends, including marks on ring closures and marks written before the
+  first atom's branch.
+- Behaviour changes: `Atom::chiral_tag` refers to the neighbours in the order
+  their bonds were added, so it can differ from the `@`/`@@` in the string.
+  `Bond::stereo` is set on the double bond and is `None` on single bonds.
+  `analyze_stereo` on embedded coordinates reports corrected R/S descriptors.
+- Not covered: SMARTS chirality still compares tags without regard to the
+  pattern's neighbour order, so some `@`/`@@` matches can differ from 3.1.0.
+
+### SMILES reading and writing aligned with RDKit
+
+Measured against RDKit on 10,000 flat and 2,000 stereo SMILES.
+
+- The parser now perceives aromaticity like RDKit sanitization: fused ring
+  systems are tried together (azulene), `c(=O)` positions give no electron,
+  rings written in lowercase that are not aromatic (alloxan) become Kekulé,
+  and the bond between two aromatic rings stays single. Aromatic-atom
+  disagreements with RDKit went from 279 to 0.
+- Nitro groups written `N(=O)=O` become `[N+](=O)[O-]`; `se`, `as` and `te`
+  are accepted in brackets; `/` and `\\` no longer count as stating a bond.
+- `to_canonical_smiles` has a new writer. It keeps `@`/`@@` and `/`/`\\`
+  (the old one dropped them on 1,985 of 2,000 stereo molecules and changed the
+  molecule in 162 of 10,000), reuses ring digits and does not depend on the
+  order of the input atoms. Output strings change: they start at a terminal
+  atom, so `OCC` is now `CCO` and `CC(=O)[O-]` is written `CC([O-])=O`.
+- Not covered: isotopes are not stored, so the canonical string drops them;
+  dative bonds, `$` and square-planar chirality are not read.
 
 ## v3.1.0 - 2026-12-06
 
