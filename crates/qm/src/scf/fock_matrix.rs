@@ -48,10 +48,10 @@ pub fn build_fock_matrix(
 
 /// Build the Fock matrix for SCC-DFTB.
 ///
-/// F_μν = H⁰_μν + ½ S_μν Σ_C (Δq_A + Δq_C) γ_{AC}
+/// F_μν = H⁰_μν + ½ S_μν Σ_C (γ_{AC} + γ_{BC}) Δq_C
 ///
-/// where A is the atom of basis function μ, and Δq are Mulliken charge
-/// differences from the reference.
+/// where A and B are the atoms of the basis functions μ and ν, and Δq are
+/// Mulliken electron populations minus the reference populations.
 pub fn build_fock_dftb(
     h_core: &DMatrix<f64>,
     overlap: &DMatrix<f64>,
@@ -70,10 +70,9 @@ pub fn build_fock_dftb(
             let mut shift = 0.0;
             let n_atoms = delta_charges.len();
             for c in 0..n_atoms {
-                shift += (delta_charges[atom_a] + delta_charges[c]) * gamma_matrix[(atom_a, c)];
-                shift += (delta_charges[atom_b] + delta_charges[c]) * gamma_matrix[(atom_b, c)];
+                shift += (gamma_matrix[(atom_a, c)] + gamma_matrix[(atom_b, c)]) * delta_charges[c];
             }
-            shift *= 0.25; // ½ × ½ from symmetric sum
+            shift *= 0.5;
 
             let correction = overlap[(mu, nu)] * shift;
             fock[(mu, nu)] += correction;
@@ -167,5 +166,9 @@ mod tests {
 
         // Should be symmetric
         assert!((f[(0, 1)] - f[(1, 0)]).abs() < 1e-12);
+        // V_A = Σ_C γ_AC Δq_C = 0.5·0.1 − 0.3·0.1 = 0.02 = −V_B
+        assert!((f[(0, 0)] + 0.98).abs() < 1e-12);
+        assert!((f[(1, 1)] + 1.02).abs() < 1e-12);
+        assert!((f[(0, 1)] + 0.2).abs() < 1e-12);
     }
 }

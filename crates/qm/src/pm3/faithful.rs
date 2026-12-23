@@ -287,7 +287,6 @@ fn set_ab(esa: f64, esb: f64, na: u8, nb: u8, rab: f64, ii: usize) -> AbIntegral
 
 /// Full molecular-frame overlap matrix for the sp basis (MOPAC `diat`/`diat2`).
 pub(crate) fn overlap_matrix(elements: &[u8], positions: &[[f64; 3]]) -> DMatrix<f64> {
-    let _n_atoms = elements.len();
     let mut basis: Vec<(usize, usize)> = Vec::new(); // (atom, orbital 0=s,1=px,2=py,3=pz)
     for (i, &z) in elements.iter().enumerate() {
         basis.push((i, 0));
@@ -1068,10 +1067,6 @@ fn rotmat(pos_a: &[f64; 3], pos_b: &[f64; 3]) -> ([f64; 3], Mat3, Mat3x6) {
     ];
     let mut pp = [[[0.0f64; 3]; 3]; 6];
     for k in 0..3 {
-        for c in 0..3 {
-            pp[0][k][k] += 0.0; // placeholder, filled below
-            let _ = c;
-        }
         pp[0][k][k] = p[k][0] * p[k][0];
         pp[1][k][k] = p[k][1] * p[k][1];
         pp[2][k][k] = p[k][2] * p[k][2];
@@ -1427,7 +1422,7 @@ fn pair_index(o1: usize, o2: usize) -> usize {
 
 /// Eigenproblem as MOPAC solves it: the AO-basis Fock is diagonalized
 /// directly (`eigenvectors_LAPACK`) and the density uses `P = 2 c cᵀ`.
-fn solve_generalized(fock: &DMatrix<f64>, _overlap: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
+pub(super) fn diagonalize(fock: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
     let n = fock.nrows();
     // `symmetric_eigen` panics on a 0x0 matrix — an empty molecule must
     // never reach this point (the public `solve` rejects it up front).
@@ -1595,17 +1590,6 @@ fn build_g_matrix(
     g
 }
 
-/// Run the faithful PM3 SCF (sp elements, Z <= 17).
-///
-/// `positions` are Cartesian coordinates in Ångström. The returned
-/// [`FaithfulResult`] carries energies in eV (heat of formation in
-/// kcal/mol).
-///
-/// # Errors
-///
-/// Returns `Err` if the geometry is invalid, if an element has no PM3
-/// parameters, if an element has `Z > 17` (the faithful port currently
-/// covers only the sp-block elements), or if the electron count is odd
 /// Evaluate the PM3 energy at a fixed density matrix.
 ///
 /// This rebuilds the one- and two-electron integrals and the core-core
@@ -1728,8 +1712,34 @@ pub fn fixed_density_energy(
     Ok(e_elec + e_nuc)
 }
 
+/// Run the faithful PM3 SCF (sp elements, main group).
+///
+/// `positions` are Cartesian coordinates in Ångström. The returned
+/// [`FaithfulResult`] carries energies in eV (heat of formation in
+/// kcal/mol).
+///
+/// # Errors
+///
+/// Returns `Err` if the geometry is invalid, if an element has no PM3
+/// parameters, if an element is a transition metal (no d orbitals), or if the electron count is odd
 /// (the NDDO SCF implemented here is closed-shell).
 pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, String> {
+    solve_with_charge(elements, positions, 0)
+}
+
+/// [`solve`] for a molecule with net charge `charge` (in units of `e`,
+/// positive = cation). The electron count is the sum of the core charges minus
+/// `charge`; it must still be even.
+///
+/// # Errors
+///
+/// As [`solve`], and `Err` if `charge` removes more electrons than the
+/// molecule has.
+pub fn solve_with_charge(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<FaithfulResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
     let n_atoms = elements.len();
     let params: Vec<&Pm3Params> = elements
@@ -1749,7 +1759,9 @@ pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, 
 
     let basis = basis_layout(elements);
     let n_basis = basis.len();
-    let n_electrons: usize = params.iter().map(|p| p.core_charge as usize).sum();
+    let valence: i64 = params.iter().map(|p| p.core_charge as i64).sum();
+    let n_electrons = usize::try_from(valence - i64::from(charge))
+        .map_err(|_| format!("net charge {charge} removes more electrons than the molecule has"))?;
     if !n_electrons.is_multiple_of(2) {
         return Err(
             "faithful PM3 currently supports closed-shell (even electron) systems".to_string(),
@@ -1877,7 +1889,7 @@ pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, 
     // fallback for cases where DIIS does not converge.
     if let Some((p_conv, f_conv, n_iter)) =
         diis_scf(&h_core, &build_g, &density_from, &|f: &DMatrix<f64>| {
-            solve_generalized(f, &s_mat).1
+            diagonalize(f).1
         })
     {
         density = p_conv;
@@ -1891,7 +1903,7 @@ pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, 
             break;
         }
         iterations = iter + 1;
-        let (_, coeff) = solve_generalized(&fock, &s_mat);
+        let (_, coeff) = diagonalize(&fock);
         let p_new = density_from(&coeff);
         let g_new = build_g(&p_new);
         let f_new = &h_core + &g_new;
@@ -1925,7 +1937,7 @@ pub fn solve(elements: &[u8], positions: &[[f64; 3]]) -> Result<FaithfulResult, 
     if !converged && energy_stalled {
         converged = true;
     }
-    let (orbital_energies, coeff) = solve_generalized(&fock, &s_mat);
+    let (orbital_energies, coeff) = diagonalize(&fock);
     // Final density from the converged coefficients (overwrites the damped
     // SCF density in place).
     for i in 0..n_basis {

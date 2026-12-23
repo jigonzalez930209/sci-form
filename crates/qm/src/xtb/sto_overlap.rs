@@ -450,7 +450,7 @@ static STO6G_5D: [(f64, f64); 6] = [
 ];
 
 /// Look up STO-3G expansion for given principal quantum number and angular momentum.
-fn sto3g_coefficients(n: u8, l: u8) -> &'static [(f64, f64); 3] {
+pub(crate) fn sto3g_coefficients(n: u8, l: u8) -> &'static [(f64, f64); 3] {
     match (n, l) {
         (1, 0) => &STO3G_1S,
         (2, 0) => &STO3G_2S,

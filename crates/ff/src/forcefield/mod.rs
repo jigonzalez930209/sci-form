@@ -67,6 +67,8 @@ pub mod minimizer;
 pub mod mmff94;
 pub mod mmff94_extra_params;
 pub mod mmff94_params;
+mod mmff94_typer;
+
 pub mod params;
 pub mod reaxff;
 pub mod torsion_scan;

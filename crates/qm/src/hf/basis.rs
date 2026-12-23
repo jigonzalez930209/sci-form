@@ -14,6 +14,23 @@ pub enum ShellType {
     S,
     /// p-type (l=1): 3 functions (px, py, pz).
     P,
+    /// d-type (l=2): 6 Cartesian functions (xx, xy, xz, yy, yz, zz).
+    D,
+}
+
+/// Basis set used by an HF-3c calculation.
+///
+/// `Sto3g` is the historical default of this backend. `Minix` is the basis
+/// of the published HF-3c method (Sure and Grimme 2013): [2s1p] for C–F and
+/// [3s2p1d] for P–Cl, with Cartesian d functions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
+pub enum Hf3cBasis {
+    /// STO-3G (default).
+    #[default]
+    Sto3g,
+    /// MINIX of the HF-3c method.
+    Minix,
 }
 
 /// A contracted Gaussian shell centered on an atom.
@@ -37,6 +54,7 @@ impl Shell {
         match self.shell_type {
             ShellType::S => 1,
             ShellType::P => 3,
+            ShellType::D => 6,
         }
     }
 
@@ -48,6 +66,10 @@ impl Shell {
             let n_prim = match self.shell_type {
                 ShellType::S => (2.0 * alpha / std::f64::consts::PI).powf(0.75),
                 ShellType::P => (128.0 * alpha.powi(5) / std::f64::consts::PI.powi(3)).powf(0.25),
+                // d_xx: (2α/π)^{3/4} · 4α / sqrt(3)
+                ShellType::D => {
+                    (2.0 * alpha / std::f64::consts::PI).powf(0.75) * 4.0 * alpha / 3.0_f64.sqrt()
+                }
             };
             self.coefficients[i] *= n_prim;
         }
@@ -62,6 +84,10 @@ impl Shell {
                     ShellType::P => {
                         let pre = (std::f64::consts::PI / gamma).powf(1.5);
                         pre * (1.0 / (2.0 * gamma)) // <px | px>
+                    }
+                    ShellType::D => {
+                        let pre = (std::f64::consts::PI / gamma).powf(1.5);
+                        pre * 3.0 / (4.0 * gamma * gamma) // <dxx | dxx>
                     }
                 };
                 sum_s += self.coefficients[i] * self.coefficients[j] * overlap;
@@ -110,6 +136,7 @@ pub(crate) fn to_scf_basis(basis: &BasisSet) -> crate::scf::basis::BasisSet {
         let (l, lx, ly, lz) = match shell.shell_type {
             ShellType::S => (0u32, 0u32, 0u32, 0u32),
             ShellType::P => (1u32, 1u32, 0u32, 0u32),
+            ShellType::D => (2u32, 2u32, 0u32, 0u32),
         };
         let primitives = shell
             .exponents
@@ -160,6 +187,49 @@ pub fn build_sto3g_basis(elements: &[u8], positions: &[[f64; 3]]) -> BasisSet {
         shells.extend(atom_shells);
     }
     BasisSet { shells }
+}
+
+/// Build the MINIX basis of HF-3c for the given atoms.
+///
+/// # Panics
+///
+/// Panics for an element without a MINIX table (the HF-3c entry points reject
+/// those before building a basis, see [`super::api::hf3c_supports_element`]).
+pub fn build_minix_basis(elements: &[u8], positions: &[[f64; 3]]) -> BasisSet {
+    let mut shells = Vec::new();
+    for (idx, (&z, pos)) in elements.iter().zip(positions.iter()).enumerate() {
+        let center = [
+            pos[0] * ANG_TO_BOHR,
+            pos[1] * ANG_TO_BOHR,
+            pos[2] * ANG_TO_BOHR,
+        ];
+        let table = super::minix_data::minix_shells(z)
+            .unwrap_or_else(|| panic!("no MINIX basis for element Z={z}"));
+        for &(kind, exponents, coefficients) in table {
+            let mut shell = Shell {
+                center_idx: idx,
+                center,
+                shell_type: match kind {
+                    's' => ShellType::S,
+                    'p' => ShellType::P,
+                    _ => ShellType::D,
+                },
+                exponents: exponents.to_vec(),
+                coefficients: coefficients.to_vec(),
+            };
+            shell.normalize();
+            shells.push(shell);
+        }
+    }
+    BasisSet { shells }
+}
+
+/// Build the basis selected by `kind`.
+pub fn build_basis(kind: Hf3cBasis, elements: &[u8], positions: &[[f64; 3]]) -> BasisSet {
+    match kind {
+        Hf3cBasis::Minix => build_minix_basis(elements, positions),
+        _ => build_sto3g_basis(elements, positions),
+    }
 }
 
 /// STO-3G shell definitions per element.
@@ -417,6 +487,22 @@ mod tests {
         let basis = build_sto3g_basis(&[1, 1], &[[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]]);
         assert_eq!(basis.n_basis(), 2); // Two 1s orbitals
         assert_eq!(basis.shells.len(), 2);
+    }
+
+    #[test]
+    fn minix_basis_sizes() {
+        // H2S: S [3s2p1d] = 3 + 6 + 6 = 15 (Cartesian d), 2 H [1s] = 2.
+        let h2s = build_minix_basis(
+            &[16, 1, 1],
+            &[[0.0, 0.0, 0.0], [0.0, 0.96, 0.9], [0.0, -0.96, 0.9]],
+        );
+        assert_eq!(h2s.n_basis(), 17);
+        // H2O: O [2s1p] = 5, 2 H = 2.
+        let h2o = build_minix_basis(
+            &[8, 1, 1],
+            &[[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]],
+        );
+        assert_eq!(h2o.n_basis(), 7);
     }
 
     #[test]

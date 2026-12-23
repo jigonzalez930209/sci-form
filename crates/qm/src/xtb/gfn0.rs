@@ -739,10 +739,8 @@ pub fn gfn0_eht(
     for (k, (e, _)) in emo.iter().enumerate() {
         orbital_energies[k] = *e;
     }
-    // Restricted Fermi filling per spin channel (reuse GFN2 routine).
-    let nel_per_spin = n_electrons as f64 / 2.0;
     let kt = GFN0_KB_EV * GFN0_ET_K;
-    let (focc, ts) = super::gfn2::get_fermi_filling(&orbital_energies, nel_per_spin, kt);
+    let (focc, ts) = super::gfn2::restricted_fermi_filling(&orbital_energies, n_electrons, kt);
     let eel_ev: f64 = 2.0
         * focc
             .iter()

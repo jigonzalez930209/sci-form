@@ -2,6 +2,8 @@
 //!
 //! Implements the Becke (1988) atomic partitioning with Bragg-Slater radius adjustments.
 
+use super::grid::bragg_slater_radius;
+
 /// Compute the Becke partition weight for a grid point assigned to atom `atom_idx`.
 ///
 /// Uses the Becke-Stratmann scheme with smoothed step functions (k=3 iterations).
@@ -67,28 +69,9 @@ fn step_function_3(mu: f64) -> f64 {
 
 /// Bragg-Slater radius ratio χ = R_i / R_j.
 fn bragg_slater_ratio(z_i: u8, z_j: u8) -> f64 {
-    let r_i = bragg_radius(z_i);
-    let r_j = bragg_radius(z_j);
+    let r_i = bragg_slater_radius(z_i);
+    let r_j = bragg_slater_radius(z_j);
     r_i / r_j
-}
-
-/// Bragg-Slater atomic radii in Bohr.
-fn bragg_radius(z: u8) -> f64 {
-    let ang_to_bohr = 1.889_725_988_6;
-    let r_ang = match z {
-        1 => 0.25,
-        2 => 0.31,
-        6 => 0.70,
-        7 => 0.65,
-        8 => 0.60,
-        9 => 0.50,
-        14 => 1.10,
-        15 => 1.00,
-        16 => 1.00,
-        17 => 1.00,
-        _ => 1.50,
-    };
-    r_ang * ang_to_bohr
 }
 
 fn distance(a: &[f64; 3], b: &[f64; 3]) -> f64 {

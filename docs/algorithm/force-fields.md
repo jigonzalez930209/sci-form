@@ -240,7 +240,7 @@ are errors, not `NaN` values. Python raises `ValueError`; WASM returns
 
 ### Atom Types
 
-MMFF94 assigns each heavy atom a chemical context type used to look up force constants:
+MMFF94 assigns each heavy atom a chemical context type used to look up force constants: `Mmff94AtomType` has one variant per official MMFF94 type, and its discriminant is the official type number.
 
 | Type | Description |
 |------|-------------|

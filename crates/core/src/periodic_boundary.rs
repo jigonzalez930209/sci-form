@@ -105,17 +105,8 @@ impl PeriodicBackend for SimplePeriodicCell {
         let Some(inverse) = self.inverse() else {
             return [0.0; 3];
         };
-        [
-            inverse[0][0] * cartesian[0]
-                + inverse[0][1] * cartesian[1]
-                + inverse[0][2] * cartesian[2],
-            inverse[1][0] * cartesian[0]
-                + inverse[1][1] * cartesian[1]
-                + inverse[1][2] * cartesian[2],
-            inverse[2][0] * cartesian[0]
-                + inverse[2][1] * cartesian[1]
-                + inverse[2][2] * cartesian[2],
-        ]
+        // Rows are lattice vectors: cart = frac · L, so frac = cart · L⁻¹.
+        std::array::from_fn(|k| (0..3).map(|i| cartesian[i] * inverse[i][k]).sum())
     }
 
     fn volume(&self) -> f64 {
@@ -142,6 +133,17 @@ mod tests {
         let cart = cell.fractional_to_cartesian(frac);
         assert_eq!(cart, [1.0, 2.5, 4.5]);
         assert_eq!(cell.cartesian_to_fractional(cart), frac);
+    }
+
+    #[test]
+    fn triclinic_cell_round_trips() {
+        let cell = SimplePeriodicCell::new([[4.0, 0.0, 0.0], [1.5, 5.0, 0.0], [0.7, -1.1, 6.0]], 1)
+            .unwrap();
+        let frac = [0.25, 0.5, 0.75];
+        let back = cell.cartesian_to_fractional(cell.fractional_to_cartesian(frac));
+        for k in 0..3 {
+            assert!((back[k] - frac[k]).abs() < 1e-12, "{back:?}");
+        }
     }
 
     #[test]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `src/xtb/d4_data.rs` from the dftd4 reference sources.
+"""Generate `crates/qm/src/xtb/d4_data.rs` from the dftd4 reference sources.
 
 Inputs (fetched from the dftd4 v4.3.0 release, the version validated by F46):
   - src/dftd4/reference.inc       (per-element reference systems, charges,
@@ -29,7 +29,7 @@ from pathlib import Path
 from refdata import ref_data_dir, skip
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "src" / "xtb" / "d4_data.rs"
+OUT = REPO / "crates" / "qm" / "src" / "xtb" / "d4_data.rs"
 MAX_ELEM = 118
 MAX_REF = 7
 NFREQ = 23

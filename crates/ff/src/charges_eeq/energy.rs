@@ -3,7 +3,7 @@
 //! Electrostatic energy from EEQ charges and numerical gradients.
 
 use super::charges::{
-    compute_eeq_charges, erf_approx, get_eeq_params, validate_eeq_input, EeqConfig,
+    compute_eeq_charges, effective_chi, gamma_damped, get_eeq_params, validate_eeq_input, EeqConfig,
 };
 use serde::{Deserialize, Serialize};
 
@@ -35,7 +35,12 @@ pub fn compute_eeq_energy_checked(
 
 /// Compute EEQ electrostatic energy.
 ///
-/// E_elec = Σ_i χ_i q_i + 0.5 Σ_{i,j} q_i γ(r_ij) q_j
+/// ```text
+/// E = Σ_i [χ_i(CN) q_i + ½ η_i q_i²] + Σ_{i<j} q_i γ(r_ij) q_j
+/// ```
+///
+/// This is the function that [`compute_eeq_charges`] minimizes at fixed total
+/// charge, with the same χ, η (including the regularization) and γ.
 pub fn compute_eeq_energy(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -55,42 +60,45 @@ pub fn compute_eeq_energy(
         };
     }
 
-    let mut e_elec = 0.0;
-
-    for i in 0..n {
-        let p = get_eeq_params(elements[i]);
-        e_elec += p.chi * q[i];
-    }
-
-    for i in 0..n {
-        let pi = get_eeq_params(elements[i]);
-        for j in (i + 1)..n {
-            let pj = get_eeq_params(elements[j]);
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let r_ij = (dx * dx + dy * dy + dz * dz).sqrt();
-
-            if r_ij < 1e-10 {
-                continue;
-            }
-
-            let sigma_ij = (pi.r_eeq * pi.r_eeq + pj.r_eeq * pj.r_eeq).sqrt();
-            let arg = std::f64::consts::SQRT_2 / sigma_ij * r_ij;
-            let gij = erf_approx(arg) / r_ij;
-
-            e_elec += q[i] * gij * q[j];
-        }
-    }
-
+    let e_elec = eeq_energy_ev(
+        elements,
+        positions,
+        config,
+        &charge_result.coordination_numbers,
+        q,
+    );
     let ev_to_kcal = 23.060_548_867;
-    e_elec *= ev_to_kcal;
 
     EeqEnergyResult {
-        electrostatic_energy: e_elec,
+        electrostatic_energy: e_elec * ev_to_kcal,
         charges: charge_result.charges,
         coordination_numbers: charge_result.coordination_numbers,
     }
+}
+
+/// EEQ energy functional in eV for arbitrary charges `q`.
+fn eeq_energy_ev(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &EeqConfig,
+    coordination_numbers: &[f64],
+    q: &[f64],
+) -> f64 {
+    let n = elements.len();
+    let mut energy = 0.0;
+    for i in 0..n {
+        let pi = get_eeq_params(elements[i]);
+        energy += effective_chi(&pi, coordination_numbers[i]) * q[i]
+            + 0.5 * (pi.eta + config.regularization) * q[i] * q[i];
+        for j in (i + 1)..n {
+            let r_ij = (0..3)
+                .map(|d| (positions[i][d] - positions[j][d]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            energy += q[i] * q[j] * gamma_damped(r_ij, pi.r_eeq, get_eeq_params(elements[j]).r_eeq);
+        }
+    }
+    energy
 }
 
 /// Compute numerical gradient of EEQ energy.
@@ -138,6 +146,40 @@ mod tests {
     }
 
     #[test]
+    fn charges_minimize_the_energy() {
+        let elements = [6, 8, 1, 1];
+        let pos = [
+            [0.0, 0.0, 0.0],
+            [1.23, 0.0, 0.0],
+            [-0.6, 0.9, 0.0],
+            [-0.6, -0.9, 0.0],
+        ];
+        for total_charge in [0.0, 1.0] {
+            let config = EeqConfig {
+                total_charge,
+                ..Default::default()
+            };
+            let result = compute_eeq_charges(&elements, &pos, &config);
+            let energy = |q: &[f64]| {
+                eeq_energy_ev(&elements, &pos, &config, &result.coordination_numbers, q)
+            };
+            let e0 = energy(&result.charges);
+            for i in 0..4 {
+                for j in 0..4 {
+                    if i != j {
+                        let mut q = result.charges.clone();
+                        q[i] += 1e-3;
+                        q[j] -= 1e-3;
+                        let step = energy(&q) - e0;
+                        // Second order in the transferred charge, not first.
+                        assert!(step > 0.0 && step < 1e-4, "{i}->{j}: {step}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn test_eeq_energy_water_reference() {
         let elements = [8u8, 1, 1];
         let pos = [
@@ -147,7 +189,7 @@ mod tests {
         ];
         let result = compute_eeq_energy(&elements, &pos, &EeqConfig::default());
         assert!(
-            (result.electrostatic_energy - (-12.467194851527106)).abs() < 1e-9,
+            (result.electrostatic_energy - (-3.259414245503457)).abs() < 1e-9,
             "EEQ energy = {}",
             result.electrostatic_energy
         );

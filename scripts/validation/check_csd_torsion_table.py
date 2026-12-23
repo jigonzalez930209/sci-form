@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Provenance check for sci-form's transcribed CSD torsion tables (F76).
 
-`src/smarts/torsion_data.rs` transcribes RDKit's torsion-preference tables:
+`crates/conformer/src/smarts/torsion_data.rs` transcribes RDKit's torsion-preference tables:
 
     Code/GraphMol/ForceFieldHelpers/CrystalFF/torsionData/
         torsionPreferences_v2.in            -> TORSION_PREFS_V2
@@ -14,7 +14,7 @@ the library), so this script
   1. looks for the files inside the installed RDKit package,
   2. falls back to the pinned upstream copy in the RDKit git repository at the
      tag that matches the installed RDKit version, verifying its SHA-256,
-  3. parses the upstream tables and `src/smarts/torsion_data.rs`,
+  3. parses the upstream tables and `crates/conformer/src/smarts/torsion_data.rs`,
   4. reports a per-pattern diff,
   5. writes `tests/fixtures/validation/csd_torsion_table.json` with the
      SHA-256 of the upstream file *and* of the transcribed table.
@@ -70,7 +70,7 @@ TABLE_ORDER = [
     "TORSION_PREFS_MACROCYCLES",
 ]
 
-RUST_FILE = REPO / "src" / "smarts" / "torsion_data.rs"
+RUST_FILE = REPO / "crates" / "conformer" / "src" / "smarts" / "torsion_data.rs"
 
 
 # ---------------------------------------------------------------------------
@@ -151,7 +151,7 @@ _RUST_ENTRY = re.compile(
 
 
 def parse_rust_tables(path: Path) -> dict[str, list[tuple[str, list[float]]]]:
-    """Parse the three transcribed tables out of `src/smarts/torsion_data.rs`."""
+    """Parse the three transcribed tables out of `crates/conformer/src/smarts/torsion_data.rs`."""
     text = path.read_text()
     tables: dict[str, list[tuple[str, list[float]]]] = {}
     for name, body in _RUST_TABLE.findall(text):

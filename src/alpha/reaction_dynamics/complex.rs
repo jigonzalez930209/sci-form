@@ -573,9 +573,20 @@ fn rotate_to_align_3d(coords: &mut [f64], from: [f64; 3], to: [f64; 3]) {
         if cos_a > 0.0 {
             return; // already aligned
         }
-        // Anti-aligned: reflect
-        for i in (0..coords.len()).step_by(3) {
-            coords[i] = -coords[i];
+        // Anti-aligned: half turn about any axis u perpendicular to `from`,
+        // x → 2(u·x)u − x. Negating one component would mirror the molecule.
+        let u = if from[0].abs() < 0.9 {
+            [0.0, from[2], -from[1]] // from × x̂
+        } else {
+            [-from[2], 0.0, from[0]] // from × ŷ
+        };
+        let norm = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+        let u = u.map(|value| value / norm);
+        for atom in coords.chunks_exact_mut(3) {
+            let dot = u[0] * atom[0] + u[1] * atom[1] + u[2] * atom[2];
+            for d in 0..3 {
+                atom[d] = 2.0 * dot * u[d] - atom[d];
+            }
         }
         return;
     }
@@ -601,6 +612,22 @@ fn rotate_to_align_3d(coords: &mut [f64], from: [f64; 3], to: [f64; 3]) {
 #[cfg(test)]
 mod global_orientation_tests {
     use super::*;
+
+    #[test]
+    fn antiparallel_alignment_is_a_proper_rotation() {
+        for from in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.6, -0.8]] {
+            let to = from.map(|value: f64| -value);
+            // The direction itself, followed by a right-handed frame.
+            let mut coords = from.to_vec();
+            coords.extend([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+            rotate_to_align_3d(&mut coords, from, to);
+            for d in 0..3 {
+                assert!((coords[d] - to[d]).abs() < 1e-12, "{coords:?}");
+            }
+            let det = nalgebra::Matrix3::from_row_slice(&coords[3..]).determinant();
+            assert!((det - 1.0).abs() < 1e-12, "mirrored: det = {det}");
+        }
+    }
 
     fn relaxed_energy(smiles: &str, coords: &[f64], elements: &[u8]) -> f64 {
         let backend = crate::dynamics::NebBackend::from_method("uff").unwrap();

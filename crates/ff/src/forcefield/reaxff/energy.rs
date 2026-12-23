@@ -2,7 +2,7 @@
 //!
 //! Includes bond stretch, angle bend, and torsion contributions.
 
-use super::bond_order::BondOrder;
+use super::bond_order::{valence_bond_order, BondOrder};
 use super::params::ReaxffParams;
 
 /// Total ReaxFF energy result.
@@ -35,7 +35,7 @@ pub fn compute_bonded_energy(
     for i in 0..n {
         for j in (i + 1)..n {
             let bo = &bond_orders[i][j];
-            if bo.total < 1e-4 {
+            if bo.total <= 0.0 {
                 continue;
             }
 
@@ -63,8 +63,8 @@ pub fn compute_bonded_energy(
             if i == j {
                 continue;
             }
-            let bo_ij = &bond_orders[i][j];
-            if bo_ij.total < 0.01 {
+            let bo_ij = valence_bond_order(bond_orders[i][j].total);
+            if bo_ij <= 0.0 {
                 continue;
             }
 
@@ -72,8 +72,8 @@ pub fn compute_bonded_energy(
                 if k == j {
                     continue;
                 }
-                let bo_jk = &bond_orders[j][k];
-                if bo_jk.total < 0.01 {
+                let bo_jk = valence_bond_order(bond_orders[j][k].total);
+                if bo_jk <= 0.0 {
                     continue;
                 }
 
@@ -82,7 +82,7 @@ pub fn compute_bonded_energy(
                 let ka = params.get_angle_force_constant(i, j, k);
 
                 // E_angle = ka * f(BO_ij) * f(BO_jk) * (1 + cos(theta - theta0))
-                let f_bo = bo_ij.total.min(1.0) * bo_jk.total.min(1.0);
+                let f_bo = bo_ij.min(1.0) * bo_jk.min(1.0);
                 let e_angle = ka * f_bo * (1.0 - (angle - theta0).cos());
                 result.angle_energy += e_angle;
             }
@@ -130,31 +130,31 @@ pub fn compute_torsion_energy(positions_flat: &[f64], bond_orders: &[Vec<BondOrd
     let mut e_tor_total = 0.0;
     for j in 0..n {
         for k in (j + 1)..n {
-            let bo_jk = &bond_orders[j][k];
-            if bo_jk.total < 0.01 {
+            let bo_jk = valence_bond_order(bond_orders[j][k].total);
+            if bo_jk <= 0.0 {
                 continue;
             }
             for i in 0..n {
                 if i == j || i == k {
                     continue;
                 }
-                let bo_ij = &bond_orders[i][j];
-                if bo_ij.total < 0.01 {
+                let bo_ij = valence_bond_order(bond_orders[i][j].total);
+                if bo_ij <= 0.0 {
                     continue;
                 }
                 for l in 0..n {
                     if l == i || l == j || l == k {
                         continue;
                     }
-                    let bo_kl = &bond_orders[k][l];
-                    if bo_kl.total < 0.01 {
+                    let bo_kl = valence_bond_order(bond_orders[k][l].total);
+                    if bo_kl <= 0.0 {
                         continue;
                     }
                     let omega = compute_dihedral(positions_flat, i, j, k, l);
-                    let f_bo = (1.0 - (-5.0 * bo_ij.total).exp())
-                        * (1.0 - (-5.0 * bo_jk.total).exp())
-                        * (1.0 - (-5.0 * bo_kl.total).exp());
-                    let v2 = 2.0 * bo_jk.pi;
+                    let f_bo = (1.0 - (-5.0 * bo_ij).exp())
+                        * (1.0 - (-5.0 * bo_jk).exp())
+                        * (1.0 - (-5.0 * bo_kl).exp());
+                    let v2 = 2.0 * bond_orders[j][k].pi;
                     let v3 = 0.15;
                     e_tor_total += f_bo
                         * (0.5 * v2 * (1.0 - (2.0 * omega).cos())

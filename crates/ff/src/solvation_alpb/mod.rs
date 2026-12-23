@@ -36,6 +36,11 @@
 mod born;
 mod solvation;
 
-pub use born::intrinsic_radius;
-pub use born::{compute_born_radii, gb_kernel, AlpbBornRadii};
-pub use solvation::{compute_alpb_solvation, AlpbConfig, AlpbResult};
+pub use born::{
+    compute_born_radii, compute_born_radii_with, cosmo_radius, gb_kernel, AlpbBornRadii,
+    BornRadiiSet,
+};
+pub use born::{descreening_scale, intrinsic_radius, OBC_OFFSET};
+pub use solvation::{
+    compute_alpb_solvation, compute_alpb_solvation_with_radii, AlpbConfig, AlpbResult,
+};

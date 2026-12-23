@@ -17,8 +17,8 @@
 //!
 //! # Numerical parity with the CPU implementation
 //!
-//! The GPU kernel evaluates the exact same OBC-I analytical pairwise
-//! descreening integral, `-0.009 Å` intrinsic radius offset, and adaptive
+//! The GPU kernel evaluates the exact same OBC-II analytical pairwise
+//! descreening integral, radius offset, descreening factors and adaptive
 //! Born radius cap as [`crate::solvation_alpb::compute_born_radii`], matching
 //! CPU radii within `f32` precision (`< 1e-3 Å`).
 
@@ -27,7 +27,7 @@ use super::context::{
     pack_vec3_positions_f32, ComputeBindingDescriptor, ComputeBindingKind,
     ComputeDispatchDescriptor, GpuContext, UniformValue,
 };
-use crate::solvation_alpb::{intrinsic_radius, AlpbBornRadii};
+use crate::solvation_alpb::{descreening_scale, intrinsic_radius, AlpbBornRadii, OBC_OFFSET};
 
 const GPU_DISPATCH_THRESHOLD: usize = 3;
 
@@ -35,7 +35,7 @@ const GPU_DISPATCH_THRESHOLD: usize = 3;
 ///
 /// `elements` holds the atomic numbers (proton counts), `positions` the
 /// Cartesian coordinates in **Å** and `probe_radius` the solvent probe radius
-/// in **Å**. The returned [`AlpbBornRadii`] holds the effective radii (Å) and
+/// in **Å**, which does not enter the model (as on the CPU). The returned [`AlpbBornRadii`] holds the effective radii (Å) and
 /// the intrinsic Bondi radii (Å) that were used as the starting point.
 ///
 /// # Errors
@@ -53,7 +53,7 @@ pub fn compute_born_radii_gpu(
     ctx: &GpuContext,
     elements: &[u8],
     positions: &[[f64; 3]],
-    probe_radius: f64,
+    _probe_radius: f64,
 ) -> Result<AlpbBornRadii, String> {
     let n = elements.len();
     if n < GPU_DISPATCH_THRESHOLD {
@@ -64,10 +64,8 @@ pub fn compute_born_radii_gpu(
     }
 
     let intrinsic: Vec<f64> = elements.iter().map(|&z| intrinsic_radius(z)).collect();
-    let rho: Vec<f32> = intrinsic
-        .iter()
-        .map(|radius| (*radius + probe_radius * 0.1) as f32)
-        .collect();
+    let rho: Vec<f32> = intrinsic.iter().map(|&radius| radius as f32).collect();
+    let descreen: Vec<f32> = descreening_radii(elements);
 
     let mut max_dist = 0.0f64;
     for i in 0..n {
@@ -108,6 +106,11 @@ pub fn compute_born_radii_gpu(
                 bytes: f32_slice_to_bytes(&rho),
             },
             ComputeBindingDescriptor {
+                label: "descreen".to_string(),
+                kind: ComputeBindingKind::StorageReadOnly,
+                bytes: f32_slice_to_bytes(&descreen),
+            },
+            ComputeBindingDescriptor {
                 label: "params".to_string(),
                 kind: ComputeBindingKind::Uniform,
                 bytes: params,
@@ -138,10 +141,18 @@ pub fn compute_born_radii_gpu(
     Ok(AlpbBornRadii { radii, intrinsic })
 }
 
+/// Scaled, offset radii `S_j·(ρ_j − 0.09 Å)` of the descreening spheres.
+pub(super) fn descreening_radii(elements: &[u8]) -> Vec<f32> {
+    elements
+        .iter()
+        .map(|&z| (descreening_scale(z) * (intrinsic_radius(z) - OBC_OFFSET).max(0.1)) as f32)
+        .collect()
+}
+
 /// WGSL source of the ALPB Born-radii compute kernel.
 ///
 /// One invocation per atom (`@workgroup_size(64, 1, 1)`); the kernel reads
-/// the intrinsic radii (`rho`) and the atom positions and writes one effective
+/// the intrinsic radii (`rho`), the descreening radii and the atom positions and writes one effective
 /// Born radius per atom (in **Å**) to the read-write output buffer. The
 /// uniform block carries `n_atoms`, the OBC parameters α = 1.0, β = 0.8 and
 /// γ = 4.85, and one padding word.
@@ -163,8 +174,9 @@ struct Params {
 
 @group(0) @binding(0) var<storage, read> positions: array<AtomPos>;
 @group(0) @binding(1) var<storage, read> rho: array<f32>;
-@group(0) @binding(2) var<uniform> params: Params;
-@group(0) @binding(3) var<storage, read_write> output: array<f32>;
+@group(0) @binding(2) var<storage, read> descreen: array<f32>;
+@group(0) @binding(3) var<uniform> params: Params;
+@group(0) @binding(4) var<storage, read_write> output: array<f32>;
 
 @compute @workgroup_size(64, 1, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -175,7 +187,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let rho_i = rho[i];
-    let or_i = max(rho_i - 0.009, 0.1);
+    let or_i = max(rho_i - 0.09, 0.1);
     let pos_i = positions[i];
     var psi: f32 = 0.0;
 
@@ -192,7 +204,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (r < 1e-10) {
             continue;
         }
-        let sr2 = max(rho[j] - 0.009, 0.1);
+        let sr2 = descreen[j];
         if (r + sr2 < or_i) {
             continue;
         }

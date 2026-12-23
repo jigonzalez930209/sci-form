@@ -396,7 +396,7 @@ sci-form canonical-smiles <SMILES>
 
 ```bash
 $ sci-form canonical-smiles "C(F)(Cl)(Br)I"
-BrC(Cl)(F)I
+FC(Cl)(Br)I
 ```
 
 ---
@@ -775,10 +775,10 @@ zero within numerical noise.
 ```bash
 $ sci-form eht-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[2.8421709430404003e-9, 0.0, -149.33940221766306], [-9.947598300641403e-9, -103.52112082330221, 74.66970111238425], [-4.263256414560601e-9, 103.52112082046004, 74.66970110812099]],
-  "rms_gradient": 78.0929862371739,
-  "max_gradient": 149.33940221766306,
-  "energy": 92.57766304910245
+  "gradients": [[1.4210854715202002e-09, 0.0, -148.51309806402924], [0.0, -103.83308053718564, 74.25654903698842], [4.263256414560601e-09, 103.83308053718564, 74.25654904125167]],
+  "rms_gradient": 77.92220313638883,
+  "max_gradient": 148.51309806402924,
+  "energy": 88.8240876834233
 }
 ```
 
@@ -806,12 +806,12 @@ dissociate, so the final geometry is not a production structure.
 ```bash
 $ sci-form optimize-geometry-eht "[8,1,1]" "$WATER"
 {
-  "positions": [[22.73484916404946, -15.052740960597381, 3.179487824741697], "..."],
-  "energy": -147.02560989354768,
+  "positions": [[27.02651728190496, -6.926032714970064, 6.45992251518719], "..."],
+  "energy": -146.8021431890241,
   "n_steps": 200,
   "converged": false,
-  "rms_gradient": 0.059858849048139116,
-  "energies": [92.57766304910245, 52.72459563168903, "...", -147.02560989354768]
+  "rms_gradient": 0.07579648701753897,
+  "energies": [88.8240876834233, 49.23659707710456, "...", -146.8021431890241]
 }
 ```
 
@@ -927,7 +927,7 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 1
       "energy": 0.4191404324575245,
       "energy_ev": 11.405392104191437,
       "wavelength_nm": 108.70664670479528,
-      "oscillator_strength": 0.2694557295780764,
+      "oscillator_strength": 1.9991114563340457e-27,
       "dominant_transition": [[4, 5]],
       "character": "singles",
       "singles_weight": 0.9643154491140016
@@ -940,8 +940,8 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 1
 ```
 
 `dominant_transition` uses zero-based spatial orbital indices. The reported
-`oscillator_strength` is the proxy `2/3·ΔE·singles_weight`, not a transition
-dipole; see [configuration interaction](/algorithm/configuration-interaction).
+`oscillator_strength` is computed from the CI transition dipole (about zero for
+dark roots); see [configuration interaction](/algorithm/configuration-interaction).
 
 ---
 
@@ -956,16 +956,16 @@ sci-form population <ELEMENTS_JSON> <COORDS_JSON>
 ```bash
 $ sci-form population "[8,1,1]" "$WATER"
 {
-  "mulliken_charges": [-1.172140982427667, 0.5860704912138248, 0.5860704912138263],
-  "lowdin_charges": [-1.0926415761622188, 0.5463207880810946, 0.5463207880810956],
-  "mulliken_populations": [1.866270587878781, 2.0, 1.546976159313931, 1.758894235234952, 0.4139295087861751, 0.41392950878617374],
+  "mulliken_charges": [-0.8804282055563801, 0.4402141027781873, 0.44021410277818807],
+  "lowdin_charges": [-0.6935431965276626, 0.34677159826382586, 0.3467715982638264],
+  "mulliken_populations": [1.737041776665739, 2.000000000000001, 1.3305454387667108, 1.81284099012393, 0.5597858972218127, 0.5597858972218119],
   "num_atoms": 3,
-  "total_charge_mulliken": -1.587618925213974e-14,
-  "total_charge_lowdin": -2.853273173286652e-14,
-  "charge_conservation_error": 1.587618925213974e-14,
-  "homo_energy": -14.800000000000024,
-  "lumo_energy": -8.43736333327947,
-  "gap": 6.3626366667205545,
+  "total_charge_mulliken": -4.773959005888173e-15,
+  "total_charge_lowdin": -1.0325074129013956e-14,
+  "charge_conservation_error": 4.773959005888173e-15,
+  "homo_energy": -14.800000000000011,
+  "lumo_energy": -0.2611896622853143,
+  "gap": 14.538810337714697,
   "warnings": []
 }
 ```
@@ -989,11 +989,11 @@ sci-form dipole <ELEMENTS_JSON> <COORDS_JSON>
 ```bash
 $ sci-form dipole "[8,1,1]" "$WATER"
 {
-  "vector": [0.0, -5.332634334109798e-15, -3.3020180425330143],
-  "magnitude": 3.3020180425330143,
+  "vector": [0.0, -2.666317167054899e-15, -2.480239035649924],
+  "magnitude": 2.480239035649924,
   "unit": "Debye",
   "nuclear_dipole": [0.0, 0.0, -1.126833066],
-  "electronic_dipole": [0.0, -5.332634334109798e-15, -2.1751849765330147]
+  "electronic_dipole": [0.0, -2.666317167054899e-15, -1.3534059696499243]
 }
 ```
 
@@ -1026,14 +1026,7 @@ Output: `{"sigma": ..., "data": [[energy, dos], ...]}` with the energy in
 $ sci-form dos "[8,1,1]" "$WATER" --e-min=-20 --e-max=-5 -n 6
 {
   "sigma": 0.3,
-  "data": [
-    [-20.0, 0.0],
-    [-17.0, 0.001417],
-    [-14.0, 0.038092],
-    [-11.0, 0.0],
-    [-8.0, 1.152776],
-    [-5.0, 0.0]
-  ]
+  "data": [[-20.0, 0.0], [-17.0, 1.251796], [-14.0, 0.037996], [-11.0, 0.0], [-8.0, 0.0], [-5.0, 0.0]]
 }
 ```
 
@@ -1067,12 +1060,12 @@ accepted as option values (`--e-min -20`, `-s -0.3`).
 $ sci-form dos-multimethod "[8,1,1]" "$WATER" --e-min=-20 --e-max=-5 -n 6
 {
   "energies": [-20.0, -17.0, -14.0, -11.0, -8.0, -5.0],
-  "total_dos": [2.336717677571194e-41, 0.0014171274933360782, 0.03809240551679816, 1.9011704594808223e-16, 1.1527760076234912, 1.2105002262608862e-17],
+  "total_dos": [7.815671281552366e-21, 1.2517962135227851, 0.037995682893197755, 1.9218539203707584e-35, 3.617111566619667e-112, 8.757076094481188e-55],
   "method": "eht",
-  "homo_energy": -14.800000000000024,
-  "lumo_energy": -8.43736333327947,
-  "gap": 6.3626366667205545,
-  "orbital_energies": [-32.74760517356369, -15.890059653547342, -15.303475811841889, -14.800000000000024, -8.43736333327947, -7.657598632259621],
+  "homo_energy": -14.800000000000011,
+  "lumo_energy": -0.2611896622853143,
+  "gap": 14.538810337714697,
+  "orbital_energies": [-33.25027655232477, -17.104317996376885, -15.463333773090858, -14.800000000000011, -0.2611896622853143, 9.546869286636877],
   "sigma": 0.3
 }
 ```
@@ -1100,10 +1093,10 @@ exits 1 instead of being parsed as a flag).
 $ sci-form esp "[8,1,1]" "$WATER" --spacing 1.0 --padding 2.0
 {
   "origin": [-2.0, -2.7572, -2.4692],
-  "spacing": 1.0,
+  "spacing": 1,
   "dims": [5, 7, 6],
   "n_values": 210,
-  "values": [0.013249000639018974, 0.012759136259970397, 0.0068865467351674065, "..."]
+  "values": [0.009951702638074482, 0.009583751517375116, 0.005172681863246681, "..."]
 }
 ```
 
@@ -1273,14 +1266,14 @@ sci-form mp2 <ELEMENTS_JSON> <COORDS_JSON>
 ```bash
 $ sci-form mp2 "[8,1,1]" "$WATER"
 {
-  "hf_energy_hartree": -74.96297768393549,
-  "correlation_energy_hartree": -0.03552066349518875,
-  "correlation_energy_kcal_mol": -22.28955286823825,
-  "total_energy_hartree": -74.99849834743068,
+  "hf_energy_hartree": -74.96302312869676,
+  "correlation_energy_hartree": -0.03554564855088139,
+  "correlation_energy_kcal_mol": -22.305231227395375,
+  "total_energy_hartree": -74.99856877724764,
   "n_basis": 7,
   "n_occupied": 5,
   "n_virtual": 2,
-  "notes": ["..."]
+  "notes": ["Conventional four-index MP2, closed-shell RHF/STO-3G.", "The RI approximation and local PNO correlation are not implemented yet.", "No frozen-core option; all occupied orbitals are correlated."]
 }
 ```
 
@@ -1305,17 +1298,17 @@ sci-form pbe0 [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 ```bash
 $ sci-form pbe0 "[8,1,1]" "$WATER" --max-iterations 50
 {
-  "total_energy": -75.2454830117255,
-  "total_energy_ev": -2047.5339014979909,
-  "homo_energy": -4.296671774169638,
-  "lumo_energy": 10.22607085687775,
-  "gap": 14.522742631047386,
+  "total_energy": -75.24563855276276,
+  "total_energy_ev": -2047.538133985233,
+  "homo_energy": -4.266442238279861,
+  "lumo_energy": 10.219968623719698,
+  "gap": 14.486410861999559,
   "method": "Pbe0",
-  "scf_iterations": 6,
+  "scf_iterations": 8,
   "converged": true,
   "n_basis": 7,
   "n_electrons": 10,
-  "n_grid_points": 5775,
+  "n_grid_points": 24538,
   "unrestricted": false
 }
 ```
@@ -1385,8 +1378,8 @@ $ sci-form pm3-gradient "[8,1,1]" "$WATER"
 
 $ sci-form xtb-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[-1.1368683772161603e-10, 1.1368683772161603e-10, 0.1511913549734345], [-1.4210854715202004e-10, -0.22761443733543274, -0.07559584386740426], [2.8421709430404007e-11, 0.22761443716490248, -0.0755958439810911]],
-  "energy": -137.97181114461645
+  "gradients": [[-6.310887241768095e-30, 2.8943676307975378e-15, 0.15119842240249914], [1.5777218104420236e-30, -0.22760535925629952, -0.07559921120124845], [3.944304526105059e-31, 0.22760535925629669, -0.0755992112012507]],
+  "energy": -137.9718172842373
 }
 ```
 
@@ -1519,16 +1512,29 @@ and rejected by validation with exit code 1.
 $ sci-form ir-spectrum-broadened "[8,1,1]" "$WATER" --n-points 3
 {
   "wavenumbers": [400.0, 2200.0, 4000.0],
-  "intensities": [0.03045896724467752, 0.0016943770090035721, 0.0002661290615469684],
+  "intensities": [0.00862979742653686, 0.0038451546166971195, 0.00040635096891832837],
   "peaks": [
-    { "frequency_cm1": 644.0829037290523, "ir_intensity": 368.5523546741564, "mode_index": 7, "assignment": "unassigned" },
-    { "frequency_cm1": 1285.2419178863188, "ir_intensity": 169.6149457617302, "mode_index": 8, "assignment": "unassigned" }
+    {
+      "frequency_cm1": 941.4909405203558,
+      "ir_intensity": 441.4127553869093,
+      "mode_index": 6,
+      "assignment": "unassigned"
+    },
+    {
+      "frequency_cm1": 1193.1033356953374,
+      "ir_intensity": 153.24084582648044,
+      "mode_index": 7,
+      "assignment": "unassigned"
+    },
+    {
+      "frequency_cm1": 1687.3321917734438,
+      "ir_intensity": 98.79089098991646,
+      "mode_index": 8,
+      "assignment": "unassigned"
+    }
   ],
   "gamma": 15.0,
-  "notes": [
-    "IR spectrum generated with Lorentzian broadening (γ = 15 cm⁻¹).",
-    "Vibrational analysis method: EHT."
-  ]
+  "notes": ["IR spectrum generated with Lorentzian broadening (\u03b3 = 15 cm\u207b\u00b9).", "Vibrational analysis method: EHT."]
 }
 ```
 
@@ -1567,8 +1573,8 @@ These are relative/qualitative values, not calibrated cross-sections. See
 $ sci-form raman O "[8,1,1]" "$WATER"
 {
   "modes": [
-    {"mode_index": 6, "frequency_cm1": 1757.4598999427346, "activity": 1.4748428641833797, "depolarization": 0.5870549451075456},
-    {"mode_index": 7, "frequency_cm1": 3706.0462968790475, "activity": 27.66093026060657, "depolarization": 0.13591280985935209}
+    {"mode_index": 6, "frequency_cm1": 1757.4219359125175, "activity": 9.257332437936851, "depolarization": 0.7235935482568302},
+    {"mode_index": 7, "frequency_cm1": 3706.0326795605247, "activity": 26.37185177270392, "depolarization": 0.13748895230919062}
   ],
   "polarizability": {"...": "..."},
   "notes": ["..."]
@@ -2378,10 +2384,10 @@ $ sci-form alpb "[8,1,1]" "$WATER" \
     --charges "[-0.5460852203904293,0.2730426101952145,0.2730426101952145]"
 {
   "alpb_factor": 0.9927734691268697,
-  "born_radii": [1.7556277223840924, 1.7116973225275922, 1.7116973225275922],
-  "electrostatic_energy": -2.5600296340265416,
+  "born_radii": [1.4749070900158496, 1.276562635197877, 1.276562635197877],
+  "electrostatic_energy": -4.6176410855913375,
   "nonpolar_energy": 0.608448690222289,
-  "total_energy": -1.9515809438042526
+  "total_energy": -4.009192395369048
 }
 ```
 
@@ -2562,10 +2568,10 @@ absolute SHE reference; both results report the convention in their `notes`.
 $ sci-form pka "CC(=O)O" "CC(=O)[O-]" \
     --reference-acid "CC(=O)O" --reference-base "CC(=O)[O-]" \
     --reference-pka 4.76 --n-conformers 1
-{"pka": 4.76, "relative": true, "delta_g_kcal_mol": 159.45..., ...}
+{"pka": 4.76, "relative": true, "delta_g_kcal_mol": 133.84..., ...}
 
 $ sci-form redox "CC(=O)O" "CC(=O)[O-]" --n-electrons 1 --n-conformers 1
-{"absolute_potential_v": -18.445..., "potential_vs_reference_v": -22.885..., ...}
+{"absolute_potential_v": -17.524..., "potential_vs_reference_v": -21.964..., ...}
 ```
 
 A partial reference triple, `--n-electrons` outside 1–4, `--n-conformers 0`, an

@@ -188,12 +188,15 @@ def _solvation_singlepoint(
     return float(res.get("energy")) * HARTREE2KCAL
 
 
-def _charges(elements, coords) -> list[float]:
+def _charges(elements, coords, solvated: bool = False) -> list[float]:
+    """GFN2-xTB Mulliken charges; `solvated` adds the self-consistent GB term."""
     numbers = np.array(elements, dtype=np.int32)
     angles = np.array(coords).reshape(-1, 3)
     pos_bohr = angles * (1.0 / 0.529177210903)
     calc = Calculator("GFN2-xTB", numbers, pos_bohr, charge=0.0)
     calc.set("verbosity", 0)
+    if solvated:
+        calc.add("gb-solvation", 78.5, "still")
     res = calc.singlepoint()
     return [float(q) for q in res.get("charges")]
 
@@ -231,6 +234,7 @@ def run_alpb() -> Report:
                 "elements": elements,
                 "coords": coords,
                 "charges": _charges(elements, coords),
+                "charges_solvated": _charges(elements, coords, solvated=True),
                 "e_vacuum_kcal": e_vacuum,
                 "gb_kcal": gb - e_vacuum,
                 "gbe_kcal": gbe - e_vacuum,

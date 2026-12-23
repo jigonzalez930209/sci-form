@@ -27,7 +27,7 @@ directly from the published equations, in numpy/scipy only:
         [ 1^T 0 ] [ l ] = [ Q  ] .
 
 The element parameters (chi, eta, rad, kcnchi and the Pyykko covalent radii)
-are read from `src/charges_eeq/eeq2019_data.rs`, which is generated from
+are read from `crates/ff/src/charges_eeq/eeq2019_data.rs`, which is generated from
 grimme-lab/multicharge (`src/multicharge/param/eeq2019.f90`) plus the dftd4
 Pyykko radii by `scripts/validation/gen_eeq2019_params.py`.
 
@@ -68,7 +68,7 @@ from scipy.special import erf
 from common import Report, emit_fixture_report
 
 REPO = Path(__file__).resolve().parents[2]
-RUST_DATA = REPO / "src" / "charges_eeq" / "eeq2019_data.rs"
+RUST_DATA = REPO / "crates" / "ff" / "src" / "charges_eeq" / "eeq2019_data.rs"
 
 # ---------------------------------------------------------------------------
 # Model constants (multicharge defaults)

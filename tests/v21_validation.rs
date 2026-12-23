@@ -641,6 +641,11 @@ fn discover_network(network: &Value) -> sci_form::networks::ReactionNetwork {
     .unwrap()
 }
 
+/// Species keys of a discovered network are canonical SMILES.
+fn canonical(smiles: &str) -> String {
+    sci_form::to_canonical_smiles(smiles).unwrap()
+}
+
 /// L3 network-recovery gate: the five curated networks must come back from
 /// the template engine with every literature species present.
 #[test]
@@ -652,13 +657,13 @@ fn f126_curated_networks_are_recovered() {
         let found = discovered
             .species
             .iter()
-            .map(|species| species.smiles.as_str())
+            .map(|species| species.smiles.clone())
             .collect::<std::collections::BTreeSet<_>>();
         let missing = network["species"]
             .as_array()
             .unwrap()
             .iter()
-            .map(|value| value.as_str().unwrap())
+            .map(|value| canonical(value.as_str().unwrap()))
             .filter(|expected| !found.contains(expected))
             .collect::<Vec<_>>();
         if missing.is_empty() {
@@ -705,10 +710,15 @@ fn f127_kmc_matches_ode_on_curated_networks() {
             .iter()
             .map(|species| species.smiles.clone())
             .collect::<Vec<_>>();
-        let counts = network["initial_counts"].as_object().unwrap();
+        let counts = network["initial_counts"]
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(smiles, count)| (canonical(smiles), count.as_u64().unwrap()))
+            .collect::<std::collections::BTreeMap<_, _>>();
         let initial_counts = species
             .iter()
-            .map(|smiles| counts.get(smiles).and_then(Value::as_u64).unwrap_or(0))
+            .map(|smiles| counts.get(smiles).copied().unwrap_or(0))
             .collect::<Vec<u64>>();
         let total: f64 = initial_counts.iter().map(|&count| count as f64).sum();
         let state = ThermodynamicState {
@@ -953,7 +963,9 @@ fn f129_replica_exchange_acceptance_window() {
     let potential = UffPotential::from_smiles("CCO").unwrap();
     let masses = cartesian_masses("CCO").unwrap();
     let config = ReplicaExchangeConfig {
-        temperatures_k: vec![300.0, 600.0, 1300.0, 2600.0],
+        // Constant ratio 1.6: the harmonic estimate for the 21 internal degrees
+        // of freedom is 29 % acceptance (it is 11 % for a ratio of 2).
+        temperatures_k: vec![300.0, 480.0, 770.0, 1230.0],
         dt_fs: 0.5,
         friction_ps_inv: 5.0,
         max_steps: 20_000,
@@ -978,7 +990,7 @@ fn f129_replica_exchange_acceptance_window() {
         level: "L3",
         units: "1",
         reference: "roadmap acceptance window 20-40 %",
-        notes: "Four-temperature replica exchange on UFF ethanol (300/600/1300/2600 K); 20k steps, 28.7 % acceptance",
+        notes: "Four-temperature replica exchange on UFF ethanol (300/480/770/1230 K); 20k steps, harmonic estimate 29 %",
     });
 }
 

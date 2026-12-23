@@ -180,13 +180,18 @@ fn test_f83_canonical_smiles_roundtrip_and_rdkit_parity() {
 
 #[test]
 fn test_f84_alpb_solvation_vs_tblite() {
+    use sci_form::solvation_alpb::{
+        compute_alpb_solvation_with_radii, compute_born_radii_with, gb_kernel, AlpbConfig,
+        BornRadiiSet,
+    };
     #[derive(Deserialize)]
     struct Case {
         name: String,
         elements: Vec<u8>,
         coords: Vec<f64>,
         charges: Vec<f64>,
-        gbe_kcal: f64,
+        charges_solvated: Vec<f64>,
+        gb_kcal: f64,
     }
     #[derive(Deserialize)]
     struct Fixture {
@@ -194,22 +199,64 @@ fn test_f84_alpb_solvation_vs_tblite() {
     }
     let fix: Fixture = load_fixture("tblite_alpb.json");
     assert!(!fix.cases.is_empty());
+    const EPS: f64 = 78.5;
+    const COULOMB: f64 = 332.0637;
     for case in &fix.cases {
         let pos: Vec<[f64; 3]> = case.coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let res = sci_form::solvation_alpb::compute_alpb_solvation(
+        let n = pos.len();
+        let radii = compute_born_radii_with(&case.elements, &pos, 1.4, BornRadiiSet::Cosmo)
+            .unwrap()
+            .radii;
+        // tblite's `gb-solvation` energy is the first-order bilinear form
+        // -1/2 (1 - 1/eps) sum_ij q_vac,i q_solv,j / f_GB(r_ij): the vacuum charges
+        // see the potential of the polarised ones.
+        let mut sum = 0.0;
+        for i in 0..n {
+            for j in 0..n {
+                let d: f64 = (0..3)
+                    .map(|k| (pos[i][k] - pos[j][k]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                sum +=
+                    case.charges[i] * case.charges_solvated[j] / gb_kernel(d, radii[i], radii[j]);
+            }
+        }
+        let gb = -0.5 * COULOMB * (1.0 - 1.0 / EPS) * sum;
+        assert!(
+            (gb - case.gb_kcal).abs() < 2e-3,
+            "{}: {} vs {}",
+            case.name,
+            gb,
+            case.gb_kcal
+        );
+
+        // For a neutral solute the ALPB energy is the plain GB self energy
+        // scaled by 1 / (1 + alpha / eps).
+        let alpb = compute_alpb_solvation_with_radii(
             &case.elements,
             &pos,
             &case.charges,
-            &sci_form::solvation_alpb::AlpbConfig::default(),
+            &AlpbConfig::default(),
+            BornRadiiSet::Cosmo,
         )
         .unwrap();
-        assert!(res.electrostatic_energy.is_finite(), "{}", case.name);
+        let mut self_sum = 0.0;
+        for i in 0..n {
+            for j in 0..n {
+                let d: f64 = (0..3)
+                    .map(|k| (pos[i][k] - pos[j][k]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                self_sum += case.charges[i] * case.charges[j] / gb_kernel(d, radii[i], radii[j]);
+            }
+        }
+        let expected = -0.5 * COULOMB * (1.0 - 1.0 / EPS) * self_sum / (1.0 + 0.571412 / EPS);
         assert!(
-            (res.electrostatic_energy - case.gbe_kcal).abs() < 4.0,
+            (alpb.electrostatic_energy - expected).abs() < 1e-3,
             "{}: {} vs {}",
             case.name,
-            res.electrostatic_energy,
-            case.gbe_kcal
+            alpb.electrostatic_energy,
+            expected
         );
     }
 }

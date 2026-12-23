@@ -20,42 +20,22 @@ pub fn svwn(rho: f64) -> (f64, f64) {
     (ex + ec, vx + vc)
 }
 
-/// Spin-polarized Slater exchange plus unpolarized VWN-5 on the total density.
+/// Spin-polarized SVWN: returns (ε per electron, v_α, v_β) with E_xc = ∫ ρ ε dV.
 ///
-/// Returns (ε per particle, v_α, v_β) with E_xc = ∫ ρ ε dV.
-///
-/// `rho_a`/`rho_b` are the alpha/beta electron densities in electrons per
-/// Bohr³. The energy density ε is in Hartree per electron and the
-/// potentials v_α, v_β are in Hartree.
+/// Kept for callers of earlier releases; it delegates to
+/// [`super::spin::svwn_spin`], which is the exact spin-resolved functional.
+/// The old body used unpolarized VWN-5 on the total density.
+#[deprecated(since = "3.2.0", note = "use `functionals::spin::svwn_spin`")]
 pub fn svwn_spin(rho_a: f64, rho_b: f64) -> (f64, f64, f64) {
-    let rho = rho_a + rho_b;
-    if rho < 1e-20 {
-        return (0.0, 0.0, 0.0);
-    }
-    let c = -(6.0 / PI).powf(1.0 / 3.0);
-    let vx_a = if rho_a > 1e-20 {
-        c * rho_a.powf(1.0 / 3.0)
-    } else {
-        0.0
-    };
-    let vx_b = if rho_b > 1e-20 {
-        c * rho_b.powf(1.0 / 3.0)
-    } else {
-        0.0
-    };
-    let ex_vol = -0.75
-        * (6.0 / PI).powf(1.0 / 3.0)
-        * (rho_a.max(0.0).powf(4.0 / 3.0) + rho_b.max(0.0).powf(4.0 / 3.0));
-    let (_ec, vc) = vwn5_correlation(rho);
-    let exc = ex_vol / rho + _ec;
-    (exc, vx_a + vc, vx_b + vc)
+    let xc = super::spin::svwn_spin(rho_a, rho_b);
+    (xc.exc, xc.v_rho[0], xc.v_rho[1])
 }
 
 /// Slater (Dirac) exchange for the uniform electron gas.
 ///
 /// εx = -3/4 (3/π)^{1/3} ρ^{1/3}
 /// Vx = 4/3 εx
-fn slater_exchange(rho: f64) -> (f64, f64) {
+pub(super) fn slater_exchange(rho: f64) -> (f64, f64) {
     let cx = -0.75 * (3.0 / PI).powf(1.0 / 3.0);
     let rho_third = rho.powf(1.0 / 3.0);
 
@@ -146,5 +126,16 @@ mod tests {
         let (ex, vx) = slater_exchange(0.1);
         assert!(ex < 0.0);
         assert!(vx < 0.0);
+    }
+}
+
+#[cfg(test)]
+mod legacy_spin {
+    #[test]
+    #[allow(deprecated)]
+    fn legacy_spin_entry_point_matches_the_exact_functional() {
+        let (eps, va, vb) = super::svwn_spin(0.04, 0.02);
+        let xc = crate::dft::functionals::spin::svwn_spin(0.04, 0.02);
+        assert_eq!((eps, va, vb), (xc.exc, xc.v_rho[0], xc.v_rho[1]));
     }
 }

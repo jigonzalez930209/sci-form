@@ -71,14 +71,15 @@ pub struct EprHyperfineResult {
     pub notes: Vec<String>,
 }
 
-/// Nuclear g-factors for common NMR/EPR-active nuclei.
+/// Nuclear g-factors `g_N = μ / (I·μ_N)` of the usual EPR-active isotope of
+/// each element (³He, ⁷Li, ¹¹B, ¹³C, ¹⁴N, ¹⁷O, …, ⁷⁹Br, ¹⁰⁷Ag, ¹⁹⁵Pt, ¹⁹⁹Hg, ²⁰⁷Pb).
 pub fn nuclear_g_factor(z: u8) -> Option<f64> {
     Some(match z {
         1 => 5.585_694_689_3,
-        2 => 0.857_438_230,
-        3 => 5.708_3,
+        2 => -4.255_250,
+        3 => 2.170_951,
         5 => 1.792_4,
-        6 => 1.404_274_8,
+        6 => 1.404_823_6,
         7 => 0.403_760_7,
         8 => -0.757_516,
         9 => 5.257_736,
@@ -96,13 +97,13 @@ pub fn nuclear_g_factor(z: u8) -> Option<f64> {
         29 => 1.482_0,
         31 => 1.344_0,
         33 => 0.959_0,
-        35 => 0.456_0,
-        47 => -0.113_0,
+        35 => 1.404_267,
+        47 => -0.227_14,
         53 => 1.125_0,
-        55 => 1.101_0,
-        78 => 1.055_7,
-        82 => 1.175_0,
-        80 => 0.849_0,
+        55 => 0.737_721,
+        78 => 1.219_04,
+        82 => 1.185_17,
+        80 => 1.011_771,
         _ => return None,
     })
 }
@@ -140,6 +141,9 @@ pub fn compute_epr_hyperfine(
         .collect();
     let basis = BasisSet::sto3g(elements, &positions_bohr);
     let spin_density = &scf.alpha_density - &scf.beta_density;
+    // A is defined per unit of S_z: ρ(N) is divided by 2S. A singlet has no
+    // spin density, so the divisor is irrelevant there.
+    let unpaired = f64::from((config.multiplicity - 1).max(1));
     let mut entries = Vec::new();
     let mut skipped = Vec::new();
 
@@ -169,7 +173,8 @@ pub fn compute_epr_hyperfine(
         }
         let a_iso = PROTON_HYPERFINE_MHZ
             * (g_factor / PROTON_G_FACTOR)
-            * (density / proton_reference_density());
+            * (density / proton_reference_density())
+            / unpaired;
         entries.push(HyperfineEntry {
             atom_index,
             element,
@@ -233,6 +238,45 @@ mod tests {
         assert_eq!(result.entries.len(), 1);
         let value = result.entries[0].a_iso_mhz;
         assert!((value - 1_420.405_751).abs() < 5.0, "A_iso = {value} MHz");
+    }
+
+    #[test]
+    fn coupling_is_per_unpaired_electron() {
+        // Two hydrogen atoms far apart, triplet coupled: S = 1 shares the
+        // hyperfine interaction, A = A(H) / 2 at each nucleus.
+        let result = compute_epr_hyperfine(
+            &[1, 1],
+            &[[0.0, 0.0, 0.0], [12.0, 0.0, 0.0]],
+            &EprConfig {
+                multiplicity: 3,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        for entry in &result.entries {
+            assert!((entry.a_iso_mhz - 710.2).abs() < 5.0, "{entry:?}");
+        }
+    }
+
+    #[test]
+    fn nuclear_g_factors_match_the_magnetic_moments() {
+        // μ/μ_N and I from the IAEA table (Stone 2014).
+        for (z, moment, spin) in [
+            (1, 2.792_847, 0.5),
+            (2, -2.127_625, 0.5),
+            (3, 3.256_427, 1.5),
+            (6, 0.702_412, 0.5),
+            (7, 0.403_761, 1.0),
+            (35, 2.106_400, 1.5),
+            (47, -0.113_570, 0.5),
+            (55, 2.582_025, 3.5),
+            (78, 0.609_520, 0.5),
+            (80, 0.505_885, 0.5),
+            (82, 0.592_583, 0.5),
+        ] {
+            let g = nuclear_g_factor(z).unwrap();
+            assert!((g - moment / spin).abs() < 2e-3, "Z={z}: {g}");
+        }
     }
 
     #[test]

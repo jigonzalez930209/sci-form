@@ -462,7 +462,12 @@ fn test_space_group_fm3m() {
     assert_eq!(sg.number, 225);
     assert_eq!(sg.symbol, "Fm-3m");
     assert_eq!(sg.crystal_system, "cubic");
-    assert_eq!(sg.operations.len(), 4); // Subset implemented
+    // 48 point operations × 4 F-centering translations.
+    assert_eq!(sg.operations.len(), 192);
+    assert_eq!(sg.operations[0].label, "x,y,z");
+    let labels: std::collections::HashSet<_> = sg.operations.iter().map(|op| &op.label).collect();
+    assert_eq!(labels.len(), 192);
+    assert!(labels.contains(&"x,y+1/2,z+1/2".to_string()));
 }
 
 #[test]

@@ -17,6 +17,7 @@ use super::constants::{
     DIIS_SUBSPACE_SIZE, HARTREE_TO_EV, SCF_DENSITY_THRESHOLD, SCF_ENERGY_THRESHOLD, SCF_MAX_ITER,
 };
 use super::core_matrices::{nuclear_repulsion_energy, CoreMatrices};
+use super::density_matrix::{apply_level_shift, orbital_expectation_energies};
 use super::diis::DiisAccelerator;
 use super::orthogonalization::{back_transform, lowdin_orthogonalization, transform_to_orthogonal};
 use super::two_electron::TwoElectronIntegrals;
@@ -165,11 +166,12 @@ pub struct UhfConfig {
     pub diis_size: usize,
     /// Level shift applied to the virtual orbitals, in Hartree (0.0 = off).
     pub level_shift: f64,
-    /// Density damping factor in `]0, 1]` (0.0 = off, 1.0 = undamped).
+    /// Fraction of the previous density kept at each iteration, in `[0, 1[`
+    /// (0.0 = undamped).
     pub damping: f64,
     /// Whether the electron-repulsion integrals are evaluated in parallel.
     pub use_parallel_eri: bool,
-    /// If true, apply ROHF constraint after UHF convergence.
+    /// If true, solve the ROHF equations, starting from the UHF solution.
     pub rohf: bool,
 }
 
@@ -465,11 +467,11 @@ fn run_uhf_loop(
                 f_beta_diag = fb;
             }
         }
+        let unshifted =
+            (config.level_shift > 0.0).then(|| (f_alpha_diag.clone(), f_beta_diag.clone()));
         if config.level_shift > 0.0 {
-            for i in 0..n_basis {
-                f_alpha_diag[(i, i)] += config.level_shift;
-                f_beta_diag[(i, i)] += config.level_shift;
-            }
+            f_alpha_diag = apply_level_shift(&f_alpha_diag, s, &p_alpha, 1.0, config.level_shift);
+            f_beta_diag = apply_level_shift(&f_beta_diag, s, &p_beta, 1.0, config.level_shift);
         }
 
         // Diagonalize
@@ -477,8 +479,13 @@ fn run_uhf_loop(
         let (cb_new, eb_new) = diag_fock(&f_beta_diag, x, n_basis);
         c_alpha = ca_new;
         c_beta = cb_new;
-        e_alpha = ea_new;
-        e_beta = eb_new;
+        (e_alpha, e_beta) = match &unshifted {
+            Some((fa, fb)) => (
+                orbital_expectation_energies(&c_alpha, fa),
+                orbital_expectation_energies(&c_beta, fb),
+            ),
+            None => (ea_new, eb_new),
+        };
 
         let pa_new = build_spin_density(&c_alpha, n_alpha);
         let pb_new = build_spin_density(&c_beta, n_beta);
@@ -533,6 +540,116 @@ fn run_uhf_loop(
         e_total,
         converged,
         iterations: scf_iter,
+    }
+}
+
+/// Outcome of the ROHF SCF iterations.
+struct RohfLoopState {
+    coefficients: DMatrix<f64>,
+    orbital_energies: Vec<f64>,
+    p_alpha: DMatrix<f64>,
+    p_beta: DMatrix<f64>,
+    converged: bool,
+    iterations: usize,
+}
+
+/// Roothaan's effective ROHF Fock matrix in the AO basis.
+///
+/// With `Fc = (Fα + Fβ)/2`, the closed–open block is `Fβ`, the open–virtual
+/// block is `Fα` and every other block is `Fc`. Its off-diagonal blocks vanish
+/// exactly when the energy is stationary under rotations between the closed,
+/// open and virtual spaces.
+fn rohf_effective_fock(
+    f_alpha: &DMatrix<f64>,
+    f_beta: &DMatrix<f64>,
+    p_alpha: &DMatrix<f64>,
+    p_beta: &DMatrix<f64>,
+    s: &DMatrix<f64>,
+) -> DMatrix<f64> {
+    let n = s.nrows();
+    let f_c = (f_alpha + f_beta) * 0.5;
+    let closed = p_beta * s;
+    let open = (p_alpha - p_beta) * s;
+    let virt = DMatrix::identity(n, n) - p_alpha * s;
+    let half = (closed.transpose() * &f_c * &closed
+        + open.transpose() * &f_c * &open
+        + virt.transpose() * &f_c * &virt)
+        * 0.5
+        + open.transpose() * f_beta * &closed
+        + open.transpose() * f_alpha * &virt
+        + virt.transpose() * &f_c * &closed;
+    &half + half.transpose()
+}
+
+/// Solve the ROHF equations, starting from the orbitals of the mean UHF Fock.
+#[allow(clippy::too_many_arguments)]
+fn run_rohf_loop(
+    h_core: &DMatrix<f64>,
+    s: &DMatrix<f64>,
+    x: &DMatrix<f64>,
+    eris: &TwoElectronIntegrals,
+    n_alpha: usize,
+    n_beta: usize,
+    p_alpha_uhf: &DMatrix<f64>,
+    p_beta_uhf: &DMatrix<f64>,
+    config: &UhfConfig,
+) -> RohfLoopState {
+    let n_basis = s.nrows();
+    let spin_focks = |pa: &DMatrix<f64>, pb: &DMatrix<f64>| {
+        let total = pa + pb;
+        (
+            build_uhf_fock(h_core, &total, pa, eris),
+            build_uhf_fock(h_core, &total, pb, eris),
+        )
+    };
+
+    let (fa, fb) = spin_focks(p_alpha_uhf, p_beta_uhf);
+    let (mut coefficients, mut orbital_energies) = diag_fock(&((fa + fb) * 0.5), x, n_basis);
+    let mut p_alpha = build_spin_density(&coefficients, n_alpha);
+    let mut p_beta = build_spin_density(&coefficients, n_beta);
+    let mut diis = DiisAccelerator::new(config.diis_size);
+    let mut e_old = f64::INFINITY;
+    let mut converged = false;
+    let mut iterations = 0;
+
+    // At least as many iterations as the UHF fallback schedules use.
+    for iteration in 0..config.max_iterations.max(1024) {
+        iterations = iteration + 1;
+        let (fa, fb) = spin_focks(&p_alpha, &p_beta);
+        let energy = uhf_electronic_energy(&p_alpha, &p_beta, h_core, &fa, &fb);
+        let f_eff = rohf_effective_fock(&fa, &fb, &p_alpha, &p_beta, s);
+        let p_total = &p_alpha + &p_beta;
+        let gradient = scf_gradient_norm(&f_eff, &p_total, s);
+
+        if gradient < 1e-7 && (energy - e_old).abs() < config.energy_threshold.min(1e-10) {
+            // Canonical orbitals of the converged effective Fock matrix.
+            (coefficients, orbital_energies) = diag_fock(&f_eff, x, n_basis);
+            p_alpha = build_spin_density(&coefficients, n_alpha);
+            p_beta = build_spin_density(&coefficients, n_beta);
+            converged = true;
+            break;
+        }
+        e_old = energy;
+
+        let mut f_diag = f_eff.clone();
+        if config.diis_size > 0 {
+            diis.add_iteration(&f_eff, &p_total, s);
+            if let Some(f) = diis.extrapolate() {
+                f_diag = f;
+            }
+        }
+        (coefficients, orbital_energies) = diag_fock(&f_diag, x, n_basis);
+        p_alpha = build_spin_density(&coefficients, n_alpha);
+        p_beta = build_spin_density(&coefficients, n_beta);
+    }
+
+    RohfLoopState {
+        coefficients,
+        orbital_energies,
+        p_alpha,
+        p_beta,
+        converged,
+        iterations,
     }
 }
 
@@ -672,25 +789,23 @@ pub fn run_uhf_with_hcore_perturbation(
     let mut f_alpha = state.f_alpha;
     let mut f_beta = state.f_beta;
     let _e_total_uhf = state.e_total;
-    let converged = state.converged;
-    let scf_iter = state.iterations;
+    let mut converged = state.converged;
+    let mut scf_iter = state.iterations;
 
-    // ROHF: apply canonical ROHF projection if requested
     if config.rohf {
-        // Effective Fock = (F^α + F^β)/2 with coupling operator
-        let f_eff = (&f_alpha + &f_beta) * 0.5;
-        let (c_rohf, e_rohf) = diag_fock(&f_eff, &x, n_basis);
-        // Use same spatial orbitals for both spins
-        p_alpha = build_spin_density(&c_rohf, n_alpha);
-        p_beta = build_spin_density(&c_rohf, n_beta);
+        let rohf = run_rohf_loop(
+            h_core, s, &x, &eris, n_alpha, n_beta, &p_alpha, &p_beta, config,
+        );
+        converged = rohf.converged;
+        scf_iter += rohf.iterations;
+        // One spatial orbital set shared by both spins.
+        c_alpha = rohf.coefficients.clone();
+        c_beta = rohf.coefficients;
+        e_alpha = rohf.orbital_energies.clone();
+        e_beta = rohf.orbital_energies;
+        p_alpha = rohf.p_alpha;
+        p_beta = rohf.p_beta;
         p_total = &p_alpha + &p_beta;
-        c_alpha = c_rohf.clone();
-        c_beta = c_rohf;
-        e_alpha = e_rohf.clone();
-        e_beta = e_rohf;
-        // The projected densities differ from the UHF ones, so the Fock
-        // matrices and the energy must be rebuilt from the reported
-        // densities.
         f_alpha = build_uhf_fock(h_core, &p_total, &p_alpha, &eris);
         f_beta = build_uhf_fock(h_core, &p_total, &p_beta, &eris);
     }
@@ -700,8 +815,7 @@ pub fn run_uhf_with_hcore_perturbation(
 
     // HOMO/LUMO
     let (homo, lumo) = if config.rohf {
-        // Alpha and beta share one spatial orbital set after the canonical
-        // projection. The SOMO is the highest occupied spatial orbital; the
+        // Alpha and beta share one spatial orbital set. The SOMO is the highest occupied spatial orbital; the
         // LUMO is the next spatial orbital, not the beta "LUMO" (which is the
         // same SOMO and used to make the reported gap collapse to zero).
         let homo = if n_alpha > 0 {
@@ -824,6 +938,52 @@ pub fn run_rohf(system: &MolecularSystem) -> Result<UhfResult, String> {
 #[cfg(test)]
 mod tests {
     use super::UhfConfig;
+
+    #[test]
+    fn level_shift_does_not_move_the_scf_solution() {
+        use super::super::scf_loop::{run_scf, ScfConfig};
+        use super::super::types::MolecularSystem;
+        let water = MolecularSystem::from_angstrom(
+            &[8, 1, 1],
+            &[
+                [0.0, 0.0, 0.117],
+                [0.0, 0.757, -0.469],
+                [0.0, -0.757, -0.469],
+            ],
+            0,
+            1,
+        );
+        let plain = run_scf(&water, &ScfConfig::default());
+        let shifted = run_scf(
+            &water,
+            &ScfConfig {
+                level_shift: 0.3,
+                damping: 0.3,
+                max_iterations: 500,
+                ..ScfConfig::default()
+            },
+        );
+        assert!(plain.converged && shifted.converged);
+        assert!((plain.total_energy - shifted.total_energy).abs() < 1e-7);
+        assert!((plain.gap_ev - shifted.gap_ev).abs() < 1e-3);
+
+        let hydroxyl = MolecularSystem::from_angstrom(&[8, 1], &[[0.0; 3], [0.0, 0.0, 0.97]], 0, 2);
+        let plain = super::run_uhf(&hydroxyl, &UhfConfig::default()).unwrap();
+        let shifted = super::run_uhf(
+            &hydroxyl,
+            &UhfConfig {
+                level_shift: 0.3,
+                ..UhfConfig::default()
+            },
+        )
+        .unwrap();
+        assert!(plain.converged && shifted.converged);
+        assert!((plain.total_energy - shifted.total_energy).abs() < 1e-7);
+
+        // An odd electron count must not lose its unpaired electron.
+        let error = run_scf(&hydroxyl, &ScfConfig::default()).error.unwrap();
+        assert!(error.contains("closed-shell"), "{error}");
+    }
 
     #[test]
     fn reported_energy_is_the_energy_of_the_reported_densities() {

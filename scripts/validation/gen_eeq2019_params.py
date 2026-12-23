@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate `src/charges_eeq/eeq2019_data.rs` from the multicharge sources.
+"""Generate `crates/ff/src/charges_eeq/eeq2019_data.rs` from the multicharge sources.
 
 Inputs:
   - `src/multicharge/param/eeq2019.f90` (grimme-lab/multicharge, main):
@@ -24,7 +24,7 @@ from pathlib import Path
 from refdata import ref_data_dir, skip
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "src" / "charges_eeq" / "eeq2019_data.rs"
+OUT = REPO / "crates" / "ff" / "src" / "charges_eeq" / "eeq2019_data.rs"
 MAX_ELEM = 103  # multicharge's eeq2019 coverage
 
 

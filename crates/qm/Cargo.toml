@@ -1,6 +1,6 @@
 [package]
 name = "sci-form-qm"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
 rust-version = "1.89"
 authors = ["Sci-Form Team"]
@@ -21,14 +21,14 @@ alpha-dft-hybrid = ["alpha-dft"]
 alpha-mp2 = []
 alpha-qmmm = []
 alpha-redox-pka = []
-experimental-gpu = []
-experimental-gpu-rendering = []
+experimental-gpu-rendering = ["dep:bytemuck"]
+experimental-gpu = ["experimental-gpu-rendering", "dep:wgpu", "dep:pollster"]
 beta-mbh = []
 
 [dependencies]
-sci-form-core = { path = "../core", version = "3.1.0" }
-sci-form-ff = { path = "../ff", version = "3.1.0" }
-sci-form-conformer = { path = "../conformer", version = "3.1.0" }
+sci-form-core = { path = "../core", version = "3.2.0" }
+sci-form-ff = { path = "../ff", version = "3.2.0" }
+sci-form-conformer = { path = "../conformer", version = "3.2.0" }
 nalgebra = { version = "0.35", default-features = false, features = ["std", "macros"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -37,7 +37,11 @@ petgraph = "0.6.4"
 rayon = { version = "1.10", optional = true }
 rustfft = "6.4.1"
 num-dual = "0.16"
+bytemuck = { version = "1.21", features = ["derive"], optional = true }
+pollster = { version = "0.3", optional = true }
+wgpu = { version = "29", optional = true }
+
 [dev-dependencies]
-sci-form-conformer = { path = "../conformer", version = "3.1.0" }
+sci-form-conformer = { path = "../conformer", version = "3.2.0" }
 approx = "0.5"
 rayon = "1.10"

@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::dynamics::{atomic_mass_amu, MdBackend};
+use crate::dynamics::{atomic_mass_amu, remove_rigid_body_motion, MdBackend};
 
 /// Single atom carrying position, velocity, and force vectors for time-stepping.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,6 +39,10 @@ pub struct LiveMolecularSystem {
     pub step: usize,
     /// Temperature (K).
     pub temperature_k: f64,
+    /// Degrees of freedom behind `temperature_k`: `3N − 6` (`3N − 5` when
+    /// linear) for an isolated molecule. Set it to `3N` when a stochastic
+    /// thermostat also heats the rigid-body motion.
+    pub degrees_of_freedom: usize,
     /// Force backend in use.
     pub backend: MdBackend,
     /// Flat position buffer: [x0,y0,z0, x1,y1,z1, …] — exposed to JS via pointer.
@@ -84,8 +88,12 @@ impl LiveMolecularSystem {
             });
         }
 
+        let masses: Vec<f64> = atoms.iter().map(|atom| atom.mass).collect();
+        let degrees_of_freedom = remove_rigid_body_motion(&mut vec![0.0; n * 3], coords, &masses);
+
         Self {
             atoms,
+            degrees_of_freedom,
             potential_energy: 0.0,
             kinetic_energy: 0.0,
             time_fs: 0.0,
@@ -145,7 +153,6 @@ impl LiveMolecularSystem {
         use rand::{Rng, SeedableRng};
 
         let mut rng = StdRng::seed_from_u64(seed);
-        let n = self.atoms.len();
 
         for atom in &mut self.atoms {
             let sigma =
@@ -159,25 +166,13 @@ impl LiveMolecularSystem {
             }
         }
 
-        // Remove center-of-mass velocity
-        let mut com_v = [0.0f64; 3];
-        let mut total_mass = 0.0;
-        for atom in &self.atoms {
-            for d in 0..3 {
-                com_v[d] += atom.mass * atom.velocity[d];
-            }
-            total_mass += atom.mass;
-        }
-        if total_mass > 0.0 {
-            for d in 0..3 {
-                com_v[d] /= total_mass;
-            }
-            for atom in &mut self.atoms {
-                for d in 0..3 {
-                    atom.velocity[d] -= com_v[d];
-                }
-            }
-        }
+        // Internal forces conserve linear and angular momentum, so rigid-body
+        // motion present now would stay for the whole run.
+        self.sync_flat_from_atoms();
+        let masses: Vec<f64> = self.atoms.iter().map(|atom| atom.mass).collect();
+        self.degrees_of_freedom =
+            remove_rigid_body_motion(&mut self.velocities_flat, &self.positions_flat, &masses);
+        self.sync_atoms_from_flat();
 
         // Rescale to exact target temperature
         let (_ke, temp) = self.kinetic_energy_and_temperature();
@@ -194,19 +189,16 @@ impl LiveMolecularSystem {
         self.kinetic_energy = ke;
         self.temperature_k = temp;
         self.sync_flat_from_atoms();
-
-        let _ = n; // suppress unused
     }
 
     /// Compute kinetic energy (kcal/mol) and temperature (K).
     pub fn kinetic_energy_and_temperature(&self) -> (f64, f64) {
-        let n = self.atoms.len();
         let mut ke = 0.0;
         for atom in &self.atoms {
             let v2 = atom.velocity[0].powi(2) + atom.velocity[1].powi(2) + atom.velocity[2].powi(2);
             ke += 0.5 * atom.mass * v2 * AMU_ANGFS2_TO_KCAL_MOL;
         }
-        let dof = (3 * n).saturating_sub(6).max(1) as f64;
+        let dof = self.degrees_of_freedom.max(1) as f64;
         let t = 2.0 * ke / (dof * R_GAS_KCAL_MOLK);
         (ke, t)
     }
@@ -350,8 +342,7 @@ impl LiveMolecularSystem {
         v_xi: &mut f64,
         dt_fs: f64,
     ) {
-        let n = self.n_atoms();
-        let dof = (3 * n).saturating_sub(6).max(1) as f64;
+        let dof = self.degrees_of_freedom.max(1) as f64;
         let target_ke = 0.5 * dof * R_GAS_KCAL_MOLK * target_temp_k;
 
         // Update thermostat velocity
@@ -421,6 +412,24 @@ mod tests {
     }
 
     #[test]
+    fn initial_velocities_carry_no_rigid_motion() {
+        let elements = [8u8, 1, 1];
+        let coords = [0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0];
+        let mut sys =
+            LiveMolecularSystem::from_conformer("O", &elements, &coords, &[], MdBackend::Uff);
+        sys.initialize_velocities(300.0, 5);
+        assert_eq!(sys.degrees_of_freedom, 3);
+        assert!((sys.temperature_k - 300.0).abs() < 1e-9);
+        let mut momentum = [0.0f64; 3];
+        for atom in &sys.atoms {
+            for d in 0..3 {
+                momentum[d] += atom.mass * atom.velocity[d];
+            }
+        }
+        assert!(momentum.iter().all(|p| p.abs() < 1e-12), "{momentum:?}");
+    }
+
+    #[test]
     fn kinetic_energy_zero_for_stationary() {
         let sys = h2_system();
         let (ke, temp) = sys.kinetic_energy_and_temperature();
@@ -445,5 +454,33 @@ mod tests {
         assert_eq!(sys.positions_flat.len(), 3 * sys.n_atoms());
         assert_eq!(sys.velocities_flat.len(), 3 * sys.n_atoms());
         assert_eq!(sys.forces_flat.len(), 3 * sys.n_atoms());
+    }
+    #[test]
+    fn initial_velocities_carry_no_angular_momentum() {
+        let elements = [8u8, 1, 1];
+        let coords = [0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.0];
+        let mut sys =
+            LiveMolecularSystem::from_conformer("O", &elements, &coords, &[], MdBackend::Uff);
+        sys.initialize_velocities(300.0, 5);
+        let m_tot: f64 = sys.atoms.iter().map(|a| a.mass).sum();
+        let mut com = [0.0f64; 3];
+        for a in &sys.atoms {
+            for d in 0..3 {
+                com[d] += a.mass * a.position[d] / m_tot;
+            }
+        }
+        let mut l = [0.0f64; 3];
+        for a in &sys.atoms {
+            let r = [
+                a.position[0] - com[0],
+                a.position[1] - com[1],
+                a.position[2] - com[2],
+            ];
+            let v = a.velocity;
+            l[0] += a.mass * (r[1] * v[2] - r[2] * v[1]);
+            l[1] += a.mass * (r[2] * v[0] - r[0] * v[2]);
+            l[2] += a.mass * (r[0] * v[1] - r[1] * v[0]);
+        }
+        assert!(l.iter().all(|x| x.abs() < 1e-9), "angular momentum {l:?}");
     }
 }

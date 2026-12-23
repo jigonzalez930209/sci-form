@@ -555,8 +555,8 @@ fn multi_density(
     let mut total = 0.0;
     for kernel in kernels {
         let weight = kernel.weight.max(1e-300);
-        let mx = cv[0] - kernel.center[0];
-        let my = cv[1] - kernel.center[1];
+        let mx = config.cv_x.difference(cv[0], kernel.center[0]);
+        let my = config.cv_y.difference(cv[1], kernel.center[1]);
         let value = (-mx * mx / (2.0 * config.sigma_x * config.sigma_x)
             - my * my / (2.0 * config.sigma_y * config.sigma_y))
             .exp();

@@ -14,7 +14,8 @@ use super::vxc_matrix::{build_vxc_matrix, build_vxc_uks};
 use crate::scf::constants::{HARTREE_TO_EV, SCF_MAX_ITER};
 use crate::scf::core_matrices::{nuclear_repulsion_energy_charges, CoreMatrices};
 use crate::scf::density_matrix::{
-    build_density_matrix, build_spin_density, electron_count, superposition_of_atomic_densities,
+    build_density_matrix, build_spin_density, density_rms_change, electron_count,
+    superposition_of_atomic_densities,
 };
 use crate::scf::diis::DiisAccelerator;
 use crate::scf::mulliken::mulliken_analysis;
@@ -236,12 +237,23 @@ pub struct DftResult {
 /// }
 /// ```
 /// Run KS-DFT with the standard SCF update (`density_mixing = 1.0`).
+///
+/// A system whose frontier orbitals are nearly degenerate can make the full
+/// update oscillate between occupations; the run is then repeated with the
+/// density damped to one half and one quarter before giving up.
 pub fn solve_ks_dft(
     elements: &[u8],
     positions: &[[f64; 3]],
     config: &DftConfig,
 ) -> Result<DftResult, String> {
-    solve_ks_dft_inner(elements, positions, config, 1.0)
+    let mut result = solve_ks_dft_inner(elements, positions, config, 1.0)?;
+    for mixing in [0.5, 0.25] {
+        if result.converged {
+            break;
+        }
+        result = solve_ks_dft_inner(elements, positions, config, mixing)?;
+    }
+    Ok(result)
 }
 
 /// Run KS-DFT with a fixed linear density mixing factor in `(0, 1]`.
@@ -293,13 +305,23 @@ fn solve_ks_dft_inner(
         .map(|&z| super::ecp::n_core(z) as usize)
         .sum();
     let n_electrons = system.n_electrons().saturating_sub(n_core);
-    let n_unpaired = (config.multiplicity.max(1) as usize).saturating_sub(1);
-    let uks = config.unrestricted || n_unpaired > 0 || n_electrons % 2 == 1;
+    // An odd electron count with the default multiplicity is a doublet.
+    let n_unpaired = match config.multiplicity as usize - 1 {
+        0 => n_electrons % 2,
+        unpaired => unpaired,
+    };
+    if n_unpaired > n_electrons || (n_electrons - n_unpaired) % 2 == 1 {
+        return Err(format!(
+            "multiplicity {} is impossible with {n_electrons} electrons",
+            config.multiplicity
+        ));
+    }
+    let uks = config.unrestricted || n_unpaired > 0;
     if n_electrons == 0 {
         return Err("KS-DFT requires at least 1 valence electron".to_string());
     }
     if uks {
-        return solve_uks(&system, config, n_electrons, n_unpaired);
+        return solve_uks(&system, config, n_electrons, n_unpaired, density_mixing);
     }
     let n_occupied = n_electrons / 2;
     if n_occupied == 0 {
@@ -339,53 +361,21 @@ fn solve_ks_dft_inner(
     let mut diis = DiisAccelerator::new(config.diis_size);
 
     // Initial guess from core Hamiltonian
-    let f_orth = transform_to_orthogonal(h_core, &x);
-    let eigen = f_orth.symmetric_eigen();
-
-    let mut indices: Vec<usize> = (0..n_basis).collect();
-    indices.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let mut c_ortho = DMatrix::zeros(n_basis, n_basis);
-    let mut orbital_energies = vec![0.0; n_basis];
-    for (new_idx, &old_idx) in indices.iter().enumerate() {
-        orbital_energies[new_idx] = eigen.eigenvalues[old_idx];
-        for i in 0..n_basis {
-            c_ortho[(i, new_idx)] = eigen.eigenvectors[(i, old_idx)];
-        }
-    }
-
-    let mut c = back_transform(&c_ortho, &x);
+    let (mut final_orbital_energies, mut c) = diagonalize_fock(h_core, &x);
     // Start from the superposition of atomic densities when the all-electron
     // basis is in use. The neutral-atom density is rescaled to the requested
     // electron count so anions and cations start from the right particle
     // number instead of the H_core guess.
-    let all_electron = z_eff
-        .iter()
-        .zip(&system.atomic_numbers)
-        .all(|(effective, atomic)| *effective == *atomic as f64);
-    let mut density = if all_electron {
-        let sad = superposition_of_atomic_densities(&basis, &system.atomic_numbers);
-        let sad_electrons = electron_count(&sad, s);
-        if sad_electrons > 1e-12 {
-            sad * (n_electrons as f64 / sad_electrons)
-        } else {
-            build_density_matrix(&c, n_occupied)
-        }
-    } else {
-        build_density_matrix(&c, n_occupied)
-    };
+    let mut density = atomic_guess(&basis, &system, &z_eff, s, n_electrons)
+        .unwrap_or_else(|| build_density_matrix(&c, n_occupied));
 
     let mut total_energy = 0.0;
     // Coulomb (Hartree) energy of the converged density, in Hartree.
     let mut j_energy = 0.0;
     let mut converged = false;
     let mut xc_energy = 0.0;
-    let mut final_orbital_energies = orbital_energies.clone();
     let mut iterations = 0;
+    let mut density_change = f64::INFINITY;
 
     for iter in 0..config.max_iterations {
         iterations = iter + 1;
@@ -429,10 +419,25 @@ fn solve_ks_dft_inner(
         let new_total = e_elec + v_nuc;
 
         // Convergence check
-        if iter > 0 && (new_total - total_energy).abs() < config.energy_threshold {
+        if iter > 0
+            && (new_total - total_energy).abs() < config.energy_threshold
+            && density_change < config.density_threshold
+        {
+            // The last diagonalisation used a DIIS-extrapolated matrix, whose
+            // eigenvalues are not those of the converged Fock matrix.
+            (final_orbital_energies, c) = diagonalize_fock(&fock, &x);
+            if aufbau_defect(&density, &fock, &final_orbital_energies, n_occupied, 2.0)
+                < EXCITED_STATE_MARGIN
+            {
+                total_energy = new_total;
+                converged = true;
+                break;
+            }
+            diis.reset();
+            density = build_density_matrix(&c, n_occupied);
+            density_change = f64::INFINITY;
             total_energy = new_total;
-            converged = true;
-            break;
+            continue;
         }
         total_energy = new_total;
 
@@ -440,34 +445,13 @@ fn solve_ks_dft_inner(
         diis.add_iteration(&fock, &density, s);
         let fock_diis = diis.extrapolate().unwrap_or(fock);
 
-        // Diagonalize
-        let f_orth = transform_to_orthogonal(&fock_diis, &x);
-        let eigen = f_orth.symmetric_eigen();
-
-        let mut indices: Vec<usize> = (0..n_basis).collect();
-        indices.sort_by(|&a, &b| {
-            eigen.eigenvalues[a]
-                .partial_cmp(&eigen.eigenvalues[b])
-                .unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        for (new_idx, &old_idx) in indices.iter().enumerate() {
-            orbital_energies[new_idx] = eigen.eigenvalues[old_idx];
-            for i in 0..n_basis {
-                c_ortho[(i, new_idx)] = eigen.eigenvectors[(i, old_idx)];
-            }
-        }
-
-        c = back_transform(&c_ortho, &x);
-        final_orbital_energies = orbital_energies.clone();
+        (final_orbital_energies, c) = diagonalize_fock(&fock_diis, &x);
 
         let new_density = build_density_matrix(&c, n_occupied);
         let mixing = density_mixing.clamp(1e-6, 1.0);
-        density = if mixing >= 1.0 {
-            new_density
-        } else {
-            &density * (1.0 - mixing) + &new_density * mixing
-        };
+        let next = &density * (1.0 - mixing) + new_density * mixing;
+        density_change = density_rms_change(&next, &density);
+        density = next;
     }
 
     // Extract HOMO/LUMO
@@ -524,6 +508,71 @@ fn solve_ks_dft_inner(
     })
 }
 
+/// Orbital energy (Hartree) a converged density may lie above the aufbau
+/// density of its own Fock matrix before it counts as an excited state.
+///
+/// Any occupation of self-consistent orbitals has a zero DIIS error, and the
+/// extrapolated Fock matrix can order the orbitals differently from the real
+/// one; the SCF is then restarted from the aufbau density. The margin admits
+/// ground states such as OH ²Π, where the self-repulsion of the occupied π
+/// orbital leaves it a few mHa above its empty partner.
+const EXCITED_STATE_MARGIN: f64 = 0.02;
+
+/// `tr(PF) − Σ ε` over the occupied orbitals of `F`, for a density with
+/// `occupation` electrons per orbital.
+fn aufbau_defect(
+    density: &DMatrix<f64>,
+    fock: &DMatrix<f64>,
+    energies: &[f64],
+    n_occupied: usize,
+    occupation: f64,
+) -> f64 {
+    density.dot(fock) - occupation * energies[..n_occupied].iter().sum::<f64>()
+}
+
+/// Ascending orbital energies and AO coefficients of `F C = S C ε`, with
+/// `x = S^{-1/2}`.
+fn diagonalize_fock(fock: &DMatrix<f64>, x: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
+    let eigen = transform_to_orthogonal(fock, x).symmetric_eigen();
+    let mut order: Vec<usize> = (0..fock.nrows()).collect();
+    order.sort_by(|&a, &b| eigen.eigenvalues[a].total_cmp(&eigen.eigenvalues[b]));
+    let energies = order.iter().map(|&k| eigen.eigenvalues[k]).collect();
+    let sorted = eigen.eigenvectors.select_columns(&order);
+    (energies, back_transform(&sorted, x))
+}
+
+/// Block-diagonal `2n × 2n` matrix of an alpha and a beta matrix.
+fn spin_blocks(alpha: &DMatrix<f64>, beta: &DMatrix<f64>) -> DMatrix<f64> {
+    let n = alpha.nrows();
+    let mut blocks = DMatrix::zeros(2 * n, 2 * n);
+    blocks.view_mut((0, 0), (n, n)).copy_from(alpha);
+    blocks.view_mut((n, n), (n, n)).copy_from(beta);
+    blocks
+}
+
+/// Superposition of atomic densities scaled to `n_electrons`.
+///
+/// `None` when an ECP removes core electrons: the atomic densities are
+/// all-electron.
+fn atomic_guess(
+    basis: &crate::scf::basis::BasisSet,
+    system: &MolecularSystem,
+    z_eff: &[f64],
+    overlap: &DMatrix<f64>,
+    n_electrons: usize,
+) -> Option<DMatrix<f64>> {
+    let all_electron = z_eff
+        .iter()
+        .zip(&system.atomic_numbers)
+        .all(|(effective, atomic)| *effective == *atomic as f64);
+    if !all_electron {
+        return None;
+    }
+    let sad = superposition_of_atomic_densities(basis, &system.atomic_numbers);
+    let electrons = electron_count(&sad, overlap);
+    (electrons > 1e-12).then(|| sad * (n_electrons as f64 / electrons))
+}
+
 fn flatten_matrix(m: &DMatrix<f64>) -> Vec<f64> {
     let n = m.nrows();
     let mut out = Vec::with_capacity(n * n);
@@ -535,7 +584,11 @@ fn flatten_matrix(m: &DMatrix<f64>) -> Vec<f64> {
     out
 }
 
-fn exchange_matrix(density: &DMatrix<f64>, eri: &TwoElectronIntegrals, n: usize) -> DMatrix<f64> {
+pub(super) fn exchange_matrix(
+    density: &DMatrix<f64>,
+    eri: &TwoElectronIntegrals,
+    n: usize,
+) -> DMatrix<f64> {
     let mut k = DMatrix::zeros(n, n);
     for mu in 0..n {
         for nu in 0..n {
@@ -572,6 +625,7 @@ fn solve_uks(
     config: &DftConfig,
     n_electrons: usize,
     n_unpaired: usize,
+    density_mixing: f64,
 ) -> Result<DftResult, String> {
     if config.method.exact_exchange_fraction() > 0.0 {
         return Err(
@@ -602,35 +656,35 @@ fn solve_uks(
     let v_nuc = nuclear_repulsion_energy_charges(&z_eff, &system.positions_bohr);
     let (x, _) = lowdin_orthogonalization(&core.overlap, 1e-8);
     let eri = TwoElectronIntegrals::compute(&basis);
-    let mut diis_a = DiisAccelerator::new(config.diis_size);
-    let mut diis_b = DiisAccelerator::new(config.diis_size);
+    // One DIIS for both spins: separate coefficients would combine alpha and
+    // beta Fock matrices of different iterations.
+    let mut diis = DiisAccelerator::new(config.diis_size);
+    let overlap_blocks = spin_blocks(&core.overlap, &core.overlap);
 
-    let f_orth = transform_to_orthogonal(&core.core_hamiltonian, &x);
-    let eigen = f_orth.symmetric_eigen();
-    let mut indices: Vec<usize> = (0..n_basis).collect();
-    indices.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-    let mut c_ortho = DMatrix::zeros(n_basis, n_basis);
-    for (new_idx, &old_idx) in indices.iter().enumerate() {
-        for i in 0..n_basis {
-            c_ortho[(i, new_idx)] = eigen.eigenvectors[(i, old_idx)];
-        }
-    }
-    let mut c_a = back_transform(&c_ortho, &x);
+    let (mut e_a, mut c_a) = diagonalize_fock(&core.core_hamiltonian, &x);
+    let mut e_b = e_a.clone();
     let mut c_b = c_a.clone();
-    let mut p_a = build_spin_density(&c_a, n_alpha);
-    let mut p_b = build_spin_density(&c_b, n_beta);
+    // Same guess as the restricted path: the H_core orbitals lead open shells
+    // such as NH2 and O2 to excited states.
+    let (mut p_a, mut p_b) = match atomic_guess(&basis, system, &z_eff, &core.overlap, n_electrons)
+    {
+        Some(guess) => {
+            let share = |n: usize| &guess * (n as f64 / n_electrons as f64);
+            (share(n_alpha), share(n_beta))
+        }
+        None => (
+            build_spin_density(&c_a, n_alpha),
+            build_spin_density(&c_b, n_beta),
+        ),
+    };
+    let mixing = density_mixing.clamp(1e-6, 1.0);
     let mut total_energy = 0.0;
     let mut xc_energy = 0.0;
     // Coulomb (Hartree) energy of the converged total density, in Hartree.
     let mut j_energy = 0.0;
     let mut converged = false;
     let mut iterations = 0;
-    let mut e_a = vec![0.0; n_basis];
-    let mut e_b = vec![0.0; n_basis];
+    let mut density_change = f64::INFINITY;
 
     for iter in 0..config.max_iterations {
         iterations = iter + 1;
@@ -643,40 +697,47 @@ fn solve_uks(
         j_energy = 0.5 * (&p_tot * &j_matrix).trace();
         let e1 = (&p_tot * &core.core_hamiltonian).trace();
         let new_total = e1 + j_energy + xc_energy + v_nuc;
-        if iter > 0 && (new_total - total_energy).abs() < config.energy_threshold {
+        if iter > 0
+            && (new_total - total_energy).abs() < config.energy_threshold
+            && density_change < config.density_threshold
+        {
+            // As in the restricted path: not the DIIS-extrapolated spectrum.
+            (e_a, c_a) = diagonalize_fock(&fa, &x);
+            (e_b, c_b) = diagonalize_fock(&fb, &x);
             total_energy = new_total;
-            converged = true;
-            break;
+            if aufbau_defect(&p_a, &fa, &e_a, n_alpha, 1.0)
+                + aufbau_defect(&p_b, &fb, &e_b, n_beta, 1.0)
+                < EXCITED_STATE_MARGIN
+            {
+                converged = true;
+                break;
+            }
+            diis.reset();
+            p_a = build_spin_density(&c_a, n_alpha);
+            p_b = build_spin_density(&c_b, n_beta);
+            density_change = f64::INFINITY;
+            continue;
         }
         total_energy = new_total;
-        diis_a.add_iteration(&fa, &p_a, &core.overlap);
-        diis_b.add_iteration(&fb, &p_b, &core.overlap);
-        let fa = diis_a.extrapolate().unwrap_or(fa);
-        let fb = diis_b.extrapolate().unwrap_or(fb);
-        for (fock, c, energies, n_occ) in [
-            (&fa, &mut c_a, &mut e_a, n_alpha),
-            (&fb, &mut c_b, &mut e_b, n_beta),
-        ] {
-            let _ = n_occ;
-            let f_orth = transform_to_orthogonal(fock, &x);
-            let eigen = f_orth.symmetric_eigen();
-            let mut indices: Vec<usize> = (0..n_basis).collect();
-            indices.sort_by(|&a, &b| {
-                eigen.eigenvalues[a]
-                    .partial_cmp(&eigen.eigenvalues[b])
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-            let mut c_o = DMatrix::zeros(n_basis, n_basis);
-            for (new_idx, &old_idx) in indices.iter().enumerate() {
-                energies[new_idx] = eigen.eigenvalues[old_idx];
-                for i in 0..n_basis {
-                    c_o[(i, new_idx)] = eigen.eigenvectors[(i, old_idx)];
-                }
-            }
-            *c = back_transform(&c_o, &x);
-        }
-        p_a = build_spin_density(&c_a, n_alpha);
-        p_b = build_spin_density(&c_b, n_beta);
+        diis.add_iteration(
+            &spin_blocks(&fa, &fb),
+            &spin_blocks(&p_a, &p_b),
+            &overlap_blocks,
+        );
+        let (fa, fb) = match diis.extrapolate() {
+            Some(f) => (
+                f.view((0, 0), (n_basis, n_basis)).into_owned(),
+                f.view((n_basis, n_basis), (n_basis, n_basis)).into_owned(),
+            ),
+            None => (fa, fb),
+        };
+        (e_a, c_a) = diagonalize_fock(&fa, &x);
+        (e_b, c_b) = diagonalize_fock(&fb, &x);
+        let next_a = &p_a * (1.0 - mixing) + build_spin_density(&c_a, n_alpha) * mixing;
+        let next_b = &p_b * (1.0 - mixing) + build_spin_density(&c_b, n_beta) * mixing;
+        density_change = density_rms_change(&next_a, &p_a).max(density_rms_change(&next_b, &p_b));
+        p_a = next_a;
+        p_b = next_b;
     }
 
     let homo = if n_beta > 0 {
@@ -745,6 +806,75 @@ mod tests {
 
     /// The Coulomb (Hartree) energy must be a real quantity, not the 0.0
     /// placeholder it used to be (audit P2-41).
+    #[test]
+    fn uks_matches_pyscf_for_open_shells() {
+        // PySCF UKS/STO-3G, grid level 6.
+        let oh = (vec![8u8, 1], [[0.0; 3], [0.0, 0.0, 0.97]], 2);
+        let o2 = (vec![8u8, 8], [[0.0; 3], [0.0, 0.0, 1.21]], 3);
+        for ((elements, positions, multiplicity), method, expected) in [
+            (&oh, DftMethod::Svwn, -74.073_957_09),
+            (&oh, DftMethod::Pbe, -74.572_247_84),
+            (&o2, DftMethod::Svwn, -147.194_562_92),
+            (&o2, DftMethod::Pbe, -148.138_392_36),
+        ] {
+            let config = DftConfig {
+                method,
+                grid_quality: GridQuality::VeryFine,
+                multiplicity: *multiplicity,
+                ..DftConfig::default()
+            };
+            let result = solve_ks_dft(elements, positions, &config).unwrap();
+            assert!(
+                result.converged,
+                "{method:?} {elements:?}: {}",
+                result.total_energy
+            );
+            assert!(
+                (result.total_energy - expected).abs() < 2e-4,
+                "{method:?} {elements:?}: {} vs {expected}",
+                result.total_energy
+            );
+        }
+    }
+
+    /// The hole of the OH ²Π state can point anywhere around the bond, and
+    /// the molecule anywhere in space, at the same energy.
+    #[test]
+    fn open_shell_energy_does_not_depend_on_the_orientation() {
+        for grid_quality in [GridQuality::Medium, GridQuality::Fine] {
+            let config = DftConfig {
+                multiplicity: 2,
+                grid_quality,
+                ..DftConfig::default()
+            };
+            for degrees in [0.0f64, 30.0, 45.0] {
+                let (sin, cos) = degrees.to_radians().sin_cos();
+                let hydrogen = [0.98 * cos, 0.98 * sin, 0.0];
+                let result = solve_ks_dft(&[8, 1], &[[0.0; 3], hydrogen], &config).unwrap();
+                assert!(result.converged);
+                assert!(
+                    (result.total_energy + 74.075_575).abs() < 1e-4,
+                    "{grid_quality:?} {degrees}: {}",
+                    result.total_energy
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn impossible_multiplicities_are_rejected() {
+        let run = |multiplicity| {
+            let config = DftConfig {
+                multiplicity,
+                ..DftConfig::default()
+            };
+            solve_ks_dft(&[1, 1], &[[0.0; 3], [0.0, 0.0, 0.74]], &config)
+        };
+        assert!(run(2).unwrap_err().contains("impossible"));
+        assert!(run(5).unwrap_err().contains("impossible"));
+        assert_eq!(run(3).unwrap().n_alpha, 2);
+    }
+
     #[test]
     fn test_coulomb_energy_is_reported() {
         let elements = [1u8, 1];

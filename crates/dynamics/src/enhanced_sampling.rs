@@ -117,6 +117,21 @@ impl CollectiveVariable {
         }
     }
 
+    /// Signed difference `a − b` of two CV values.
+    ///
+    /// A dihedral lives on a circle, so its difference is wrapped to
+    /// `(−π, π]`; every other CV is an ordinary real number.
+    pub fn difference(&self, a: f64, b: f64) -> f64 {
+        let delta = a - b;
+        match self {
+            Self::Dihedral { .. } => {
+                let tau = 2.0 * std::f64::consts::PI;
+                delta - tau * (delta / tau).round()
+            }
+            _ => delta,
+        }
+    }
+
     /// Numerical Cartesian gradient of the CV, in CV units per Å.
     ///
     /// The finite-difference step is 1e-5 Å. Distance uses the analytic
@@ -159,8 +174,8 @@ impl CollectiveVariable {
                     let mut minus = coords.to_vec();
                     plus[index] += step;
                     minus[index] -= step;
-                    let value = (self.value(&plus)? - self.value(&minus)?) / (2.0 * step);
-                    gradient[index] = value;
+                    gradient[index] =
+                        self.difference(self.value(&plus)?, self.value(&minus)?) / (2.0 * step);
                 }
                 Ok(gradient)
             }
@@ -461,7 +476,7 @@ pub fn run_metadynamics<P: Potential>(
     for step in 1..=config.max_steps {
         potential.gradient(&x, &mut gradient);
         let cv_gradient = config.cv.gradient(&x)?;
-        let (_, bias_derivative) = bias_and_derivative(&gaussians, cv_value, config.sigma);
+        let (_, bias_derivative) = bias_and_derivative(&gaussians, cv_value, config);
 
         let mut force = vec![0.0; n_coords];
         for index in 0..n_coords {
@@ -476,8 +491,7 @@ pub fn run_metadynamics<P: Potential>(
 
         potential.gradient(&x, &mut gradient);
         cv_value = config.cv.value(&x)?;
-        let (bias_energy, bias_derivative) =
-            bias_and_derivative(&gaussians, cv_value, config.sigma);
+        let (bias_energy, bias_derivative) = bias_and_derivative(&gaussians, cv_value, config);
         bias = bias_energy;
         let cv_gradient = config.cv.gradient(&x)?;
         for index in 0..n_coords {
@@ -1113,7 +1127,8 @@ fn update_opes_weights(
     (change, change <= 1e-8)
 }
 
-fn opes_kernel_density(kernels: &[GaussianDeposit], cv: f64, sigma: f64) -> (f64, f64) {
+fn opes_kernel_density(kernels: &[GaussianDeposit], cv: f64, config: &OpesConfig) -> (f64, f64) {
+    let sigma = config.sigma;
     if kernels.is_empty() {
         return (0.0, 0.0);
     }
@@ -1122,7 +1137,7 @@ fn opes_kernel_density(kernels: &[GaussianDeposit], cv: f64, sigma: f64) -> (f64
     let mut total_weight = 0.0;
     for kernel in kernels {
         let weight = kernel.weight.max(1e-300);
-        let delta = cv - kernel.center;
+        let delta = config.cv.difference(cv, kernel.center);
         let value = (-(delta * delta) / (2.0 * sigma * sigma)).exp();
         density += weight * value;
         derivative += weight * -value * delta / (sigma * sigma);
@@ -1135,7 +1150,7 @@ fn opes_kernel_density(kernels: &[GaussianDeposit], cv: f64, sigma: f64) -> (f64
 fn opes_max_density(kernels: &[GaussianDeposit], config: &OpesConfig) -> f64 {
     kernels
         .iter()
-        .map(|kernel| opes_kernel_density(kernels, kernel.center, config.sigma).0)
+        .map(|kernel| opes_kernel_density(kernels, kernel.center, config).0)
         .fold(0.0f64, f64::max)
         .max(config.regularization)
 }
@@ -1150,7 +1165,7 @@ fn opes_bias_and_derivative(
     if kernels.is_empty() {
         return (0.0, 0.0);
     }
-    let (density, derivative) = opes_kernel_density(kernels, cv, config.sigma);
+    let (density, derivative) = opes_kernel_density(kernels, cv, config);
     let ratio = density / max_density + config.regularization;
     let factor = 1.0 - 1.0 / config.bias_factor;
     let bias = factor * kbt * ratio.ln();
@@ -1341,11 +1356,16 @@ fn deposit_gaussian(
     Ok(())
 }
 
-fn bias_and_derivative(gaussians: &[GaussianDeposit], cv: f64, sigma: f64) -> (f64, f64) {
+fn bias_and_derivative(
+    gaussians: &[GaussianDeposit],
+    cv: f64,
+    config: &MetaDynamicsConfig,
+) -> (f64, f64) {
+    let sigma = config.sigma;
     let mut energy = 0.0;
     let mut derivative = 0.0;
     for gaussian in gaussians {
-        let delta = cv - gaussian.center;
+        let delta = config.cv.difference(cv, gaussian.center);
         let exponent = -(delta * delta) / (2.0 * sigma * sigma);
         let value = gaussian.height_kcal_mol * exponent.exp();
         energy += value;
@@ -1364,7 +1384,7 @@ fn build_free_energy(
     for index in 0..config.grid_bins {
         let cv = config.grid_min
             + (config.grid_max - config.grid_min) * index as f64 / (config.grid_bins - 1) as f64;
-        let (bias, _) = bias_and_derivative(gaussians, cv, config.sigma);
+        let (bias, _) = bias_and_derivative(gaussians, cv, config);
         values.push(-scale * bias);
     }
     let minimum = values.iter().copied().fold(f64::INFINITY, f64::min);
@@ -1620,8 +1640,14 @@ pub fn run_replica_exchange<P: Potential>(
         }
 
         if step % config.swap_interval == 0 {
-            for pair in 0..(n_replicas / 2) {
-                let i = 2 * pair;
+            // Alternate (0,1)(2,3)… with (1,2)(3,4)… so that a configuration
+            // can travel along the whole temperature ladder.
+            let offset = if n_replicas > 2 {
+                (step / config.swap_interval + 1) % 2
+            } else {
+                0
+            };
+            for i in (offset..n_replicas.saturating_sub(1)).step_by(2) {
                 let j = i + 1;
                 let energy_i = potential.energy(&coords[i]);
                 let energy_j = potential.energy(&coords[j]);
@@ -1639,6 +1665,15 @@ pub fn run_replica_exchange<P: Potential>(
                 if accepted {
                     coords.swap(i, j);
                     velocities.swap(i, j);
+                    // Keep each velocity set thermal at its new temperature
+                    // (Sugita & Okamoto 1999); the criterion above assumes it.
+                    let (vi, vj) = velocities.split_at_mut(j);
+                    rescale_swapped_velocities(
+                        &mut vi[i],
+                        &mut vj[0],
+                        config.temperatures_k[i],
+                        config.temperatures_k[j],
+                    );
                 }
             }
         }
@@ -1666,9 +1701,31 @@ pub fn run_replica_exchange<P: Potential>(
     })
 }
 
+/// Rescale the velocities of two replicas that just exchanged configurations.
+///
+/// Replica `i` (temperature `t_i`) received the velocities of replica `j` and
+/// vice versa; multiplying by `sqrt(t_i / t_j)` and its inverse keeps each set
+/// thermal at its new temperature (Sugita and Okamoto 1999).
+fn rescale_swapped_velocities(vel_i: &mut [f64], vel_j: &mut [f64], t_i: f64, t_j: f64) {
+    let ratio = (t_i / t_j).sqrt();
+    vel_i.iter_mut().for_each(|v| *v *= ratio);
+    vel_j.iter_mut().for_each(|v| *v /= ratio);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn exchange_rescaling_moves_kinetic_energy_to_the_new_temperature() {
+        // Replica i is at 300 K and received the velocities of the 600 K replica.
+        let (mut vi, mut vj) = (vec![2.0, 0.0], vec![1.0, 0.0]);
+        let (ke_i, ke_j) = (vi[0] * vi[0], vj[0] * vj[0]);
+        rescale_swapped_velocities(&mut vi, &mut vj, 300.0, 600.0);
+        // 2 * 2^2 ... kinetic energy scales with T_new / T_old.
+        assert!((vi[0] * vi[0] / ke_i - 0.5).abs() < 1e-12);
+        assert!((vj[0] * vj[0] / ke_j - 2.0).abs() < 1e-12);
+    }
 
     fn double_well_config() -> MetaDynamicsConfig {
         MetaDynamicsConfig {
@@ -1710,6 +1767,61 @@ mod tests {
             (far - expected).abs() < 1e-12,
             "far = {far}, expected = {expected}"
         );
+    }
+
+    #[test]
+    fn dihedral_cv_is_periodic() {
+        let cv = CollectiveVariable::Dihedral {
+            i: 0,
+            j: 1,
+            k: 2,
+            l: 3,
+        };
+        // Exactly trans: the two finite-difference points straddle ±π.
+        let coords = [1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.5, -1.0, 0.0, 1.5];
+        assert!((cv.value(&coords).unwrap().abs() - std::f64::consts::PI).abs() < 1e-9);
+        let gradient = cv.gradient(&coords).unwrap();
+        assert!((gradient[10].abs() - 1.0).abs() < 1e-6, "{gradient:?}");
+
+        // A hill at +179° is felt at −179°.
+        let config = MetaDynamicsConfig {
+            cv,
+            sigma: 0.2,
+            ..double_well_config()
+        };
+        let hill = [GaussianDeposit {
+            step: 0,
+            center: 179f64.to_radians(),
+            height_kcal_mol: 1.0,
+            sigma: 0.2,
+            weight: 1.0,
+        }];
+        let (bias, slope) = bias_and_derivative(&hill, -179f64.to_radians(), &config);
+        assert!(bias > 0.98 && slope < 0.0, "bias {bias}, slope {slope}");
+    }
+
+    #[test]
+    fn replica_exchange_connects_the_whole_ladder() {
+        let config = ReplicaExchangeConfig {
+            temperatures_k: vec![300.0, 330.0, 363.0, 400.0],
+            max_steps: 200,
+            swap_interval: 10,
+            ..Default::default()
+        };
+        let result =
+            run_replica_exchange(&DoubleWell::new(2.0, 1.0), &[-1.0], &[12.0], &config).unwrap();
+        for pair in 0..3 {
+            assert!(
+                result.swaps.iter().any(|swap| swap.replica_i == pair),
+                "pair {pair} never attempted"
+            );
+        }
+        let first = result.swaps[0].step;
+        assert!(result
+            .swaps
+            .iter()
+            .filter(|s| s.step == first)
+            .all(|s| s.replica_i % 2 == 0));
     }
 
     #[test]

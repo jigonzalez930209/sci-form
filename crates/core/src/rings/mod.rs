@@ -8,6 +8,8 @@ pub mod aromaticity;
 pub mod ecfp;
 pub mod sssr;
 
-pub use aromaticity::{perceive_aromaticity, perceived_aromaticity};
+pub use aromaticity::{
+    conjugated_bonds, kekulized, perceive_aromaticity, perceived_aromaticity, sanitize,
+};
 pub use ecfp::{compute_ecfp, compute_tanimoto, ECFPFingerprint};
 pub use sssr::{compute_sssr, RingInfo};

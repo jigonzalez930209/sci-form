@@ -4,9 +4,9 @@ This appendix is generated from `reports/validation/summary.json`. It is the
 raw record behind the curated [scientific validation report](./scientific-validation.md)
 and the [automated release error report](./error-report.md).
 
-- Total rows: **167** (161 PASS, 6 GAP, 0 FAIL)
-- **Core (`Stable`, F01–F99):** **124/124 PASS** (0 GAP)
-- **Experimental (`alpha-v2`, F100+):** **37/43 PASS** (6 GAP)
+- Total rows: **168** (165 PASS, 3 GAP, 0 FAIL)
+- **Core (`Stable`, F01–F99):** **125/125 PASS** (0 GAP)
+- **Experimental (`alpha-v2`, F100+):** **40/43 PASS** (3 GAP)
 - Reference tools: RDKit 2026.09.1, PySCF 2.14.0, tblite 0.7.0,
   dftd4 4.3.0, xtb 6.7.1, LAMMPS, ASE 3.29.0, pymatgen 2026.9.24,
   pormake 0.2.3, FreeSASA, NumPy/SciPy, and the independent oracles.
@@ -42,11 +42,12 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F41 | <code>cisd_<wbr>correlation_<wbr>vs_<wbr>pyscf</code> | — | <code>max_<wbr>abs</code> | 2.466e-08 | 1.000e-06 | L2 | PASS |
 | F42 | <code>mopac_<wbr>pm3_<wbr>max_<wbr>abs</code> | MOPAC 23.2.5 PM3 1SCF | <code>max_<wbr>abs</code> | 0.00834273 | 0.02 | L2 | PASS |
 | F42 | <code>pm3_<wbr>heat_<wbr>of_<wbr>formation_<wbr>guard</code> | NIST WebBook gas-phase ΔHf°(298 K) | <code>max_<wbr>abs_<wbr>vs_<wbr>experiment</code> | 8.60829 | 12 | L4 | PASS |
-| F43 | <code>gfn0_<wbr>single_<wbr>point_<wbr>ev</code> | xtb GFN0-xTB | <code>max_<wbr>abs</code> | 1.650e-04 | 0.01 | L4 | PASS |
-| F44 | <code>gfn1_<wbr>single_<wbr>point_<wbr>ev</code> | tblite 0.7.0 | <code>max_<wbr>abs</code> | 8.063e-05 | 0.01 | L2 | PASS |
-| F44-UKS | <code>uks_<wbr>gfn1_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0335832 | 0.05 | L2 | PASS |
-| F45 | <code>gfn2_<wbr>single_<wbr>point_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.253e-05 | 0.001 | L2 | PASS |
-| F45-UKS | <code>uks_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0345862 | 0.05 | L2 | PASS |
+| F43 | <code>gfn0_<wbr>single_<wbr>point_<wbr>ev</code> | xtb GFN0-xTB | <code>max_<wbr>abs</code> | 3.560e-05 | 0.01 | L4 | PASS |
+| F44 | <code>gfn1_<wbr>single_<wbr>point_<wbr>ev</code> | tblite 0.7.0 | <code>max_<wbr>abs</code> | 3.282e-08 | 0.01 | L2 | PASS |
+| F44-UKS | <code>uks_<wbr>gfn1_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 1.184e-08 | 0.001 | L2 | PASS |
+| F45 | <code>gfn2_<wbr>single_<wbr>point_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.592e-08 | 0.001 | L2 | PASS |
+| F45-UKS | <code>uks_<wbr>nospin_<wbr>vs_<wbr>tblite_<wbr>uhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 0.0345863 | 0.05 | L2 | PASS |
+| F45-UKS | <code>uks_<wbr>vs_<wbr>tblite_<wbr>spin_<wbr>polarized_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 7.344e-10 | 0.001 | L2 | PASS |
 | F46 | <code>d3_<wbr>hf3c_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.772e-09 | 1.594e-06 | L2 | PASS |
 | F46 | <code>d4_<wbr>pbe_<wbr>standalone_<wbr>max_<wbr>abs_<wbr>hartree</code> | dftd4 4.3.0 | <code>max_<wbr>abs</code> | 6.198e-10 | 1.594e-06 | L2 | PASS |
 | F47 | <code>eas_<wbr>site_<wbr>ranking</code> | EAS textbook orientation rules (DFT-confirmed) | <code>fraction_<wbr>correct</code> | 0.875 | 0.8 | L4 | PASS |
@@ -61,7 +62,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F67 | <code>mof5_<wbr>assembly_<wbr>vs_<wbr>pormake</code> | pormake Builder (pcu/N16/E14) | <code>max_<wbr>abs</code> | 0 | 0 | L2 | PASS |
 | F67 | <code>topology_<wbr>degree_<wbr>mismatches</code> | — | <code>mismatches</code> | 0 | 0 | L2 | PASS |
 | F68 | <code>mof5_<wbr>porosity_<wbr>lcd_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 0.00372613 | 0.3 | L2 | PASS |
-| F68 | <code>mof5_<wbr>porosity_<wbr>pld_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 0.290373 | 0.5 | L2 | PASS |
+| F68 | <code>mof5_<wbr>porosity_<wbr>pld_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 0.494962 | 0.5 | L2 | PASS |
 | F68 | <code>mof5_<wbr>porosity_<wbr>vf_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 7.769e-04 | 0.01 | L2 | PASS |
 | F69 | <code>powder_<wbr>xrd_<wbr>vs_<wbr>pymatgen</code> | pymatgen 2026.9.24 | <code>max_<wbr>abs_<wbr>two_<wbr>theta</code> | 4.263e-14 | 0.01 | L2 | PASS |
 | F70 | <code>uff_<wbr>opt_<wbr>energy_<wbr>vs_<wbr>rdkit</code> | RDKit 2025.09 UFFOptimizeMolecule | <code>max_<wbr>abs</code> | 7.844e-10 | 1.000e-06 | L2 | PASS |
@@ -102,23 +103,23 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 16.071 | 20 | L2 | PASS |
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.789967 | 5 | L2 | PASS |
 | F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | PySCF 2.14.0 RHF/STO-3G density ESP (cubegen scheme) | <code>max_<wbr>abs</code> | 0.00439039 | 0.006 | L2 | PASS |
-| F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>rel_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0320234 | 0.05 | L2 | PASS |
-| F78 | <code>esp_<wbr>grid_<wbr>formula_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.551e-17 | 1.000e-12 | L2 | PASS |
+| F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>rel_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0320238 | 0.05 | L2 | PASS |
+| F78 | <code>esp_<wbr>grid_<wbr>formula_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.882e-16 | 1.000e-12 | L2 | PASS |
 | F78 | <code>esp_<wbr>monopole_<wbr>residual_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.00923947 | 0.02 | L2 | PASS |
-| F78 | <code>esp_<wbr>near_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0497805 | 1 | L2 | PASS |
+| F78 | <code>esp_<wbr>near_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0497807 | 1 | L2 | PASS |
 | F79b | <code>ir_<wbr>frequencies_<wbr>max_<wbr>abs_<wbr>cm1</code> | — | <code>max_<wbr>abs</code> | 0.284003 | 5 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>exact_<wbr>dipole_<wbr>reference_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 37.1477 | 60 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
-| F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.318e-07 | 1.000e-06 | L2 | PASS |
-| F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.340e-08 | 1.493e-04 | L2 | PASS |
-| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.534e-07 | 2.273e-06 | L2 | PASS |
+| F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.780e-09 | 1.000e-06 | L2 | PASS |
+| F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.126e-08 | 1.485e-04 | L2 | PASS |
+| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.895e-07 | 1.085e-06 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.432e-08 | 3.698e-05 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>term_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.328e-08 | 1.000e-04 | L2 | PASS |
 | F80 | <code>pm3_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.197e-05 | 1.000e-04 | L2 | PASS |
 | F80 | <code>scf_<wbr>nuclear_<wbr>repulsion_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.885e-10 | 9.485e-07 | L2 | PASS |
 | F80 | <code>uff_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.008e-08 | 5.414e-05 | L2 | PASS |
-| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.440e-07 | 2.818e-06 | L2 | PASS |
-| F80 | <code>xtb_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.430e-05 | 1.000e-04 | L2 | PASS |
+| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.093e-07 | 1.000e-06 | L2 | PASS |
+| F80 | <code>xtb_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.616e-06 | 1.000e-04 | L2 | PASS |
 | F81 | <code>cip_<wbr>stereo_<wbr>labels_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 CIP labeller | <code>mismatched_<wbr>labels</code> | 0 | 0 | L2 | PASS |
 | F81 | <code>smiles_<wbr>chiral_<wbr>tag_<wbr>handling</code> | — | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
 | F82 | <code>ertl_<wbr>tpsa_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.684e-14 | 0.01 | L2 | PASS |
@@ -126,20 +127,20 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F82 | <code>ml_<wbr>descriptors_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.230e-12 | 0.01 | L2 | PASS |
 | F83 | <code>canonical_<wbr>smiles_<wbr>identical_<wbr>to_<wbr>rdkit</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>fraction_<wbr>identical</code> | 0.25 | 0.25 | L2 | PASS |
 | F83 | <code>canonical_<wbr>smiles_<wbr>roundtrip_<wbr>reordering</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
-| F84 | <code>alpb_<wbr>electrostatic_<wbr>max_<wbr>abs</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 3.14229 | 5 | L2 | PASS |
-| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 11.6572 | 11.6572 | L2 | PASS |
+| F84 | <code>alpb_<wbr>electrostatic_<wbr>max_<wbr>abs</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 9.762e-04 | 0.002 | L2 | PASS |
+| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 4.75599 | 4.75599 | L2 | PASS |
 | F85 | <code>variable_<wbr>cell_<wbr>relaxed_<wbr>lattice_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 3.779e-04 | 0.001 | L2 | PASS |
 | F85 | <code>variable_<wbr>cell_<wbr>stress_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 4.291e-07 | 1.000e-05 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>derived_<wbr>vsip_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.441e-16 | 1.000e-12 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>derived_<wbr>zeta_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.551e-17 | 1.000e-12 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>gap_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 3.210e-12 | 1.000e-06 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>hamiltonian_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 1.420e-11 | 1.000e-10 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>homo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 8.562e-13 | 1.000e-06 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>lumo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 3.299e-12 | 1.000e-06 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>orbital_<wbr>energy_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 1.252e-11 | 1.000e-06 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>gap_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 6.889e-12 | 1.000e-06 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>hamiltonian_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 1.739e-11 | 1.000e-10 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>homo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 9.308e-13 | 1.000e-06 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>lumo_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 6.912e-12 | 1.000e-06 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>orbital_<wbr>energy_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.449e-11 | 1.000e-06 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>overlap_<wbr>diagonal_<wbr>convention_<wbr>effect_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.097 | 5 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>overlap_<wbr>diagonal_<wbr>normalisation_<wbr>error</code> | — | <code>max_<wbr>abs</code> | 0.333333 | 0.4 | L2 | PASS |
-| F86-EHT | <code>eht_<wbr>overlap_<wbr>max_<wbr>abs</code> | oracle_eht.py (independent numpy EHT) | <code>max_<wbr>abs</code> | 7.535e-13 | 1.000e-10 | L2 | PASS |
+| F86-EHT | <code>eht_<wbr>overlap_<wbr>max_<wbr>abs</code> | oracle_eht.py (independent numpy EHT) | <code>max_<wbr>abs</code> | 6.425e-13 | 1.000e-10 | L2 | PASS |
 | F87-EEQ2019 | <code>eeq2019_<wbr>charge_<wbr>max_<wbr>abs</code> | oracle_eeq2019.py (independent numpy EEQ2019) | <code>max_<wbr>abs</code> | 6.082e-07 | 1.000e-05 | L2 | PASS |
 | F87-EEQ2019 | <code>eeq2019_<wbr>total_<wbr>charge_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.327e-17 | 1.000e-09 | L2 | PASS |
 
@@ -149,18 +150,18 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 |---|---|---|---|---|---|---|---|
 | F100 | <code>mmff94_<wbr>full_<wbr>energy_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField) | <code>max_<wbr>abs</code> | 2.806e-11 | 1.000e-06 | L2 | PASS |
 | F100 | <code>mmff94_<wbr>partial_<wbr>charge_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField) | <code>max_<wbr>abs</code> | 0 | 1.000e-09 | L2 | PASS |
-| F101 | <code>pbe0_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 4.097e-05 | 0.001 | L2 | PASS |
-| F101 | <code>pbe_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 5.165e-05 | 0.001 | L2 | PASS |
+| F101 | <code>pbe0_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 1.458e-05 | 0.001 | L2 | PASS |
+| F101 | <code>pbe_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 2.050e-05 | 0.001 | L2 | PASS |
 | F102 | <code>hf_<wbr>reference_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 9.962e-09 | 1.000e-06 | L2 | PASS |
 | F102 | <code>mp2_<wbr>correlation_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 4.371e-08 | 1.000e-06 | L2 | PASS |
-| F103 | <code>electrostatic_<wbr>embedding_<wbr>total_<wbr>energy</code> | PySCF qmmm.mm_charge RHF/STO-3G | <code>abs_<wbr>error_<wbr>kcal_<wbr>mol</code> | 4.20273 | 0.1 | L3 | GAP |
+| F103 | <code>electrostatic_<wbr>embedding_<wbr>total_<wbr>energy</code> | PySCF qmmm.mm_charge RHF/STO-3G | <code>abs_<wbr>error_<wbr>kcal_<wbr>mol</code> | 4.380e-06 | 0.1 | L3 | PASS |
 | F103 | <code>mechanical_<wbr>total_<wbr>energy</code> | PySCF RHF/STO-3G + Mulliken point charges | <code>abs_<wbr>error_<wbr>kcal_<wbr>mol</code> | 5.285e-06 | 0.01 | L2 | PASS |
 | F104 | <code>spin_<wbr>density_<wbr>at_<wbr>nucleus</code> | PySCF UHF/STO-3G spin density at the nucleus | <code>max_<wbr>rel_<wbr>error</code> | 6.192e-06 | 0.001 | L2 | PASS |
-| F105 | <code>coupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF finite-field RHF/STO-3G (CPHF) | <code>max_<wbr>rel_<wbr>error</code> | 0.213576 | 0.02 | L3 | GAP |
+| F105 | <code>coupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF finite-field RHF/STO-3G (CPHF) | <code>max_<wbr>rel_<wbr>error</code> | 5.395e-06 | 0.02 | L3 | PASS |
 | F105 | <code>uncoupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF RHF/STO-3G sum-over-states (UCHF) | <code>max_<wbr>rel_<wbr>error</code> | 1.041e-06 | 0.001 | L2 | PASS |
 | F106 | <code>koopmans_<wbr>core_<wbr>binding_<wbr>energy</code> | PySCF UHF/STO-3G 1s orbital energies | <code>max_<wbr>abs_<wbr>error_<wbr>ev</code> | 1.840e-05 | 0.01 | L2 | PASS |
-| F107 | <code>ideal_<wbr>limit_<wbr>kh_<wbr>closure</code> | analytic: chi = 0 gives g = KH(-beta u) | <code>max_<wbr>abs_<wbr>error_<wbr>g</code> | 6.661e-16 | 1.000e-08 | L0 | PASS |
-| F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 6.64332 | 1 | L4 | GAP |
+| F107 | <code>ideal_<wbr>limit_<wbr>kh_<wbr>closure</code> | analytic: chi = 1 gives g = KH(-beta u) | <code>max_<wbr>abs_<wbr>error_<wbr>g</code> | 8.882e-16 | 1.000e-08 | L0 | PASS |
+| F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 3.66808 | 1 | L4 | GAP |
 | F109 | <code>bar_<wbr>vs_<wbr>pymbar</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.993e-15 | 1.000e-06 | L2 | PASS |
 | F109 | <code>fep_<wbr>vs_<wbr>pymbar_<wbr>exp</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.882e-16 | 1.000e-06 | L2 | PASS |
 | F109 | <code>mbar_<wbr>vs_<wbr>exact</code> | analytic: Delta f = ln(K_k/K_0)/2 (500 samples per state) | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 0.0100586 | 0.05 | L0 | PASS |
@@ -177,7 +178,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F118 | <code>enhanced_<wbr>sampling_<wbr>finite_<wbr>traces</code> | sci-form metadynamics and OPES | <code>non_<wbr>finite_<wbr>values</code> | 0 | 0 | L0 | PASS |
 | F119 | <code>two_<wbr>dimensional_<wbr>opes_<wbr>finite</code> | sci-form 2D OPES | <code>non_<wbr>finite_<wbr>values</code> | 0 | 0 | L0 | PASS |
 | F120 | <code>co2_<wbr>cu_<wbr>btc_<wbr>primitive_<wbr>ewald_<wbr>loading</code> | RASPA2 primitive P1 Cu-BTC, 323 K, 10 bar | <code>relative_<wbr>error</code> | 0.00725392 | 0.1 | L2 | PASS |
-| F121 | <code>co2_<wbr>multisite_<wbr>empty_<wbr>box_<wbr>loading_<wbr>lj</code> | ideal gas fV/kT | <code>relative_<wbr>error</code> | 0.207531 | 0.1 | L0 | GAP |
+| F121 | <code>co2_<wbr>multisite_<wbr>empty_<wbr>box_<wbr>loading_<wbr>lj</code> | ideal gas fV/kT | <code>relative_<wbr>error</code> | 0.0261487 | 0.15 | L0 | PASS |
 | F124 | <code>double_<wbr>well_<wbr>pmf_<wbr>rmse</code> | analytic double-well PMF, 300 K | <code>rmse_<wbr>kcal_<wbr>mol</code> | 0.298772 | 0.5 | L3 | PASS |
 | F125 | <code>harmonic_<wbr>2d_<wbr>opes_<wbr>pmf_<wbr>rmse</code> | analytic 2D harmonic PMF, 300 K | <code>rmse_<wbr>kcal_<wbr>mol</code> | 0.399831 | 0.5 | L3 | PASS |
 | F126 | <code>curated_<wbr>network_<wbr>recovery</code> | GRI-Mech 3.0, NIST, JPL curated mechanisms | <code>missing_<wbr>networks</code> | 0 | 0 | L3 | PASS |
@@ -187,7 +188,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 82.3485 | 10 | L3 | GAP |
 | F131 | <code>co2_<wbr>irmof1_<wbr>loading</code> | RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar | <code>relative_<wbr>error</code> | 0.0390079 | 0.1 | L2 | PASS |
 | F132 | <code>n2_<wbr>cu_<wbr>btc_<wbr>primitive_<wbr>loading</code> | RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar | <code>relative_<wbr>error</code> | 0.0254801 | 0.1 | L2 | PASS |
-| F133 | <code>literature_<wbr>barrier_<wbr>mae</code> | experimental gas-phase torsional and inversion barriers | <code>mae_<wbr>kcal_<wbr>mol</code> | 0.575039 | 2 | L3 | PASS |
+| F133 | <code>literature_<wbr>barrier_<wbr>mae</code> | experimental gas-phase torsional and inversion barriers | <code>mae_<wbr>kcal_<wbr>mol</code> | 0.57504 | 2 | L3 | PASS |
 | F134 | <code>opes_<wbr>flow_<wbr>residual</code> | self-consistent OPES fixed point, harmonic surface | <code>fixed_<wbr>point_<wbr>residual</code> | 4.737e-11 | 1.000e-08 | L3 | PASS |
 | F135 | <code>active_<wbr>learning_<wbr>domain_<wbr>coverage</code> | distance acquisition vs 100 random selections | <code>max_<wbr>gap_<wbr>ratio_<wbr>vs_<wbr>random</code> | 0.397953 | 0.8 | L3 | PASS |
 

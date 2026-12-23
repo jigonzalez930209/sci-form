@@ -666,31 +666,55 @@ pub fn get_space_group(number: u16) -> Option<SpaceGroup> {
             number: 225,
             symbol: "Fm-3m".to_string(),
             crystal_system: "cubic".to_string(),
-            operations: vec![
-                SymmetryOperation {
-                    rotation: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
-                    translation: [0.0, 0.0, 0.0],
-                    label: "x,y,z".to_string(),
-                },
-                SymmetryOperation {
-                    rotation: [[-1, 0, 0], [0, -1, 0], [0, 0, 1]],
-                    translation: [0.0, 0.0, 0.0],
-                    label: "-x,-y,z".to_string(),
-                },
-                SymmetryOperation {
-                    rotation: [[-1, 0, 0], [0, 1, 0], [0, 0, -1]],
-                    translation: [0.0, 0.0, 0.0],
-                    label: "-x,y,-z".to_string(),
-                },
-                SymmetryOperation {
-                    rotation: [[1, 0, 0], [0, -1, 0], [0, 0, -1]],
-                    translation: [0.0, 0.0, 0.0],
-                    label: "x,-y,-z".to_string(),
-                },
-            ],
+            // All 192 general positions, F centering included.
+            // Identity first, as in the other entries.
+            operations: {
+                let mut operations: Vec<SymmetryOperation> =
+                    super::space_groups::space_group_by_number(225)?
+                        .operations
+                        .iter()
+                        .map(|op| SymmetryOperation {
+                            rotation: op.rotation.map(|row| row.map(i32::from)),
+                            translation: op.translation,
+                            label: operation_label(&op.rotation, &op.translation),
+                        })
+                        .collect();
+                operations.sort_by_key(|op| op.label != "x,y,z");
+                operations
+            },
         }),
         _ => None,
     }
+}
+
+/// Coordinate triplet of an operation, such as `-x,y+1/2,-z+1/2`.
+fn operation_label(rotation: &[[i8; 3]; 3], translation: &[f64; 3]) -> String {
+    let component = |row: &[i8; 3], shift: f64| {
+        let mut text = String::new();
+        for (&coefficient, axis) in row.iter().zip(['x', 'y', 'z']) {
+            match coefficient {
+                0 => continue,
+                c if c < 0 => text.push('-'),
+                _ if !text.is_empty() => text.push('+'),
+                _ => {}
+            }
+            text.push(axis);
+        }
+        // Every crystallographic translation is a multiple of 1/12.
+        let twelfths = (shift * 12.0).round() as i32;
+        if twelfths != 0 {
+            let divisor = [6, 4, 3, 2, 1]
+                .into_iter()
+                .find(|d| twelfths % d == 0)
+                .unwrap_or(1);
+            text += &format!("{:+}/{}", twelfths / divisor, 12 / divisor);
+        }
+        text
+    };
+    (0..3)
+        .map(|i| component(&rotation[i], translation[i]))
+        .collect::<Vec<_>>()
+        .join(",")
 }
 
 /// Apply a symmetry operation to a fractional coordinate.
@@ -1054,6 +1078,17 @@ impl sci_form_core::periodic_boundary::PeriodicBackend for UnitCell {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fm3m_has_all_192_general_positions() {
+        let group = get_space_group(225).unwrap();
+        assert_eq!(group.operations.len(), 192);
+        assert_eq!(group.operations[0].label, "x,y,z");
+        let mut labels: Vec<_> = group.operations.iter().map(|op| &op.label).collect();
+        labels.sort();
+        labels.dedup();
+        assert_eq!(labels.len(), 192, "every operation is distinct");
+    }
 
     #[test]
     fn test_cubic_cell_volume() {

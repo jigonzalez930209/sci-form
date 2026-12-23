@@ -222,6 +222,9 @@ fn build_space(n_basis: usize, n_occupied: usize) -> Vec<Determinant> {
 /// `eris`: AO ERIs in the packed layout of [`super::integrals::get_eri`].
 /// `n_occupied`: number of occupied *spatial* orbitals.
 /// `n_states`: number of excited states to report.
+///
+/// Without dipole integrals the oscillator strengths are reported as zero; use
+/// [`compute_cisd_with_ao_dipoles`] to obtain them.
 pub fn compute_cisd(
     orbital_energies: &[f64],
     coefficients: &DMatrix<f64>,
@@ -229,6 +232,106 @@ pub fn compute_cisd(
     n_basis: usize,
     n_occupied: usize,
     n_states: usize,
+) -> CisdResult {
+    compute_cisd_inner(
+        orbital_energies,
+        coefficients,
+        eris,
+        n_basis,
+        n_occupied,
+        n_states,
+        None,
+    )
+}
+
+/// [`compute_cisd`] with oscillator strengths from the CI transition dipoles.
+///
+/// `ao_dipoles` are the `[D^x, D^y, D^z]` matrices in the AO basis (Bohr),
+/// e.g. from [`crate::scf::dipole_matrix::dipole_matrices`].
+pub fn compute_cisd_with_ao_dipoles(
+    orbital_energies: &[f64],
+    coefficients: &DMatrix<f64>,
+    eris: &[f64],
+    n_basis: usize,
+    n_occupied: usize,
+    n_states: usize,
+    ao_dipoles: &[DMatrix<f64>; 3],
+) -> CisdResult {
+    compute_cisd_inner(
+        orbital_energies,
+        coefficients,
+        eris,
+        n_basis,
+        n_occupied,
+        n_states,
+        Some(ao_dipoles),
+    )
+}
+
+/// `Σ_J ⟨I|r|J⟩ c_J` for every determinant `I`, per Cartesian component.
+///
+/// The one-electron operator connects a determinant to itself and to the ones
+/// that differ by a single spin orbital.
+fn apply_dipole(
+    space: &[Determinant],
+    mo_dipoles: &[DMatrix<f64>; 3],
+    vector: &[f64],
+) -> [Vec<f64>; 3] {
+    let mut out = [
+        vec![0.0; space.len()],
+        vec![0.0; space.len()],
+        vec![0.0; space.len()],
+    ];
+    for (row, d1) in space.iter().enumerate() {
+        for (col, d2) in space.iter().enumerate() {
+            let c = vector[col];
+            if c == 0.0 {
+                continue;
+            }
+            let diff_alpha = d1.alpha ^ d2.alpha;
+            let diff_beta = d1.beta ^ d2.beta;
+            match diff_alpha.count_ones() + diff_beta.count_ones() {
+                0 => {
+                    for mask in [d1.alpha, d1.beta] {
+                        let mut bits = mask;
+                        while bits != 0 {
+                            let p = bits.trailing_zeros() as usize;
+                            for axis in 0..3 {
+                                out[axis][row] += c * mo_dipoles[axis][(p, p)];
+                            }
+                            bits &= bits - 1;
+                        }
+                    }
+                }
+                2 => {
+                    // Both flips are in one spin: Ms is conserved in `space`.
+                    let (diff, to_mask) = if diff_alpha != 0 {
+                        (diff_alpha, d1.alpha)
+                    } else {
+                        (diff_beta, d1.beta)
+                    };
+                    let to = (diff & to_mask).trailing_zeros() as usize;
+                    let from = (diff & !to_mask).trailing_zeros() as usize;
+                    let phase = phase_between(d2, d1);
+                    for axis in 0..3 {
+                        out[axis][row] += c * phase * mo_dipoles[axis][(to, from)];
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+fn compute_cisd_inner(
+    orbital_energies: &[f64],
+    coefficients: &DMatrix<f64>,
+    eris: &[f64],
+    n_basis: usize,
+    n_occupied: usize,
+    n_states: usize,
+    ao_dipoles: Option<&[DMatrix<f64>; 3]>,
 ) -> CisdResult {
     let n_virtual = n_basis - n_occupied;
     if n_occupied == 0 || n_virtual == 0 || n_basis > 64 {
@@ -239,6 +342,7 @@ pub fn compute_cisd(
             n_basis,
             n_occupied,
             n_states,
+            ao_dipoles,
         );
     }
 
@@ -251,6 +355,7 @@ pub fn compute_cisd(
             n_basis,
             n_occupied,
             n_states,
+            ao_dipoles,
         );
     }
 
@@ -270,6 +375,17 @@ pub fn compute_cisd(
 
     let e_ground = eigen.eigenvalues[indices[0]];
     let correlation_energy = e_ground - e_ref;
+
+    let ground_dipole = ao_dipoles.map(|dipoles| {
+        let mo = [0, 1, 2].map(|axis| coefficients.transpose() * &dipoles[axis] * coefficients);
+        let ground: Vec<f64> = eigen
+            .eigenvectors
+            .column(indices[0])
+            .iter()
+            .copied()
+            .collect();
+        apply_dipole(&space, &mo, &ground)
+    });
 
     // Excited states relative to the CI ground state.
     let n_out = n_states.min(n_dets.saturating_sub(1));
@@ -329,9 +445,19 @@ pub fn compute_cisd(
             "doubles"
         };
 
-        // Crude oscillator proxy (no dipole integrals in this API): the
-        // transition is only bright through its singles component.
-        let f_osc = 2.0 / 3.0 * energy * singles_weight;
+        let f_osc = ground_dipole.as_ref().map_or(0.0, |ground| {
+            let dipole_sq: f64 = ground
+                .iter()
+                .map(|axis| {
+                    axis.iter()
+                        .zip(col.iter())
+                        .map(|(g, c)| g * c)
+                        .sum::<f64>()
+                        .powi(2)
+                })
+                .sum();
+            2.0 / 3.0 * energy * dipole_sq
+        });
 
         excitations.push(CisdExcitation {
             energy,
@@ -363,6 +489,7 @@ fn compute_cisd_perturbative(
     n_basis: usize,
     n_occupied: usize,
     n_states: usize,
+    ao_dipoles: Option<&[DMatrix<f64>; 3]>,
 ) -> CisdResult {
     let n_virtual = n_basis - n_occupied;
     if n_virtual == 0 {
@@ -400,14 +527,25 @@ fn compute_cisd_perturbative(
         }
     }
 
-    let cis = super::cis::compute_cis(
-        orbital_energies,
-        coefficients,
-        eris,
-        n_basis,
-        n_occupied,
-        n_states,
-    );
+    let cis = match ao_dipoles {
+        Some(dipoles) => super::cis::compute_cis_with_ao_dipoles(
+            orbital_energies,
+            coefficients,
+            eris,
+            n_basis,
+            n_occupied,
+            n_states,
+            dipoles,
+        ),
+        None => super::cis::compute_cis(
+            orbital_energies,
+            coefficients,
+            eris,
+            n_basis,
+            n_occupied,
+            n_states,
+        ),
+    };
 
     let excitations = cis
         .excitations

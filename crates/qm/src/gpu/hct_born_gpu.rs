@@ -6,36 +6,10 @@ use super::context::{
     ComputeDispatchDescriptor, GpuContext, UniformValue,
 };
 
+use super::alpb_born_gpu::descreening_radii;
+use crate::solvation_alpb::intrinsic_radius;
+
 const GPU_DISPATCH_THRESHOLD: usize = 8;
-
-/// Intrinsic Born radius for HCT model (same as solvation.rs).
-fn intrinsic_born_radius(z: u8) -> f64 {
-    match z {
-        1 => 1.20,
-        6 => 1.70,
-        7 => 1.55,
-        8 => 1.52,
-        9 => 1.47,
-        15 => 1.80,
-        16 => 1.80,
-        17 => 1.75,
-        35 => 1.85,
-        53 => 1.98,
-        _ => 1.70,
-    }
-}
-
-/// HCT descreening scale factor.
-fn hct_scale(z: u8) -> f64 {
-    match z {
-        1 => 0.85,
-        6 => 0.72,
-        7 => 0.79,
-        8 => 0.85,
-        9 => 0.88,
-        _ => 0.80,
-    }
-}
 
 /// Computes HCT Born radii on GPU.
 ///
@@ -64,9 +38,9 @@ pub fn compute_hct_born_radii_gpu(
 
     let rho: Vec<f32> = elements
         .iter()
-        .map(|&z| intrinsic_born_radius(z) as f32)
+        .map(|&z| intrinsic_radius(z) as f32)
         .collect();
-    let scale: Vec<f32> = elements.iter().map(|&z| hct_scale(z) as f32).collect();
+    let descreen = descreening_radii(elements);
 
     let params = pack_uniform_values(&[
         UniformValue::U32(n as u32),
@@ -92,9 +66,9 @@ pub fn compute_hct_born_radii_gpu(
                 bytes: f32_slice_to_bytes(&rho),
             },
             ComputeBindingDescriptor {
-                label: "scale".to_string(),
+                label: "descreen".to_string(),
                 kind: ComputeBindingKind::StorageReadOnly,
-                bytes: f32_slice_to_bytes(&scale),
+                bytes: f32_slice_to_bytes(&descreen),
             },
             ComputeBindingDescriptor {
                 label: "params".to_string(),
@@ -129,9 +103,8 @@ pub fn compute_hct_born_radii_gpu(
 ///
 /// One invocation per atom (`@workgroup_size(64, 1, 1)`); the kernel
 /// accumulates the Hawkins–Cramer–Truhlar descreening integral from the
-/// intrinsic radii `rho` and the per-element scale factors, then writes the
-/// effective Born radius (in **Å**, floored at the intrinsic radius and
-/// capped at 50 Å) to the read-write output buffer. The uniform block
+/// intrinsic radii `rho` and the scaled descreening radii, then writes the
+/// effective Born radius (in **Å**, capped at 50 Å) to the read-write output buffer. The uniform block
 /// carries `n_atoms` and three padding words.
 pub const HCT_BORN_RADII_SHADER: &str = r#"
 struct AtomPos {
@@ -147,7 +120,7 @@ struct Params {
 
 @group(0) @binding(0) var<storage, read> positions: array<AtomPos>;
 @group(0) @binding(1) var<storage, read> rho: array<f32>;
-@group(0) @binding(2) var<storage, read> scale: array<f32>;
+@group(0) @binding(2) var<storage, read> descreen: array<f32>;
 @group(0) @binding(3) var<uniform> params: Params;
 @group(0) @binding(4) var<storage, read_write> output: array<f32>;
 
@@ -160,7 +133,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
 
     let rho_i = rho[i];
-    let or_i = max(rho_i - 0.009, 0.1);
+    let or_i = max(rho_i - 0.09, 0.1);
     let pos_i = positions[i];
     var integral: f32 = 0.0;
 
@@ -177,7 +150,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         if (r < 1e-10) {
             continue;
         }
-        let sr2 = max(rho[j] * scale[j] - 0.009, 0.1);
+        let sr2 = descreen[j];
         if (r + sr2 < or_i) {
             continue;
         }
@@ -202,7 +175,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     } else {
         born_r = 50.0;
     }
-    output[i] = max(born_r, rho_i);
+    output[i] = born_r;
 }
 "#;
 

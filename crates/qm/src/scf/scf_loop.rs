@@ -16,7 +16,9 @@ use super::constants::{
     DIIS_SUBSPACE_SIZE, HARTREE_TO_EV, SCF_DENSITY_THRESHOLD, SCF_ENERGY_THRESHOLD, SCF_MAX_ITER,
 };
 use super::core_matrices::{nuclear_repulsion_energy, CoreMatrices};
-use super::density_matrix::{build_density_matrix, density_rms_change};
+use super::density_matrix::{
+    apply_level_shift, build_density_matrix, density_rms_change, orbital_expectation_energies,
+};
 use super::diis::DiisAccelerator;
 use super::energy;
 use super::fock_matrix::build_fock_matrix;
@@ -90,10 +92,17 @@ pub fn run_scf(system: &MolecularSystem, config: &ScfConfig) -> ScfResult {
 /// # Errors
 ///
 /// Returns `Err` if the molecular system fails validation (mismatched atom
-/// count or a non-finite coordinate). A non-convergent SCF is *not* an
+/// count or a non-finite coordinate) or has an odd electron count. A non-convergent SCF is *not* an
 /// error: it is reported through [`ScfResult::converged`].
 pub fn try_run_scf(system: &MolecularSystem, config: &ScfConfig) -> Result<ScfResult, String> {
     system.validate_geometry()?;
+    // Doubly occupying n/2 orbitals would silently drop the unpaired electron.
+    let n_electrons = system.n_electrons();
+    if !n_electrons.is_multiple_of(2) {
+        return Err(format!(
+            "the restricted SCF is closed-shell but the system has {n_electrons} electrons; use run_uhf or run_rohf"
+        ));
+    }
     Ok(run_scf_impl(system, config))
 }
 
@@ -202,10 +211,9 @@ fn run_scf_impl(system: &MolecularSystem, config: &ScfConfig) -> ScfResult {
                 f_diag = f_diis;
             }
         }
+        let f_unshifted = (config.level_shift > 0.0).then(|| f_diag.clone());
         if config.level_shift > 0.0 {
-            for i in 0..f_diag.nrows() {
-                f_diag[(i, i)] += config.level_shift;
-            }
+            f_diag = apply_level_shift(&f_diag, s, &p, 2.0, config.level_shift);
         }
 
         // Diagonalize in orthogonal basis
@@ -227,6 +235,9 @@ fn run_scf_impl(system: &MolecularSystem, config: &ScfConfig) -> ScfResult {
         }
 
         c = back_transform(&c_ortho, &x);
+        if let Some(f) = &f_unshifted {
+            orbital_energies = orbital_expectation_energies(&c, f);
+        }
         let p_new = build_density_matrix(&c, n_occupied);
 
         if config.damping > 0.0 {
@@ -388,9 +399,8 @@ fn run_scf_with_fon(system: &MolecularSystem, config: &ScfConfig) -> ScfResult {
                 f_diag = f_diis;
             }
         }
-        for i in 0..f_diag.nrows() {
-            f_diag[(i, i)] += level_shift;
-        }
+        let f_unshifted = f_diag.clone();
+        f_diag = apply_level_shift(&f_diag, s, &p, 2.0, level_shift);
 
         let f_ortho = transform_to_orthogonal(&f_diag, &x);
         let eigen = f_ortho.symmetric_eigen();
@@ -403,13 +413,14 @@ fn run_scf_with_fon(system: &MolecularSystem, config: &ScfConfig) -> ScfResult {
         });
 
         for (new_idx, &old_idx) in indices.iter().enumerate() {
-            orbital_energies[new_idx] = eigen.eigenvalues[old_idx] - level_shift;
+            orbital_energies[new_idx] = eigen.eigenvalues[old_idx];
             for i in 0..n_basis {
                 c_ortho[(i, new_idx)] = eigen.eigenvectors[(i, old_idx)];
             }
         }
 
         c = back_transform(&c_ortho, &x);
+        orbital_energies = orbital_expectation_energies(&c, &f_unshifted);
 
         // FON density matrix
         let p_new = super::density_matrix::build_density_matrix_fon(

@@ -46,10 +46,10 @@ Non-polar only:
 
 ```json
 {
-  "energy_kcal_mol": -8.474218145319718,
-  "atom_contributions": [-8.948691836593833, 0.23661742828552476, 0.23785626298859033],
-  "atom_sasa": [53.90778214815562, 33.802489755074966, 33.97946614122719],
-  "total_sasa": 121.68973804445778
+  "energy_kcal_mol": -8.346330003081825,
+  "atom_contributions": [-8.837527962847325, 0.2440504365039182, 0.24714752326158215],
+  "atom_sasa": [53.23812025811642, 34.86434807198832, 35.30678903736888],
+  "total_sasa": 123.4092573674736
 }
 ```
 
@@ -57,10 +57,10 @@ With charges:
 
 ```json
 {
-  "electrostatic_energy_kcal_mol": -2.5785634795135834,
-  "nonpolar_energy_kcal_mol": -8.474218145319718,
-  "total_energy_kcal_mol": -11.052781624833301,
-  "born_radii": [1.7556277223840924, 1.7116973225275922, 1.7116973225275922],
+  "electrostatic_energy_kcal_mol": -4.742424636411698,
+  "nonpolar_energy_kcal_mol": -8.346330003081825,
+  "total_energy_kcal_mol": -13.088754639493523,
+  "born_radii": [1.4776592114935863, 1.2724685585099647, 1.2722091409049676],
   "charges": [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145],
   "solvent_dielectric": 78.5,
   "solute_dielectric": 1.0
@@ -73,15 +73,15 @@ All energies are in kcal/mol; radii are in Å and charges in e.
 
 The `alpb` command (feature `experimental-alpb`) uses the same HCT/OBC Born
 radii plus the ALPB correction factor and a cavity/non-polar term based on the
-surface tension. With the EEQ water charges above:
+surface tension. With the same water geometry (`embed("O", 42)`) and charges:
 
 ```json
 {
-  "alpb_factor": 0.9870459347975585,
-  "born_radii": [1.7555611083229967, 1.7117601396189632, 1.7117601396189632],
-  "electrostatic_energy": -2.5748203526184126,
-  "nonpolar_energy": 0.6060052641760819,
-  "total_energy": -1.9688150884423306
+  "alpb_factor": 0.9927734691268697,
+  "born_radii": [1.4776592114935863, 1.2724685585099647, 1.2722091409049676],
+  "electrostatic_energy": -4.70833768600558,
+  "nonpolar_energy": 0.6170462868373681,
+  "total_energy": -4.091291399168211
 }
 ```
 

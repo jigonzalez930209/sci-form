@@ -163,9 +163,10 @@ pub fn compute_band_structure(
     let mut bands = Vec::with_capacity(n_kpts);
     let mut high_sym = Vec::new();
 
+    let cells = build_cell_blocks(elements, positions, lattice);
     for (k_idx, kpt) in kpoints.iter().enumerate() {
         // Build H(k) and S(k) using Bloch phase factors
-        let (h_k, s_k) = build_bloch_matrices(elements, positions, lattice, &kpt.frac, n_basis);
+        let (h_k, s_k) = build_bloch_matrices(&cells, &kpt.frac);
 
         // Solve generalized eigenvalue problem H(k) C = S(k) C ε
         let eigenvalues = solve_generalized_eigen(&h_k, &s_k)?;
@@ -181,7 +182,11 @@ pub fn compute_band_structure(
     let fermi_energy = estimate_fermi_energy(&bands, n_occupied);
 
     // Compute band gaps
-    let (direct_gap, indirect_gap) = compute_band_gaps(&bands, n_occupied);
+    let (direct_gap, indirect_gap) = if n_electrons.is_multiple_of(2) {
+        compute_band_gaps(&bands, n_occupied)
+    } else {
+        (None, None) // the highest occupied band is half filled: a metal
+    };
 
     Ok(BandStructure {
         kpoints,
@@ -241,86 +246,100 @@ fn generate_kpath(path: &[([f64; 3], String)], n_per_segment: usize) -> Vec<KPoi
     kpoints
 }
 
-/// Build Bloch Hamiltonian and overlap matrices at k-point.
-fn build_bloch_matrices(
+/// Distance (Å) beyond which two atoms no longer overlap in the minimal basis.
+const OVERLAP_RANGE_ANGSTROM: f64 = 12.0;
+
+/// Real-space blocks `H(R)` and `S(R)` of the home cell with the cell at `R`.
+struct CellBlock {
+    r: [i32; 3],
+    h: DMatrix<f64>,
+    s: DMatrix<f64>,
+}
+
+/// Blocks for `R = 0` (first) and one of each `±R` pair within range; the
+/// other one is its transpose.
+fn build_cell_blocks(
     elements: &[u8],
     positions: &[[f64; 3]],
     lattice: &[[f64; 3]; 3],
-    k: &[f64; 3],
-    n_basis: usize,
-) -> (DMatrix<f64>, DMatrix<f64>) {
-    // For the R=0 image, use the standard EHT matrices
+) -> Vec<CellBlock> {
     let basis = crate::eht::basis::build_basis(elements, positions);
-    let s_0 = crate::eht::overlap::build_overlap_matrix(&basis);
-    let h_0 = crate::eht::hamiltonian::build_hamiltonian(&basis, &s_0, None);
+    let s = crate::eht::overlap::build_overlap_matrix(&basis);
+    let h = crate::eht::hamiltonian::build_hamiltonian(&basis, &s, None);
+    let mut blocks = vec![CellBlock { r: [0; 3], h, s }];
 
-    let n = n_basis.min(s_0.nrows());
+    // |n_i| ≤ (range + extent of the cell contents) / (spacing of the planes).
+    let a = nalgebra::Matrix3::from_fn(|row, col| lattice[row][col]);
+    let inverse = a.try_inverse().unwrap_or_else(nalgebra::Matrix3::zeros);
+    let distance = |p: &[f64; 3], q: &[f64; 3]| {
+        ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2) + (p[2] - q[2]).powi(2)).sqrt()
+    };
+    let extent = positions
+        .iter()
+        .flat_map(|p| positions.iter().map(move |q| distance(p, q)))
+        .fold(0.0, f64::max);
+    let reach: [i32; 3] = std::array::from_fn(|i| {
+        ((OVERLAP_RANGE_ANGSTROM + extent) * inverse.column(i).norm()).ceil() as i32
+    });
 
-    // Start with R=0 contribution (phase factor = 1 for k·0 = 0)
-    let mut h_k = DMatrix::zeros(n, n);
-    let mut s_k = DMatrix::zeros(n, n);
-
-    for i in 0..n {
-        for j in 0..n {
-            h_k[(i, j)] = h_0[(i, j)];
-            s_k[(i, j)] = s_0[(i, j)];
-        }
-    }
-
-    // Add contributions from nearest-neighbor cells R = ±a, ±b, ±c
-    let translations: Vec<[i32; 3]> = vec![
-        [1, 0, 0],
-        [-1, 0, 0],
-        [0, 1, 0],
-        [0, -1, 0],
-        [0, 0, 1],
-        [0, 0, -1],
-    ];
-
-    for r in &translations {
-        let phase = 2.0
-            * std::f64::consts::PI
-            * (k[0] * r[0] as f64 + k[1] * r[1] as f64 + k[2] * r[2] as f64);
-        let cos_phase = phase.cos();
-
-        // Build translated positions
-        let translated: Vec<[f64; 3]> = positions
-            .iter()
-            .map(|p| {
-                [
-                    p[0] + r[0] as f64 * lattice[0][0]
-                        + r[1] as f64 * lattice[1][0]
-                        + r[2] as f64 * lattice[2][0],
-                    p[1] + r[0] as f64 * lattice[0][1]
-                        + r[1] as f64 * lattice[1][1]
-                        + r[2] as f64 * lattice[2][1],
-                    p[2] + r[0] as f64 * lattice[0][2]
-                        + r[1] as f64 * lattice[1][2]
-                        + r[2] as f64 * lattice[2][2],
-                ]
-            })
-            .collect();
-
-        // Build inter-cell overlap using combined basis
-        let basis_r = crate::eht::basis::build_basis(elements, &translated);
-        // Compute cross-overlap S_{0R} by building overlap of combined [basis, basis_r]
-        // and extracting the off-diagonal block
-        let mut combined = basis.clone();
-        combined.extend_from_slice(&basis_r);
-        let s_combined = crate::eht::overlap::build_overlap_matrix(&combined);
-        let s_r = s_combined.view((0, n), (n, basis_r.len())).clone_owned();
-        let h_r = build_intercell_hamiltonian(&basis, &basis_r, &s_r);
-
-        let nr = n.min(s_r.nrows()).min(s_r.ncols());
-        for i in 0..nr {
-            for j in 0..nr {
-                h_k[(i, j)] += cos_phase * h_r[(i, j)];
-                s_k[(i, j)] += cos_phase * s_r[(i, j)];
+    for n0 in 0..=reach[0] {
+        for n1 in -reach[1]..=reach[1] {
+            for n2 in -reach[2]..=reach[2] {
+                let r = [n0, n1, n2];
+                if r <= [0, 0, 0] {
+                    continue; // lexicographic: keeps one of ±R
+                }
+                let translated: Vec<[f64; 3]> = positions
+                    .iter()
+                    .map(|p| {
+                        std::array::from_fn(|d| {
+                            p[d] + (0..3).map(|i| r[i] as f64 * lattice[i][d]).sum::<f64>()
+                        })
+                    })
+                    .collect();
+                if positions.iter().all(|p| {
+                    translated
+                        .iter()
+                        .all(|q| distance(p, q) > OVERLAP_RANGE_ANGSTROM)
+                }) {
+                    continue;
+                }
+                let basis_r = crate::eht::basis::build_basis(elements, &translated);
+                let s = crate::eht::overlap::build_cross_overlap(&basis, &basis_r);
+                let h = build_intercell_hamiltonian(&basis, &basis_r, &s);
+                blocks.push(CellBlock { r, h, s });
             }
         }
     }
+    blocks
+}
 
-    (h_k, s_k)
+/// Bloch sums `H(k)` and `S(k)`.
+///
+/// They are complex Hermitian, `M = A + iB`. Each is returned as the real
+/// symmetric matrix `[[A, −B], [B, A]]`, which has the same eigenvalues, every
+/// one of them twice.
+fn build_bloch_matrices(cells: &[CellBlock], k: &[f64; 3]) -> (DMatrix<f64>, DMatrix<f64>) {
+    let n = cells[0].s.nrows();
+    let bloch_sum = |block: fn(&CellBlock) -> &DMatrix<f64>| {
+        let mut a = block(&cells[0]).clone();
+        let mut b = DMatrix::zeros(n, n);
+        for cell in &cells[1..] {
+            let phase =
+                2.0 * std::f64::consts::PI * (0..3).map(|i| k[i] * cell.r[i] as f64).sum::<f64>();
+            let m = block(cell);
+            let mt = m.transpose();
+            a += (m + &mt) * phase.cos();
+            b += (m - &mt) * phase.sin();
+        }
+        let mut out = DMatrix::zeros(2 * n, 2 * n);
+        out.view_mut((0, 0), (n, n)).copy_from(&a);
+        out.view_mut((n, n), (n, n)).copy_from(&a);
+        out.view_mut((0, n), (n, n)).copy_from(&(-&b));
+        out.view_mut((n, 0), (n, n)).copy_from(&b);
+        out
+    };
+    (bloch_sum(|cell| &cell.h), bloch_sum(|cell| &cell.s))
 }
 
 /// Build inter-cell Hamiltonian using Wolfsberg-Helmholz approximation.
@@ -346,6 +365,9 @@ fn build_intercell_hamiltonian(
 }
 
 /// Solve generalized eigenvalue problem H C = S C ε via Löwdin orthogonalization.
+///
+/// `h` and `s` are the doubled real matrices of [`build_bloch_matrices`]; each
+/// eigenvalue is returned once.
 fn solve_generalized_eigen(h: &DMatrix<f64>, s: &DMatrix<f64>) -> Result<Vec<f64>, String> {
     let n = h.nrows();
     if n == 0 {
@@ -357,13 +379,16 @@ fn solve_generalized_eigen(h: &DMatrix<f64>, s: &DMatrix<f64>) -> Result<Vec<f64
     let mut s_inv_sqrt = DMatrix::zeros(n, n);
 
     for (i, &eval) in s_eigen.eigenvalues.iter().enumerate() {
-        if eval > 1e-8 {
-            let inv_sqrt = 1.0 / eval.sqrt();
-            for j in 0..n {
-                for k in 0..n {
-                    s_inv_sqrt[(j, k)] +=
-                        inv_sqrt * s_eigen.eigenvectors[(j, i)] * s_eigen.eigenvectors[(k, i)];
-                }
+        if eval <= 1e-8 {
+            return Err(format!(
+                "the overlap matrix is singular at this k-point (eigenvalue {eval:.2e})"
+            ));
+        }
+        let inv_sqrt = 1.0 / eval.sqrt();
+        for j in 0..n {
+            for k in 0..n {
+                s_inv_sqrt[(j, k)] +=
+                    inv_sqrt * s_eigen.eigenvectors[(j, i)] * s_eigen.eigenvectors[(k, i)];
             }
         }
     }
@@ -375,7 +400,7 @@ fn solve_generalized_eigen(h: &DMatrix<f64>, s: &DMatrix<f64>) -> Result<Vec<f64
     let mut eigenvalues: Vec<f64> = eigen.eigenvalues.iter().copied().collect();
     eigenvalues.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
 
-    Ok(eigenvalues)
+    Ok(eigenvalues.into_iter().step_by(2).collect())
 }
 
 /// Estimate Fermi energy from band eigenvalues.
@@ -451,6 +476,59 @@ fn compute_band_gaps(bands: &[Vec<f64>], n_occupied: usize) -> (Option<f64>, Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Zone folding: the Γ point of an N-fold supercell holds exactly the
+    /// primitive bands at k = 0, 1/N, …, (N−1)/N. The chain has no inversion
+    /// centre, so the bands at k = ±1/4 need the imaginary part of H(k).
+    #[test]
+    fn supercell_gamma_folds_the_primitive_bands() {
+        let a = 2.4;
+        let elements = [8u8, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.97, 0.3, 0.0]];
+        let primitive = [[a, 0.0, 0.0], [0.0, 30.0, 0.0], [0.0, 0.0, 30.0]];
+        let cells = build_cell_blocks(&elements, &positions, &primitive);
+        let mut folded: Vec<f64> = (0..4)
+            .flat_map(|i| {
+                let (h, s) = build_bloch_matrices(&cells, &[i as f64 / 4.0, 0.0, 0.0]);
+                solve_generalized_eigen(&h, &s).unwrap()
+            })
+            .collect();
+        folded.sort_by(f64::total_cmp);
+
+        let big_elements = elements.repeat(4);
+        let big_positions: Vec<[f64; 3]> = (0..4)
+            .flat_map(|i| positions.map(|p| [p[0] + i as f64 * a, p[1], p[2]]))
+            .collect();
+        let big = [[4.0 * a, 0.0, 0.0], primitive[1], primitive[2]];
+        let cells = build_cell_blocks(&big_elements, &big_positions, &big);
+        let (h, s) = build_bloch_matrices(&cells, &[0.0; 3]);
+        let supercell = solve_generalized_eigen(&h, &s).unwrap();
+
+        assert_eq!(folded.len(), supercell.len());
+        for (x, y) in folded.iter().zip(&supercell) {
+            assert!((x - y).abs() < 1e-6, "{x} vs {y}");
+        }
+    }
+
+    /// Graphene is gapless at K, which needs all six neighbouring cells.
+    #[test]
+    fn graphene_has_a_dirac_point_at_k() {
+        let a = 2.46;
+        let h = a * 3f64.sqrt() / 2.0;
+        let lattice = [[a, 0.0, 0.0], [-0.5 * a, h, 0.0], [0.0, 0.0, 20.0]];
+        let positions = [[0.0, 0.0, 0.0], [0.0, a / 3f64.sqrt(), 0.0]];
+        let config = BandStructureConfig {
+            n_kpoints_per_segment: 4,
+            path: vec![
+                ([0.0; 3], "Γ".to_string()),
+                ([1.0 / 3.0, 1.0 / 3.0, 0.0], "K".to_string()),
+            ],
+        };
+        let result = compute_band_structure(&[6, 6], &positions, &lattice, &config, 8).unwrap();
+        let at_k = result.bands.last().unwrap();
+        assert!((at_k[4] - at_k[3]).abs() < 1e-6, "{at_k:?}");
+        assert!(result.bands[0][4] - result.bands[0][3] > 1.0);
+    }
 
     #[test]
     fn test_generate_kpath() {

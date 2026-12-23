@@ -10,8 +10,13 @@
 //! the ring-closure digits are handed out in the order in which the ring
 //! closures are opened in the output string and every ring-closure bond is
 //! written at a deterministic position.
+//!
+//! The strings describe the connectivity only, like RDKit's
+//! `MolToSmiles(isomericSmiles=False)`: stereochemistry and isotopes are not
+//! written, so stereoisomers share one canonical SMILES.
 
 use crate::graph::{BondOrder, Molecule};
+use crate::smiles::implicit_hydrogens;
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use std::collections::{HashMap, HashSet};
@@ -19,7 +24,8 @@ use std::collections::{HashMap, HashSet};
 /// Generate a canonical SMILES string for a molecule.
 ///
 /// Uses Morgan-like invariants to produce a deterministic atom ordering,
-/// then performs DFS traversal to build the SMILES string.
+/// then performs DFS traversal to build the SMILES string. Stereochemistry and
+/// isotopes are not written.
 pub fn to_canonical_smiles(mol: &Molecule) -> String {
     let n = mol.graph.node_count();
     if n == 0 {
@@ -442,7 +448,7 @@ fn is_aromatic_organic(mol: &Molecule, idx: NodeIndex) -> bool {
         .graph
         .edges(idx)
         .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-    has_aromatic && matches!(atom.element, 6 | 7 | 8 | 16)
+    has_aromatic && matches!(atom.element, 5 | 6 | 7 | 8 | 15 | 16 | 33 | 34 | 52)
 }
 
 /// Canonical key of an undirected bond.
@@ -504,11 +510,9 @@ struct SmilesWriter<'a> {
 impl SmilesWriter<'_> {
     /// Write the symbol of one atom.
     ///
-    /// Charged atoms and aromatic heteroatoms with an explicit hydrogen are
-    /// written as bracket atoms (`[O-]`, `[N+]`, `[nH]`, …): the charge and
-    /// the hydrogen count cannot be inferred from the valence rules and
-    /// would otherwise be lost, so the SMILES would describe a different
-    /// molecule.
+    /// An atom is written in brackets when it is charged, when it is outside
+    /// the organic subset, or when the reader would give it another number of
+    /// hydrogens (`[nH]`, radicals, ...).
     fn write_atom_symbol(&mut self, idx: NodeIndex) {
         let atom = &self.mol.graph[idx];
         let z = atom.element;
@@ -520,11 +524,20 @@ impl SmilesWriter<'_> {
             .filter(|nb| self.mol.graph[*nb].element == 1)
             .count();
         let charge = atom.formal_charge;
-        // Bracket atoms carry an explicit hydrogen count and no implicit
-        // hydrogens.  Dropping the brackets would let the SMILES reader
-        // re-introduce implicit hydrogens, changing the species (for example
-        // HO2 -> H2O2 or CH3 -> CH4), so they are always preserved.
-        let needs_bracket = charge != 0 || (aromatic && z != 6 && n_h > 0) || atom.no_implicit_h;
+        let used: u8 = self
+            .mol
+            .graph
+            .edges(idx)
+            .filter(|e| self.mol.graph[e.target()].element != 1)
+            .map(|e| match e.weight().order {
+                BondOrder::Double => 2,
+                BondOrder::Triple => 3,
+                _ => 1,
+            })
+            .sum();
+        let organic = matches!(z, 5..=9 | 15..=17 | 35 | 53);
+        let needs_bracket =
+            charge != 0 || !organic || n_h != usize::from(implicit_hydrogens(z, used, aromatic));
 
         let symbol = element_symbol(z);
         if !needs_bracket {
@@ -548,13 +561,10 @@ impl SmilesWriter<'_> {
             self.smiles.push('H');
             self.smiles.push_str(&n_h.to_string());
         }
-        if charge > 0 {
-            for _ in 0..charge {
-                self.smiles.push('+');
-            }
-        } else if charge < 0 {
-            for _ in 0..(-charge) {
-                self.smiles.push('-');
+        if charge != 0 {
+            self.smiles.push(if charge > 0 { '+' } else { '-' });
+            if charge.unsigned_abs() > 1 {
+                self.smiles.push_str(&charge.unsigned_abs().to_string());
             }
         }
         self.smiles.push(']');
@@ -597,24 +607,28 @@ impl SmilesWriter<'_> {
         // Ring closures: the first end that is written *opens* the closure
         // and takes the next free digit, the second end closes it.
         let partners = self.ring_partners(node);
-        let mut digits: Vec<u32> = Vec::with_capacity(partners.len());
+        let mut digits: Vec<(u32, Option<usize>)> = Vec::with_capacity(partners.len());
         for other in partners {
             let key = bond_key(node, other);
             if visited[other] {
                 // Closing end: reuse the digit of the opening end.
                 if let Some(&num) = self.ring_numbers.get(&key) {
-                    digits.push(num);
+                    digits.push((num, None));
                 }
             } else {
                 // Opening end: hand out the next digit.
                 let num = self.next_ring_num;
                 self.next_ring_num += 1;
                 self.ring_numbers.insert(key, num);
-                digits.push(num);
+                digits.push((num, Some(other)));
             }
         }
         digits.sort_unstable();
-        for num in digits {
+        for (num, opens_to) in digits {
+            // The bond order is written once, at the opening end.
+            if let Some(other) = opens_to {
+                self.write_bond_symbol(node, other);
+            }
             if num < 10 {
                 self.smiles.push(char::from(b'0' + num as u8));
             } else {
@@ -780,6 +794,38 @@ mod tests {
             "Should contain double bond: {}",
             smiles
         );
+    }
+
+    /// The string describes the same graph as its input: reading it back and
+    /// writing it again gives the same string, and Kekulé, aromatic and
+    /// reordered inputs agree.
+    #[test]
+    fn canonical_smiles_keeps_the_molecule() {
+        for group in [
+            &["C1=CC=CC=CC=C1", "C=1C=CC=CC=CC=1"][..],
+            &["C1=CON=N1", "c1conn1", "n1nocc1"],
+            &["C1CC=CC1", "C1=CCCC1", "C=1CCCC1"],
+            &["C1=CC=C2C(=C1)C=CN2", "c1ccc2c(c1)cc[nH]2"],
+            &["O=S(=O)(C)C", "CS(C)(=O)=O"],
+            &["c1cc[se]c1", "C1=C[Se]C=C1"],
+            &["[NH2]C", "NC"],
+            &[
+                "[O-][Cl+3]([O-])([O-])[O-]",
+                "[Cl+++]([O-])([O-])([O-])[O-]",
+            ],
+        ] {
+            let canonical = |s: &str| to_canonical_smiles(&Molecule::from_smiles(s).unwrap());
+            let first = canonical(group[0]);
+            assert_eq!(canonical(&first), first);
+            let sizes = |s: &str| {
+                let mol = Molecule::from_smiles(s).unwrap();
+                (mol.graph.node_count(), mol.graph.edge_count())
+            };
+            for other in group {
+                assert_eq!(canonical(other), first, "{other}");
+                assert_eq!(sizes(other), sizes(&first), "{other} -> {first}");
+            }
+        }
     }
 
     #[test]

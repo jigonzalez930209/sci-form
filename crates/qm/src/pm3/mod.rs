@@ -37,7 +37,7 @@ pub mod solver;
 
 pub use gradients::{compute_pm3_gradient, Pm3GradientResult};
 pub use params::{get_pm3_params, is_pm3_supported, pm3_method, Pm3Method, Pm3Params};
-pub use solver::{solve_pm3, Pm3Result};
+pub use solver::{solve_pm3, solve_pm3_with_charge, Pm3Result};
 
 /// Temporary probe for the faithful PM3 solver (validation harness).
 ///

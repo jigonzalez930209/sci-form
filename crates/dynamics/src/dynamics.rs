@@ -224,22 +224,129 @@ fn sample_standard_normal(rng: &mut StdRng) -> f64 {
     (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
 }
 
+/// Remove the centre-of-mass translation and the rigid rotation from a flat
+/// velocity array and return the number of degrees of freedom left.
+///
+/// Internal forces conserve the total linear and angular momentum, so an
+/// isolated molecule keeps whatever rigid motion the random initial velocities
+/// contain. Counting `3N − 6` (`3N − 5` when linear) degrees of freedom is only
+/// right once that motion is gone. A single atom keeps its three translations.
+pub(crate) fn remove_rigid_body_motion(v: &mut [f64], x: &[f64], masses_amu: &[f64]) -> usize {
+    use nalgebra::{Matrix3, SymmetricEigen, Vector3};
+    let n = masses_amu.len();
+    if n < 2 {
+        return 3 * n;
+    }
+    let total: f64 = masses_amu.iter().sum();
+    let get = |a: &[f64], i: usize| Vector3::new(a[3 * i], a[3 * i + 1], a[3 * i + 2]);
+    let (mut com, mut v_com) = (Vector3::zeros(), Vector3::zeros());
+    for (i, &m) in masses_amu.iter().enumerate() {
+        com += get(x, i) * (m / total);
+        v_com += get(v, i) * (m / total);
+    }
+    let mut angular = Vector3::zeros();
+    let mut inertia = Matrix3::zeros();
+    for (i, &m) in masses_amu.iter().enumerate() {
+        let r = get(x, i) - com;
+        angular += r.cross(&(get(v, i) - v_com)) * m;
+        inertia += (Matrix3::identity() * r.norm_squared() - r * r.transpose()) * m;
+    }
+    // Pseudo-inverse: a linear molecule has no rotation about its own axis.
+    let eigen = SymmetricEigen::new(inertia);
+    let largest = eigen.eigenvalues.max();
+    let mut omega = Vector3::zeros();
+    let mut rotations = 0;
+    for k in 0..3 {
+        if eigen.eigenvalues[k] > 1e-6 * largest {
+            let axis: Vector3<f64> = eigen.eigenvectors.column(k).into();
+            omega += axis * (axis.dot(&angular) / eigen.eigenvalues[k]);
+            rotations += 1;
+        }
+    }
+    for i in 0..n {
+        let rigid = v_com + omega.cross(&(get(x, i) - com));
+        for d in 0..3 {
+            v[3 * i + d] -= rigid[d];
+        }
+    }
+    3 * n - 3 - rotations
+}
+
+/// Draw Maxwell-Boltzmann velocities (Å/fs) without rigid-body motion.
+///
+/// Returns the velocities and the number of degrees of freedom they carry.
+fn thermal_velocities(
+    rng: &mut StdRng,
+    x: &[f64],
+    masses_amu: &[f64],
+    temperature_k: f64,
+) -> (Vec<f64>, usize) {
+    let mut v = Vec::with_capacity(3 * masses_amu.len());
+    for &m in masses_amu {
+        let sigma = ((R_GAS_KCAL_MOLK * temperature_k) / (m * AMU_ANGFS2_TO_KCAL_MOL)).sqrt();
+        for _ in 0..3 {
+            v.push(sigma * sample_standard_normal(rng));
+        }
+    }
+    let dof = remove_rigid_body_motion(&mut v, x, masses_amu);
+    (v, dof)
+}
+
 fn kinetic_energy_and_temperature(
     velocities: &[f64],
     masses_amu: &[f64],
-    n_atoms: usize,
+    dof: usize,
 ) -> (f64, f64) {
-    let mut ke = 0.0;
-    for i in 0..n_atoms {
-        let vx = velocities[3 * i];
-        let vy = velocities[3 * i + 1];
-        let vz = velocities[3 * i + 2];
-        let v2 = vx * vx + vy * vy + vz * vz;
-        ke += 0.5 * masses_amu[i] * v2 * AMU_ANGFS2_TO_KCAL_MOL;
-    }
-    let dof = (3 * n_atoms).saturating_sub(6).max(1) as f64;
-    let t = 2.0 * ke / (dof * R_GAS_KCAL_MOLK);
+    let ke = masses_amu
+        .iter()
+        .zip(velocities.chunks_exact(3))
+        .map(|(m, v)| 0.5 * m * (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) * AMU_ANGFS2_TO_KCAL_MOL)
+        .sum::<f64>();
+    let t = 2.0 * ke / (dof.max(1) as f64 * R_GAS_KCAL_MOLK);
     (ke, t)
+}
+
+/// One Nosé–Hoover-chain half step (Martyna–Tuckerman–Klein).
+///
+/// Propagates the thermostat velocities `v_xi` (1/fs) by `dt/2`, using the
+/// kinetic energy `ke` (kcal/mol), and returns the factor by which the particle
+/// velocities must be scaled. `q` holds the thermostat masses in
+/// kcal/mol·fs², `kt` is in kcal/mol. Any chain length ≥ 1 is valid.
+fn nose_hoover_half_step(
+    ke: f64,
+    dof: f64,
+    kt: f64,
+    q: &[f64],
+    v_xi: &mut [f64],
+    dt_fs: f64,
+) -> f64 {
+    let m = v_xi.len();
+    let (dt2, dt4, dt8) = (0.5 * dt_fs, 0.25 * dt_fs, 0.125 * dt_fs);
+    let force = |j: usize, v_xi: &[f64], ke: f64| {
+        if j == 0 {
+            (2.0 * ke - dof * kt) / q[0]
+        } else {
+            (q[j - 1] * v_xi[j - 1] * v_xi[j - 1] - kt) / q[j]
+        }
+    };
+    let update = |j: usize, v_xi: &mut [f64], ke: f64| {
+        let damping = if j + 1 < m {
+            (-v_xi[j + 1] * dt8).exp()
+        } else {
+            1.0
+        };
+        let g = force(j, v_xi, ke);
+        v_xi[j] = (v_xi[j] * damping + g * dt4) * damping;
+    };
+    for j in (0..m).rev() {
+        update(j, v_xi, ke);
+    }
+    let scale = (-v_xi[0] * dt2).exp();
+    let ke_scaled = ke * scale * scale;
+    for j in 0..m {
+        update(j, v_xi, ke_scaled);
+    }
+    scale
 }
 
 /// Run short exploratory molecular dynamics using Velocity Verlet and optional Berendsen NVT.
@@ -316,19 +423,13 @@ pub fn simulate_velocity_verlet_uff(
 
     let mut rng = StdRng::seed_from_u64(seed);
     let mut v = vec![0.0f64; n_atoms * 3];
+    let mut dof = (3 * n_atoms).saturating_sub(6).max(1);
 
     if let Some((target_temp_k, _tau_fs)) = target_temp_and_tau {
-        for i in 0..n_atoms {
-            let sigma = ((R_GAS_KCAL_MOLK * target_temp_k)
-                / (masses_amu[i] * AMU_ANGFS2_TO_KCAL_MOL))
-                .sqrt();
-            v[3 * i] = sigma * sample_standard_normal(&mut rng);
-            v[3 * i + 1] = sigma * sample_standard_normal(&mut rng);
-            v[3 * i + 2] = sigma * sample_standard_normal(&mut rng);
-        }
+        (v, dof) = thermal_velocities(&mut rng, &x, &masses_amu, target_temp_k);
     }
 
-    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
     let mut frames = vec![MdFrame {
         step: 0,
         time_fs: 0.0,
@@ -365,7 +466,7 @@ pub fn simulate_velocity_verlet_uff(
             v[i] += 0.5 * (a[i] + a_new[i]) * dt_fs;
         }
 
-        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
         if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
             let tau = tau_fs.max(1e-6);
             let lambda = (1.0 + (dt_fs / tau) * (target_temp_k / temp_k.max(1e-6) - 1.0)).sqrt();
@@ -373,7 +474,7 @@ pub fn simulate_velocity_verlet_uff(
             for vi in &mut v {
                 *vi *= lambda;
             }
-            let kt = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+            let kt = kinetic_energy_and_temperature(&v, &masses_amu, dof);
             ke = kt.0;
             temp_k = kt.1;
         }
@@ -672,6 +773,14 @@ fn neb_numerical_gradient(
     Ok(e0)
 }
 
+/// Net formal charge of a parsed molecule, in units of `e`.
+fn net_formal_charge(mol: &crate::graph::Molecule) -> i32 {
+    mol.graph
+        .node_weights()
+        .map(|atom| i32::from(atom.formal_charge))
+        .sum()
+}
+
 /// Energy (kcal/mol) of one geometry with any NEB backend, **without** a gradient.
 ///
 /// HF-3c gradients are central differences (`6·N` extra SCF runs). PM3, GFN1
@@ -687,7 +796,11 @@ pub fn neb_energy_kcal(
     let positions = || -> Vec<[f64; 3]> { coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect() };
     match backend {
         NebBackend::Pm3 => {
-            Ok(crate::pm3::solve_pm3(elements, &positions())?.total_energy * EV_TO_KCAL_MOL)
+            let charge = net_formal_charge(mol);
+            Ok(
+                crate::pm3::solve_pm3_with_charge(elements, &positions(), charge)?.total_energy
+                    * EV_TO_KCAL_MOL,
+            )
         }
         NebBackend::Gfn1 | NebBackend::Gfn2 | NebBackend::Hf3c => {
             neb_point_energy_kcal(backend, elements, coords)
@@ -735,7 +848,11 @@ pub fn neb_energy_and_gradient(
         }
         NebBackend::Pm3 => {
             let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-            let r = crate::pm3::gradients::compute_pm3_gradient(elements, &positions)?;
+            let r = crate::pm3::gradients::compute_pm3_gradient_with_charge(
+                elements,
+                &positions,
+                net_formal_charge(mol),
+            )?;
             let energy_kcal = r.energy * EV_TO_KCAL_MOL;
             for (a, g) in r.gradients.iter().enumerate() {
                 for d in 0..3 {
@@ -1042,7 +1159,10 @@ pub fn compute_backend_energy_and_gradients(
         }
         MdBackend::Pm3 => {
             let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-            let grad_result = crate::pm3::gradients::compute_pm3_gradient(elements, &positions)?;
+            let charge = net_formal_charge(&crate::graph::Molecule::from_smiles(smiles)?);
+            let grad_result = crate::pm3::gradients::compute_pm3_gradient_with_charge(
+                elements, &positions, charge,
+            )?;
             // PM3 gradient returns eV/Å; convert to kcal/mol/Å
             let energy_kcal = grad_result.energy * 23.0605;
             for (a, g) in grad_result.gradients.iter().enumerate() {
@@ -1157,19 +1277,13 @@ pub fn simulate_velocity_verlet(
 
     let mut rng = StdRng::seed_from_u64(seed);
     let mut v = vec![0.0f64; n_atoms * 3];
+    let mut dof = (3 * n_atoms).saturating_sub(6).max(1);
 
     if let Some((target_temp_k, _)) = target_temp_and_tau {
-        for i in 0..n_atoms {
-            let sigma = ((R_GAS_KCAL_MOLK * target_temp_k)
-                / (masses_amu[i] * AMU_ANGFS2_TO_KCAL_MOL))
-                .sqrt();
-            v[3 * i] = sigma * sample_standard_normal(&mut rng);
-            v[3 * i + 1] = sigma * sample_standard_normal(&mut rng);
-            v[3 * i + 2] = sigma * sample_standard_normal(&mut rng);
-        }
+        (v, dof) = thermal_velocities(&mut rng, &x, &masses_amu, target_temp_k);
     }
 
-    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
     let mut frames = vec![MdFrame {
         step: 0,
         time_fs: 0.0,
@@ -1206,7 +1320,7 @@ pub fn simulate_velocity_verlet(
             v[i] += 0.5 * (a[i] + a_new[i]) * dt_fs;
         }
 
-        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
         if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
             let tau = tau_fs.max(1e-6);
             let lambda = (1.0 + (dt_fs / tau) * (target_temp_k / temp_k.max(1e-6) - 1.0)).sqrt();
@@ -1214,7 +1328,7 @@ pub fn simulate_velocity_verlet(
             for vi in &mut v {
                 *vi *= lambda;
             }
-            let kt = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+            let kt = kinetic_energy_and_temperature(&v, &masses_amu, dof);
             ke = kt.0;
             temp_k = kt.1;
         }
@@ -1292,11 +1406,13 @@ pub fn simulate_nose_hoover(
     if coords.len() != n_atoms * 3 {
         return Err("coords length mismatch".to_string());
     }
+    if !thermostat_mass.is_finite() || thermostat_mass <= 0.0 {
+        return Err(format!(
+            "thermostat_mass must be finite and > 0 (got {thermostat_mass})"
+        ));
+    }
 
     let masses_amu: Vec<f64> = elements.iter().map(|&z| atomic_mass_amu(z)).collect();
-    let dof = (3 * n_atoms).saturating_sub(6).max(1) as f64;
-    let target_ke = 0.5 * dof * R_GAS_KCAL_MOLK * target_temp_k;
-
     let mut x = coords.to_vec();
     let mut grad = vec![0.0f64; n_atoms * 3];
     let mut potential =
@@ -1306,22 +1422,15 @@ pub fn simulate_nose_hoover(
     }
 
     let mut rng = StdRng::seed_from_u64(seed);
-    let mut v = vec![0.0f64; n_atoms * 3];
-    for i in 0..n_atoms {
-        let sigma =
-            ((R_GAS_KCAL_MOLK * target_temp_k) / (masses_amu[i] * AMU_ANGFS2_TO_KCAL_MOL)).sqrt();
-        v[3 * i] = sigma * sample_standard_normal(&mut rng);
-        v[3 * i + 1] = sigma * sample_standard_normal(&mut rng);
-        v[3 * i + 2] = sigma * sample_standard_normal(&mut rng);
-    }
+    let (mut v, dof) = thermal_velocities(&mut rng, &x, &masses_amu, target_temp_k);
 
-    // Nosé-Hoover chain variables
+    // Thermostat velocities (1/fs) and masses (kcal/mol·fs²) of the chain.
     let chain_len = chain_length.max(1);
-    let q = vec![thermostat_mass; chain_len]; // thermostat masses
-    let mut xi = vec![0.0f64; chain_len]; // thermostat positions
-    let mut v_xi = vec![0.0f64; chain_len]; // thermostat velocities
+    let kt = R_GAS_KCAL_MOLK * target_temp_k;
+    let q = vec![thermostat_mass; chain_len];
+    let mut v_xi = vec![0.0f64; chain_len];
 
-    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
     let mut frames = vec![MdFrame {
         step: 0,
         time_fs: 0.0,
@@ -1331,57 +1440,10 @@ pub fn simulate_nose_hoover(
         temperature_k: t0,
     }];
 
-    let dt2 = dt_fs * 0.5;
-    let dt4 = dt_fs * 0.25;
-
     for step in 1..=n_steps {
-        let (ke, _) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
-
-        // Nosé-Hoover chain: propagate thermostat (Yoshida-Suzuki-like)
-        // Force on first thermostat
-        let mut g_xi = vec![0.0f64; chain_len];
-        g_xi[0] = (2.0 * ke - 2.0 * target_ke) / q[0];
-        for j in 1..chain_len {
-            g_xi[j] =
-                (q[j - 1] * v_xi[j - 1] * v_xi[j - 1] - R_GAS_KCAL_MOLK * target_temp_k) / q[j];
-        }
-
-        // Update thermostat velocities (outside-in)
-        if chain_len > 1 {
-            v_xi[chain_len - 1] += g_xi[chain_len - 1] * dt4;
-        }
-        for j in (0..chain_len.saturating_sub(1)).rev() {
-            let exp_factor = (-v_xi[j + 1] * dt4).exp();
-            v_xi[j] = v_xi[j] * exp_factor + g_xi[j] * dt4;
-        }
-
-        // Scale velocities
-        let scale = (-v_xi[0] * dt2).exp();
-        for vi in v.iter_mut() {
-            *vi *= scale;
-        }
-
-        // Update thermostat positions
-        for j in 0..chain_len {
-            xi[j] += v_xi[j] * dt2;
-        }
-
-        // Recompute KE after scaling
-        let (ke_scaled, _) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
-        g_xi[0] = (2.0 * ke_scaled - 2.0 * target_ke) / q[0];
-
-        // Update thermostat velocities again (inside-out)
-        for j in 0..chain_len.saturating_sub(1) {
-            let exp_factor = (-v_xi[j + 1] * dt4).exp();
-            v_xi[j] = v_xi[j] * exp_factor + g_xi[j] * dt4;
-        }
-        if chain_len > 1 {
-            // Recompute force on last thermostat
-            g_xi[chain_len - 1] = (q[chain_len - 2] * v_xi[chain_len - 2] * v_xi[chain_len - 2]
-                - R_GAS_KCAL_MOLK * target_temp_k)
-                / q[chain_len - 1];
-            v_xi[chain_len - 1] += g_xi[chain_len - 1] * dt4;
-        }
+        let (ke, _) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
+        let scale = nose_hoover_half_step(ke, dof as f64, kt, &q, &mut v_xi, dt_fs);
+        v.iter_mut().for_each(|value| *value *= scale);
 
         // Velocity Verlet: half-step velocity
         for i in 0..n_atoms {
@@ -1407,7 +1469,11 @@ pub fn simulate_nose_hoover(
             }
         }
 
-        let (ke_final, temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, n_atoms);
+        let (ke, _) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
+        let scale = nose_hoover_half_step(ke, dof as f64, kt, &q, &mut v_xi, dt_fs);
+        v.iter_mut().for_each(|value| *value *= scale);
+
+        let (ke_final, temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
 
         if !x.iter().all(|v| v.is_finite()) || !potential.is_finite() {
             return Err(format!("NH-MD diverged at step {}", step));
@@ -1655,9 +1721,20 @@ fn rotate_to_align(coords: &mut [f64], from: [f64; 3], to: [f64; 3]) {
         if cos_a > 0.0 {
             return; // already aligned
         }
-        // Anti-aligned: reflect through a perpendicular plane
-        for i in (0..coords.len()).step_by(3) {
-            coords[i] = -coords[i];
+        // Anti-aligned: half turn about any axis u perpendicular to `from`,
+        // x → 2(u·x)u − x. Negating one component would mirror the molecule.
+        let u = if fx.abs() < 0.9 {
+            [0.0, fz, -fy] // from × x̂
+        } else {
+            [-fz, 0.0, fx] // from × ŷ
+        };
+        let norm = (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]).sqrt();
+        let u = u.map(|value| value / norm);
+        for atom in coords.chunks_exact_mut(3) {
+            let dot = u[0] * atom[0] + u[1] * atom[1] + u[2] * atom[2];
+            for d in 0..3 {
+                atom[d] = 2.0 * dot * u[d] - atom[d];
+            }
         }
         return;
     }
@@ -2790,7 +2867,91 @@ pub fn compute_reaction_dynamics(
 
 #[cfg(test)]
 mod tests {
-    use super::atomic_mass_amu;
+    use super::*;
+
+    #[test]
+    fn rigid_body_motion_is_removed_and_counted() {
+        let water = [0.0, 0.0, 0.0, 0.96, 0.0, 0.0, -0.24, 0.93, 0.1];
+        let co2 = [0.0, 0.0, 0.0, 1.16, 0.0, 0.0, -1.16, 0.0, 0.0];
+        for (x, masses, dof) in [
+            (&water[..], &[16.0, 1.0, 1.0][..], 3),
+            (&co2[..], &[12.0, 16.0, 16.0][..], 4),
+            (&co2[..6], &[12.0, 16.0][..], 1),
+            (&co2[..3], &[12.0][..], 3),
+        ] {
+            let mut rng = StdRng::seed_from_u64(3);
+            let (v, left) = thermal_velocities(&mut rng, x, masses, 300.0);
+            assert_eq!(left, dof);
+            if masses.len() < 2 {
+                continue;
+            }
+            let (mut p, mut l) = ([0.0f64; 3], [0.0f64; 3]);
+            for (i, m) in masses.iter().enumerate() {
+                let (r, w) = (&x[3 * i..], &v[3 * i..]);
+                for d in 0..3 {
+                    let (a, b) = ((d + 1) % 3, (d + 2) % 3);
+                    p[d] += m * w[d];
+                    l[d] += m * (r[a] * w[b] - r[b] * w[a]);
+                }
+            }
+            assert!(p.iter().chain(&l).all(|q| q.abs() < 1e-12), "{p:?} {l:?}");
+        }
+    }
+
+    /// The chain has the conserved quantity
+    /// H' = H + Σ ½Q_j v_j² + dof·kT·ξ₁ + kT·Σ_{j>1} ξ_j.
+    #[test]
+    fn nose_hoover_conserves_its_extended_energy() {
+        let (kt, k, m, dt) = (0.6, 100.0, 12.0 * AMU_ANGFS2_TO_KCAL_MOL, 0.5);
+        for chain in [1usize, 2, 4] {
+            let q = vec![kt * 50.0f64.powi(2); chain];
+            let mut xi = vec![0.0; chain];
+            let mut v_xi = vec![0.0; chain];
+            let (mut x, mut v) = (0.05, (2.0 * kt / m).sqrt());
+            let extended = |x: f64, v: f64, xi: &[f64], v_xi: &[f64]| {
+                0.5 * m * v * v
+                    + 0.5 * k * x * x
+                    + q.iter()
+                        .zip(v_xi)
+                        .map(|(q, w)| 0.5 * q * w * w)
+                        .sum::<f64>()
+                    + kt * xi.iter().sum::<f64>()
+            };
+            let start = extended(x, v, &xi, &v_xi);
+            let (mut drift, mut moved) = (0.0f64, 0.0f64);
+            for _ in 0..20_000 {
+                // ξ advances with the mid-point velocity: trapezoid over a step.
+                let before = v_xi.clone();
+                v *= nose_hoover_half_step(0.5 * m * v * v, 1.0, kt, &q, &mut v_xi, dt);
+                v -= 0.5 * dt * k * x / m;
+                x += dt * v;
+                v -= 0.5 * dt * k * x / m;
+                v *= nose_hoover_half_step(0.5 * m * v * v, 1.0, kt, &q, &mut v_xi, dt);
+                for j in 0..chain {
+                    xi[j] += 0.5 * dt * (before[j] + v_xi[j]);
+                }
+                drift = drift.max((extended(x, v, &xi, &v_xi) - start).abs());
+                moved = moved.max((0.5 * m * v * v + 0.5 * k * x * x - start).abs());
+            }
+            assert!(moved > 0.1, "chain {chain}: the thermostat did nothing");
+            assert!(drift < 0.02 * kt, "chain {chain}: drift {drift}");
+        }
+    }
+
+    #[test]
+    fn antiparallel_alignment_is_a_proper_rotation() {
+        for from in [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.6, -0.8]] {
+            let to = from.map(|value: f64| -value);
+            let mut coords = from.to_vec();
+            coords.extend([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]);
+            rotate_to_align(&mut coords, from, to);
+            for d in 0..3 {
+                assert!((coords[d] - to[d]).abs() < 1e-12, "{coords:?}");
+            }
+            let det = nalgebra::Matrix3::from_row_slice(&coords[3..]).determinant();
+            assert!((det - 1.0).abs() < 1e-12, "mirrored: det = {det}");
+        }
+    }
 
     #[test]
     fn test_atomic_mass_table_covers_all_elements() {

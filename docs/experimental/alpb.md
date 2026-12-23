@@ -10,7 +10,7 @@
 | Question | Answer |
 |---|---|
 | Compared with | tblite 0.7.0 GB/ALPB |
-| Measured separation | electrostatic term 3.14 kcal/mol (tolerance 5); total 11.66 (tolerance 11.66) |
+| Measured separation | electrostatic term 0.00098 kcal/mol (tolerance 0.002, with tblite's COSMO radii via `BornRadiiSet::Cosmo`); total 4.76 kcal/mol (reported, not gated) |
 | Confidence region | 16 solutes in water |
 | Main limitation | the surface, CDS and empirical-shift terms differ from tblite; no solvent-specific fitting |
 
@@ -33,9 +33,11 @@ Implements the Klamt/Grimme **Analytical Linearized Poisson-Boltzmann (ALPB)** i
 
 Effective Born radii are computed using HCT (Hawkins-Cramer-Truhlar) integration enhanced with Onufriev-Bashford-Case (OBC) corrections:
 
-$$\frac{1}{R_i^{eff}} = \frac{1}{\rho_i} - \frac{\tanh(\alpha\Psi_i - \beta\Psi_i^2 + \gamma\Psi_i^3)}{\rho_i}$$
+$$\frac{1}{R_i^{eff}} = \frac{1}{\tilde\rho_i} - \frac{\tanh(\alpha\Psi_i - \beta\Psi_i^2 + \gamma\Psi_i^3)}{\rho_i}, \qquad \tilde\rho_i = \rho_i - 0.09\ \text{Å}$$
 
-with parameters $\alpha = 1.0$, $\beta = 0.8$, $\gamma = 4.85$.
+with the OBC-II parameters $\alpha = 1.0$, $\beta = 0.8$, $\gamma = 4.85$. The descreening
+integral of neighbour $j$ uses the sphere radius $S_j\tilde\rho_j$, where $S_j$ is the
+element-specific HCT factor. The probe radius only enters the surface-area term.
 
 ### Generalized Born Kernel
 
@@ -43,11 +45,11 @@ $$f_{GB}(r_{ij}, R_i, R_j) = \sqrt{r_{ij}^2 + R_i R_j \exp\left(-\frac{r_{ij}^2}
 
 ### ALPB Correction
 
-The ALPB model improves standard GB with a universal correction:
+The correction of Sigalov, Fenley and Onufriev, with $\beta = 1/\varepsilon$:
 
-$$E_{ALPB} = E_{GB} \cdot \frac{\varepsilon - 1}{\varepsilon + A \cdot x}$$
+$$E_{ALPB} = -\frac{1}{2}\,\frac{1 - \beta}{1 + \alpha\beta} \left( \sum_{ij} \frac{q_i q_j}{f_{GB}} + \frac{\alpha\beta}{A}\, Q^2 \right)$$
 
-where $A = 0.571412$ (Klamt constant) and $x = E_{GB}/E_{Coulomb}$.
+where $\alpha = 0.571412$, $A$ is the electrostatic size of the molecule and $Q$ its total charge.
 
 ### Non-Polar Contribution
 

@@ -235,7 +235,11 @@ mod f01_parse {
         formal_charges: Vec<i8>,
         #[serde(default)]
         hybridizations: Vec<String>,
+        /// Kekulé orders as written in the SMILES; `sanitized_bonds` is what
+        /// RDKit (and we) perceive after sanitization.
+        #[allow(dead_code)]
         bonds: Vec<[usize; 3]>,
+        sanitized_bonds: Vec<[usize; 3]>,
     }
 
     #[derive(Deserialize)]
@@ -322,7 +326,7 @@ mod f01_parse {
                 })
                 .collect();
             if bond_multiset(&elements, &bonds)
-                != bond_multiset_from_json(&case.elements, &case.bonds)
+                != bond_multiset_from_json(&case.elements, &case.sanitized_bonds)
             {
                 mismatched.push(format!("{}: bond multiset", case.smiles));
                 continue;
@@ -616,7 +620,10 @@ mod f17_uff_labels {
                     sci_form::forcefield::atom_typer::atom_total_valence(&mol, i),
                 );
                 total_labels += 1;
-                if label != case.labels[i] {
+                // RDKit leaves S+ of a charge-separated sulfoxide without a
+                // charge suffix; `S_3` alone has no UFF parameters.
+                let unparametrized = case.labels[i] == "S_3" && label.starts_with("S_3+");
+                if label != case.labels[i] && !unparametrized {
                     mismatched.push(format!(
                         "{}: atom {i} (Z={}) {} != {}",
                         case.smiles, atom.element, label, case.labels[i]
@@ -1288,9 +1295,9 @@ mod f38_uhf_rohf {
                 );
             }
 
-            // ROHF path: the projection is exact only for the single-electron
-            // case (H2+), where it must reproduce the PySCF ROHF energy.
-            if case.name == "H2+ doublet" {
+            // The ROHF equations are solved self-consistently, so every case
+            // must reproduce the PySCF ROHF energy.
+            {
                 let rohf = run_rohf(&system).expect("ROHF must run");
                 assert!(rohf.converged, "{}: ROHF did not converge", case.name);
                 assert!(
@@ -1565,18 +1572,10 @@ mod f45_uks {
         cases: Vec<UksCase>,
     }
 
-    /// Unrestricted GFN2-xTB vs tblite 0.7.0 `uhf`.
-    ///
-    /// tblite 0.7.0 wires no spin-polarization container for GFN2 (`uhf`
-    /// only splits alpha/beta occupations); our UKS adds the on-site spin
-    /// interaction of tblite's own `spin.f90`/`data/spin.f90`
-    /// (E_spin = +½ΣmWm, W < 0). The gate therefore compares the NON-spin
-    /// part `E_uks − E_spin` against tblite: all remaining physics
-    /// (occupations, Coulomb, AES, D4) must match up to second-order spin
-    /// relaxation (<0.05 eV; measured ≤0.035 eV). The spin extension itself
-    /// is guarded by exact magnetization conservation, E_spin < 0, and the
-    /// uhf=0 ≡ restricted identity below.
-    const NO_SPIN_TOL_EV: f64 = 0.05;
+    /// Unrestricted GFN2-xTB vs tblite 0.7.0 with its spin-polarization
+    /// container: total energies, spin term included. The magnetization, the
+    /// sign of the spin energy and the uhf=0 identity are checked as well.
+    const SPIN_TOL_EV: f64 = 1e-3;
     const HA_TO_EV: f64 = 27.211_386_245_988;
 
     #[test]
@@ -1610,34 +1609,32 @@ mod f45_uks {
                 case.name,
                 u.spin_energy
             );
-            // Non-spin physics vs the external reference.
-            let e_nospin = u.total_energy - u.spin_energy;
             let e_ref = case.tblite_energy_hartree * HA_TO_EV;
-            let d = (e_nospin - e_ref).abs();
+            let d = (u.total_energy - e_ref).abs();
             if d > worst.0 {
                 worst = (d, case.name.clone());
             }
         }
         println!(
-            "F45-UKS vs tblite uhf: n={} max |(E_uks−E_spin)−E_tblite| = {:.3e} eV ({})",
+            "F45-UKS vs tblite uhf: n={} max |E_uks−E_tblite| = {:.3e} eV ({})",
             fixture.cases.len(),
             worst.0,
             worst.1
         );
         assert!(
-            worst.0 <= NO_SPIN_TOL_EV,
-            "UKS non-spin max error {:.4} eV for {} (tolerance {})",
+            worst.0 <= SPIN_TOL_EV,
+            "UKS max error {:.4} eV for {} (tolerance {})",
             worst.0,
             worst.1,
-            NO_SPIN_TOL_EV
+            SPIN_TOL_EV
         );
         record(
             "F45-UKS",
-            "uks_nospin_vs_tblite_uhf_max_abs_ev",
+            "uks_vs_tblite_spin_polarized_max_abs_ev",
             "max_abs",
             worst.0,
-            NO_SPIN_TOL_EV,
-            worst.0 <= NO_SPIN_TOL_EV,
+            SPIN_TOL_EV,
+            worst.0 <= SPIN_TOL_EV,
             n_compared,
         );
     }
@@ -1667,7 +1664,7 @@ mod f45_uks {
     }
 
     /// Unrestricted GFN1-xTB: same spin model over GFN1 electrostatics.
-    /// uhf=0 ≡ restricted GFN1; otherwise E_uks − E_spin vs tblite GFN1 uhf.
+    /// uhf=0 ≡ restricted GFN1; otherwise total energies vs tblite GFN1.
     #[test]
     fn f44_uks_matches_tblite_uhf() {
         let fixture: UksFixture = load("uks_tblite.json");
@@ -1698,31 +1695,30 @@ mod f45_uks {
                 case.name,
                 u.spin_energy
             );
-            let e_nospin = u.total_energy - u.spin_energy;
             let e_ref = case.tblite_gfn1_energy_hartree * HA_TO_EV;
-            let d = (e_nospin - e_ref).abs();
+            let d = (u.total_energy - e_ref).abs();
             if d > worst.0 {
                 worst = (d, case.name.clone());
             }
         }
         println!(
-            "F44-UKS vs tblite GFN1 uhf: max |(E_uks−E_spin)−E_tblite| = {:.3e} eV ({})",
+            "F44-UKS vs tblite GFN1 uhf: max |E_uks−E_tblite| = {:.3e} eV ({})",
             worst.0, worst.1
         );
         assert!(
-            worst.0 <= NO_SPIN_TOL_EV,
-            "GFN1-UKS non-spin max error {:.4} eV for {} (tolerance {})",
+            worst.0 <= SPIN_TOL_EV,
+            "GFN1-UKS max error {:.4} eV for {} (tolerance {})",
             worst.0,
             worst.1,
-            NO_SPIN_TOL_EV
+            SPIN_TOL_EV
         );
         record(
             "F44-UKS",
             "uks_gfn1_nospin_vs_tblite_uhf_max_abs_ev",
             "max_abs",
             worst.0,
-            NO_SPIN_TOL_EV,
-            worst.0 <= NO_SPIN_TOL_EV,
+            SPIN_TOL_EV,
+            worst.0 <= SPIN_TOL_EV,
             fixture.cases.len(),
         );
     }
@@ -2326,7 +2322,14 @@ mod f47_fukui {
                 .copied()
                 .unwrap();
             let class = case.ring_classes.get(&top.to_string()).cloned().unwrap();
-            if expected_ok(&case.expected, &class) {
+            // The a2 HOMO of a benzene with an acceptor has the same weight on
+            // ortho and meta by symmetry (nitrobenzene: 0.2504 and 0.2495), so
+            // sites within 1 % of the maximum rank equal.
+            let ranked_first = case.candidates.iter().any(|site| {
+                fukui.f_minus[*site] >= 0.99 * fukui.f_minus[top]
+                    && expected_ok(&case.expected, &case.ring_classes[&site.to_string()])
+            });
+            if ranked_first {
                 correct += 1;
             } else {
                 failures.push(format!(

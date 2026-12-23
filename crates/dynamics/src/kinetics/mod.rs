@@ -27,8 +27,6 @@ use std::cell::RefCell;
 
 #[cfg(feature = "beta-mbh")]
 const KCAL_MOL_TO_EV: f64 = 0.043_364_115_308_770_5;
-#[cfg(feature = "beta-mbh")]
-const SPEED_OF_LIGHT_CM_PER_S: f64 = 2.997_924_58e10;
 
 /// Boltzmann constant in eV/K.
 pub const BOLTZMANN_EV_PER_K: f64 = 8.617_333_262_145e-5;
@@ -696,8 +694,6 @@ pub fn analyze_gsm_mbh_htst_step(
         .iter()
         .copied()
         .find(|frequency| *frequency < 0.0);
-    let prefactor_s_inv =
-        imaginary_frequency_cm1.map(|frequency| frequency.abs() * SPEED_OF_LIGHT_CM_PER_S);
 
     let activation_energy_ev = gsm_result.activation_energy * KCAL_MOL_TO_EV;
     let reaction_free_energy_ev =
@@ -707,7 +703,9 @@ pub fn analyze_gsm_mbh_htst_step(
             step_id: config.step_id.clone(),
             activation_free_energy_ev: activation_energy_ev,
             reaction_free_energy_ev,
-            prefactor_s_inv,
+            // Eyring's k_B·T/h. The imaginary frequency is the curvature along
+            // the reaction coordinate, not an attempt frequency.
+            prefactor_s_inv: None,
         },
         config.state,
     )?;
@@ -1013,6 +1011,10 @@ mod tests {
             },
         )
         .unwrap();
+        let kt = BOLTZMANN_EV_PER_K * result.rate.state.temperature_k;
+        let eyring =
+            kt / PLANCK_EV_S * (-result.activation_energy_kcal_mol * KCAL_MOL_TO_EV / kt).exp();
+        assert!((result.rate.forward_rate_s_inv / eyring - 1.0).abs() < 1e-9);
 
         assert!(result.rate.forward_rate_s_inv > 0.0);
         assert!(!result.path_coords.is_empty());

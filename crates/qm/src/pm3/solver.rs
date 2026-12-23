@@ -2,7 +2,7 @@
 //!
 //! Implements the core PM3/NDDO workflow:
 //! 1. Build minimal basis (s for H, s+p for heavy atoms)
-//! 2. Compute overlap integrals using Slater-type approximation
+//! 2. Compute analytic Slater overlap integrals
 //! 3. Build core Hamiltonian from one-center and resonance integrals
 //! 4. Run restricted Hartree-Fock SCF with NDDO two-electron integrals
 //! 5. Return orbital energies, total energy, heat of formation
@@ -130,88 +130,6 @@ pub(crate) fn dewar_gamma_ev(r_bohr: f64, gss_a_ev: f64, gss_b_ev: f64) -> f64 {
             .max(PM3_GAMMA_FLOOR_BOHR)
 }
 
-/// STO overlap integral S(n,zeta_a,n,zeta_b,R) for s-s overlap.
-pub(crate) fn sto_ss_overlap(zeta_a: f64, zeta_b: f64, r_bohr: f64) -> f64 {
-    if r_bohr < 1e-10 {
-        return if (zeta_a - zeta_b).abs() < 1e-10 {
-            1.0
-        } else {
-            0.0
-        };
-    }
-    let p = 0.5 * (zeta_a + zeta_b) * r_bohr;
-    let t = 0.5 * (zeta_a - zeta_b) * r_bohr;
-
-    if p.abs() < 1e-10 {
-        return 0.0;
-    }
-
-    // Mulliken approximation for general STO overlap
-    let a_func = |x: f64| -> f64 {
-        if x.abs() < 1e-8 {
-            1.0
-        } else {
-            (-x).exp() * (1.0 + x + x * x / 3.0)
-        }
-    };
-    let b_func = |x: f64| -> f64 {
-        if x.abs() < 1e-8 {
-            1.0
-        } else {
-            x.exp() * (1.0 - x + x * x / 3.0) - (-x).exp() * (1.0 + x + x * x / 3.0)
-        }
-    };
-
-    let s = a_func(p) * b_func(t.abs());
-    s.clamp(-1.0, 1.0)
-}
-
-fn diagonalize_fock(fock: &DMatrix<f64>, overlap: &DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
-    let n_basis = fock.nrows();
-
-    let s_eigen = overlap.clone().symmetric_eigen();
-    let mut s_half_inv = DMatrix::zeros(n_basis, n_basis);
-    for k in 0..n_basis {
-        let val = s_eigen.eigenvalues[k];
-        if val > 1e-8 {
-            let inv_sqrt = 1.0 / val.sqrt();
-            let col = s_eigen.eigenvectors.column(k);
-            for i in 0..n_basis {
-                for j in 0..n_basis {
-                    s_half_inv[(i, j)] += inv_sqrt * col[i] * col[j];
-                }
-            }
-        }
-    }
-
-    let f_prime = &s_half_inv * fock * &s_half_inv;
-    let eigen = f_prime.symmetric_eigen();
-
-    let mut indices: Vec<usize> = (0..n_basis).collect();
-    indices.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let mut orbital_energies = vec![0.0; n_basis];
-    for (new_idx, &old_idx) in indices.iter().enumerate() {
-        orbital_energies[new_idx] = eigen.eigenvalues[old_idx];
-    }
-
-    let c_prime = &eigen.eigenvectors;
-    let c_full = &s_half_inv * c_prime;
-    let mut coefficients = DMatrix::zeros(n_basis, n_basis);
-    for new_idx in 0..n_basis {
-        let old_idx = indices[new_idx];
-        for i in 0..n_basis {
-            coefficients[(i, new_idx)] = c_full[(i, old_idx)];
-        }
-    }
-
-    (orbital_energies, coefficients)
-}
-
 fn build_density_matrix(coefficients: &DMatrix<f64>, n_occ: usize) -> DMatrix<f64> {
     let n_basis = coefficients.nrows();
     let mut density = DMatrix::zeros(n_basis, n_basis);
@@ -312,41 +230,20 @@ pub(crate) fn solve_pm3_with_state(
     let basis_map = build_basis_map(elements);
     let n_basis = basis_map.len();
     let n_electrons = count_pm3_electrons(elements);
+    if !n_electrons.is_multiple_of(2) {
+        return Err(format!(
+            "PM3 is closed-shell only and cannot treat {n_electrons} electrons (even electron count required)"
+        ));
+    }
     let n_occ = n_electrons / 2;
 
     if n_basis == 0 {
         return Err("No basis functions".to_string());
     }
 
-    // Build overlap matrix
-    let mut s_mat = DMatrix::zeros(n_basis, n_basis);
-    for i in 0..n_basis {
-        s_mat[(i, i)] = 1.0;
-        let (atom_a, la, _) = basis_map[i];
-        for j in (i + 1)..n_basis {
-            let (atom_b, lb, _) = basis_map[j];
-            if atom_a == atom_b {
-                // Same atom: orthogonal
-                continue;
-            }
-            let r = distance_bohr(&positions[atom_a], &positions[atom_b]);
-            let pa = get_pm3_params(elements[atom_a]).unwrap();
-            let pb = get_pm3_params(elements[atom_b]).unwrap();
-            // Only compute s-s overlap; s-p and p-p use simplified Mulliken approx
-            if la == 0 && lb == 0 {
-                let sij = sto_ss_overlap(pa.zeta_s, pb.zeta_s, r);
-                s_mat[(i, j)] = sij;
-                s_mat[(j, i)] = sij;
-            } else {
-                // Simplified: for σ-type overlaps use directional cosines
-                let za = if la == 0 { pa.zeta_s } else { pa.zeta_p };
-                let zb = if lb == 0 { pb.zeta_s } else { pb.zeta_p };
-                let sij = sto_ss_overlap(za, zb, r) * 0.5; // approximate
-                s_mat[(i, j)] = sij;
-                s_mat[(j, i)] = sij;
-            }
-        }
-    }
+    // Slater overlaps for the resonance integrals. NDDO neglects the overlap
+    // everywhere else, the secular equation included.
+    let s_mat = super::faithful::overlap_matrix(elements, positions);
 
     // Build core Hamiltonian
     let mut h_core = DMatrix::zeros(n_basis, n_basis);
@@ -426,7 +323,7 @@ pub(crate) fn solve_pm3_with_state(
 
     // SCF procedure
     let max_iter = 500;
-    let convergence_threshold = 1e-4;
+    let convergence_threshold = 1e-8;
 
     // Initial density matrix from core Hamiltonian eigenvectors
     let mut density = DMatrix::zeros(n_basis, n_basis);
@@ -477,7 +374,7 @@ pub(crate) fn solve_pm3_with_state(
     for iter in 0..max_iter {
         scf_iter = iter + 1;
 
-        let (_, new_coefficients) = diagonalize_fock(&fock, &s_mat);
+        let (_, new_coefficients) = super::faithful::diagonalize(&fock);
 
         // Build density matrix: P_ij = 2 * Σ_occ C_ia * C_ja
         let new_density = build_density_matrix(&new_coefficients, n_occ);
@@ -522,152 +419,33 @@ pub(crate) fn solve_pm3_with_state(
         let two_center_diag =
             compute_pm3_two_center_diag_cpu(&density_diag, &basis_map, &gamma_ab_mat, n_atoms);
 
-        let g_mat;
-
-        #[cfg(feature = "parallel")]
-        {
-            use rayon::prelude::*;
-            // Compute each row of G-matrix in parallel
-            let g_rows: Vec<Vec<f64>> = (0..n_basis)
-                .into_par_iter()
-                .map(|i| {
-                    let (atom_a, la, ma) = basis_map[i];
-                    let pa = get_pm3_params(elements[atom_a]).unwrap();
-                    let mut row = vec![0.0; n_basis];
-
-                    // One-center two-electron integrals (NDDO)
-                    for j in 0..n_basis {
-                        let (atom_b, lb, mb) = basis_map[j];
-                        if atom_a == atom_b {
-                            // Coulomb integral (μμ|νν)
-                            let coulomb = if la == 0 && lb == 0 {
-                                pa.gss
-                            } else if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                                pa.gsp
-                            } else if la == 1 && lb == 1 {
-                                if ma == mb {
-                                    pa.gpp
-                                } else {
-                                    pa.gp2
-                                }
-                            } else {
-                                0.0
-                            };
-
-                            // Exchange integral (μν|μν)
-                            let exchange = if i == j {
-                                coulomb
-                            } else if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                                pa.hsp
-                            } else if la == 1 && lb == 1 && ma != mb {
-                                0.5 * (pa.gpp - pa.gp2)
-                            } else {
-                                0.0
-                            };
-
-                            // Full NDDO diagonal and off-diagonal terms:
-                            //   G_μμ += P_νν(μμ|νν) − ½P_μν(μν|μν)   (½ on self)
-                            //   G_μν −= ½P_μν[(μμ|νν) + (μν|μν)]
-                            // Self term (i == j) carries 1/2: (μμ|μμ) − ½(μμ|μμ).
-                            let self_half = if i == j { 0.5 } else { 1.0 };
-                            row[i] += self_half * mixed_density[(j, j)] * coulomb;
-                            if i != j {
-                                row[i] -= 0.5 * mixed_density[(i, j)] * exchange;
-                                // One-center off-diagonal Coulomb (sp|sp) = Hsp
-                                // with off-diagonal density (MNDO integral set):
-                                // G_sp += P_sp·[2·Hsp − ½(Gsp + Hsp)].
-                                if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                                    row[j] +=
-                                        mixed_density[(i, j)] * (1.5 * exchange - 0.5 * coulomb);
-                                } else {
-                                    row[j] -= 0.5 * mixed_density[(i, j)] * (coulomb + exchange);
-                                }
-                            }
-                        } else {
-                            // Two-center exchange from kept Coulomb integrals:
-                            // G_μν −= ½P_μν·γ_AB (μ on A, ν on B).
-                            row[j] -= 0.5 * mixed_density[(i, j)] * gamma_ab_mat[atom_a][atom_b];
-                        }
-                    }
-
-                    // Two-center Coulomb diagonal contribution from precomputed CPU/GPU path
-                    row[i] += two_center_diag[i];
-                    row
-                })
-                .collect();
-
-            g_mat = {
-                let mut m = DMatrix::zeros(n_basis, n_basis);
-                for (i, row) in g_rows.into_iter().enumerate() {
-                    for (j, val) in row.into_iter().enumerate() {
-                        m[(i, j)] += val;
-                    }
+        let mut g_mat = DMatrix::zeros(n_basis, n_basis);
+        for i in 0..n_basis {
+            let (atom_a, la, ma) = basis_map[i];
+            let pa = get_pm3_params(elements[atom_a]).unwrap();
+            g_mat[(i, i)] += two_center_diag[i];
+            for j in 0..n_basis {
+                let (atom_b, lb, mb) = basis_map[j];
+                let p_ij = mixed_density[(i, j)];
+                if atom_a != atom_b {
+                    // Two-center exchange: G_μν −= ½ P_μν γ_AB.
+                    g_mat[(i, j)] -= 0.5 * p_ij * gamma_ab_mat[atom_a][atom_b];
+                    continue;
                 }
-                m
-            };
-        }
-
-        #[cfg(not(feature = "parallel"))]
-        {
-            let mut g = DMatrix::zeros(n_basis, n_basis);
-
-            // One-center two-electron integrals (NDDO)
-            // F_μμ += Σ_ν P_νν * (μμ|νν) - 0.5 * P_μν * (μν|μν)
-            for i in 0..n_basis {
-                let (atom_a, la, ma) = basis_map[i];
-                let pa = get_pm3_params(elements[atom_a]).unwrap();
-                for j in 0..n_basis {
-                    let (atom_b, lb, mb) = basis_map[j];
-                    if atom_a == atom_b {
-                        // Coulomb integral (μμ|νν)
-                        let coulomb = if la == 0 && lb == 0 {
-                            pa.gss // (ss|ss)
-                        } else if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                            pa.gsp // (pp|ss)
-                        } else if la == 1 && lb == 1 {
-                            if ma == mb {
-                                pa.gpp // (pp|pp) same p orbital
-                            } else {
-                                pa.gp2 // (pp|p'p') different p orbital
-                            }
-                        } else {
-                            0.0
-                        };
-
-                        // Exchange integral (μν|μν)
-                        let exchange = if i == j {
-                            coulomb // (μμ|μμ) = coulomb for diagonal
-                        } else if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                            pa.hsp // (sp|sp)
-                        } else if la == 1 && lb == 1 && ma != mb {
-                            0.5 * (pa.gpp - pa.gp2) // (pp'|pp')
-                        } else {
-                            0.0
-                        };
-
-                        // Self term (i == j) carries 1/2 (see above).
-                        let self_half = if i == j { 0.5 } else { 1.0 };
-                        g[(i, i)] += self_half * mixed_density[(j, j)] * coulomb;
-                        if i != j {
-                            g[(i, i)] -= 0.5 * mixed_density[(i, j)] * exchange;
-                            // One-center off-diagonal Coulomb (sp|sp), see above.
-                            if (la == 0 && lb == 1) || (la == 1 && lb == 0) {
-                                g[(i, j)] +=
-                                    mixed_density[(i, j)] * (1.5 * exchange - 0.5 * coulomb);
-                            } else {
-                                g[(i, j)] -= 0.5 * mixed_density[(i, j)] * (coulomb + exchange);
-                            }
-                        }
-                    } else {
-                        // Two-center exchange: G_μν −= ½P_μν·γ_AB.
-                        g[(i, j)] -= 0.5 * mixed_density[(i, j)] * gamma_ab_mat[atom_a][atom_b];
-                    }
+                // Coulomb (μμ|νν) and exchange (μν|μν) one-center integrals.
+                let (coulomb, exchange) = match (la, lb) {
+                    (0, 0) => (pa.gss, pa.gss),
+                    (1, 1) if ma == mb => (pa.gpp, pa.gpp),
+                    (1, 1) => (pa.gp2, 0.5 * (pa.gpp - pa.gp2)),
+                    _ => (pa.gsp, pa.hsp),
+                };
+                // G_μμ += P_νν [(μμ|νν) − ½(μν|μν)]
+                g_mat[(i, i)] += mixed_density[(j, j)] * (coulomb - 0.5 * exchange);
+                if i != j {
+                    // G_μν += P_μν [3/2 (μν|μν) − ½(μμ|νν)]
+                    g_mat[(i, j)] += p_ij * (1.5 * exchange - 0.5 * coulomb);
                 }
-
-                // Two-center Coulomb diagonal contribution from precomputed CPU/GPU path
-                g[(i, i)] += two_center_diag[i];
             }
-            g_mat = g;
         }
 
         let next_fock = &h_core + &g_mat;
@@ -685,7 +463,7 @@ pub(crate) fn solve_pm3_with_state(
         fock = next_fock;
     }
 
-    let (orbital_energies, coefficients) = diagonalize_fock(&fock, &s_mat);
+    let (orbital_energies, coefficients) = super::faithful::diagonalize(&fock);
     density = build_density_matrix(&coefficients, n_occ);
 
     // NOTE: `converged` reports the actual SCF outcome. The PM3 SCF can
@@ -713,15 +491,14 @@ pub(crate) fn solve_pm3_with_state(
     }
     let heat_of_formation = (total_energy - e_atom_sum) * EV_TO_KCAL + dhf_atom_sum;
 
-    // Mulliken charges
-    let sp = &density * &s_mat;
+    // Net charges: the NDDO density is in an orthogonal basis.
     let mut mulliken_charges = Vec::with_capacity(n_atoms);
     for a in 0..n_atoms {
         let pa = get_pm3_params(elements[a]).unwrap();
         let mut pop = 0.0;
         for i in 0..n_basis {
             if basis_map[i].0 == a {
-                pop += sp[(i, i)];
+                pop += density[(i, i)];
             }
         }
         mulliken_charges.push(pa.core_charge - pop);
@@ -779,11 +556,11 @@ pub(crate) fn solve_pm3_with_state(
 ///
 /// Closed-shell main-group molecules (all 40 `PM3_MAIN_GROUP` elements,
 /// including Br and I) are handled by the faithful MOPAC 23.2.5 port
-/// ([`crate::pm3::faithful`]); transition metals (`PM3(tm)`) and open-shell
-/// molecules that the closed-shell solver rejects use the legacy NDDO path.
+/// ([`crate::pm3::faithful`]); transition metals (`PM3(tm)`) use the legacy
+/// NDDO path, which keeps only the monopole two-center integrals.
 /// The `notes` field of the result records which path produced the numbers.
 ///
-/// # Accuracy note for `PM3(tm)` / open-shell fallback
+/// # Accuracy note for the `PM3(tm)` path
 ///
 /// The legacy fallback is **not** validated against MOPAC and lacks d-orbitals
 /// for transition metals. Treat legacy-path results as qualitative; the
@@ -795,52 +572,54 @@ pub(crate) fn solve_pm3_with_state(
 /// parameters, or if the underlying solver fails (for example an odd
 /// electron count, which the closed-shell NDDO SCF cannot represent).
 pub fn solve_pm3(elements: &[u8], positions: &[[f64; 3]]) -> Result<Pm3Result, String> {
+    solve_pm3_with_charge(elements, positions, 0)
+}
+
+/// [`solve_pm3`] for a molecule with net charge `charge` (units of `e`,
+/// positive = cation). Only main-group sp elements are supported when
+/// `charge != 0`.
+///
+/// # Errors
+///
+/// As [`solve_pm3`], plus `Err` when `charge != 0` and the molecule contains a
+/// transition metal.
+pub fn solve_pm3_with_charge(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<Pm3Result, String> {
     // Faithful MOPAC port for all main-group sp elements (!p.tm), validated
     // against MOPAC 23.2.5 (validation F42).
     if elements
         .iter()
         .all(|&z| get_pm3_params(z).is_some_and(|p| !p.tm))
     {
-        // The failure reason is no longer swallowed: it is reported in the
-        // `notes` field of the result so the caller can see which solver
-        // produced the number and why the fallback was taken (blocker A-H2).
-        match crate::pm3::faithful::solve(elements, positions) {
-            Ok(r) => {
-                return Ok(Pm3Result {
-                    energy_unit: default_energy_unit_ev(),
-                    orbital_energies: r.orbital_energies,
-                    electronic_energy: r.electronic_energy,
-                    nuclear_repulsion: r.nuclear_repulsion,
-                    total_energy: r.total_energy,
-                    heat_of_formation: r.heat_of_formation,
-                    n_basis: r.n_basis,
-                    n_electrons: r.n_electrons,
-                    homo_energy: r.homo_energy,
-                    lumo_energy: r.lumo_energy,
-                    gap: r.gap,
-                    mulliken_charges: r.mulliken_charges,
-                    scf_iterations: r.scf_iterations,
-                    converged: r.converged,
-                    notes: vec!["Produced by the faithful MOPAC-parity PM3 solver.".to_string()],
-                });
-            }
-            Err(reason) => {
-                let mut result = solve_pm3_legacy(elements, positions)?;
-                result.notes = vec![
-                    format!(
-                        "The faithful MOPAC-parity PM3 solver failed ({reason}); \
-                         the legacy NDDO path was used instead."
-                    ),
-                    "Produced by the legacy NDDO PM3 path.".to_string(),
-                ];
-                return Ok(result);
-            }
-        }
+        let r = crate::pm3::faithful::solve_with_charge(elements, positions, charge)?;
+        return Ok(Pm3Result {
+            energy_unit: default_energy_unit_ev(),
+            orbital_energies: r.orbital_energies,
+            electronic_energy: r.electronic_energy,
+            nuclear_repulsion: r.nuclear_repulsion,
+            total_energy: r.total_energy,
+            heat_of_formation: r.heat_of_formation,
+            n_basis: r.n_basis,
+            n_electrons: r.n_electrons,
+            homo_energy: r.homo_energy,
+            lumo_energy: r.lumo_energy,
+            gap: r.gap,
+            mulliken_charges: r.mulliken_charges,
+            scf_iterations: r.scf_iterations,
+            converged: r.converged,
+            notes: vec!["Produced by the faithful MOPAC-parity PM3 solver.".to_string()],
+        });
+    }
+    if charge != 0 {
+        return Err("a net charge is supported only for main-group PM3 elements".to_string());
     }
     solve_pm3_legacy(elements, positions)
 }
 
-/// Legacy NDDO path (transition metals and elements above Cl).
+/// Legacy NDDO path (molecules with transition metals).
 fn solve_pm3_legacy(elements: &[u8], positions: &[[f64; 3]]) -> Result<Pm3Result, String> {
     solve_pm3_with_state(elements, positions).map(|(r, _)| r)
 }
@@ -929,30 +708,42 @@ mod tests {
         );
     }
 
-    /// A-H2 regression test: when the faithful solver fails, the reason must
-    /// be reported instead of being swallowed.
+    /// The solver is closed-shell: an odd electron used to be dropped
+    /// silently, which returned the energy of the cation.
     #[test]
-    fn test_pm3_result_reports_the_fallback_reason() {
-        // NO has 11 valence electrons → open shell → the faithful solver
-        // refuses it and the legacy NDDO path takes over.
-        let elements = [7u8, 8u8];
-        let positions = [[0.0, 0.0, 0.0], [1.2, 0.0, 0.0]];
-        let result = solve_pm3(&elements, &positions).unwrap();
-        assert!(
-            result
-                .notes
-                .iter()
-                .any(|note| note.contains("failed") && note.contains("legacy NDDO")),
-            "the fallback reason must be reported, got {:?}",
-            result.notes
+    fn odd_electron_counts_are_rejected() {
+        let no = solve_pm3(&[7, 8], &[[0.0; 3], [1.2, 0.0, 0.0]]);
+        assert!(no.unwrap_err().contains("even electron"));
+        let ticl3 = solve_pm3(
+            &[22, 17, 17, 17],
+            &[
+                [0.0; 3],
+                [2.2, 0.0, 0.0],
+                [-1.1, 1.9, 0.0],
+                [-1.1, -1.9, 0.0],
+            ],
         );
-        assert!(
-            result
-                .notes
-                .iter()
-                .any(|note| note.contains("closed-shell") || note.contains("even electron")),
-            "the failure reason must be quoted, got {:?}",
-            result.notes
-        );
+        assert!(ticl3.unwrap_err().contains("even electron"));
+    }
+
+    /// The simplified path must give the same energy in every orientation.
+    #[test]
+    fn legacy_path_is_rotation_invariant_and_neutral() {
+        let elements = [22u8, 17, 17, 17, 17];
+        let d = 2.17 / 3.0f64.sqrt();
+        let tetrahedron = [[0.0; 3], [d, d, d], [d, -d, -d], [-d, d, -d], [-d, -d, d]];
+        let (s, c) = 0.7f64.sin_cos();
+        let rotated = tetrahedron.map(|p| {
+            let q = [c * p[0] - s * p[1], s * p[0] + c * p[1], p[2]];
+            [q[0], c * q[1] - s * q[2], s * q[1] + c * q[2]]
+        });
+        let a = solve_pm3(&elements, &tetrahedron).unwrap();
+        let b = solve_pm3(&elements, &rotated).unwrap();
+        assert!(a.converged && b.converged);
+        assert!((a.total_energy - b.total_energy).abs() < 1e-5);
+        assert!(a.mulliken_charges.iter().sum::<f64>().abs() < 1e-8);
+        for k in 2..5 {
+            assert!((a.mulliken_charges[k] - a.mulliken_charges[1]).abs() < 1e-5);
+        }
     }
 }

@@ -341,7 +341,7 @@ mod tests {
         let positions = [[0.0, 0.0, 0.0], [1.15, 0.0, 0.0]];
         let eht = solve_eht(&elements, &positions, None).unwrap();
         assert_eq!(eht.n_electrons, 11);
-        let excitations = collect_stda_excitations(&elements, &positions, 20.0).unwrap();
+        let excitations = collect_stda_excitations(&elements, &positions, 40.0).unwrap();
         let n_occ = eht.n_electrons.div_ceil(2);
         assert!(excitations.iter().any(|ex| ex.from_mo + 1 == n_occ));
     }

@@ -6,21 +6,21 @@ Add sci-form to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-sci-form = "1.0"
+sci-form = "3.2"
 ```
 
 For parallel batch processing, enable the `parallel` feature:
 
 ```toml
 [dependencies]
-sci-form = { version = "2.0", features = ["parallel"] }
+sci-form = { version = "3.2", features = ["parallel"] }
 ```
 
 For GPU acceleration (experimental):
 
 ```toml
 [dependencies]
-sci-form = { version = "2.0", features = ["experimental-gpu"] }
+sci-form = { version = "3.2", features = ["experimental-gpu"] }
 ```
 
 ## Core Types

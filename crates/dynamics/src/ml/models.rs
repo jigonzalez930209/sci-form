@@ -1,8 +1,13 @@
 //! Pre-fitted linear ML models for fast property estimation.
 //!
 //! Uses molecular descriptors to predict LogP, molar refractivity,
-//! aqueous solubility, and toxicity flags via simple linear regression
-//! coefficients fitted to public datasets.
+//! aqueous solubility, and toxicity flags.
+//!
+//! **These are rough additive heuristics, not validated QSAR models.** The
+//! coefficients are hand-chosen from a few global descriptors (heavy-atom
+//! count, H-bond donors, rings, polarizability) and were not fitted to a
+//! published dataset. They are *not* the Wildman–Crippen or Ghose–Crippen
+//! atom-type tables; use them for coarse screening only.
 
 use super::descriptors::MolecularDescriptors;
 use serde::{Deserialize, Serialize};
@@ -54,12 +59,12 @@ pub struct LipinskiResult {
     pub passes: bool,
 }
 
-/// Predict LogP using Wildman-Crippen inspired atom-type contributions.
+/// Predict LogP with a crude additive heuristic (not Wildman–Crippen).
 ///
 /// This is a simplified additive model:
 /// LogP ≈ Σ a_i * (atom_contribution) + corrections
 fn predict_logp(desc: &MolecularDescriptors) -> f64 {
-    // Wildman-Crippen style: base contribution per heavy atom + corrections
+    // Base contribution per heavy atom + corrections
     let base = 0.120 * desc.n_heavy_atoms as f64;
     let h_correction = -0.230 * desc.n_hbd as f64; // polar H reduces logP
     let ring_correction = 0.150 * desc.n_rings as f64;
@@ -78,7 +83,7 @@ fn predict_logp(desc: &MolecularDescriptors) -> f64 {
 
 /// Predict molar refractivity (CMR) from atom contributions.
 ///
-/// Simple additive model based on Ghose-Crippen atom contributions.
+/// Simple additive model from the summed polarizability (not Ghose–Crippen).
 fn predict_molar_refractivity(desc: &MolecularDescriptors) -> f64 {
     // Approximate: MR scales with polarizability
     // Miller's formula: MR ≈ 2.536 * sum_polarizability + small corrections

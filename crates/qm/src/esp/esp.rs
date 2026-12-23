@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{BufRead, Write};
 
 /// Bohr ↔ Ångström conversion.
-const BOHR_TO_ANG: f64 = 0.529177;
+const BOHR_TO_ANG: f64 = 0.529_177_210_903;
 const ANG_TO_BOHR: f64 = 1.0 / BOHR_TO_ANG;
 
 /// ESP grid result.

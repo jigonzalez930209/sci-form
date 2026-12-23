@@ -35,13 +35,13 @@ pub struct MolecularGrid {
 // match with a wildcard arm.
 #[non_exhaustive]
 pub enum GridQuality {
-    /// Coarse: ~50 radial × 6 angular.
+    /// Coarse: ~50 radial × 50 angular.
     Coarse,
-    /// Medium: ~75 radial × 26 angular.
+    /// Medium: ~75 radial × 110 angular.
     Medium,
-    /// Fine: ~100 radial × 110 angular.
+    /// Fine: ~100 radial × 302 angular.
     Fine,
-    /// Very fine: ~150 radial × 302 angular.
+    /// Very fine: ~150 radial × 590 angular.
     VeryFine,
 }
 
@@ -57,10 +57,10 @@ impl GridQuality {
 
     fn angular_points(self) -> usize {
         match self {
-            Self::Coarse => 6,
-            Self::Medium => 26,
-            Self::Fine => 110,
-            Self::VeryFine => 302,
+            Self::Coarse => 50,
+            Self::Medium => 110,
+            Self::Fine => 302,
+            Self::VeryFine => 590,
         }
     }
 }
@@ -122,7 +122,7 @@ impl MolecularGrid {
 }
 
 /// Bragg-Slater atomic radii in Bohr.
-fn bragg_slater_radius(z: u8) -> f64 {
+pub(super) fn bragg_slater_radius(z: u8) -> f64 {
     // Radii from J.C. Slater, J. Chem. Phys. 41, 3199 (1964)
     // Converted to Bohr (1 Å = 1.8897259886 Bohr)
     let ang_to_bohr = 1.889_725_988_6;

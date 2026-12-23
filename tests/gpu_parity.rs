@@ -526,22 +526,46 @@ fn alpb_born_radii_gpu_matches_cpu_on_benzene() {
     assert!(diff < 1e-3, "ALPB Born GPU vs CPU max diff = {diff:e}");
 }
 
+fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
+    ((a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2)).sqrt()
+}
+
 #[test]
-fn hct_born_radii_gpu_is_finite_and_positive() {
+fn hct_born_radii_gpu_matches_cpu() {
+    use sci_form::solvation_alpb::{descreening_scale, intrinsic_radius, OBC_OFFSET};
     let Some(ctx) = gpu_context("HCT Born radii") else {
         return;
     };
     let (elements, positions) = benzene();
     let gpu = sci_form::gpu::hct_born_gpu::compute_hct_born_radii_gpu(&ctx, &elements, &positions)
         .unwrap();
-    assert_eq!(gpu.len(), elements.len());
-    for (i, &r) in gpu.iter().enumerate() {
-        assert!(r.is_finite() && r > 0.5 && r <= 50.0, "atom {i} r={r}");
-    }
+    let offset_radius = |i: usize| intrinsic_radius(elements[i]) - OBC_OFFSET;
+    let cpu: Vec<f64> = (0..elements.len())
+        .map(|i| {
+            let rho = offset_radius(i);
+            let mut integral = 0.0;
+            for j in (0..elements.len()).filter(|&j| j != i) {
+                let r = distance(positions[i], positions[j]);
+                let s = descreening_scale(elements[j]) * offset_radius(j);
+                // Shell-by-shell quadrature of ∫ dV / (4π x⁴) over sphere j
+                // outside atom i.
+                let (lo, hi) = (rho.max((r - s).abs()), r + s);
+                let steps = 20_000;
+                let h = (hi - lo) / steps as f64;
+                for k in 0..steps {
+                    let x = lo + (k as f64 + 0.5) * h;
+                    integral += (s * s - (r - x).powi(2)) / (4.0 * r * x) / (x * x) * h;
+                }
+            }
+            1.0 / (1.0 / rho - integral)
+        })
+        .collect();
+    let diff = max_abs_diff(&cpu, &gpu);
+    assert!(diff < 1e-3, "HCT Born GPU vs CPU max diff = {diff:e}");
 }
 
 #[test]
-fn ani_radial_aev_gpu_is_finite_and_handles_gt16_rs() {
+fn ani_radial_aev_gpu_matches_cpu_with_more_than_16_shifts() {
     let Some(ctx) = gpu_context("ANI radial AEV") else {
         return;
     };
@@ -550,14 +574,63 @@ fn ani_radial_aev_gpu_is_finite_and_handles_gt16_rs() {
         .iter()
         .map(|&z| if z == 6 { 1 } else { 0 })
         .collect();
-    let eta = [19.7];
+    let eta = [19.7, 4.0];
     let rs: Vec<f64> = (0..20).map(|i| 0.8 + 0.2 * i as f64).collect();
-    let aevs = sci_form::gpu::ani_aev_gpu::compute_radial_aev_gpu(
-        &ctx, &species, &positions, &eta, &rs, 5.2, 4,
+    let (cutoff, n_species) = (5.2, 4);
+    let gpu = sci_form::gpu::ani_aev_gpu::compute_radial_aev_gpu(
+        &ctx, &species, &positions, &eta, &rs, cutoff, n_species,
     )
     .unwrap();
-    assert_eq!(aevs.len(), elements.len() * 4 * rs.len());
-    assert!(aevs.iter().all(|v| v.is_finite() && *v >= 0.0));
+
+    let n_radial = eta.len() * rs.len();
+    let mut cpu = vec![0.0; elements.len() * n_species * n_radial];
+    for i in 0..elements.len() {
+        for j in (0..elements.len()).filter(|&j| j != i) {
+            let r = distance(positions[i], positions[j]);
+            if r >= cutoff {
+                continue;
+            }
+            let fc = 0.5 * (1.0 + (std::f64::consts::PI * r / cutoff).cos());
+            for (ie, e) in eta.iter().enumerate() {
+                for (ir, s) in rs.iter().enumerate() {
+                    let block = (i * n_species + species[j] as usize) * n_radial;
+                    cpu[block + ie * rs.len() + ir] += (-e * (r - s).powi(2)).exp() * fc;
+                }
+            }
+        }
+    }
+    let diff = max_abs_diff(&cpu, &gpu);
+    assert!(diff < 1e-4, "radial AEV GPU vs CPU max diff = {diff:e}");
+}
+
+/// Hydrogen chain long enough to cover Boys arguments between 25 and 30, where
+/// the series used by the kernels needs more than 50 terms.
+#[test]
+fn one_electron_gpu_matches_cpu_on_s_basis() {
+    use sci_form::scf::basis::BasisSet;
+    let Some(ctx) = gpu_context("one-electron matrices") else {
+        return;
+    };
+    let elements = vec![1u8; 12];
+    let positions: Vec<[f64; 3]> = (0..12).map(|i| [1.1 * i as f64, 0.0, 0.0]).collect();
+    let basis = BasisSet::sto3g(&elements, &positions);
+    let gpu = sci_form::gpu::one_electron_gpu::compute_one_electron_gpu(
+        &ctx, &basis, &elements, &positions,
+    )
+    .unwrap();
+    assert!(gpu.used_gpu);
+    let overlap = sci_form::scf::overlap_matrix::build_overlap_matrix(&basis);
+    let kinetic = sci_form::scf::kinetic_matrix::build_kinetic_matrix(&basis);
+    let nuclear =
+        sci_form::scf::nuclear_matrix::build_nuclear_matrix(&basis, &elements, &positions);
+    for (label, cpu, gpu) in [
+        ("S", overlap, gpu.overlap),
+        ("T", kinetic, gpu.kinetic),
+        ("V", nuclear, gpu.nuclear),
+    ] {
+        let diff = max_abs_diff(cpu.as_slice(), &gpu);
+        assert!(diff < 2e-5, "{label} GPU vs CPU max diff = {diff:e}");
+    }
 }
 
 #[test]

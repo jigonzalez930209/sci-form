@@ -159,6 +159,19 @@ impl KmcConfig {
     }
 }
 
+/// Merge repeated species of one side of a step into a single coefficient, so
+/// that `A + A` listed as two entries needs two molecules like `2 A` does.
+fn merged_stoichiometry(side: &[(usize, u32)]) -> Vec<(usize, u32)> {
+    let mut merged: Vec<(usize, u32)> = Vec::with_capacity(side.len());
+    for &(species, coefficient) in side {
+        match merged.iter_mut().find(|entry| entry.0 == species) {
+            Some(entry) => entry.1 = entry.1.saturating_add(coefficient),
+            None => merged.push((species, coefficient)),
+        }
+    }
+    merged
+}
+
 /// Run a Gillespie direct-method kMC simulation.
 ///
 /// The propensity of an irreversible step is
@@ -177,6 +190,12 @@ pub fn run_kinetic_monte_carlo(config: &KmcConfig) -> Result<KmcResult, SciFormE
         .iter()
         .map(|step| evaluate_htst_rate(&step.step, config.state).map_err(SciFormError::from))
         .collect::<Result<Vec<_>, _>>()?;
+
+    let reactants: Vec<_> = config
+        .steps
+        .iter()
+        .map(|step| merged_stoichiometry(&step.reactants))
+        .collect();
 
     let mut counts: Vec<u64> = config
         .species
@@ -200,13 +219,12 @@ pub fn run_kinetic_monte_carlo(config: &KmcConfig) -> Result<KmcResult, SciFormE
     let mut stopped_on_limit = false;
 
     for event_index in 1..=config.max_events {
-        let propensities: Vec<f64> = config
-            .steps
+        let propensities: Vec<f64> = reactants
             .iter()
             .zip(&rates)
-            .map(|(step, rate)| {
+            .map(|(reactants, rate)| {
                 let mut propensity = rate.forward_rate_s_inv;
-                for &(species, coefficient) in &step.reactants {
+                for &(species, coefficient) in reactants {
                     propensity *= binomial(counts[species], coefficient);
                 }
                 propensity
@@ -223,16 +241,19 @@ pub fn run_kinetic_monte_carlo(config: &KmcConfig) -> Result<KmcResult, SciFormE
         }
         time += tau;
         let mut threshold = rng.gen::<f64>() * total;
-        let mut selected = propensities.len() - 1;
+        let mut selected = 0;
         for (index, propensity) in propensities.iter().enumerate() {
+            if *propensity <= 0.0 {
+                continue; // never fire a step without reactants left
+            }
+            selected = index;
             if threshold <= *propensity {
-                selected = index;
                 break;
             }
             threshold -= *propensity;
         }
         let step = &config.steps[selected];
-        for &(species, coefficient) in &step.reactants {
+        for &(species, coefficient) in &reactants[selected] {
             counts[species] = counts[species].saturating_sub(coefficient as u64);
         }
         for &(species, coefficient) in &step.products {
@@ -338,6 +359,21 @@ mod tests {
         assert!(!result.events.is_empty());
         assert_eq!(result.final_counts[0] + result.final_counts[1], 100);
         assert!(result.final_time_s <= 10.0);
+    }
+
+    /// `A + A -> B` written as two entries: 2·B + A is conserved, and a single
+    /// leftover molecule cannot react with itself.
+    #[test]
+    fn repeated_reactant_consumes_two_molecules() {
+        let mut config = config();
+        config.species[0].initial_count = 101;
+        config.steps[0].reactants = vec![(0, 1), (0, 1)];
+        let result = run_kinetic_monte_carlo(&config).unwrap();
+        assert_eq!(result.final_counts, vec![1, 50]);
+        assert_eq!(
+            result.events[0].propensity_s_inv / result.events[49].propensity_s_inv,
+            (101.0 * 100.0 / 2.0) / 3.0
+        );
     }
 
     #[test]

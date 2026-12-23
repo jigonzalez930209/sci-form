@@ -5,7 +5,7 @@
 //! ECP: it unblocks 4d/5d/p-block metals; it is not a fitted Stuttgart/LANL set.
 
 use crate::scf::basis::{BasisFunction, BasisSet, ContractedShell};
-use crate::scf::gaussian_integrals::overlap_primitive;
+use crate::scf::gaussian_integrals::overlap_1d;
 
 /// Small-core electrons removed from the explicit Hilbert space.
 pub fn n_core(z: u8) -> u8 {
@@ -94,6 +94,7 @@ pub fn add_local_ecp(v: &mut nalgebra::DMatrix<f64>, basis: &BasisSet, elements:
     }
 }
 
+/// `⟨a| amp · exp(−γ|r − c|²) |b⟩`, exact for any angular momentum.
 fn contracted_local(
     a: &BasisFunction,
     b: &BasisFunction,
@@ -108,27 +109,28 @@ fn contracted_local(
             let nb =
                 BasisFunction::normalization(pb.alpha, b.angular[0], b.angular[1], b.angular[2]);
             let p = pa.alpha + pb.alpha;
-            let px = (pa.alpha * a.center[0] + pb.alpha * b.center[0]) / p;
-            let py = (pa.alpha * a.center[1] + pb.alpha * b.center[1]) / p;
-            let pz = (pa.alpha * a.center[2] + pb.alpha * b.center[2]) / p;
-            let cart = overlap_primitive(
-                pa.alpha, &a.center, a.angular, pb.alpha, &b.center, b.angular,
-            );
-            let s_ss = overlap_primitive(p, &[px, py, pz], [0, 0, 0], gamma, c, [0, 0, 0]);
-            let s_ab_ss = overlap_primitive(
-                pa.alpha,
-                &a.center,
-                [0, 0, 0],
-                pb.alpha,
-                &b.center,
-                [0, 0, 0],
-            );
-            let scale = if s_ab_ss.abs() > 1e-30 {
-                s_ss / s_ab_ss
-            } else {
-                0.0
-            };
-            s += na * pa.coefficient * nb * pb.coefficient * amp * cart * scale;
+            // Product of the three Gaussians: exponent `q`, centre `center`.
+            let q = p + gamma;
+            let ab2: f64 = (0..3).map(|k| (a.center[k] - b.center[k]).powi(2)).sum();
+            let mut pc2 = 0.0;
+            let mut center = [0.0; 3];
+            for k in 0..3 {
+                let pk = (pa.alpha * a.center[k] + pb.alpha * b.center[k]) / p;
+                pc2 += (pk - c[k]).powi(2);
+                center[k] = (p * pk + gamma * c[k]) / q;
+            }
+            let mut value = (-pa.alpha * pb.alpha / p * ab2 - p * gamma / q * pc2).exp();
+            for k in 0..3 {
+                value *= overlap_1d(
+                    a.angular[k],
+                    b.angular[k],
+                    center[k] - a.center[k],
+                    center[k] - b.center[k],
+                    q,
+                    (std::f64::consts::PI / q).sqrt(),
+                );
+            }
+            s += na * pa.coefficient * nb * pb.coefficient * amp * value;
         }
     }
     s
@@ -192,6 +194,53 @@ pub fn ecp_shells(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn local_potential_integral_matches_quadrature() {
+        let function = |center: [f64; 3], angular: [u32; 3], alpha: f64| BasisFunction {
+            atom_index: 0,
+            center,
+            angular,
+            l_total: angular.iter().sum(),
+            primitives: vec![crate::scf::basis::GaussianPrimitive {
+                alpha,
+                coefficient: 1.0,
+            }],
+        };
+        let c = [0.1, -0.2, 0.3];
+        for (a, b) in [
+            (
+                function([0.0; 3], [0, 0, 0], 0.5),
+                function([0.0, 0.0, 2.5], [0, 0, 0], 0.7),
+            ),
+            (
+                function([0.0; 3], [0, 0, 1], 0.5),
+                function([0.4, 0.0, 1.5], [0, 0, 1], 0.7),
+            ),
+            (
+                function([0.0; 3], [1, 1, 0], 0.6),
+                function([0.4, 0.0, 1.0], [1, 0, 0], 0.4),
+            ),
+        ] {
+            let h = 0.2;
+            let mut sum = 0.0;
+            for i in -35..=35 {
+                for j in -35..=35 {
+                    for k in -35..=35 {
+                        let r = [i as f64 * h, j as f64 * h, k as f64 * h];
+                        let d2: f64 = (0..3).map(|q| (r[q] - c[q]).powi(2)).sum();
+                        sum += a.evaluate(r[0], r[1], r[2])
+                            * b.evaluate(r[0], r[1], r[2])
+                            * 2.0
+                            * (-0.9 * d2).exp();
+                    }
+                }
+            }
+            let expected = sum * h * h * h;
+            let value = contracted_local(&a, &b, 0.9, &c, 2.0);
+            assert!((value - expected).abs() < 1e-8, "{value} vs {expected}");
+        }
+    }
 
     #[test]
     fn zinc_has_no_core() {

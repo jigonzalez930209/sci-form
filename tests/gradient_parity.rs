@@ -10,7 +10,7 @@
 //! |-----------------------|---------------------------------------|-------------------------------------|
 //! | SCF nuclear repulsion | `scf::gradients::nuclear_repulsion_gradient` | `scf::core_matrices::nuclear_repulsion_energy` |
 //! | PM3                   | `pm3::compute_pm3_gradient`           | `pm3::solve_pm3`                    |
-//! | GFN0-xTB              | `xtb::compute_xtb_gradient`           | `xtb::solve_xtb`                    |
+//! | GFN-xTB               | `xtb::compute_xtb_gradient`           | `xtb::solve_xtb` (GFN2)             |
 //! | KS-DFT (alpha-dft)    | `dft::ks_nuclear_gradient`            | `dft::solve_ks_dft`                 |
 //! | EHT                   | `eht::gradients::compute_eht_gradient`| EHT band + nuclear repulsion        |
 //! | UFF                   | `forcefield::traits` term gradients  | `forcefield::builder::build_uff_force_field` |
@@ -394,6 +394,20 @@ mod f80_ks_dft {
     use sci_form::dft::ks_fock::DftMethod;
     use sci_form::dft::{ks_nuclear_gradient, solve_ks_dft, DftConfig};
 
+    /// Hydrogen peroxide near its experimental geometry (r_OO 1.475 Å, r_OH
+    /// 0.95 Å, ∠OOH 94.8°, dihedral 111.5°). The strongly distorted `H2O2`
+    /// above has a near-degenerate frontier: PySCF's SVWN SCF does not
+    /// converge on it either.
+    const H2O2_RELAXED: ([u8; 4], [[f64; 3]; 4]) = (
+        [8, 8, 1, 1],
+        [
+            [0.0, 0.0, 0.0],
+            [1.475, 0.0, 0.0],
+            [-0.079_494, 0.946_668, 0.0],
+            [1.554_494, -0.346_955, 0.880_797],
+        ],
+    );
+
     fn config() -> DftConfig {
         DftConfig {
             method: DftMethod::Svwn,
@@ -416,7 +430,7 @@ mod f80_ks_dft {
     /// converted to Ha/Bohr and the gate passes at ~3e-7 Ha/Bohr.
     #[test]
     fn f80_ks_dft_gradient_matches_numerical() {
-        let (elements, positions) = H2O2;
+        let (elements, positions) = H2O2_RELAXED;
         let analytic = ks_nuclear_gradient(&elements, &positions, &config())
             .unwrap_or_else(|e| panic!("KS-DFT gradient failed: {e}"))
             .gradients;
@@ -462,6 +476,9 @@ mod f80_ks_dft {
         let cfg = DftConfig {
             multiplicity: 2,
             energy_threshold: 1e-13,
+            // The hole of the ²Π state rotates freely around the bond; the
+            // angular grid must not pin it to different directions.
+            grid_quality: GridQuality::Fine,
             ..config()
         };
         let analytic = ks_nuclear_gradient(&elements, &positions, &cfg)

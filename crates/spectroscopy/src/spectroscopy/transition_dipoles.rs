@@ -10,7 +10,7 @@
 
 use nalgebra::DMatrix;
 
-use crate::scf::basis::{BasisFunction, BasisSet};
+use crate::scf::basis::BasisSet;
 
 /// Dipole integral result.
 #[derive(Debug, Clone)]
@@ -23,77 +23,10 @@ pub struct DipoleIntegrals {
     pub z: DMatrix<f64>,
 }
 
-/// Compute AO-basis dipole integrals <μ|r_k|ν> for k = x, y, z.
+/// Compute AO-basis dipole integrals <μ|r_k|ν> (bohr) for k = x, y, z.
 pub fn compute_dipole_integrals(basis: &BasisSet) -> DipoleIntegrals {
-    let n = basis.n_basis;
-    let mut dip_x = DMatrix::zeros(n, n);
-    let mut dip_y = DMatrix::zeros(n, n);
-    let mut dip_z = DMatrix::zeros(n, n);
-
-    for mu in 0..n {
-        for nu in mu..n {
-            let bf_mu = &basis.functions[mu];
-            let bf_nu = &basis.functions[nu];
-
-            let mut dx = 0.0;
-            let mut dy = 0.0;
-            let mut dz = 0.0;
-
-            for prim_a in &bf_mu.primitives {
-                for prim_b in &bf_nu.primitives {
-                    let alpha = prim_a.alpha;
-                    let beta = prim_b.alpha;
-                    let p = alpha + beta;
-                    let mu_ab = alpha * beta / p;
-
-                    let a = bf_mu.center;
-                    let b = bf_nu.center;
-
-                    let px = (alpha * a[0] + beta * b[0]) / p;
-                    let py = (alpha * a[1] + beta * b[1]) / p;
-                    let pz = (alpha * a[2] + beta * b[2]) / p;
-
-                    let ab2 = (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2) + (a[2] - b[2]).powi(2);
-
-                    let s_prefactor = (std::f64::consts::PI / p).powf(1.5)
-                        * (-mu_ab * ab2).exp()
-                        * prim_a.coefficient
-                        * prim_b.coefficient;
-
-                    let norm_a = BasisFunction::normalization(
-                        prim_a.alpha,
-                        bf_mu.angular[0],
-                        bf_mu.angular[1],
-                        bf_mu.angular[2],
-                    );
-                    let norm_b = BasisFunction::normalization(
-                        prim_b.alpha,
-                        bf_nu.angular[0],
-                        bf_nu.angular[1],
-                        bf_nu.angular[2],
-                    );
-                    let s = s_prefactor * norm_a * norm_b;
-
-                    dx += px * s;
-                    dy += py * s;
-                    dz += pz * s;
-                }
-            }
-
-            dip_x[(mu, nu)] = dx;
-            dip_x[(nu, mu)] = dx;
-            dip_y[(mu, nu)] = dy;
-            dip_y[(nu, mu)] = dy;
-            dip_z[(mu, nu)] = dz;
-            dip_z[(nu, mu)] = dz;
-        }
-    }
-
-    DipoleIntegrals {
-        x: dip_x,
-        y: dip_y,
-        z: dip_z,
-    }
+    let [x, y, z] = crate::scf::dipole_matrix::dipole_matrices(basis, [0.0; 3]);
+    DipoleIntegrals { x, y, z }
 }
 
 /// Transform dipole integrals from AO to MO basis.
@@ -153,6 +86,17 @@ pub fn transition_dipole_from_ci_vector(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dipole_integrals_include_the_one_center_s_p_element() {
+        // Oxygen at the origin: ⟨2s|r|2p⟩ ≠ 0 although both sit on the atom.
+        let basis = BasisSet::sto3g(&[8], &[[0.0; 3]]);
+        let dipole = compute_dipole_integrals(&basis);
+        for matrix in [&dipole.x, &dipole.y, &dipole.z] {
+            assert!(matrix.amax() > 0.5, "{matrix}");
+            assert!(matrix.diagonal().amax() < 1e-12);
+        }
+    }
 
     #[test]
     fn test_oscillator_strength_calculation() {

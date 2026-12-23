@@ -1,18 +1,25 @@
 //! Stereochemistry perception: CIP priority, R/S, and E/Z assignment.
 //!
-//! Implements Cahn–Ingold–Prelog priority rules for chirality perception
-//! using depth-first graph traversal with phantom atom expansion.
+//! Substituents are ranked with the constitutional Cahn–Ingold–Prelog rule 1a
+//! on the hierarchical digraph: spheres are compared from the inside out, and
+//! multiple bonds and ring closures are expanded with duplicate atoms. Rules
+//! 1b–5 (duplicate distance, isotopes, and stereo descriptors as tie-breakers)
+//! are not applied; substituents that differ only there rank as equal.
 
 use crate::graph::{BondOrder, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
+use std::cmp::Ordering;
 
-/// CIP priority tree node for depth-first traversal.
+/// Node of the CIP hierarchical digraph.
 #[derive(Debug, Clone)]
 struct CipNode {
-    atomic_number: u8,
-    mass: f64,
+    /// Atomic number; duplicates of aromatic atoms carry the mean over the
+    /// atoms they can stand for.
+    atomic_number: f64,
+    /// Substituents, highest CIP rank first. Empty for duplicate atoms, whose
+    /// phantom substituents have atomic number zero.
     children: Vec<CipNode>,
 }
 
@@ -23,7 +30,8 @@ pub struct Stereocenter {
     pub atom_index: usize,
     /// Atomic number of the center.
     pub element: u8,
-    /// Indices of the four substituents (CIP priority order: 1 > 2 > 3 > 4).
+    /// Indices of the substituents in CIP priority order: four, or three for a
+    /// pyramidal sulfur or selenium, whose lone pair ranks last.
     pub substituent_indices: Vec<usize>,
     /// CIP priorities (1 = highest).
     pub priorities: Vec<usize>,
@@ -103,117 +111,182 @@ pub struct HelicalChirality {
     pub dihedral_angle: Option<f64>,
 }
 
-/// Approximate atomic mass for CIP tie-breaking.
-fn atomic_mass(z: u8) -> f64 {
-    match z {
-        1 => 1.008,
-        5 => 10.81,
-        6 => 12.011,
-        7 => 14.007,
-        8 => 15.999,
-        9 => 18.998,
-        14 => 28.085,
-        15 => 30.974,
-        16 => 32.06,
-        17 => 35.45,
-        35 => 79.904,
-        53 => 126.904,
-        _ => z as f64,
+/// Search depths of the hierarchical digraph, tried until two branches differ.
+const CIP_DEPTHS: [usize; 4] = [3, 6, 10, 16];
+/// Digraph size above which the search is not deepened further.
+const CIP_MAX_NODES: usize = 20_000;
+
+/// Whether an aromatic atom takes part in a ring double bond of some Kekulé
+/// structure (as opposed to donating a lone pair, like the O of furan).
+fn has_aromatic_double_bond(mol: &Molecule, atom: NodeIndex) -> bool {
+    let data = &mol.graph[atom];
+    let mut degree = 0;
+    let mut aromatic = false;
+    for edge in mol.graph.edges(atom) {
+        degree += 1;
+        match edge.weight().order {
+            BondOrder::Aromatic => aromatic = true,
+            // The π electron is already used outside the ring (e.g. C=O).
+            BondOrder::Double | BondOrder::Triple => return false,
+            _ => {}
+        }
     }
+    aromatic
+        && match data.element {
+            7 | 15 | 33 => degree == 2 && data.formal_charge == 0 || data.formal_charge > 0,
+            8 | 16 | 34 | 52 => data.formal_charge > 0,
+            _ => data.formal_charge == 0,
+        }
 }
 
-/// Build a CIP priority tree rooted at `start` coming from `from`, up to depth `max_depth`.
-fn build_cip_tree(mol: &Molecule, start: usize, from: usize, max_depth: usize) -> CipNode {
-    let start_idx = NodeIndex::new(start);
-    let atom = &mol.graph[start_idx];
+/// Builds the hierarchical digraph of one substituent.
+struct CipDigraph<'a> {
+    mol: &'a Molecule,
+    /// Atoms from the centre to the current node.
+    path: Vec<NodeIndex>,
+    nodes: usize,
+    truncated: bool,
+}
 
-    let mut node = CipNode {
-        atomic_number: atom.element,
-        mass: atomic_mass(atom.element),
-        children: Vec::new(),
-    };
-
-    if max_depth == 0 {
-        return node;
-    }
-
-    // Collect neighbors excluding `from`
-    for neighbor in mol.graph.neighbors(start_idx) {
-        let ni = neighbor.index();
-        if ni == from {
-            continue;
+impl CipDigraph<'_> {
+    /// Subtree of `atom`, whose parent is the last atom of `path`.
+    fn node(&mut self, atom: NodeIndex, depth: usize) -> CipNode {
+        self.nodes += 1;
+        let mol = self.mol;
+        let element = |i: NodeIndex| f64::from(mol.graph[i].element);
+        let mut node = CipNode {
+            atomic_number: element(atom),
+            children: Vec::new(),
+        };
+        if depth == 0 {
+            self.truncated = true;
+            return node;
         }
-
-        // Find the bond order between start and neighbor
-        let edge = mol.graph.find_edge(start_idx, neighbor);
-        let bond_order = edge
-            .map(|e| &mol.graph[e].order)
-            .unwrap_or(&BondOrder::Single);
-
-        // For double/triple bonds, add phantom atoms (duplicates)
-        let n_phantoms = match bond_order {
-            BondOrder::Double | BondOrder::Aromatic => 1,
-            BondOrder::Triple => 2,
-            _ => 0,
+        let duplicate = |atomic_number: f64| CipNode {
+            atomic_number,
+            children: Vec::new(),
         };
 
-        // Real child
-        node.children
-            .push(build_cip_tree(mol, ni, start, max_depth - 1));
+        let parent = self.path.last().copied();
+        self.path.push(atom);
+        for edge in mol.graph.edges(atom) {
+            let neighbor = if edge.source() == atom {
+                edge.target()
+            } else {
+                edge.source()
+            };
+            // Both ends of a multiple bond duplicate the other end, so this
+            // also applies to the bond that leads back to the parent.
+            let duplicates = match edge.weight().order {
+                BondOrder::Double => 1,
+                BondOrder::Triple => 2,
+                _ => 0,
+            };
+            for _ in 0..duplicates {
+                node.children.push(duplicate(element(neighbor)));
+            }
+            if Some(neighbor) == parent {
+                continue;
+            }
+            if self.path.contains(&neighbor) {
+                // Ring closure.
+                node.children.push(duplicate(element(neighbor)));
+            } else {
+                let child = self.node(neighbor, depth - 1);
+                node.children.push(child);
+            }
+        }
+        self.path.pop();
 
-        // Phantom children (copies of the neighbor with no further children)
-        let neighbor_atom = &mol.graph[neighbor];
-        for _ in 0..n_phantoms {
-            node.children.push(CipNode {
-                atomic_number: neighbor_atom.element,
-                mass: atomic_mass(neighbor_atom.element),
-                children: Vec::new(),
-            });
+        if has_aromatic_double_bond(mol, atom) {
+            // One double bond per atom, shared between the Kekulé partners.
+            let partners: Vec<f64> = mol
+                .graph
+                .edges(atom)
+                .filter(|e| e.weight().order == BondOrder::Aromatic)
+                .map(|e| {
+                    if e.source() == atom {
+                        e.target()
+                    } else {
+                        e.source()
+                    }
+                })
+                .filter(|&n| has_aromatic_double_bond(mol, n))
+                .map(element)
+                .collect();
+            if !partners.is_empty() {
+                let mean = partners.iter().sum::<f64>() / partners.len() as f64;
+                node.children.push(duplicate(mean));
+            }
         }
 
-        // Add phantom of start to neighbor too (symmetry of double bond expansion)
-        // This is handled by the child's own tree construction.
+        node.children.sort_by(|a, b| cip_compare(b, a));
+        node
     }
-
-    // Sort children by CIP priority (higher atomic number = higher priority)
-    node.children.sort_by(|a, b| cip_compare(b, a));
-
-    node
 }
 
-/// Compare two CIP nodes (higher = "greater").
-/// Returns Ordering for descending sort (highest priority first).
-fn cip_compare(a: &CipNode, b: &CipNode) -> std::cmp::Ordering {
-    // Rule 1: Higher atomic number wins
-    match a.atomic_number.cmp(&b.atomic_number) {
-        std::cmp::Ordering::Equal => {}
-        other => return other,
+/// Compare two digraph branches sphere by sphere (`Greater` = higher rank).
+///
+/// Children must already be sorted by descending rank. Within a sphere the
+/// substituent sets are compared in the rank order of their parents, and every
+/// set of a sphere is compared before the next sphere is explored.
+fn cip_compare(a: &CipNode, b: &CipNode) -> Ordering {
+    let order = a.atomic_number.total_cmp(&b.atomic_number);
+    if order != Ordering::Equal {
+        return order;
     }
-
-    // Rule 2: Higher mass wins (isotope rule)
-    match a.mass.partial_cmp(&b.mass) {
-        Some(std::cmp::Ordering::Equal) | None => {}
-        Some(other) => return other,
+    let mut sphere_a = vec![a];
+    let mut sphere_b = vec![b];
+    while !sphere_a.is_empty() || !sphere_b.is_empty() {
+        for i in 0..sphere_a.len().max(sphere_b.len()) {
+            let set_a = sphere_a.get(i).map_or(&[][..], |n| &n.children);
+            let set_b = sphere_b.get(i).map_or(&[][..], |n| &n.children);
+            for k in 0..set_a.len().max(set_b.len()) {
+                // A missing substituent is a phantom atom of number zero.
+                let za = set_a.get(k).map_or(0.0, |n| n.atomic_number);
+                let zb = set_b.get(k).map_or(0.0, |n| n.atomic_number);
+                let order = za.total_cmp(&zb);
+                if order != Ordering::Equal {
+                    return order;
+                }
+            }
+        }
+        sphere_a = sphere_a.iter().flat_map(|n| &n.children).collect();
+        sphere_b = sphere_b.iter().flat_map(|n| &n.children).collect();
     }
+    Ordering::Equal
+}
 
-    // Rule 3: Compare children layer by layer
-    let max_children = a.children.len().max(b.children.len());
-    for i in 0..max_children {
-        match (a.children.get(i), b.children.get(i)) {
-            (Some(ca), Some(cb)) => match cip_compare(ca, cb) {
-                std::cmp::Ordering::Equal => continue,
-                other => return other,
-            },
-            (Some(_), None) => return std::cmp::Ordering::Greater,
-            (None, Some(_)) => return std::cmp::Ordering::Less,
-            (None, None) => break,
+/// Rank substituents `x` and `y` of `center` (`Greater` = higher priority).
+fn compare_substituents(mol: &Molecule, center: usize, x: usize, y: usize) -> Ordering {
+    for depth in CIP_DEPTHS {
+        let mut nodes = 0;
+        let mut truncated = false;
+        let [a, b] = [x, y].map(|start| {
+            let mut digraph = CipDigraph {
+                mol,
+                path: vec![NodeIndex::new(center)],
+                nodes: 0,
+                truncated: false,
+            };
+            let tree = digraph.node(NodeIndex::new(start), depth);
+            nodes += digraph.nodes;
+            truncated |= digraph.truncated;
+            tree
+        });
+        let order = cip_compare(&a, &b);
+        if order != Ordering::Equal || !truncated || nodes > CIP_MAX_NODES {
+            return order;
         }
     }
-
-    std::cmp::Ordering::Equal
+    Ordering::Equal
 }
 
-/// Detect stereocenters: sp3 atoms with 4 different substituents.
+/// Detect stereocenters: atoms with four different substituents, and sulfoxide
+/// or sulfonium centres (also with Se) with three.
+///
+/// Substituents that differ only by their own stereochemistry (CIP rules 3 to
+/// 5, as in inositols) count as equal.
 pub fn find_stereocenters(mol: &Molecule) -> Vec<usize> {
     let mut centers = Vec::new();
 
@@ -226,22 +299,18 @@ pub fn find_stereocenters(mol: &Molecule) -> Vec<usize> {
 
         let neighbors: Vec<usize> = mol.graph.neighbors(node).map(|n| n.index()).collect();
 
-        // Need exactly 4 substituents for sp3 chiral center
-        if neighbors.len() != 4 {
+        let pyramidal = matches!(atom.element, 16 | 34) && neighbors.len() == 3;
+        if neighbors.len() != 4 && !pyramidal {
             continue;
         }
 
-        // Build CIP trees for each substituent
-        let trees: Vec<CipNode> = neighbors
-            .iter()
-            .map(|&n| build_cip_tree(mol, n, node.index(), 6))
-            .collect();
-
         // Check all pairs are distinct
         let mut all_different = true;
-        'outer: for i in 0..4 {
-            for j in (i + 1)..4 {
-                if cip_compare(&trees[i], &trees[j]) == std::cmp::Ordering::Equal {
+        'outer: for i in 0..neighbors.len() {
+            for j in (i + 1)..neighbors.len() {
+                if compare_substituents(mol, node.index(), neighbors[i], neighbors[j])
+                    == Ordering::Equal
+                {
                     all_different = false;
                     break 'outer;
                 }
@@ -263,15 +332,9 @@ fn assign_cip_priorities(
     center: usize,
     neighbors: &[usize],
 ) -> (Vec<usize>, Vec<usize>) {
-    let mut indexed_trees: Vec<(usize, CipNode)> = neighbors
-        .iter()
-        .map(|&n| (n, build_cip_tree(mol, n, center, 6)))
-        .collect();
+    let mut sorted_indices = neighbors.to_vec();
+    sorted_indices.sort_by(|&a, &b| compare_substituents(mol, center, b, a));
 
-    // Sort by descending CIP priority
-    indexed_trees.sort_by(|a, b| cip_compare(&b.1, &a.1));
-
-    let sorted_indices: Vec<usize> = indexed_trees.iter().map(|(idx, _)| *idx).collect();
     let priorities: Vec<usize> = (1..=sorted_indices.len()).collect();
 
     (sorted_indices, priorities)
@@ -286,8 +349,10 @@ fn assign_cip_priorities(
 /// when the 1→2→3 sequence is *clockwise* when viewed with the lowest
 /// priority group pointing away from the observer, i.e. when the centre is
 /// **R** (clockwise = rectus). A positive volume corresponds to **S**.
+/// With three substituents the centre itself takes the place of `r_4`, since
+/// the lone pair is on its far side.
 fn assign_rs(positions: &[[f64; 3]], center: usize, sorted_subs: &[usize]) -> Option<String> {
-    if sorted_subs.len() != 4 || positions.is_empty() {
+    if !(3..=4).contains(&sorted_subs.len()) || positions.is_empty() {
         return None;
     }
     if center >= positions.len() || sorted_subs.iter().any(|&s| s >= positions.len()) {
@@ -295,7 +360,7 @@ fn assign_rs(positions: &[[f64; 3]], center: usize, sorted_subs: &[usize]) -> Op
     }
 
     // Vector from lowest-priority (4th) substituent to center
-    let p4 = positions[sorted_subs[3]];
+    let p4 = positions[sorted_subs.get(3).copied().unwrap_or(center)];
     let p1 = positions[sorted_subs[0]];
     let p2 = positions[sorted_subs[1]];
     let p3 = positions[sorted_subs[2]];
@@ -372,23 +437,15 @@ fn find_ez_double_bonds(mol: &Molecule) -> Vec<(usize, usize)> {
 
         // If only 1 substituent on a side, we can still assign E/Z
         // If 2 substituents, they must be different
-        if a_neighbors.len() >= 2 {
-            let trees_a: Vec<CipNode> = a_neighbors
-                .iter()
-                .map(|&n| build_cip_tree(mol, n, a_idx, 6))
-                .collect();
-            if cip_compare(&trees_a[0], &trees_a[1]) == std::cmp::Ordering::Equal {
-                continue; // Identical substituents on atom a
-            }
+        if a_neighbors.len() >= 2
+            && compare_substituents(mol, a_idx, a_neighbors[0], a_neighbors[1]) == Ordering::Equal
+        {
+            continue; // Identical substituents
         }
-        if b_neighbors.len() >= 2 {
-            let trees_b: Vec<CipNode> = b_neighbors
-                .iter()
-                .map(|&n| build_cip_tree(mol, n, b_idx, 6))
-                .collect();
-            if cip_compare(&trees_b[0], &trees_b[1]) == std::cmp::Ordering::Equal {
-                continue;
-            }
+        if b_neighbors.len() >= 2
+            && compare_substituents(mol, b_idx, b_neighbors[0], b_neighbors[1]) == Ordering::Equal
+        {
+            continue; // Identical substituents
         }
 
         bonds.push((a_idx, b_idx));
@@ -422,16 +479,8 @@ fn assign_ez(
         .collect();
 
     // Sort by CIP priority (highest first)
-    a_subs.sort_by(|&x, &y| {
-        let tx = build_cip_tree(mol, x, atom1, 6);
-        let ty = build_cip_tree(mol, y, atom1, 6);
-        cip_compare(&ty, &tx)
-    });
-    b_subs.sort_by(|&x, &y| {
-        let tx = build_cip_tree(mol, x, atom2, 6);
-        let ty = build_cip_tree(mol, y, atom2, 6);
-        cip_compare(&ty, &tx)
-    });
+    a_subs.sort_by(|&x, &y| compare_substituents(mol, atom1, y, x));
+    b_subs.sort_by(|&x, &y| compare_substituents(mol, atom2, y, x));
 
     let high_a = a_subs.first().copied();
     let high_b = b_subs.first().copied();
@@ -937,32 +986,18 @@ fn find_prochiral_centers(mol: &Molecule) -> Vec<ProchiralCenter> {
             continue;
         }
 
-        // Build CIP trees
-        let trees: Vec<CipNode> = neighbors
-            .iter()
-            .map(|&n| build_cip_tree(mol, n, node.index(), 6))
+        // Exactly one pair of equal substituents and two further distinct ones.
+        let equal_pairs: Vec<[usize; 2]> = (0..4)
+            .flat_map(|i| ((i + 1)..4).map(move |j| (i, j)))
+            .map(|(i, j)| [neighbors[i], neighbors[j]])
+            .filter(|&[x, y]| compare_substituents(mol, node.index(), x, y) == Ordering::Equal)
             .collect();
-
-        // Find pairs with identical CIP priority
-        for i in 0..4 {
-            for j in (i + 1)..4 {
-                if cip_compare(&trees[i], &trees[j]) == std::cmp::Ordering::Equal {
-                    // Check that the other two are different from each other and from the pair
-                    let others: Vec<usize> = (0..4).filter(|&k| k != i && k != j).collect();
-                    let other_different = cip_compare(&trees[others[0]], &trees[others[1]])
-                        != std::cmp::Ordering::Equal
-                        && cip_compare(&trees[i], &trees[others[0]]) != std::cmp::Ordering::Equal;
-
-                    if other_different {
-                        centers.push(ProchiralCenter {
-                            atom_index: node.index(),
-                            element: atom.element,
-                            enantiotopic_pair: [neighbors[i], neighbors[j]],
-                        });
-                    }
-                    break; // Only one pair per center
-                }
-            }
+        if let [pair] = equal_pairs[..] {
+            centers.push(ProchiralCenter {
+                atom_index: node.index(),
+                element: atom.element,
+                enantiotopic_pair: pair,
+            });
         }
     }
 
@@ -1079,6 +1114,31 @@ mod tests {
     }
 
     #[test]
+    fn sulfoxide_is_a_stereocenter() {
+        let mol = Molecule::from_smiles("CS(=O)CC").unwrap();
+        assert_eq!(find_stereocenters(&mol), vec![1]);
+        assert!(find_stereocenters(&Molecule::from_smiles("CS(=O)C").unwrap()).is_empty());
+        // Priorities O > CH2 > CH3, counter-clockwise seen from above, where
+        // the lone pair is: clockwise from the side opposite to it.
+        let mut positions = vec![[0.0; 3]; mol.graph.node_count()];
+        let angle = |k: f64| {
+            let phi = k * 2.0 * std::f64::consts::PI / 3.0;
+            [phi.cos(), phi.sin(), -0.5]
+        };
+        positions[2] = angle(0.0);
+        positions[3] = angle(1.0);
+        positions[0] = angle(2.0);
+        let config = |p: &[[f64; 3]]| {
+            analyze_stereo(&mol, p).stereocenters[0]
+                .configuration
+                .clone()
+        };
+        assert_eq!(config(&positions).as_deref(), Some("R"));
+        positions.swap(0, 3);
+        assert_eq!(config(&positions).as_deref(), Some("S"));
+    }
+
+    #[test]
     fn test_cip_priority_ordering() {
         // Br > Cl > F > O > N > C > H (atomic number)
         let mol = Molecule::from_smiles("C(F)(Cl)Br").unwrap();
@@ -1128,5 +1188,59 @@ mod tests {
         let mol = Molecule::from_smiles("c1ccccc1").unwrap();
         let result = analyze_stereo(&mol, &[]);
         assert_eq!(result.n_stereocenters, 0);
+    }
+
+    /// Atomic indices of the centre's substituents, highest priority first.
+    fn ranked(smiles: &str, center: usize) -> Vec<usize> {
+        let mol = Molecule::from_smiles(smiles).unwrap();
+        let neighbors: Vec<usize> = mol
+            .graph
+            .neighbors(NodeIndex::new(center))
+            .map(|n| n.index())
+            .collect();
+        assign_cip_priorities(&mol, center, &neighbors).0
+    }
+
+    #[test]
+    fn cip_compares_spheres_before_branches() {
+        // Centre 1 carries H, F, and the two groups under test. The group that
+        // must win starts at the atom named in the second column.
+        for (smiles, winner, loser) in [
+            // {C,C,H} beats {C,H,H} although the O sits further out.
+            ("FC(CCO)C(C)C", 5, 2),
+            // Vinyl and isopropyl are both {C,C,H}; vinyl wins one sphere out.
+            ("FC(C=C)C(C)C", 2, 4),
+            // Both {O,O,H}; the carbonyl O carries a duplicate C, which beats H.
+            ("FC(C=O)C(O)O", 2, 4),
+            // Difference 8 bonds away.
+            ("FC(CCCCCCCCO)CCCCCCCCN", 2, 11),
+            // Phenyl {C,C,C} beats isopropyl.
+            ("FC(c1ccccc1)C(C)C", 2, 8),
+            // Phenyl beats vinyl.
+            ("FC(c1ccccc1)C=C", 2, 8),
+            // tert-butyl {C,C,C} loses to phenyl only in the next sphere.
+            ("FC(c1ccccc1)C(C)(C)C", 2, 8),
+            // Ethynyl {C,C,C} beats vinyl {C,C,H}.
+            ("FC(C#C)C=C", 2, 4),
+            // Phenyl beats ethynyl (checked with RDKit's CIP labeler).
+            ("FC(c1ccccc1)C#C", 2, 8),
+        ] {
+            let order = ranked(smiles, 1);
+            let rank = |atom: usize| order.iter().position(|&i| i == atom).unwrap();
+            assert!(
+                rank(winner) < rank(loser),
+                "{smiles}: {winner} must outrank {loser}, got {order:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn prochiral_center_needs_exactly_one_equal_pair() {
+        let ethane = Molecule::from_smiles("CC").unwrap();
+        assert!(analyze_stereo(&ethane, &[]).prochiral_centers.is_empty());
+        let ethanol = Molecule::from_smiles("CCO").unwrap();
+        let centers = analyze_stereo(&ethanol, &[]).prochiral_centers;
+        assert_eq!(centers.len(), 1);
+        assert_eq!(centers[0].atom_index, 1);
     }
 }

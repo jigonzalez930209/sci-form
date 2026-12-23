@@ -21,7 +21,10 @@
 //! * temperature is in **kelvin**;
 //! * pKa is dimensionless;
 //! * potentials are in **volt**;
-//! * the default proton solvation free energy is **-265.9 kcal/mol**;
+//! * the default proton solvation free energy is **-265.9 kcal/mol**, for the
+//!   transfer from a 1 mol/L gas to a 1 mol/L solution;
+//! * the gas-phase free energy of the proton (**-6.28 kcal/mol** at 298.15 K and
+//!   1 atm, **-4.39 kcal/mol** at 1 mol/L) is added to the deprotonation energy;
 //! * the default absolute potential of the standard hydrogen electrode is
 //!   **4.44 V**.
 //!
@@ -532,12 +535,29 @@ pub fn evaluate_state(
     })
 }
 
+/// Free energy of a gas-phase proton at 1 mol/L, in kcal/mol.
+///
+/// A proton has no electronic energy: `G° = 5/2 RT − TS°` with the
+/// Sackur-Tetrode entropy (26.01 cal/(mol·K) at 298.15 K and 1 atm), plus
+/// `RT ln(V_m)` to go from 1 atm to the 1 mol/L state of the solvation value.
+fn gas_phase_proton_free_energy(temperature_k: f64) -> f64 {
+    let rt = R_KCAL_PER_MOL_K * temperature_k;
+    let reduced = temperature_k / 298.15;
+    let entropy = 0.026_014 + 2.5 * R_KCAL_PER_MOL_K * reduced.ln();
+    let molar_volume_l = 24.465 * reduced;
+    2.5 * rt - temperature_k * entropy + rt * molar_volume_l.ln()
+}
+
+/// Free energy of `HA(aq) → A⁻(aq) + H⁺(aq)`.
 fn deprotonation_energy(
     acid: &StateEnergy,
     base: &StateEnergy,
-    proton_solvation_kcal_mol: f64,
+    config: &ElectrochemistryConfig,
 ) -> f64 {
-    base.selected_kcal_mol + proton_solvation_kcal_mol - acid.selected_kcal_mol
+    base.selected_kcal_mol
+        + gas_phase_proton_free_energy(config.temperature_k)
+        + config.proton_solvation_kcal_mol
+        - acid.selected_kcal_mol
 }
 
 /// Compute a solution pKa from an explicit acid/conjugate-base pair.
@@ -574,7 +594,7 @@ pub fn compute_pka(
     }
     let acid = evaluate_state(acid_smiles, config)?;
     let base = evaluate_state(base_smiles, config)?;
-    let delta_g = deprotonation_energy(&acid, &base, config.proton_solvation_kcal_mol);
+    let delta_g = deprotonation_energy(&acid, &base, config);
     if !delta_g.is_finite() {
         return Err(SciFormError::numerical(
             "deprotonation free energy is not finite",
@@ -584,8 +604,7 @@ pub fn compute_pka(
     let (pka, relative, reference_result) = if let Some(reference) = reference {
         let ref_acid = evaluate_state(&reference.acid_smiles, config)?;
         let ref_base = evaluate_state(&reference.base_smiles, config)?;
-        let ref_delta_g =
-            deprotonation_energy(&ref_acid, &ref_base, config.proton_solvation_kcal_mol);
+        let ref_delta_g = deprotonation_energy(&ref_acid, &ref_base, config);
         let pka = reference.pka
             + (delta_g - ref_delta_g)
                 / (R_KCAL_PER_MOL_K * config.temperature_k * std::f64::consts::LN_10);
@@ -625,8 +644,9 @@ pub fn compute_pka(
         );
     } else {
         notes.push(format!(
-            "Absolute pKa: proton solvation fixed at {:.3} kcal/mol; treat the absolute value as a screening estimate.",
-            config.proton_solvation_kcal_mol
+            "Absolute pKa: proton solvation fixed at {:.3} kcal/mol, gas-phase proton at {:.3} kcal/mol (1 mol/L); treat the absolute value as a screening estimate.",
+            config.proton_solvation_kcal_mol,
+            gas_phase_proton_free_energy(config.temperature_k)
         ));
     }
     if acid.spread_kcal_mol > 2.0 || base.spread_kcal_mol > 2.0 {
@@ -843,6 +863,16 @@ pub fn pka_from_delta_g(delta_g_kcal_mol: f64, temperature_k: f64) -> Result<f64
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gas_phase_proton_matches_the_reference_value() {
+        // G°(H⁺, 298.15 K, 1 atm) = −6.28 and +1.89 for 1 atm → 1 mol/L.
+        #[allow(clippy::approx_constant)]
+        let reference = 6.28;
+        assert!((gas_phase_proton_free_energy(298.15) + reference - 1.89).abs() < 0.01);
+        // dG/dT = −S at constant concentration-independent terms: it must fall.
+        assert!(gas_phase_proton_free_energy(350.0) < gas_phase_proton_free_energy(298.15));
+    }
 
     fn fast_config() -> ElectrochemistryConfig {
         ElectrochemistryConfig {

@@ -351,7 +351,7 @@ mod f78_esp {
             let dz = point[2] - p[2];
             let dist = (dx * dx + dy * dy + dz * dz).sqrt();
             let clamped = dist.max(min_distance_ang);
-            phi += q / (clamped / 0.529177);
+            phi += q / (clamped / 0.529_177_210_903);
         }
         phi
     }
@@ -471,7 +471,8 @@ mod f78_esp {
                                 let dx = point[0] - centroid[0];
                                 let dy = point[1] - centroid[1];
                                 let dz = point[2] - centroid[2];
-                                let r_bohr = (dx * dx + dy * dy + dz * dz).sqrt() / 0.529177;
+                                let r_bohr =
+                                    (dx * dx + dy * dy + dz * dz).sqrt() / 0.529_177_210_903;
                                 let monopole = case.total_charge / r_bohr;
                                 let m_dev = (grid.values[idx] - monopole).abs();
                                 if m_dev > worst_monopole.0 {

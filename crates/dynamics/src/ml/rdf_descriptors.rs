@@ -6,6 +6,11 @@
 //! they capture shape and electronic distribution information.
 //!
 //! Reference: Hemmer et al., JCICS 39, 1076–1084 (1999).
+//!
+//! The function is `g(r) = Σ_{i<j} A_i A_j exp(-β (r - r_ij)²)` exactly as in
+//! that reference: it is a smoothed, property-weighted pair-distance histogram
+//! and is **not** divided by the shell volume 4πr² (that division, applied
+//! before, made the small-radius values diverge).
 
 use serde::{Deserialize, Serialize};
 
@@ -145,18 +150,6 @@ pub fn compute_rdf(
         }
     }
 
-    // Normalize by 4πr² shell volume to get proper RDF
-    for k in 0..n_points {
-        let r = radii[k];
-        let shell = 4.0 * std::f64::consts::PI * r * r;
-        if shell > 1e-12 {
-            rdf_unweighted[k] /= shell;
-            rdf_mass[k] /= shell;
-            rdf_en[k] /= shell;
-            rdf_charge[k] /= shell;
-        }
-    }
-
     RdfDescriptors {
         radii,
         rdf_unweighted,
@@ -226,6 +219,26 @@ mod tests {
             .map(|(i, _)| i)
             .unwrap();
         assert!(rdf.radii[peak_idx] < 3.0); // Peak should be near bond distances
+    }
+
+    #[test]
+    fn rdf_integrates_to_the_pair_count_times_the_gaussian_area() {
+        // Each pair adds a Gaussian of area sqrt(pi / beta); without the old
+        // 4*pi*r^2 division the integral is exactly that, whatever r is.
+        let beta = 50.0;
+        let (r_max, n) = (6.0, 600);
+        let rdf = compute_rdf(
+            &[6, 6, 6],
+            &[[0.0; 3], [1.5, 0.0, 0.0], [0.0, 2.5, 0.0]],
+            &[],
+            beta,
+            r_max,
+            n,
+        );
+        let dr = r_max / n as f64;
+        let area: f64 = rdf.rdf_unweighted.iter().sum::<f64>() * dr;
+        let expected = 3.0 * (std::f64::consts::PI / beta).sqrt();
+        assert!((area - expected).abs() < 1e-3, "{area} vs {expected}");
     }
 
     #[test]

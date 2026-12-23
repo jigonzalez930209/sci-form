@@ -140,20 +140,27 @@ fn count_valence_electrons(elements: &[u8]) -> usize {
     elements.iter().map(|&z| atom_valence_electrons(z)).sum()
 }
 
-/// Run the full EHT calculation pipeline.
+/// Rows of the MO matrix with a fixed orbital phase.
 ///
-/// - `elements`: atomic numbers
-/// - `positions`: Cartesian coordinates in Ångström
-/// - `k`: Wolfsberg-Helmholtz constant (None = 1.75)
-///
-/// The orbital energies in the returned [`EhtResult`] are in eV.
-///
-/// # Errors
-///
-/// Returns `Err` if the geometry is invalid, if one of the elements has no
-/// Extended Hückel parameter set (the support warnings are joined into the
-/// error message), if no valence orbital could be built for the element
-/// set, or if the basis is empty.
+/// An eigenvector is defined up to its sign. The largest coefficient of every
+/// orbital (the first one among equals) is made positive, so an isosurface at
+/// a positive value does not appear or vanish with the eigensolver's choice.
+fn coefficient_rows(c: &nalgebra::DMatrix<f64>) -> Vec<Vec<f64>> {
+    let signs: Vec<f64> = c
+        .column_iter()
+        .map(|column| {
+            let largest = column.amax();
+            column
+                .iter()
+                .find(|value| value.abs() >= largest * (1.0 - 1e-6))
+                .map_or(1.0, |value| if *value < 0.0 { -1.0 } else { 1.0 })
+        })
+        .collect();
+    c.row_iter()
+        .map(|row| row.iter().zip(&signs).map(|(v, s)| v * s).collect())
+        .collect()
+}
+
 /// Validate the Wolfsberg-Helmholtz constant.
 ///
 /// `None` selects the default 1.75. An explicit constant must be finite and
@@ -171,6 +178,20 @@ fn validate_k(k: Option<f64>) -> Result<(), String> {
     Ok(())
 }
 
+/// Run the full EHT calculation pipeline.
+///
+/// - `elements`: atomic numbers
+/// - `positions`: Cartesian coordinates in Ångström
+/// - `k`: Wolfsberg-Helmholtz constant (None = 1.75)
+///
+/// The orbital energies in the returned [`EhtResult`] are in eV.
+///
+/// # Errors
+///
+/// Returns `Err` if the geometry is invalid, if one of the elements has no
+/// Extended Hückel parameter set (the support warnings are joined into the
+/// error message), if no valence orbital could be built for the element
+/// set, or if the basis is empty.
 pub fn solve_eht(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -219,9 +240,7 @@ pub fn solve_eht(
     let lumo_energy = energies[lumo_idx];
 
     // Convert nalgebra matrices to Vec<Vec<f64>>
-    let coefficients: Vec<Vec<f64>> = (0..n_orbitals)
-        .map(|row| (0..n_orbitals).map(|col| c[(row, col)]).collect())
-        .collect();
+    let coefficients = coefficient_rows(&c);
 
     Ok(EhtResult {
         energy_unit: default_energy_unit_ev(),
@@ -298,9 +317,7 @@ pub fn solve_eht_randnla(
     };
     let homo_energy = energies[homo_idx];
     let lumo_energy = energies[lumo_idx];
-    let coefficients: Vec<Vec<f64>> = (0..n_orbitals)
-        .map(|row| (0..n_orbitals).map(|col| c[(row, col)]).collect())
-        .collect();
+    let coefficients = coefficient_rows(&c);
 
     Ok((
         EhtResult {

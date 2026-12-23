@@ -18,7 +18,7 @@ pub struct RingInfo {
     pub atoms: Vec<usize>,
     /// Ring size.
     pub size: usize,
-    /// Whether the ring is aromatic (Hückel 4n+2).
+    /// Whether the ring belongs to an aromatic system.
     pub is_aromatic: bool,
 }
 
@@ -403,66 +403,25 @@ fn ring_to_edges(ring: &[usize]) -> Vec<(usize, usize)> {
     edges
 }
 
-/// Check if a ring is aromatic using Hückel's rule (4n+2 π electrons).
+/// Whether every atom of a ring is aromatic and at most one of its bonds is
+/// not: the bond shared by the two rings of azulene is not marked aromatic.
 fn check_ring_aromaticity(mol: &Molecule, ring_atoms: &[usize]) -> bool {
     use crate::graph::BondOrder;
 
-    // All ring atoms must be sp2 or have aromatic bonds
-    let all_sp2_or_aromatic = ring_atoms.iter().all(|&idx| {
-        let node = NodeIndex::new(idx);
-        let elem = mol.graph[node].element;
-        // Must be C, N, O, S (common aromatic atoms)
-        if !matches!(elem, 6 | 7 | 8 | 16) {
-            return false;
-        }
-        // Check if atom has aromatic bonds or is sp2
-        let has_aromatic = mol
-            .graph
-            .edges(node)
-            .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-        let is_sp2 = matches!(
-            mol.graph[node].hybridization,
-            crate::graph::Hybridization::SP2
-        );
-        has_aromatic || is_sp2
-    });
-
-    if !all_sp2_or_aromatic {
-        return false;
-    }
-
-    // Count π electrons using Hückel's rule
-    let mut pi_electrons = 0;
-    for &idx in ring_atoms {
-        let node = NodeIndex::new(idx);
-        let elem = mol.graph[node].element;
-        match elem {
-            6 => pi_electrons += 1, // C contributes 1 π electron
-            7 => {
-                // N: 1 if in pyridine (=N-), 2 if in pyrrole (NH)
-                let h_count = mol
-                    .graph
-                    .neighbors(node)
-                    .filter(|n| mol.graph[*n].element == 1)
-                    .count();
-                if h_count > 0 {
-                    pi_electrons += 2; // pyrrole-type N
-                } else {
-                    pi_electrons += 1; // pyridine-type N (or N in ring with lone pair)
-                }
-            }
-            8 => pi_electrons += 2,  // O contributes 2 (furan-type)
-            16 => pi_electrons += 2, // S contributes 2 (thiophene-type)
-            _ => pi_electrons += 1,
-        }
-    }
-
-    // Hückel's rule: 4n+2 for n = 0,1,2,...
-    // Common: 2 (n=0), 6 (n=1, benzene), 10 (n=2), 14 (n=3), 18 (n=4)
-    if pi_electrons < 2 {
-        return false;
-    }
-    (pi_electrons - 2) % 4 == 0
+    let is_aromatic = |order: &BondOrder| *order == BondOrder::Aromatic;
+    ring_atoms.iter().all(|&idx| {
+        mol.graph
+            .edges(NodeIndex::new(idx))
+            .any(|e| is_aromatic(&e.weight().order))
+    }) && ring_to_edges(ring_atoms)
+        .iter()
+        .filter(|&&(a, b)| {
+            mol.graph
+                .find_edge(NodeIndex::new(a), NodeIndex::new(b))
+                .is_none_or(|e| !is_aromatic(&mol.graph[e].order))
+        })
+        .count()
+        <= 1
 }
 
 #[cfg(test)]

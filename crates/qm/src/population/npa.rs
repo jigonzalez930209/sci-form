@@ -82,11 +82,19 @@ pub struct NboLonePair {
 /// Compute Natural Population Analysis from density and overlap matrices.
 ///
 /// The NPA algorithm:
-/// 1. Build density matrix: D = C·n·C^T
-/// 2. For each atom A, extract the density sub-block D_AA
-/// 3. Diagonalize D_AA to get pre-NAOs with natural occupancies
-/// 4. Orthogonalize inter-atom overlaps (occupancy-weighted symmetric)
-/// 5. Sum resulting occupancies per atom → natural charges
+/// 1. Take the density matrix D = C·n·C^T
+/// 2. Orthogonalize the basis symmetrically: P = S^{1/2}·D·S^{1/2}, so that the
+///    populations add up to the number of electrons
+/// 3. Diagonalize the block P_AA of each atom to get its natural occupancies
+/// 4. Sum the occupancies per atom → natural charges
+///
+/// The charges are relative to the full nuclear charge when the density holds
+/// all the electrons, and to the core charge when it only holds the valence
+/// ones (EHT and other valence-only bases).
+///
+/// The interface carries no angular momentum per basis function, so
+/// `s_pop`/`p_pop`/`d_pop` are assigned by filling order and are approximate;
+/// `total` is exact.
 pub fn compute_npa(
     elements: &[u8],
     overlap: &DMatrix<f64>,
@@ -113,20 +121,9 @@ pub fn compute_npa(
         ));
     }
 
-    // Step 1: Compute S^{-1/2} for Löwdin orthogonalization
-    let s_eigen = nalgebra::SymmetricEigen::new(overlap.clone());
-    let mut s_inv_sqrt = DMatrix::zeros(n_basis, n_basis);
-    for i in 0..n_basis {
-        let ev = s_eigen.eigenvalues[i];
-        if ev > 1e-10 {
-            s_inv_sqrt[(i, i)] = 1.0 / ev.sqrt();
-        }
-    }
-    let s_half_inv = &s_eigen.eigenvectors * &s_inv_sqrt * s_eigen.eigenvectors.transpose();
-
-    // Step 2: Transform density to orthogonal basis
-    // D_orth = S^{-1/2} · D · S^{-1/2}
-    let d_orth = &s_half_inv * density * &s_half_inv;
+    // Steps 1-2: density in the symmetrically orthogonalized basis.
+    let d_orth = orthogonal_density(overlap, density);
+    let valence_only = is_valence_only(elements, d_orth.trace());
 
     // Step 3: Compute per-atom natural populations
     let mut natural_charges = vec![0.0; n_atoms];
@@ -166,16 +163,17 @@ pub fn compute_npa(
 
         // Classify occupancies by angular momentum (simplified)
         let z = elements[atom];
-        let (s_pop, p_pop, d_pop) = classify_shell_populations(&eigen_aa.eigenvalues, z);
+        let shells = Shells::of(z);
+        let (populations, rydberg) = shells.classify(eigen_aa.eigenvalues.as_slice(), valence_only);
+        let [s_pop, p_pop, d_pop] = populations;
+        total_rydberg += rydberg;
 
-        // Determine "core" + "valence" vs "Rydberg"
-        let expected_valence = expected_valence_electrons(z);
-        if total_pop > expected_valence as f64 + 0.5 {
-            total_rydberg += total_pop - expected_valence as f64;
-        }
-
-        let nuclear_charge = z as f64;
-        natural_charges[atom] = nuclear_charge - total_pop;
+        let reference = if valence_only {
+            shells.valence_electrons
+        } else {
+            z as usize
+        };
+        natural_charges[atom] = reference as f64 - total_pop;
 
         natural_configs.push(NaturalConfig {
             atom_index: atom,
@@ -208,101 +206,81 @@ pub fn compute_nbo(
     let npa = compute_npa(elements, overlap, density, basis_atom_map)?;
     let n_basis = overlap.nrows();
 
-    // Identify bond orbitals from inter-atomic density blocks
+    // Work on the orthogonalized density and remove every orbital once it is
+    // assigned, so that no electron is counted twice.
+    let mut p = orthogonal_density(overlap, density);
+    let valence_only = is_valence_only(elements, p.trace());
+    let functions_of = |atom: usize| -> Vec<usize> {
+        (0..n_basis)
+            .filter(|&mu| basis_atom_map[mu] == atom)
+            .collect()
+    };
     let mut bond_orbitals = Vec::new();
     let mut lone_pairs = Vec::new();
+    let mut core_population = 0.0;
 
-    for &(a, b) in bonds {
-        let a_basis: Vec<usize> = (0..n_basis).filter(|&mu| basis_atom_map[mu] == a).collect();
-        let b_basis: Vec<usize> = (0..n_basis).filter(|&mu| basis_atom_map[mu] == b).collect();
-
-        if a_basis.is_empty() || b_basis.is_empty() {
-            continue;
-        }
-
-        // Extract AB density block
-        let na = a_basis.len();
-        let nb = b_basis.len();
-        let mut d_ab = DMatrix::zeros(na + nb, na + nb);
-
-        for (ii, &mu) in a_basis.iter().chain(b_basis.iter()).enumerate() {
-            for (jj, &nu) in a_basis.iter().chain(b_basis.iter()).enumerate() {
-                d_ab[(ii, jj)] = density[(mu, nu)];
-            }
-        }
-
-        // Diagonalize AB block
-        let eigen_ab = nalgebra::SymmetricEigen::new(d_ab);
-
-        // Bond orbitals: eigenvalues near 2.0
-        for (k, &occ) in eigen_ab.eigenvalues.iter().enumerate() {
-            if occ > 1.5 {
-                let col = eigen_ab.eigenvectors.column(k);
-                let a_weight: f64 = col.rows(0, na).iter().map(|c| c * c).sum();
-                let b_weight: f64 = col.rows(na, nb).iter().map(|c| c * c).sum();
-                let total = a_weight + b_weight;
-
-                bond_orbitals.push(NboBond {
-                    atom_a: a,
-                    atom_b: b,
-                    occupancy: occ,
-                    coeff_a: (a_weight / (total + 1e-30)).sqrt(),
-                    coeff_b: (b_weight / (total + 1e-30)).sqrt(),
-                    bond_type: "sigma".to_string(),
+    // One-center orbitals: the core first, then the lone pairs.
+    for (atom, &z) in elements.iter().enumerate() {
+        let indices = functions_of(atom);
+        let n_core = if valence_only {
+            0
+        } else {
+            Shells::of(z).core.iter().map(|&(_, count)| count).sum()
+        };
+        let mut found = 0;
+        for (k, (occupancy, vector)) in block_orbitals(&p, &indices).into_iter().enumerate() {
+            if k < n_core {
+                core_population += occupancy;
+            } else if occupancy > 1.9 {
+                let orbital_type = match (indices.len(), found) {
+                    (1, _) => "s",
+                    (_, 0) => "sp",
+                    _ => "p",
+                };
+                found += 1;
+                lone_pairs.push(NboLonePair {
+                    atom_index: atom,
+                    occupancy,
+                    orbital_type: orbital_type.to_string(),
                 });
+            } else {
+                break;
             }
+            deplete(&mut p, &indices, occupancy, &vector);
         }
     }
 
-    // Identify lone pairs from single-atom density blocks
-    let n_atoms = elements.len();
-    for atom in 0..n_atoms {
-        let atom_basis: Vec<usize> = (0..n_basis)
-            .filter(|&mu| basis_atom_map[mu] == atom)
-            .collect();
-
-        if atom_basis.is_empty() {
+    // Two-center orbitals of the remaining density.
+    for &(a, b) in bonds {
+        let mut indices = functions_of(a);
+        let na = indices.len();
+        indices.extend(functions_of(b));
+        if na == 0 || na == indices.len() {
             continue;
         }
-
-        let na = atom_basis.len();
-        let mut d_aa = DMatrix::zeros(na, na);
-        for (ii, &mu) in atom_basis.iter().enumerate() {
-            for (jj, &nu) in atom_basis.iter().enumerate() {
-                d_aa[(ii, jj)] = density[(mu, nu)];
+        for (k, (occupancy, vector)) in block_orbitals(&p, &indices).into_iter().enumerate() {
+            if occupancy <= 1.5 {
+                break;
             }
-        }
-
-        let eigen_aa = nalgebra::SymmetricEigen::new(d_aa);
-
-        // Lone pairs: high occupancy NAOs not involved in bonding
-        let bonded_count = bonds
-            .iter()
-            .filter(|&&(a, b)| a == atom || b == atom)
-            .count();
-
-        for (k, &occ) in eigen_aa.eigenvalues.iter().enumerate() {
-            if occ > 1.8 && k >= bonded_count {
-                let orbital_type = if na == 1 {
-                    "s"
-                } else if k == 0 {
-                    "sp"
-                } else {
-                    "p"
-                };
-                lone_pairs.push(NboLonePair {
-                    atom_index: atom,
-                    occupancy: occ,
-                    orbital_type: orbital_type.to_string(),
-                });
-            }
+            let a_weight: f64 = vector.rows(0, na).norm_squared();
+            bond_orbitals.push(NboBond {
+                atom_a: a,
+                atom_b: b,
+                occupancy,
+                coeff_a: a_weight.sqrt(),
+                coeff_b: (1.0 - a_weight).max(0.0).sqrt(),
+                // At most one σ bond joins a pair of atoms.
+                bond_type: if k == 0 { "sigma" } else { "pi" }.to_string(),
+            });
+            deplete(&mut p, &indices, occupancy, &vector);
         }
     }
 
     // Lewis population percentage
     let total_electrons: f64 = npa.natural_config.iter().map(|c| c.total).sum();
     let lewis_pop: f64 = bond_orbitals.iter().map(|b| b.occupancy).sum::<f64>()
-        + lone_pairs.iter().map(|l| l.occupancy).sum::<f64>();
+        + lone_pairs.iter().map(|l| l.occupancy).sum::<f64>()
+        + core_population;
     let lewis_pct = if total_electrons > 0.0 {
         100.0 * lewis_pop / total_electrons
     } else {
@@ -317,62 +295,104 @@ pub fn compute_nbo(
     })
 }
 
-/// Classify eigenvalues by angular momentum shell.
-fn classify_shell_populations(eigenvalues: &nalgebra::DVector<f64>, z: u8) -> (f64, f64, f64) {
-    let mut sorted: Vec<f64> = eigenvalues.iter().copied().collect();
-    sorted.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+/// Density in the Löwdin-orthogonalized basis, `S^{1/2}·D·S^{1/2}`.
+fn orthogonal_density(overlap: &DMatrix<f64>, density: &DMatrix<f64>) -> DMatrix<f64> {
+    let mut eigen = nalgebra::SymmetricEigen::new(overlap.clone());
+    eigen
+        .eigenvalues
+        .apply(|value| *value = value.max(0.0).sqrt());
+    let s_half = eigen.recompose();
+    &s_half * density * &s_half
+}
 
-    let (n_s, n_p, n_d) = shell_count(z);
+/// Whether `n_electrons` is closer to the number of valence electrons than to
+/// the total number of electrons of the neutral molecule.
+fn is_valence_only(elements: &[u8], n_electrons: f64) -> bool {
+    let all: f64 = elements.iter().map(|&z| f64::from(z)).sum();
+    let valence: f64 = elements
+        .iter()
+        .map(|&z| Shells::of(z).valence_electrons as f64)
+        .sum();
+    (n_electrons - valence).abs() < (n_electrons - all).abs()
+}
 
-    let mut s_pop = 0.0;
-    let mut p_pop = 0.0;
-    let mut d_pop = 0.0;
+/// Eigenpairs of a diagonal block of the density, most occupied first.
+fn block_orbitals(p: &DMatrix<f64>, indices: &[usize]) -> Vec<(f64, nalgebra::DVector<f64>)> {
+    let n = indices.len();
+    let block = DMatrix::from_fn(n, n, |i, j| p[(indices[i], indices[j])]);
+    let eigen = nalgebra::SymmetricEigen::new(block);
+    let mut pairs: Vec<_> = (0..n)
+        .map(|k| {
+            (
+                eigen.eigenvalues[k],
+                eigen.eigenvectors.column(k).into_owned(),
+            )
+        })
+        .collect();
+    pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    pairs
+}
 
-    for (i, &occ) in sorted.iter().enumerate() {
-        if occ < 0.0 {
-            continue;
+/// Remove `occupancy · |v⟩⟨v|` from the density.
+fn deplete(p: &mut DMatrix<f64>, indices: &[usize], occupancy: f64, v: &nalgebra::DVector<f64>) {
+    for (i, &mu) in indices.iter().enumerate() {
+        for (j, &nu) in indices.iter().enumerate() {
+            p[(mu, nu)] -= occupancy * v[i] * v[j];
         }
-        if i < n_s {
-            s_pop += occ;
-        } else if i < n_s + n_p {
-            p_pop += occ;
-        } else if i < n_s + n_p + n_d {
-            d_pop += occ;
+    }
+}
+
+/// Minimal-basis shells of an element as `(l, number of orbitals)`, in the
+/// order of decreasing occupancy.
+struct Shells {
+    core: &'static [(usize, usize)],
+    valence: &'static [(usize, usize)],
+    valence_electrons: usize,
+}
+
+impl Shells {
+    fn of(z: u8) -> Self {
+        const S: (usize, usize) = (0, 1);
+        const P: (usize, usize) = (1, 3);
+        const D: (usize, usize) = (2, 5);
+        let (core, valence): (&'static [_], &'static [_]) = match z {
+            0..=2 => (&[], &[S]),
+            3..=10 => (&[S], &[S, P]),
+            11..=18 => (&[S, S, P], &[S, P]),
+            19..=20 => (&[S, S, P, S, P], &[S, P]),
+            21..=30 => (&[S, S, P, S, P], &[D, S, P]),
+            31..=36 => (&[S, S, P, S, P, D], &[S, P]),
+            37..=38 => (&[S, S, P, S, P, D, S, P], &[S, P]),
+            39..=48 => (&[S, S, P, S, P, D, S, P], &[D, S, P]),
+            49..=54 => (&[S, S, P, S, P, D, S, P, D], &[S, P]),
+            _ => (&[], &[S, P, D]),
+        };
+        Self {
+            core,
+            valence,
+            valence_electrons: crate::eht::atom_valence_electrons(z),
         }
     }
 
-    (s_pop, p_pop, d_pop)
-}
-
-/// Expected number of valence electrons for an element.
-fn expected_valence_electrons(z: u8) -> usize {
-    match z {
-        1 => 1,
-        2 => 2,
-        3..=4 => (z - 2) as usize,
-        5..=10 => (z - 2) as usize,
-        11..=12 => (z - 10) as usize,
-        13..=18 => (z - 10) as usize,
-        19..=20 => (z - 18) as usize,
-        21..=30 => (z - 18) as usize, // TMs
-        31..=36 => (z - 28) as usize,
-        _ => z.min(8) as usize,
-    }
-}
-
-/// Expected shell counts (s, p, d) for the minimal basis of element z.
-fn shell_count(z: u8) -> (usize, usize, usize) {
-    match z {
-        1 => (1, 0, 0),
-        2 => (1, 0, 0),
-        3..=4 => (2, 0, 0),
-        5..=10 => (2, 3, 0),
-        11..=12 => (3, 0, 0),
-        13..=18 => (3, 3, 0),
-        19..=20 => (4, 0, 0),
-        21..=30 => (4, 3, 5),
-        31..=36 => (4, 3, 5),
-        _ => (1, 0, 0),
+    /// Split occupancies into `[s, p, d]` populations and the rest (Rydberg).
+    fn classify(&self, occupancies: &[f64], valence_only: bool) -> ([f64; 3], f64) {
+        let mut sorted = occupancies.to_vec();
+        sorted.sort_by(|a, b| b.total_cmp(a));
+        let core = if valence_only { &[][..] } else { self.core };
+        let order = core
+            .iter()
+            .chain(self.valence)
+            .flat_map(|&(l, count)| std::iter::repeat_n(Some(l), count))
+            .chain(std::iter::repeat(None));
+        let mut populations = [0.0; 3];
+        let mut rydberg = 0.0;
+        for (occupancy, l) in sorted.into_iter().zip(order) {
+            match l {
+                Some(l) => populations[l] += occupancy,
+                None => rydberg += occupancy,
+            }
+        }
+        (populations, rydberg)
     }
 }
 
@@ -397,17 +417,48 @@ mod tests {
     }
 
     #[test]
-    fn test_expected_valence() {
-        assert_eq!(expected_valence_electrons(1), 1);
-        assert_eq!(expected_valence_electrons(6), 4);
-        assert_eq!(expected_valence_electrons(8), 6);
-        assert_eq!(expected_valence_electrons(26), 8); // Fe
+    fn shells_cover_the_minimal_basis() {
+        let count = |z| {
+            let shells = Shells::of(z);
+            let total = |list: &[(usize, usize)]| list.iter().map(|s| s.1).sum::<usize>();
+            (
+                total(shells.core),
+                total(shells.valence),
+                shells.valence_electrons,
+            )
+        };
+        assert_eq!(count(1), (0, 1, 1));
+        assert_eq!(count(6), (1, 4, 4));
+        assert_eq!(count(8), (1, 4, 6));
+        assert_eq!(count(14), (5, 4, 4));
+        assert_eq!(count(26), (9, 9, 8));
     }
 
+    /// Water in the valence-only EHT basis: 8 electrons, polar O-H bonds, two
+    /// lone pairs on oxygen.
     #[test]
-    fn test_shell_count() {
-        assert_eq!(shell_count(1), (1, 0, 0));
-        assert_eq!(shell_count(6), (2, 3, 0));
-        assert_eq!(shell_count(26), (4, 3, 5));
+    fn water_populations_add_up_to_the_valence_electrons() {
+        let elements = [8u8, 1, 1];
+        let positions = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
+        let basis = crate::eht::basis::build_basis(&elements, &positions);
+        let overlap = crate::eht::overlap::build_overlap_matrix(&basis);
+        let eht = crate::eht::solve_eht(&elements, &positions, None).unwrap();
+        let n = basis.len();
+        let density = DMatrix::from_fn(n, n, |i, j| {
+            2.0 * (0..4)
+                .map(|mo| eht.coefficients[i][mo] * eht.coefficients[j][mo])
+                .sum::<f64>()
+        });
+        let atoms: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
+        let nbo = compute_nbo(&elements, &overlap, &density, &atoms, &[(0, 1), (0, 2)]).unwrap();
+        let total: f64 = nbo.npa.natural_config.iter().map(|c| c.total).sum();
+        assert!((total - 8.0).abs() < 1e-8, "{total} electrons");
+        let q = &nbo.npa.natural_charges;
+        assert!(q.iter().sum::<f64>().abs() < 1e-8, "{q:?}");
+        assert!(q[0] < -0.1 && (q[1] - q[2]).abs() < 1e-8, "{q:?}");
+        assert_eq!(nbo.bond_orbitals.len(), 2, "{nbo:?}");
+        assert_eq!(nbo.lone_pairs.len(), 2, "{nbo:?}");
+        let pct = nbo.lewis_population_pct;
+        assert!(pct > 95.0 && pct < 100.0 + 1e-6, "{pct}%");
     }
 }

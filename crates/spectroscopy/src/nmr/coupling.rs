@@ -252,6 +252,25 @@ fn normalize(v: &[f64; 3]) -> [f64; 3] {
     [v[0] / len, v[1] / len, v[2] / len]
 }
 
+/// Typical magnitude of ²J(H,H) in Hz by the geminal centre.
+///
+/// The geminal coupling depends strongly on the hybridisation of the carbon
+/// that carries both protons: about 12–14 Hz on sp³ carbon, 0–3 Hz on an
+/// sp² methylene (`=CH₂`, taken as 2 Hz). Other centres keep the generic 12 Hz.
+fn geminal_coupling_hz(mol: &crate::graph::Molecule, centre: petgraph::graph::NodeIndex) -> f64 {
+    let atom = &mol.graph[centre];
+    if atom.element == 6 {
+        let has_pi = mol
+            .graph
+            .edges(centre)
+            .any(|e| !matches!(e.weight().order, crate::graph::BondOrder::Single));
+        if has_pi {
+            return 2.0;
+        }
+    }
+    12.0
+}
+
 /// Predict all J-coupling constants for a molecule.
 ///
 /// `mol`: parsed molecular graph
@@ -300,7 +319,7 @@ pub fn predict_j_couplings(mol: &crate::graph::Molecule, positions: &[[f64; 3]])
 
             if p1 == p2 {
                 // ²J geminal coupling (both H on same carbon)
-                let j_hz: f64 = -12.0; // typical geminal coupling (negative)
+                let j_hz = geminal_coupling_hz(mol, p1);
                 couplings.push(JCoupling {
                     h1_index: h1,
                     h2_index: h2,
@@ -694,6 +713,20 @@ mod tests {
             j_cc,
             j_cn
         );
+    }
+
+    #[test]
+    fn geminal_coupling_depends_on_the_centre() {
+        let geminal = |smiles: &str| -> f64 {
+            let mol = crate::graph::Molecule::from_smiles(smiles).unwrap();
+            predict_j_couplings(&mol, &[])
+                .iter()
+                .find(|c| c.coupling_type == "geminal_2J")
+                .map(|c| c.j_hz)
+                .unwrap()
+        };
+        assert!((geminal("CC") - 12.0).abs() < 1e-12);
+        assert!((geminal("C=C") - 2.0).abs() < 1e-12);
     }
 
     #[test]

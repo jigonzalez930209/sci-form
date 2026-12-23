@@ -48,8 +48,9 @@ pub fn langevin_o_step(
     let kt = R_GAS_KCAL_MOLK * config.target_temp_k;
     let c1 = (-gamma * dt_fs).exp();
 
-    // Simple xorshift64 PRNG for reproducible Gaussian noise
-    let mut state = rng_seed.wrapping_add(1);
+    // xorshift64 needs a well-mixed, non-zero state: callers pass the step
+    // number as the seed, and small states give almost identical first draws.
+    let mut state = splitmix64(rng_seed).max(1);
 
     for atom in atoms.iter_mut() {
         // Variance of one velocity component: kT/m, converted from
@@ -116,6 +117,14 @@ pub fn langevin_b_step(atoms: &mut [DynamicAtom], dt_fs: f64) {
             atom.velocity[d] += half_dt * atom.force[d] * inv_m;
         }
     }
+}
+
+/// One splitmix64 output: decorrelates consecutive seeds.
+fn splitmix64(seed: u64) -> u64 {
+    let mut z = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^ (z >> 31)
 }
 
 /// Box-Muller transform: generate a normal-distributed random number from a xorshift64 PRNG.
@@ -204,6 +213,28 @@ mod tests {
              expectation {expected:.6e} Å²/fs² by {:.2}%",
             rel_err * 100.0
         );
+    }
+
+    /// The first atom is the one that sees the raw seed: its noise must have
+    /// zero mean and unit variance over consecutive step numbers.
+    #[test]
+    fn consecutive_seeds_give_independent_noise() {
+        let config = LangevinConfig {
+            target_temp_k: 300.0,
+            gamma: 1.0e3, // c1 = 0: the velocity is pure noise
+        };
+        let sigma2 = R_GAS_KCAL_MOLK * 300.0 / (1.008 * AMU_ANGFS2_TO_KCAL_MOL);
+        let n = 4000;
+        let (mut mean, mut square) = (0.0, 0.0);
+        for seed in 0..n {
+            let mut atoms = [hydrogen_atom()];
+            langevin_o_step(&mut atoms, &config, 1.0, seed);
+            let v = atoms[0].velocity[0] / sigma2.sqrt();
+            mean += v / n as f64;
+            square += v * v / n as f64;
+        }
+        assert!(mean.abs() < 0.07, "mean {mean}");
+        assert!((square - 1.0).abs() < 0.1, "variance {square}");
     }
 
     #[test]

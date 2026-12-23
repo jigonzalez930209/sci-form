@@ -16,6 +16,7 @@
 //! The implementation is validated against central differences in
 //! `tests/alpha_reaxff_validation.rs`.
 
+use super::bond_order::{overcoordination_factor, pair_rules, valence_bond_order, ComponentRule};
 use super::eem::{default_eem_params, solve_eem_with_inverse};
 use super::params::{ReaxffAtomParams, ReaxffParams};
 use super::taper::{taper_derivative, taper_function};
@@ -39,14 +40,10 @@ struct BondOrderData {
     d_total: Vec<Vec<f64>>,
     /// Radial derivative of the raw σ bond order.
     d_sigma: Vec<Vec<f64>>,
-    /// Over-coordination sigmoid for each atom.
-    correction: Vec<f64>,
-    /// Whether the atom has positive over-coordination.
-    active: Vec<bool>,
-    /// Multiplicative factor applied to entries in row `i`.
-    row_factor: Vec<f64>,
-    /// Derivative of the sigmoid with respect to `Δ_i`.
-    d_correction: Vec<f64>,
+    /// Over-coordination factor of each pair (symmetric).
+    factor: Vec<Vec<f64>>,
+    /// Derivative of `factor[i][j]` with respect to the row atom's `Δ_i`.
+    d_factor: Vec<Vec<f64>>,
 }
 
 fn atom_params_for(params: &ReaxffParams, elements: &[u8]) -> Vec<ReaxffAtomParams> {
@@ -84,7 +81,8 @@ fn local_params(params: &ReaxffParams, atom_params: &[ReaxffAtomParams]) -> Reax
 }
 
 /// Value and radial derivative of one exponential/taper bond-order component.
-fn component(r: f64, tap: f64, dtap: f64, b1: f64, b2: f64, r0: f64) -> (f64, f64) {
+fn component(r: f64, tap: f64, dtap: f64, rule: ComponentRule) -> (f64, f64) {
+    let ComponentRule { r0, b1, b2 } = rule;
     if r0 <= 0.01 || r <= 0.0 {
         return (0.0, 0.0);
     }
@@ -119,24 +117,9 @@ fn build_bond_orders(
             }
             let tap = taper_function(r, cutoff);
             let dtap = taper_derivative(r, cutoff);
-            let pi = &atom_params[i];
-            let pj = &atom_params[j];
-
-            let (r0_sigma, b1, b2) = match params.pair_params(pi.element, pj.element) {
-                Some(pair) => (pair.r_sigma, pair.p_bo1, pair.p_bo2),
-                None => ((pi.r_sigma + pj.r_sigma) / 2.0, pi.p_bo1, pi.p_bo2),
-            };
-            let (sigma, dsigma) = component(r, tap, dtap, b1, b2, r0_sigma);
-            let (pi_part, dpi) =
-                component(r, tap, dtap, pi.p_bo3, pi.p_bo4, (pi.r_pi + pj.r_pi) / 2.0);
-            let (pipi, dpipi) = component(
-                r,
-                tap,
-                dtap,
-                pi.p_bo5,
-                pi.p_bo6,
-                (pi.r_pipi + pj.r_pipi) / 2.0,
-            );
+            let rules = pair_rules(&atom_params[i], &atom_params[j], Some(params));
+            let [(sigma, dsigma), (pi_part, dpi), (pipi, dpipi)] =
+                rules.map(|rule| component(r, tap, dtap, rule));
 
             let total = sigma + pi_part + pipi;
             let dtotal = dsigma + dpi + dpipi;
@@ -151,42 +134,29 @@ fn build_bond_orders(
         }
     }
 
-    let mut correction = vec![1.0; n];
-    let mut active = vec![false; n];
-    let mut d_correction = vec![0.0; n];
-    for i in 0..n {
-        let valence: f64 = (0..n).filter(|&j| j != i).map(|j| raw_total[i][j]).sum();
-        let delta = valence - atom_params[i].valence;
-        if delta > 0.0 {
-            active[i] = true;
-            let c = if delta > 700.0 {
-                0.0
-            } else {
-                1.0 / (1.0 + delta.exp())
-            };
-            correction[i] = c;
-            d_correction[i] = -c * (1.0 - c);
-        }
-    }
-
+    let delta: Vec<f64> = (0..n)
+        .map(|i| raw_total[i].iter().sum::<f64>() - atom_params[i].valence)
+        .collect();
+    let mut factor = vec![vec![1.0; n]; n];
+    let mut d_factor = vec![vec![0.0; n]; n];
     let mut total = vec![vec![0.0; n]; n];
     let mut sigma = vec![vec![0.0; n]; n];
-    let row_factor: Vec<f64> = (0..n)
-        .map(|i| if active[i] { correction[i] } else { 1.0 })
-        .collect();
     for i in 0..n {
-        for j in 0..n {
-            if i == j {
-                continue;
-            }
-            if active[i] {
-                let scale = correction[i] * row_factor[j];
-                total[i][j] = raw_total[i][j] * scale;
-                sigma[i][j] = raw_sigma[i][j] * scale;
-            } else {
-                total[i][j] = raw_total[i][j];
-                sigma[i][j] = raw_sigma[i][j];
-            }
+        for j in (i + 1)..n {
+            let (value, d_i, d_j) = overcoordination_factor(
+                atom_params[i].valence,
+                atom_params[j].valence,
+                delta[i],
+                delta[j],
+            );
+            factor[i][j] = value;
+            factor[j][i] = value;
+            d_factor[i][j] = d_i;
+            d_factor[j][i] = d_j;
+            total[i][j] = raw_total[i][j] * value;
+            total[j][i] = total[i][j];
+            sigma[i][j] = raw_sigma[i][j] * value;
+            sigma[j][i] = sigma[i][j];
         }
     }
 
@@ -197,10 +167,8 @@ fn build_bond_orders(
         raw_sigma,
         d_total,
         d_sigma,
-        correction,
-        active,
-        row_factor,
-        d_correction,
+        factor,
+        d_factor,
     }
 }
 
@@ -291,7 +259,7 @@ pub fn compute_reaxff_gradient_analytic(
     // ── bond stretch ──
     for i in 0..n {
         for j in (i + 1)..n {
-            if bo.total[i][j] < 1e-4 {
+            if bo.total[i][j] <= 0.0 {
                 continue;
             }
             let s = bo.sigma[i][j];
@@ -313,16 +281,16 @@ pub fn compute_reaxff_gradient_analytic(
             if i == j {
                 continue;
             }
-            let bo_ij = bo.total[i][j];
-            if bo_ij < 0.01 {
+            let bo_ij = valence_bond_order(bo.total[i][j]);
+            if bo_ij <= 0.0 {
                 continue;
             }
             for k in (i + 1)..n {
                 if k == j {
                     continue;
                 }
-                let bo_jk = bo.total[j][k];
-                if bo_jk < 0.01 {
+                let bo_jk = valence_bond_order(bo.total[j][k]);
+                if bo_jk <= 0.0 {
                     continue;
                 }
                 let (theta, cos_theta, _, _, _, _) = angle_geometry(positions, i, j, k);
@@ -467,6 +435,18 @@ pub fn compute_reaxff_gradient_analytic(
     }
 
     // ── bond-order chain rule ──
+    // ∂E/∂Δ_i through the over-coordination factors of every bond of atom i.
+    let de_ddelta: Vec<f64> = (0..n)
+        .map(|i| {
+            (0..n)
+                .map(|j| {
+                    ((gt[i][j] + gt[j][i]) * bo.raw_total[i][j]
+                        + (gs[i][j] + gs[j][i]) * bo.raw_sigma[i][j])
+                        * bo.d_factor[i][j]
+                })
+                .sum()
+        })
+        .collect();
     for a in 0..n {
         for b in (a + 1)..n {
             let d_total = bo.d_total[a][b];
@@ -475,58 +455,9 @@ pub fn compute_reaxff_gradient_analytic(
                 continue;
             }
 
-            let scale_ab = if bo.active[a] {
-                bo.correction[a] * bo.row_factor[b]
-            } else {
-                1.0
-            };
-            let scale_ba = if bo.active[b] {
-                bo.correction[b] * bo.row_factor[a]
-            } else {
-                1.0
-            };
-
-            let mut de_dr = d_total * (gt[a][b] * scale_ab + gt[b][a] * scale_ba)
-                + d_sigma * (gs[a][b] * scale_ab + gs[b][a] * scale_ba);
-
-            // Derivative of the over-coordination scaling.
-            let mut row_a = 0.0;
-            let mut col_a = 0.0;
-            let mut row_b = 0.0;
-            let mut col_b = 0.0;
-            for j in 0..n {
-                if j != a {
-                    row_a += gt[a][j] * bo.raw_total[a][j] * bo.row_factor[j]
-                        + gs[a][j] * bo.raw_sigma[a][j] * bo.row_factor[j];
-                    col_a += if bo.active[j] {
-                        gt[j][a] * bo.raw_total[j][a] * bo.correction[j]
-                            + gs[j][a] * bo.raw_sigma[j][a] * bo.correction[j]
-                    } else {
-                        0.0
-                    };
-                }
-                if j != b {
-                    row_b += gt[b][j] * bo.raw_total[b][j] * bo.row_factor[j]
-                        + gs[b][j] * bo.raw_sigma[b][j] * bo.row_factor[j];
-                    col_b += if bo.active[j] {
-                        gt[j][b] * bo.raw_total[j][b] * bo.correction[j]
-                            + gs[j][b] * bo.raw_sigma[j][b] * bo.correction[j]
-                    } else {
-                        0.0
-                    };
-                }
-            }
-            let u_a = if bo.active[a] {
-                bo.d_correction[a] * d_total
-            } else {
-                0.0
-            };
-            let u_b = if bo.active[b] {
-                bo.d_correction[b] * d_total
-            } else {
-                0.0
-            };
-            de_dr += u_a * (row_a + col_a) + u_b * (row_b + col_b);
+            let de_dr = bo.factor[a][b]
+                * (d_total * (gt[a][b] + gt[b][a]) + d_sigma * (gs[a][b] + gs[b][a]))
+                + d_total * (de_ddelta[a] + de_ddelta[b]);
 
             let dx = positions[3 * a] - positions[3 * b];
             let dy = positions[3 * a + 1] - positions[3 * b + 1];

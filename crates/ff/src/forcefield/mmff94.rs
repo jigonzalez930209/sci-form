@@ -60,6 +60,11 @@ use super::mmff94_params::{
     MMFF94_BOND_PARAMS, MMFF94_COV_RAD_PAU_ELE, MMFF94_DEFS, MMFF94_HERSCHBACH_LAURIE,
     MMFF94_PROPS, MMFF94_TOR_PARAMS, MMFF94_VDW_GLOBALS, MMFF94_VDW_PARAMS,
 };
+use super::mmff94_typer::MmffMolecule;
+pub use super::mmff94_typer::{
+    assign_all_mmff94_types, assign_mmff94_type_smarts, is_mmff94_supported, mmff94_official_type,
+    Mmff94AtomType,
+};
 use super::traits::ForceFieldContribution;
 use petgraph::visit::EdgeRef;
 use std::collections::HashSet;
@@ -91,643 +96,6 @@ pub const MMFF94_ELECTROSTATIC_OFFSET: f64 = 0.05;
 /// Scale applied to 1-4 electrostatic interactions, MMFF.V.
 pub const MMFF94_ELECTROSTATIC_1_4_SCALE: f64 = 0.75;
 
-// ─── MMFF94 Atom Type Assignment ─────────────────────────────────────────────
-
-/// MMFF94 atom type — comprehensive coverage of 75 atom types for organic
-/// and common heteroatom-containing molecules. Each type encodes element,
-/// hybridization, ring membership, and local chemical environment.
-///
-/// Type numbers follow the original MMFF94 specification (Halgren, 1996).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[repr(u8)]
-pub enum Mmff94AtomType {
-    /// Alkyl (sp³) carbon — official MMFF94 type 1 (`CR`).
-    CR = 1,
-    /// Vinyl / generic sp² carbon — official MMFF94 type 2 (`C=C`).
-    CSp2 = 2,
-    /// Acetylenic (sp) carbon — official MMFF94 type 4 (`CSP`).
-    CSp = 3,
-    /// Carbonyl carbon (C=O) — official MMFF94 type 3 (`C=O`).
-    CO = 4,
-    /// Hydrogen attached to carbon — official MMFF94 type 5 (`HC`).
-    HC = 5,
-    /// Alcohol / ether oxygen (sp³) — official MMFF94 type 6 (`OR`).
-    OR = 6,
-    /// Carbonyl / carboxyl oxygen (sp²) — official MMFF94 type 7 (`O=C`).
-    O2 = 7,
-    /// Amine nitrogen (sp³) — official MMFF94 type 8 (`NR`).
-    NR = 8,
-    /// Imine / sp² nitrogen — official MMFF94 type 9 (`N=C`).
-    N2 = 9,
-    /// Isonitrile / cyano nitrogen (sp) — official MMFF94 type 10 (`NC=O`).
-    NC = 10,
-    /// Fluorine — official MMFF94 type 11.
-    F = 11,
-    /// Chlorine — official MMFF94 type 12.
-    Cl = 12,
-    /// Bromine — official MMFF94 type 13.
-    Br = 13,
-    /// Iodine — official MMFF94 type 14.
-    I = 14,
-    /// Thiol / thioether sulfur — official MMFF94 type 15 (`S`).
-    S = 15,
-    /// Sulfur bonded to a single oxygen (not sulfonyl) — official MMFF94 type 17 (`SO`).
-    SdO = 16,
-    /// Sulfoxide sulfur — official MMFF94 type 17 (`SO`).
-    SO = 17,
-    /// Sulfone / sulfonamide sulfur — official MMFF94 type 18 (`SO2`).
-    SO2 = 18,
-    /// Silicon — official MMFF94 type 19 (`SI`).
-    SI = 19,
-    /// Carbon in a 4-membered ring — official MMFF94 type 20 (`CR4R`).
-    CR4R = 20,
-    /// Hydrogen attached to oxygen — official MMFF94 type 21 (`HOR`).
-    HO = 21,
-    /// Carbon in a 3-membered ring — official MMFF94 type 22 (`CR3R`).
-    CR3R = 22,
-    /// Hydrogen attached to nitrogen — official MMFF94 type 23 (`HNR`).
-    HN = 23,
-    /// Hydroxyl hydrogen of a carboxylic acid — official MMFF94 type 24 (`HOCO`).
-    HOCO = 24,
-    /// Phosphorus — official MMFF94 type 26 (`P`, tricoordinate).
-    P = 25,
-    /// Hydrogen on a phosphorus with four or more neighbours — official MMFF94 type 5 (`HC`).
-    HaP = 26,
-    /// Hydrogen on the –OH of a sulfur acid — official MMFF94 type 33 (`HOS`).
-    HOS = 28,
-    /// Trigonal-planar sp² nitrogen with a delocalised lone pair — official MMFF94 type 39 (`NPYL`).
-    NPl3 = 30,
-    /// Oxygen of a nitro group — official MMFF94 type 32 (`O2N`).
-    ON2 = 31,
-    /// Anionic oxygen (e.g. carboxylate) — official MMFF94 type 32 (`O2CM`).
-    OX = 32,
-    /// Anionic oxide (deprotonated –O⁻) — official MMFF94 type 35 (`OM`).
-    OM = 33,
-    /// Hydrogen on a ring NH — official MMFF94 type 23 (`HNR`).
-    HNR = 34,
-    /// Hydrogen on an imidazole nitrogen — official MMFF94 type 23 (`HNR`; MMFF94 has no separate imidazole N–H type).
-    HIM = 35,
-    /// Aromatic carbon — official MMFF94 type 37 (`CB`).
-    CB = 37,
-    /// Nitrogen of an N-oxide — official MMFF94 type 69 (`NPOX`).
-    NPOX = 38,
-    /// Aromatic (pyridine-like) nitrogen — official MMFF94 type 38 (`NPYD`).
-    NR2 = 39,
-    /// Amide nitrogen — official MMFF94 type 10 (`NC=O`).
-    NAm = 40,
-    /// Sulfonamide nitrogen (bonded to an S(=O)₂ group) — official MMFF94 type 43 (`NSO2`).
-    NSO = 41,
-    /// Sulfur of a thiol or disulfide (–SH / –S–S–) — official MMFF94 type 44 (`STHI`).
-    Sthi = 44,
-    /// Nitrogen of an N-oxide — official MMFF94 type 67 (`N2OX`).
-    NdOx = 45,
-    /// Generic uncharged sp² nitrogen — mapped onto the official type 9 (`N=C`).
-    NPl = 46,
-    /// α-carbon of a 5-membered heteroaromatic ring — official MMFF94 type 63 (`C5A`).
-    C5A = 63,
-    /// β-carbon of a 5-membered heteroaromatic ring — official MMFF94 type 64 (`C5B`).
-    C5B = 64,
-    /// α-nitrogen of a 5-membered heteroaromatic ring (pyrrole-like) — official MMFF94 type 65 (`N5A`).
-    N5A = 65,
-    /// β-nitrogen of a 5-membered heteroaromatic ring (basic) — official MMFF94 type 66 (`N5B`).
-    N5B = 66,
-    /// Terminal nitrogen of an azide — official MMFF94 type 47 (`NAZT`).
-    NAZT = 47,
-    /// Nitrogen of a thioamide — official MMFF94 type 42 (`NSP`).
-    NSP = 48,
-    /// Anionic nitrogen in a 5-membered ring — official MMFF94 type 76 (`N5M`).
-    N5M = 49,
-    /// Nitrogen of a nitro group — official MMFF94 type 45 (`NO2`).
-    N2OX = 50,
-    /// Nitrogen of a nitrate group — official MMFF94 type 45 (`NO2`).
-    N3OX = 51,
-    /// Nitrogen of a pyridinium cation — official MMFF94 type 58 (`NPD+`).
-    NPYD = 52,
-    /// Oxygen of a furan/oxazole ring — official MMFF94 type 59 (`OFUR`).
-    O5 = 59,
-    /// Iron(II) cation — official MMFF94 type 87.
-    Fe2 = 87,
-    /// Iron(III) cation — official MMFF94 type 88.
-    Fe3 = 88,
-    /// Hydrogen attached to sulfur — official MMFF94 type 71 (`HS`).
-    HS = 71,
-    /// Hydrogen attached to phosphorus — official MMFF94 type 5 (`HC`).
-    HP = 72,
-    /// Four-coordinate phosphate phosphorus (with P=O) — official MMFF94 type 25 (`PO4`).
-    PO = 75,
-    /// Water oxygen — official MMFF94 type 70 (`OH2`).
-    OH2 = 76,
-    /// Water hydrogen — official MMFF94 type 31 (`HOH`).
-    HOH = 77,
-    /// Unassigned atom (no MMFF94 type could be determined).
-    Unknown = 0,
-}
-
-/// Map the crate's [`Mmff94AtomType`] onto the **official MMFF94 atom-type
-/// numbers** used by the published parameter tables (Halgren 1996, Table III /
-/// `MMFFDEF.PAR`).
-///
-/// The crate's enum discriminants are *not* the official MMFF94 numbers (for
-/// example the crate uses `CSp = 3` / `CO = 4` whereas MMFF94 numbers the
-/// acetylenic carbon 4 and the carbonyl carbon 3), so the published tables
-/// cannot be indexed with them directly.  This function performs the
-/// translation.
-///
-/// A few of the crate's types are coarser than MMFF94's own taxonomy (they
-/// merge several official types); the mapping then picks the closest
-/// official type and the merge is documented on the individual arms.
-pub fn mmff94_official_type(t: Mmff94AtomType) -> u8 {
-    use Mmff94AtomType::*;
-    match t {
-        Unknown => 0,
-        // carbon
-        CR => 1,    // CR
-        CSp2 => 2,  // C=C
-        CSp => 4,   // CSP
-        CO => 3,    // C=O
-        CB => 37,   // CB (aromatic)
-        CR4R => 20, // CR4R
-        CR3R => 22, // CR3R
-        C5A => 63,  // C5A
-        C5B => 64,  // C5B
-        // hydrogen
-        HC => 5,    // HC (also HSI, HP)
-        HO => 21,   // HOR
-        HN => 23,   // HNR (general H-N)
-        HNR => 23,  // HNR
-        HIM => 23,  // HNR (no separate MMFF94 type for imidazole N-H)
-        HOCO => 24, // HOCO
-        HOS => 33,  // HOS
-        HS => 71,   // HS
-        HP => 5,    // HC (HP is an alias of HC in MMFF94)
-        HaP => 5,   // HC (same)
-        // oxygen
-        OR => 6,   // OR (alcohol, ether, acid OH)
-        O2 => 7,   // O=C
-        OX => 32,  // O2CM (carboxylate anion oxygen)
-        OM => 35,  // OM (oxide oxygen)
-        ON2 => 32, // O2N (nitro-group oxygen)
-        O5 => 59,  // OFUR
-        // nitrogen
-        NR => 8,    // NR
-        N2 => 9,    // N=C
-        NC => 10,   // NC=O
-        NAm => 10,  // NC=O (amide nitrogen)
-        NSO => 43,  // NSO2
-        NSP => 42,  // NSP
-        NR2 => 38,  // NPYD (pyridine-like aromatic nitrogen)
-        NPYD => 58, // NPD+ (pyridinium)
-        NPOX => 69, // NPOX
-        NdOx => 67, // N2OX
-        N2OX => 45, // NO2 (nitro group nitrogen)
-        N3OX => 45, // NO2 (MMFF94 also covers nitrate with NO3)
-        NAZT => 47, // NAZT
-        N5M => 76,  // N5M
-        N5A => 65,  // N5A
-        N5B => 66,  // N5B
-        NPl => 9,   // N=C (closest generic SP2 nitrogen)
-        NPl3 => 39, // NPYL (planar nitrogen with a delocalised lone pair)
-        // sulfur / phosphorus / silicon
-        S => 15,    // S (thiol, sulfide)
-        SdO => 17,  // SO (sulfoxide)
-        SO => 17,   // SO
-        SO2 => 18,  // SO2
-        Sthi => 44, // STHI (thiophene sulfur)
-        SI => 19,   // SI
-        P => 26,    // P (tricoordinate phosphorus)
-        PO => 25,   // PO4
-        OH2 => 70,  // OH2 (water oxygen)
-        HOH => 31,  // HOH (water hydrogen)
-        // halogens
-        F => 11,
-        Cl => 12,
-        Br => 13,
-        I => 14,
-        // metals
-        Fe2 => 87,
-        Fe3 => 88,
-    }
-}
-
-/// MMFF94 atom-type assignment with SMARTS-based priority rules.
-///
-/// Implements 75 hierarchical rules matching the MMFF94 specification.
-/// Rules are applied in priority order; the first matching rule wins.
-pub fn assign_mmff94_type_smarts(mol: &crate::graph::Molecule, atom_idx: usize) -> Mmff94AtomType {
-    use crate::graph::{BondOrder, Hybridization};
-    use petgraph::graph::NodeIndex;
-
-    let node = NodeIndex::new(atom_idx);
-    let atom = &mol.graph[node];
-    let element = atom.element;
-    let hyb = &atom.hybridization;
-
-    let neighbors: Vec<NodeIndex> = mol.graph.neighbors(node).collect();
-    let degree = neighbors.len();
-
-    // Helper: get element of neighbor
-    let nb_elem = |ni: NodeIndex| mol.graph[ni].element;
-
-    // Helper: count neighbors of a specific element
-    let count_nb_elem = |z: u8| neighbors.iter().filter(|&&n| nb_elem(n) == z).count();
-
-    // Helper: count double bonds from this atom
-    let count_double_bonds = || -> usize {
-        mol.graph
-            .edges(node)
-            .filter(|e| e.weight().order == BondOrder::Double)
-            .count()
-    };
-
-    // Helper: is atom in ring of size `size`?
-    let in_ring_of_size = |size: usize| -> bool { atom_in_ring_of_size(mol, atom_idx, size) };
-
-    // Helper: is atom aromatic?
-    let is_aromatic = is_atom_aromatic_mmff(mol, atom_idx);
-
-    // Helper: is neighbor bonded to specific element with specific bond order?
-    let nb_has_double_bond_to = |ni: NodeIndex, target_z: u8| -> bool {
-        mol.graph.edges(ni).any(|e| {
-            e.weight().order == BondOrder::Double && {
-                let other = if e.source() == ni {
-                    e.target()
-                } else {
-                    e.source()
-                };
-                mol.graph[other].element == target_z
-            }
-        })
-    };
-
-    // Helper: is this atom adjacent to a carbonyl C=O?
-    let adjacent_to_carbonyl = || -> bool {
-        neighbors
-            .iter()
-            .any(|&ni| nb_elem(ni) == 6 && nb_has_double_bond_to(ni, 8))
-    };
-
-    match element {
-        // ═══════ HYDROGEN (1) ═══════
-        1 => {
-            if degree == 0 {
-                return Mmff94AtomType::HC;
-            }
-            let parent = neighbors[0];
-            let parent_z = nb_elem(parent);
-            match parent_z {
-                6 => Mmff94AtomType::HC, // H-C
-                7 => {
-                    // Refine: HN, HNR, HIM
-                    if is_atom_aromatic_mmff(mol, parent.index()) && in_ring_of_size(5) {
-                        Mmff94AtomType::HIM // H on imidazole-like N
-                    } else if atom_in_any_ring(mol, parent.index()) {
-                        Mmff94AtomType::HNR // H on N in ring
-                    } else {
-                        Mmff94AtomType::HN
-                    }
-                }
-                8 => {
-                    // Water hydrogen: the oxygen has exactly two H neighbours.
-                    let parent_nbs: Vec<NodeIndex> = mol.graph.neighbors(parent).collect();
-                    if parent_nbs.len() == 2 && parent_nbs.iter().all(|&n| nb_elem(n) == 1) {
-                        return Mmff94AtomType::HOH;
-                    }
-                    // Refine: HO, HOCO, HOS
-                    for &pnb in &parent_nbs {
-                        if pnb.index() == atom_idx {
-                            continue;
-                        }
-                        let pnb_z = nb_elem(pnb);
-                        if pnb_z == 6 && nb_has_double_bond_to(pnb, 8) {
-                            return Mmff94AtomType::HOCO; // carboxylic acid H
-                        }
-                        if pnb_z == 16 {
-                            return Mmff94AtomType::HOS; // H on O-S acid
-                        }
-                    }
-                    Mmff94AtomType::HO
-                }
-                15 => Mmff94AtomType::HP, // H on P
-                16 => Mmff94AtomType::HS, // H on S
-                _ => Mmff94AtomType::HC,
-            }
-        }
-
-        // ═══════ CARBON (6) ═══════
-        6 => {
-            if is_aromatic {
-                // Aromatic carbon
-                if in_ring_of_size(5) {
-                    // 5-membered heteroaromatic ring
-                    let has_hetero_nb = neighbors.iter().any(|&ni| {
-                        let z = nb_elem(ni);
-                        (z == 7 || z == 8 || z == 16) && is_atom_aromatic_mmff(mol, ni.index())
-                    });
-                    if has_hetero_nb {
-                        Mmff94AtomType::C5A // alpha to heteroatom in 5-ring
-                    } else {
-                        Mmff94AtomType::C5B // beta position
-                    }
-                } else {
-                    Mmff94AtomType::CB
-                }
-            } else {
-                match hyb {
-                    Hybridization::SP => Mmff94AtomType::CSp,
-                    Hybridization::SP2 => {
-                        // Check for carbonyl C=O
-                        if count_double_bonds() > 0
-                            && count_nb_elem(8) > 0
-                            && mol.graph.edges(node).any(|e| {
-                                e.weight().order == BondOrder::Double && {
-                                    let other = if e.source() == node {
-                                        e.target()
-                                    } else {
-                                        e.source()
-                                    };
-                                    nb_elem(other) == 8
-                                }
-                            })
-                        {
-                            Mmff94AtomType::CO // Carbonyl carbon
-                        } else {
-                            Mmff94AtomType::CSp2
-                        }
-                    }
-                    _ => {
-                        // SP3 with ring checks
-                        if in_ring_of_size(3) {
-                            Mmff94AtomType::CR3R
-                        } else if in_ring_of_size(4) {
-                            Mmff94AtomType::CR4R
-                        } else {
-                            Mmff94AtomType::CR
-                        }
-                    }
-                }
-            }
-        }
-
-        // ═══════ NITROGEN (7) ═══════
-        7 => {
-            let n_double = count_double_bonds();
-
-            // Aromatic N
-            if is_aromatic {
-                if in_ring_of_size(5) {
-                    // Pyrrole-like (donating lone pair) vs pyridine-like in 5-ring
-                    if degree == 3 {
-                        Mmff94AtomType::N5A // pyrrole-like
-                    } else {
-                        Mmff94AtomType::N5B // imidazole N3 / thiazole
-                    }
-                } else {
-                    Mmff94AtomType::NR2 // 6-ring aromatic N (pyridine-like)
-                }
-            }
-            // Nitro group: N(=O)(=O) or [N+](=O)[O-]
-            else if n_double >= 2 && count_nb_elem(8) >= 2 {
-                Mmff94AtomType::N2OX
-            }
-            // N-oxide
-            else if n_double == 1 && count_nb_elem(8) >= 1 && degree >= 3 {
-                // Check if it's an N-oxide (sp2 N with one O– or =O and other substituents)
-                let has_o_double = mol.graph.edges(node).any(|e| {
-                    e.weight().order == BondOrder::Double && {
-                        let o = if e.source() == node {
-                            e.target()
-                        } else {
-                            e.source()
-                        };
-                        nb_elem(o) == 8
-                    }
-                });
-                if has_o_double && degree >= 3 {
-                    Mmff94AtomType::NPOX
-                } else {
-                    Mmff94AtomType::N2
-                }
-            }
-            // Amide: N bonded to C=O
-            else if adjacent_to_carbonyl()
-                && matches!(hyb, Hybridization::SP2 | Hybridization::SP3)
-                && degree <= 3
-            {
-                // Check if N is bonded to S=O → sulfonamide
-                let has_so = neighbors
-                    .iter()
-                    .any(|&ni| nb_elem(ni) == 16 && nb_has_double_bond_to(ni, 8));
-                if has_so {
-                    Mmff94AtomType::NSO
-                } else {
-                    Mmff94AtomType::NAm
-                }
-            }
-            // SP2 planar N (3-coordinate, no double bonds to O)
-            else if matches!(hyb, Hybridization::SP2) {
-                if degree == 3 && n_double == 0 {
-                    Mmff94AtomType::NPl3
-                } else if n_double >= 1 {
-                    Mmff94AtomType::N2
-                } else {
-                    Mmff94AtomType::NPl
-                }
-            }
-            // SP nitrogen
-            else if matches!(hyb, Hybridization::SP) {
-                Mmff94AtomType::NC
-            }
-            // SP3 amine
-            else {
-                Mmff94AtomType::NR
-            }
-        }
-
-        // ═══════ OXYGEN (8) ═══════
-        8 => {
-            if is_aromatic && in_ring_of_size(5) {
-                return Mmff94AtomType::O5; // Furan oxygen
-            }
-
-            let n_double = count_double_bonds();
-
-            // Nitro oxygen
-            if degree == 1 {
-                let parent = neighbors[0];
-                if nb_elem(parent) == 7 {
-                    let n_node = parent;
-                    let n_o_count = mol
-                        .graph
-                        .neighbors(n_node)
-                        .filter(|&ni| nb_elem(ni) == 8)
-                        .count();
-                    if n_o_count >= 2 {
-                        return Mmff94AtomType::ON2; // nitro oxygen
-                    }
-                }
-            }
-
-            // Anionic oxygen: a carboxylate (single bond to a carbonyl carbon)
-            // or a generic oxide.
-            if atom.formal_charge < 0 {
-                if degree == 1 && n_double == 0 {
-                    let parent = neighbors[0];
-                    if nb_elem(parent) == 6 && nb_has_double_bond_to(parent, 8) {
-                        return Mmff94AtomType::OX; // carboxylate oxygen
-                    }
-                }
-                return Mmff94AtomType::OM;
-            }
-
-            // Terminal single-bonded oxygen is a hydroxyl (or water oxygen).
-            // MMFF94 types it as OR regardless of the hybridisation the SMILES
-            // parser infers from conjugation.
-            if degree == 1 && n_double == 0 {
-                return Mmff94AtomType::OR;
-            }
-
-            // Water oxygen (type 70): the only two neighbours are hydrogens.
-            if degree == 2 && n_double == 0 && count_nb_elem(1) == 2 {
-                return Mmff94AtomType::OH2;
-            }
-
-            // A doubly bonded oxygen is MMFF94's generic carbonyl oxygen
-            // (type 7, "O=C").  Every other divalent oxygen — alcohol, ether,
-            // carboxylic-acid hydroxyl, water — is OR (type 6): the SMILES
-            // parser marks conjugated divalent oxygens as SP2, which must not
-            // be confused with a genuine carbonyl.
-            if n_double > 0 {
-                return Mmff94AtomType::O2;
-            }
-
-            Mmff94AtomType::OR
-        }
-
-        // ═══════ FLUORINE (9) ═══════
-        9 => Mmff94AtomType::F,
-
-        // ═══════ SILICON (14) ═══════
-        14 => Mmff94AtomType::SI,
-
-        // ═══════ PHOSPHORUS (15) ═══════
-        15 => {
-            if degree >= 4 && count_nb_elem(8) >= 1 && nb_has_double_bond_to(node, 8) {
-                Mmff94AtomType::PO // phosphate
-            } else {
-                Mmff94AtomType::P
-            }
-        }
-
-        // ═══════ SULFUR (16) ═══════
-        16 => {
-            if is_aromatic && in_ring_of_size(5) {
-                return Mmff94AtomType::Sthi; // thiophene S
-            }
-
-            let n_double_o = mol
-                .graph
-                .edges(node)
-                .filter(|e| {
-                    e.weight().order == BondOrder::Double && {
-                        let other = if e.source() == node {
-                            e.target()
-                        } else {
-                            e.source()
-                        };
-                        nb_elem(other) == 8
-                    }
-                })
-                .count();
-
-            if n_double_o >= 2 {
-                Mmff94AtomType::SO2 // Sulfone
-            } else if n_double_o == 1 {
-                Mmff94AtomType::SO // Sulfoxide
-            } else if degree <= 2 && count_nb_elem(1) >= 1 {
-                Mmff94AtomType::Sthi // Thiol
-            } else {
-                Mmff94AtomType::S // Thioether
-            }
-        }
-
-        // ═══════ CHLORINE (17) ═══════
-        17 => Mmff94AtomType::Cl,
-
-        // ═══════ BROMINE (35) ═══════
-        35 => Mmff94AtomType::Br,
-
-        // ═══════ IRON (26) ═══════
-        26 => {
-            if atom.formal_charge >= 3 {
-                Mmff94AtomType::Fe3
-            } else {
-                Mmff94AtomType::Fe2
-            }
-        }
-
-        // ═══════ IODINE (53) ═══════
-        53 => Mmff94AtomType::I,
-
-        _ => Mmff94AtomType::Unknown,
-    }
-}
-
-/// Check if an atom is in any ring by checking for back-paths.
-fn atom_in_any_ring(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
-    atom_in_ring_of_size(mol, atom_idx, 3)
-        || atom_in_ring_of_size(mol, atom_idx, 4)
-        || atom_in_ring_of_size(mol, atom_idx, 5)
-        || atom_in_ring_of_size(mol, atom_idx, 6)
-        || atom_in_ring_of_size(mol, atom_idx, 7)
-}
-
-/// Check if atom is part of a ring of a specific size via BFS.
-fn atom_in_ring_of_size(mol: &crate::graph::Molecule, atom_idx: usize, size: usize) -> bool {
-    use petgraph::graph::NodeIndex;
-    use std::collections::VecDeque;
-
-    let start = NodeIndex::new(atom_idx);
-    // BFS looking for a cycle back to start of exactly `size` length
-    let mut queue: VecDeque<(NodeIndex, Vec<usize>)> = VecDeque::new();
-    for nb in mol.graph.neighbors(start) {
-        queue.push_back((nb, vec![atom_idx, nb.index()]));
-    }
-
-    while let Some((current, path)) = queue.pop_front() {
-        if path.len() > size + 1 {
-            continue;
-        }
-        if path.len() == size + 1 && current == start {
-            return true;
-        }
-        if path.len() > size {
-            continue;
-        }
-        for nb in mol.graph.neighbors(current) {
-            if nb == start && path.len() == size {
-                return true;
-            }
-            if !path.contains(&nb.index()) {
-                let mut new_path = path.clone();
-                new_path.push(nb.index());
-                queue.push_back((nb, new_path));
-            }
-        }
-    }
-    false
-}
-
-/// Helper: check if atom is aromatic via MMFF94 perception.
-/// Checks if any bond to this atom has aromatic bond order.
-fn is_atom_aromatic_mmff(mol: &crate::graph::Molecule, atom_idx: usize) -> bool {
-    use crate::graph::BondOrder;
-    use petgraph::graph::NodeIndex;
-    let node = NodeIndex::new(atom_idx);
-    mol.graph
-        .edges(node)
-        .any(|e| e.weight().order == BondOrder::Aromatic)
-}
-
 /// Legacy assignment function (simplified, for backward compatibility).
 pub fn assign_mmff94_type(
     element: u8,
@@ -752,12 +120,12 @@ pub fn assign_mmff94_type(
         }
         7 => {
             if is_aromatic {
-                Mmff94AtomType::NR2
+                Mmff94AtomType::NPYD
             } else if is_amide_n {
                 Mmff94AtomType::NAm
             } else {
                 match hyb {
-                    SP => Mmff94AtomType::NC,
+                    SP => Mmff94AtomType::NSP,
                     SP2 => Mmff94AtomType::N2,
                     _ => Mmff94AtomType::NR,
                 }
@@ -775,23 +143,6 @@ pub fn assign_mmff94_type(
         53 => Mmff94AtomType::I,
         _ => Mmff94AtomType::Unknown,
     }
-}
-
-/// Whether the MMFF94 atom typer has a non-`Unknown` type for `z`.
-///
-/// The set follows the element arms of [`assign_mmff94_type_smarts`]: H, C, N,
-/// O, F, Si, P, S, Cl, Br, I and Fe (Fe²⁺/Fe³⁺). Boron and the elements outside
-/// the MMFF94 parameterization are not supported.
-pub fn is_mmff94_supported(z: u8) -> bool {
-    matches!(z, 1 | 6 | 7 | 8 | 9 | 14 | 15 | 16 | 17 | 26 | 35 | 53)
-}
-
-/// Assign MMFF94 types for all atoms in a molecule.
-///
-/// Returns a vector of atom types parallel to the atom indices.
-pub fn assign_all_mmff94_types(mol: &crate::graph::Molecule) -> Vec<Mmff94AtomType> {
-    let n = mol.graph.node_count();
-    (0..n).map(|i| assign_mmff94_type_smarts(mol, i)).collect()
 }
 
 // ─── MMFF94 Bond Stretching ──────────────────────────────────────────────────
@@ -1257,9 +608,9 @@ impl ForceFieldContribution for Mmff94StretchBend {
 
 /// MMFF94 out-of-plane bending (MMFF.V eq. 10/11):
 ///
-/// E = ½ · 143.9325 · (π/180)² · k_oop · χ²
+/// E = ½ · 143.9325 · k_oop · χ²
 ///
-/// where `χ` is the angle (degrees) between the `l–j` vector and the plane
+/// where `χ` is the angle (radians) between the `l–j` vector and the plane
 /// defined by `i–j–k`.
 pub struct Mmff94OutOfPlane {
     /// Index of the first in-plane atom.
@@ -1315,14 +666,19 @@ impl ForceFieldContribution for Mmff94OutOfPlane {
             return 0.0;
         }
         let n = [u[0] / u_len, u[1] / u_len, u[2] / u_len];
+        let c_len = dot(c, c).sqrt();
+        if c_len < 1e-12 {
+            return 0.0;
+        }
+        let c = [c[0] / c_len, c[1] / c_len, c[2] / c_len];
         let sin_chi = dot(n, c).clamp(-1.0, 1.0);
         let chi = sin_chi.asin();
-        let c2 = MMFF94_MDYNE_A_TO_KCAL_MOL * MMFF94_DEG2RAD * MMFF94_DEG2RAD;
-        let energy = 0.5 * c2 * self.koop * chi * chi;
+        let force_constant = MMFF94_MDYNE_A_TO_KCAL_MOL * self.koop;
+        let energy = 0.5 * force_constant * chi * chi;
 
         let cos_chi = (1.0 - sin_chi * sin_chi).sqrt().max(1e-8);
-        let de_dchi = c2 * self.koop * chi;
-        // dχ/dc = n / cos χ; dχ/da and dχ/db follow from the normalized
+        let de_dchi = force_constant * chi;
+        // dχ/dc = (n − sin χ · ĉ) / (|c| cos χ); dχ/da and dχ/db follow from the normalized
         // cross-product derivative.
         let w = [
             (c[0] - sin_chi * n[0]) / (u_len * cos_chi),
@@ -1331,7 +687,11 @@ impl ForceFieldContribution for Mmff94OutOfPlane {
         ];
         let g_a = cross(b, w);
         let g_b = cross(w, a);
-        let g_c = [n[0] / cos_chi, n[1] / cos_chi, n[2] / cos_chi];
+        let g_c = [
+            (n[0] - sin_chi * c[0]) / (c_len * cos_chi),
+            (n[1] - sin_chi * c[1]) / (c_len * cos_chi),
+            (n[2] - sin_chi * c[2]) / (c_len * cos_chi),
+        ];
         for dim in 0..3 {
             let ga = de_dchi * g_a[dim];
             let gb = de_dchi * g_b[dim];
@@ -2555,14 +1915,16 @@ fn mmff94_partial_charges_typed(ctx: &Mmff94Context<'_>) -> Vec<f64> {
     q
 }
 
+fn official_types(mol: &MmffMolecule) -> Vec<u8> {
+    mol.atom_types().into_iter().map(|t| t as u8).collect()
+}
+
 /// MMFF94 partial charges (e) for every atom, using the same atom typing as
 /// the energy terms.
 pub fn mmff94_partial_charges(mol: &crate::graph::Molecule) -> Vec<f64> {
-    let types: Vec<u8> = assign_all_mmff94_types(mol)
-        .iter()
-        .map(|t| mmff94_official_type(*t))
-        .collect();
-    let ctx = Mmff94Context::new(mol, &types, Mmff94Variant::Mmff94);
+    let perceived = MmffMolecule::new(mol);
+    let types = official_types(&perceived);
+    let ctx = Mmff94Context::new(&perceived.mol, &types, Mmff94Variant::Mmff94);
     mmff94_partial_charges_typed(&ctx)
 }
 
@@ -2619,35 +1981,24 @@ fn connected_components(mol: &crate::graph::Molecule) -> Vec<usize> {
 /// Build a molecule from a bare element/bond list.
 ///
 /// Used by the legacy [`Mmff94Builder::build`] entry point, which does not
-/// receive aromaticity or hybridisation information.  Hybridisation is
-/// inferred from the bond orders the same way the SMILES parser does it.
+/// receive formal charges.  Aromaticity and hybridisation are perceived as the
+/// SMILES parser does it.
 fn molecule_from_elements_and_bonds(
     elements: &[u8],
     bonds: &[(usize, usize, u8)],
 ) -> crate::graph::Molecule {
-    use crate::graph::{Atom, Bond, BondOrder, BondStereo, Hybridization};
+    use crate::graph::{Atom, Bond, BondOrder, BondStereo};
     let mut mol = crate::graph::Molecule::new("mmff94");
     let nodes: Vec<petgraph::graph::NodeIndex> = elements
         .iter()
         .map(|&z| mol.graph.add_node(Atom::new(z, 0.0, 0.0, 0.0)))
         .collect();
-    let mut triple = vec![false; elements.len()];
-    let mut double = vec![false; elements.len()];
     for &(i, j, order) in bonds {
         let bo = match order {
             2 => BondOrder::Double,
             3 => BondOrder::Triple,
             _ => BondOrder::Single,
         };
-        if i < nodes.len() && j < nodes.len() {
-            if bo == BondOrder::Triple {
-                triple[i] = true;
-                triple[j] = true;
-            } else if bo == BondOrder::Double {
-                double[i] = true;
-                double[j] = true;
-            }
-        }
         mol.graph.add_edge(
             nodes[i],
             nodes[j],
@@ -2657,16 +2008,7 @@ fn molecule_from_elements_and_bonds(
             },
         );
     }
-    for (idx, node) in mol.graph.node_indices().enumerate() {
-        let hyb = if triple[idx] {
-            Hybridization::SP
-        } else if double[idx] {
-            Hybridization::SP2
-        } else {
-            Hybridization::SP3
-        };
-        mol.graph[node].hybridization = hyb;
-    }
+    crate::rings::sanitize(&mut mol);
     mol
 }
 
@@ -2705,8 +2047,8 @@ impl Mmff94Builder {
     /// `elements`: atomic numbers.
     /// `bonds`: list of (atom_i, atom_j, bond_order).
     ///
-    /// This entry point cannot recover aromaticity or hybridisation, so the
-    /// atom typing it produces is coarser than [`Mmff94Builder::build_typed`].
+    /// This entry point has no formal charges, so ions are typed as neutral
+    /// atoms; [`Mmff94Builder::build_typed`] handles them.
     /// Prefer `build_typed` whenever a [`crate::graph::Molecule`] is available.
     ///
     /// Returns boxed force field contributions.
@@ -2734,11 +2076,8 @@ impl Mmff94Builder {
         mol: &crate::graph::Molecule,
         variant: Mmff94Variant,
     ) -> Vec<Box<dyn ForceFieldContribution>> {
-        let n = mol.graph.node_count();
-        let types: Vec<u8> = (0..n)
-            .map(|i| mmff94_official_type(assign_mmff94_type_smarts(mol, i)))
-            .collect();
-        Self::build_from_types(mol, &types, variant)
+        let perceived = MmffMolecule::new(mol);
+        Self::build_terms(&perceived.mol, &official_types(&perceived), variant)
     }
 
     /// Build all MMFF94 terms from an explicit MMFF94 atom-type assignment.
@@ -2746,6 +2085,15 @@ impl Mmff94Builder {
     /// `types` holds one **official MMFF94 atom type number** per atom (see
     /// [`mmff94_official_type`]).
     pub fn build_from_types(
+        mol: &crate::graph::Molecule,
+        types: &[u8],
+        variant: Mmff94Variant,
+    ) -> Vec<Box<dyn ForceFieldContribution>> {
+        Self::build_terms(&MmffMolecule::new(mol).mol, types, variant)
+    }
+
+    /// `mol` carries MMFF94 bond orders, see [`MmffMolecule`].
+    fn build_terms(
         mol: &crate::graph::Molecule,
         types: &[u8],
         variant: Mmff94Variant,
@@ -3003,6 +2351,39 @@ mod tests {
         assert!(e.is_finite(), "torsion energy should be finite: {e}");
     }
 
+    /// Raising the third bond by 30° from the plane of the other two.
+    #[test]
+    fn out_of_plane_term_uses_the_published_units() {
+        let term = Mmff94OutOfPlane {
+            atom_i: 1,
+            atom_j: 0,
+            atom_k: 2,
+            atom_l: 3,
+            koop: 0.1,
+        };
+        let (sin, cos) = 30f64.to_radians().sin_cos();
+        let length = 1.5;
+        let coords = [
+            0.0,
+            0.0,
+            0.0, // centre
+            1.2,
+            0.1,
+            0.0, // i
+            -0.6,
+            1.1,
+            0.0, // k
+            -0.5 * length * cos,
+            -(0.75f64.sqrt()) * length * cos,
+            length * sin, // l
+        ];
+        let mut grad = [0.0; 12];
+        let energy = term.evaluate_energy_and_inject_gradient(&coords, &mut grad);
+        // Halgren's form: 0.043844 · koop/2 · χ² with χ in degrees.
+        assert!((energy - 0.043844 * 0.05 * 900.0).abs() < 1e-3, "{energy}");
+        assert!(validate_gradients(&term, &coords, 1e-5) < 1e-6);
+    }
+
     #[test]
     fn test_mmff94_atom_typing() {
         use crate::graph::Hybridization;
@@ -3239,10 +2620,10 @@ mod tests {
 
     #[test]
     fn test_mmff94_support_matches_the_typer_table() {
-        for z in [1u8, 6, 7, 8, 9, 14, 15, 16, 17, 26, 35, 53] {
+        for z in [1u8, 3, 6, 7, 8, 9, 11, 14, 15, 16, 17, 26, 35, 53] {
             assert!(is_mmff94_supported(z), "Z={z} should be supported");
         }
-        for z in [0u8, 2, 5, 10, 11, 18, 22, 28, 34, 54, 92, 119, 255] {
+        for z in [0u8, 2, 5, 10, 18, 22, 28, 34, 54, 92, 119, 255] {
             assert!(!is_mmff94_supported(z), "Z={z} should not be supported");
         }
     }

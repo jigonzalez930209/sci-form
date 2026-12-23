@@ -32,92 +32,112 @@ pub struct BondOrder {
     pub distance: f64,
 }
 
+/// Over-coordination parameters `p_boc1`, `p_boc2` of the published C/H/O
+/// force field (`ffield.reax.cho`, general section).
+const P_BOC1: f64 = 50.0;
+const P_BOC2: f64 = 9.5469;
+
+/// Bond order subtracted before a bond enters an angle or torsion term
+/// (`thb_cut` of the reference implementation), so that the term vanishes
+/// continuously when the bond is no longer counted.
+const VALENCE_CUTOFF: f64 = 1e-3;
+
+/// Bond order seen by the angle and torsion terms; `0.0` means "no bond".
+pub(super) fn valence_bond_order(total: f64) -> f64 {
+    (total - VALENCE_CUTOFF).max(0.0)
+}
+
+/// One exponential bond-order component `exp(b1 · (r / r0)^b2)`.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct ComponentRule {
+    /// Equilibrium distance (Å); `0.0` means the component is absent.
+    pub r0: f64,
+    /// Exponent prefactor.
+    pub b1: f64,
+    /// Distance exponent.
+    pub b2: f64,
+}
+
+/// σ, π and ππ rules of an atom pair, independent of the atom order.
+///
+/// Heteronuclear values are the mean of both atoms. A component exists only
+/// when *both* atoms carry it (hydrogen has no π radius, so X–H is σ only).
+/// The σ rule comes from `table` when it covers the pair.
+pub(super) fn pair_rules(
+    a: &ReaxffAtomParams,
+    b: &ReaxffAtomParams,
+    table: Option<&ReaxffParams>,
+) -> [ComponentRule; 3] {
+    let combine = |ra: f64, rb: f64, a1: f64, b1: f64, a2: f64, b2: f64| ComponentRule {
+        r0: if ra > 0.01 && rb > 0.01 {
+            (ra + rb) / 2.0
+        } else {
+            0.0
+        },
+        b1: (a1 + b1) / 2.0,
+        b2: (a2 + b2) / 2.0,
+    };
+    let sigma = match table.and_then(|t| t.pair_params(a.element, b.element)) {
+        Some(pair) => ComponentRule {
+            r0: pair.r_sigma,
+            b1: pair.p_bo1,
+            b2: pair.p_bo2,
+        },
+        None => combine(a.r_sigma, b.r_sigma, a.p_bo1, b.p_bo1, a.p_bo2, b.p_bo2),
+    };
+    [
+        sigma,
+        combine(a.r_pi, b.r_pi, a.p_bo3, b.p_bo3, a.p_bo4, b.p_bo4),
+        combine(a.r_pipi, b.r_pipi, a.p_bo5, b.p_bo5, a.p_bo6, b.p_bo6),
+    ]
+}
+
+/// ReaxFF over-coordination factor `f1(Δi, Δj)` and its derivatives with
+/// respect to `Δi` and `Δj` (van Duin et al. 2001, eqs. 4a–4c).
+///
+/// The factor is smooth and symmetric under exchange of the atoms.
+pub(super) fn overcoordination_factor(
+    val_i: f64,
+    val_j: f64,
+    delta_i: f64,
+    delta_j: f64,
+) -> (f64, f64, f64) {
+    let e1_i = (-P_BOC1 * delta_i).exp();
+    let e1_j = (-P_BOC1 * delta_j).exp();
+    let f2 = e1_i + e1_j;
+    let e2_i = (-P_BOC2 * delta_i).exp();
+    let e2_j = (-P_BOC2 * delta_j).exp();
+    let e2_sum = e2_i + e2_j;
+    let f3 = -(0.5 * e2_sum).ln() / P_BOC2;
+    // ∂f3/∂Δ is the soft-min weight of each atom.
+    let (w_i, w_j) = (e2_i / e2_sum, e2_j / e2_sum);
+
+    let mut factor = 0.0;
+    let mut d_f2 = 0.0;
+    let mut d_f3 = 0.0;
+    for val in [val_i, val_j] {
+        let a = val + f2;
+        let denominator = a + f3;
+        factor += 0.5 * a / denominator;
+        d_f2 += 0.5 * (f3 / denominator) / denominator;
+        d_f3 -= 0.5 * (a / denominator) / denominator;
+    }
+    (
+        factor,
+        -P_BOC1 * e1_i * d_f2 + w_i * d_f3,
+        -P_BOC1 * e1_j * d_f2 + w_j * d_f3,
+    )
+}
+
 /// Compute continuous bond orders for all atom pairs.
 ///
-/// Returns a matrix of bond orders indexed by (i, j).
+/// Returns a symmetric matrix of bond orders indexed by (i, j).
 pub fn compute_bond_orders(
     positions_flat: &[f64],
     atom_params: &[ReaxffAtomParams],
     cutoff: f64,
 ) -> Vec<Vec<BondOrder>> {
-    let n = atom_params.len();
-    let mut bo = vec![
-        vec![
-            BondOrder {
-                total: 0.0,
-                sigma: 0.0,
-                pi: 0.0,
-                pipi: 0.0,
-                distance: 0.0
-            };
-            n
-        ];
-        n
-    ];
-
-    for i in 0..n {
-        let xi = positions_flat[3 * i];
-        let yi = positions_flat[3 * i + 1];
-        let zi = positions_flat[3 * i + 2];
-
-        for j in (i + 1)..n {
-            let dx = xi - positions_flat[3 * j];
-            let dy = yi - positions_flat[3 * j + 1];
-            let dz = zi - positions_flat[3 * j + 2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-
-            if r > cutoff || r < 0.01 {
-                continue;
-            }
-
-            let tap = taper_function(r, cutoff);
-
-            // Combined parameters (geometric mean for heteronuclear pairs)
-            let pi = &atom_params[i];
-            let pj = &atom_params[j];
-
-            let r0_sigma = (pi.r_sigma + pj.r_sigma) / 2.0;
-            let r0_pi = (pi.r_pi + pj.r_pi) / 2.0;
-            let r0_pipi = (pi.r_pipi + pj.r_pipi) / 2.0;
-
-            // Bond order components
-            let bo_sigma = if r0_sigma > 0.01 {
-                (pi.p_bo1 * (r / r0_sigma).powf(pi.p_bo2)).exp()
-            } else {
-                0.0
-            };
-
-            let bo_pi = if r0_pi > 0.01 {
-                (pi.p_bo3 * (r / r0_pi).powf(pi.p_bo4)).exp()
-            } else {
-                0.0
-            };
-
-            let bo_pipi = if r0_pipi > 0.01 {
-                (pi.p_bo5 * (r / r0_pipi).powf(pi.p_bo6)).exp()
-            } else {
-                0.0
-            };
-
-            let total = (bo_sigma + bo_pi + bo_pipi) * tap;
-
-            let entry = BondOrder {
-                total,
-                sigma: bo_sigma * tap,
-                pi: bo_pi * tap,
-                pipi: bo_pipi * tap,
-                distance: r,
-            };
-
-            bo[i][j] = entry;
-            bo[j][i] = entry;
-        }
-    }
-
-    // Apply over-coordination correction
-    apply_overcorrection(&mut bo, atom_params);
-
-    bo
+    bond_orders(positions_flat, atom_params, None, cutoff)
 }
 
 /// Compute bond orders preferring the per-pair σ table (`pair_table`) with
@@ -132,70 +152,48 @@ pub fn compute_bond_orders_pairs(
     params: &ReaxffParams,
     cutoff: f64,
 ) -> Vec<Vec<BondOrder>> {
+    bond_orders(positions_flat, atom_params, Some(params), cutoff)
+}
+
+fn bond_orders(
+    positions_flat: &[f64],
+    atom_params: &[ReaxffAtomParams],
+    table: Option<&ReaxffParams>,
+    cutoff: f64,
+) -> Vec<Vec<BondOrder>> {
     let n = atom_params.len();
-    let mut bo = vec![
-        vec![
-            BondOrder {
-                total: 0.0,
-                sigma: 0.0,
-                pi: 0.0,
-                pipi: 0.0,
-                distance: 0.0
-            };
-            n
-        ];
-        n
-    ];
+    let zero = BondOrder {
+        total: 0.0,
+        sigma: 0.0,
+        pi: 0.0,
+        pipi: 0.0,
+        distance: 0.0,
+    };
+    let mut bo = vec![vec![zero; n]; n];
 
     for i in 0..n {
-        let xi = positions_flat[3 * i];
-        let yi = positions_flat[3 * i + 1];
-        let zi = positions_flat[3 * i + 2];
-
         for j in (i + 1)..n {
-            let dx = xi - positions_flat[3 * j];
-            let dy = yi - positions_flat[3 * j + 1];
-            let dz = zi - positions_flat[3 * j + 2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-
+            let r = (0..3)
+                .map(|d| (positions_flat[3 * i + d] - positions_flat[3 * j + d]).powi(2))
+                .sum::<f64>()
+                .sqrt();
             if r > cutoff || r < 0.01 {
                 continue;
             }
-
             let tap = taper_function(r, cutoff);
-            let pi = &atom_params[i];
-            let pj = &atom_params[j];
-
-            // σ component: pair table first (symmetric, ffield values).
-            let (r0_sigma, b1, b2) = match params.pair_params(pi.element, pj.element) {
-                Some(pp) => (pp.r_sigma, pp.p_bo1, pp.p_bo2),
-                None => ((pi.r_sigma + pj.r_sigma) / 2.0, pi.p_bo1, pi.p_bo2),
-            };
-            let bo_sigma = if r0_sigma > 0.01 {
-                (b1 * (r / r0_sigma).powf(b2)).exp()
-            } else {
-                0.0
-            };
-
-            let r0_pi = (pi.r_pi + pj.r_pi) / 2.0;
-            let r0_pipi = (pi.r_pipi + pj.r_pipi) / 2.0;
-            let bo_pi = if r0_pi > 0.01 {
-                (pi.p_bo3 * (r / r0_pi).powf(pi.p_bo4)).exp()
-            } else {
-                0.0
-            };
-            let bo_pipi = if r0_pipi > 0.01 {
-                (pi.p_bo5 * (r / r0_pipi).powf(pi.p_bo6)).exp()
-            } else {
-                0.0
-            };
-
-            let total = (bo_sigma + bo_pi + bo_pipi) * tap;
+            let [sigma, pi, pipi] =
+                pair_rules(&atom_params[i], &atom_params[j], table).map(|rule| {
+                    if rule.r0 > 0.01 {
+                        (rule.b1 * (r / rule.r0).powf(rule.b2)).exp() * tap
+                    } else {
+                        0.0
+                    }
+                });
             let entry = BondOrder {
-                total,
-                sigma: bo_sigma * tap,
-                pi: bo_pi * tap,
-                pipi: bo_pipi * tap,
+                total: sigma + pi + pipi,
+                sigma,
+                pi,
+                pipi,
                 distance: r,
             };
             bo[i][j] = entry;
@@ -204,47 +202,29 @@ pub fn compute_bond_orders_pairs(
     }
 
     apply_overcorrection(&mut bo, atom_params);
-
     bo
 }
 
-/// Apply over-coordination penalty to bond orders.
+/// Scale the raw bond orders by the over-coordination factor of each pair.
 fn apply_overcorrection(bo: &mut [Vec<BondOrder>], atom_params: &[ReaxffAtomParams]) {
     let n = atom_params.len();
-
-    // Compute total valence for each atom
-    let mut valence_total: Vec<f64> = vec![0.0; n];
+    let delta: Vec<f64> = (0..n)
+        .map(|i| bo[i].iter().map(|b| b.total).sum::<f64>() - atom_params[i].valence)
+        .collect();
     for i in 0..n {
-        for j in 0..n {
-            if i != j {
-                valence_total[i] += bo[i][j].total;
-            }
-        }
-    }
-
-    // Apply correction: reduce bond orders when over-coordinated
-    for i in 0..n {
-        let val_i = atom_params[i].valence;
-        let delta_i = valence_total[i] - val_i;
-
-        if delta_i > 0.0 {
-            let correction = 1.0 / (1.0 + delta_i.exp());
-            for j in 0..n {
-                if i != j && bo[i][j].total > 1e-6 {
-                    let val_j = atom_params[j].valence;
-                    let delta_j = valence_total[j] - val_j;
-                    let corr_j = if delta_j > 0.0 {
-                        1.0 / (1.0 + delta_j.exp())
-                    } else {
-                        1.0
-                    };
-                    let scale = correction * corr_j;
-                    bo[i][j].total *= scale;
-                    bo[i][j].sigma *= scale;
-                    bo[i][j].pi *= scale;
-                    bo[i][j].pipi *= scale;
-                }
-            }
+        for j in (i + 1)..n {
+            let (scale, _, _) = overcoordination_factor(
+                atom_params[i].valence,
+                atom_params[j].valence,
+                delta[i],
+                delta[j],
+            );
+            let entry = &mut bo[i][j];
+            entry.total *= scale;
+            entry.sigma *= scale;
+            entry.pi *= scale;
+            entry.pipi *= scale;
+            bo[j][i] = bo[i][j];
         }
     }
 }
@@ -305,5 +285,47 @@ mod tests {
         assert!(bo.pipi >= 0.0);
         // Total ≈ sigma + pi + pipi (after overcorrection scaling, may differ)
         assert!(bo.total >= 0.0);
+    }
+
+    fn atoms(elements: &[u8]) -> (ReaxffParams, Vec<ReaxffAtomParams>) {
+        let params = ReaxffParams::default_chon();
+        let list = elements
+            .iter()
+            .map(|&z| params.atom_params[params.element_index(z).unwrap()].clone())
+            .collect();
+        (params, list)
+    }
+
+    #[test]
+    fn hydrogen_never_carries_pi_components() {
+        for elements in [[1u8, 6], [6, 1], [1, 8], [8, 1]] {
+            let (params, list) = atoms(&elements);
+            let bo =
+                compute_bond_orders_pairs(&[0.0, 0.0, 0.0, 1.0, 0.0, 0.0], &list, &params, 10.0);
+            assert_eq!(bo[0][1].pi, 0.0);
+            assert_eq!(bo[0][1].pipi, 0.0);
+        }
+    }
+
+    #[test]
+    fn overcoordination_factor_is_symmetric_smooth_and_has_correct_slopes() {
+        let f = |a: f64, b: f64| overcoordination_factor(4.0, 1.0, a, b).0;
+        for (a, b) in [
+            (0.3, -0.2),
+            (0.0, 0.0),
+            (0.02, 0.01),
+            (1.5, 0.7),
+            (-3.9, -0.9),
+        ] {
+            let swapped = overcoordination_factor(1.0, 4.0, b, a);
+            let (value, da, db) = overcoordination_factor(4.0, 1.0, a, b);
+            assert!((value - swapped.0).abs() < 1e-14);
+            assert!((da - swapped.2).abs() < 1e-12);
+            let h = 1e-6;
+            assert!((da - (f(a + h, b) - f(a - h, b)) / (2.0 * h)).abs() < 1e-6);
+            assert!((db - (f(a, b + h) - f(a, b - h)) / (2.0 * h)).abs() < 1e-6);
+        }
+        // No step where the coordination crosses the valence.
+        assert!((f(1e-7, 0.0) - f(-1e-7, 0.0)).abs() < 1e-5);
     }
 }

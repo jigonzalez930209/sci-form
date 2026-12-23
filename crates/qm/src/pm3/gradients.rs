@@ -15,7 +15,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::solver::solve_pm3;
 use crate::fd_gradient::{central_difference_gradient, DEFAULT_STEP_ANGSTROM};
 
 /// Result of PM3 gradient computation.
@@ -45,10 +44,24 @@ pub fn compute_pm3_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<Pm3GradientResult, String> {
-    let reference = solve_pm3(elements, positions)?;
+    compute_pm3_gradient_with_charge(elements, positions, 0)
+}
+
+/// [`compute_pm3_gradient`] for a molecule with net charge `charge`
+/// (units of `e`, positive = cation).
+///
+/// # Errors
+///
+/// As [`compute_pm3_gradient`].
+pub fn compute_pm3_gradient_with_charge(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charge: i32,
+) -> Result<Pm3GradientResult, String> {
+    let reference = super::solver::solve_pm3_with_charge(elements, positions, charge)?;
     // Stationary-density path for the faithful MOPAC-parity solver: no SCF
     // per displaced coordinate, only the integral rebuild at fixed P.
-    let density = super::faithful::solve(elements, positions)
+    let density = super::faithful::solve_with_charge(elements, positions, charge)
         .ok()
         .map(|result| result.density);
     let gradients = if let Some(density) = density {
@@ -57,7 +70,7 @@ pub fn compute_pm3_gradient(
         })?
     } else {
         central_difference_gradient(positions, DEFAULT_STEP_ANGSTROM, |p| {
-            solve_pm3(elements, p).map(|r| r.total_energy)
+            super::solver::solve_pm3_with_charge(elements, p, charge).map(|r| r.total_energy)
         })?
     };
     if !reference.total_energy.is_finite()
@@ -76,6 +89,7 @@ pub fn compute_pm3_gradient(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pm3::solver::solve_pm3;
 
     const WATER: [[f64; 3]; 3] = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.96], [0.93, 0.0, -0.24]];
 

@@ -502,6 +502,8 @@ struct FrameworkGrid {
 }
 
 impl FrameworkGrid {
+    /// Bins are at least `cell_size` wide, so that the ±2 bins visited by
+    /// [`Self::for_each_nearby`] cover a radius of `2 · cell_size`.
     fn new(framework: &GcmcFramework, cell_size: f64) -> Option<Self> {
         let lattice = framework.cell.lattice;
         for i in 0..3 {
@@ -516,9 +518,9 @@ impl FrameworkGrid {
             return None;
         }
         let shape = [
-            (lengths[0] / cell_size).ceil().max(1.0) as usize,
-            (lengths[1] / cell_size).ceil().max(1.0) as usize,
-            (lengths[2] / cell_size).ceil().max(1.0) as usize,
+            (lengths[0] / cell_size).floor().max(1.0) as usize,
+            (lengths[1] / cell_size).floor().max(1.0) as usize,
+            (lengths[2] / cell_size).floor().max(1.0) as usize,
         ];
         let mut bins = vec![Vec::new(); shape[0] * shape[1] * shape[2]];
         for (index, atom) in framework.atoms.iter().enumerate() {
@@ -1725,6 +1727,39 @@ mod tests {
             (with_grid - without_grid).abs() < 1e-12,
             "grid={with_grid}, all-atom={without_grid}"
         );
+    }
+
+    /// A box that is not a multiple of the bin width must not lose pairs.
+    #[test]
+    fn framework_grid_visits_every_atom_within_the_cutoff() {
+        let cutoff = 8.0;
+        let mut rng = StdRng::seed_from_u64(11);
+        for length in [16.5, 20.5, 23.9] {
+            let framework = GcmcFramework {
+                cell: UnitCell::cubic(length),
+                atoms: (0..400)
+                    .map(|_| LennardJonesAtom {
+                        position: std::array::from_fn(|_| rng.gen::<f64>() * length),
+                        epsilon_kcal_mol: 0.1,
+                        sigma_angstrom: 3.0,
+                        charge: 0.0,
+                    })
+                    .collect(),
+            };
+            let grid = FrameworkGrid::new(&framework, cutoff / 2.0).unwrap();
+            for _ in 0..50 {
+                let point = std::array::from_fn(|_| rng.gen::<f64>() * length);
+                let near = |index: usize| {
+                    framework
+                        .cell
+                        .minimum_image_distance(point, framework.atoms[index].position)
+                        < cutoff
+                };
+                let mut seen = 0;
+                grid.for_each_nearby(point, |index| seen += usize::from(near(index)));
+                assert_eq!(seen, (0..400).filter(|&index| near(index)).count());
+            }
+        }
     }
 
     #[test]

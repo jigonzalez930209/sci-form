@@ -5,10 +5,10 @@ Inputs (fetched from the openmopac/mopac repository):
   - src/models/parameters_for_PM3_C.F90  (Stewart's PM3 element data)
   - src/models/parameters_C.F90          (atomic heats of formation, `eheat`)
 
-Output: src/pm3/params_table.rs with one `Pm3Params` literal per element.
+Output: crates/qm/src/pm3/params_table.rs with one `Pm3Params` literal per element.
 
 The transition-metal entries (PM3(tm), Cundari et al.) are preserved from the
-existing `src/pm3/params.rs` table and merged in.
+existing `crates/qm/src/pm3/params.rs` table and merged in.
 """
 
 import argparse
@@ -26,7 +26,7 @@ from refdata import skip
 REF_DATA = Path(os.environ.get("SCIFORM_REF_DATA", Path(__file__).resolve().parents[2] / ".cache" / "refdata"))
 MOPAC_SRC = REF_DATA / "mopac-full" / "src" / "models"
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "src" / "pm3" / "params_table.rs"
+OUT = REPO / "crates" / "qm" / "src" / "pm3" / "params_table.rs"
 
 
 def parse_pm3(path: Path) -> dict:

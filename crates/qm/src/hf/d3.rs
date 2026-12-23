@@ -149,7 +149,7 @@ fn interpolated_c6(wa: &[f64], wb: &[f64], za: u8, zb: u8) -> f64 {
 }
 
 /// Pairwise vdW radius from the D3 table (triangular storage like C6).
-fn d3_vdwrad(za: u8, zb: u8) -> Option<f64> {
+pub(crate) fn d3_vdwrad(za: u8, zb: u8) -> Option<f64> {
     let (a, b) = (za as usize, zb as usize);
     if a == 0 || b == 0 {
         return None;

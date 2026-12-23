@@ -43,7 +43,8 @@ const HARTREE_TO_EV: f64 = 27.21138602;
 ///
 /// When `positions_bohr` and `basis_to_atom` are provided, computes real
 /// oscillator strengths using the monopole approximation for transition
-/// dipole moments. Otherwise falls back to a rough CI-vector norm estimate.
+/// dipole moments. Otherwise the oscillator strengths are reported as zero;
+/// use [`compute_cis_with_ao_dipoles`] for exact transition dipoles.
 pub fn compute_cis(
     orbital_energies: &[f64],
     coefficients: &DMatrix<f64>,
@@ -189,6 +190,12 @@ fn compute_cis_inner(
             .unwrap_or(std::cmp::Ordering::Equal)
     });
 
+    // C^T S C = 1 gives S C = C^-T, so the overlap needs no extra argument.
+    let sc = positions_bohr
+        .and(basis_to_atom)
+        .and_then(|_| coefficients.clone().try_inverse())
+        .map(|inverse| inverse.transpose());
+
     let n_out = n_states.min(n_singles);
     let mut excitations = Vec::with_capacity(n_out);
 
@@ -248,8 +255,8 @@ fn compute_cis_inner(
             let tdm_sq = tdm.iter().map(|v| (sqrt2 * v).powi(2)).sum::<f64>();
             2.0 / 3.0 * energy * tdm_sq
         } else {
-            match (positions_bohr, basis_to_atom) {
-                (Some(pos), Some(b2a)) => {
+            match (positions_bohr, basis_to_atom, &sc) {
+                (Some(pos), Some(b2a), Some(sc)) => {
                     // Monopole approximation: μ_0k = √2 Σ_ia X_ia Σ_A q_ia(A) R_A
                     let mut tdm = [0.0f64; 3];
                     for single in 0..n_singles {
@@ -259,17 +266,15 @@ fn compute_cis_inner(
                         if x_ia.abs() < 1e-12 {
                             continue;
                         }
-                        // Compute transition charge on each atom
+                        // Mulliken transition charge on each atom. Without the
+                        // overlap the charges would not sum to zero and the
+                        // dipole would depend on the origin.
                         let n_atoms = pos.len();
                         let mut q_atom = vec![0.0f64; n_atoms];
                         for mu in 0..n_basis {
-                            let atom = b2a[mu];
-                            let mut s_contrib = 0.0;
-                            for nu in 0..n_basis {
-                                s_contrib +=
-                                    coefficients[(nu, a_s)] * if mu == nu { 1.0 } else { 0.0 };
-                            }
-                            q_atom[atom] += coefficients[(mu, i_s)] * s_contrib;
+                            q_atom[b2a[mu]] += 0.5
+                                * (coefficients[(mu, i_s)] * sc[(mu, a_s)]
+                                    + coefficients[(mu, a_s)] * sc[(mu, i_s)]);
                         }
                         for atom in 0..n_atoms {
                             tdm[0] += x_ia * q_atom[atom] * pos[atom][0];
@@ -284,10 +289,8 @@ fn compute_cis_inner(
                     let tdm_sq = tdm[0] * tdm[0] + tdm[1] * tdm[1] + tdm[2] * tdm[2];
                     2.0 / 3.0 * energy * tdm_sq
                 }
-                _ => {
-                    // Fallback: rough estimate using CI vector norm (always ~2/3 * E)
-                    2.0 / 3.0 * energy * transition_dipole_sq(col.as_slice(), n_occupied, n_virtual)
-                }
+                // No dipole information: the strength is unknown, not 2E/3.
+                _ => 0.0,
             }
         };
 
@@ -359,12 +362,6 @@ fn mo_eri(c: &DMatrix<f64>, eris: &[f64], n: usize, p: usize, q: usize, r: usize
         }
     }
     val
-}
-
-/// Simplified transition dipole squared estimate.
-fn transition_dipole_sq(cis_vec: &[f64], _n_occ: usize, _n_virt: usize) -> f64 {
-    // Approximate: sum of squared coefficients as proxy
-    cis_vec.iter().map(|c| c * c).sum::<f64>()
 }
 
 #[cfg(test)]

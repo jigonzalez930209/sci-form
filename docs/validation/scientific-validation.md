@@ -277,11 +277,13 @@ The gates found and fixed eight defects on the branch:
   matrix are now those of the returned density; the CIS oscillator strengths
   of F41 moved from 4.1e-3 to 9.2e-7.
 
-- **Lebedev grids.** The 26-point grid (`GridQuality::Medium`, the default)
-  had the edge and cube weights swapped, and the 110-point grid
-  (`GridQuality::Fine`) was not a Lebedev rule; PBE energies were off by up to
-  0.25 Ha on `Fine`. Both are now the Lebedev–Laikov rules, exact for
-  spherical monomials up to degree 7 and 17.
+- **Lebedev grids.** The angular grids were not Lebedev rules (the 26-point
+  grid had edge and cube weights swapped and the 110-point grid was not a
+  Lebedev rule; PBE energies were off by up to 0.25 Ha). `GridQuality` now uses
+  the Lebedev–Laikov rules with 50 (Coarse), 110 (Medium, default), 302 (Fine)
+  and 590 (VeryFine) points, exact for spherical monomials up to degree 11, 17,
+  29 and 41. Water at the default grid moves from −75.225392 to −75.225329 Ha
+  (PBE) and the gap now equals the PySCF value (10.230 eV).
 - **GCMC deletion** accepted every move with ΔU ≤ 0 without the N/(βfV)
   prefactor, so the ideal gas loaded to ~0.6 PV/kT.
 - **3D-RISM closure** used `c = g − 1 − h` instead of `c = g − 1 − t`

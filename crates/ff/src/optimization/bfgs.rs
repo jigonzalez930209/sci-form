@@ -67,17 +67,19 @@ impl RustBfgsEngine {
             return (current_energy, true);
         }
 
-        // RDKit Gradient Scaling Hack: 1.0 / sqrt(gradNorm) if gradNorm > 1.0
+        // First step as in RDKit: 1/sqrt(|g|) if |g| > 1. The factor belongs in
+        // the initial inverse Hessian; scaling the gradient itself would mix it
+        // with the unscaled gradients that follow.
         let g_scale = if g_norm > 1.0 {
             1.0 / g_norm.sqrt()
         } else {
             1.0
         };
-        for val in local_gradient.iter_mut() {
-            *val *= g_scale;
-        }
+        let initial_hessian_inv = || DMatrix::<f64>::identity(dims, dims) * g_scale;
 
-        let mut hessian_inv_approx = DMatrix::<f64>::identity(dims, dims);
+        let mut hessian_inv_approx = initial_hessian_inv();
+        // Whether the current direction is plain (scaled) steepest descent.
+        let mut steepest_descent = true;
 
         let mut state_vector_x = DVector::from_row_slice(global_coords);
         let mut state_gradient_g = DVector::from_row_slice(&local_gradient);
@@ -98,7 +100,8 @@ impl RustBfgsEngine {
             let slope_derivative = state_gradient_g.dot(&direction_p);
 
             if slope_derivative > 0.0 {
-                hessian_inv_approx = DMatrix::<f64>::identity(dims, dims);
+                hessian_inv_approx = initial_hessian_inv();
+                steepest_descent = true;
                 continue;
             }
 
@@ -123,10 +126,16 @@ impl RustBfgsEngine {
             }
 
             if !success {
-                // If line search fails, we might be in a bad region, reset Hessian
-                hessian_inv_approx = DMatrix::<f64>::identity(dims, dims);
-                // Try one more time with SD direction if needed, but for now just break if it keeps failing
+                // Stay at the best point found. Retry once along the gradient;
+                // if that direction does not go down either, give up.
+                if steepest_descent {
+                    break;
+                }
+                hessian_inv_approx = initial_hessian_inv();
+                steepest_descent = true;
+                continue;
             }
+            steepest_descent = false;
 
             global_coords.copy_from_slice(iter_x_next.as_slice());
 
@@ -165,4 +174,40 @@ fn calculate_l2_norm(vector_space: &[f64]) -> f64 {
         .map(|scalar| scalar * scalar)
         .sum::<f64>()
         .sqrt()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn converges_on_a_stiff_quadratic_and_never_goes_uphill() {
+        // Condition number 1e4, large starting gradient.
+        let k = [1.0, 100.0, 10_000.0];
+        let quadratic = |x: &[f64], g: &mut [f64]| {
+            let mut e = 0.0;
+            for i in 0..3 {
+                g[i] = k[i] * (x[i] - 1.0);
+                e += 0.5 * k[i] * (x[i] - 1.0).powi(2);
+            }
+            e
+        };
+        let mut x = vec![0.6, 1.3, 0.8];
+        let engine = RustBfgsEngine {
+            strict_grad_tolerance: 1e-6,
+            ..Default::default()
+        };
+        let (energy, converged) = engine.execute_minimization(&mut x, quadratic);
+        assert!(converged, "energy {energy}, x {x:?}");
+        assert!(x.iter().all(|v| (v - 1.0).abs() < 1e-5), "{x:?}");
+
+        // A gradient that points the wrong way: no step may be accepted.
+        let mut x = vec![0.5];
+        let (energy, converged) = engine.execute_minimization(&mut x, |x, g| {
+            g[0] = -2.0 * x[0];
+            x[0] * x[0]
+        });
+        assert!(!converged);
+        assert_eq!((energy, x[0]), (0.25, 0.5));
+    }
 }

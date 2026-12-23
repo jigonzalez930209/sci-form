@@ -2,6 +2,7 @@
 
 use nalgebra::DMatrix;
 
+use super::functionals::spin::{pbe_spin, svwn_spin};
 use super::functionals::{pbe, svwn};
 use super::grid::MolecularGrid;
 use super::ks_fock::DftMethod;
@@ -169,11 +170,11 @@ pub fn build_vxc_matrix(
     (vxc, exc_total)
 }
 
-/// Spin-polarized V_XC. SVWN uses polarized Slater; PBE uses spin scaling of the
-/// closed-shell kernel on 2ρ_σ.
+/// Spin-polarised V_XC for SVWN-5 and PBE.
 ///
 /// Returns `(V_XC^α, V_XC^β, E_XC)`: the two AO-basis potential matrices in
-/// Hartree and the total exchange-correlation energy in Hartree.
+/// Hartree and the total exchange-correlation energy in Hartree. The semilocal
+/// functional is unscaled: hybrids have no unrestricted path.
 pub fn build_vxc_uks(
     basis: &BasisSet,
     density_a: &DMatrix<f64>,
@@ -181,14 +182,8 @@ pub fn build_vxc_uks(
     grid: &MolecularGrid,
     method: DftMethod,
 ) -> (DMatrix<f64>, DMatrix<f64>, f64) {
-    if method == DftMethod::Pbe {
-        let density = density_a + density_b;
-        let (vxc, exc) = build_vxc_matrix(basis, &density, grid, DftMethod::Pbe);
-        return (vxc.clone(), vxc, exc);
-    }
     let n = basis.functions.len();
-    let mut vxa = DMatrix::zeros(n, n);
-    let mut vxb = DMatrix::zeros(n, n);
+    let mut vxc = [DMatrix::zeros(n, n), DMatrix::zeros(n, n)];
     let mut exc_total = 0.0;
     for gp in &grid.points {
         let phi = evaluate_basis_at_point(basis, &gp.xyz);
@@ -198,22 +193,44 @@ pub fn build_vxc_uks(
         if rho < 1e-20 {
             continue;
         }
-        let (exc, va, vb) = svwn::svwn_spin(rho_a, rho_b);
-        exc_total += gp.weight * rho * exc;
-        for mu in 0..n {
-            for nu in mu..n {
-                let ca = gp.weight * va * phi[mu] * phi[nu];
-                let cb = gp.weight * vb * phi[mu] * phi[nu];
-                vxa[(mu, nu)] += ca;
-                vxb[(mu, nu)] += cb;
-                if mu != nu {
-                    vxa[(nu, mu)] += ca;
-                    vxb[(nu, mu)] += cb;
+
+        // `field[σ]` is ∂(ρε)/∂∇ρ_σ; it vanishes for the LDA.
+        let (xc, dphi, field) = if method == DftMethod::Svwn {
+            (svwn_spin(rho_a, rho_b), None, [[0.0; 3]; 2])
+        } else {
+            let dphi = evaluate_basis_gradient_at_point(basis, &gp.xyz);
+            let ga = compute_density_gradient(&phi, &dphi, density_a);
+            let gb = compute_density_gradient(&phi, &dphi, density_b);
+            let total = [ga[0] + gb[0], ga[1] + gb[1], ga[2] + gb[2]];
+            let norm2 = |g: &[f64; 3]| g.iter().map(|x| x * x).sum::<f64>();
+            let xc = pbe_spin(rho_a, rho_b, norm2(&ga), norm2(&gb), norm2(&total));
+            let field = [(ga, xc.v_sigma_same[0]), (gb, xc.v_sigma_same[1])].map(|(g, v)| {
+                std::array::from_fn(|d| 2.0 * (v * g[d] + xc.v_sigma_total * total[d]))
+            });
+            (xc, Some(dphi), field)
+        };
+        exc_total += gp.weight * rho * xc.exc;
+
+        for (spin, matrix) in vxc.iter_mut().enumerate() {
+            for mu in 0..n {
+                for nu in mu..n {
+                    let mut value = xc.v_rho[spin] * phi[mu] * phi[nu];
+                    if let Some(dphi) = &dphi {
+                        for d in 0..3 {
+                            value +=
+                                field[spin][d] * (dphi[mu][d] * phi[nu] + phi[mu] * dphi[nu][d]);
+                        }
+                    }
+                    matrix[(mu, nu)] += gp.weight * value;
+                    if mu != nu {
+                        matrix[(nu, mu)] += gp.weight * value;
+                    }
                 }
             }
         }
     }
-    (vxa, vxb, exc_total)
+    let [alpha, beta] = vxc;
+    (alpha, beta, exc_total)
 }
 
 #[cfg(test)]

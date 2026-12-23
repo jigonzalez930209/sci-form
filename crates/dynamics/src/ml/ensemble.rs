@@ -1,5 +1,8 @@
 //! Ensemble ML models with non-linear predictions and uncertainty estimates.
 //!
+//! The pKa and BBB predictors are crude rule-based heuristics, not validated
+//! models: use them for coarse screening only.
+//!
 //! Extends the base linear models with:
 //! - Decision-tree-like cascading rules for LogP, solubility, pKa
 //! - TPSA (Topological Polar Surface Area) descriptor
@@ -255,7 +258,7 @@ pub fn compute_tpsa(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
 
 // ─── Ensemble LogP models ────────────────────────────────────────────────────
 
-/// Model 1: Wildman-Crippen additive (same as base model).
+/// Model 1: additive heuristic (same as the base model).
 fn logp_model_1(desc: &MolecularDescriptors) -> f64 {
     let base = 0.120 * desc.n_heavy_atoms as f64;
     let h_corr = -0.230 * desc.n_hbd as f64;

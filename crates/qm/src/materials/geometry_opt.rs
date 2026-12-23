@@ -604,31 +604,10 @@ fn flatten_neg_forces(forces: &[[f64; 3]]) -> Vec<f64> {
 
 /// Apply periodic boundary conditions: wrap Cartesian coordinates back into the unit cell.
 fn apply_pbc(positions: &mut [[f64; 3]], lattice: &[[f64; 3]; 3]) {
-    // Compute inverse lattice matrix
-    let inv = invert_3x3_lattice(lattice);
-
     for pos in positions.iter_mut() {
-        // Convert to fractional
-        let frac = [
-            inv[0][0] * pos[0] + inv[0][1] * pos[1] + inv[0][2] * pos[2],
-            inv[1][0] * pos[0] + inv[1][1] * pos[1] + inv[1][2] * pos[2],
-            inv[2][0] * pos[0] + inv[2][1] * pos[1] + inv[2][2] * pos[2],
-        ];
-
-        // Wrap to [0, 1)
-        let wrapped = [
-            frac[0] - frac[0].floor(),
-            frac[1] - frac[1].floor(),
-            frac[2] - frac[2].floor(),
-        ];
-
-        // Convert back to Cartesian
-        pos[0] =
-            lattice[0][0] * wrapped[0] + lattice[1][0] * wrapped[1] + lattice[2][0] * wrapped[2];
-        pos[1] =
-            lattice[0][1] * wrapped[0] + lattice[1][1] * wrapped[1] + lattice[2][1] * wrapped[2];
-        pos[2] =
-            lattice[0][2] * wrapped[0] + lattice[1][2] * wrapped[1] + lattice[2][2] * wrapped[2];
+        let frac = cart_to_frac(pos, lattice);
+        let wrapped = frac.map(|value| value - value.floor());
+        *pos = frac_to_cart(&wrapped, lattice);
     }
 }
 
@@ -671,18 +650,32 @@ pub fn frac_to_cart(frac: &[f64; 3], lattice: &[[f64; 3]; 3]) -> [f64; 3] {
 }
 
 /// Convert Cartesian coordinates to fractional given lattice vectors.
+///
+/// The lattice vectors are rows, so `cart = frac · L` and `frac = cart · L⁻¹`.
 pub fn cart_to_frac(cart: &[f64; 3], lattice: &[[f64; 3]; 3]) -> [f64; 3] {
     let inv = invert_3x3_lattice(lattice);
-    [
-        inv[0][0] * cart[0] + inv[0][1] * cart[1] + inv[0][2] * cart[2],
-        inv[1][0] * cart[0] + inv[1][1] * cart[1] + inv[1][2] * cart[2],
-        inv[2][0] * cart[0] + inv[2][1] * cart[1] + inv[2][2] * cart[2],
-    ]
+    std::array::from_fn(|k| (0..3).map(|i| cart[i] * inv[i][k]).sum())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn triclinic_wrap_only_adds_lattice_vectors() {
+        let lattice = [[6.0, 0.0, 0.0], [2.0, 5.0, 0.0], [1.0, -1.5, 7.0]];
+        let frac = [0.2, 0.7, 0.4];
+        let back = cart_to_frac(&frac_to_cart(&frac, &lattice), &lattice);
+        for d in 0..3 {
+            assert!((back[d] - frac[d]).abs() < 1e-12, "{back:?}");
+        }
+        let home = frac_to_cart(&frac, &lattice);
+        let mut positions = [frac_to_cart(&[1.2, -1.3, 2.4], &lattice)];
+        apply_pbc(&mut positions, &lattice);
+        for d in 0..3 {
+            assert!((positions[0][d] - home[d]).abs() < 1e-10, "{positions:?}");
+        }
+    }
 
     fn simple_harmonic_energy(
         _elements: &[u8],

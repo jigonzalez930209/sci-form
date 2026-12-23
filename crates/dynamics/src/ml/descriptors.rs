@@ -374,11 +374,17 @@ pub fn compute_descriptors(
     // H-bond acceptors: N or O
     let n_hba = elements.iter().filter(|&&z| z == 7 || z == 8).count();
 
-    // Fsp3: fraction of sp3 carbons (4 neighbors is sp3 proxy)
+    // Fsp3: fraction of sp3 carbons, i.e. carbons whose bonds are all single.
+    // (Counting four neighbours missed every carbon with implicit hydrogens.)
     let n_c = elements.iter().filter(|&&z| z == 6).count();
-    let n_c_sp3 = (0..n)
-        .filter(|&i| elements[i] == 6 && adj[i].len() == 4)
-        .count();
+    let mut has_pi = vec![false; n];
+    for &(i, j, ord) in bonds {
+        if ord != 1 && i < n && j < n {
+            has_pi[i] = true;
+            has_pi[j] = true;
+        }
+    }
+    let n_c_sp3 = (0..n).filter(|&i| elements[i] == 6 && !has_pi[i]).count();
     let fsp3 = if n_c > 0 {
         n_c_sp3 as f64 / n_c as f64
     } else {
@@ -666,6 +672,13 @@ fn eigenvalues_3x3_symmetric(m: &[[f64; 3]; 3]) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fsp3_counts_carbons_with_implicit_hydrogens() {
+        // Heavy-atom ethene-less skeleton of propene: C-C=C, no explicit H.
+        let desc = compute_descriptors(&[6, 6, 6], &[(0, 1, 1), (1, 2, 2)], &[], &[]);
+        assert!((desc.fsp3 - 1.0 / 3.0).abs() < 1e-12, "{}", desc.fsp3);
+    }
 
     #[test]
     fn test_descriptors_water() {

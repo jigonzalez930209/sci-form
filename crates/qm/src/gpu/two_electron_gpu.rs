@@ -336,7 +336,7 @@ fn boys_f0(x: f32) -> f32 {
     }
     var sum: f32 = 1.0;
     var term: f32 = 1.0;
-    for (var k: u32 = 1u; k < 50u; k = k + 1u) {
+    for (var k: u32 = 1u; k < 100u; k = k + 1u) {
         term *= 2.0 * x / f32(2u * k + 1u);
         sum += term;
         if (abs(term) < 1e-6 * abs(sum)) {

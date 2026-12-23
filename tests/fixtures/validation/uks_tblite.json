@@ -1,5 +1,5 @@
 {
-  "reference": "tblite 0.7.0 Calculator GFN2-xTB uhf=N (positions converted A->bohr)",
+  "reference": "tblite 0.7.0 Calculator, uhf=N, spin-polarization 1.0 (positions converted A->bohr)",
   "generated": "scripts/validation/oracle_uks_tblite.py",
   "cases": [
     {
@@ -17,8 +17,8 @@
         0.0,
         0.97
       ],
-      "tblite_energy_hartree": -4.428339109629361,
-      "tblite_gfn1_energy_hartree": -5.068660234422471
+      "tblite_energy_hartree": -4.443205806868201,
+      "tblite_gfn1_energy_hartree": -5.083366191531542
     },
     {
       "name": "CH3",
@@ -43,8 +43,8 @@
         -0.944,
         0.0
       ],
-      "tblite_energy_hartree": -3.5619856578975417,
-      "tblite_gfn1_energy_hartree": -3.6310170203229237
+      "tblite_energy_hartree": -3.5761469897320737,
+      "tblite_gfn1_energy_hartree": -3.6449146265158974
     },
     {
       "name": "NO",
@@ -61,8 +61,8 @@
         0.0,
         1.15
       ],
-      "tblite_energy_hartree": -6.828283315861634,
-      "tblite_gfn1_energy_hartree": -7.735746755072709
+      "tblite_energy_hartree": -6.835477550943736,
+      "tblite_gfn1_energy_hartree": -7.743500299532707
     },
     {
       "name": "O2",
@@ -79,8 +79,8 @@
         0.0,
         1.21
       ],
-      "tblite_energy_hartree": -7.904118279644994,
-      "tblite_gfn1_energy_hartree": -9.117703916420787
+      "tblite_energy_hartree": -7.931969836905546,
+      "tblite_gfn1_energy_hartree": -9.145555296910524
     },
     {
       "name": "H2O",
@@ -101,8 +101,8 @@
         -0.7572,
         -0.4692
       ],
-      "tblite_energy_hartree": -5.070370764538953,
-      "tblite_gfn1_energy_hartree": -5.768640579697155
+      "tblite_energy_hartree": -5.070370764544939,
+      "tblite_gfn1_energy_hartree": -5.768640579715635
     }
   ]
 }

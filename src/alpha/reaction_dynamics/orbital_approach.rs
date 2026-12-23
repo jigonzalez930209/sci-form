@@ -123,7 +123,12 @@ pub fn compute_orbital_approach_direction(
         let dx2 = com_b[0] - com_a[0];
         let dy2 = com_b[1] - com_a[1];
         let dz2 = com_b[2] - com_a[2];
-        let l2 = (dx2 * dx2 + dy2 * dy2 + dz2 * dz2).sqrt().max(1e-12);
+        let l2 = (dx2 * dx2 + dy2 * dy2 + dz2 * dz2).sqrt();
+        if l2 < 1e-10 {
+            // The two fragments and their frontier orbitals are co-located:
+            // no approach direction exists, so do not invent one.
+            return None;
+        }
         return Some(OrbitalApproachInfo {
             direction: [dx2 / l2, dy2 / l2, dz2 / l2],
             homo_energy: nuc_homo_e,

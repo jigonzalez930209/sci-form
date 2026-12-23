@@ -22,14 +22,11 @@
 use super::broyden::BroydenMixer;
 use super::gfn0::{BOHR_PER_ANGSTROM, EV_PER_HARTREE, GFN0_ATOMIC_RAD};
 use super::gfn1_params::{get_gfn1_params, GFN1_GLOBALS, GFN1_NVALENCE};
-use super::gfn2::get_fermi_filling;
+use super::gfn2::{restricted_fermi_filling, ELECTRONIC_KT};
 use super::sto_overlap::{cart_prim_overlap, sto_table_prims};
 use crate::hf::d3::{compute_d3_energy_with_params, coordination_numbers_exp, D3Params};
 use nalgebra::DMatrix;
 use serde::{Deserialize, Serialize};
-
-/// Electronic temperature in Hartree (tblite's 300 K default).
-const ELECTRONIC_KT: f64 = 300.0 * 3.166808578545117e-6;
 
 fn default_energy_unit_ev() -> String {
     "eV".to_string()
@@ -674,7 +671,7 @@ pub(crate) fn solve_gfn1_state_with_tolerance(
         ));
     }
     let n_electrons = n_electrons_i as usize;
-    let n_occ = n_electrons / 2;
+    let n_occ = n_electrons.div_ceil(2);
 
     // Coordination numbers: tblite `cn_count%exp` (kcn = 16, D3 covalent radii).
     let cn = coordination_numbers_exp(elements, &pos_bohr);
@@ -700,8 +697,8 @@ pub(crate) fn solve_gfn1_state_with_tolerance(
             shells.push(ShellMeta {
                 atom: i,
                 l,
-                hardness: p.hubbard * p.shell_hubbard[sh],
-                ref_occ: if val[sh] { p.refocc[sh] } else { 0.0 },
+                hardness: p.hubbard * p.shell_hubbard[l as usize],
+                ref_occ: if val[sh] { p.refocc[l as usize] } else { 0.0 },
             });
             for ii in 0..nsao(l) {
                 basis_to_shell[basis.shell_ao[i][sh] + ii] = sh_idx;
@@ -878,8 +875,7 @@ pub(crate) fn solve_gfn1_state_with_tolerance(
         }
 
         // Fermi filling (per spin channel) and density matrix.
-        let nel_per_spin = n_electrons as f64 / 2.0;
-        let (focc, ts) = get_fermi_filling(&orbital_energies, nel_per_spin, ELECTRONIC_KT);
+        let (focc, ts) = restricted_fermi_filling(&orbital_energies, n_electrons, ELECTRONIC_KT);
         let mut cw = coefficients.clone();
         for k in 0..n_basis {
             let f = focc[k];

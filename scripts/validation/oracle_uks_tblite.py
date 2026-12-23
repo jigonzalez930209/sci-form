@@ -4,11 +4,10 @@
 Runs the tblite `Calculator` (`GFN2-xTB`, `uhf=N`) on a set of open-shell
 molecules and records total energies. NOTE: tblite's Python interface takes
 positions in BOHR (mctc convention); geometries below are in Angstrom and are
-converted. NOTE 2: tblite 0.7.0 wires no spin-polarization container for GFN2
-(`uhf` only splits alpha/beta occupations, the SCF cycles are identical to
-restricted for doublets); our UKS adds the on-site spin interaction of
-tblite's own `spin.f90`/`data/spin.f90`, so the gate compares
-`E_uks - E_spin` vs these references (relaxation is second order, <0.05 eV).
+converted. NOTE 2:
+`uhf` alone only splits the occupations; the on-site spin interaction needs
+`calc.add("spin-polarization", 1.0)`, which is what our unrestricted solvers
+implement, so the reference energies include it.
 
 Usage:
     ~/.venvs/sci-form-validation/bin/python scripts/validation/oracle_uks_tblite.py [--out FILE]
@@ -73,6 +72,8 @@ def main() -> None:
                 charge=0.0,
                 uhf=uhf if uhf > 0 else None,
             )
+            calc.set("accuracy", 0.001)
+            calc.add("spin-polarization", 1.0)
             res = calc.singlepoint()
             e_ha = float(res.get("energy"))
             key = "tblite_energy_hartree" if method == "GFN2-xTB" else "tblite_gfn1_energy_hartree"
@@ -81,7 +82,7 @@ def main() -> None:
         cases.append(entry)
 
     payload = {
-        "reference": "tblite 0.7.0 Calculator GFN2-xTB uhf=N (positions converted A->bohr)",
+        "reference": "tblite 0.7.0 Calculator, uhf=N, spin-polarization 1.0 (positions converted A->bohr)",
         "generated": "scripts/validation/oracle_uks_tblite.py",
         "cases": cases,
     }

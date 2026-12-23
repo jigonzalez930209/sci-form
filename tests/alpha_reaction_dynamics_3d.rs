@@ -470,6 +470,34 @@ fn irc_from_perturbed_geometry() {
     }
 }
 
+#[test]
+fn irc_energies_belong_to_their_own_frames() {
+    use sci_form::alpha::reaction_dynamics::irc;
+
+    let mol = sci_form::embed("CCO", 42);
+    let mut ts_coords = mol.coords.clone();
+    for c in ts_coords.iter_mut().step_by(3) {
+        *c += 0.1;
+    }
+    let config = irc::IrcConfig {
+        step_size: 0.02,
+        max_steps: 20,
+        grad_threshold: 0.01,
+        method: "uff".into(),
+    };
+    let result = irc::compute_irc("CCO", &mol.elements, &ts_coords, &config).unwrap();
+    for seg in [&result.forward, &result.reverse] {
+        assert_eq!(seg.frames.len(), seg.energies.len());
+        for (frame, energy) in seg.frames.iter().zip(&seg.energies) {
+            let e = sci_form::compute_uff_energy("CCO", frame.as_slice()).unwrap();
+            assert!(
+                (e - energy).abs() < 1e-6,
+                "frame energy {e} vs stored {energy}"
+            );
+        }
+    }
+}
+
 // ─── Sampling tests ────────────────────────────────────────────────────────
 
 #[test]

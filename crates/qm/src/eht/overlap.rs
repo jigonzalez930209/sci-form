@@ -27,9 +27,38 @@ pub fn build_overlap_matrix(basis: &[AtomicOrbital]) -> DMatrix<f64> {
     s
 }
 
+/// Overlap block `⟨φ_i|φ_j⟩` between two different sets of orbitals.
+pub(crate) fn build_cross_overlap(a: &[AtomicOrbital], b: &[AtomicOrbital]) -> DMatrix<f64> {
+    DMatrix::from_fn(a.len(), b.len(), |i, j| overlap_integral(&a[i], &b[j]))
+}
+
+/// Electric dipole matrices `⟨φ_i|r_k|φ_j⟩` (bohr) for k = x, y, z, with the
+/// origin at zero and the same orbitals as [`build_overlap_matrix`].
+pub(crate) fn build_dipole_matrices(basis: &[AtomicOrbital]) -> [DMatrix<f64>; 3] {
+    let n = basis.len();
+    std::array::from_fn(|axis| {
+        let mut d = DMatrix::zeros(n, n);
+        for i in 0..n {
+            // A normalized orbital of definite parity is centred on its atom.
+            d[(i, i)] = basis[i].center[axis];
+            for j in (i + 1)..n {
+                let value = moment_integral(&basis[i], &basis[j], Some(axis));
+                d[(i, j)] = value;
+                d[(j, i)] = value;
+            }
+        }
+        d
+    })
+}
+
 /// Compute the overlap integral between two atomic orbitals using
 /// their STO-3G contracted Gaussian expansions.
 fn overlap_integral(a: &AtomicOrbital, b: &AtomicOrbital) -> f64 {
+    moment_integral(a, b, None)
+}
+
+/// `⟨a|b⟩`, or `⟨a|r_axis|b⟩` when an axis is given.
+fn moment_integral(a: &AtomicOrbital, b: &AtomicOrbital, axis: Option<usize>) -> f64 {
     let dx = a.center[0] - b.center[0];
     let dy = a.center[1] - b.center[1];
     let dz = a.center[2] - b.center[2];
@@ -57,9 +86,24 @@ fn overlap_integral(a: &AtomicOrbital, b: &AtomicOrbital) -> f64 {
             let mut prim_sum = 0.0;
             for (coef_a, [lax, lay, laz]) in &terms_a {
                 for (coef_b, [lbx, lby, lbz]) in &terms_b {
-                    let ix = overlap_1d(*lax as usize, *lbx as usize, pa[0], pb[0], gamma);
-                    let iy = overlap_1d(*lay as usize, *lby as usize, pa[1], pb[1], gamma);
-                    let iz = overlap_1d(*laz as usize, *lbz as usize, pa[2], pb[2], gamma);
+                    let one_dim = |k: usize, la: usize, lb: usize| {
+                        let s = |la, lb| overlap_1d(la, lb, pa[k], pb[k], gamma);
+                        if axis != Some(k) {
+                            return s(la, lb);
+                        }
+                        // x = P + (x − P); the second term lowers la or lb.
+                        let mut d = (pa[k] + a.center[k]) * s(la, lb);
+                        if la > 0 {
+                            d += la as f64 * s(la - 1, lb) / (2.0 * gamma);
+                        }
+                        if lb > 0 {
+                            d += lb as f64 * s(la, lb - 1) / (2.0 * gamma);
+                        }
+                        d
+                    };
+                    let ix = one_dim(0, *lax as usize, *lbx as usize);
+                    let iy = one_dim(1, *lay as usize, *lby as usize);
+                    let iz = one_dim(2, *laz as usize, *lbz as usize);
 
                     let norm_a = cart_norm(alpha, *lax as i32, *lay as i32, *laz as i32);
                     let norm_b = cart_norm(beta, *lbx as i32, *lby as i32, *lbz as i32);
@@ -142,6 +186,25 @@ fn overlap_1d(la: usize, lb: usize, pa: f64, pb: f64, gamma: f64) -> f64 {
 mod tests {
     use super::super::basis::build_basis;
     use super::*;
+
+    #[test]
+    fn dipole_matrices_shift_with_the_overlap() {
+        // ⟨i|x + t|j⟩ = ⟨i|x|j⟩ + t·S_ij, and ⟨2s|z|2p_z⟩ on one atom is not 0.
+        let elements = [8u8, 1];
+        let at = |t: f64| {
+            let basis = build_basis(&elements, &[[t, 0.1, 0.2], [t + 0.8, 0.6, 0.1]]);
+            (build_dipole_matrices(&basis), build_overlap_matrix(&basis))
+        };
+        let ((d0, s), (d1, _)) = (at(0.0), at(3.0));
+        let t = 3.0 * 1.889_726_125;
+        assert!((&d1[0] - &d0[0] - s.clone() * t).amax() < 1e-5);
+        assert!((&d1[1] - &d0[1]).amax() < 1e-10);
+        let same_atom = (0..3)
+            .flat_map(|axis| (1..4).map(move |p| (axis, p)))
+            .map(|(axis, p)| d0[axis][(0, p)].abs())
+            .fold(0.0, f64::max);
+        assert!(same_atom > 0.5, "missing one-center s-p term: {same_atom}");
+    }
 
     #[test]
     fn test_overlap_diagonal_is_one() {

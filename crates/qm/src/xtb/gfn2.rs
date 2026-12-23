@@ -9,7 +9,7 @@ use super::gfn2_params::{self, EV_TO_HARTREE, GAM3_SHELL};
 use super::solver::{distance_bohr, ANGSTROM_TO_BOHR, EV_PER_HARTREE};
 use super::sto_overlap::sto_multipole_with_ng;
 use nalgebra::DMatrix;
-use num_dual::{DualDVec64, DualNum};
+use num_dual::DualNum;
 use serde::{Deserialize, Serialize};
 
 /// Euclidean distance between two points already in bohr.
@@ -20,88 +20,81 @@ fn dist_raw(a: &[f64; 3], b: &[f64; 3]) -> f64 {
     (dx * dx + dy * dy + dz * dz).sqrt()
 }
 
-/// Default electronic temperature in Hartree (≈300 K).
-/// kB = 3.166808578545117e-6 Ha/K, T = 300 K → kT ≈ 9.500e-4 Ha.
-const ELECTRONIC_KT: f64 = 9.500e-4;
+/// Default electronic temperature `kT` in Hartree (300 K, as in tblite).
+pub(super) const ELECTRONIC_KT: f64 = 300.0 * 3.166_808_578_545_117e-6;
 
-/// Compute Fermi occupation numbers for a restricted (spin-paired) system.
+/// Fermi occupations in `[0, 1]` of one spin channel and its electronic
+/// free-energy contribution `−T S` (in the unit of `kt`).
 ///
-/// Given orbital energies `emo` (sorted ascending) and total number of
-/// electrons `nel`, finds the Fermi level and returns fractional occupations
-/// in [0, 1] (per spin-channel; multiply by 2 for total). Also returns the
-/// electronic entropy `ts` in Hartree.
-pub(crate) fn get_fermi_filling(emo: &[f64], nel: f64, kt: f64) -> (Vec<f64>, f64) {
+/// `emo` are ascending orbital energies and `nel` is the number of electrons
+/// of the channel. The Fermi level is found by Newton steps safeguarded with
+/// bisection: a plain Newton iteration diverges when the level has to move far
+/// from the starting point.
+pub(crate) fn fermi_filling(emo: &[f64], nel: f64, kt: f64) -> (Vec<f64>, f64) {
     let nao = emo.len();
-    let mut focc = vec![0.0f64; nao];
-
-    // Aufbau filling to find HOMO
-    let homo_float = nel; // nel is already per-spin-channel for restricted
-    let homo = homo_float.floor() as usize;
-    for i in 0..homo.min(nao) {
-        focc[i] = 1.0;
+    if nao == 0 {
+        return (Vec::new(), 0.0);
     }
-    if homo < nao {
-        let frac = nel - homo as f64;
-        if frac > 0.0 {
-            focc[homo] = frac;
-        }
-    }
-
-    if kt < 1e-15 || nao == 0 {
-        // Zero temperature: just return Aufbau filling + zero entropy
+    if kt < 1e-15 {
+        let focc = (0..nao).map(|i| (nel - i as f64).clamp(0.0, 1.0)).collect();
         return (focc, 0.0);
     }
+    let occupation = |e: f64, fermi: f64| 1.0 / (((e - fermi) / kt).min(500.0).exp() + 1.0);
 
-    // Find initial Fermi energy as midpoint of HOMO/LUMO
-    let homo_idx = if homo > 0 { homo - 1 } else { 0 };
-    let lumo_idx = homo.min(nao - 1);
-    let mut e_fermi = 0.5 * (emo[homo_idx] + emo[lumo_idx]);
-
-    // Newton iteration to find Fermi level
-    let max_cycle = 200;
-    let thr = f64::EPSILON.sqrt();
-    let sqrttiny = f64::MIN_POSITIVE.sqrt();
-
-    for _ in 0..max_cycle {
-        let mut total_number = 0.0;
-        let mut total_dfermi = 0.0;
-        for i in 0..nao {
-            let x = (emo[i] - e_fermi) / kt;
-            if x < 50.0 {
-                let ex = x.exp();
-                let fermifunct = 1.0 / (ex + 1.0);
-                let dfermifunct = ex / (kt * (ex + 1.0).powi(2));
-                focc[i] = fermifunct;
-                total_number += fermifunct;
-                total_dfermi += dfermifunct;
-            } else {
-                focc[i] = 0.0;
-            }
+    let homo = (nel.floor() as usize).min(nao);
+    let mut lower = emo[0] - 60.0 * kt;
+    let mut upper = emo[nao - 1] + 60.0 * kt;
+    let mut fermi = 0.5 * (emo[homo.saturating_sub(1)] + emo[homo.min(nao - 1)]);
+    for _ in 0..200 {
+        let (mut total, mut slope) = (0.0, 0.0);
+        for &e in emo {
+            let f = occupation(e, fermi);
+            total += f;
+            slope += f * (1.0 - f) / kt;
         }
-        let change = if total_dfermi > sqrttiny {
-            ((nel - total_number) / total_dfermi).clamp(-1.0, 1.0)
-        } else {
-            0.0
-        };
-        e_fermi += change;
-        if (nel - total_number).abs() <= thr {
+        let missing = nel - total;
+        if missing.abs() <= f64::EPSILON.sqrt() {
             break;
         }
-    }
-
-    // Electronic entropy: ts = Σ log(f^f * (1-f)^(1-f)) * kt
-    let mut ts = 0.0;
-    for i in 0..nao {
-        let f = focc[i];
-        if f > 1e-15 && (1.0 - f) > 1e-15 {
-            ts += f * f.ln() + (1.0 - f) * (1.0 - f).ln();
+        if missing > 0.0 {
+            lower = fermi;
+        } else {
+            upper = fermi;
         }
+        let newton = fermi + missing / slope;
+        fermi = if newton > lower && newton < upper {
+            newton
+        } else {
+            0.5 * (lower + upper)
+        };
     }
-    ts *= kt;
-    // For restricted calculation, entropy from both spin channels
-    ts *= 2.0;
 
+    let focc: Vec<f64> = emo.iter().map(|&e| occupation(e, fermi)).collect();
+    let ts = focc
+        .iter()
+        .filter(|&&f| f > 1e-15 && 1.0 - f > 1e-15)
+        .map(|f| f * f.ln() + (1.0 - f) * (1.0 - f).ln())
+        .sum::<f64>()
+        * kt;
     (focc, ts)
+}
+
+/// Mean occupation per spin of shared spatial orbitals, and `−T S` of both
+/// spin channels.
+///
+/// An odd electron goes to the alpha channel, as in tblite and xtb; half an
+/// electron in each channel would add a spurious `2 kT ln 2` of entropy.
+pub(crate) fn restricted_fermi_filling(
+    emo: &[f64],
+    n_electrons: usize,
+    kt: f64,
+) -> (Vec<f64>, f64) {
+    let (mut focc, ts_a) = fermi_filling(emo, n_electrons.div_ceil(2) as f64, kt);
+    let (beta, ts_b) = fermi_filling(emo, (n_electrons / 2) as f64, kt);
+    for (a, b) in focc.iter_mut().zip(beta) {
+        *a = 0.5 * (*a + b);
+    }
+    (focc, ts_a + ts_b)
 }
 
 /// SCC state used to warm-start a nearby GFN2-xTB geometry.
@@ -136,7 +129,8 @@ pub struct Gfn2Result {
     /// Self-consistent two-body D4 dispersion energy (eV); already included
     /// in `electronic_energy`.
     pub dispersion_2_body_energy: f64,
-    /// Halogen bond correction energy (eV).
+    /// Halogen bond correction energy (eV). Always zero: GFN2-xTB has no such
+    /// term, its anisotropic electrostatics cover the interaction.
     pub halogen_bond_energy: f64,
     /// Total energy (eV).
     pub total_energy: f64,
@@ -402,7 +396,7 @@ fn solve_gfn2_inner(
         ));
     }
     let n_electrons = n_electrons_i as usize;
-    let n_occ = n_electrons / 2;
+    let n_occ = n_electrons.div_ceil(2);
     let debug_diag = std::env::var("GFN2_DEBUG").is_ok();
 
     if n_basis == 0 {
@@ -888,8 +882,7 @@ fn solve_gfn2_inner(
         let e_d4 = d4_model.get_energy(&weights);
         e_elec += e_d4;
         let disp = d4_model.get_atm_energy(&pos_bohr);
-        let xb = compute_halogen_bond_correction(elements, positions);
-        let total = (e_elec + e_rep + disp + xb) * EV_PER_HARTREE;
+        let total = (e_elec + e_rep + disp) * EV_PER_HARTREE;
         if let Some(out) = terms_out {
             *out = Gfn2FixedTerms {
                 s_mat: s_mat.clone(),
@@ -911,7 +904,7 @@ fn solve_gfn2_inner(
             repulsive_energy: e_rep * EV_PER_HARTREE,
             dispersion_energy: disp * EV_PER_HARTREE,
             dispersion_2_body_energy: d4_model.get_energy(&weights) * EV_PER_HARTREE,
-            halogen_bond_energy: xb * EV_PER_HARTREE,
+            halogen_bond_energy: 0.0,
             total_energy: total,
             n_basis,
             n_electrons,
@@ -1136,9 +1129,7 @@ fn solve_gfn2_inner(
         }
 
         // Build density matrix using Fermi occupation numbers
-        // nel_per_spin = n_electrons / 2 (restricted case)
-        let nel_per_spin = n_electrons as f64 / 2.0;
-        let (focc, ts) = get_fermi_filling(&orbital_energies, nel_per_spin, ELECTRONIC_KT);
+        let (focc, ts) = restricted_fermi_filling(&orbital_energies, n_electrons, ELECTRONIC_KT);
         let mut density = DMatrix::zeros(n_basis, n_basis);
         for i in 0..n_basis {
             for j in 0..n_basis {
@@ -1386,11 +1377,8 @@ fn solve_gfn2_inner(
     // ── D4 ATM three-body dispersion (non-SC, post-SCF, Hartree) ──
     let disp_ha = d4_model.get_atm_energy(&pos_bohr);
 
-    // ── Halogen bond (Hartree) ──
-    let xb_ha = compute_halogen_bond_correction(elements, positions);
-
     // ── Total energy (Hartree → eV) ──
-    let total_ha = e_elec_ha + e_rep + disp_ha + xb_ha;
+    let total_ha = e_elec_ha + e_rep + disp_ha;
 
     // DEBUG: energy decomposition
     let orb_ev: Vec<f64> = orbital_energies
@@ -1438,7 +1426,7 @@ fn solve_gfn2_inner(
         repulsive_energy: e_rep * EV_PER_HARTREE,
         dispersion_energy: disp_ha * EV_PER_HARTREE,
         dispersion_2_body_energy: e_d4_2body_ha * EV_PER_HARTREE,
-        halogen_bond_energy: xb_ha * EV_PER_HARTREE,
+        halogen_bond_energy: 0.0,
         total_energy: total_ha * EV_PER_HARTREE,
         n_basis,
         n_electrons,
@@ -2258,94 +2246,6 @@ fn compute_d4_dispersion(elements: &[u8], positions: &[[f64; 3]], charges: &[f64
     e_disp // Hartree
 }
 
-/// Halogen bond correction (returns Hartree).
-pub(crate) fn compute_halogen_bond_correction(elements: &[u8], positions: &[[f64; 3]]) -> f64 {
-    let n = elements.len();
-    let mut e_xb = 0.0;
-
-    let halogens = [17u8, 35, 53];
-    let bases = [7u8, 8, 16];
-
-    for i in 0..n {
-        if !halogens.contains(&elements[i]) {
-            continue;
-        }
-        let bonded_atom = (0..n).filter(|&k| k != i).min_by(|&a, &b| {
-            let da = dist(&positions[i], &positions[a]);
-            let db = dist(&positions[i], &positions[b]);
-            da.partial_cmp(&db).unwrap_or(std::cmp::Ordering::Equal)
-        });
-
-        for j in 0..n {
-            if i == j || !bases.contains(&elements[j]) {
-                continue;
-            }
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-            if r > 4.0 {
-                continue;
-            }
-            let r0 = get_xb_r0(elements[i], elements[j]);
-            let strength = get_xb_strength(elements[i]);
-
-            let cos2_theta = if let Some(r_atom) = bonded_atom {
-                let rx = positions[i][0] - positions[r_atom][0];
-                let ry = positions[i][1] - positions[r_atom][1];
-                let rz = positions[i][2] - positions[r_atom][2];
-                let r_ri = (rx * rx + ry * ry + rz * rz).sqrt();
-                if r_ri > 0.01 && r > 0.01 {
-                    let cos_theta = -(rx * dx + ry * dy + rz * dz) / (r_ri * r);
-                    cos_theta.powi(2)
-                } else {
-                    1.0
-                }
-            } else {
-                1.0
-            };
-
-            let x = r / r0;
-            let damp = 1.0 / (1.0 + (-20.0 * (x - 1.0)).exp());
-            e_xb -= strength * damp * cos2_theta * (-2.0 * (r - r0).powi(2)).exp();
-        }
-    }
-
-    e_xb // Hartree
-}
-
-fn dist(a: &[f64; 3], b: &[f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    (dx * dx + dy * dy + dz * dz).sqrt()
-}
-
-fn get_xb_r0(z_hal: u8, z_base: u8) -> f64 {
-    let r_hal = match z_hal {
-        17 => 1.75,
-        35 => 1.85,
-        53 => 1.98,
-        _ => 1.80,
-    };
-    let r_base = match z_base {
-        7 => 1.55,
-        8 => 1.52,
-        16 => 1.80,
-        _ => 1.60,
-    };
-    r_hal + r_base
-}
-
-fn get_xb_strength(z_hal: u8) -> f64 {
-    match z_hal {
-        17 => 0.005,
-        35 => 0.010,
-        53 => 0.015,
-        _ => 0.005,
-    }
-}
-
 #[allow(dead_code)]
 fn get_c6_d4(z1: u8, z2: u8) -> f64 {
     let c6_1 = atomic_c6_d4(z1);
@@ -2435,7 +2335,6 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
     }
     let bohr_per_angstrom = ANGSTROM_TO_BOHR;
     let rep_grad0 = compute_gfn2_repulsion_gradient(elements, positions);
-    let (_, xb_gradient_ref) = compute_halogen_bond_gradient_dual(elements, positions);
     let pos_bohr_ref: Vec<[f64; 3]> = positions
         .iter()
         .map(|p| {
@@ -2533,11 +2432,9 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
             }
             let d4_ha_bohr = d4_two_ref[atom][axis] + d4_atm_ref[atom][axis] + d4_q;
             let d_rep = rep_grad0[atom][axis] * EV_PER_HARTREE;
-            let d_xb = xb_gradient_ref[atom][axis];
             row[axis] = direct_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
                 + d4_ha_bohr * EV_PER_HARTREE * bohr_per_angstrom
-                + d_rep
-                + d_xb;
+                + d_rep;
         }
         Ok(row)
     };
@@ -2758,130 +2655,6 @@ pub(crate) fn compute_gfn2_repulsion_gradient(
         }
     }
     gradient
-}
-
-/// Analytic gradient of the GFN2 halogen-bond correction using forward-mode
-/// dual numbers over all coordinates.
-pub(crate) fn compute_halogen_bond_gradient_dual(
-    elements: &[u8],
-    positions: &[[f64; 3]],
-) -> (f64, Vec<[f64; 3]>) {
-    type D = DualDVec64;
-    let n = elements.len();
-    let dim = 3 * n;
-    let pos: Vec<[D; 3]> = positions
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            [
-                D::from_re(p[0]).derivative(dim, 3 * i),
-                D::from_re(p[1]).derivative(dim, 3 * i + 1),
-                D::from_re(p[2]).derivative(dim, 3 * i + 2),
-            ]
-        })
-        .collect();
-    let halogens = [17u8, 35, 53];
-    let bases = [7u8, 8, 16];
-    let mut energy = D::from_re(0.0);
-    for i in 0..n {
-        if !halogens.contains(&elements[i]) {
-            continue;
-        }
-        // nearest neighbour index (real distances)
-        let mut bonded: Option<usize> = None;
-        let mut best = f64::INFINITY;
-        for k in 0..n {
-            if k == i {
-                continue;
-            }
-            let dx = positions[i][0] - positions[k][0];
-            let dy = positions[i][1] - positions[k][1];
-            let dz = positions[i][2] - positions[k][2];
-            let d = (dx * dx + dy * dy + dz * dz).sqrt();
-            if d < best {
-                best = d;
-                bonded = Some(k);
-            }
-        }
-        for j in 0..n {
-            if i == j || !bases.contains(&elements[j]) {
-                continue;
-            }
-            let dx = &pos[i][0] - &pos[j][0];
-            let dy = &pos[i][1] - &pos[j][1];
-            let dz = &pos[i][2] - &pos[j][2];
-            let r = (&dx * &dx + &dy * &dy + &dz * &dz).sqrt();
-            if r.re > 4.0 {
-                continue;
-            }
-            let r0 = get_xb_r0(elements[i], elements[j]);
-            let strength = get_xb_strength(elements[i]);
-            let cos2 = if let Some(k) = bonded {
-                let rx = &pos[i][0] - &pos[k][0];
-                let ry = &pos[i][1] - &pos[k][1];
-                let rz = &pos[i][2] - &pos[k][2];
-                let r_ri = (rx.re * rx.re + ry.re * ry.re + rz.re * rz.re).sqrt();
-                if r_ri > 0.01 && r.re > 0.01 {
-                    let dot = -(rx * dx + ry * dy + rz * dz);
-                    let cos = dot / (D::from_re(r_ri) * &r);
-                    &cos * &cos
-                } else {
-                    D::from_re(1.0)
-                }
-            } else {
-                D::from_re(1.0)
-            };
-            let x = &r / D::from_re(r0);
-            let damp = D::from_re(1.0)
-                / (D::from_re(1.0) + (D::from_re(-20.0) * (&x - D::from_re(1.0))).exp());
-            let dr = &r - D::from_re(r0);
-            let gauss = (D::from_re(-2.0) * &dr * &dr).exp();
-            energy -= D::from_re(strength) * damp * cos2 * gauss;
-        }
-    }
-    let eps = energy.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
-    let mut gradient = vec![[0.0f64; 3]; n];
-    for i in 0..n {
-        for k in 0..3 {
-            gradient[i][k] = eps[(3 * i + k, 0)];
-        }
-    }
-    (energy.re, gradient)
-}
-
-#[cfg(test)]
-mod halogen_gradient_tests {
-    use super::*;
-
-    #[test]
-    fn halogen_gradient_matches_finite_difference() {
-        let elements = [6u8, 17, 8, 1, 1];
-        let positions = [
-            [0.0, 0.0, 0.0],
-            [1.8, 0.0, 0.0],
-            [2.9, 1.4, 0.0],
-            [-0.6, 0.9, 0.0],
-            [-0.6, -0.9, 0.0],
-        ];
-        let (_, grad) = compute_halogen_bond_gradient_dual(&elements, &positions);
-        let h = 1.0e-5;
-        for atom in 0..elements.len() {
-            for axis in 0..3 {
-                let mut plus = positions.to_vec();
-                let mut minus = positions.to_vec();
-                plus[atom][axis] += h;
-                minus[atom][axis] -= h;
-                let fd = (compute_halogen_bond_correction(&elements, &plus)
-                    - compute_halogen_bond_correction(&elements, &minus))
-                    / (2.0 * h);
-                assert!(
-                    (grad[atom][axis] - fd).abs() < 1e-8,
-                    "xb {atom},{axis}: {} vs {fd}",
-                    grad[atom][axis]
-                );
-            }
-        }
-    }
 }
 
 #[cfg(test)]

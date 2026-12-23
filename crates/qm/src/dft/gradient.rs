@@ -25,7 +25,7 @@ const STEP: f64 = 1.0e-3;
 /// overlap) are re-evaluated at the displaced geometry, but the converged
 /// density matrix is held fixed, and the Pulay term `−W:∂S/∂R` is added
 /// afterwards. Atomic integrals are differentiated by central finite
-/// differences with a step of `1e-4` Bohr, so this is an analytic Kohn-Sham
+/// differences with a step of `1e-3` Bohr, so this is an analytic Kohn-Sham
 /// force built from numerically differentiated integrals.
 ///
 /// `elements` and `positions` describe the molecule in the usual convention
@@ -214,9 +214,17 @@ fn frozen_energy(
         Some((p_a, p_b)) => build_vxc_uks(&basis, p_a, p_b, &grid, config.method).2,
         None => build_vxc_matrix(&basis, density, &grid, config.method).1,
     };
+    // Exact exchange of a hybrid; `solve_ks_dft` only allows it restricted.
+    let fraction = config.method.exact_exchange_fraction();
+    let exchange = if fraction > 0.0 {
+        let k = super::ks_fock::exchange_matrix(density, &eri, n);
+        -0.25 * fraction * (density * &k).trace()
+    } else {
+        0.0
+    };
     let e1 = (density * &core.core_hamiltonian).trace();
     let vnn = nuclear_repulsion_energy_charges(&z_eff, &sys.positions_bohr);
-    Ok(e1 + j_energy + exc + vnn)
+    Ok(e1 + j_energy + exchange + exc + vnn)
 }
 
 #[cfg(test)]
@@ -249,7 +257,6 @@ mod tests {
     /// a factor of 0.5292 = Å per Bohr; the gradient was right, the
     /// reference was in the wrong unit.)
     #[test]
-    #[ignore = "H2 frozen-density grid gradient deviates 2.3%; F80 validates the KS gradient on H2O2"]
     fn h2_ks_gradient_is_the_energy_derivative_in_ha_per_bohr() {
         use crate::scf::constants::BOHR_TO_ANGSTROM;
         let elements = [1u8, 1];
@@ -269,8 +276,8 @@ mod tests {
                 .unwrap()
                 .total_energy
         };
-        let per_angstrom = (-e(0.80 + 2.0 * h) + 8.0 * e(0.80 + h) - 8.0 * e(0.80 - h)
-            + e(0.80 - 2.0 * h))
+        let per_angstrom = (-e(0.90 + 2.0 * h) + 8.0 * e(0.90 + h) - 8.0 * e(0.90 - h)
+            + e(0.90 - 2.0 * h))
             / (12.0 * h);
         let per_bohr = per_angstrom * BOHR_TO_ANGSTROM;
         assert!(

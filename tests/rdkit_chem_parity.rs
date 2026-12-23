@@ -879,6 +879,7 @@ mod f84_alpb {
         elements: Vec<u8>,
         coords: Vec<f64>,
         charges: Vec<f64>,
+        charges_solvated: Vec<f64>,
         gb_kcal: f64,
         #[allow(dead_code)]
         gbe_kcal: f64,
@@ -894,14 +895,19 @@ mod f84_alpb {
 
     /// sci-form's ALPB electrostatic term must agree with tblite's
     /// non-empirical generalised-Born solvation (epsilon = 78.5, Born model
-    /// "still") evaluated with the *same* GFN2-xTB charges and the same
-    /// geometry.
+    /// "still") evaluated with the same geometry and the GFN2-xTB vacuum and
+    /// solvated charges, using tblite's radii convention
+    /// (`BornRadiiSet::Cosmo`). The default OBC-II radii of `AlpbConfig` are
+    /// reported next to it but not gated: they are a different (OpenMM) model.
     ///
     /// The total solvation energies and the individual Born radii are
     /// reported but not gated: tblite's parametrized ALPB/GBSA('water')
     /// additionally contains the charge-dependent solvation (CDS) term and an
     /// empirical shift, and the tblite Python API does not expose the Born
     /// radii.
+    /// Tolerance of the GB energy against tblite with its own radii convention.
+    const F84_TOL_KCAL: f64 = 2e-3;
+
     #[test]
     fn f84_alpb_solvation_matches_tblite() {
         let fixture: Fixture = load("tblite_alpb.json");
@@ -923,19 +929,41 @@ mod f84_alpb {
             let born = compute_born_radii(&case.elements, &positions, config.probe_radius)
                 .expect("valid input");
 
-            // The Born radii must be positive and larger than the intrinsic
-            // radii (the descreening can only *increase* the effective
-            // radius).
+            // The descreening can only *increase* the effective radius above
+            // the offset intrinsic radius.
             for (k, &r) in born.radii.iter().enumerate() {
                 assert!(
-                    r > born.intrinsic[k] && r < 100.0,
+                    r > born.intrinsic[k] - sci_form::solvation_alpb::OBC_OFFSET && r < 100.0,
                     "{}: atom {k} Born radius {r} (intrinsic {})",
                     case.name,
                     born.intrinsic[k]
                 );
             }
 
-            let delta = (result.electrostatic_energy - case.gb_kcal).abs();
+            // tblite's `gb-solvation` energy is the first-order bilinear form
+            // -1/2 (1 - 1/eps) sum_ij q_vac,i q_solv,j / f_GB(r_ij) with its COSMO
+            // radii and uniform descreening factor.
+            let cosmo = sci_form::solvation_alpb::compute_born_radii_with(
+                &case.elements,
+                &positions,
+                config.probe_radius,
+                sci_form::solvation_alpb::BornRadiiSet::Cosmo,
+            )
+            .expect("valid input")
+            .radii;
+            let mut sum = 0.0;
+            for i in 0..positions.len() {
+                for j in 0..positions.len() {
+                    let d: f64 = (0..3)
+                        .map(|k| (positions[i][k] - positions[j][k]).powi(2))
+                        .sum::<f64>()
+                        .sqrt();
+                    sum += case.charges[i] * case.charges_solvated[j]
+                        / sci_form::solvation_alpb::gb_kernel(d, cosmo[i], cosmo[j]);
+                }
+            }
+            let gb_cosmo = -0.5 * 332.0637 * (1.0 - 1.0 / fixture.solvent_dielectric) * sum;
+            let delta = (gb_cosmo - case.gb_kcal).abs();
             if delta > worst_electrostatic.0 {
                 worst_electrostatic = (delta, case.name.clone());
             }
@@ -974,8 +1002,8 @@ mod f84_alpb {
         );
 
         assert!(
-            worst_electrostatic.0 <= 5.0,
-            "worst electrostatic deviation {:.3} kcal/mol for {} (tolerance 5.0)",
+            worst_electrostatic.0 <= F84_TOL_KCAL,
+            "worst electrostatic deviation {:.3} kcal/mol for {} (tolerance {F84_TOL_KCAL})",
             worst_electrostatic.0,
             worst_electrostatic.1
         );
@@ -990,8 +1018,8 @@ mod f84_alpb {
             "alpb_electrostatic_max_abs",
             "max_abs",
             worst_electrostatic.0,
-            5.0,
-            worst_electrostatic.0 <= 5.0,
+            F84_TOL_KCAL,
+            worst_electrostatic.0 <= F84_TOL_KCAL,
             fixture.cases.len(),
         );
         // Reported (not gated): tblite's parametrized ALPB('water') adds the

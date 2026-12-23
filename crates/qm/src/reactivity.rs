@@ -177,15 +177,17 @@ fn orbital_atom_contributions(
     mo_index: usize,
     n_atoms: usize,
 ) -> Vec<f64> {
+    // Löwdin populations: Mulliken gross populations of a single antibonding
+    // orbital can be negative, which is meaningless for a frontier density.
     let ao_to_atom = crate::population::population::ao_to_atom_map(basis);
     let mut contributions = vec![0.0; n_atoms];
-
-    for mu in 0..basis.len() {
-        let mut gross = 0.0;
-        for nu in 0..basis.len() {
-            gross += coefficients[mu][mo_index] * overlap[(mu, nu)] * coefficients[nu][mo_index];
-        }
-        contributions[ao_to_atom[mu]] += gross;
+    let eigen = overlap.clone().symmetric_eigen();
+    let sqrt_values = eigen.eigenvalues.map(|value| value.max(0.0).sqrt());
+    let orbital = nalgebra::DVector::from_fn(basis.len(), |mu, _| coefficients[mu][mo_index]);
+    let projected = (eigen.eigenvectors.transpose() * orbital).component_mul(&sqrt_values);
+    let orthogonal = &eigen.eigenvectors * projected;
+    for (mu, value) in orthogonal.iter().enumerate() {
+        contributions[ao_to_atom[mu]] += value * value;
     }
 
     let total: f64 = contributions.iter().sum();
@@ -481,6 +483,11 @@ pub fn collect_stda_excitations(
     }
 
     let n_ao = coefficients.len();
+    // ⟨i|r|a⟩ over the real EHT orbitals. Replacing it by atom centers would
+    // drop the one-center s-p terms and make f depend on the origin.
+    let dipole = crate::eht::overlap::build_dipole_matrices(&basis);
+    let c = nalgebra::DMatrix::from_fn(n_ao, n_basis, |mu, mo| coefficients[mu][mo]);
+    let dipole_mo = dipole.map(|d| c.tr_mul(&(d * &c)));
     let mut excitations = Vec::new();
     for occ in 0..n_occ.min(n_basis) {
         for virt in n_occ..n_basis {
@@ -489,28 +496,21 @@ pub fn collect_stda_excitations(
                 continue;
             }
 
-            let mut tdm = [0.0f64; 3];
-            for mu in 0..n_ao {
-                let product = coefficients[mu][occ] * coefficients[mu][virt];
-                if product.abs() < 1e-12 {
-                    continue;
-                }
-                if let Some(ao) = basis.get(mu) {
-                    tdm[0] += product * ao.center[0];
-                    tdm[1] += product * ao.center[1];
-                    tdm[2] += product * ao.center[2];
-                }
-            }
-            let tdm_mag = (tdm[0] * tdm[0] + tdm[1] * tdm[1] + tdm[2] * tdm[2]).sqrt();
+            // A singlet excitation carries √2 ⟨i|r|a⟩ (both spins contribute).
+            let tdm_sq = 2.0
+                * dipole_mo
+                    .iter()
+                    .map(|d| d[(occ, virt)].powi(2))
+                    .sum::<f64>();
             let delta_e_ha = delta_e / 27.211386;
-            let f_osc = (2.0 / 3.0) * delta_e_ha * tdm_mag * tdm_mag;
+            let f_osc = (2.0 / 3.0) * delta_e_ha * tdm_sq;
             excitations.push(StdaExcitation {
                 energy_ev: delta_e,
                 wavelength_nm: EV_TO_NM / delta_e,
                 oscillator_strength: f_osc,
                 from_mo: occ,
                 to_mo: virt,
-                transition_dipole: tdm_mag * 4.80320425,
+                transition_dipole: tdm_sq.sqrt() * 2.541_746_473, // e·bohr → Debye
             });
         }
     }
@@ -600,7 +600,7 @@ pub fn compute_stda_uvvis_spectrum(
         broadening,
         notes: vec![
             format!("sTDA UV-Vis spectrum using internally consistent EHT MO transitions with {} broadening (σ = {} eV).", broadening_name, sigma),
-            "Oscillator strengths derive from AO-center transition dipoles in a one-center approximation; deep-UV bands are more reliable than visible-edge intensities.".to_string(),
+            "Oscillator strengths use the full dipole integrals between EHT orbitals; there is no configuration interaction, so intensities are approximate.".to_string(),
             "Molar absorptivity (ε) values are semi-quantitative; use for trend analysis and peak identification.".to_string(),
         ],
     })
@@ -639,15 +639,13 @@ pub fn compute_uv_vis_like_spectrum(
                 continue;
             }
 
-            if peaks.len() < 24 {
-                peaks.push(UvVisPeak {
-                    energy_ev: delta_e,
-                    wavelength_nm: 1239.841984 / delta_e,
-                    intensity,
-                    from_mo: occ,
-                    to_mo: virt,
-                });
-            }
+            peaks.push(UvVisPeak {
+                energy_ev: delta_e,
+                wavelength_nm: 1239.841984 / delta_e,
+                intensity,
+                from_mo: occ,
+                to_mo: virt,
+            });
 
             for (idx, e) in energies_ev.iter().enumerate() {
                 intensities[idx] += intensity * gaussian(*e, delta_e, sigma);
@@ -660,6 +658,7 @@ pub fn compute_uv_vis_like_spectrum(
             .partial_cmp(&a.intensity)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
+    peaks.truncate(24); // the strongest ones
 
     UvVisSpectrum {
         energies_ev,
@@ -983,6 +982,53 @@ mod tests {
     use super::*;
 
     #[test]
+    fn excitations_do_not_depend_on_the_origin() {
+        let elements = [6u8, 8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.0],
+            [1.22, 0.0, 0.0],
+            [-0.55, 0.94, 0.0],
+            [-0.55, -0.94, 0.0],
+        ];
+        let moved = positions.map(|p| [p[0] + 7.0, p[1] - 4.0, p[2] + 11.0]);
+        let here = collect_stda_excitations(&elements, &positions, 30.0).unwrap();
+        let there = collect_stda_excitations(&elements, &moved, 30.0).unwrap();
+        assert_eq!(here.len(), there.len());
+        for (a, b) in here.iter().zip(&there) {
+            assert!(
+                (a.oscillator_strength - b.oscillator_strength).abs() < 1e-8,
+                "{a:?} vs {b:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn uv_vis_keeps_the_strongest_peaks() {
+        let conformer = crate::embed("CCO", 42);
+        let positions: Vec<[f64; 3]> = conformer
+            .coords
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let eht = crate::eht::solve_eht(&conformer.elements, &positions, None).unwrap();
+        let spectrum = compute_uv_vis_like_spectrum(&eht, 0.3, 0.0, 40.0, 50);
+        assert_eq!(spectrum.peaks.len(), 24);
+        let strength = |occ: usize, virt: usize| {
+            eht.coefficients
+                .iter()
+                .map(|row| (row[occ] * row[virt]).abs())
+                .sum::<f64>()
+                .powi(2)
+        };
+        let mut all: Vec<f64> = (0..=eht.homo_index)
+            .flat_map(|o| (eht.lumo_index..eht.energies.len()).map(move |v| (o, v)))
+            .map(|(o, v)| strength(o, v))
+            .collect();
+        all.sort_by(|a, b| b.total_cmp(a));
+        assert!((spectrum.peaks[23].intensity - all[23]).abs() < 1e-12);
+    }
+
+    #[test]
     fn test_h2_frontier_contributions_are_symmetric() {
         let elements = [1u8, 1];
         let positions = [[0.0, 0.0, 0.0], [0.74, 0.0, 0.0]];
@@ -1058,33 +1104,38 @@ mod tests {
             &positions,
             0.3,
             1.0,
-            8.0,
-            500,
+            40.0,
+            4000,
             BroadeningType::Gaussian,
         )
         .unwrap();
-        assert_eq!(spectrum.energies_ev.len(), 500);
-        assert_eq!(spectrum.wavelengths_nm.len(), 500);
-        assert_eq!(spectrum.absorptivity.len(), 500);
-        assert_eq!(spectrum.excitations.len(), 4);
+        assert_eq!(spectrum.energies_ev.len(), 4000);
+        assert_eq!(spectrum.wavelengths_nm.len(), 4000);
+        assert_eq!(spectrum.absorptivity.len(), 4000);
+        // 4 occupied × 2 virtual orbitals; one of them (b1 → b2) is forbidden.
+        assert_eq!(spectrum.excitations.len(), 7, "{:?}", spectrum.excitations);
         assert!(spectrum
             .energies_ev
             .iter()
             .chain(spectrum.wavelengths_nm.iter())
             .chain(spectrum.absorptivity.iter())
             .all(|value| value.is_finite()));
-        assert!(
-            (spectrum.absorptivity.iter().cloned().fold(0.0, f64::max) - 3599.8535962678297).abs()
-                < 1e-9
-        );
+        // The area under ε(E) is 28700 L/(mol·cm)·eV per unit of f.
+        let area = spectrum.absorptivity.iter().sum::<f64>() * 39.0 / 3999.0;
+        let f: f64 = spectrum
+            .excitations
+            .iter()
+            .map(|ex| ex.oscillator_strength)
+            .sum();
+        assert!((area / (28700.0 * f) - 1.0).abs() < 1e-3, "{area} vs {f}");
 
         let lorentz = compute_stda_uvvis_spectrum(
             &elements,
             &positions,
             0.3,
             1.0,
-            8.0,
-            500,
+            40.0,
+            4000,
             BroadeningType::Lorentzian,
         )
         .unwrap();

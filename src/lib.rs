@@ -2362,23 +2362,7 @@ pub fn compute_xtb<'a>(
 ) -> Result<xtb::XtbResult, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
     validation::validate_geometry(elements, &triples)?;
-    let gfn2 = xtb::gfn2::solve_gfn2(elements, &triples).map_err(SciFormError::from)?;
-    Ok(xtb::XtbResult {
-        energy_unit: "eV".to_string(),
-        orbital_energies: gfn2.orbital_energies,
-        electronic_energy: gfn2.electronic_energy,
-        repulsive_energy: gfn2.repulsive_energy,
-        total_energy: gfn2.total_energy,
-        n_basis: gfn2.n_basis,
-        n_electrons: gfn2.n_electrons,
-        homo_energy: gfn2.homo_energy,
-        lumo_energy: gfn2.lumo_energy,
-        gap: gfn2.gap,
-        mulliken_charges: gfn2.mulliken_charges,
-        scc_iterations: gfn2.scc_iterations,
-        converged: gfn2.converged,
-        notes: Vec::new(),
-    })
+    xtb::solve_xtb(elements, &triples).map_err(SciFormError::from)
 }
 
 /// Compute analytic GFN1-xTB nuclear gradients (eV/Å).
@@ -4072,7 +4056,8 @@ pub fn compute_esp_grid(
 /// Generate a canonical SMILES string from an input SMILES.
 ///
 /// Produces a deterministic SMILES representation regardless of
-/// input atom ordering (e.g., "CCO" and "OCC" produce the same output).
+/// input atom ordering (e.g., "CCO" and "OCC" produce the same output). Stereochemistry and isotopes are not written, so
+/// stereoisomers share one canonical SMILES.
 ///
 /// # Errors
 ///

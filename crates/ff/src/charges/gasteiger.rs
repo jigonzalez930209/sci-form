@@ -382,6 +382,7 @@ fn split_charge_conjugated(
     elements: &[u8],
     bonds: &[(usize, usize, u8)],
     formal_charges: &[i8],
+    modes: Option<&[GasteigerMode]>,
     charges: &mut [f64],
 ) {
     let n = elements.len();
@@ -411,7 +412,9 @@ fn split_charge_conjugated(
                 if !bond_is_conjugated(elements, &adjacency, mid, other, order2) {
                     continue;
                 }
-                if elements[other] == elements[i] {
+                // An sp3 atom, such as the methyl of CH3-NC, is not conjugated.
+                let sp3 = modes.is_some_and(|m| m[other] == GasteigerMode::Sp3);
+                if elements[other] == elements[i] && !sp3 {
                     total += formal_charges[other] as f64;
                     marker.push(other);
                 }
@@ -519,7 +522,7 @@ pub fn gasteiger_marsili_charges_full(
 
     // Initial charges: formal charges, split across conjugated partners.
     let mut charges = vec![0.0f64; n];
-    split_charge_conjugated(elements, bonds, formal_charges, &mut charges);
+    split_charge_conjugated(elements, bonds, formal_charges, modes, &mut charges);
 
     let mut damping = config.initial_damping;
     let mut max_delta = 0.0f64;

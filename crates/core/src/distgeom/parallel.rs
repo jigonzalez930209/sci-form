@@ -1,7 +1,7 @@
-//! Parallel distance bounds evaluation and GPU-accelerated Floyd-Warshall.
+//! Parallel distance bounds evaluation and Floyd-Warshall smoothing.
 //!
 //! - Rayon-parallelized distance bounds matrix evaluation for ETKDG
-//! - GPU Floyd-Warshall for shortest-path smoothing on molecules >500 atoms
+//! - Floyd-Warshall shortest-path smoothing of upper distance bounds
 
 /// Configuration for parallel distance bounds computation.
 #[derive(Debug, Clone)]
@@ -88,29 +88,27 @@ pub fn compute_bounds_parallel(
     }
 }
 
-/// GPU-accelerated Floyd-Warshall for triangle inequality smoothing.
+/// Smooth upper distance bounds; see [`floyd_warshall_cpu`].
 ///
-/// For molecules >500 atoms, the O(N³) Floyd-Warshall can benefit from
-/// GPU parallelization. Each k-iteration updates all (i,j) pairs in parallel.
+/// There is no GPU kernel: the return value, whether the GPU was used, is
+/// always `false`.
+#[deprecated(note = "there is no GPU kernel; call floyd_warshall_cpu")]
 pub fn smooth_bounds_gpu(bounds: &mut [f64], n: usize, is_upper: bool) -> bool {
-    // GPU dispatch via wgpu (if available)
-    #[cfg(feature = "experimental-gpu")]
-    {
-        if n >= 500 {
-            if let Some(result) = try_gpu_floyd_warshall(bounds, n, is_upper) {
-                bounds.copy_from_slice(&result);
-                return true;
-            }
-        }
-    }
-
-    // CPU fallback: standard Floyd-Warshall
     floyd_warshall_cpu(bounds, n, is_upper);
     false
 }
 
-/// CPU Floyd-Warshall for triangle inequality smoothing.
+/// CPU Floyd-Warshall for triangle inequality smoothing of upper bounds.
+///
+/// Lower bounds cannot be smoothed on their own: the triangle inequality gives
+/// `l_ij ≥ l_ik − u_kj`, which needs the upper bounds too. With
+/// `is_upper = false` the matrix is left unchanged; use
+/// [`triangle_smooth`](crate::distgeom::bounds::triangle_smooth)
+/// to smooth both.
 pub fn floyd_warshall_cpu(matrix: &mut [f64], n: usize, is_upper: bool) {
+    if !is_upper {
+        return;
+    }
     for k in 0..n {
         for i in 0..n {
             for j in 0..n {
@@ -118,27 +116,23 @@ pub fn floyd_warshall_cpu(matrix: &mut [f64], n: usize, is_upper: bool) {
                     continue;
                 }
                 let via_k = matrix[i * n + k] + matrix[k * n + j];
-                if is_upper {
-                    // Upper bounds: tighten to min
-                    if via_k < matrix[i * n + j] {
-                        matrix[i * n + j] = via_k;
-                    }
-                } else {
-                    // Lower bounds: tighten to max
-                    if via_k > matrix[i * n + j] {
-                        matrix[i * n + j] = via_k;
-                    }
+                if via_k < matrix[i * n + j] {
+                    matrix[i * n + j] = via_k;
                 }
             }
         }
     }
 }
 
-/// Parallel Floyd-Warshall using rayon for the inner loops.
+/// Parallel version of [`floyd_warshall_cpu`], with the same meaning of
+/// `is_upper`.
 #[cfg(feature = "parallel")]
 pub fn floyd_warshall_parallel(matrix: &mut [f64], n: usize, is_upper: bool) {
     use rayon::prelude::*;
 
+    if !is_upper {
+        return;
+    }
     for k in 0..n {
         // Extract the k-th row for read-only access
         let k_row: Vec<f64> = (0..n).map(|j| matrix[k * n + j]).collect();
@@ -159,11 +153,7 @@ pub fn floyd_warshall_parallel(matrix: &mut [f64], n: usize, is_upper: bool) {
                     }
                     let via_k = k_col[i] + k_row[j];
                     let current = matrix[i * n + j];
-                    if is_upper {
-                        if via_k < current {
-                            updates.push((j, via_k));
-                        }
-                    } else if via_k > current {
+                    if via_k < current {
                         updates.push((j, via_k));
                     }
                 }
@@ -180,36 +170,6 @@ pub fn floyd_warshall_parallel(matrix: &mut [f64], n: usize, is_upper: bool) {
     }
 }
 
-/// Attempt GPU Floyd-Warshall dispatch.
-#[cfg(feature = "experimental-gpu")]
-fn try_gpu_floyd_warshall(bounds: &[f64], n: usize, _is_upper: bool) -> Option<Vec<f64>> {
-    use crate::gpu::context::GpuContext;
-
-    let ctx = match GpuContext::try_create() {
-        Ok(ctx) => ctx,
-        Err(_) => return None,
-    };
-
-    // For very large matrices, GPU memory may be insufficient
-    let matrix_bytes = n * n * std::mem::size_of::<f32>();
-    if matrix_bytes > 128 * 1024 * 1024 {
-        return None; // > 128MB — skip GPU
-    }
-
-    // Convert to f32 for GPU
-    let data_f32: Vec<f32> = bounds
-        .iter()
-        .map(|&v| if v == f64::MAX { f32::MAX } else { v as f32 })
-        .collect();
-
-    // GPU Floyd-Warshall is implemented as N iterations of a
-    // parallel (i,j) update kernel. Each iteration processes one k.
-    // The actual WGSL dispatch would go here using ctx.
-    // For now, fall back to CPU parallel.
-    let _ = (ctx, data_f32);
-    None
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -219,6 +179,15 @@ mod tests {
         let mut m = vec![0.0, 1.0, f64::MAX, 1.0, 0.0, 2.0, f64::MAX, 2.0, 0.0];
         floyd_warshall_cpu(&mut m, 3, true);
         assert!((m[2] - 3.0).abs() < 1e-10);
+    }
+
+    #[test]
+    fn lower_bounds_are_not_chained() {
+        // d01 ≥ 3 and d12 ≥ 3 say nothing about a minimum for d02.
+        let bounds = vec![0.0, 3.0, 1.0, 3.0, 0.0, 3.0, 1.0, 3.0, 0.0];
+        let mut m = bounds.clone();
+        floyd_warshall_cpu(&mut m, 3, false);
+        assert_eq!(m, bounds);
     }
 
     #[cfg(feature = "parallel")]

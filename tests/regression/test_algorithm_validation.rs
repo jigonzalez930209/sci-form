@@ -907,9 +907,9 @@ mod mmff94_typing_validation {
             ("CCl", "chloromethane", vec![(1, Mmff94AtomType::Cl)]),
             ("CBr", "bromomethane", vec![(1, Mmff94AtomType::Br)]),
             ("CI", "iodomethane", vec![(1, Mmff94AtomType::I)]),
-            ("CS", "methanethiol", vec![(1, Mmff94AtomType::Sthi)]),
+            ("CS", "methanethiol", vec![(1, Mmff94AtomType::S)]),
             ("CC(=O)O", "acetic acid", vec![(1, Mmff94AtomType::CO)]),
-            ("C#N", "hydrogen cyanide", vec![(1, Mmff94AtomType::NC)]),
+            ("C#N", "hydrogen cyanide", vec![(1, Mmff94AtomType::NSP)]),
             ("CC(=O)N", "acetamide", vec![(3, Mmff94AtomType::NAm)]),
         ];
 

@@ -137,14 +137,19 @@ impl SimulationBox {
     }
 
     /// Length of the shortest lattice vector (Å).
-    ///
-    /// Used to decide whether a cell list with edge `r` can be searched with
-    /// only the 27 neighbouring cells: that is valid when the shortest box
-    /// vector is at least `2 r` long.
     pub fn shortest_vector(&self) -> f64 {
         let l = &self.lattice;
-        let norm = |v: &[f64; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
-        norm(&l[0]).min(norm(&l[1])).min(norm(&l[2]))
+        norm3(l[0]).min(norm3(l[1])).min(norm3(l[2]))
+    }
+
+    /// Distance between opposite faces of the box along each lattice axis (Å).
+    ///
+    /// The planes of constant fractional coordinate `k` are spaced by the
+    /// inverse length of column `k` of the inverse lattice. This, and not the
+    /// lattice-vector length, bounds how many cells a cutoff can span.
+    pub fn perpendicular_heights(&self) -> [f64; 3] {
+        let m = &self.inv_lattice;
+        std::array::from_fn(|k| 1.0 / norm3([m[0][k], m[1][k], m[2][k]]))
     }
 
     /// Squared Cartesian length of a fractional displacement.
@@ -175,12 +180,15 @@ impl SimulationBox {
     }
 
     /// Convert Cartesian → fractional coordinates.
-    fn to_fractional(&self, cart: &[f64; 3]) -> [f64; 3] {
+    ///
+    /// The lattice vectors are rows, so `cart = frac · L` and therefore
+    /// `frac = cart · L⁻¹` (row vector times matrix).
+    pub(crate) fn to_fractional(&self, cart: &[f64; 3]) -> [f64; 3] {
         let m = &self.inv_lattice;
         [
-            m[0][0] * cart[0] + m[0][1] * cart[1] + m[0][2] * cart[2],
-            m[1][0] * cart[0] + m[1][1] * cart[1] + m[1][2] * cart[2],
-            m[2][0] * cart[0] + m[2][1] * cart[1] + m[2][2] * cart[2],
+            m[0][0] * cart[0] + m[1][0] * cart[1] + m[2][0] * cart[2],
+            m[0][1] * cart[0] + m[1][1] * cart[1] + m[2][1] * cart[2],
+            m[0][2] * cart[0] + m[1][2] * cart[1] + m[2][2] * cart[2],
         ]
     }
 
@@ -279,5 +287,27 @@ mod tests {
         let r2 = [9.0, 1.0, 1.0];
         let dr = b.minimum_image(&r1, &r2);
         assert!((dr[0] - (-2.0)).abs() < 1e-10);
+    }
+
+    #[test]
+    fn triclinic_fractional_coordinates_round_trip() {
+        let b = SimulationBox::triclinic([10.0, 0.0, 0.0], [4.0, 9.0, 0.0], [2.0, -3.0, 8.0]);
+        // The lattice vectors themselves are the fractional unit vectors.
+        for (k, vector) in b.lattice.iter().enumerate() {
+            let frac = b.to_fractional(vector);
+            for d in 0..3 {
+                let expected = if d == k { 1.0 } else { 0.0 };
+                assert!((frac[d] - expected).abs() < 1e-12, "{frac:?}");
+            }
+        }
+        // Wrapping moves an atom by a lattice vector only.
+        let mut pos = [1.0 + 4.0 + 10.0, 1.0 + 9.0, 1.0];
+        b.wrap(&mut pos);
+        for (value, expected) in pos.iter().zip([1.0, 1.0, 1.0]) {
+            assert!((value - expected).abs() < 1e-10, "{pos:?}");
+        }
+        let heights = b.perpendicular_heights();
+        assert!((heights[2] - 8.0).abs() < 1e-12);
+        assert!(heights[0] < 10.0);
     }
 }

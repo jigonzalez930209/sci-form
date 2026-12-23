@@ -82,6 +82,20 @@ pub fn try_compute_ir_intensities(
     Ok(compute_ir_intensities_impl(system, hessian_result, config))
 }
 
+/// Indices of the vibrations: every mode but the `n_rigid` ones with the
+/// smallest |frequency|.
+///
+/// The modes are sorted by signed frequency, so the imaginary ones come before
+/// the translations and rotations and skipping the first `n_rigid` entries
+/// would drop the wrong modes.
+fn vibrational_modes(frequencies: &[f64], n_rigid: usize) -> Vec<usize> {
+    let mut modes: Vec<usize> = (0..frequencies.len()).collect();
+    modes.sort_by(|&a, &b| frequencies[a].abs().total_cmp(&frequencies[b].abs()));
+    let mut vibrations = modes.split_off(n_rigid.min(modes.len()));
+    vibrations.sort_unstable();
+    vibrations
+}
+
 fn compute_ir_intensities_impl(
     system: &MolecularSystem,
     hessian_result: &HessianResult,
@@ -103,7 +117,7 @@ fn compute_ir_intensities_impl(
 
     let mut peaks = Vec::new();
 
-    for mode_idx in n_tr..n_coords {
+    for mode_idx in vibrational_modes(&hessian_result.frequencies, n_tr) {
         let freq = hessian_result.frequencies[mode_idx];
 
         if freq.abs() < config.freq_min || freq > config.freq_max {
@@ -242,4 +256,15 @@ fn is_linear(system: &MolecularSystem) -> bool {
     }
 
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn imaginary_modes_are_not_taken_for_rigid_motion() {
+        let frequencies = [-900.0, -3.0, -1.0, 0.0, 0.5, 2.0, 4.0, 1200.0, 3000.0];
+        assert_eq!(vibrational_modes(&frequencies, 6), vec![0, 7, 8]);
+    }
 }

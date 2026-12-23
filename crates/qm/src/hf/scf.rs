@@ -7,6 +7,7 @@
 //! eigenvalue problem into a standard one, then applies DIIS for convergence.
 
 use super::fock::{build_fock, electronic_energy};
+use crate::scf::density_matrix::{apply_level_shift, orbital_expectation_energies};
 use nalgebra::{DMatrix, DVector, SymmetricEigen};
 
 #[cfg(feature = "experimental-gpu")]
@@ -238,33 +239,15 @@ pub fn solve_scf(
             fock
         };
 
-        // Apply level shifting to virtual orbitals if configured
-        let fock_shifted = if config.level_shift > 0.0 && n_occ < n {
-            // Level shifting: add shift to virtual orbital block of Fock matrix
-            // in the orthogonal basis. This helps convergence for metallic systems.
-            let f_orth = s_half_inv.transpose() * &fock_diis * &s_half_inv;
-            let eigen = SymmetricEigen::new(f_orth);
-            let mut shifted_evals = eigen.eigenvalues.clone();
-            let mut idx_sorted: Vec<usize> = (0..n).collect();
-            idx_sorted.sort_by(|&a, &b| {
-                shifted_evals[a]
-                    .partial_cmp(&shifted_evals[b])
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            });
-            for &idx in idx_sorted.iter().skip(n_occ) {
-                shifted_evals[idx] += config.level_shift;
-            }
-            let v = &eigen.eigenvectors;
-            let d = DMatrix::from_diagonal(&shifted_evals);
-            let f_shifted = v * d * v.transpose();
-            // Transform back to AO basis: F_AO = S^{1/2} * F_orth * S^{1/2}^T
-            // But for diagonalize_fock, it transforms again, so keep in AO
-            &s_half_inv * f_shifted * s_half_inv.transpose()
+        let level_shift = config.level_shift > 0.0 && n_occ < n;
+        let (new_energies, new_coeffs) = if level_shift {
+            let shifted = apply_level_shift(&fock_diis, s_mat, &density, 2.0, config.level_shift);
+            let (_, c) = diagonalize_fock(&shifted, &s_half_inv);
+            let e = DVector::from_vec(orbital_expectation_energies(&c, &fock_diis));
+            (e, c)
         } else {
-            fock_diis
+            diagonalize_fock(&fock_diis, &s_half_inv)
         };
-
-        let (new_energies, new_coeffs) = diagonalize_fock(&fock_shifted, &s_half_inv);
         let new_density = build_density(&new_coeffs, n_occ);
 
         let de = (energy - prev_energy).abs();

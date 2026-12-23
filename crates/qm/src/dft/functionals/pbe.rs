@@ -8,7 +8,7 @@ use std::f64::consts::PI;
 /// PBE constants.
 const KAPPA: f64 = 0.804;
 const MU: f64 = 0.2195_1;
-const BETA: f64 = 0.066_724_550_603_149_22;
+pub(super) const BETA: f64 = 0.066_724_550_603_149_22;
 
 /// Evaluate PBE exchange-correlation energy density and potential.
 ///
@@ -45,7 +45,7 @@ pub fn pbe_with_exchange_scale(rho: f64, sigma: f64, exchange_scale: f64) -> (f6
 ///
 /// F_x(s) = 1 + κ - κ / (1 + μs²/κ)
 /// where s = |∇ρ| / (2 k_F ρ), k_F = (3π²ρ)^{1/3}
-fn pbe_exchange(rho: f64, sigma: f64) -> (f64, f64, f64) {
+pub(super) fn pbe_exchange(rho: f64, sigma: f64) -> (f64, f64, f64) {
     let rho_third = rho.powf(1.0 / 3.0);
     let _rho_four_third = rho * rho_third;
 

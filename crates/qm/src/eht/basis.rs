@@ -3,6 +3,7 @@
 //! Provides Slater-type orbitals (STOs) and their expansion into Gaussian primitives
 //! for tractable overlap-integral evaluation.
 
+use crate::xtb::sto_overlap::sto3g_coefficients;
 use serde::{Deserialize, Serialize};
 use std::f64::consts::PI;
 
@@ -64,96 +65,6 @@ pub struct AtomicOrbital {
     pub gaussians: Vec<GaussianPrimitive>,
 }
 
-// ─── STO-3G contraction coefficients ─────────────────────────────────────────
-// From Hehre, Stewart, Pople, J. Chem. Phys. 51, 2657 (1969).
-// These are for the expansion of a Slater orbital with ζ=1.0.
-// When ζ ≠ 1.0, scale alpha by ζ².
-
-/// STO-3G coefficients for 1s orbital (n=1, l=0).
-static STO3G_1S: [(f64, f64); 3] = [
-    (0.154329, 2.227660),
-    (0.535328, 0.405771),
-    (0.444635, 0.109818),
-];
-
-/// STO-3G coefficients for 2s orbital (n=2, l=0).
-/// Tabulated for ζ=1.0, two-term linear combination (2s = outer - inner).
-static STO3G_2SP_INNER: [(f64, f64); 3] = [
-    (-0.099967, 2.581058),
-    (0.399513, 0.532013),
-    (0.700115, 0.168856),
-];
-
-/// STO-3G coefficients for 2p orbital (n=2, l=1).
-static STO3G_2SP_OUTER: [(f64, f64); 3] = [
-    (0.155916, 2.581058),
-    (0.607684, 0.532013),
-    (0.391957, 0.168856),
-];
-
-/// STO-3G coefficients for 3sp orbital (n=3, l=0 or 1).
-static STO3G_3SP_INNER: [(f64, f64); 3] = [
-    (-0.219620, 0.994203),
-    (0.225595, 0.231031),
-    (0.900398, 0.075142),
-];
-
-static STO3G_3SP_OUTER: [(f64, f64); 3] = [
-    (0.010588, 0.994203),
-    (0.595167, 0.231031),
-    (0.462001, 0.075142),
-];
-
-/// STO-3G for 4sp.
-static STO3G_4SP_INNER: [(f64, f64); 3] = [
-    (-0.310438, 0.494718),
-    (0.015515, 0.120193),
-    (1.023468, 0.040301),
-];
-
-static STO3G_4SP_OUTER: [(f64, f64); 3] = [
-    (-0.063311, 0.494718),
-    (0.574459, 0.120193),
-    (0.499768, 0.040301),
-];
-
-/// STO-3G for 5sp.
-static STO3G_5SP_INNER: [(f64, f64); 3] = [
-    (-0.383204, 0.289515),
-    (-0.159438, 0.073780),
-    (1.143456, 0.025335),
-];
-
-static STO3G_5SP_OUTER: [(f64, f64); 3] = [
-    (-0.094810, 0.289515),
-    (0.570520, 0.073780),
-    (0.497340, 0.025335),
-];
-
-/// STO-3G for nd shells (tabulated at zeta=1.0).
-///
-/// The 3d table is the canonical STO-3G contraction and we reuse it for
-/// higher nd shells as an initial EHT approximation.
-static STO3G_3D: [(f64, f64); 3] = [
-    (0.219767, 2.488296),
-    (0.655547, 0.798105),
-    (0.286573, 0.331966),
-];
-
-/// STO-3G contraction for 4d orbitals (Stewart 1970; `(coeff, exponent)`).
-static STO3G_4D: [(f64, f64); 3] = [
-    (0.2308552718, 0.1777717219),
-    (0.6042409177, 0.08040647350),
-    (0.2595768926, 0.03949855551),
-];
-
-/// STO-3G contraction for 5d orbitals (Stewart 1970; `(coeff, exponent)`).
-static STO3G_5D: [(f64, f64); 3] = [
-    (-0.02010175008, 0.4913352950),
-    (0.5899370608, 0.07329090601),
-    (0.4658445960, 0.03594209290),
-];
-
 /// Cartesian angular terms for one AO in the real-harmonic basis.
 ///
 /// Each entry is `(coefficient, [lx, ly, lz])` representing
@@ -204,25 +115,18 @@ pub fn gaussian_cartesian_value(alpha: f64, x: f64, y: f64, z: f64, lx: u8, ly: 
 }
 
 /// Build STO-3G Gaussian primitives for an orbital with given n, l, and ζ.
+///
+/// The contractions are Stewart's least-squares fits to a single Slater
+/// orbital with ζ = 1 (J. Chem. Phys. 52, 431 (1970)), shared with the xTB
+/// overlap engine; exponents scale by ζ².
 pub fn sto3g_expansion(n: u8, l: u8, zeta: f64) -> Vec<GaussianPrimitive> {
     let zeta_sq = zeta * zeta;
 
-    let table: &[(f64, f64); 3] = match (n, l) {
-        (1, 0) => &STO3G_1S,
-        (2, 0) => &STO3G_2SP_INNER,
-        (2, 1) => &STO3G_2SP_OUTER,
-        (3, 0) => &STO3G_3SP_INNER,
-        (3, 1) => &STO3G_3SP_OUTER,
-        (3, 2) => &STO3G_3D,
-        (4, 0) => &STO3G_4SP_INNER,
-        (4, 1) => &STO3G_4SP_OUTER,
-        (4, 2) => &STO3G_4D,
-        (5, 0) | (6, 0) | (7, 0) => &STO3G_5SP_INNER,
-        (5, 1) | (6, 1) | (7, 1) => &STO3G_5SP_OUTER,
-        (5, 2) => &STO3G_5D,
-        (6, 2) | (7, 2) => &STO3G_5D,
-        _ => return vec![],
-    };
+    // Stewart's tables stop at n = 5.
+    if n == 0 || n > 7 || l > 2 || l >= n {
+        return vec![];
+    }
+    let table = sto3g_coefficients(n.min(5), l);
 
     // Higher principal shells reuse the nearest STO-3G contraction and
     // scale the exponents by (n_ref/n)² so the orbital stays diffuse.
@@ -241,7 +145,7 @@ pub fn sto3g_expansion(n: u8, l: u8, zeta: f64) -> Vec<GaussianPrimitive> {
 
     table
         .iter()
-        .map(|&(coeff, alpha)| GaussianPrimitive {
+        .map(|&(alpha, coeff)| GaussianPrimitive {
             coeff,
             alpha: alpha * zeta_sq * radial_scale,
         })
@@ -349,6 +253,56 @@ mod tests {
         // Coefficients sum roughly to 1 (not exact due to normalization)
         let sum: f64 = gs.iter().map(|g| g.coeff).sum();
         assert!((sum - 1.134292).abs() < 0.01);
+    }
+
+    /// Every contraction must reproduce the Slater orbital it stands for:
+    /// unit norm and near-unit overlap with `r^(n-1) exp(-ζ r)`.
+    #[test]
+    fn test_sto3g_contractions_project_onto_their_slater_orbital() {
+        let shells = [
+            (1u8, 0u8),
+            (2, 0),
+            (2, 1),
+            (3, 0),
+            (3, 1),
+            (3, 2),
+            (4, 0),
+            (4, 1),
+            (4, 2),
+            (5, 0),
+            (5, 1),
+            (5, 2),
+        ];
+        // ∫ r^(2l+2) exp(-2 r²) dr normalisation: N² = 2 (2α)^(l+3/2) / Γ(l+3/2).
+        let gamma = [
+            PI.sqrt() / 2.0,
+            3.0 * PI.sqrt() / 4.0,
+            15.0 * PI.sqrt() / 8.0,
+        ];
+        for (n, l) in shells {
+            let zeta = 1.625;
+            let gs = sto3g_expansion(n, l, zeta);
+            let fact: f64 = (1..=2 * n as u32).map(f64::from).product();
+            let slater_norm = (2.0 * zeta).powf(n as f64 + 0.5) / fact.sqrt();
+            let (dr, steps) = (0.001, 60_000);
+            let (mut norm, mut overlap) = (0.0, 0.0);
+            for k in 1..steps {
+                let r = k as f64 * dr;
+                let g: f64 = gs
+                    .iter()
+                    .map(|p| {
+                        let nn =
+                            (2.0 * (2.0 * p.alpha).powf(l as f64 + 1.5) / gamma[l as usize]).sqrt();
+                        p.coeff * nn * r.powi(l as i32) * (-p.alpha * r * r).exp()
+                    })
+                    .sum();
+                let s = slater_norm * r.powi(n as i32 - 1) * (-zeta * r).exp();
+                norm += g * g * r * r * dr;
+                overlap += g * s * r * r * dr;
+            }
+            assert!((norm - 1.0).abs() < 1e-3, "{n},{l}: norm {norm}");
+            assert!(overlap > 0.99, "{n},{l}: Slater overlap {overlap}");
+        }
     }
 
     #[test]

@@ -29,7 +29,7 @@ from pathlib import Path
 from refdata import skip
 
 REPO = Path(__file__).resolve().parents[2]
-OUT = REPO / "src" / "materials" / "topology_data.rs"
+OUT = REPO / "crates" / "qm" / "src" / "materials" / "topology_data.rs"
 
 # sci-form net name -> pormake `.cgd` file (None when pormake lacks it).
 NETS = ["acs", "afw", "sod", "pts", "xah", "tfy"]

@@ -45,7 +45,9 @@ impl BerendsenBarostat {
         }
 
         let dp = instantaneous_pressure_bar - self.target_pressure_bar;
-        let mu = (1.0 - (self.compressibility * dt_fs / (3.0 * self.tau_p_fs)) * dp).cbrt();
+        // Berendsen: μ³ = 1 − β·dt/τ·(P₀ − P), i.e. the box grows when the
+        // pressure is above the target.
+        let mu = (1.0 + self.compressibility * dt_fs / self.tau_p_fs * dp).cbrt();
 
         // Clamp scaling factor to prevent runaway
         let mu = mu.clamp(0.95, 1.05);
@@ -76,7 +78,7 @@ impl BerendsenBarostat {
 ///
 /// P = (2*KE + virial) / (3*V)
 ///
-/// `virial` is sum over all pairs: r_ij · f_ij (in kcal/mol·Å² units).
+/// `virial` is sum over all pairs: r_ij · f_ij (kcal/mol).
 /// Returns pressure in bar.
 pub fn compute_pressure_bar(
     kinetic_energy_kcal_mol: f64,
@@ -100,6 +102,29 @@ mod tests {
         let vol = 1000.0; // ų
         let p = compute_pressure_bar(ke, virial, vol);
         assert!(p > 0.0, "pressure should be positive");
+    }
+
+    #[test]
+    fn box_expands_above_the_target_pressure_and_shrinks_below() {
+        use crate::dynamics::MdBackend;
+        let barostat = BerendsenBarostat::new(1.0, 100.0, 4.5e-5);
+        for (pressure, sign) in [(1001.0, 1.0), (-999.0, -1.0)] {
+            let mut system = LiveMolecularSystem::from_conformer(
+                "",
+                &[18],
+                &[5.0, 0.0, 0.0],
+                &[],
+                MdBackend::Uff,
+            );
+            let mut sim_box = SimulationBox::orthorhombic(10.0, 10.0, 10.0);
+            barostat.apply(&mut system, &mut sim_box, pressure, 1.0);
+            // dV/V = β·dt/τ·ΔP
+            let expected = 1000.0 * (1.0 + sign * 4.5e-5 / 100.0 * 1000.0);
+            assert!((sim_box.volume() - expected).abs() < 1e-6);
+            assert!(
+                (system.atoms[0].position[0] / 5.0 - sim_box.lattice[0][0] / 10.0).abs() < 1e-12
+            );
+        }
     }
 
     #[test]

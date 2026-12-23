@@ -139,11 +139,11 @@ Water geometry from the PySCF fixture (`[0,0,0, 0.757,0.586,0,
 
 | Quantity | SVWN | PBE | Reference (PySCF, VeryFine) |
 |---|---:|---:|---:|
-| Total energy (Ha) | −74.731385 | −75.225392 | −74.731897 / −75.225413 |
-| HOMO–LUMO gap (eV) | 10.161 | 10.206 | 10.186 / 10.230 |
-| SCF iterations | 6 | 6 | — |
+| Total energy (Ha) | −74.731830 | −75.225329 | −74.731897 / −75.225413 |
+| HOMO–LUMO gap (eV) | 10.186 | 10.230 | 10.186 / 10.230 |
+| SCF iterations | 7 | 7 | — |
 
-PBE0 (hybrid build) gives −75.245483 Ha and a 14.523 eV gap for the same
+PBE0 (hybrid build) gives −75.245512 Ha and a 14.497 eV gap for the same
 geometry; it is a different method from the pure SVWN/PBE path.
 
 ## ReaxFF reactive force field (core)
@@ -1313,15 +1313,15 @@ accumulated coordinate is 0.37784954214178074 Å.
 
 ```toml
 [dependencies]
-sci-form = { version = "2.0", features = ["alpha-dft", "alpha-mlff"] }
+sci-form = { version = "3.2", features = ["alpha-dft", "alpha-mlff"] }
 
 # All still-gated alpha modules:
-sci-form = { version = "2.0", features = [
+sci-form = { version = "3.2", features = [
     "alpha-dft", "alpha-mlff", "alpha-reaction-dynamics"
 ] }
 
 # Alpha + parallelization:
-sci-form = { version = "2.0", features = ["alpha-mlff", "parallel"] }
+sci-form = { version = "3.2", features = ["alpha-mlff", "parallel"] }
 ```
 
 The old `alpha-gsm`, `alpha-kinetics`, `alpha-periodic-linear`,

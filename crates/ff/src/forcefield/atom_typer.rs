@@ -9,16 +9,6 @@ use crate::graph::{BondOrder, Hybridization, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
-/// Elements treated as hypervalent for conjugation/charge-flag purposes.
-fn is_hypervalent(z: u8) -> bool {
-    z == 15 || z == 16
-}
-
-/// Lone-pair donor elements that propagate conjugation (RDKit resonance model).
-fn is_lone_pair_donor(z: u8) -> bool {
-    z == 7 || z == 8
-}
-
 pub(crate) fn order_value(order: &BondOrder) -> f64 {
     match order {
         BondOrder::Single => 1.0,
@@ -28,14 +18,6 @@ pub(crate) fn order_value(order: &BondOrder) -> f64 {
         BondOrder::Unknown => 1.0,
         _ => 1.0,
     }
-}
-
-/// True when the given order participates in the pi system.
-fn is_pi_order(order: &BondOrder) -> bool {
-    matches!(
-        order,
-        BondOrder::Double | BondOrder::Triple | BondOrder::Aromatic
-    )
 }
 
 /// Determine whether a given atom is part of an aromatic ring by checking if any of its
@@ -56,88 +38,10 @@ pub fn atom_total_valence(mol: &Molecule, idx: usize) -> f64 {
         .sum()
 }
 
-/// Conjugation flags for all edges (parallel to `mol.graph.edge_indices()`).
-///
-/// Approximation of `MolOps::setConjugation` validated against RDKit
-/// (F17 fixture, `oracle_rdkit.py labels`):
-/// - aromatic bonds are always conjugated;
-/// - a single bond is conjugated when one endpoint carries a pi bond to a
-///   *different* atom and the other endpoint is a lone-pair donor or also
-///   carries a pi bond;
-/// - a multiple bond is conjugated when an endpoint has a conjugated single
-///   bond or two pi bonds (cumulenes, CO2);
-/// - pi bonds at hypervalent P/S do not propagate conjugation.
+/// Conjugation flags for all edges (parallel to `mol.graph.edge_indices()`),
+/// see [`crate::rings::conjugated_bonds`].
 pub fn conjugated_bond_flags(mol: &Molecule) -> Vec<bool> {
-    let n = mol.graph.node_count();
-    let mut edges: Vec<(usize, usize, BondOrder)> = Vec::new();
-    for edge in mol.graph.edge_references() {
-        let i = edge.source().index();
-        let j = edge.target().index();
-        edges.push((i, j, edge.weight().order));
-    }
-    let mut adjacency: Vec<Vec<(usize, usize)>> = vec![Vec::new(); n]; // (edge idx, other atom)
-    for (eidx, &(i, j, _)) in edges.iter().enumerate() {
-        adjacency[i].push((eidx, j));
-        adjacency[j].push((eidx, i));
-    }
-    let elements: Vec<u8> = (0..n)
-        .map(|i| mol.graph[NodeIndex::new(i)].element)
-        .collect();
-
-    let has_pi = |atom: usize| -> bool {
-        !is_hypervalent(elements[atom])
-            && adjacency[atom]
-                .iter()
-                .any(|&(e, _)| is_pi_order(&edges[e].2))
-    };
-    let partner_capable =
-        |atom: usize| -> bool { is_lone_pair_donor(elements[atom]) || has_pi(atom) };
-
-    let mut flags = vec![false; edges.len()];
-    // Aromatic bonds.
-    for (eidx, (_, _, order)) in edges.iter().enumerate() {
-        if matches!(order, BondOrder::Aromatic) {
-            flags[eidx] = true;
-        }
-    }
-    // Single bonds.
-    for (eidx, &(i, j, ref order)) in edges.iter().enumerate() {
-        if !matches!(order, BondOrder::Single) {
-            continue;
-        }
-        let pi_i = adjacency[i].iter().any(|&(e, k)| {
-            e != eidx && is_pi_order(&edges[e].2) && !is_hypervalent(elements[i]) && k != j
-        });
-        let pi_j = adjacency[j].iter().any(|&(e, k)| {
-            e != eidx && is_pi_order(&edges[e].2) && !is_hypervalent(elements[j]) && k != i
-        });
-        flags[eidx] = (pi_i && partner_capable(j)) || (pi_j && partner_capable(i));
-    }
-    // Multiple bonds.
-    for (eidx, &(i, j, ref order)) in edges.iter().enumerate() {
-        if !matches!(order, BondOrder::Double | BondOrder::Triple) {
-            continue;
-        }
-        let endpoint_has_conj_single = |atom: usize| -> bool {
-            adjacency[atom]
-                .iter()
-                .any(|&(e, _)| e != eidx && flags[e] && matches!(edges[e].2, BondOrder::Single))
-        };
-        let atom_pi_count = |atom: usize| -> usize {
-            if is_hypervalent(elements[atom]) {
-                return 0;
-            }
-            adjacency[atom]
-                .iter()
-                .filter(|&&(e, _)| e != eidx && is_pi_order(&edges[e].2))
-                .count()
-        };
-        flags[eidx] = endpoint_has_conj_single(i)
-            || endpoint_has_conj_single(j)
-            || atom_pi_count(i) >= 1
-            || atom_pi_count(j) >= 1;
-    }
-    flags
+    crate::rings::conjugated_bonds(mol)
 }
 
 /// True when any incident bond of `idx` is conjugated.
@@ -228,8 +132,8 @@ pub fn assign_uff_type(
         14 => "Si3",
         15 => match total_valence.round() as i32 {
             3 => "P_3+3",
-            5 => "P_3+5",
-            _ => "P_3",
+            // Also phosphonium, which has no type of its own.
+            _ => "P_3+5",
         },
         16 => match hyb {
             Hybridization::SP2 => {
@@ -243,7 +147,8 @@ pub fn assign_uff_type(
                 6 => "S_3+6",
                 4 => "S_3+4",
                 2 => "S_3+2",
-                _ => "S_3",
+                // Sulfonium and other valences without a type of their own.
+                _ => "S_3+6",
             },
         },
         17 => "Cl",

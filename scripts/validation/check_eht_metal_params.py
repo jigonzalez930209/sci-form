@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Benchmark the transition-metal EHT parameters against the YAeHMOP table.
 
-`src/eht/params.rs` cites Alvarez, *Tables of Parameters for Extended Hückel
+`crates/qm/src/eht/params.rs` cites Alvarez, *Tables of Parameters for Extended Hückel
 Calculations* (1993) for the 3d/4d/5d metals. The YAeHMOP distribution
 (SourceForge, `yaehmop/tightbind/eht_parms.dat`) compiles the same literature
 values into a machine-readable table, so it is used as the reference here.
@@ -26,7 +26,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-PARAMS = REPO / "src" / "eht" / "params.rs"
+PARAMS = REPO / "crates" / "qm" / "src" / "eht" / "params.rs"
 # The YAeHMOP table is not vendored: point SCIFORM_REF_DATA at the
 # distribution, or pass --ref PATH.
 DEFAULT_REF = (

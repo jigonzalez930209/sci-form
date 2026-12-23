@@ -23,7 +23,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 FIXTURE = REPO / "tests" / "fixtures" / "validation" / "space_groups_230.json"
-OUT = REPO / "src" / "materials" / "space_group_table.rs"
+OUT = REPO / "crates" / "qm" / "src" / "materials" / "space_group_table.rs"
 
 HEADER = """//! Generated space-group table (all 230 ITC groups).
 //!

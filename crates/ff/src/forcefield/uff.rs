@@ -134,7 +134,7 @@ impl ForceFieldContribution for UffAngleBend {
             let cos_theta0 = self.equilibrium_theta0.cos();
             let sin_theta0 = self.equilibrium_theta0.sin();
 
-            let c2 = 1.0 / (4.0 * sin_theta0 * sin_theta0).max(1e-8);
+            let c2 = 1.0 / (4.0 * (sin_theta0 * sin_theta0).max(1e-8));
             let c1 = -4.0 * c2 * cos_theta0;
             let c0 = c2 * (2.0 * cos_theta0 * cos_theta0 + 1.0);
 

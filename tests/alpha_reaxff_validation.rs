@@ -310,6 +310,40 @@ fn reaxff_analytic_gradient_matches_numerical() {
     }
 }
 
+/// The energy is a property of the molecule, not of the atom numbering, and is
+/// continuous where the coordination crosses the valence.
+#[test]
+fn reaxff_energy_is_independent_of_atom_order_and_continuous() {
+    let params = ReaxffParams::default_chon();
+    let methane = |r: f64, carbon: usize| {
+        let d = r / 3.0f64.sqrt();
+        let mut elements = vec![1u8; 4];
+        let mut coords = vec![[d, d, d], [d, -d, -d], [-d, d, -d], [-d, -d, d]];
+        elements.insert(carbon, 6);
+        coords.insert(carbon, [0.0; 3]);
+        compute_reaxff_gradient(&coords.concat(), &elements, &params)
+            .unwrap()
+            .0
+    };
+    let reference = methane(1.09, 0);
+    for carbon in 1..=4 {
+        let energy = methane(1.09, carbon);
+        assert!(
+            (energy - reference).abs() < 1e-8,
+            "C at {carbon}: {energy} vs {reference}"
+        );
+    }
+    let mut previous = methane(0.95, 0);
+    for step in 1..=5000 {
+        let energy = methane(0.95 + 1e-4 * step as f64, 0);
+        assert!(
+            (energy - previous).abs() < 1.0,
+            "energy step {previous} -> {energy} at {step}"
+        );
+        previous = energy;
+    }
+}
+
 /// Equilibrium distance should be close to local energy minimum:
 /// displacing slightly should raise energy in both directions.
 #[test]
@@ -418,8 +452,7 @@ fn reaxff_atom_params(
 /// F78: σ bond orders against LAMMPS `fix reaxff/bonds` on C–H/O–H pulls,
 /// and the CH4 dissociation-curve shape (minimum location + asymptote).
 /// Our σ machinery uses the transcribed `ffield.reax.cho` pair table;
-/// known gaps (documented): no overcoordination-corrected BO (Δ≤0.1 under
-/// compression), LJ (not Morse) nonbonded with bonded-vdW exclusion instead
+/// known gaps (documented): LJ (not Morse) nonbonded with bonded-vdW exclusion instead
 /// of f13 shielding, EEM polarity inverts at short range (J>η) so H2O total
 /// energies are excluded from the shape gate.
 #[test]

@@ -2,6 +2,11 @@
 //!
 //! Extracts and generalizes the AEV computation from `ani/aev.rs` into a
 //! standalone descriptor module with configurable radial/angular parameters.
+//!
+//! The descriptor is element-blind: every neighbour contributes to the same
+//! radial and angular blocks, whatever its atomic number (ANI's AEV keeps one
+//! block per element pair). Models therefore see the geometry of the
+//! neighbourhood but not its chemical composition.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,7 +32,10 @@ pub struct SymmetryFunctionParams {
 
 impl Default for SymmetryFunctionParams {
     fn default() -> Self {
-        // ANI-2x compatible defaults
+        // One eta per grid: every (eta, shift) pair is its own symmetry
+        // function, so a list of identical etas would repeat each feature.
+        // These are Behler-Parrinello style values, not the ANI-2x set (which
+        // also uses an angular shift grid and a different cutoff).
         let radial_shifts: Vec<f64> = (0..16).map(|i| 0.9 + 0.25 * i as f64).collect();
         let angular_shifts: Vec<f64> = (0..4).map(|i| 0.9 + 0.5 * i as f64).collect();
 
@@ -35,9 +43,9 @@ impl Default for SymmetryFunctionParams {
             radial_cutoff: 5.2,
             angular_cutoff: 3.5,
             radial_shifts,
-            radial_etas: vec![16.0; 16],
+            radial_etas: vec![16.0],
             angular_shifts,
-            angular_etas: vec![8.0; 4],
+            angular_etas: vec![8.0],
             angular_zetas: vec![1.0, 2.0, 4.0, 8.0],
         }
     }
@@ -293,6 +301,18 @@ mod tests {
         assert!(!p.radial_etas.is_empty());
         assert!(!p.radial_shifts.is_empty());
         assert!(p.radial_cutoff > 0.0);
+    }
+
+    #[test]
+    fn default_features_are_not_duplicated() {
+        let params = SymmetryFunctionParams::default();
+        let aev = &compute_aevs(
+            &[1, 1, 1],
+            &[[0.0; 3], [0.9, 0.0, 0.0], [0.0, 1.3, 0.0]],
+            &params,
+        )[0];
+        assert_eq!(aev.radial.len(), 16);
+        assert_eq!(aev.angular.len(), 4 * 4);
     }
 
     #[test]

@@ -6,6 +6,34 @@
 
 use nalgebra::DMatrix;
 
+/// Raise the virtual space of a Fock matrix by `shift` (Hartree).
+///
+/// Adds `λ (S − S P S / g)`, with `g` the maximum occupation of an orbital in
+/// `density` (2 for a closed-shell total density, 1 for a spin density). The
+/// projector vanishes on the occupied orbitals of a self-consistent density,
+/// so the shift slows the orbital rotation without moving the SCF solution.
+/// Adding `λ` to the AO diagonal instead would add `λ S⁻¹` in the orthogonal
+/// basis and converge to different orbitals.
+pub fn apply_level_shift(
+    fock: &DMatrix<f64>,
+    overlap: &DMatrix<f64>,
+    density: &DMatrix<f64>,
+    max_occupation: f64,
+    shift: f64,
+) -> DMatrix<f64> {
+    fock + (overlap - overlap * density * overlap / max_occupation) * shift
+}
+
+/// Orbital energies `⟨ψ_k|F|ψ_k⟩` of the columns of `coefficients`.
+///
+/// Used to report energies free of the level shift.
+pub fn orbital_expectation_energies(coefficients: &DMatrix<f64>, fock: &DMatrix<f64>) -> Vec<f64> {
+    let fc = fock * coefficients;
+    (0..coefficients.ncols())
+        .map(|k| coefficients.column(k).dot(&fc.column(k)))
+        .collect()
+}
+
 use super::basis::BasisSet;
 
 /// Build the density matrix from MO coefficients.

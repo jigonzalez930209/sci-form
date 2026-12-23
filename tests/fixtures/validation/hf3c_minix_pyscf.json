@@ -1,0 +1,47 @@
+{
+ "reference": "PySCF RHF, MINIX (Grimme minix.txt), Cartesian d",
+ "molecules": {
+  "water": {
+   "atom": "O 0 0 0.117; H 0 0.757 -0.469; H 0 -0.757 -0.469",
+   "n_basis": 7,
+   "e_rhf": -75.5030038764513,
+   "converged": true
+  },
+  "methane": {
+   "atom": "C 0 0 0; H 0.629 0.629 0.629; H -0.629 -0.629 0.629; H -0.629 0.629 -0.629; H 0.629 -0.629 -0.629",
+   "n_basis": 9,
+   "e_rhf": -39.93742924415255,
+   "converged": true
+  },
+  "h2s": {
+   "atom": "S 0 0 0.103; H 0 0.962 -0.824; H 0 -0.962 -0.824",
+   "n_basis": 17,
+   "e_rhf": -396.7665589827196,
+   "converged": true
+  },
+  "hcl": {
+   "atom": "Cl 0 0 0; H 0 0 1.275",
+   "n_basis": 16,
+   "e_rhf": -457.92366241422246,
+   "converged": true
+  },
+  "ph3": {
+   "atom": "P 0 0 0.12; H 0 1.19 -0.67; H 1.03 -0.595 -0.67; H -1.03 -0.595 -0.67",
+   "n_basis": 18,
+   "e_rhf": -340.77070066063857,
+   "converged": true
+  },
+  "hf": {
+   "atom": "F 0 0 0; H 0 0 0.917",
+   "n_basis": 6,
+   "e_rhf": -99.37428590185296,
+   "converged": true
+  },
+  "ammonia": {
+   "atom": "N 0 0 0.116; H 0 0.939 -0.272; H 0.813 -0.47 -0.272; H -0.813 -0.47 -0.272",
+   "n_basis": 8,
+   "e_rhf": -55.7969462395118,
+   "converged": true
+  }
+ }
+}

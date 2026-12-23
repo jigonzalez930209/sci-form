@@ -10,7 +10,7 @@
 //! - Surface tension: kcal/(mol·Å²)
 //! - Coulomb constant: 332.063 kcal·Å/e² = e²·Nₐ/(4πε₀)
 
-use super::born::{compute_born_radii, gb_kernel};
+use super::born::{compute_born_radii_with, gb_kernel, BornRadiiSet};
 use serde::{Deserialize, Serialize};
 
 /// Configuration for ALPB solvation.
@@ -77,6 +77,23 @@ pub fn compute_alpb_solvation(
     charges: &[f64],
     config: &AlpbConfig,
 ) -> Result<AlpbResult, String> {
+    compute_alpb_solvation_with_radii(elements, positions, charges, config, BornRadiiSet::Obc2)
+}
+
+/// [`compute_alpb_solvation`] with an explicit Born radii convention:
+/// [`BornRadiiSet::Cosmo`] follows tblite/xtb, [`BornRadiiSet::Obc2`] (what
+/// [`compute_alpb_solvation`] uses) follows OpenMM.
+///
+/// # Errors
+///
+/// As [`compute_alpb_solvation`].
+pub fn compute_alpb_solvation_with_radii(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    charges: &[f64],
+    config: &AlpbConfig,
+    radii: BornRadiiSet,
+) -> Result<AlpbResult, String> {
     crate::validation::validate_geometry(elements, positions)?;
     crate::validation::validate_charges(elements.len(), charges)?;
     crate::validation::validate_dielectric("solvent_dielectric", config.solvent_dielectric)?;
@@ -88,7 +105,7 @@ pub fn compute_alpb_solvation(
         ));
     }
     let n = elements.len();
-    let born = compute_born_radii(elements, positions, config.probe_radius)?;
+    let born = compute_born_radii_with(elements, positions, config.probe_radius, radii)?;
 
     let eps = config.solvent_dielectric;
     let beta = 1.0 / eps;
@@ -168,6 +185,7 @@ pub fn compute_alpb_solvation(
 
 #[cfg(test)]
 mod tests {
+    use super::super::born::compute_born_radii;
     use super::*;
 
     #[test]

@@ -3,7 +3,7 @@ members = [".", "crates/core", "crates/conformer", "crates/ff", "crates/qm", "cr
 
 [package]
 name = "sci-form"
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
 # MSRV. Two floors meet here:
 #   * the dependency graph: indexmap 2.13 requires 1.82;
@@ -117,8 +117,16 @@ default = ["parallel"]
 parallel = ["rayon", "sci-form-core/parallel", "sci-form-conformer/parallel", "sci-form-ff/parallel", "sci-form-qm/parallel", "sci-form-spectroscopy/parallel", "sci-form-dynamics/parallel"]
 # Active opt-in experimental gates (excluded from default builds)
 experimental-ani = ["sci-form-qm/experimental-ani", "sci-form-dynamics/experimental-ani"]
-experimental-gpu-rendering = ["dep:bytemuck"]
-experimental-gpu = ["experimental-gpu-rendering", "dep:wgpu", "dep:pollster"]
+experimental-gpu-rendering = ["dep:bytemuck", "sci-form-core/experimental-gpu-rendering", "sci-form-qm/experimental-gpu-rendering"]
+experimental-gpu = [
+    "experimental-gpu-rendering",
+    "dep:wgpu",
+    "dep:pollster",
+    "sci-form-core/experimental-gpu",
+    "sci-form-qm/experimental-gpu",
+    "sci-form-dynamics/experimental-gpu",
+    "sci-form-spectroscopy/experimental-gpu",
+]
 # Legacy experimental aliases (kept for backwards compatibility)
 experimental-cga = ["alpha-cga"]
 experimental-randnla = ["beta-randnla"]
@@ -199,12 +207,12 @@ beta-riemannian = []
 internal-debug-scratch = []
 
 [dependencies]
-sci-form-core = { path = "crates/core", version = "3.1.0" }
-sci-form-conformer = { path = "crates/conformer", version = "3.1.0" }
-sci-form-ff = { path = "crates/ff", version = "3.1.0" }
-sci-form-qm = { path = "crates/qm", version = "3.1.0" }
-sci-form-spectroscopy = { path = "crates/spectroscopy", version = "3.1.0" }
-sci-form-dynamics = { path = "crates/dynamics", version = "3.1.0" }
+sci-form-core = { path = "crates/core", version = "3.2.0" }
+sci-form-conformer = { path = "crates/conformer", version = "3.2.0" }
+sci-form-ff = { path = "crates/ff", version = "3.2.0" }
+sci-form-qm = { path = "crates/qm", version = "3.2.0" }
+sci-form-spectroscopy = { path = "crates/spectroscopy", version = "3.2.0" }
+sci-form-dynamics = { path = "crates/dynamics", version = "3.2.0" }
 flate2 = "1.1"
 libm = "0.2"
 petgraph = "0.6.4"

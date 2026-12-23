@@ -24,7 +24,7 @@ pub struct WhimDescriptors {
     pub eta: [f64; 3],
     /// Total spread: T = λ1 + λ2 + λ3.
     pub total_spread: f64,
-    /// Anisotropy: A = 1 − (3 * product / T^2)^(1/3).
+    /// Anisotropy: A = 1 − 3·(λ1·λ2·λ3)^(1/3) / T.
     /// 0 = isotropic (sphere), 1 = maximally anisotropic.
     pub anisotropy: f64,
     /// Directional index: D = product of directional symmetries.
@@ -246,7 +246,9 @@ pub fn compute_whim(
 
     let product = lambda[0] * lambda[1] * lambda[2];
     let anisotropy = if total_spread > 1e-12 {
-        let ratio = (3.0 * product) / (total_spread * total_spread);
+        // Geometric over arithmetic mean of the eigenvalues: 1 for a sphere,
+        // 0 for a planar or linear molecule, independent of its size.
+        let ratio = 27.0 * product.max(0.0) / total_spread.powi(3);
         1.0 - ratio.cbrt().min(1.0)
     } else {
         0.0
@@ -427,6 +429,27 @@ fn polarizability(z: u8) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn anisotropy_does_not_depend_on_the_size() {
+        let octahedron = [
+            [1.0, 0.0, 0.0],
+            [-1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, -1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [0.0, 0.0, -1.0],
+        ];
+        let anisotropy = |scale: [f64; 3]| {
+            let positions = octahedron.map(|p: [f64; 3]| std::array::from_fn(|d| p[d] * scale[d]));
+            compute_whim(&[6; 6], &positions, WhimWeighting::Unit).anisotropy
+        };
+        assert!(anisotropy([1.0; 3]).abs() < 1e-9);
+        assert!(anisotropy([10.0; 3]).abs() < 1e-9);
+        let prolate = anisotropy([1.0, 1.0, 2.0]);
+        assert!(prolate > 0.1);
+        assert!((prolate - anisotropy([5.0, 5.0, 10.0])).abs() < 1e-9);
+    }
 
     #[test]
     fn test_whim_water() {

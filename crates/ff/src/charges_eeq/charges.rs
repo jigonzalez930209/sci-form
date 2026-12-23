@@ -292,7 +292,7 @@ pub fn fractional_coordination(elements: &[u8], positions: &[[f64; 3]]) -> Vec<f
 ///
 /// Uses 1/3-power averaging of EEQ radii for the damping width, matching
 /// the tblite convention: σ_ij = (r³_i + r³_j)^(1/3) / √2
-fn gamma_damped(r_ij: f64, r_eeq_i: f64, r_eeq_j: f64) -> f64 {
+pub(super) fn gamma_damped(r_ij: f64, r_eeq_i: f64, r_eeq_j: f64) -> f64 {
     if r_ij < 1e-10 {
         return 0.0;
     }
@@ -316,6 +316,11 @@ pub(crate) fn erf_approx(x: f64) -> f64 {
     let t = 1.0 / (1.0 + p * x);
     let y = 1.0 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * (-x * x).exp();
     sign * y
+}
+
+/// Electronegativity of an atom with fractional coordination number `cn`.
+pub(super) fn effective_chi(params: &EeqParams, cn: f64) -> f64 {
+    params.chi - 0.1 * (cn - 2.0)
 }
 
 /// Compute EEQ charges by solving the extended linear system.
@@ -390,8 +395,7 @@ pub fn compute_eeq_charges(
         a[(i, n)] = 1.0;
         a[(n, i)] = 1.0;
 
-        let cn_correction = -0.1 * (cn[i] - 2.0);
-        b_vec[i] = -(params[i].chi + cn_correction);
+        b_vec[i] = -effective_chi(&params[i], cn[i]);
     }
 
     b_vec[n] = config.total_charge;

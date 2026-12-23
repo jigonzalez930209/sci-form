@@ -148,6 +148,11 @@ published taxonomy rather than an extensible API: `Mmff94AtomType` (it
 mirrors the fixed MMFF94 atom-type list), `ConformerSearchStatus` (a
 lifecycle enum) and `Mmff94BondType`.
 
+> **Change after 3.1:** `Mmff94AtomType` now has one variant per official MMFF94
+> type and its discriminant is the official type number (`t as u8` indexes the
+> published tables). Code that matched the old coarse variants must be updated;
+> `Unknown = 0` marks atoms without an MMFF94 type.
+
 ### New result fields
 
 All additive, so struct literal construction still works if you use `..`:

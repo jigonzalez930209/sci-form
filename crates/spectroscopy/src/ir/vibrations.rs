@@ -187,13 +187,19 @@ pub struct Thermochemistry {
     pub temperature_k: f64,
     /// Zero-point energy in kcal/mol.
     pub zpve_kcal: f64,
-    /// Thermal energy correction in kcal/mol.
+    /// Thermal energy above the zero-point level in kcal/mol: translation,
+    /// rotation and vibration.
     pub thermal_energy_kcal: f64,
-    /// Thermal enthalpy correction in kcal/mol (E_thermal + RT).
+    /// Enthalpy correction in kcal/mol (ZPVE + E_thermal + RT).
     pub enthalpy_correction_kcal: f64,
     /// Vibrational entropy in cal/(mol·K).
     pub entropy_vib_cal: f64,
-    /// Gibbs free energy correction in kcal/mol (H - TS).
+    /// Translational (ideal gas at 1 atm) plus rotational entropy in
+    /// cal/(mol·K), with a rotational symmetry number of 1. Subtract
+    /// `R ln σ` for a molecule with symmetry number σ.
+    #[serde(default)]
+    pub entropy_trans_rot_cal: f64,
+    /// Gibbs free energy correction in kcal/mol (H − TS, all contributions).
     pub gibbs_correction_kcal: f64,
 }
 
@@ -702,10 +708,10 @@ fn assign_ir_peak(frequency_cm1: f64) -> String {
         "C≡N or C≡C stretch".to_string()
     } else if frequency_cm1 > 1680.0 && frequency_cm1 < 1800.0 {
         "C=O stretch".to_string()
-    } else if frequency_cm1 > 1550.0 && frequency_cm1 < 1680.0 {
+    } else if frequency_cm1 > 1620.0 && frequency_cm1 <= 1680.0 {
+        "C=C stretch / N-H bend".to_string()
+    } else if frequency_cm1 > 1550.0 && frequency_cm1 <= 1620.0 {
         "H-O-H bend / N-H bend".to_string()
-    } else if frequency_cm1 > 1600.0 && frequency_cm1 < 1680.0 {
-        "C=C stretch".to_string()
     } else if frequency_cm1 > 1400.0 && frequency_cm1 < 1600.0 {
         "aromatic C=C stretch".to_string()
     } else if frequency_cm1 > 1300.0 && frequency_cm1 < 1400.0 {
@@ -719,72 +725,78 @@ fn assign_ir_peak(frequency_cm1: f64) -> String {
     }
 }
 
-/// Compute RRHO thermochemistry from vibrational frequencies.
+/// Compute RRHO thermochemistry (ideal gas at 1 atm, symmetry number 1).
 ///
-/// Uses the rigid-rotor harmonic-oscillator approximation at the given temperature.
-fn compute_thermochemistry(frequencies_cm1: &[f64], temperature_k: f64) -> Thermochemistry {
-    // Constants
-    const CM1_TO_EV: f64 = 1.0 / 8065.544;
-    const EV_TO_KCAL: f64 = 23.0605;
-    const R_KCAL: f64 = 0.001987204; // kcal/(mol·K)
-    const R_CAL: f64 = 1.987204; // cal/(mol·K)
-    const KB_EV: f64 = 8.617333e-5; // eV/K
+/// `frequencies_cm1` holds the vibrational modes only. Imaginary modes and
+/// those below 50 cm⁻¹, where the harmonic entropy diverges, are left out of
+/// the vibrational terms. The frequencies are not scaled.
+fn compute_thermochemistry(
+    frequencies_cm1: &[f64],
+    masses_amu: &[f64],
+    positions: &[[f64; 3]],
+    temperature_k: f64,
+) -> Thermochemistry {
+    const R_KCAL: f64 = 0.001_987_204_26; // kcal/(mol·K)
+    const R_CAL: f64 = 1.987_204_26; // cal/(mol·K)
+    const CM1_TO_K: f64 = 1.438_776_877; // hc/k_B
+    const CM1_TO_KCAL: f64 = CM1_TO_K * R_KCAL;
+    /// h²/(8π²k_B) in amu·Å²·K.
+    const ROTATIONAL_K: f64 = 24.254_37;
 
-    let kbt_ev = KB_EV * temperature_k;
+    let rt = R_KCAL * temperature_k;
+    let (mut zpve_kcal, mut e_vib, mut entropy_vib_cal) = (0.0, 0.0, 0.0);
+    for &frequency in frequencies_cm1.iter().filter(|&&f| f > 50.0) {
+        zpve_kcal += 0.5 * frequency * CM1_TO_KCAL;
+        let x = frequency * CM1_TO_K / temperature_k;
+        let occupation = 1.0 / x.exp_m1();
+        e_vib += frequency * CM1_TO_KCAL * occupation;
+        entropy_vib_cal += R_CAL * (x * occupation - (-(-x).exp()).ln_1p());
+    }
 
-    let real_freqs: Vec<f64> = frequencies_cm1
+    // Sackur-Tetrode: q/N = (2πmkT/h²)^{3/2} kT/p, with m in amu, p = 1 atm.
+    let mass: f64 = masses_amu.iter().sum();
+    let q_trans = 0.025_614_5 * mass.powf(1.5) * temperature_k.powf(2.5);
+    let mut entropy_trans_rot_cal = R_CAL * (q_trans.ln() + 2.5);
+    let mut e_rigid = 1.5 * rt;
+
+    // Principal moments of inertia; a linear molecule has a vanishing one.
+    let mut com = nalgebra::Vector3::zeros();
+    for (&m, p) in masses_amu.iter().zip(positions) {
+        com += nalgebra::Vector3::from(*p) * (m / mass);
+    }
+    let mut inertia = nalgebra::Matrix3::zeros();
+    for (&m, p) in masses_amu.iter().zip(positions) {
+        let r = nalgebra::Vector3::from(*p) - com;
+        inertia += (nalgebra::Matrix3::identity() * r.norm_squared() - r * r.transpose()) * m;
+    }
+    let moments = inertia.symmetric_eigenvalues();
+    let threshold = 1e-6 * moments.max();
+    // T/θ of every rotating axis.
+    let reduced: Vec<f64> = moments
         .iter()
-        .filter(|&&f| f > 50.0)
-        .copied()
+        .filter(|&&moment| moment > threshold)
+        .map(|moment| temperature_k * moment / ROTATIONAL_K)
         .collect();
+    if reduced.len() == 3 {
+        let q = std::f64::consts::PI.sqrt() * reduced.iter().product::<f64>().sqrt();
+        entropy_trans_rot_cal += R_CAL * (q.ln() + 1.5);
+        e_rigid += 1.5 * rt;
+    } else if let Some(&q) = reduced.first() {
+        entropy_trans_rot_cal += R_CAL * (q.ln() + 1.0);
+        e_rigid += rt;
+    }
 
-    // ZPVE = Σ (1/2)hν with 0.9 anharmonic scaling
-    let zpve_ev: f64 = real_freqs.iter().map(|&f| 0.5 * f * CM1_TO_EV * 0.9).sum();
-    let zpve_kcal = zpve_ev * EV_TO_KCAL;
-
-    // Thermal energy (vibrational contribution): Σ hν / (exp(hν/kT) - 1)
-    let thermal_e_ev: f64 = real_freqs
-        .iter()
-        .map(|&f| {
-            let hnu = f * CM1_TO_EV;
-            let x = hnu / kbt_ev;
-            if x > 100.0 {
-                0.0
-            } else {
-                hnu / (x.exp() - 1.0)
-            }
-        })
-        .sum();
-    let thermal_energy_kcal = thermal_e_ev * EV_TO_KCAL;
-
-    // Enthalpy correction: E_thermal + RT
-    let enthalpy_correction_kcal = thermal_energy_kcal + R_KCAL * temperature_k;
-
-    // Vibrational entropy: Σ [x/(exp(x)-1) - ln(1-exp(-x))]·R
-    let entropy_vib_cal: f64 = real_freqs
-        .iter()
-        .map(|&f| {
-            let hnu = f * CM1_TO_EV;
-            let x = hnu / kbt_ev;
-            if x > 100.0 {
-                0.0
-            } else {
-                let ex = x.exp();
-                R_CAL * (x / (ex - 1.0) - (1.0 - (-x).exp()).ln())
-            }
-        })
-        .sum();
-
-    // Gibbs correction: H - TS
-    let gibbs_correction_kcal = enthalpy_correction_kcal - temperature_k * entropy_vib_cal / 1000.0;
-
+    let thermal_energy_kcal = e_rigid + e_vib;
+    let enthalpy_correction_kcal = zpve_kcal + thermal_energy_kcal + rt;
+    let entropy_cal = entropy_vib_cal + entropy_trans_rot_cal;
     Thermochemistry {
         temperature_k,
         zpve_kcal,
         thermal_energy_kcal,
         enthalpy_correction_kcal,
         entropy_vib_cal,
-        gibbs_correction_kcal,
+        entropy_trans_rot_cal,
+        gibbs_correction_kcal: enthalpy_correction_kcal - temperature_k * entropy_cal / 1000.0,
     }
 }
 
@@ -1038,31 +1050,31 @@ pub fn build_vibrational_analysis_from_hessian(
     };
 
     // Compute thermochemistry at 298.15 K
-    let thermochemistry = Some(compute_thermochemistry(&frequencies, 298.15));
+    let vibrational: Vec<f64> = modes
+        .iter()
+        .filter(|mode| mode.is_real)
+        .map(|mode| mode.frequency_cm1)
+        .collect();
+    let thermochemistry = Some(compute_thermochemistry(
+        &vibrational,
+        &masses,
+        positions,
+        298.15,
+    ));
 
-    // A-H5: the EHT Hamiltonian of this crate is a *one-electron* model
-    // (Wolfsberg–Helmholz off-diagonal elements over a constant VSIP
-    // diagonal).  It has no electron–electron repulsion and therefore no
-    // repulsive wall: the occupied-band energy `2·Σ_occ ε_i` decreases
-    // monotonically as atoms approach, so the potential-energy surface has no
-    // minimum and its curvature (the Hessian) has the wrong sign in the
-    // bond-stretch and bending directions.  The resulting frequencies are
-    // therefore NOT physical force constants, and imaginary modes are the
-    // expected outcome rather than a numerical accident.
-    //
-    // The failure is reported loudly instead of being returned as if it were
-    // a normal spectrum.  A correct EHT force field needs the
-    // density-dependent electron–electron term of the original Extended
-    // Hückel formulation, which lives in `src/eht/` (outside the scope of
-    // this fix).  Use PM3 or xTB for vibrational analysis.
+    // A-H5: the EHT energy 2·Σ_occ ε_i is a one-electron sum without
+    // electron-electron or nuclear repulsion. Angles are described sensibly,
+    // but bond lengths are not: for H₂ it is 2α(1 + K·S)/(1 + S), which falls
+    // monotonically as the atoms approach, so there is no minimum at all. The
+    // stretching force constants must not be read as physical ones, and the
+    // user is told so instead of receiving a normal-looking spectrum.
     let mut notes: Vec<String> = Vec::new();
     if method == HessianMethod::Eht {
         notes.push(
-            "WARNING: the EHT vibrational analysis is not physically meaningful. The EHT \
-             Hamiltonian implemented in this crate is a one-electron model without \
-             electron-electron repulsion, so the potential-energy surface has no minimum and \
-             its second derivative does not define force constants: imaginary (negative) \
-             frequencies are expected. Use the PM3 or xTB method for vibrational analysis."
+            "WARNING: the EHT vibrational analysis is not physically meaningful. The EHT energy \
+             is a one-electron sum without electron-electron or nuclear repulsion, so it has no \
+             reliable minimum along the bond lengths and its second derivative does not define \
+             force constants. Use the PM3 or xTB method for vibrational analysis."
                 .to_string(),
         );
     }
@@ -1339,6 +1351,34 @@ pub fn compute_ir_spectrum_with_broadening(
 mod tests {
     use super::*;
 
+    /// Water at 298.15 K and 1 atm, against the usual RRHO values
+    /// (S_trans 34.61, S_rot 10.49 + R ln 2, ZPVE = ½Σν).
+    #[test]
+    fn water_thermochemistry_is_complete_and_consistent() {
+        let masses = [15.9949, 1.007_83, 1.007_83];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let t = compute_thermochemistry(&[1595.0, 3657.0, 3756.0], &masses, &positions, 298.15);
+        assert!((t.zpve_kcal - 12.877).abs() < 0.01, "{t:?}");
+        let expected = 34.61 + 10.49 + 1.377;
+        assert!((t.entropy_trans_rot_cal - expected).abs() < 0.1, "{t:?}");
+        let h = t.zpve_kcal + t.thermal_energy_kcal + 0.5925;
+        assert!((t.enthalpy_correction_kcal - h).abs() < 1e-3, "{t:?}");
+        // 6/2 RT + RT above the zero point, plus a trace from the bend.
+        assert!((h - t.zpve_kcal - 4.0 * 0.5925).abs() < 0.01, "{t:?}");
+        let g = h - 0.29815 * (t.entropy_vib_cal + t.entropy_trans_rot_cal);
+        assert!((t.gibbs_correction_kcal - g).abs() < 1e-3, "{t:?}");
+    }
+
+    #[test]
+    fn every_ir_label_is_reachable() {
+        assert_eq!(assign_ir_peak(1645.0), "C=C stretch / N-H bend");
+        assert_eq!(assign_ir_peak(1595.0), "H-O-H bend / N-H bend");
+    }
+
     #[test]
     fn test_lorentzian_peak_at_center() {
         let val = lorentzian(100.0, 100.0, 10.0);
@@ -1429,36 +1469,28 @@ mod tests {
     }
 
     /// A-H5 regression test: the EHT vibrational analysis must not return a
-    /// silently wrong spectrum.
+    /// spectrum without saying that its force constants are not physical.
     ///
-    /// The EHT Hamiltonian of this crate is a one-electron model, so the
-    /// occupied-band energy has no repulsive wall and the Hessian has the
-    /// wrong sign in the bending/torsion directions: imaginary modes are
-    /// the expected outcome.  The analysis must report them (`n_imaginary_modes`)
-    /// and warn about them (`notes`), and the physical reference (xTB on the
-    /// same geometry) must not have any.
+    /// H₂ shows why: the EHT energy keeps falling as the bond shrinks.
     #[test]
     fn test_eht_vibrational_analysis_reports_its_limitation() {
-        let (elements, positions) = staggered_ethane();
+        let h2 = |r: f64| {
+            let positions = [[0.0; 3], [r, 0.0, 0.0]];
+            crate::eht::solve_eht(&[1, 1], &positions, None)
+                .unwrap()
+                .energies[0]
+        };
+        assert!(h2(0.4) < h2(0.74) && h2(0.74) < h2(1.2));
 
+        let (elements, positions) = staggered_ethane();
         let eht =
             compute_vibrational_analysis(&elements, &positions, HessianMethod::Eht, Some(0.005))
                 .expect("the EHT analysis itself must still run");
-
-        assert!(
-            eht.n_imaginary_modes > 0,
-            "the EHT one-electron model is expected to produce imaginary modes"
-        );
         assert!(
             eht.notes
                 .iter()
                 .any(|note| note.contains("not physically meaningful")),
             "the EHT analysis must warn about its limitation, got: {:?}",
-            eht.notes
-        );
-        assert!(
-            eht.notes.iter().any(|note| note.contains("imaginary")),
-            "the number of imaginary modes must be reported, got: {:?}",
             eht.notes
         );
 

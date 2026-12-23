@@ -3,7 +3,7 @@
 
 The oracle implements Extended Hückel Theory from scratch in numpy:
 
-  * STO-nG expansion of the Slater valence orbitals (HSP 1969 / Stewart 1970
+  * STO-nG expansion of the Slater valence orbitals (Stewart 1970
     contraction tables, transcribed below),
   * the analytic overlap matrix `S` of the contracted Gaussian basis
     (Hermite/moment expansion, an independent route to the standard
@@ -18,18 +18,18 @@ The *published* tables that the oracle needs are handled in two different
 ways on purpose:
 
   * the STO-nG contraction coefficients are **transcribed into this file**
-    (published values, Hehre/Stewart/Pople JCP 51, 2657 (1969) and Stewart
-    JCP 54, 70 (1970)), and the oracle *verifies* that sci-form's
-    `src/eht/basis.rs` still uses the same tables; any divergence is written
+    (published values, Stewart JCP 52, 431 (1970)), checked against the
+    analytic Slater orbitals, and the oracle *verifies* that sci-form's
+    `crates/qm/src/xtb/sto_overlap.rs` still uses the same tables; any divergence is written
     into the fixture as `sto3g_table_matches_rust` so the Rust gate can
     report it,
   * the EHT *parameters* (VSIP and Slater exponents) and the hydrogenic
     metal ionisation potentials are **read from the Rust sources**
-    (`src/eht/params.rs`, `src/eht/metal_fallback.rs`), because the parameter
+    (`crates/qm/src/eht/params.rs`, `crates/qm/src/eht/metal_fallback.rs`), because the parameter
     tables themselves are already gated by F31 against the YAeHMOP
     reference.  This oracle gates the *energy*, not the table.
 
-Provenance of the parameters: sci-form's `src/eht/params.rs`, itself
+Provenance of the parameters: sci-form's `crates/qm/src/eht/params.rs`, itself
 transcribed from Hoffmann, R. J. Chem. Phys. 39, 1397 (1963) and the
 Alvarez (1993) compilation of Extended-Hückel parameters.
 
@@ -86,97 +86,117 @@ HARTREE_EV = 13.605693
 # STO-nG contraction tables (published values, transcribed here on purpose)
 # ---------------------------------------------------------------------------
 #
-# Hehre, Stewart & Pople, J. Chem. Phys. 51, 2657 (1969)  -> 1s, 2sp, 3sp
-# Stewart, J. Chem. Phys. 54, 70 (1970)                    -> 4sp, 4d, 5d
+# Stewart, J. Chem. Phys. 52, 431 (1970): least-squares three-Gaussian fits
+# with independent exponents per (n, l) shell.
 #
 # Each entry is `(contraction coefficient, primitive exponent)` for a
 # Slater orbital with zeta = 1; the exponents are scaled by zeta^2.
+# `slater_projection` below checks every row against the analytic Slater
+# orbital, so a wrong row cannot pass by being copied into both sides.
 
 STO3G_1S = (
-    (0.154329, 2.227660),
-    (0.535328, 0.405771),
-    (0.444635, 0.109818),
+    (1.543289673e-1, 2.227660584e+0),
+    (5.353281423e-1, 4.057711562e-1),
+    (4.446345422e-1, 1.098175104e-1),
 )
-STO3G_2SP_INNER = (
-    (-0.099967, 2.581058),
-    (0.399513, 0.532013),
-    (0.700115, 0.168856),
+STO3G_2S = (
+    (-5.994474934e-2, 2.581578398e+0),
+    (5.960385398e-1, 1.567622104e-1),
+    (4.581786291e-1, 6.018332272e-2),
 )
-STO3G_2SP_OUTER = (
-    (0.155916, 2.581058),
-    (0.607684, 0.532013),
-    (0.391957, 0.168856),
+STO3G_2P = (
+    (1.623948553e-1, 9.192379002e-1),
+    (5.661708862e-1, 2.359194503e-1),
+    (4.223071752e-1, 8.009805746e-2),
 )
-STO3G_3SP_INNER = (
-    (-0.219620, 0.994203),
-    (0.225595, 0.231031),
-    (0.900398, 0.075142),
+STO3G_3S = (
+    (-1.782577972e-1, 5.641487709e-1),
+    (8.612761663e-1, 6.924421391e-2),
+    (2.261841969e-1, 3.269529097e-2),
 )
-STO3G_3SP_OUTER = (
-    (0.010588, 0.994203),
-    (0.595167, 0.231031),
-    (0.462001, 0.075142),
-)
-STO3G_4SP_INNER = (
-    (-0.310438, 0.494718),
-    (0.015515, 0.120193),
-    (1.023468, 0.040301),
-)
-STO3G_4SP_OUTER = (
-    (-0.063311, 0.494718),
-    (0.574459, 0.120193),
-    (0.499768, 0.040301),
-)
-STO3G_5SP_INNER = (
-    (-0.383204, 0.289515),
-    (-0.159438, 0.073780),
-    (1.143456, 0.025335),
-)
-STO3G_5SP_OUTER = (
-    (-0.094810, 0.289515),
-    (0.570520, 0.073780),
-    (0.497340, 0.025335),
+STO3G_3P = (
+    (-1.061945788e-2, 2.692880368e+0),
+    (5.218564264e-1, 1.489359592e-1),
+    (5.450015143e-1, 5.739585040e-2),
 )
 STO3G_3D = (
-    (0.219767, 2.488296),
-    (0.655547, 0.798105),
-    (0.286573, 0.331966),
+    (1.686596060e-1, 5.229112225e-1),
+    (5.847984817e-1, 1.639595876e-1),
+    (4.056779523e-1, 6.386630021e-2),
+)
+STO3G_4S = (
+    (-3.349048323e-1, 2.267938753e-1),
+    (1.056744667e+0, 4.448178019e-2),
+    (1.256661680e-1, 2.195294664e-2),
+)
+STO3G_4P = (
+    (-6.147823411e-2, 4.859692220e-1),
+    (6.604172234e-1, 7.430216918e-2),
+    (3.932639495e-1, 3.653340923e-2),
 )
 STO3G_4D = (
-    (0.2308552718, 0.1777717219),
-    (0.6042409177, 0.0804064735),
-    (0.2595768926, 0.03949855551),
+    (2.308552718e-1, 1.777717219e-1),
+    (6.042409177e-1, 8.040647350e-2),
+    (2.595768926e-1, 3.949855551e-2),
+)
+STO3G_5S = (
+    (-6.617401158e-1, 1.080198458e-1),
+    (7.467595004e-1, 4.408119382e-2),
+    (7.146490945e-1, 2.610811810e-2),
+)
+STO3G_5P = (
+    (-1.389529695e-1, 2.127482317e-1),
+    (8.076691064e-1, 4.729648620e-2),
+    (2.726029342e-1, 2.604865324e-2),
 )
 STO3G_5D = (
-    (-0.02010175008, 0.4913352950),
-    (0.5899370608, 0.07329090601),
-    (0.4658445960, 0.03594209290),
+    (-2.010175008e-2, 4.913352950e-1),
+    (5.899370608e-1, 7.329090601e-2),
+    (4.658445960e-1, 3.594209290e-2),
 )
 
 #: (n, l) -> contraction table (same lookup as sci-form's `sto3g_expansion`).
 STO3G_TABLES = {
     (1, 0): STO3G_1S,
-    (2, 0): STO3G_2SP_INNER,
-    (2, 1): STO3G_2SP_OUTER,
-    (3, 0): STO3G_3SP_INNER,
-    (3, 1): STO3G_3SP_OUTER,
+    (2, 0): STO3G_2S,
+    (2, 1): STO3G_2P,
+    (3, 0): STO3G_3S,
+    (3, 1): STO3G_3P,
     (3, 2): STO3G_3D,
-    (4, 0): STO3G_4SP_INNER,
-    (4, 1): STO3G_4SP_OUTER,
+    (4, 0): STO3G_4S,
+    (4, 1): STO3G_4P,
     (4, 2): STO3G_4D,
-    (5, 0): STO3G_5SP_INNER,
-    (5, 1): STO3G_5SP_OUTER,
+    (5, 0): STO3G_5S,
+    (5, 1): STO3G_5P,
     (5, 2): STO3G_5D,
-    (6, 0): STO3G_5SP_INNER,
-    (6, 1): STO3G_5SP_OUTER,
+    (6, 0): STO3G_5S,
+    (6, 1): STO3G_5P,
     (6, 2): STO3G_5D,
-    (7, 0): STO3G_5SP_INNER,
-    (7, 1): STO3G_5SP_OUTER,
+    (7, 0): STO3G_5S,
+    (7, 1): STO3G_5P,
     (7, 2): STO3G_5D,
 }
 
 #: Rust source of the contraction tables (used for the divergence check).
-RUST_BASIS_RS = REPO / "src" / "eht" / "basis.rs"
+RUST_TABLES_RS = REPO / "crates" / "qm" / "src" / "xtb" / "sto_overlap.rs"
+#: Rust EHT sources.
+EHT_SRC = REPO / "crates" / "qm" / "src" / "eht"
+
+
+def slater_projection(n: int, l: int) -> tuple[float, float]:
+    """`(norm, overlap with the analytic zeta = 1 Slater orbital)`."""
+    r = np.linspace(0.0, 80.0, 800_001)
+    dr = r[1] - r[0]
+    g = sum(
+        c
+        * math.sqrt(2.0 * (2.0 * a) ** (l + 1.5) / math.gamma(l + 1.5))
+        * r**l
+        * np.exp(-a * r * r)
+        for c, a in STO3G_TABLES[(n, l)]
+    )
+    slater = 2.0 ** (n + 0.5) / math.sqrt(math.factorial(2 * n)) * r ** (n - 1) * np.exp(-r)
+    return float(np.sum(g * g * r * r) * dr), float(np.sum(g * slater * r * r) * dr)
+
 
 # ---------------------------------------------------------------------------
 # Molecular geometries (Angstrom)
@@ -387,8 +407,8 @@ def _read(path: Path) -> str:
 
 
 def parse_params_rs() -> dict[int, dict]:
-    """Parse `src/eht/params.rs` into {Z: {'symbol': str, 'orbitals': [...]}}."""
-    text = _read(REPO / "src" / "eht" / "params.rs")
+    """Parse `crates/qm/src/eht/params.rs` into {Z: {'symbol': str, 'orbitals': [...]}}."""
+    text = _read(EHT_SRC / "params.rs")
     blocks = re.findall(
         r"static\s+(\w+)_ORBITALS\s*:\s*\[OrbitalDef;\s*\d+\]\s*=\s*\[(.*?)\];",
         text,
@@ -422,13 +442,13 @@ def parse_params_rs() -> dict[int, dict]:
         z = int(m.group(1))
         out[z] = {"symbol": m.group(2), "orbitals": by_name[m.group(3)]}
     if not out:
-        raise RuntimeError("could not parse src/eht/params.rs")
+        raise RuntimeError("could not parse crates/qm/src/eht/params.rs")
     return out
 
 
 def parse_first_ip_ev() -> dict[int, float]:
     """Parse the hydrogenic first ionisation potentials from metal_fallback.rs."""
-    text = _read(REPO / "src" / "eht" / "metal_fallback.rs")
+    text = _read(EHT_SRC / "metal_fallback.rs")
     body = re.search(r"fn first_ip_ev\(z: u8\) -> f64 \{(.*?)\n\}", text, re.S)
     if not body:
         raise RuntimeError("could not parse first_ip_ev()")
@@ -440,7 +460,7 @@ def parse_first_ip_ev() -> dict[int, float]:
 
 def parse_symbol_map() -> dict[int, str]:
     """Parse the element symbols of the derived (hydrogenic) parameters."""
-    text = _read(REPO / "src" / "eht" / "metal_fallback.rs")
+    text = _read(EHT_SRC / "metal_fallback.rs")
     body = re.search(r"fn symbol\(z: u8\) -> &'static str \{(.*?)\n\}", text, re.S)
     if not body:
         raise RuntimeError("could not parse symbol()")
@@ -452,7 +472,7 @@ def parse_symbol_map() -> dict[int, str]:
 
 def parse_derived_orbital_rules() -> dict:
     """Extract the *rules* that build the hydrogenic (derived) valence shells."""
-    text = _read(REPO / "src" / "eht" / "metal_fallback.rs")
+    text = _read(EHT_SRC / "metal_fallback.rs")
     rules: dict[str, str] = {}
 
     body = re.search(r"fn valence_n\(z: u8\) -> u8 \{(.*?)\n\}", text, re.S)
@@ -902,24 +922,13 @@ def solve_generalized(h: np.ndarray, s: np.ndarray) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 _RUST_TABLE_NAMES = {
-    (1, 0): "STO3G_1S",
-    (2, 0): "STO3G_2SP_INNER",
-    (2, 1): "STO3G_2SP_OUTER",
-    (3, 0): "STO3G_3SP_INNER",
-    (3, 1): "STO3G_3SP_OUTER",
-    (3, 2): "STO3G_3D",
-    (4, 0): "STO3G_4SP_INNER",
-    (4, 1): "STO3G_4SP_OUTER",
-    (4, 2): "STO3G_4D",
-    (5, 0): "STO3G_5SP_INNER",
-    (5, 1): "STO3G_5SP_OUTER",
-    (5, 2): "STO3G_5D",
+    (n, l): f"STO3G_{n}{'SPD'[l]}" for (n, l) in STO3G_TABLES if n <= 5
 }
 
 
 def check_rust_sto3g_tables() -> dict:
-    """Compare the transcribed tables with `src/eht/basis.rs`."""
-    text = _read(RUST_BASIS_RS)
+    """Compare the transcribed tables with `crates/qm/src/xtb/sto_overlap.rs`."""
+    text = _read(RUST_TABLES_RS)
     out = {}
     for key, name in _RUST_TABLE_NAMES.items():
         m = re.search(
@@ -928,18 +937,24 @@ def check_rust_sto3g_tables() -> dict:
         if not m:
             out[f"{key[0]}{key[1]}"] = {"found": False}
             continue
-        rows = re.findall(r"\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\)", m.group(1))
-        rust = [(float(a), float(b)) for a, b in rows]
+        rows = re.findall(r"\(\s*(-?[\d.e+-]+)\s*,\s*(-?[\d.e+-]+)\s*\)", m.group(1))
+        # The Rust rows are (exponent, coefficient).
+        rust = [(float(c), float(a)) for a, c in rows]
         mine = list(STO3G_TABLES[key])
         max_diff = max(
             max(abs(r[0] - o[0]), abs(r[1] - o[1])) for r, o in zip(rust, mine)
         )
+        norm, overlap = slater_projection(*key)
+        if abs(norm - 1.0) > 1e-3 or overlap < 0.99:
+            raise RuntimeError(f"STO-3G {name} is not its Slater orbital: {norm}, {overlap}")
         out[f"{key[0]}{key[1]}"] = {
             "found": True,
             "rust": [[c, a] for c, a in rust],
             "oracle": [[c, a] for c, a in mine],
             "max_abs_diff": max_diff,
             "identical": rust == mine,
+            "norm": round(norm, 9),
+            "slater_overlap": round(overlap, 9),
         }
     return out
 
@@ -1031,7 +1046,7 @@ def run() -> Report:
         "reference": (
             "independent numpy implementation of EHT (STO-nG overlap, "
             "Wolfsberg-Helmholtz Hamiltonian, generalized eigenproblem); "
-            "parameters read from sci-form's src/eht/params.rs "
+            "parameters read from sci-form's crates/qm/src/eht/params.rs "
             "(transcribed from Hoffmann 1960 / Alvarez 1993)"
         ),
         "generated": time.strftime("%Y-%m-%d"),
@@ -1065,8 +1080,8 @@ def run() -> Report:
             "Extended Huckel Theory: STO-nG overlap, Wolfsberg-Helmholtz "
             "Hamiltonian (K=1.75) and the generalized eigenproblem H C = S C E, "
             "compared against an independent numpy implementation. The STO-nG "
-            "contraction tables (HSP 1969 / Stewart 1970) are transcribed in the "
-            "oracle and cross-checked against sci-form's src/eht/basis.rs."
+            "contraction tables (Stewart 1970) are transcribed in the "
+            "oracle and cross-checked against sci-form's crates/qm/src/xtb/sto_overlap.rs."
         ),
     )
     emit_fixture_report("eht_parity.json", payload, report)

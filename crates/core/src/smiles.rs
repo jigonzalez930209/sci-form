@@ -21,8 +21,32 @@
 use crate::graph::{Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Molecule};
 use nalgebra::Vector3;
 use petgraph::graph::NodeIndex;
-use petgraph::visit::EdgeRef;
 use std::collections::HashMap;
+
+/// Hydrogens that an unbracketed SMILES atom takes to reach its next allowed
+/// valence.
+///
+/// `used` is the sum of its bond orders, with 1 for each aromatic bond.
+pub(crate) fn implicit_hydrogens(element: u8, used: u8, aromatic: bool) -> u8 {
+    let valences: &[u8] = match element {
+        5 | 7 => &[3],
+        6 => &[4],
+        8 => &[2],
+        9 | 17 | 35 => &[1],
+        15 => &[3, 5, 7],
+        16 => &[2, 4, 6],
+        53 => &[1, 3, 5],
+        _ => return 0,
+    };
+    if aromatic {
+        // One unit of the lowest valence belongs to the ring π system.
+        return valences[0].saturating_sub(used + 1);
+    }
+    valences
+        .iter()
+        .find(|&&v| v >= used)
+        .map_or(0, |v| v - used)
+}
 
 /// Recursive-descent parser that converts a SMILES string into a [`Molecule`] graph.
 ///
@@ -68,6 +92,7 @@ impl<'a> SmilesParser<'a> {
         }
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
+        crate::rings::sanitize(self.mol);
         Ok(())
     }
 
@@ -179,62 +204,57 @@ impl<'a> SmilesParser<'a> {
                     prev_bond_explicit = true;
                 }
                 b'%' | b'0'..=b'9' => {
-                    let mut ring_num = 0;
+                    let mut ring_num = None;
                     if c == b'%' {
                         self.advance();
                         if let (Some(d1), Some(d2)) = (self.peek(), self.input.get(self.pos + 1)) {
                             if d1.is_ascii_digit() && d2.is_ascii_digit() {
-                                ring_num = ((d1 - b'0') * 10 + (d2 - b'0')) as u32;
+                                ring_num = Some(((d1 - b'0') * 10 + (d2 - b'0')) as u32);
                                 self.advance();
                                 self.advance();
                             }
                         }
                     } else {
-                        ring_num = (c - b'0') as u32;
+                        ring_num = Some((c - b'0') as u32);
                         self.advance();
                     }
-                    if ring_num > 0 {
-                        if let Some(prev) = prev_node {
-                            if let Some((target, order, stereo, order_explicit)) =
-                                self.rings.remove(&ring_num)
-                            {
-                                let mut final_order = if prev_bond_order != BondOrder::Single {
-                                    prev_bond_order
-                                } else {
-                                    order
-                                };
-                                let final_explicit = prev_bond_explicit || order_explicit;
-                                final_order = get_bond_order(
-                                    self.mol,
-                                    prev,
-                                    target,
-                                    final_order,
-                                    final_explicit,
-                                );
-                                let final_stereo = if prev_bond_stereo != BondStereo::None {
-                                    prev_bond_stereo
-                                } else {
-                                    stereo
-                                };
-                                self.mol.add_bond(
-                                    prev,
-                                    target,
-                                    Bond {
-                                        order: final_order,
-                                        stereo: final_stereo,
-                                    },
-                                );
+                    let ring_num =
+                        ring_num.ok_or_else(|| self.error_here("two digits after '%'"))?;
+                    if let Some(prev) = prev_node {
+                        if let Some((target, order, stereo, order_explicit)) =
+                            self.rings.remove(&ring_num)
+                        {
+                            let mut final_order = if prev_bond_order != BondOrder::Single {
+                                prev_bond_order
                             } else {
-                                self.rings.insert(
-                                    ring_num,
-                                    (prev, prev_bond_order, prev_bond_stereo, prev_bond_explicit),
-                                );
-                            }
-                            // Reset bond state after closing/opening ring
-                            prev_bond_order = BondOrder::Single;
-                            prev_bond_stereo = BondStereo::None;
-                            prev_bond_explicit = false;
+                                order
+                            };
+                            let final_explicit = prev_bond_explicit || order_explicit;
+                            final_order =
+                                get_bond_order(self.mol, prev, target, final_order, final_explicit);
+                            let final_stereo = if prev_bond_stereo != BondStereo::None {
+                                prev_bond_stereo
+                            } else {
+                                stereo
+                            };
+                            self.mol.add_bond(
+                                prev,
+                                target,
+                                Bond {
+                                    order: final_order,
+                                    stereo: final_stereo,
+                                },
+                            );
+                        } else {
+                            self.rings.insert(
+                                ring_num,
+                                (prev, prev_bond_order, prev_bond_stereo, prev_bond_explicit),
+                            );
                         }
+                        // Reset bond state after closing/opening ring
+                        prev_bond_order = BondOrder::Single;
+                        prev_bond_stereo = BondStereo::None;
+                        prev_bond_explicit = false;
                     }
                 }
                 b'[' => {
@@ -378,7 +398,10 @@ impl<'a> SmilesParser<'a> {
                 elem_str.push(c as char);
                 self.advance();
                 if let Some(nc) = self.peek() {
-                    if nc.is_ascii_lowercase() && c.is_ascii_uppercase() {
+                    if nc.is_ascii_lowercase()
+                        && (c.is_ascii_uppercase()
+                            || matches!((c, nc), (b's', b'e') | (b'a', b's') | (b't', b'e')))
+                    {
                         elem_str.push(nc as char);
                         self.advance();
                     }
@@ -561,6 +584,14 @@ impl<'a> SmilesParser<'a> {
             }
         }
 
+        // Atom-map number: it does not change the molecule.
+        if self.peek() == Some(b':') {
+            self.advance();
+            while self.peek().is_some_and(|c| c.is_ascii_digit()) {
+                self.advance();
+            }
+        }
+
         if self.peek() == Some(b']') {
             self.advance();
         } else {
@@ -587,191 +618,31 @@ impl<'a> SmilesParser<'a> {
         Ok(node)
     }
 
+    /// Add the hydrogens of every atom: the ones written inside the brackets,
+    /// or enough of them to reach the next allowed valence of an unbracketed
+    /// atom.
     fn add_implicit_hydrogens(&mut self) {
-        let n = self.mol.graph.node_count();
         let mut to_add = Vec::new();
-
-        for i in 0..n {
-            let ni = NodeIndex::new(i);
+        for ni in self.mol.graph.node_indices() {
             let atom = &self.mol.graph[ni];
-            if atom.element == 1 || atom.element == 0 {
+            if atom.no_implicit_h {
+                to_add.push((ni, atom.explicit_h));
                 continue;
-            } // H or dummy
-
-            let mut current_valents = 0;
-            let mut double_bonds = 0;
-            let mut double_bonds_to_oxygen = 0;
-            let mut triple_bonds = 0;
-            let mut aromatic_bonds = 0;
-            let mut degree = 0usize;
-
-            for edge in self.mol.graph.edges(ni) {
-                degree += 1;
-                match edge.weight().order {
-                    BondOrder::Single => {
-                        current_valents += 1;
-                    }
-                    BondOrder::Double => {
-                        current_valents += 2;
-                        double_bonds += 1;
-                        let nb = if edge.source() == ni {
-                            edge.target()
-                        } else {
-                            edge.source()
-                        };
-                        if self.mol.graph[nb].element == 8 {
-                            double_bonds_to_oxygen += 1;
-                        }
-                    }
-                    BondOrder::Triple => {
-                        current_valents += 3;
-                        triple_bonds += 1;
-                    }
-                    BondOrder::Aromatic => {
-                        current_valents += 1;
-                        aromatic_bonds += 1;
-                    }
-                    _ => {
-                        current_valents += 1;
-                    }
-                };
             }
-
-            // Fix hybridization for non-aromatics based on exact bond types
-            if aromatic_bonds == 0 {
-                let elem = atom.element;
-                let actual_hybridization = if elem == 16 || elem == 15 {
-                    // Hypervalent S/P (matches RDKit): X=O systems with more
-                    // than two neighbours (sulfoxide/sulfone/sulfate,
-                    // phosphine oxide/phosphate) are SP3; X with two
-                    // neighbours and X=O bonds is SP2 (SO2); a single
-                    // X=C/X=S double bond is SP2.
-                    if double_bonds_to_oxygen > 0 {
-                        if degree > 2 {
-                            Hybridization::SP3
-                        } else {
-                            Hybridization::SP2
-                        }
-                    } else if double_bonds == 1 {
-                        Hybridization::SP2
-                    } else {
-                        Hybridization::SP3
-                    }
-                } else if elem == 5 {
-                    // Boron: trigonal (three neighbours) is SP2, tetrahedral
-                    // (four neighbours, e.g. BH4-) is SP3.
-                    if degree >= 4 {
-                        Hybridization::SP3
-                    } else {
-                        Hybridization::SP2
-                    }
-                } else if triple_bonds > 0 || double_bonds > 1 {
-                    Hybridization::SP
-                } else if double_bonds == 1 {
-                    Hybridization::SP2
-                } else {
-                    // Lone-pair donors (N, O) adopt SP2 next to a C/N pi system
-                    // (amide N, ester/carboxylate O). Multiple bonds on
-                    // hypervalent centres (P, S) do not propagate conjugation.
-                    let is_conjugated = if (elem == 7 || elem == 8) && double_bonds == 0 {
-                        self.mol.graph.neighbors(ni).any(|nb| {
-                            let nb_elem = self.mol.graph[nb].element;
-                            if nb_elem == 15 || nb_elem == 16 {
-                                return false;
-                            }
-                            self.mol.graph.edges(nb).any(|e| {
-                                matches!(e.weight().order, BondOrder::Double | BondOrder::Aromatic)
-                            })
-                        })
-                    } else {
-                        false
-                    };
-                    if is_conjugated {
-                        Hybridization::SP2
-                    } else {
-                        Hybridization::SP3
-                    }
-                };
-
-                if let Some(atom_mut) = self.mol.graph.node_weight_mut(ni) {
-                    atom_mut.hybridization = actual_hybridization;
-                }
-            } else if let Some(atom_mut) = self.mol.graph.node_weight_mut(ni) {
-                atom_mut.hybridization = Hybridization::SP2;
-            }
-
-            let atom = &self.mol.graph[ni];
-            // If it's aromatic, an uncharged Carbon expects 3 bonds normally (2 from ring, 1 external or 1 H).
-            let target_val = match atom.element {
-                5 => 3, // B
-                6 => 4, // C
-                7 => {
-                    if atom.formal_charge == 1 {
-                        4
-                    } else {
-                        3
-                    }
-                } // N
-                8 => {
-                    if atom.formal_charge == 1 {
-                        3
-                    } else {
-                        2
-                    }
-                } // O
-                9 | 17 | 35 | 53 => 1, // Halogens
-                14 => 4, // Si
-                15 => 3, // P
-                16 => 2, // S
-                32 => 4, // Ge
-                33 => 3, // As
-                34 => 2, // Se
-                50 => 4, // Sn
-                51 => 3, // Sb
-                52 => 2, // Te
-                _ => 0,
-            };
-
-            let mut h_needed = target_val - current_valents - atom.formal_charge.abs() as i32;
-
-            if atom.hybridization == Hybridization::SP2 && atom.element == 6 {
-                // simple aromatic C checks
-                let aromatic_bonds = self
-                    .mol
-                    .graph
-                    .edges(ni)
-                    .filter(|e| e.weight().order == BondOrder::Aromatic)
-                    .count();
-                if aromatic_bonds == 2 {
-                    h_needed = 1 - (current_valents - 2); // 1 H max on a standard aromatic carbon in a ring
-                } else if aromatic_bonds == 3 {
-                    h_needed = 0; // Bridgehead aromatic carbon
-                }
-            }
-
-            // Bare aromatic nitrogen (lowercase 'n', no bracket/explicit H) is pyridine-type:
-            // lone pair NOT in pi system, only 2 bonds needed → 0 implicit H.
-            // [nH] form has explicit_h > 0 and keeps its H (pyrrole-type).
-            if aromatic_bonds > 0 && atom.element == 7 && atom.explicit_h == 0 {
-                h_needed = 0;
-            }
-
-            // Bracket atoms ([...]) carry exactly the hydrogens written inside
-            // the brackets; unbracketed atoms take valence-derived implicit H.
-            let total_h_for_this_atom = if atom.no_implicit_h {
-                atom.explicit_h as i32
-            } else {
-                atom.explicit_h as i32
-                    + if h_needed - (atom.explicit_h as i32) > 0 {
-                        h_needed - (atom.explicit_h as i32)
-                    } else {
-                        0
-                    }
-            };
-
-            if total_h_for_this_atom > 0 {
-                to_add.push((ni, total_h_for_this_atom as u8));
-            }
+            let used: u8 = self
+                .mol
+                .graph
+                .edges(ni)
+                .map(|edge| match edge.weight().order {
+                    BondOrder::Double => 2,
+                    BondOrder::Triple => 3,
+                    _ => 1,
+                })
+                .sum();
+            // The parser marks aromatic (lowercase) atoms as sp².
+            let aromatic = atom.hybridization == Hybridization::SP2;
+            let hydrogens = implicit_hydrogens(atom.element, used, aromatic);
+            to_add.push((ni, hydrogens));
         }
 
         // Add all hydrogens sequentially
@@ -803,6 +674,7 @@ impl<'a> SmilesParser<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use petgraph::visit::EdgeRef;
 
     #[test]
     fn test_unclosed_ring_is_rejected() {
@@ -889,5 +761,62 @@ mod tests {
                 .all(|i| filtered.graph[i].element != 17),
             "from_smiles drops the smallest fragment by design"
         );
+    }
+
+    fn formula(smiles: &str) -> std::collections::BTreeMap<u8, usize> {
+        let mut counts = std::collections::BTreeMap::new();
+        for atom in Molecule::from_smiles(smiles).unwrap().graph.node_weights() {
+            *counts.entry(atom.element).or_insert(0) += 1;
+        }
+        counts
+    }
+
+    #[test]
+    fn kekule_and_aromatic_input_give_the_same_graph() {
+        for (kekule, aromatic) in [
+            ("C1=COC=C1", "c1cocc1"),
+            ("C1=CC=C2C(=C1)C=CN2", "c1ccc2c(c1)cc[nH]2"),
+            ("CN1C=NC2=C1C(=O)N(C(=O)N2C)C", "Cn1cnc2c1c(=O)n(c(=O)n2C)C"),
+        ] {
+            let a = Molecule::from_smiles(kekule).unwrap();
+            let b = Molecule::from_smiles(aromatic).unwrap();
+            let bonds = |m: &Molecule| {
+                let mut list: Vec<_> = m
+                    .graph
+                    .edge_references()
+                    .map(|e| {
+                        let (i, j) = (e.source().index(), e.target().index());
+                        (i.min(j), i.max(j), format!("{:?}", e.weight().order))
+                    })
+                    .collect();
+                list.sort();
+                list
+            };
+            assert_eq!(bonds(&a), bonds(&b), "{kekule}");
+            for (x, y) in a.graph.node_weights().zip(b.graph.node_weights()) {
+                assert_eq!((x.element, &x.hybridization), (y.element, &y.hybridization));
+            }
+        }
+    }
+
+    #[test]
+    fn hypervalent_atoms_take_the_next_valence() {
+        assert_eq!(formula("CS(=O)")[&1], 4); // CH3-S(=O)H
+        assert_eq!(formula("CP(=O)O")[&1], 5); // CH3-PH(=O)-OH
+        assert!(!formula("FS(F)(F)(F)(F)F").contains_key(&1));
+        assert_eq!(formula("c1ccpcc1")[&1], 5);
+    }
+
+    #[test]
+    fn ring_number_zero_closes_a_ring() {
+        let mol = Molecule::from_smiles("C0CCCCC0").unwrap();
+        assert_eq!(mol.graph.edge_count(), 18);
+        assert!(Molecule::from_smiles("C%1CC").is_err());
+    }
+
+    #[test]
+    fn aromatic_selenium_and_atom_maps_are_read() {
+        assert_eq!(formula("c1cc[se]c1"), formula("C1=C[Se]C=C1"));
+        assert_eq!(formula("[CH3:1][OH:2]"), formula("CO"));
     }
 }

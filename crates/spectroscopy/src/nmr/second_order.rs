@@ -148,26 +148,23 @@ impl SpinSystem {
         }
 
         let eigen = SymmetricEigen::new(h);
-        let dim_f = dim as f64;
 
-        // Single-quantum transitions: |ΔM| = 1, with the intensity
-        // |⟨f|Σ_k I_x,k|i⟩|². I_x = ½ (I_+ + I_-).
+        // Single-quantum absorption lines: a line belongs to the pair (f, i)
+        // with M_f = M_i + 1 and sits at E_f − E_i, which is negative for a spin
+        // on the low-frequency side of the carrier. ⟨f|I₊|i⟩ selects exactly
+        // that direction, so no line is counted twice and none is dropped. The
+        // intensity |⟨f|I_x|i⟩|² is ¼ |⟨f|I₊|i⟩|².
         let mut lines = Vec::new();
         for f in 0..dim {
             for i in 0..dim {
-                let m_f = state_magnetization(f, n);
-                let m_i = state_magnetization(i, n);
-                if (m_f - m_i).abs() < 0.5 {
-                    continue;
-                }
-                // ⟨f|I_x|i⟩ = Σ_s Σ_k ½ c_f(s ⊕ k) c_i(s).
+                // I₊ turns a β spin (bit set) into α (bit clear).
                 let mut amplitude = 0.0;
                 for s in 0..dim {
                     let c_i = eigen.eigenvectors[(s, i)];
                     if c_i.abs() < 1e-14 {
                         continue;
                     }
-                    for k in 0..n {
+                    for k in (0..n).filter(|k| s & (1 << k) != 0) {
                         amplitude += 0.5 * eigen.eigenvectors[(s ^ (1 << k), f)] * c_i;
                     }
                 }
@@ -181,10 +178,6 @@ impl SpinSystem {
                 });
             }
         }
-        let _ = dim_f;
-        // Fold negative frequencies (they mirror the positive branch for
-        // Hermitian single-quantum transitions) and merge near-degenerate lines.
-        lines.retain(|l| l.frequency_hz > 0.0);
         lines.sort_by(|a, b| {
             a.frequency_hz
                 .partial_cmp(&b.frequency_hz)
@@ -208,15 +201,6 @@ impl SpinSystem {
         }
         merged
     }
-}
-
-/// Total magnetization `Σ m_i` of a product state (α = +½, β = −½).
-fn state_magnetization(state: usize, n: usize) -> f64 {
-    let mut m = 0.0;
-    for k in 0..n {
-        m += if state & (1 << k) == 0 { 0.5 } else { -0.5 };
-    }
-    m
 }
 
 /// Closed-form AB spectrum (two spins): line positions and intensities.
@@ -303,6 +287,21 @@ mod tests {
                 e.intensity,
                 r.intensity
             );
+        }
+    }
+
+    /// Shifts are offsets from the carrier, so they can have either sign.
+    #[test]
+    fn negative_offsets_keep_their_sign() {
+        let coupling = vec![vec![0.0, 10.0], vec![10.0, 0.0]];
+        for (a, b) in [(-60.0, -100.0), (30.0, -40.0)] {
+            let exact = SpinSystem::new(vec![a, b], coupling.clone()).exact_spectrum();
+            let reference = ab_reference(a, b, 10.0);
+            assert_eq!(exact.len(), 4, "{exact:?}");
+            for (e, r) in exact.iter().zip(&reference) {
+                assert!((e.frequency_hz - r.frequency_hz).abs() < 1e-8);
+                assert!((e.intensity - r.intensity).abs() < 1e-8);
+            }
         }
     }
 

@@ -96,8 +96,27 @@ pub fn detect_features(
             }
         }
 
-        // H-bond acceptor: N, O with lone pairs
-        if z == 7 || z == 8 {
+        // Nitrogen whose lone pair is delocalised (amide, aniline, pyrrole-type,
+        // nitro or quaternary) neither accepts H-bonds nor is basic.
+        let n_lone_pair_free = z == 7 && {
+            let is_arom = |k: usize| aromatic_atoms.get(k).copied().unwrap_or(false);
+            let acyl_or_aryl_neighbour = adj[i].iter().any(|&(nb, ord)| {
+                is_arom(nb)
+                    || (ord == 1
+                        && adj[nb]
+                            .iter()
+                            .any(|&(k, o)| o == 2 && k != i && matches!(elements[k], 8 | 16 | 7)))
+            });
+            let pi_bonded = adj[i].iter().any(|&(_, ord)| ord > 1);
+            let pyrrole_like = is_arom(i) && adj[i].len() >= 3;
+            acyl_or_aryl_neighbour
+                || pyrrole_like
+                || adj[i].len() > 3
+                || (pi_bonded && adj[i].len() > 2)
+        };
+
+        // H-bond acceptor: O, and N with an available lone pair.
+        if z == 8 || (z == 7 && !n_lone_pair_free) {
             features.push(PharmFeature {
                 feature_type: PharmFeatureType::HBondAcceptor,
                 atom_indices: vec![i],
@@ -105,19 +124,13 @@ pub fn detect_features(
             });
         }
 
-        // Positive ionizable: primary, secondary, tertiary amines
-        if z == 7 {
-            let heavy_neighbors = adj[i].iter().filter(|&&(nb, _)| elements[nb] != 1).count();
-            if heavy_neighbors <= 3 {
-                let has_h = adj[i].iter().any(|&(nb, _)| elements[nb] == 1);
-                if has_h {
-                    features.push(PharmFeature {
-                        feature_type: PharmFeatureType::Positive,
-                        atom_indices: vec![i],
-                        centroid,
-                    });
-                }
-            }
+        // Positive ionizable: basic sp3 amines (primary, secondary, tertiary).
+        if z == 7 && !n_lone_pair_free && adj[i].iter().all(|&(_, ord)| ord == 1) {
+            features.push(PharmFeature {
+                feature_type: PharmFeatureType::Positive,
+                atom_indices: vec![i],
+                centroid,
+            });
         }
 
         // Negative ionizable: carboxylate O, phosphate O, sulfonate O
@@ -309,6 +322,46 @@ mod tests {
             .any(|f| f.feature_type == PharmFeatureType::HBondAcceptor);
         assert!(has_hbd, "Ethanol should have an H-bond donor");
         assert!(has_hba, "Ethanol should have an H-bond acceptor");
+    }
+
+    #[test]
+    fn amide_nitrogen_is_neither_acceptor_nor_basic() {
+        let count = |features: &[PharmFeature], kind: PharmFeatureType, atom: usize| {
+            features
+                .iter()
+                .filter(|f| f.feature_type == kind && f.atom_indices == vec![atom])
+                .count()
+        };
+        // Acetamide CC(=O)N and methylamine CN, hydrogens explicit.
+        let amide_el = [6u8, 6, 8, 7, 1, 1, 1, 1, 1];
+        let amide_bonds = [
+            (0, 1, 1u8),
+            (1, 2, 2),
+            (1, 3, 1),
+            (0, 4, 1),
+            (0, 5, 1),
+            (0, 6, 1),
+            (3, 7, 1),
+            (3, 8, 1),
+        ];
+        let f = detect_features(&amide_el, &amide_bonds, &[], &[]);
+        assert_eq!(count(&f, PharmFeatureType::HBondAcceptor, 3), 0);
+        assert_eq!(count(&f, PharmFeatureType::Positive, 3), 0);
+        assert_eq!(count(&f, PharmFeatureType::HBondAcceptor, 2), 1);
+        assert_eq!(count(&f, PharmFeatureType::HBondDonor, 3), 1);
+
+        let amine_el = [6u8, 7, 1, 1, 1, 1, 1];
+        let amine_bonds = [
+            (0, 1, 1u8),
+            (0, 2, 1),
+            (0, 3, 1),
+            (0, 4, 1),
+            (1, 5, 1),
+            (1, 6, 1),
+        ];
+        let f = detect_features(&amine_el, &amine_bonds, &[], &[]);
+        assert_eq!(count(&f, PharmFeatureType::HBondAcceptor, 1), 1);
+        assert_eq!(count(&f, PharmFeatureType::Positive, 1), 1);
     }
 
     #[test]

@@ -311,6 +311,32 @@ fn distance(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    /// UHF/STO-3G water in the field of two point charges equals PySCF's
+    /// `qmmm.mm_charge` total energy (electrons and nuclei interacting with the
+    /// charges) to 1e-7 Ha.
+    #[test]
+    fn electrostatic_embedding_matches_pyscf() {
+        let system = QmMmSystem {
+            qm_elements: vec![8, 1, 1],
+            qm_positions: vec![
+                [0.0, 0.0, 0.117],
+                [0.0, 0.757, -0.469],
+                [0.0, -0.757, -0.469],
+            ],
+            mm_elements: vec![1, 1],
+            mm_positions: vec![[2.5, 0.3, 0.4], [-3.0, 1.0, -1.0]],
+            mm_charges: vec![0.8, -0.5],
+        };
+        let config = QmMmConfig {
+            embedding: QmMmEmbedding::Electrostatic,
+            ..Default::default()
+        };
+        let result = compute_qmmm_energy(&system, &config).unwrap();
+        let total_ha =
+            (result.qm_energy_kcal_mol + result.qm_mm_energy_kcal_mol) / HARTREE_TO_KCAL_MOL;
+        assert!((total_ha - (-74.9735017473933)).abs() < 1e-7, "{total_ha}");
+    }
+
     use super::*;
 
     fn water_system() -> QmMmSystem {

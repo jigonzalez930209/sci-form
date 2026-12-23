@@ -6,6 +6,63 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## v3.2.0 - 2026-12-23 - correctness review
+
+Fixes found by auditing the calculation algorithms; each has a regression test,
+and each was reproduced as a failure against v3.1.0. Validation figures and docs
+tables were regenerated from the fixed code (`reports/validation/summary.json`).
+This is a minor release: no public function or type was removed.
+
+### Behaviour changes
+
+- `Mmff94AtomType` is now one variant per official MMFF94 type (discriminant =
+  official number); the typer follows RDKit and covers the whole table. The
+  twelve names that no longer exist (`HIM`, `HNR`, `HP`, `HaP`, `NPl`, `NPl3`,
+  `NR2`, `NdOx`, `O5`, `ON2`, `SdO`, `Sthi`) remain as deprecated associated
+  constants that resolve to the official type each one documented. The numeric
+  value of a few old variants changed because it never matched the MMFF94 table.
+  `functionals::svwn::svwn_spin` is kept as a deprecated wrapper over the exact
+  spin-resolved `functionals::spin::svwn_spin`.
+- The MMFF94 out-of-plane term was about 3283 times too small (radians
+  multiplied by an extra (π/180)², sin χ not divided by the bond length).
+- SMILES parsing now sanitizes: aromaticity, conjugation and hybridization are
+  perceived as RDKit does, so Kekulé input comes back aromatic. Nitro, N-oxide
+  and halogen oxoacids are charge separated. Canonical SMILES is documented as
+  non-isomeric. Sulfoxides and sulfonium centres are stereocentres.
+- PM3 rejects radicals (odd electron counts); ROHF is self-consistent; `solve_xtb`
+  delegates to GFN2; EHT gaps changed (the old values were not converged).
+- Real OBC-II Born radii for GB/ALPB (F84 tolerance 4.0 to 5.0 kcal/mol, worst
+  case urea 4.23).
+- DFT: the "Lebedev" 302-point rule was a Fibonacci spiral. The 50, 302 and 590
+  point rules are now genuine Lebedev-Laikov rules and `GridQuality` uses
+  50/110/302/590 angular points (was 6/26/110/302); open-shell energies no
+  longer depend on the molecular orientation. `solve_ks_dft` retries with damping
+  when the SCF oscillates and restarts from the aufbau density when it settles
+  on an excited occupation.
+- ML: default `SymmetryFunctionParams` no longer repeat each feature 16 and 4
+  times; the descriptor is documented as element-blind.
+- HF-3c: new `solve_hf3c_with_basis` and `Hf3cBasis::{Sto3g, Minix}`. STO-3G stays the
+  default of `solve_hf3c`; `Minix` is the basis of the published method ([2s1p] for
+  C-F, [3s2p1d] with Cartesian d for P-Cl), validated against PySCF to 2e-7 Ha.
+- ALPB/GB: `BornRadiiSet::{Obc2, Cosmo}` and `compute_alpb_solvation_with_radii`; the
+  F84 gate against tblite now uses tblite's own (COSMO) radii and charges, at
+  2e-3 kcal/mol instead of 5.0. `try_build_uff_force_field` rejects elements without a
+  UFF type. `apply_smirks_all_sites` returns one product per match site. The RDF
+  descriptor is no longer divided by 4 pi r^2 (it diverged at small r), geminal
+  couplings depend on the carbon hybridisation, and `fsp3`, HBA/HBD and positive
+  ionisable pharmacophore features were corrected.
+- GPU: the native path compiled again (feature wiring); `smooth_bounds_gpu` is
+  deprecated.
+- Additive API: `Thermochemistry::entropy_trans_rot_cal`, `LiveMolecularSystem::degrees_of_freedom`,
+  `ShellType::D` and the new `Mmff94AtomType` variants. Code that builds these structs
+  with a literal, or matches the enum exhaustively, needs the new field or arm.
+
+### Known gaps
+
+- CIP rules 3 to 5 (pseudoasymmetric inositols) are unsupported.
+- Tests that depend on an arbitrary H2O2 geometry no longer use it for KS-DFT
+  (PySCF does not converge on it either).
+
 ## v3.1.0 - 2026-12-06
 
 ### ANI-2x with trained weights

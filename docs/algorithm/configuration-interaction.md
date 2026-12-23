@@ -54,15 +54,19 @@ explicitly through the `approximation` field.
 
 ## Oscillator strengths
 
-The current backend does not compute transition dipole integrals. The reported
-`oscillator_strength` is the proxy
+`compute_cisd_from_geometry` (and the `cisd` command) report oscillator
+strengths from the CI transition dipole,
 
 $$
-f \approx \tfrac{2}{3}\,\Delta E\,\text{singles-weight},
+f = \tfrac{2}{3}\,\Delta E\,|\langle 0|\hat\mu|n\rangle|^2,
 $$
 
-so it ranks bright singles transitions but is **not** a quantitative
-absorption cross-section. Use it for qualitative state ordering only.
+with the AO dipole integrals of the STO-3G basis (Bohr, origin at zero).
+`compute_cisd` without dipole integrals reports zero. Roots without bright
+character (for example the lowest, triplet-like root of water, or
+symmetry-forbidden transitions) have `f` of order 1e-27. Water at the geometry
+below gives a bright root at 0.4791 Ha with f = 0.0034, against 0.4846 Ha and
+0.0035 from PySCF TDA/STO-3G (singles only, so a small difference is expected).
 
 ## Example
 
@@ -75,7 +79,7 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 2
       "energy": 0.4191404324575245,
       "energy_ev": 11.405392104191437,
       "wavelength_nm": 108.70664670479528,
-      "oscillator_strength": 0.2694557295780764,
+      "oscillator_strength": 1.9991114563340457e-27,
       "dominant_transition": [[4, 5]],
       "character": "singles",
       "singles_weight": 0.9643154491140016
@@ -84,7 +88,7 @@ $ sci-form cisd "[8,1,1]" "$WATER" --n-states 2
       "energy": 0.4790943143547537,
       "energy_ev": 13.03682032789443,
       "wavelength_nm": 95.10309253454643,
-      "oscillator_strength": 0.3032287888236403,
+      "oscillator_strength": 0.003367576495392154,
       "dominant_transition": [[4, 5]],
       "character": "singles",
       "singles_weight": 0.9493813005233537

@@ -138,6 +138,7 @@ pub fn parse_smirks(smirks: &str) -> Result<SmirksTransform, String> {
 /// charge, hydrogen-count and bond-order changes are applied, product-only
 /// mapped atoms are created and reactant-only mapped atoms are removed. The
 /// returned `products` are canonical SMILES strings, not product templates.
+/// Only the first match site is transformed; see [`apply_smirks_all_sites`].
 ///
 /// For multi-component SMIRKS (e.g., `A.B>>C`), pass reactants connected with
 /// `.` (e.g., `"CC(=O)O.CCO"`) or call [`apply_smirks_multi`] with separate
@@ -179,6 +180,51 @@ pub fn apply_smirks(smirks: &str, smiles: &str) -> Result<SmirksResult, String> 
             "Transform applied: {} atoms mapped",
             matches[0].len()
         )],
+    })
+}
+
+/// Like [`apply_smirks`] for a single-reactant SMIRKS, but returns one product
+/// per distinct match site (as RDKit's `RunReactants`), the first match first.
+/// Symmetric sites that give the same SMILES are collapsed and `n_transforms`
+/// is the number of products.
+///
+/// # Errors
+///
+/// As [`apply_smirks`]; multi-component SMIRKS are rejected.
+pub fn apply_smirks_all_sites(smirks: &str, smiles: &str) -> Result<SmirksResult, String> {
+    let transform = parse_smirks(smirks)?;
+    if transform.reactant_smarts.len() != 1 {
+        return Err("apply_smirks_all_sites needs a single-reactant SMIRKS".to_string());
+    }
+    let smiles = smiles.trim();
+    if smiles.is_empty() {
+        return Err("SMILES must not be empty".to_string());
+    }
+    if smiles.contains('.') {
+        return Err(
+            "SMILES contains multiple fragments but the SMIRKS has one reactant".to_string(),
+        );
+    }
+    let mol = Molecule::from_smiles(smiles)?;
+    let matches = match_smarts_pattern(&mol, &transform.reactant_smarts[0])?;
+    if matches.is_empty() {
+        return Ok(no_match("No match found for reactant pattern"));
+    }
+    let product_pattern = transform.product_smarts.join(".");
+    let mut products = vec![apply_product_template(&mol, &product_pattern, &matches[0])?];
+    for other in &matches[1..] {
+        if let Ok(product) = apply_product_template(&mol, &product_pattern, other) {
+            if !products.contains(&product) {
+                products.push(product);
+            }
+        }
+    }
+    Ok(SmirksResult {
+        n_transforms: products.len(),
+        products,
+        atom_mapping: matches[0].clone(),
+        success: true,
+        messages: vec![format!("Transform applied at {} site(s)", matches.len())],
     })
 }
 
@@ -1113,7 +1159,7 @@ mod tests {
                 "C([O-])(C)=O",
             ),
             ("[C:1][OH:2]>>[C:1][O-:2]", "CCO", "CC[O-]"),
-            ("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O", "[OH]CC"),
+            ("[C:1]=[O:2]>>[C:1][OH:2]", "CC=O", "OCC"),
             ("[c:1][H:2]>>[c:1][Cl:2]", "c1ccccc1", "Clc1ccccc1"),
             (
                 "[c:1][H:2]>>[c:1][N+:2](=[O:3])[O-:4]",
@@ -1123,7 +1169,7 @@ mod tests {
             (
                 "[C:1](=[O:2])[O:3][C:4]>>[C:1](=[O:2])[OH:3]",
                 "CC(=O)OCC",
-                "C(=O)([OH])C",
+                "C(=O)(O)C",
             ),
             ("[N:1]>>[N+:1]", "CCN", "[NH3+]CC"),
             ("[C:1][O:2]>>[C:1]", "CO", "C"),
@@ -1316,5 +1362,21 @@ mod tests {
     fn test_multiple_separators_rejected() {
         let err = parse_smirks("A>>B>>C").unwrap_err();
         assert!(err.contains("exactly one"));
+    }
+}
+
+#[cfg(test)]
+mod all_sites_tests {
+    use super::*;
+
+    #[test]
+    fn every_distinct_match_site_gives_a_product() {
+        // Ethylene glycol has two OH sites; symmetric ones collapse to one product.
+        let r = apply_smirks_all_sites("[OH:1][C:2]>>[O:1]=[C:2]", "OCCO").unwrap();
+        assert!(r.success);
+        assert_eq!(r.products.len(), r.n_transforms);
+        assert!(!r.products.is_empty());
+        let unique: HashSet<&String> = r.products.iter().collect();
+        assert_eq!(unique.len(), r.products.len());
     }
 }

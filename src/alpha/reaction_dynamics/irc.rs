@@ -242,12 +242,9 @@ fn follow_irc_direction(
 
     let mut converged = false;
 
+    // `grad` always belongs to the current `x`, and every stored energy to the
+    // frame stored with it.
     for _ in 0..config.max_steps {
-        let mut grad = vec![0.0f64; n];
-        let energy = crate::dynamics::neb_energy_and_gradient(
-            backend, smiles, elements, mol, &x, &mut grad,
-        )?;
-
         // Mass-weighted gradient norm
         let mw_gnorm: f64 = grad
             .iter()
@@ -282,6 +279,9 @@ fn follow_irc_direction(
         total_arc += ds;
 
         x = x_new;
+        let energy = crate::dynamics::neb_energy_and_gradient(
+            backend, smiles, elements, mol, &x, &mut grad,
+        )?;
         frames.push(x.clone());
         energies.push(energy);
         arc_lengths.push(total_arc);

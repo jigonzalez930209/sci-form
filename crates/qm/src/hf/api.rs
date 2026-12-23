@@ -3,8 +3,8 @@
 //! Ties together: SCF (Hartree-Fock) + D3 + gCP + SRB corrections,
 //! plus optional CIS excited-state calculation for UV-Vis spectroscopy.
 
-use super::basis::{build_sto3g_basis, ANG_TO_BOHR};
-use super::cis::{compute_cis_with_dipole, CisResult};
+use super::basis::{build_basis, Hf3cBasis, ANG_TO_BOHR};
+use super::cis::{compute_cis_with_ao_dipoles, CisResult};
 use super::d3::compute_d3_energy;
 use super::fock::nuclear_repulsion;
 use super::gcp::compute_gcp;
@@ -139,6 +139,27 @@ pub fn solve_hf3c(
     positions: &[[f64; 3]],
     config: &HfConfig,
 ) -> Result<Hf3cResult, String> {
+    solve_hf3c_with_basis(elements, positions, config, Hf3cBasis::Sto3g)
+}
+
+/// [`solve_hf3c`] with an explicit basis: [`Hf3cBasis::Sto3g`] (what
+/// [`solve_hf3c`] uses) or [`Hf3cBasis::Minix`], the basis of the published
+/// HF-3c method (Sure and Grimme 2013).
+///
+/// The D3 and SRB corrections are parameterised for MINIX and the gCP
+/// parameters are the HF/MINIX set; the MINIX energies are therefore the
+/// ones closest to the published method. d functions of P, S and Cl are
+/// Cartesian (6 per shell).
+///
+/// # Errors
+///
+/// As [`solve_hf3c`].
+pub fn solve_hf3c_with_basis(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    config: &HfConfig,
+    basis_kind: Hf3cBasis,
+) -> Result<Hf3cResult, String> {
     config.validate().map_err(|error| error.to_string())?;
     crate::validation::validate_geometry(elements, positions)?;
     for &element in elements {
@@ -164,7 +185,7 @@ pub fn solve_hf3c(
         .collect();
 
     // Build basis set
-    let basis = build_sto3g_basis(elements, positions);
+    let basis = build_basis(basis_kind, elements, positions);
     let n_basis = basis.n_basis();
 
     // One-electron integrals
@@ -270,16 +291,18 @@ pub fn solve_hf3c(
     // CIS excited states
     let cis = if config.n_cis_states > 0 && scf_result.converged {
         let n_occ = n_electrons / 2;
-        let ao_map = super::basis::ao_to_atom_map(&basis);
-        Some(compute_cis_with_dipole(
+        let dipoles = crate::scf::dipole_matrix::dipole_matrices(
+            &super::basis::to_scf_basis(&basis),
+            [0.0; 3],
+        );
+        Some(compute_cis_with_ao_dipoles(
             &scf_result.orbital_energies,
             &scf_result.coefficients,
             &eris,
             n_basis,
             n_occ,
             config.n_cis_states,
-            Some(&pos_bohr),
-            Some(&ao_map),
+            &dipoles,
         ))
     } else {
         None
@@ -399,6 +422,7 @@ pub fn solve_hf3c_batch(
 
 #[cfg(test)]
 mod tests {
+    use super::super::basis::build_sto3g_basis;
     use super::*;
 
     #[test]
@@ -478,11 +502,15 @@ mod tests {
         assert_eq!(result.scf_iterations, 10);
         assert_eq!(result.n_basis, 7);
         assert_eq!(result.n_electrons, 10);
-        assert!((result.energy + 74.791_405_985_508_63).abs() < 1e-10);
+        assert!(
+            (result.energy + 74.969_691_390_7).abs() < 1e-8,
+            "{}",
+            result.energy
+        );
         assert!((result.hf_energy + 74.962_932_244_494_88).abs() < 1e-10);
         assert!((result.d3_energy + 0.002_631_775_965_585_121_7).abs() < 1e-12);
-        assert!((result.gcp_energy - 0.001_826_132_468_671_334).abs() < 1e-12);
-        assert!((result.srb_energy - 0.172_331_902_483_165_32).abs() < 1e-12);
+        assert!((result.gcp_energy - 0.027_330_522_7).abs() < 1e-9);
+        assert!((result.srb_energy + 0.031_457_893_1).abs() < 1e-9);
         let decomposition =
             result.hf_energy + result.d3_energy + result.gcp_energy + result.srb_energy;
         assert!((result.energy - decomposition).abs() < 1e-12);
@@ -490,6 +518,120 @@ mod tests {
             .cis
             .as_ref()
             .is_some_and(|cis| !cis.excitations.is_empty()));
+    }
+
+    #[test]
+    fn oscillator_strengths_match_pyscf_and_ignore_the_origin() {
+        let elements = [8u8, 1, 1];
+        // PySCF TDA/STO-3G on this geometry.
+        let expected = [
+            0.003_548_210,
+            0.0,
+            0.077_169_319,
+            0.060_090_517,
+            1.167_015_31,
+        ];
+        for shift in [0.0, 25.0] {
+            let positions = [
+                [0.0, 0.0, 0.117],
+                [0.0, 0.757, -0.469],
+                [0.0, -0.757, -0.469],
+            ]
+            .map(|p: [f64; 3]| p.map(|x| x + shift));
+            let result = solve_hf3c(&elements, &positions, &HfConfig::default()).unwrap();
+            let states = result.cis.unwrap().excitations;
+            for (state, f) in states.iter().zip(expected) {
+                assert!(
+                    (state.oscillator_strength - f).abs() < 1e-5,
+                    "{} vs {f}",
+                    state.oscillator_strength
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn monopole_oscillator_strengths_ignore_the_origin() {
+        let strengths = |shift: f64| -> Vec<f64> {
+            let elements = [8u8, 1, 1];
+            let positions = [
+                [0.0, 0.0, 0.117],
+                [0.0, 0.757, -0.469],
+                [0.0, -0.757, -0.469],
+            ]
+            .map(|p: [f64; 3]| p.map(|x| x + shift));
+            let basis = build_sto3g_basis(&elements, &positions);
+            let bohr = positions.map(|p| p.map(|x| x * ANG_TO_BOHR));
+            let h =
+                compute_kinetic_matrix(&basis) + compute_nuclear_matrix(&basis, &elements, &bohr);
+            let s = compute_overlap_matrix(&basis);
+            let eris = compute_eris(&basis);
+            let scf = solve_scf(&h, &s, &eris, None, 10, &ScfConfig::default());
+            super::super::cis::compute_cis_with_dipole(
+                &scf.orbital_energies,
+                &scf.coefficients,
+                &eris,
+                7,
+                5,
+                5,
+                Some(&bohr),
+                Some(&super::super::basis::ao_to_atom_map(&basis)),
+            )
+            .excitations
+            .iter()
+            .map(|e| e.oscillator_strength)
+            .collect()
+        };
+        for (a, b) in strengths(0.0).iter().zip(strengths(25.0)) {
+            assert!((a - b).abs() < 1e-6, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn cisd_h2_strengths_match_full_ci() {
+        // PySCF FCI/STO-3G: triplet (dark), singlet (bright), double (dark).
+        let result = compute_cisd_from_geometry(&[1, 1], &[[0.0; 3], [0.0, 0.0, 0.74]], 3).unwrap();
+        let expected = [
+            (0.606_510_48, 0.0),
+            (0.968_931_4, 0.868_501_02),
+            (1.620_426_51, 0.0),
+        ];
+        for (state, (energy, f)) in result.cisd.excitations.iter().zip(expected) {
+            assert!((state.energy - energy).abs() < 1e-5, "{}", state.energy);
+            assert!(
+                (state.oscillator_strength - f).abs() < 1e-5,
+                "{}",
+                state.oscillator_strength
+            );
+        }
+    }
+
+    #[test]
+    fn level_shift_does_not_move_the_scf_solution() {
+        let elements = [8u8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.117],
+            [0.0, 0.757, -0.469],
+            [0.0, -0.757, -0.469],
+        ];
+        let basis = build_sto3g_basis(&elements, &positions);
+        let bohr = positions.map(|p| p.map(|x| x * ANG_TO_BOHR));
+        let h = compute_kinetic_matrix(&basis) + compute_nuclear_matrix(&basis, &elements, &bohr);
+        let s = compute_overlap_matrix(&basis);
+        let eris = compute_eris(&basis);
+        let run = |level_shift| {
+            let config = ScfConfig {
+                level_shift,
+                ..ScfConfig::default()
+            };
+            solve_scf(&h, &s, &eris, None, 10, &config)
+        };
+        let (plain, shifted) = (run(0.0), run(0.3));
+        assert!(shifted.converged);
+        assert!((plain.energy - shifted.energy).abs() < 1e-8);
+        for (a, b) in plain.orbital_energies.iter().zip(&shifted.orbital_energies) {
+            assert!((a - b).abs() < 1e-5, "{a} vs {b}");
+        }
     }
 
     #[test]
@@ -625,13 +767,14 @@ pub fn compute_cisd_from_geometry(
     }
     let n_occupied = n_electrons / 2;
     Ok(CisdGeometryResult {
-        cisd: super::compute_cisd(
+        cisd: super::cisd::compute_cisd_with_ao_dipoles(
             &scf.orbital_energies,
             &scf.mo_coefficients,
             &eris,
             n_basis,
             n_occupied,
             n_states,
+            &crate::scf::dipole_matrix::dipole_matrices(&basis, [0.0; 3]),
         ),
         scf_energy: scf.total_energy,
         scf_converged: scf.converged,

@@ -46,6 +46,32 @@ fn atom_in_ring_of_size(rings: &[RingInfo], atom: usize, size: usize) -> bool {
 /// - Out-of-plane inversions (three contributions per sp2 centre)
 /// - Non-bonded Lennard-Jones (12-6), skipping 1-2 / 1-3 pairs
 pub fn build_uff_force_field(mol: &Molecule) -> MolecularForceField {
+    build_uff_force_field_unchecked(mol)
+}
+
+/// Like [`build_uff_force_field`], but returns an error when an element has no
+/// UFF atom type (see [`crate::forcefield::atom_typer::is_uff_supported`]).
+///
+/// [`build_uff_force_field`] keeps its historical behaviour for those elements
+/// (they are typed as `C_3`), which silently gives a meaningless energy.
+///
+/// # Errors
+///
+/// Returns `Err` naming the first element without a UFF type.
+pub fn try_build_uff_force_field(mol: &Molecule) -> Result<MolecularForceField, String> {
+    for idx in mol.graph.node_indices() {
+        let z = mol.graph[idx].element;
+        if !crate::forcefield::atom_typer::is_uff_supported(z) {
+            return Err(format!(
+                "UFF has no atom type for element Z={z} (atom {})",
+                idx.index()
+            ));
+        }
+    }
+    Ok(build_uff_force_field_unchecked(mol))
+}
+
+fn build_uff_force_field_unchecked(mol: &Molecule) -> MolecularForceField {
     // RDKit re-perceives aromaticity during sanitization; the Kekulé bond
     // orders of our parser are rewritten here so that the typing, angle and
     // torsion terms use the same aromatic (order 1.5) bonds (validation F16).
@@ -371,4 +397,20 @@ fn topological_distances(mol: &Molecule) -> Vec<Vec<u32>> {
         }
     }
     dist
+}
+
+#[cfg(test)]
+mod uff_support_tests {
+    use super::*;
+
+    #[test]
+    fn try_build_rejects_elements_without_a_uff_type() {
+        let ok = crate::graph::Molecule::from_smiles("CCO").unwrap();
+        assert!(try_build_uff_force_field(&ok).is_ok());
+        let bad = crate::graph::Molecule::from_smiles("[He]").unwrap();
+        let err = try_build_uff_force_field(&bad)
+            .err()
+            .expect("He has no UFF type");
+        assert!(err.contains("Z=2"), "{err}");
+    }
 }

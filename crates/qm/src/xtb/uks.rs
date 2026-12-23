@@ -27,8 +27,8 @@ use super::gfn1::{
 };
 use super::gfn1_params::{get_gfn1_params, GFN1_GLOBALS, GFN1_NVALENCE};
 use super::gfn2::{
-    build_gfn2_basis_map, compute_coordination_numbers, compute_gfn2_repulsion,
-    compute_halogen_bond_correction, get_fermi_filling,
+    build_gfn2_basis_map, compute_coordination_numbers, compute_gfn2_repulsion, fermi_filling,
+    ELECTRONIC_KT,
 };
 use super::gfn2_params::{self, EV_TO_HARTREE, GAM3_SHELL};
 use super::solver::ANGSTROM_TO_BOHR;
@@ -36,9 +36,6 @@ use super::spin_params::spin_w;
 use super::sto_overlap::sto_multipole_with_ng;
 use crate::hf::d3::{compute_d3_energy_with_params, coordination_numbers_exp, D3Params};
 use nalgebra::DMatrix;
-
-/// Default electronic temperature in Hartree (≈300 K, as in `gfn2`).
-const ELECTRONIC_KT: f64 = 9.500e-4;
 
 /// Euclidean distance between two points already in bohr.
 fn dist_raw(a: &[f64; 3], b: &[f64; 3]) -> f64 {
@@ -69,7 +66,7 @@ pub struct UksResult {
     pub dispersion_energy: f64,
     /// Self-consistent two-body D4 energy (eV, in `electronic_energy`).
     pub dispersion_2_body_energy: f64,
-    /// Halogen bond correction (eV).
+    /// Halogen bond correction (eV). Always zero: GFN2-xTB has no such term.
     pub halogen_bond_energy: f64,
     /// Spin-polarization energy ½ΣmWm (eV, in `electronic_energy`).
     pub spin_energy: f64,
@@ -616,13 +613,13 @@ pub fn solve_gfn2_unrestricted(
             }
             v_spin[sh] = v;
         }
-        // F_α carries −(Vq − ½Vspin), F_β −(Vq + ½Vspin): the majority spin
-        // is lowered (W < 0), as in tblite (V_α = ½(Vq + Vm)).
+        // F_α carries −(Vq − Vspin), F_β −(Vq + Vspin), with Vspin = dE/dm: the majority spin
+        // is lowered (W < 0).
         let mut shifts_a = vec![0.0f64; n_shells];
         let mut shifts_b = vec![0.0f64; n_shells];
         for sh in 0..n_shells {
-            shifts_a[sh] = sh_shifts[sh] - 0.5 * v_spin[sh];
-            shifts_b[sh] = sh_shifts[sh] + 0.5 * v_spin[sh];
+            shifts_a[sh] = sh_shifts[sh] - v_spin[sh];
+            shifts_b[sh] = sh_shifts[sh] + v_spin[sh];
         }
 
         // AES + D4 potentials from TOTAL quantities (as in tblite).
@@ -704,8 +701,8 @@ pub fn solve_gfn2_unrestricted(
         evals_a = ea;
         evals_b = eb;
 
-        let (focc_a, ts_a) = get_fermi_filling(&evals_a, n_alpha, ELECTRONIC_KT);
-        let (focc_b, ts_b) = get_fermi_filling(&evals_b, n_beta, ELECTRONIC_KT);
+        let (focc_a, ts_a) = fermi_filling(&evals_a, n_alpha, ELECTRONIC_KT);
+        let (focc_b, ts_b) = fermi_filling(&evals_b, n_beta, ELECTRONIC_KT);
         let pa = density_from(&ca, &focc_a, n_basis);
         let pb = density_from(&cb, &focc_b, n_basis);
 
@@ -868,8 +865,7 @@ pub fn solve_gfn2_unrestricted(
 
     let e_elec_ha = prev_e_elec;
     let disp_ha = d4_model.get_atm_energy(&pos_bohr);
-    let xb_ha = compute_halogen_bond_correction(elements, positions);
-    let total_ha = e_elec_ha + e_rep + disp_ha + xb_ha;
+    let total_ha = e_elec_ha + e_rep + disp_ha;
 
     // Recompute the spin energy from converged moments for reporting.
     let mut e_spin_rep = 0.0;
@@ -913,7 +909,7 @@ pub fn solve_gfn2_unrestricted(
         repulsive_energy: e_rep * EV_PER_HARTREE,
         dispersion_energy: disp_ha * EV_PER_HARTREE,
         dispersion_2_body_energy: e_d4_2body_ha * EV_PER_HARTREE,
-        halogen_bond_energy: xb_ha * EV_PER_HARTREE,
+        halogen_bond_energy: 0.0,
         spin_energy: e_spin_rep * EV_PER_HARTREE,
         mulliken_charges: atom_charges,
         spin_moments,
@@ -1057,8 +1053,8 @@ pub fn solve_gfn1_unrestricted(
             shells.push(ShellMeta {
                 atom: i,
                 l,
-                hardness: p.hubbard * p.shell_hubbard[sh],
-                ref_occ: if val[sh] { p.refocc[sh] } else { 0.0 },
+                hardness: p.hubbard * p.shell_hubbard[l as usize],
+                ref_occ: if val[sh] { p.refocc[l as usize] } else { 0.0 },
             });
             for ii in 0..nsao(l) {
                 basis_to_shell[basis.shell_ao[i][sh] + ii] = sh_idx;
@@ -1162,19 +1158,19 @@ pub fn solve_gfn1_unrestricted(
             v_spin[sh] = v;
         }
 
-        // F_α/β = H0 − ½S((vsh∓½Vspin + vat) + (…)).
+        // F_α/β = H0 − ½S((vsh∓Vspin + vat) + (…)).
         let mut f_a = DMatrix::zeros(n_basis, n_basis);
         let mut f_b = DMatrix::zeros(n_basis, n_basis);
         for i in 0..n_basis {
             let sh_i = basis_to_shell[i];
             let at_i = basis.funcs[i].0;
-            let via = vsh[sh_i] - 0.5 * v_spin[sh_i] + vat[at_i];
-            let vib = vsh[sh_i] + 0.5 * v_spin[sh_i] + vat[at_i];
+            let via = vsh[sh_i] - v_spin[sh_i] + vat[at_i];
+            let vib = vsh[sh_i] + v_spin[sh_i] + vat[at_i];
             for j in i..n_basis {
                 let sh_j = basis_to_shell[j];
                 let at_j = basis.funcs[j].0;
-                let vja = vsh[sh_j] - 0.5 * v_spin[sh_j] + vat[at_j];
-                let vjb = vsh[sh_j] + 0.5 * v_spin[sh_j] + vat[at_j];
+                let vja = vsh[sh_j] - v_spin[sh_j] + vat[at_j];
+                let vjb = vsh[sh_j] + v_spin[sh_j] + vat[at_j];
                 let fa = h_mat[(i, j)] - 0.5 * s_mat[(i, j)] * (via + vja);
                 let fb = h_mat[(i, j)] - 0.5 * s_mat[(i, j)] * (vib + vjb);
                 f_a[(i, j)] = fa;
@@ -1191,8 +1187,8 @@ pub fn solve_gfn1_unrestricted(
         evals_a = ea;
         evals_b = eb;
 
-        let (focc_a, ts_a) = get_fermi_filling(&evals_a, n_alpha, ELECTRONIC_KT);
-        let (focc_b, ts_b) = get_fermi_filling(&evals_b, n_beta, ELECTRONIC_KT);
+        let (focc_a, ts_a) = fermi_filling(&evals_a, n_alpha, ELECTRONIC_KT);
+        let (focc_b, ts_b) = fermi_filling(&evals_b, n_beta, ELECTRONIC_KT);
         let pa = density_from(&ca, &focc_a, n_basis);
         let pb = density_from(&cb, &focc_b, n_basis);
 
