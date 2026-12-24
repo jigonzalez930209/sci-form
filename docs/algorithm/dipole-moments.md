@@ -54,7 +54,7 @@ $$
 
 - **Nonpolar molecules**: $|\vec{\mu}| \approx 0$ D — symmetric charge distribution (CO₂, CH₄, H₂)
 - **Polar molecules**: $|\vec{\mu}| > 0$ — asymmetric charge distribution
-  - H₂O experiment ≈ 1.85 D; EHT/Mulliken gives ≈ 3.30 D for the
+  - H₂O experiment ≈ 1.85 D; EHT/Mulliken gives ≈ 2.48 D for the
     standard geometry because the minimal basis overestimates the moment
   - HF ≈ 1.83 D experiment
   - NH₃ ≈ 1.47 D experiment
@@ -94,7 +94,7 @@ dropped).
 ```python
 import sci_form
 result = sci_form.compute_dipole([8, 1, 1], coords)
-print(result.magnitude)          # 3.30 D for this EHT water geometry
+print(result.magnitude)          # 2.48 D for this EHT water geometry
 print(result.vector)             # [μx, μy, μz]
 print(result.nuclear_dipole)
 print(result.electronic_dipole)
@@ -109,7 +109,7 @@ const result = JSON.parse(compute_dipole("[8,1,1]", coordsJson));
 
 ## Validation
 
-- **H₂O**: sanity gate 0.3–10 D; EHT/Mulliken gives 3.30 D for the
+- **H₂O**: sanity gate 0.3–10 D; EHT/Mulliken gives 2.48 D for the
   standard geometry, overestimating the 1.85 D experiment.
 - **H₂**: magnitude ≈ 0 D (symmetric).
 - **CH₄**: magnitude ≈ 0 D (tetrahedral symmetry).

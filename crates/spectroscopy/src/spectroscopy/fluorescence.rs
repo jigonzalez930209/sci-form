@@ -238,6 +238,11 @@ pub fn compute_fluorescence_spectrum(
     }
     let window = (config.e_max + config.stokes_ev + 2.0 * config.sigma).max(config.e_max);
     let excitations = collect_stda_excitations(elements, positions, window)?;
+    if excitations.is_empty() {
+        return Err(format!(
+            "No sTDA singlet below {window:.3} eV; raise e_max to include the first excitation"
+        ));
+    }
     let (emitter_index, kasha) = select_emitter(&excitations, config.dark_threshold)?;
     let emitter = &excitations[emitter_index];
     let emission_energy = emitter.energy_ev - config.stokes_ev;
@@ -363,6 +368,19 @@ mod tests {
         assert!(spectrum.radiative_rate_hz.is_finite() && spectrum.radiative_rate_hz > 0.0);
         assert!(spectrum.radiative_lifetime_ns.is_finite());
         assert!(spectrum.notes.iter().any(|n| n.contains("Einstein")));
+    }
+
+    #[test]
+    fn an_empty_window_says_to_raise_e_max() {
+        // The first EHT excitation of water is at 14.55 eV.
+        let water = [
+            [0.0, 0.0, 0.0],
+            [0.9572, 0.0, 0.0],
+            [-0.239987, 0.927297, 0.0],
+        ];
+        let err =
+            compute_fluorescence_spectrum(&[8, 1, 1], &water, &Default::default()).unwrap_err();
+        assert!(err.contains("below 8.500 eV; raise e_max"), "{err}");
     }
 
     fn fake_excitation(energy_ev: f64, oscillator_strength: f64) -> StdaExcitation {

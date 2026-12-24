@@ -210,9 +210,9 @@ Water (`[8,1,1]`, `spacing=0.5 Å`, `padding=2.0 Å`) gives:
 ```text
 dims = [12, 11, 9]  (1188 points)
 origin = [-2.239987, -2.0, -2.0] Å
-first value = -0.02307187804467846 Hartree/e
-minimum = -1.9910324013699727 Hartree/e
-maximum =  2.696800266810882 Hartree/e
+first value = -0.01732937014880641 Hartree/e
+minimum = -1.4954640777633044 Hartree/e
+maximum =  2.0254684020148606 Hartree/e
 ```
 
 The Python default padding (3.0 Å) gives `[16, 15, 13]` (3120 points) and

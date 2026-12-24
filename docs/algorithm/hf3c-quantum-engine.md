@@ -14,7 +14,7 @@ a non-finite engine result; WASM returns `{"error": ...}`.
 
 `sci-form` fully controls its quantum computations without external C++ or Fortran dependencies, implementing every fundamental component of the Hartree-Fock theory cycle from scratch.
 
-<SvgDiagram src="/svg/hf3c-architecture.svg" alt="HF-3c for water from compute_hf3c: integrals, 9-iteration SCF, D3/gCP/SRB corrections and the −74.79141 Ha total." />
+<SvgDiagram src="/svg/hf3c-architecture.svg" alt="HF-3c for water from compute_hf3c: integrals, 10-iteration SCF, D3/gCP/SRB corrections and the −74.96969 Ha total." />
 
 ### 1. Minimal Basis Integral Engine
 The HF-3c pipeline mandates computing exact analytical overlap, kinetic, nuclear attraction, and multi-center electron repulsion integrals (ERIs).

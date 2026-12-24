@@ -58,16 +58,17 @@ The call rejects `sigma <= 0`, non-finite `e_min/e_max`, `e_max <= e_min`,
 negative/NaN `dark_threshold`, invalid broadening names and invalid geometry.
 The Python binding raises `ValueError`; WASM returns `{error}`.
 
-Water at the Python defaults (`σ=0.25`, 0.5–8 eV, 400 points, Gaussian,
-`stokes_ev=0`):
+Water has no EHT excitation inside the default 0.5–8 eV window, so the call fails
+with `No sTDA singlet below 8.500 eV; raise e_max to include the first excitation`.
+With `e_max=20` (`σ=0.25`, 400 points, Gaussian, `stokes_ev=0`):
 
 ```text
 400 grid points
-absorption = emission = 6.871735108809826 eV
-emission wavelength  = 180.42633546954906 nm
-oscillator strength  = 0.012851
-Einstein A           = 26332282.151585586 s⁻¹
-radiative lifetime   = 37.97619948940831 ns
+absorption = emission = 15.21335452140932 eV
+emission wavelength  = 81.49694942395548 nm
+oscillator strength  = 0.165567
+Einstein A           = 1662778788.9119468 s⁻¹
+radiative lifetime   = 0.6014029085939678 ns
 kasha                = false (lowest singlet is dark; lowest bright one emits)
 maximum intensity    = 1.0
 ```

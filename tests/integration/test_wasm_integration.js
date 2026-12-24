@@ -340,10 +340,10 @@ test('GB solvation reports the water energy decomposition', () => {
   ]);
   const r = JSON.parse(wasm.compute_gb_solvation(elements, coords, charges, 78.5, 1.0, 1.4));
   assert(!r.error, `GB error: ${r.error}`);
-  assert(Math.abs(r.electrostatic_energy_kcal_mol + 2.5785634795135834) < 1e-12, 'GB electrostatic');
+  assert(Math.abs(r.electrostatic_energy_kcal_mol + 4.651071419856793) < 1e-12, 'GB electrostatic');
   assert(Math.abs(r.nonpolar_energy_kcal_mol + 8.474218145319718) < 1e-12, 'GB nonpolar');
-  assert(Math.abs(r.total_energy_kcal_mol + 11.052781624833301) < 1e-12, 'GB total');
-  assert(Math.abs(r.born_radii[0] - 1.7556277223840924) < 1e-12, 'GB Born radius');
+  assert(Math.abs(r.total_energy_kcal_mol + 13.12528956517651) < 1e-12, 'GB total');
+  assert(Math.abs(r.born_radii[0] - 1.4749070900158496) < 1e-12, 'GB Born radius');
   assert(r.solvent_dielectric === 78.5 && r.solute_dielectric === 1.0, 'GB dielectrics');
 });
 
@@ -426,13 +426,13 @@ test('Open-shell SCF and the analytical gradients', () => {
   assert(uhf.total_energy < 0, `UHF energy = ${uhf.total_energy}`);
   const rohf = JSON.parse(wasm.compute_rohf(ch3, ch3Coords, 0, 2));
   assert(!rohf.error, `ROHF failed: ${rohf.error}`);
-  assert(Math.abs(rohf.total_energy + 39.066274183948494) < 1e-9, 'ROHF energy');
+  assert(Math.abs(rohf.total_energy + 39.06767794198453) < 1e-9, 'ROHF energy');
   assert(Math.abs(rohf.s2_expectation - 0.75) < 1e-12, 'ROHF S²');
   assert(Math.abs(rohf.spin_contamination) < 1e-12, 'ROHF spin contamination');
   assert(rohf.n_alpha === 5 && rohf.n_beta === 4 && rohf.n_basis === 8, 'ROHF occupations');
-  assert(Math.abs(rohf.homo_energy + 0.05274290209831729) < 1e-12, 'ROHF HOMO/SOMO');
-  assert(Math.abs(rohf.lumo_energy - 0.7230371688184877) < 1e-12, 'ROHF LUMO');
-  assert(Math.abs(rohf.gap_ev - 21.110051151657142) < 1e-9, 'ROHF SOMO-LUMO gap');
+  assert(Math.abs(rohf.homo_energy + 0.0542714273642725) < 1e-12, 'ROHF HOMO/SOMO');
+  assert(Math.abs(rohf.lumo_energy - 0.7230100531661796) < 1e-12, 'ROHF LUMO');
+  assert(Math.abs(rohf.gap_ev - 21.150906588567533) < 1e-9, 'ROHF SOMO-LUMO gap');
   for (const multiplicity of [0, 1, 10, 20]) {
     assert(
       JSON.parse(wasm.compute_uhf(ch3, ch3Coords, 0, multiplicity)).error !== undefined,
@@ -1291,7 +1291,7 @@ test('EHT/UFF fallback reports flattened EHT fields and support', () => {
   const eht = JSON.parse(wasm.compute_eht_or_uff_fallback('C', elements, coords, true));
   assert(!eht.error, `EHT fallback error: ${eht.error}`);
   assert(eht.mode === 'eht' && eht.support_level === 'supported', 'EHT mode/support');
-  assert(Math.abs(eht.gap - 8.6171635221718) < 1e-12, 'EHT fallback gap');
+  assert(Math.abs(eht.gap - 18.660708237493097) < 1e-12, 'EHT fallback gap');
   assert(Array.isArray(eht.energies) && eht.n_electrons > 0, 'flattened EHT fields');
 
   const fallback = JSON.parse(wasm.compute_eht_or_uff_fallback('[Fe]', '[26]', '[0,0,0]', false));
@@ -1321,7 +1321,7 @@ test('compare_methods reports per-row results and rejects invalid geometry', () 
   assert(rows.uff.status === 'success', `UFF row: ${rows.uff.status}`);
   assert(Math.abs(rows.uff.energy_kcal_mol - 0.5300345157442865) < 1e-12, 'UFF energy');
   assert(rows.eht.status === 'success', `EHT row: ${rows.eht.status}`);
-  assert(Math.abs(rows.eht.gap - 8.6171635221718) < 1e-12, 'EHT gap');
+  assert(Math.abs(rows.eht.gap - 18.660708237493097) < 1e-12, 'EHT gap');
 
   assert(
     JSON.parse(wasm.compare_methods('C', '[]', '[]', true)).error !== undefined,
@@ -1414,7 +1414,7 @@ test('CISD water spectrum and n_states validation', () => {
   assert(Math.abs(first.energy - 0.4191404324575245) < 1e-9, 'first excitation energy');
   assert(Math.abs(first.energy_ev - 11.405392104191437) < 1e-9, 'first excitation eV');
   assert(Math.abs(first.wavelength_nm - 108.70664670479528) < 1e-9, 'first wavelength');
-  assert(Math.abs(first.oscillator_strength - 0.2694557295780764) < 1e-9, 'first oscillator');
+  assert(Math.abs(first.oscillator_strength - 1.9991114563340457e-27) < 1e-9, 'first oscillator');
   assert(first.dominant_transition.length === 1 && first.dominant_transition[0][0] === 4, 'transition');
   assert(first.character === 'singles' && Math.abs(first.singles_weight - 0.9643154491140016) < 1e-9, 'character');
 
@@ -1471,9 +1471,9 @@ test('EHT gradient agrees with the Python surface and is translation invariant',
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const g = JSON.parse(wasm.compute_eht_gradient('[8,1,1]', water));
   assert(!g.error, `EHT gradient error: ${g.error}`);
-  assert(Math.abs(g.energy - 92.57766304910245) < 1e-6, 'EHT surface energy');
-  assert(Math.abs(g.rms_gradient - 78.0929862371739) < 1e-6, 'EHT RMS gradient');
-  assert(Math.abs(g.max_gradient - 149.33940221766306) < 1e-6, 'EHT max gradient');
+  assert(Math.abs(g.energy - 88.8240876834233) < 1e-6, 'EHT surface energy');
+  assert(Math.abs(g.rms_gradient - 77.92220313638883) < 1e-6, 'EHT RMS gradient');
+  assert(Math.abs(g.max_gradient - 148.51309806402924) < 1e-6, 'EHT max gradient');
   assert(g.gradients.length === 3, 'one gradient per atom');
   const net = [0, 1, 2].map((axis) =>
     g.gradients.reduce((sum, vector) => sum + vector[axis], 0),
@@ -1524,7 +1524,7 @@ test('Geometry optimizers validate counts and reject non-finite input', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const eht = JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, 3, 0.01, 1e-6, 0.05));
   assert(!eht.error, `EHT optimizer error: ${eht.error}`);
-  assert(Math.abs(eht.energy - 74.44567129866206) < 1e-9, 'EHT optimized energy');
+  assert(Math.abs(eht.energy - 71.21482550679443) < 1e-9, 'EHT optimized energy');
   assert(eht.n_steps === 3 && eht.converged === false, 'EHT iterations');
   assert(eht.positions.length === 3 && eht.energies.length === 4, 'EHT trajectory');
   for (const bad of [-1, 1.5, Number.NaN]) {
@@ -1552,16 +1552,16 @@ test('Population analysis reports Mulliken/Löwdin and odd-electron frontier', (
   const pop = JSON.parse(wasm.compute_population('[8,1,1]', water));
   assert(!pop.error, `population error: ${pop.error}`);
   assert(pop.num_atoms === 3, 'three atoms');
-  assert(Math.abs(pop.mulliken_charges[0] + 1.172140982427667) < 1e-9, 'Mulliken O');
-  assert(Math.abs(pop.mulliken_charges[1] - 0.5860704912138248) < 1e-9, 'Mulliken H');
-  assert(Math.abs(pop.lowdin_charges[0] + 1.0926415761622188) < 1e-9, 'Löwdin O');
-  assert(Math.abs(pop.lowdin_charges[1] - 0.5463207880810946) < 1e-9, 'Löwdin H');
+  assert(Math.abs(pop.mulliken_charges[0] + 0.8804282055563801) < 1e-9, 'Mulliken O');
+  assert(Math.abs(pop.mulliken_charges[1] - 0.4402141027781873) < 1e-9, 'Mulliken H');
+  assert(Math.abs(pop.lowdin_charges[0] + 0.6935431965276626) < 1e-9, 'Löwdin O');
+  assert(Math.abs(pop.lowdin_charges[1] - 0.34677159826382586) < 1e-9, 'Löwdin H');
   assert(Math.abs(pop.total_charge_mulliken) < 1e-9, 'Mulliken charge conservation');
   assert(Math.abs(pop.total_charge_lowdin) < 1e-9, 'Löwdin charge conservation');
   assert(pop.charge_conservation_error < 1e-9, 'charge error');
   assert(Math.abs(pop.homo_energy + 14.800000000000024) < 1e-9, 'HOMO');
-  assert(Math.abs(pop.lumo_energy + 8.43736333327947) < 1e-9, 'LUMO');
-  assert(Math.abs(pop.gap - 6.3626366667205545) < 1e-9, 'gap');
+  assert(Math.abs(pop.lumo_energy + 0.2611896622853143) < 1e-9, 'LUMO');
+  assert(Math.abs(pop.gap - 14.538810337714697) < 1e-9, 'gap');
 
   const eht = JSON.parse(wasm.solve_eht('[5]', '[0,0,0]', 1.75));
   const boron = JSON.parse(wasm.compute_population('[5]', '[0,0,0]'));
@@ -1596,7 +1596,7 @@ test('EEQ charges and energy validate total charge and geometry', () => {
   assert(Math.abs(charges.total_charge) < 1e-12, 'EEQ neutrality');
   const energy = JSON.parse(wasm.compute_eeq_energy('[8,1,1]', water, 0));
   assert(!energy.error, `EEQ energy error: ${energy.error}`);
-  assert(Math.abs(energy.electrostatic_energy + 12.467194851527106) < 1e-9, 'EEQ energy');
+  assert(Math.abs(energy.electrostatic_energy + 3.259414245503457) < 1e-9, 'EEQ energy');
   for (const q of [1.0, -1.0]) {
     const charged = JSON.parse(wasm.compute_eeq_charges('[8,1,1]', water, q));
     const sum = charged.charges.reduce((a, b) => a + b, 0);
@@ -1737,8 +1737,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   const base = 'CC(=O)[O-]';
   const absolute = JSON.parse(wasm.compute_pka(acid, base, 'uhf'));
   assert(Number.isFinite(absolute.pka), `absolute pKa = ${absolute.pka}`);
-  assert(Math.abs(absolute.pka - 115.30183735645225) < 1e-6, 'absolute pKa value');
-  assert(Math.abs(absolute.delta_g_kcal_mol - 157.30018716017366) < 1e-6, 'absolute pKa delta G');
+  assert(Math.abs(absolute.pka - 98.1067577262867) < 1e-6, 'absolute pKa value');
+  assert(Math.abs(absolute.delta_g_kcal_mol - 133.84185114339925) < 1e-6, 'absolute pKa delta G');
   assert(absolute.relative === false, 'absolute cycle');
   const relative = JSON.parse(
     wasm.compute_pka_relative(acid, base, acid, base, 4.76, 'uhf'),
@@ -1764,7 +1764,7 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
     ),
   );
   assert(
-    Math.abs(tfa.pka - 1.802368965303264) < 1e-9,
+    Math.abs(tfa.pka - 1.2928361419781713) < 1e-9,
     `TFA relative pKa = ${tfa.pka}`,
   );
   assert(tfa.reference.pka === 4.76 && Number.isFinite(tfa.reference.delta_g_kcal_mol), 'TFA reference');
@@ -1788,8 +1788,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   );
 
   const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
-  assert(Math.abs(redox.absolute_potential_v + 18.351696206408686) < 1e-6, 'absolute redox potential');
-  assert(Math.abs(redox.potential_vs_reference_v + 22.791696206408687) < 1e-6, 'SHE-relative redox potential');
+  assert(Math.abs(redox.absolute_potential_v + 17.524404841011165) < 1e-6, 'absolute redox potential');
+  assert(Math.abs(redox.potential_vs_reference_v + 21.964404841011167) < 1e-6, 'SHE-relative redox potential');
   assert(
     Math.abs(redox.absolute_potential_v - redox.potential_vs_reference_v - 4.44) < 1e-12,
     'absolute potential differs from the SHE-relative one by exactly 4.44 V',
@@ -2275,7 +2275,7 @@ test('HF-3c custom configuration validates and returns finite terms', () => {
   assert(custom.converged === true, 'water converges');
   assert(custom.scf_iterations === 10, `SCF iterations = ${custom.scf_iterations}`);
   assert(custom.n_basis === 7 && custom.n_electrons === 10, 'basis/electrons');
-  assert(Math.abs(custom.energy - -74.79140598550863) < 1e-10, 'total energy');
+  assert(Math.abs(custom.energy - -74.96969139078661) < 1e-10, 'total energy');
   assert(Math.abs(custom.hf_energy - -74.96293224449488) < 1e-10, 'HF energy');
   assert(
     Math.abs(
@@ -2540,7 +2540,7 @@ test('PBE0 water converges', () => {
   assert(result.method === 'Pbe0', `method = ${result.method}`);
   assert(result.n_electrons === 10 && result.n_basis === 7, 'electron/basis count');
   assert(
-    Math.abs(result.total_energy + 75.2454830117255) < 1e-9,
+    Math.abs(result.total_energy + 75.24554704189438) < 1e-9,
     `energy = ${result.total_energy}`,
   );
   for (const maxIterations of [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -2878,11 +2878,11 @@ test('Dipole reports finite Debye components and validates coordinates', () => {
   const dipole = JSON.parse(wasm.compute_dipole('[8,1,1]', water));
   assert(!dipole.error, `dipole error: ${dipole.error}`);
   assert(dipole.unit === 'Debye', 'unit');
-  assert(Math.abs(dipole.magnitude - 3.2999224236958717) < 1e-12, 'magnitude');
-  assert(Math.abs(dipole.vector[0] - 2.0190582283436163) < 1e-12, 'x component');
-  assert(Math.abs(dipole.vector[1] - 2.610151695394115) < 1e-12, 'y component');
+  assert(Math.abs(dipole.magnitude - 2.478565997753838) < 1e-12, 'magnitude');
+  assert(Math.abs(dipole.vector[0] - 1.5166208649128694) < 1e-12, 'x component');
+  assert(Math.abs(dipole.vector[1] - 1.9603955104346722) < 1e-12, 'y component');
   assert(Math.abs(dipole.nuclear_dipole[0] - 3.4449246537300007) < 1e-12, 'nuclear');
-  assert(Math.abs(dipole.electronic_dipole[0] + 1.4258664253863833) < 1e-12, 'electronic');
+  assert(Math.abs(dipole.electronic_dipole[0] + 1.9283037888171304) < 1e-12, 'electronic');
   assert(
     Math.abs(
       dipole.nuclear_dipole[0] + dipole.electronic_dipole[0] - dipole.vector[0],
@@ -2912,13 +2912,13 @@ test('Reactivity and ML descriptors agree and validate geometry', () => {
   const frontier = JSON.parse(wasm.compute_frontier_descriptors('[8,1,1]', water));
   assert(!frontier.error, `frontier error: ${frontier.error}`);
   assert(Math.abs(frontier.homo_energy + 14.800000000000008) < 1e-12, 'frontier HOMO');
-  assert(Math.abs(frontier.lumo_energy + 8.431381200943433) < 1e-12, 'frontier LUMO');
+  assert(Math.abs(frontier.lumo_energy + 0.24947397393836696) < 1e-12, 'frontier LUMO');
   assert(frontier.num_atoms === 3 && Math.abs(frontier.homo_atom_contributions[0] - 1) < 1e-12, 'frontier contributions');
 
   const fukui = JSON.parse(wasm.compute_fukui_descriptors('[8,1,1]', water));
   assert(!fukui.error, `fukui error: ${fukui.error}`);
   assert(fukui.num_atoms === 3, 'fukui atom count');
-  assert(Math.abs(fukui.f_plus[0] - 0.1873418284999793) < 1e-12, 'fukui f+');
+  assert(Math.abs(fukui.f_plus[0] - 0.34052989078920237) < 1e-12, 'fukui f+');
 
   const ranking = JSON.parse(wasm.compute_reactivity_ranking('[8,1,1]', water));
   assert(!ranking.error, `ranking error: ${ranking.error}`);
@@ -2933,7 +2933,7 @@ test('Reactivity and ML descriptors agree and validate geometry', () => {
   assert(!rdf.error, `RDF error: ${rdf.error}`);
   assert(rdf.radii.length === 128 && rdf.n_pairs === 3, 'RDF grid');
   assert(Math.abs(rdf.radii[0] - 0.046875) < 1e-12, 'RDF first radius');
-  assert(Math.abs(rdf.rdf_unweighted[0] - 7.005398952496741e-35) < 1e-45, 'RDF first value');
+  assert(Math.abs(rdf.rdf_unweighted[0] - 1.9343065328287554e-36) < 1e-45, 'RDF first value');
 
   const ring = Array.from({ length: 10 }, (_, index) => `${(index + 1) * 1.2},0,0`).join(',');
   const hapticity = JSON.parse(wasm.detect_hapticity('[26,6,6,6,6,6,6,6,6,6,6]', `[0,0,0,${ring}]`, ''));
@@ -2976,8 +2976,8 @@ test('EHT validates the Wolfsberg-Helmholtz constant and coordinates', () => {
   assert(!result.error, `EHT error: ${result.error}`);
   assert(result.n_electrons === 8, 'electrons');
   assert(Math.abs(result.homo_energy + 14.800000000000008) < 1e-12, 'HOMO');
-  assert(Math.abs(result.lumo_energy + 8.431381200943433) < 1e-12, 'LUMO');
-  assert(Math.abs(result.gap - 6.368618799056575) < 1e-12, 'gap');
+  assert(Math.abs(result.lumo_energy + 0.24947397393836696) < 1e-12, 'LUMO');
+  assert(Math.abs(result.gap - 14.550526026061634) < 1e-12, 'gap');
   assert(result.homo_index === 3 && result.lumo_index === 4, 'indices');
 
   const defaultK = JSON.parse(wasm.eht_calculate('[8,1,1]', water, 0));
@@ -3484,8 +3484,8 @@ test('DOS reports the full-precision energy grid', () => {
   assert(dos.energies.length === 500 && dos.total_dos.length === 500, 'DOS grid');
   assert(dos.energies[0] === -30 && dos.energies[499] === 5, 'DOS window');
   assert(Math.abs(dos.energies[1] + 29.929859719438877) < 1e-12, 'DOS grid precision');
-  assert(Math.abs(dos.total_dos[0] - 8.019326492574992e-19) < 1e-30, 'DOS first value');
-  assert(Math.abs(Math.max(...dos.total_dos) - 1.9053227261243049) < 1e-12, 'DOS maximum');
+  assert(Math.abs(dos.total_dos[0] - 4.235099171023379e-26) < 1e-30, 'DOS first value');
+  assert(Math.abs(Math.max(...dos.total_dos) - 1.486306473294003) < 1e-12, 'DOS maximum');
   assert(dos.n_atoms_pdos === 3, 'PDOS count');
   for (const args of [
     ['[8,1,1]', water, 0, -30, 5, 500],
@@ -3805,13 +3805,13 @@ test('ALPB solvation and Born radii validate elements and parameters', () => {
     wasm.compute_alpb_solvation('[8,1,1]', water, charges, 78.5, 1.4, 0.005),
   );
   assert(!result.error, `ALPB error: ${result.error}`);
-  assert(Math.abs(result.electrostatic_energy + 5.963524851828538) < 1e-9, 'ALPB electrostatic');
+  assert(Math.abs(result.electrostatic_energy + 10.756620450688859) < 1e-9, 'ALPB electrostatic');
   assert(Math.abs(result.nonpolar_energy - 0.6060052641760819) < 1e-9, 'ALPB nonpolar');
-  assert(Math.abs(result.total_energy + 5.357519587652456) < 1e-9, 'ALPB total');
+  assert(Math.abs(result.total_energy + 10.150615186512777) < 1e-9, 'ALPB total');
   assert(Math.abs(result.alpb_factor - 0.9927734691268697) < 1e-12, 'ALPB factor');
   const radii = JSON.parse(wasm.compute_alpb_born_radii('[8,1,1]', water, 1.4));
   assert(!radii.error, `Born radii error: ${radii.error}`);
-  assert(Math.abs(radii.radii[0] - 1.7555611083229967) < 1e-12, 'Born radius');
+  assert(Math.abs(radii.radii[0] - 1.474860791359857) < 1e-12, 'Born radius');
   assert(radii.intrinsic.join(',') === '1.52,1.2,1.2', 'intrinsic radii');
   for (const args of [
     ['[0,1,1]', water, charges, 78.5, 1.4, 0.005],
@@ -3834,7 +3834,7 @@ test('ALPB solvation and Born radii validate elements and parameters', () => {
 test('Multi-method DOS covers EHT/PM3/xTB/GFN/HF-3c and validates geometry', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const expected = {
-    eht: [6, -14.800000000000008, -8.431381200943433, 6.368618799056575],
+    eht: [6, -14.800000000000008, -0.24947397393836696, 14.550526026061634],
     pm3: [6, -12.3334224527889, 4.078555849741843, 16.41197830253074],
     xtb: [6, -12.176969511655383, 2.4622610263824396, 14.639230538037822],
     gfn1: [8, -13.620885348543013, -4.292044171573016, 9.328841176969997],
@@ -4261,13 +4261,13 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
   const gradient = JSON.parse(alpha.alpha_compute_reaxff_gradient('[8,1,1]', water));
   assert(!gradient.error, `ReaxFF error: ${gradient.error}`);
   assert(Object.keys(gradient).length === 2, 'gradient payload keys');
-  assert(Math.abs(gradient.energy_kcal_mol + 317.737239) < 1e-4, 'water energy');
+  assert(Math.abs(gradient.energy_kcal_mol + 335.94858902664447) < 1e-4, 'water energy');
   assert(gradient.gradient.length === 9, 'gradient length');
   assert(gradient.gradient.every(Number.isFinite), 'finite gradient');
   assert(Math.abs(gradient.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'translation sum');
 
   const h2 = JSON.parse(alpha.alpha_compute_reaxff_gradient('[1,1]', '[0,0,0,0.74,0,0]'));
-  assert(Math.abs(h2.energy_kcal_mol + 145.703488) < 1e-4, 'H2 energy');
+  assert(Math.abs(h2.energy_kcal_mol + 146.205331673703) < 1e-4, 'H2 energy');
   assert(h2.gradient.length === 6 && Math.abs(h2.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'H2 gradient');
 
   const breakdown = JSON.parse(alpha.alpha_compute_reaxff_energy('[8,1,1]', water));
@@ -4347,8 +4347,8 @@ test('Alpha MLFF validates AEVs and network dimensions', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const aev = JSON.parse(alpha.alpha_compute_aevs('[8,1,1]', water, '{}'));
   assert(!aev.error, `AEV error: ${aev.error}`);
-  assert(aev.n_atoms === 3 && aev.aev_length === 320, 'AEV metadata');
-  assert(aev.aevs.length === 3 && aev.aevs.every((v) => v.length === 320), 'AEV shape');
+  assert(aev.n_atoms === 3 && aev.aev_length === 32, 'AEV metadata');
+  assert(aev.aevs.length === 3 && aev.aevs.every((v) => v.length === 32), 'AEV shape');
   assert(aev.aevs.every((v) => v.every(Number.isFinite)), 'finite AEVs');
   assert(Math.abs(aev.aevs[0][0] - 1.7425422017858958) < 1e-10, 'AEV reference value');
 
@@ -4368,9 +4368,9 @@ test('Alpha MLFF validates AEVs and network dimensions', () => {
   const zeroLayer = {
     layers: [
       {
-        in_features: 320,
+        in_features: 32,
         out_features: 1,
-        weights: new Array(320).fill(0),
+        weights: new Array(32).fill(0),
         bias: [0],
         activation: 'Linear',
       },
@@ -4660,16 +4660,17 @@ test('Alpha SDR embeds distance pairs and validates inputs', () => {
 
 test('UV-Vis spectrum validates parameters and returns finite output', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
-  const result = JSON.parse(wasm.compute_uv_vis_spectrum('[8,1,1]', water, 0.25, 0.5, 8.0, 600));
+  // The first EHT excitation of water is at 14.55 eV.
+  const result = JSON.parse(wasm.compute_uv_vis_spectrum('[8,1,1]', water, 0.25, 0.5, 20.0, 600));
   assert(!result.error, `UV-Vis error: ${result.error}`);
   assert(result.energies_ev.length === 600 && result.intensities.length === 600, 'grid');
   assert(Math.abs(result.energies_ev[0] - 0.5) < 1e-12, 'grid start');
-  assert(Math.abs(result.energies_ev[599] - 8.0) < 1e-12, 'grid end');
+  assert(Math.abs(result.energies_ev[599] - 20.0) < 1e-12, 'grid end');
   assert(result.sigma === 0.25, 'sigma echoed');
   assert(result.peaks.length > 0 && result.peaks.length <= 24, 'peak limit');
   assert(result.energies_ev.every(Number.isFinite), 'finite grid');
   assert(result.intensities.every(Number.isFinite), 'finite intensity');
-  assert(Math.abs(Math.max(...result.intensities) - 1.973627074110215) < 1e-12, 'reference maximum');
+  assert(Math.abs(Math.max(...result.intensities) - 2.4485674138606472) < 1e-12, 'reference maximum');
 
   for (const args of [
     ['[8,1,1]', water, 0, 0.5, 8.0, 600],
@@ -4765,9 +4766,12 @@ test('Alpha periodic EHT band structure validates lattice and config', () => {
   assert(result.bands.length === 31 && result.bands.every((b) => b.length === 8), 'band shape');
   assert(result.bands.flat().every(Number.isFinite), 'finite bands');
   assert(result.high_symmetry_points.length === 4, 'high-symmetry points');
-  assert(Math.abs(result.fermi_energy + 11.476374077112979) < 1e-9, 'Fermi energy');
+  assert(Math.abs(result.fermi_energy + 9.340720879006353) < 1e-9, 'Fermi energy');
   assert(result.direct_gap !== null && result.direct_gap >= 0, 'direct gap');
-  assert(result.indirect_gap === null, 'no indirect gap');
+  // Band edges from PySCF periodic overlaps with the same basis and parameters.
+  assert(Math.abs(Math.max(...result.bands.map((b) => b[3])) + 10.0637889) < 1e-5, 'valence band edge');
+  assert(Math.abs(Math.min(...result.bands.map((b) => b[4])) + 8.5289278) < 1e-5, 'conduction band edge');
+  assert(Math.abs(result.indirect_gap - 1.5348612) < 1e-5, 'indirect gap');
 
   const partial = JSON.parse(
     wasm.alpha_periodic_band_structure_eht(elements, coords, lattice, '{"n_kpoints_per_segment":5}', 8),
@@ -4805,19 +4809,21 @@ test('Alpha periodic EHT band structure validates lattice and config', () => {
 
 test('sTDA UV-Vis validates parameters and returns oscillator data', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
-  const result = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'gaussian'));
+  const narrow = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'gaussian'));
+  assert(narrow.excitations.length === 0, 'water has no EHT excitation below 8 eV');
+  const result = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 20.0, 500, 'gaussian'));
   assert(!result.error, `sTDA error: ${result.error}`);
   assert(result.energies_ev.length === 500 && result.wavelengths_nm.length === 500, 'grid');
   assert(result.absorptivity.length === 500, 'absorptivity');
-  assert(result.excitations.length === 4, 'excitations');
+  assert(result.excitations.length === 3, 'excitations');
   assert(result.sigma === 0.3 && result.broadening === 'Gaussian', 'metadata');
   assert(result.energies_ev.every(Number.isFinite) && result.absorptivity.every(Number.isFinite), 'finite');
-  assert(Math.abs(Math.max(...result.absorptivity) - 3599.8535962678297) < 1e-9, 'reference absorptivity');
+  assert(Math.abs(Math.max(...result.absorptivity) - 11357.613944813142) < 1e-9, 'reference absorptivity');
   assert(result.excitations.every((ex) => ex.energy_ev > 0 && ex.wavelength_nm > 0), 'excitation energies');
   assert(result.excitations.every((ex) => ex.from_mo < ex.to_mo), 'MO ordering');
   assert(result.excitations.every((ex) => Number.isFinite(ex.transition_dipole)), 'transition dipoles');
 
-  const lorentz = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 8.0, 500, 'lorentzian'));
+  const lorentz = JSON.parse(wasm.compute_stda_uvvis('[8,1,1]', water, 0.3, 1.0, 20.0, 500, 'lorentzian'));
   assert(
     lorentz.broadening === 'Lorentzian' &&
       lorentz.absorptivity.some((value, i) => value !== result.absorptivity[i]),
@@ -4852,19 +4858,21 @@ test('sTDA UV-Vis validates parameters and returns oscillator data', () => {
 
 test('Fluorescence validates config and reports the emitting state', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
-  const result = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0.0, 1.0, 1e-3, 'gaussian'));
+  const narrow = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0.0, 1.0, 1e-3, 'gaussian'));
+  assert(narrow.error?.includes('below 8.500 eV'), `empty window error: ${narrow.error}`);
+  const result = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 20.0, 400, 0.0, 1.0, 1e-3, 'gaussian'));
   assert(!result.error, `fluorescence error: ${result.error}`);
   assert(result.energies_ev.length === 400 && result.intensity.length === 400, 'grid');
-  assert(Math.abs(result.absorption_energy_ev - 6.871735108809826) < 1e-9, 'absorption energy');
-  assert(Math.abs(result.emission_energy_ev - 6.871735108809826) < 1e-9, 'emission energy');
-  assert(Math.abs(result.emission_wavelength_nm - 180.42633546954906) < 1e-9, 'emission wavelength');
-  assert(Math.abs(result.radiative_rate_hz - 26332282.151585586) < 1e-3, 'Einstein A');
-  assert(Math.abs(result.radiative_lifetime_ns - 37.97619948940831) < 1e-9, 'lifetime');
+  assert(Math.abs(result.absorption_energy_ev - 15.21335452140932) < 1e-9, 'absorption energy');
+  assert(Math.abs(result.emission_energy_ev - 15.21335452140932) < 1e-9, 'emission energy');
+  assert(Math.abs(result.emission_wavelength_nm - 81.49694942395548) < 1e-9, 'emission wavelength');
+  assert(Math.abs(result.radiative_rate_hz - 1662778788.9119468) < 1e-3, 'Einstein A');
+  assert(Math.abs(result.radiative_lifetime_ns - 0.6014029085939678) < 1e-9, 'lifetime');
   assert(result.kasha === false, 'water emitter is not the lowest singlet');
   assert(Math.abs(Math.max(...result.intensity) - 1) < 1e-12, 'normalized band');
   assert(result.energies_ev.every(Number.isFinite) && result.intensity.every(Number.isFinite), 'finite');
 
-  const shifted = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 8.0, 400, 0.5, 1.0, 1e-3, 'gaussian'));
+  const shifted = JSON.parse(wasm.compute_fluorescence('[8,1,1]', water, 0.25, 0.5, 20.0, 400, 0.5, 1.0, 1e-3, 'gaussian'));
   assert(Math.abs(shifted.emission_energy_ev - (result.emission_energy_ev - 0.5)) < 1e-12, 'Stokes shift');
 
   for (const args of [
@@ -4903,8 +4911,13 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(analysis.n_atoms === 3 && analysis.modes.length === 9, 'modes');
   assert(analysis.n_real_modes === 3, 'real modes');
   assert(analysis.method === 'EHT', 'method');
-  assert(Math.abs(analysis.zpve_ev - 0.11968508346904352) < 1e-9, 'ZPVE');
-  assert(analysis.modes.some((mode) => mode.frequency_cm1 < 0), 'imaginary mode reported');
+  assert(Math.abs(analysis.zpve_ev - 0.23701652229998021) < 1e-9, 'ZPVE');
+  const frequencies = analysis.modes.map((mode) => mode.frequency_cm1).sort((a, b) => a - b);
+  assert(frequencies.slice(0, 6).every((value) => Math.abs(value) < 1), 'translations and rotations at zero');
+  assert(
+    [942.244468, 1193.563459, 1687.526451].every((value, i) => Math.abs(frequencies[6 + i] - value) < 1e-3),
+    'EHT frequencies',
+  );
 
   for (const [method, step] of [['foo', 0], ['eht', -0.005], ['eht', Number.NaN]]) {
     assert(
@@ -4951,8 +4964,8 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(spectrum.wavenumbers.length === 1000 && spectrum.intensities.length === 1000, 'IR grid');
   assert(spectrum.wavenumbers[0] === 400 && spectrum.wavenumbers[999] === 4000, 'IR range');
   assert(spectrum.gamma === 15, 'IR gamma');
-  assert(spectrum.peaks.length === 2, 'IR peaks');
-  assert(Math.abs(Math.max(...spectrum.intensities) - 7.820731249002292) < 1e-6, 'IR maximum');
+  assert(spectrum.peaks.length === 3, 'IR peaks');
+  assert(Math.abs(Math.max(...spectrum.intensities) - 9.25633945675822) < 1e-6, 'IR maximum');
   assert(spectrum.wavenumbers.every(Number.isFinite) && spectrum.intensities.every(Number.isFinite), 'IR finite');
 
   for (const args of [
@@ -4997,8 +5010,8 @@ test('ESP grid metadata, typed values and JSON values agree', () => {
   assert(Math.abs(grid.origin[0] + 2.239987) < 1e-12, 'ESP origin');
   assert(grid.values.length === 12 * 11 * 9, 'ESP value count');
   assert(grid.values.every(Number.isFinite), 'ESP finite');
-  assert(Math.abs(grid.values[0] - -0.02307187804467846) < 1e-12, 'ESP first value');
-  assert(Math.abs(Math.max(...grid.values) - 2.696800266810882) < 1e-12, 'ESP maximum');
+  assert(Math.abs(grid.values[0] - -0.01732937014880641) < 1e-12, 'ESP first value');
+  assert(Math.abs(Math.max(...grid.values) - 2.0254684020148606) < 1e-12, 'ESP maximum');
 
   const info = JSON.parse(wasm.compute_esp_grid_info('[8,1,1]', water, 0.5, 2.0));
   assert(!info.error, `ESP info error: ${info.error}`);
@@ -5227,7 +5240,7 @@ test('Broadened IR validates n_points and reports the spectrum grid', () => {
   assert(r.wavenumbers.length === 200 && r.intensities.length === 200, 'IR grid');
   assert(r.wavenumbers[0] === 400 && Math.abs(r.wavenumbers[199] - 3999.9999999999995) < 1e-12, 'IR range');
   assert(r.gamma === 15, 'IR gamma');
-  assert(Math.abs(Math.max(...r.intensities) - 5.953541151456876) < 1e-9, 'IR maximum');
+  assert(Math.abs(Math.max(...r.intensities) - 9.366677894078682) < 1e-9, 'IR maximum');
   for (const n of [0, 1, -1, 1.5, Number.NaN]) {
     assert(
       JSON.parse(

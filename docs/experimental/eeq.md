@@ -115,7 +115,7 @@ For that water geometry:
 charges          = [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145]
 total_charge     = -3.3e-16 e
 coordination     = [1.6471164240972276, 0.8236554505895528, 0.8236554505895528]
-electrostatic    = -12.467194851527106 kcal/mol
+electrostatic    = -3.259414245503457 kcal/mol
 ```
 
 The energy conversion uses `EV_TO_KCAL_MOL = 23.060548867`, not the truncated

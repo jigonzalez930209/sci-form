@@ -3853,11 +3853,11 @@ def diagram_hf3c_architecture() -> None:
     b.append(text(x + W / 2, Y + 252, "10 electrons · gap 0.956 Ha", **CAPTION))
     # 3 corrections bars
     x = xs[2]
-    corr = [("D3(BJ)", -0.00263, "var(--sf-warm)"), ("gCP", 0.00183, "var(--sf-violet)"), ("SRB", 0.17233, "var(--sf-rose)")]
-    zero = x + 70
+    corr = [("D3(BJ)", -0.00263, "var(--sf-warm)"), ("gCP", 0.02733, "var(--sf-violet)"), ("SRB", -0.03146, "var(--sf-rose)")]
+    zero = x + 127
     for k, (nm, v, col) in enumerate(corr):
         yy = Y + 64 + k * 46
-        w = v / 0.18 * 150
+        w = v / 0.035 * 50
         b.append(text(x + 14, yy + 16, nm, size=10.5, fill=col, weight=700, anchor="start"))
         b.append(rect(zero + min(w, 0), yy + 4, max(abs(w), 2), 18, rx=3, fill=col, stroke="none", opacity=0.75))
         b.append(text(x + 240, yy + 36, f"{v:+.5f}", size=9.5, weight=600, anchor="end", mono=True))
@@ -3867,18 +3867,18 @@ def diagram_hf3c_architecture() -> None:
     b.append(text(x + W / 2, Y + 252, "D3(BJ) matches dftd4 to 6.8·10⁻⁹ Ha", **CAPTION))
     # 4 total
     x = xs[3]
-    terms = [("E_HF", "−74.96293"), ("+ D3", "−0.00263"), ("+ gCP", "+0.00183"), ("+ SRB", "+0.17233")]
+    terms = [("E_HF", "−74.96293"), ("+ D3", "−0.00263"), ("+ gCP", "+0.02733"), ("+ SRB", "−0.03146")]
     for k, (t_, v) in enumerate(terms):
         yy = Y + 68 + k * 24
         b.append(text(x + 40, yy, t_, size=10.5, weight=600, anchor="start"))
         b.append(text(x + 214, yy, v, size=10.5, weight=600, anchor="end", mono=True))
     b.append(path(f"M{x+36},{Y+150} L{x+218},{Y+150}", sw=1.2))
     b.append(text(x + 40, Y + 172, "E_HF-3c", size=11.5, fill="var(--sf-violet)", weight=800, anchor="start"))
-    b.append(text(x + 214, Y + 172, "−74.79141", size=11.5, fill="var(--sf-violet)", weight=800, anchor="end", mono=True))
+    b.append(text(x + 214, Y + 172, "−74.96969", size=11.5, fill="var(--sf-violet)", weight=800, anchor="end", mono=True))
     b.append(text(x + W / 2, Y + 214, "HF/STO-3G layer: PySCF gate 1.2·10⁻⁸ Ha", size=9.5, weight=600))
     b.append(text(x + W / 2, Y + 234, "no external oracle yet for the full", **CAPTION))
     b.append(text(x + W / 2, Y + 252, "HF-3c energy (unit tests only)", **CAPTION))
-    write(slug, 1100, 364, "".join(b), label="HF-3c for water from compute_hf3c: seven-function integrals, a ten-iteration DIIS SCF giving E_HF of −74.96293 Hartree, D3 −0.00263, gCP +0.00183 and SRB +0.17233 corrections, and a total of −74.79141 Hartree.")
+    write(slug, 1100, 364, "".join(b), label="HF-3c for water from compute_hf3c: seven-function integrals, a ten-iteration DIIS SCF giving E_HF of −74.96293 Hartree, D3 −0.00263, gCP +0.02733 and SRB −0.03146 corrections, and a total of −74.96969 Hartree.")
 
 
 

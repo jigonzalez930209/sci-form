@@ -73,11 +73,11 @@ For water at
 `[0,0,0, 0.9572,0,0, -0.239987,0.927297,0]` with `max_iterations=50`:
 
 ```text
-total_energy = -75.2454830117255 Ha
-gap          = 14.522742631047386 eV
+total_energy = -75.24554704189438 Ha
+gap          = 14.491445021611185 eV
 n_basis      = 7
 n_electrons  = 10
-scf_iterations = 6
+scf_iterations = 8
 converged    = true
 ```
 

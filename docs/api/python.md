@@ -502,7 +502,7 @@ The same DOS, but the orbital energies come from the chosen electronic-structure
 
 ```python
 dos = sci_form.compute_dos_multimethod(conf.elements, conf.coords, method="eht")
-print(dos.method, dos.gap)   # 'eht', 6.3626366667205545 eV
+print(dos.method, dos.gap)
 ```
 
 ### `compute_rmsd`
@@ -647,7 +647,7 @@ finite values, and `max_steps` must be a finite non-negative integer; invalid in
 `converged=False`.
 
 For `elements=[6,6,8]`, `coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3`, the
-measured result is `energy=752.5049338566063 eV`, `rms_gradient=186.4590465586736 eV/Å`,
+measured result is `energy=754.8468205428047 eV`, `rms_gradient=186.31757333819186 eV/Å`,
 `n_steps=3`, `converged=False`.
 
 ```python

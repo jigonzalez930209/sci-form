@@ -196,19 +196,19 @@ def test_population():
     water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
     pop = sci_form.compute_population([8, 1, 1], water)
     assert pop.mulliken_charges == pytest.approx(
-        [-1.172140982427667, 0.5860704912138248, 0.5860704912138263], abs=1e-12
+        [-0.8804282055563801, 0.4402141027781873, 0.4402141027781873], abs=1e-12
     )
     assert pop.lowdin_charges == pytest.approx(
-        [-1.0926415761622188, 0.5463207880810946, 0.5463207880810956], abs=1e-12
+        [-0.6935431965276626, 0.34677159826382586, 0.34677159826382586], abs=1e-12
     )
     assert pop.mulliken_populations == pytest.approx(
         [
-            1.866270587878781,
+            1.737041776665739,
             2.0000000000000027,
-            1.546976159313931,
-            1.758894235234952,
-            0.4139295087861751,
-            0.41392950878617374,
+            1.3305454387667108,
+            1.81284099012393,
+            0.5597858972218127,
+            0.5597858972218127,
         ],
         abs=1e-12,
     )
@@ -216,8 +216,8 @@ def test_population():
     assert pop.total_charge_lowdin == pytest.approx(0.0, abs=1e-12)
     assert pop.charge_conservation_error < 1e-12
     assert pop.homo_energy == pytest.approx(-14.800000000000024, abs=1e-12)
-    assert pop.lumo_energy == pytest.approx(-8.43736333327947, abs=1e-12)
-    assert pop.gap == pytest.approx(6.3626366667205545, abs=1e-12)
+    assert pop.lumo_energy == pytest.approx(-0.2611896622853143, abs=1e-12)
+    assert pop.gap == pytest.approx(14.538810337714697, abs=1e-12)
 
     eht = sci_form.solve_eht([5], [0.0, 0.0, 0.0])
     boron = sci_form.compute_population([5], [0.0, 0.0, 0.0])
@@ -248,14 +248,14 @@ def test_dipole_returns_finite_3_vector():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     h2o = sci_form.compute_dipole([8, 1, 1], water)
     assert h2o.vector == pytest.approx(
-        (2.0190582283436167, 2.6101516953941104, 0.0), abs=1e-12
+        (1.5166208649128694, 1.9603955104346722, 0.0), abs=1e-12
     )
-    assert h2o.magnitude == pytest.approx(3.2999224236958686, abs=1e-12)
+    assert h2o.magnitude == pytest.approx(2.478565997753838, abs=1e-12)
     assert h2o.nuclear_dipole == pytest.approx(
         (3.4449246537300007, 4.45400222337, 0.0), abs=1e-12
     )
     assert h2o.electronic_dipole == pytest.approx(
-        (-1.4258664253863833, -1.8438505279758899, 0.0), abs=1e-12
+        (-1.9283037888171304, -2.493606712935328, 0.0), abs=1e-12
     )
 
     for coords in [water[:-1], water + [1.0], [], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
@@ -284,8 +284,8 @@ def test_dos():
     assert result.energies[0] == -30.0 and result.energies[-1] == 5.0
     assert result.energies[1] == pytest.approx(-29.929859719438877, abs=1e-12)
     assert result.sigma == 0.3
-    assert result.total_dos[0] == pytest.approx(8.019326492574992e-19, abs=1e-30)
-    assert max(result.total_dos) == pytest.approx(1.9053227261243049, abs=1e-12)
+    assert result.total_dos[0] == pytest.approx(4.235099171023379e-26, abs=1e-30)
+    assert max(result.total_dos) == pytest.approx(1.486306473294003, abs=1e-12)
     assert sci_form.dos(E, C).sigma == 0.3
     for kwargs in [
         {"sigma": 0.0},
@@ -314,7 +314,7 @@ def test_dos_multimethod():
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     expected = {
-        "eht": (6, -14.800000000000008, -8.431381200943433, 6.368618799056575),
+        "eht": (6, -14.800000000000008, -0.24947397393836696, 14.550526026061634),
         "pm3": (6, -12.3334224527889, 4.078555849741843, 16.41197830253074),
         "xtb": (6, -12.176969511655383, 2.4622610263824396, 14.639230538037822),
         "gfn1": (8, -13.620885348543013, -4.292044171573016, 9.328841176969997),
@@ -494,7 +494,7 @@ def test_gfn2():
     result = sci_form.gfn2_calculate(E, C)
     assert finite(result.total_energy)
     canonical = sci_form.compute_gfn2(E, C)
-    assert canonical.total_energy == pytest.approx(-220.90199509759745, rel=1e-12)
+    assert canonical.total_energy == pytest.approx(-220.90199774844868, rel=1e-12)
     assert canonical.total_energy == pytest.approx(result.total_energy, rel=1e-12)
     for elements in ([0, 1, 1], [-1, 1, 1], [119, 1, 1]):
         with pytest.raises(ValueError):
@@ -518,11 +518,11 @@ def test_hf3c():
     assert result.converged is True
     assert result.scf_iterations == 10
     assert (result.n_basis, result.n_electrons) == (7, 10)
-    assert result.energy == pytest.approx(-74.79140598550863, abs=1e-10)
+    assert result.energy == pytest.approx(-74.96969139078661, abs=1e-10)
     assert result.hf_energy == pytest.approx(-74.96293224449488, abs=1e-10)
     assert result.d3_energy == pytest.approx(-0.0026317759655851217, abs=1e-12)
-    assert result.gcp_energy == pytest.approx(0.001826132468671334, abs=1e-12)
-    assert result.srb_energy == pytest.approx(0.17233190248316532, abs=1e-12)
+    assert result.gcp_energy == pytest.approx(0.027330522748152015, abs=1e-12)
+    assert result.srb_energy == pytest.approx(-0.031457893074300414, abs=1e-12)
     assert result.energy == pytest.approx(
         result.hf_energy
         + result.d3_energy
@@ -582,7 +582,7 @@ def test_cisd():
     assert first.energy == pytest.approx(0.4191404324575245, abs=1e-12)
     assert first.energy_ev == pytest.approx(11.405392104191437, abs=1e-9)
     assert first.wavelength_nm == pytest.approx(108.70664670479528, abs=1e-9)
-    assert first.oscillator_strength == pytest.approx(0.2694557295780764, abs=1e-12)
+    assert first.oscillator_strength == pytest.approx(1.9991114563340457e-27, abs=1e-12)
     assert first.dominant_transition == [[4, 5]]
     assert first.character == "singles"
     assert first.singles_weight == pytest.approx(0.9643154491140016, abs=1e-12)
@@ -613,8 +613,8 @@ def test_eht():
     result = sci_form.solve_eht([8, 1, 1], water)
     assert result.n_electrons == 8
     assert result.homo_energy == pytest.approx(-14.800000000000008, abs=1e-12)
-    assert result.lumo_energy == pytest.approx(-8.431381200943433, abs=1e-12)
-    assert result.gap == pytest.approx(6.368618799056575, abs=1e-12)
+    assert result.lumo_energy == pytest.approx(-0.24947397393836696, abs=1e-12)
+    assert result.gap == pytest.approx(14.550526026061634, abs=1e-12)
     assert result.homo_index == 3 and result.lumo_index == 4
     assert len(result.energies) == 6
     assert sci_form.eht_calculate([8, 1, 1], water).gap == pytest.approx(
@@ -686,21 +686,21 @@ def test_eht_gradient():
 
     water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
     gradient = sci_form.compute_eht_gradient([8, 1, 1], water)
-    assert gradient.energy == pytest.approx(92.57766304910245, abs=1e-6)
-    assert gradient.rms_gradient == pytest.approx(78.0929862371739, abs=1e-6)
-    assert gradient.max_gradient == pytest.approx(149.33940221766306, abs=1e-6)
+    assert gradient.energy == pytest.approx(88.8240876834233, abs=1e-6)
+    assert gradient.rms_gradient == pytest.approx(77.92220313638883, abs=1e-6)
+    assert gradient.max_gradient == pytest.approx(148.51309806402924, abs=1e-6)
     flat = [component for vector in gradient.gradients for component in vector]
     assert flat == pytest.approx(
         [
             2.8421709430404003e-09,
             0.0,
-            -149.33940221766306,
+            -148.51309806402924,
             -9.947598300641403e-09,
-            -103.52112082330221,
-            74.66970111238425,
+            -103.83308053718564,
+            74.25654903698842,
             -4.263256414560601e-09,
-            103.52112082046004,
-            74.66970110812099,
+            103.83308053718564,
+            74.25654904125167,
         ],
         abs=1e-6,
     )
@@ -721,10 +721,10 @@ def test_eht_gradient():
 
 def test_optimize_geometry_eht():
     result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
-    assert result.energy == pytest.approx(752.5049338566063, rel=1e-10)
+    assert result.energy == pytest.approx(754.8468205428047, rel=1e-10)
     assert result.n_steps == 3
     assert result.converged is False
-    assert result.rms_gradient == pytest.approx(186.4590465586736, rel=1e-10)
+    assert result.rms_gradient == pytest.approx(186.31757333819186, rel=1e-10)
     assert len(result.positions) == len(E)
     assert len(result.energies) == 4
     assert all(finite(value) for value in result.energies)
@@ -756,7 +756,7 @@ def test_eht_or_uff_fallback():
     )
     assert result["mode"] == "eht"
     assert result["support_level"] == "supported"
-    assert result["gap"] == pytest.approx(8.6171635221718, abs=1e-12)
+    assert result["gap"] == pytest.approx(18.660708237493097, abs=1e-12)
     assert finite(result["homo_energy"], result["lumo_energy"], result["gap"])
 
     fallback = sci_form.compute_eht_or_uff_fallback(
@@ -840,7 +840,7 @@ def test_rdf():
     assert len(rdf.radii) == 128
     assert rdf.n_pairs == 3
     assert rdf.radii[:3] == pytest.approx((0.046875, 0.140625, 0.234375), abs=1e-12)
-    assert rdf.rdf_unweighted[0] == pytest.approx(7.005398952496741e-35, abs=1e-45)
+    assert rdf.rdf_unweighted[0] == pytest.approx(1.9343065328287554e-36, abs=1e-45)
     for coords in [water[:-1], water + [1.0], []]:
         with pytest.raises(ValueError):
             sci_form.compute_rdf([8, 1, 1], coords)
@@ -988,8 +988,8 @@ def test_ir_spectrum_broadened():
     assert result.wavenumbers[0] == 400.0
     assert result.wavenumbers[-1] == pytest.approx(3999.9999999999995, abs=1e-12)
     assert result.gamma == 10.0
-    assert max(result.intensities) == pytest.approx(0.4398296428510253, abs=1e-12)
-    assert len(result.peaks) == 1
+    assert max(result.intensities) == pytest.approx(2.79918452629552, abs=1e-12)
+    assert len(result.peaks) == 2
     assert len(result.notes) == 2
     for peak in result.peaks:
         assert isinstance(peak.assignment, str)
@@ -1182,11 +1182,11 @@ def test_alpb_solvation_and_born_radii():
     water = [0.0, 0.0, 0.0, 0.757, 0.586, 0.0, -0.757, 0.586, 0.0]
     charges = [-0.834, 0.417, 0.417]
     result = sci_form.compute_alpb_solvation([8, 1, 1], water, charges)
-    assert result.electrostatic_energy == pytest.approx(-5.963524851828538, abs=1e-9)
+    assert result.electrostatic_energy == pytest.approx(-10.756620450688859, abs=1e-9)
     assert result.nonpolar_energy == pytest.approx(0.6060052641760819, abs=1e-9)
-    assert result.total_energy == pytest.approx(-5.357519587652456, abs=1e-9)
+    assert result.total_energy == pytest.approx(-10.150615186512777, abs=1e-9)
     assert result.born_radii == pytest.approx(
-        [1.7555611083229967, 1.7117601396189632, 1.7117601396189632], abs=1e-12
+        [1.474860791359857, 1.2765880380053958, 1.2765880380053958], abs=1e-12
     )
     assert result.alpb_factor == pytest.approx(0.9927734691268697, abs=1e-12)
     radii = sci_form.compute_alpb_born_radii([8, 1, 1], water)
@@ -1224,14 +1224,14 @@ def test_gb_solvation():
     charges = [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145]
     gb = sci_form.compute_gb_solvation([8, 1, 1], water, charges)
     assert gb.electrostatic_energy_kcal_mol == pytest.approx(
-        -2.5785634795135834, abs=1e-12
+        -4.651071419856793, abs=1e-12
     )
     assert gb.nonpolar_energy_kcal_mol == pytest.approx(
         -8.474218145319718, abs=1e-12
     )
-    assert gb.total_energy_kcal_mol == pytest.approx(-11.052781624833301, abs=1e-12)
+    assert gb.total_energy_kcal_mol == pytest.approx(-13.12528956517651, abs=1e-12)
     assert gb.born_radii == pytest.approx(
-        [1.7556277223840924, 1.7116973225275922, 1.7116973225275922], abs=1e-12
+        [1.4749070900158496, 1.276562635197877, 1.276562635197877], abs=1e-12
     )
     assert (gb.solvent_dielectric, gb.solute_dielectric) == (78.5, 1.0)
 
@@ -1303,16 +1303,16 @@ def test_rohf_open_shell_scf():
     ]
     result = sci_form.compute_rohf(CH3, CH3_COORDS, 0, 2)
     assert result.converged
-    assert result.total_energy == pytest.approx(-39.066274183948494, abs=1e-9)
+    assert result.total_energy == pytest.approx(-39.06767794198453, abs=1e-9)
     assert result.electronic_energy + result.nuclear_repulsion == pytest.approx(
         result.total_energy, abs=1e-10
     )
     assert result.s2_expectation == pytest.approx(0.75, abs=1e-12)
     assert result.spin_contamination == pytest.approx(0.0, abs=1e-12)
     assert (result.n_alpha, result.n_beta, result.n_basis) == (5, 4, 8)
-    assert result.homo_energy == pytest.approx(-0.05274290209831729, abs=1e-12)
-    assert result.lumo_energy == pytest.approx(0.7230371688184877, abs=1e-12)
-    assert result.gap_ev == pytest.approx(21.110051151657142, abs=1e-9)
+    assert result.homo_energy == pytest.approx(-0.0542714273642725, abs=1e-12)
+    assert result.lumo_energy == pytest.approx(0.7230100531661796, abs=1e-12)
+    assert result.gap_ev == pytest.approx(21.150906588567533, abs=1e-9)
     assert result.gap_ev == pytest.approx(
         (result.lumo_energy - result.homo_energy) * 27.211386245988, abs=1e-9
     )
@@ -1666,14 +1666,14 @@ def test_frontier_and_fukui():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     frontier = sci_form.compute_frontier_descriptors([8, 1, 1], water)
     assert frontier.homo_energy == pytest.approx(-14.800000000000008, abs=1e-12)
-    assert frontier.lumo_energy == pytest.approx(-8.431381200943433, abs=1e-12)
-    assert frontier.gap == pytest.approx(6.368618799056575, abs=1e-12)
+    assert frontier.lumo_energy == pytest.approx(-0.24947397393836696, abs=1e-12)
+    assert frontier.gap == pytest.approx(14.550526026061634, abs=1e-12)
     assert frontier.num_atoms == 3
     assert frontier.homo_atom_contributions[0] == pytest.approx(1.0, abs=1e-12)
     fukui = sci_form.compute_fukui_descriptors([8, 1, 1], water)
     assert fukui.num_atoms == 3
     assert fukui.f_plus == pytest.approx(
-        [0.1873418284999793, 0.3993860917127494, 0.4132720797872714], abs=1e-12
+        [0.34052989078920237, 0.32819059926578725, 0.3312795099450103], abs=1e-12
     )
     for fn in [sci_form.compute_frontier_descriptors, sci_form.compute_fukui_descriptors]:
         for coords in [water[:-1], water + [1.0], []]:
@@ -1711,7 +1711,7 @@ def test_eeq_charges_and_energy():
         [1.6471164240972276, 0.8236554505895528, 0.8236554505895528], abs=1e-12
     )
     energy = sci_form.compute_eeq_energy([8, 1, 1], water, 0.0)
-    assert energy.electrostatic_energy == pytest.approx(-12.467194851527106, abs=1e-9)
+    assert energy.electrostatic_energy == pytest.approx(-3.259414245503457, abs=1e-9)
     assert energy.charges == pytest.approx(charges.charges, abs=1e-12)
     assert energy.coordination_numbers == pytest.approx(
         charges.coordination_numbers, abs=1e-12
@@ -2548,14 +2548,14 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     absolute = sci_form.compute_pka(acid, base, n_conformers=1)
     assert absolute.relative is False
-    assert absolute.pka == pytest.approx(115.30183735645225, abs=1e-6)
-    assert absolute.delta_g_kcal_mol == pytest.approx(157.30018716017366, abs=1e-6)
+    assert absolute.pka == pytest.approx(98.1067577262867, abs=1e-6)
+    assert absolute.delta_g_kcal_mol == pytest.approx(133.84185114339925, abs=1e-6)
     assert absolute.proton_solvation_kcal_mol == pytest.approx(-265.9, abs=1e-12)
 
     redox = sci_form.compute_redox_potential(acid, base, 1, n_conformers=1)
     assert redox.relative is False
-    assert redox.absolute_potential_v == pytest.approx(-18.351696206406164, abs=1e-6)
-    assert redox.potential_vs_reference_v == pytest.approx(-22.791696206406165, abs=1e-6)
+    assert redox.absolute_potential_v == pytest.approx(-17.524404841011165, abs=1e-6)
+    assert redox.potential_vs_reference_v == pytest.approx(-21.964404841011167, abs=1e-6)
     assert math.isclose(
         redox.absolute_potential_v - redox.potential_vs_reference_v,
         4.44,
@@ -2638,7 +2638,7 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
         n_conformers=1,
     )
     assert tfa.relative is True
-    assert tfa.pka == pytest.approx(1.802368965303264, abs=1e-9)
+    assert tfa.pka == pytest.approx(1.2928361419781713, abs=1e-9)
     assert tfa.reference.pka == 4.76
     assert math.isfinite(tfa.delta_g_kcal_mol)
     assert math.isfinite(tfa.reference.delta_g_kcal_mol)
@@ -3296,8 +3296,8 @@ def test_pbe0_water_converges():
     assert result["method"] == "Pbe0"
     assert result["n_electrons"] == 10
     assert result["n_basis"] == 7
-    assert math.isclose(result["total_energy"], -75.2454830117255, abs_tol=1e-9)
-    assert math.isclose(result["gap"], 14.522742631047386, abs_tol=1e-9)
+    assert math.isclose(result["total_energy"], -75.24554704189438, abs_tol=1e-9)
+    assert math.isclose(result["gap"], 14.491445021611185, abs_tol=1e-9)
     for max_iterations in (0, -1):
         with pytest.raises(ValueError):
             sci_form.compute_pbe0_energy([8, 1, 1], water, max_iterations)
@@ -3546,8 +3546,8 @@ def test_gsm_mbh_htst_step_contract_and_measured_barrier():
     assert result["imaginary_frequency_cm1"] == pytest.approx(-130.38377586986303, abs=1e-9)
     assert result["n_blocks"] == 0 and result["n_flexible"] == 8
     assert result["n_nodes"] == 11 and result["energy_evaluations"] > 0
-    assert result["forward_rate_s_inv"] == pytest.approx(40188723857.765175, rel=1e-9)
-    assert result["reverse_rate_s_inv"] == pytest.approx(39168736719.16753, rel=1e-9)
+    assert result["forward_rate_s_inv"] == pytest.approx(63873692932.2281, rel=1e-9)
+    assert result["reverse_rate_s_inv"] == pytest.approx(62252582853.784546, rel=1e-9)
     assert result["equilibrium_constant"] == pytest.approx(1.0260408484938068, abs=1e-12)
 
     for args in [
@@ -4136,13 +4136,13 @@ def test_alpha_reaxff_gradient_validation_and_parity():
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     gradient = alpha.alpha_compute_reaxff_gradient([8, 1, 1], water)
-    assert gradient.energy_kcal_mol == pytest.approx(-317.737239, abs=1e-4)
+    assert gradient.energy_kcal_mol == pytest.approx(-335.94858902664447, abs=1e-4)
     assert len(gradient.gradient) == 9
     assert all(math.isfinite(g) for g in gradient.gradient)
     assert abs(sum(gradient.gradient)) < 1e-9
 
     h2 = alpha.alpha_compute_reaxff_gradient([1, 1], [0.0, 0.0, 0.0, 0.74, 0.0, 0.0])
-    assert h2.energy_kcal_mol == pytest.approx(-145.703488, abs=1e-4)
+    assert h2.energy_kcal_mol == pytest.approx(-146.205331673703, abs=1e-4)
     assert len(h2.gradient) == 6
     assert abs(sum(h2.gradient)) < 1e-9
 
@@ -4154,7 +4154,7 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         0.629, -0.629, -0.629,
     ]
     ch4 = alpha.alpha_compute_reaxff_gradient([6, 1, 1, 1, 1], methane)
-    assert ch4.energy_kcal_mol == pytest.approx(-454.554071, abs=1e-4)
+    assert ch4.energy_kcal_mol == pytest.approx(-482.36506343573006, abs=1e-4)
     assert len(ch4.gradient) == 15
     assert abs(sum(ch4.gradient)) < 1e-9
 
@@ -4225,8 +4225,8 @@ def test_alpha_mlff_aevs_and_validation():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     aev = alpha.alpha_compute_aevs([8, 1, 1], water)
     assert aev.n_atoms == 3
-    assert aev.aev_length == 320
-    assert [len(v) for v in aev.aevs] == [320, 320, 320]
+    assert aev.aev_length == 32
+    assert [len(v) for v in aev.aevs] == [32, 32, 32]
     assert all(math.isfinite(x) for v in aev.aevs for x in v)
     assert aev.aevs[0][0] == pytest.approx(1.7425422017858958, abs=1e-10)
 
@@ -4244,9 +4244,9 @@ def test_alpha_mlff_aevs_and_validation():
     zero_layer = {
         "layers": [
             {
-                "in_features": 320,
+                "in_features": 32,
                 "out_features": 1,
-                "weights": [0.0] * 320,
+                "weights": [0.0] * 32,
                 "bias": [0.0],
                 "activation": "Linear",
             }
@@ -4548,15 +4548,16 @@ def test_alpha_sdr_embedding_and_validation():
 
 def test_compute_uv_vis_spectrum_limits_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
-    result = sci_form.compute_uv_vis_spectrum([8, 1, 1], water)
+    # The first EHT excitation of water is at 14.55 eV, above the default window.
+    result = sci_form.compute_uv_vis_spectrum([8, 1, 1], water, e_max=20.0)
     assert len(result.energies_ev) == len(result.intensities) == 600
     assert result.energies_ev[0] == pytest.approx(0.5)
-    assert result.energies_ev[-1] == pytest.approx(8.0)
+    assert result.energies_ev[-1] == pytest.approx(20.0)
     assert result.sigma == pytest.approx(0.25)
     assert result.peaks
     assert len(result.peaks) <= 24
     assert all(math.isfinite(value) for value in result.energies_ev + result.intensities)
-    assert max(result.intensities) == pytest.approx(1.973627074110215, abs=1e-12)
+    assert max(result.intensities) == pytest.approx(2.4485674138606472, abs=1e-12)
     assert all(0.0 <= peak.from_mo < peak.to_mo for peak in result.peaks)
     assert all(peak.energy_ev > 0.0 and peak.wavelength_nm > 0.0 for peak in result.peaks)
 
@@ -4585,23 +4586,25 @@ def test_compute_uv_vis_spectrum_limits_and_values():
 
 def test_compute_stda_uvvis_limits_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
-    spectrum = sci_form.compute_stda_uvvis([8, 1, 1], water)
+    # Water has no EHT excitation inside the default 8 eV window.
+    assert sci_form.compute_stda_uvvis([8, 1, 1], water).excitations == []
+    spectrum = sci_form.compute_stda_uvvis([8, 1, 1], water, e_max=20.0)
     assert len(spectrum.energies_ev) == 500
     assert len(spectrum.wavelengths_nm) == 500
     assert len(spectrum.absorptivity) == 500
-    assert len(spectrum.excitations) == 4
+    assert len(spectrum.excitations) == 3
     assert spectrum.sigma == pytest.approx(0.3)
     assert spectrum.broadening == "Gaussian"
     assert all(
         math.isfinite(value)
         for value in spectrum.energies_ev + spectrum.wavelengths_nm + spectrum.absorptivity
     )
-    assert max(spectrum.absorptivity) == pytest.approx(3599.8535962678297, abs=1e-9)
-    assert all(0.0 < ex.energy_ev <= 8.0 + 2.0 * spectrum.sigma for ex in spectrum.excitations)
+    assert max(spectrum.absorptivity) == pytest.approx(11357.613944813142, abs=1e-9)
+    assert all(0.0 < ex.energy_ev <= 20.0 + 2.0 * spectrum.sigma for ex in spectrum.excitations)
     assert all(ex.from_mo < ex.to_mo for ex in spectrum.excitations)
     assert all(ex.transition_dipole >= 0.0 for ex in spectrum.excitations)
 
-    lorentz = sci_form.compute_stda_uvvis([8, 1, 1], water, broadening="lorentzian")
+    lorentz = sci_form.compute_stda_uvvis([8, 1, 1], water, e_max=20.0, broadening="lorentzian")
     assert lorentz.broadening == "Lorentzian"
     assert lorentz.absorptivity != spectrum.absorptivity
 
@@ -4631,21 +4634,23 @@ def test_compute_stda_uvvis_limits_and_values():
 
 def test_compute_fluorescence_limits_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
-    spectrum = sci_form.compute_fluorescence([8, 1, 1], water)
+    with pytest.raises(RuntimeError, match="below 8.500 eV"):
+        sci_form.compute_fluorescence([8, 1, 1], water)
+    spectrum = sci_form.compute_fluorescence([8, 1, 1], water, e_max=20.0)
     assert len(spectrum.energies_ev) == 400
     assert len(spectrum.wavelengths_nm) == 400
     assert len(spectrum.intensity) == 400
-    assert spectrum.absorption_energy_ev == pytest.approx(6.871735108809826, abs=1e-9)
-    assert spectrum.emission_energy_ev == pytest.approx(6.871735108809826, abs=1e-9)
-    assert spectrum.emission_wavelength_nm == pytest.approx(180.42633546954906, abs=1e-9)
-    assert spectrum.radiative_rate_hz == pytest.approx(26332282.151585586, abs=1e-3)
-    assert spectrum.radiative_lifetime_ns == pytest.approx(37.97619948940831, abs=1e-9)
+    assert spectrum.absorption_energy_ev == pytest.approx(15.21335452140932, abs=1e-9)
+    assert spectrum.emission_energy_ev == pytest.approx(15.21335452140932, abs=1e-9)
+    assert spectrum.emission_wavelength_nm == pytest.approx(81.49694942395548, abs=1e-9)
+    assert spectrum.radiative_rate_hz == pytest.approx(1662778788.9119468, abs=1e-3)
+    assert spectrum.radiative_lifetime_ns == pytest.approx(0.6014029085939678, abs=1e-9)
     assert spectrum.kasha is False
     assert len(spectrum.notes) >= 5
     assert max(spectrum.intensity) == pytest.approx(1.0, abs=1e-12)
     assert all(math.isfinite(value) for value in spectrum.energies_ev + spectrum.intensity)
 
-    shifted = sci_form.compute_fluorescence([8, 1, 1], water, stokes_ev=0.5)
+    shifted = sci_form.compute_fluorescence([8, 1, 1], water, e_max=20.0, stokes_ev=0.5)
     assert shifted.emission_energy_ev == pytest.approx(
         spectrum.emission_energy_ev - 0.5, abs=1e-12
     )
@@ -4687,8 +4692,11 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert len(analysis.modes) == 9
     assert analysis.n_real_modes == 3
     assert analysis.method == "EHT"
-    assert analysis.zpve_ev == pytest.approx(0.11968508346904352, abs=1e-12)
-    assert any(mode.frequency_cm1 < 0.0 for mode in analysis.modes)
+    assert analysis.zpve_ev == pytest.approx(0.23701652229998021, abs=1e-12)
+    # Bend and both stretches are real; translations and rotations are at zero.
+    frequencies = sorted(mode.frequency_cm1 for mode in analysis.modes)
+    assert frequencies[-3:] == pytest.approx([942.244468, 1193.563459, 1687.526451], abs=1e-3)
+    assert all(abs(value) < 1.0 for value in frequencies[:-3])
     for kwargs in [
         {"step_size": 0.0},
         {"step_size": -0.005},
@@ -4739,14 +4747,14 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert spectrum.wavenumbers[0] == pytest.approx(400.0)
     assert spectrum.wavenumbers[-1] == pytest.approx(4000.0)
     assert spectrum.gamma == pytest.approx(15.0)
-    assert len(spectrum.peaks) == 2
-    assert max(spectrum.intensities) == pytest.approx(7.820731249002292, abs=1e-12)
+    assert len(spectrum.peaks) == 3
+    assert max(spectrum.intensities) == pytest.approx(9.25633945675822, abs=1e-12)
     assert all(
         math.isfinite(value)
         for value in spectrum.wavenumbers + spectrum.intensities
     )
-    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(644.8618031363263, abs=1e-9)
-    assert spectrum.peaks[0].ir_intensity == pytest.approx(368.5052175689053, abs=1e-9)
+    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(942.2444681983036, abs=1e-9)
+    assert spectrum.peaks[0].ir_intensity == pytest.approx(441.2391610676833, abs=1e-9)
 
     for kwargs in [
         {"gamma": 0.0},
@@ -4805,9 +4813,9 @@ def test_esp_grid_metadata_values_and_buffer_contract():
     assert grid.spacing == 0.5
     assert len(grid.values) == 12 * 11 * 9
     assert all(math.isfinite(value) for value in grid.values)
-    assert grid.values[0] == pytest.approx(-0.02307187804467846, abs=1e-12)
-    assert min(grid.values) == pytest.approx(-1.9910324013699727, abs=1e-12)
-    assert max(grid.values) == pytest.approx(2.696800266810882, abs=1e-12)
+    assert grid.values[0] == pytest.approx(-0.01732937014880641, abs=1e-12)
+    assert min(grid.values) == pytest.approx(-1.4954640777633044, abs=1e-12)
+    assert max(grid.values) == pytest.approx(2.0254684020148606, abs=1e-12)
 
     default = sci_form.compute_esp_grid([8, 1, 1], water)
     assert default.dims == (16, 15, 13)
@@ -5059,7 +5067,7 @@ def test_compare_methods():
     assert rows["uff"].status == "success"
     assert rows["uff"].energy_kcal_mol == pytest.approx(0.5300345157442865, abs=1e-12)
     assert rows["eht"].status == "success"
-    assert rows["eht"].gap == pytest.approx(8.6171635221718, abs=1e-12)
+    assert rows["eht"].gap == pytest.approx(18.660708237493097, abs=1e-12)
     assert comparison.plan.geometry.recommended == "embed"
 
     for elements, coords in [([], []), ([6, 1, 1, 1, 1], [float("nan")] * 15)]:

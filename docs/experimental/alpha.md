@@ -198,18 +198,18 @@ The deprecated alias is `reaxff_gradient`.
 
 | System | Atoms | Energy (kcal/mol) | Gradient components | Sum of components |
 |---|---:|---:|---:|---:|
-| H₂ (0.74 Å) | 2 | −145.703 | 6 | 0.0 |
-| Water | 3 | −317.737 | 9 | −8.5e-14 |
-| Methane | 5 | −454.554 | 15 | −4.3e-14 |
+| H₂ (0.74 Å) | 2 | −146.205 | 6 | 0.0 |
+| Water | 3 | −335.949 | 9 | −1.1e-13 |
+| Methane | 5 | −482.365 | 15 | −2.8e-14 |
 
 The near-zero sum is Newton's third law for an isolated molecule.
 
 The companion `alpha_compute_reaxff_energy` returns the component breakdown
 `{bonded, coulomb, van_der_waals, total}`. Its `total` matches the analytical
-gradient energy exactly (water −317.737239, H₂ −145.703488, methane
-−454.554071 kcal/mol) because both use the over-coordinated pair bond orders
+gradient energy exactly (water −335.948589, H₂ −146.205332, methane
+−482.365063 kcal/mol) because both use the over-coordinated pair bond orders
 and the same shielded non-bonded terms. The components for water are
-`bonded=-293.214501`, `coulomb=-161.453765`, `van_der_waals=136.931027`.
+`bonded=-311.425851`, `coulomb=-161.453765`, `van_der_waals=136.931027`.
 
 ### Parallelization
 
@@ -300,7 +300,7 @@ and element-specific dense networks.
 ```rust
 use sci_form::mlff::{compute_aevs_checked, compute_mlff, MlffConfig, SymmetryFunctionParams};
 
-let params = SymmetryFunctionParams::default(); // 5.2 Å / 3.5 Å, 320 values
+let params = SymmetryFunctionParams::default(); // 5.2 Å / 3.5 Å, 32 values
 let aevs = compute_aevs_checked(&elements, &positions, &params)?;
 
 let config = MlffConfig {
@@ -336,7 +336,7 @@ const mlff = JSON.parse(alpha_compute_mlff(elements_json, coords_json, config_js
   "aev_params": {},
   "element_nets": {
     "8": { "layers": [
-      { "in_features": 320, "out_features": 1,
+      { "in_features": 32, "out_features": 1,
         "weights": [ ... ], "bias": [0.0], "activation": "Linear" }
     ] }
   }
@@ -361,9 +361,10 @@ print(mlff.energy, mlff.atomic_energies, len(mlff.forces))  # forces are flat 3N
 
 The AEV binding rejects non-3N coordinates, non-finite coordinates, empty
 geometries, `Z=0`/`Z>118`, non-positive or NaN cutoffs, empty parameter grids
-and non-finite descriptors. The default grid is ANI-2x-like: radial
-16 shifts × 16 etas = 256, angular 4 shifts × 4 etas × 4 zetas = 64, for
-**320 values per atom** (not 384). For water at the default 5.2 Å cutoff the
+and non-finite descriptors. The default grid is Behler–Parrinello style: radial
+16 shifts × 1 eta = 16, angular 4 shifts × 1 eta × 4 zetas = 16, for
+**32 values per atom**. Up to 3.3 it had 320, because each feature was repeated;
+networks sized for 320 inputs need explicit `aev_params`. For water at the default 5.2 Å cutoff the
 first radial value is `1.7425422017858958`.
 
 MLFF additionally rejects missing element networks, empty layers, dimension
@@ -1096,14 +1097,14 @@ k-points, empty paths/short paths, zero k-points per segment, `n_electrons=0`,
 an electron count above `2 × n_basis`, and malformed JSON. Parser errors are
 returned as valid `{error}` JSON (a previous path returned a raw string).
 
-Graphene example (`[6,6]`, two atoms, the lattice above, 8 electrons,
-10 points/segment):
+Two-atom carbon sheet from the call above (8 electrons, 10 points/segment; the
+second atom is not on the honeycomb site, so this is not graphene):
 
 ```text
 n_kpoints = 31, n_bands = 8
-fermi_energy = -11.476374077112979 eV
+fermi_energy = -9.340720879006353 eV
 high_symmetry_points = [G:0, X:10, M:20, G:30]
-direct_gap ≈ 0 eV (Dirac point), indirect_gap = null
+direct_gap = 2.4752 eV, indirect_gap = 1.5349 eV
 ```
 
 This is the WASM EHT band-structure adapter; it is not the Rust

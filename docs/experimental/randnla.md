@@ -172,8 +172,8 @@ Validation and limits:
 
 Measured for water (6 EHT orbitals, 8 valence electrons) with the default
 config: `k=6` (exact because $k=N$), `homo_energy=-14.8 eV`,
-`lumo_energy=-8.431381 eV`, `gap=6.368619 eV`, `used_fallback=false`. With
-`sketch_size=4`, the residual is 0.1038 and the exact fallback returns the same
+`lumo_energy=-0.249474 eV`, `gap=14.550526 eV`, `used_fallback=false`. With
+`sketch_size=4`, the residual is 0.0926 and the exact fallback returns the same
 HOMO/LUMO/gap with `used_fallback=true`.
 
 ## Tests

@@ -585,7 +585,7 @@
   "group": "Spectra",
   "title": "UV\u2013Vis (sTDA)",
   "about": "Excitation energies and oscillator strengths, broadened.",
-  "code": "return sci.compute_stda_uvvis(waterEl, waterCo, 0.3, 1.0, 12.0, 60, \"gaussian\");"
+  "code": "return sci.compute_stda_uvvis(waterEl, waterCo, 0.3, 1.0, 20.0, 60, \"gaussian\");"
  },
  {
   "id": "compute_uv_vis_spectrum",
@@ -599,7 +599,7 @@
   "group": "Spectra",
   "title": "Fluorescence",
   "about": "Emission spectrum with Stokes shift and a dark-state threshold.",
-  "code": "return sci.compute_fluorescence(waterEl, waterCo, 0.3, 1.0, 12.0, 60, 0.3, 1.0, 0.001, \"gaussian\");"
+  "code": "return sci.compute_fluorescence(waterEl, waterCo, 0.3, 1.0, 20.0, 60, 0.3, 1.0, 0.001, \"gaussian\");"
  },
  {
   "id": "compute_nmr_spectrum",

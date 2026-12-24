@@ -24,8 +24,9 @@ spectrum, not the same method:
 `n_points >= 2`. It returns `energies_ev`, `intensities`, `peaks`, `sigma`
 and `notes`; each peak carries `energy_ev`, `wavelength_nm`, `intensity`,
 `from_mo` and `to_mo`. It is a qualitative visualization aid (no CI/TDDFT).
-For water at the defaults it returns 600 points and 6 peaks, with maximum
-intensity 1.973627074110215.
+For water at the defaults it returns 600 points and 6 peaks, all above the
+window (the lowest is at 15.21 eV), so the curve is zero; with `e_max=20` the
+maximum intensity is 2.4485674138606472.
 
 ## Overview
 
@@ -139,12 +140,13 @@ reported grid stops at `e_max`.
 `e_max <= e_min`, `n_points < 2`, invalid broadening names and invalid
 geometry. The Python binding raises `ValueError`; WASM returns `{error}`.
 
-Water at the Python defaults (`σ=0.3`, 1–8 eV, 500 points, Gaussian):
+Water has no EHT excitation inside the default 1–8 eV window, so `excitations` is
+empty there. With `e_max=20` (`σ=0.3`, 500 points, Gaussian):
 
 ```text
-500 grid points, 4 excitations
-max absorptivity = 3599.8535962678297 L mol⁻¹ cm⁻¹
-first excitation: 7.4595 eV / 166.21 nm, f=0.061435
+500 grid points, 3 excitations
+max absorptivity = 11357.613944813142 L mol⁻¹ cm⁻¹
+lowest bright excitation: 15.2134 eV / 81.50 nm, f=0.165567
 Lorentzian broadening changes the absorptivity curve
 ```
 

@@ -246,10 +246,10 @@ For the PySCF water geometry
 `[0,0,0.1173, 0,0.7572,-0.4692, 0,-0.7572,-0.4692]`:
 
 ```text
-energy       = 92.57766304910245 eV
-rms_gradient = 78.0929862371739 eV/Å
-max_gradient = 149.33940221766306 eV/Å
-Σ gradients  = (2.4e-9, 2.2e-9, 0.0) eV/Å
+energy       = 88.8240876834233 eV
+rms_gradient = 77.92220313638883 eV/Å
+max_gradient = 148.51309806402924 eV/Å
+Σ gradients  = (5.7e-9, 0.0, 1.4e-8) eV/Å
 ```
 
 The gradient is the derivative of the band-plus-nuclear-repulsion surface, not
@@ -266,10 +266,10 @@ and still exits 0 for a completed non-converged run.
 
 For the C–C–O fixture `elements=[6,6,8]`,
 `coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3` (default
-`step_size=0.2`), the optimizer returns `energy=752.5049338566063 eV`,
-`rms_gradient=186.4590465586736 eV/Å`, `n_steps=3` and `converged=false`;
-the energy trajectory is `[979.6373699739364, 846.7316238435671,
-794.4753935747987, 752.5049338566063] eV`.
+`step_size=0.2`), the optimizer returns `energy=754.8468205428047 eV`,
+`rms_gradient=186.31757333819186 eV/Å`, `n_steps=3` and `converged=false`;
+the energy trajectory is `[976.5078583907841, 844.8270435923398,
+795.8796413095729, 754.8468205428047] eV`.
 Because the EHT surface has no electron-electron repulsion, optimized
 geometries are qualitative; use PM3/xTB or UFF for production structures.
 

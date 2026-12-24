@@ -34,7 +34,21 @@ This is a minor release: no public function or type was removed.
   atom go from 13 to 2 and with a different hybridization from 126 to 102.
 - Sulfoxides and sulfonium centres are stereocentres.
 - PM3 rejects radicals (odd electron counts); ROHF is self-consistent; `solve_xtb`
-  delegates to GFN2; EHT gaps changed (the old values were not converged).
+  delegates to GFN2.
+- EHT: the 2s to 5p STO-3G contractions did not reproduce their Slater orbitals. LUMOs,
+  gaps, charges and dipoles change (water: LUMO -8.43 to -0.25 eV, dipole 3.30 to 2.48 D),
+  and so does all that is built on them: DOS, ESP, UV-Vis, sTDA, fluorescence, EHT gradients,
+  IR and bands. Water no longer has an excitation in the default 8 eV window:
+  `compute_stda_uvvis` returns no excitations there and `compute_fluorescence` returns
+  an error that asks for a larger `e_max`.
+- CISD oscillator strengths come from the CI transition dipoles (they were a proxy, nonzero
+  for triplets). The EEQ energy is the functional that its charges minimize (water: -12.47 to
+  -3.26 kcal/mol). Absolute pKa and redox values include the gas-phase proton free energy.
+- HTST rates use the Eyring prefactor k_B T/h instead of the imaginary frequency. ZPVE is no
+  longer scaled by 0.9, and the thermochemistry includes translation and rotation.
+- ReaxFF: symmetric over-coordination factor and no pi bond orders on hydrogen (water:
+  -317.74 to -335.95 kcal/mol). HF-3c: the gCP and SRB terms were corrected (STO-3G water:
+  -74.7914 to -74.9697 Ha).
 - Real OBC-II Born radii for GB/ALPB (F84 tolerance 4.0 to 5.0 kcal/mol, worst
   case urea 4.23).
 - DFT: the "Lebedev" 302-point rule was a Fibonacci spiral. The 50, 302 and 590
@@ -44,7 +58,8 @@ This is a minor release: no public function or type was removed.
   when the SCF oscillates and restarts from the aufbau density when it settles
   on an excited occupation.
 - ML: default `SymmetryFunctionParams` no longer repeat each feature 16 and 4
-  times; the descriptor is documented as element-blind.
+  times; the descriptor is documented as element-blind. The default AEV has 32 values
+  instead of 320, so a network trained on the old default needs its `aev_params` spelled out.
 - HF-3c: new `solve_hf3c_with_basis` and `Hf3cBasis::{Sto3g, Minix}`. STO-3G stays the
   default of `solve_hf3c`; `Minix` is the basis of the published method ([2s1p] for
   C-F, [3s2p1d] with Cartesian d for P-Cl), validated against PySCF to 2e-7 Ha.

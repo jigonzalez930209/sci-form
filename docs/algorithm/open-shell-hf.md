@@ -23,15 +23,13 @@ For a doublet, the exact expectation is `S(S+1) = 0.75`. Spin contamination is
 ## ROHF
 
 Restricted open-shell HF forces α and β to share spatial orbitals. The
-implementation performs a canonical ROHF projection after the UHF loop, using
-the average Fock matrix; the projected density is then used to rebuild the
-Fock matrices and the energy. Consequently:
+implementation iterates the shared orbitals to self-consistency with DIIS.
+Consequently:
 
 - `⟨S²⟩` is exactly 0.75 for a doublet (`spin_contamination ≈ 0`).
 - the ROHF energy is variationally above the UHF energy for the same system.
 
-The projected ROHF is not a full separate open-shell SCF loop; it is a
-canonical projection of the converged UHF solution.
+For the CH₃ geometry below, the ROHF energy agrees with PySCF to 2e-9 Ha.
 
 ### CH₃ frontier
 
@@ -40,12 +38,12 @@ The methyl radical at the test geometry
 
 | Quantity | UHF | ROHF |
 |---|---:|---:|
-| total energy (Ha) | −39.06969115534437 | −39.066274183948494 |
+| total energy (Ha) | −39.06969115534437 | −39.06767794198453 |
 | ⟨S²⟩ | 0.7586289855325434 | 0.75 |
 | spin contamination | 0.008628985532543432 | ≈0 |
-| HOMO (Ha) | −0.396405444094244 | −0.05274290209831729 |
-| LUMO (Ha) | 0.29807842046854216 | 0.7230371688184877 |
-| gap (eV) | 18.89786868022439 | 21.110051151657142 |
+| HOMO (Ha) | −0.396405444094244 | −0.0542714273642725 |
+| LUMO (Ha) | 0.29807842046854216 | 0.7230100531661796 |
+| gap (eV) | 18.89786868022439 | 21.150906588567533 |
 | nα / nβ | 5 / 4 | 5 / 4 |
 
 In ROHF both spins share the spatial orbitals, so the HOMO is the singly
@@ -79,10 +77,10 @@ $ sci-form uhf "[6,1,1,1]" "$CH3" --multiplicity 2
 
 ```bash
 $ sci-form rohf "[6,1,1,1]" "$CH3" --multiplicity 2
-# total_energy = -39.066274183948494
+# total_energy = -39.06767794198453
 # s2_expectation = 0.75, spin_contamination = 0
-# homo_energy = -0.05274290209831729, lumo_energy = 0.7230371688184877
-# gap_ev = 21.110051151657142
+# homo_energy = -0.0542714273642725, lumo_energy = 0.7230100531661796
+# gap_ev = 21.150906588567533
 ```
 
 ## Input validation
@@ -131,5 +129,5 @@ not expose the config object; they use the default controls.
 ## Validation
 
 - UHF water (singlet) reproduces the closed-shell HF energy −74.963023 Ha.
-- CH₃ UHF: S² 0.7586; ROHF: S² 0.75, energy −39.066274 Ha > UHF −39.069691 Ha.
-- ROHF energy equals `electronic_energy + nuclear_repulsion` after projection.
+- CH₃ UHF: S² 0.7586; ROHF: S² 0.75, energy −39.067678 Ha > UHF −39.069691 Ha.
+- ROHF energy equals `electronic_energy + nuclear_repulsion`.

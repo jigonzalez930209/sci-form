@@ -151,10 +151,10 @@ electrons):
 
 | Quantity | KPM | Exact EHT |
 |---|---|---|
-| O charge | −1.1709 e | −1.1721 e |
-| H charges | +0.5856 / +0.5855 e | +0.5861 / +0.5860 e |
+| O charge | −0.8799 e | −0.8804 e |
+| H charges | +0.4400 / +0.4399 e | +0.4402 / +0.4401 e |
 | Electron count | 7.9999 | 8 |
-| Max charge difference | 0.0012 e | — |
+| Max charge difference | 0.0005 e | — |
 
 The earlier binding used the atomic number (O = 8) instead of the EHT valence
 count (O = 6) and summed one charge per **basis function** as if it were one

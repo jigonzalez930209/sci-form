@@ -998,7 +998,7 @@ $ sci-form dipole "[8,1,1]" "$WATER"
 ```
 
 The decomposition satisfies `vector = nuclear_dipole + electronic_dipole`.
-The EHT/Mulliken water value (3.30 D) is larger than the 1.85 D experiment;
+The EHT/Mulliken water value (2.48 D) is larger than the 1.85 D experiment;
 see [dipole moments](/algorithm/dipole-moments).
 
 ---

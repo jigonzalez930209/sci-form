@@ -145,15 +145,16 @@ non-finite coordinates and a non-finite/non-positive `step_size` with a
 Water, EHT Hessian, default 0.005 Å step:
 
 ```text
-9 modes, 3 real modes, ZPVE 0.11968508346904352 eV
-frequencies: −567.331, ~0 (×6), 644.862, 1285.789 cm⁻¹
+9 modes, 3 real modes, ZPVE 0.23701652229998021 eV
+frequencies: ~0 (×6), 942.244, 1193.563, 1687.526 cm⁻¹
 IR: 1000 points, 400–4000 cm⁻¹, γ=15 cm⁻¹
-peaks: 644.8618 cm⁻¹ (368.5052 km/mol), 1285.7888 cm⁻¹ (169.8706 km/mol)
-maximum broadened intensity: 7.820731249002292 km/mol
+peaks: 942.2445 cm⁻¹ (441.2392 km/mol), 1193.5635 cm⁻¹ (153.3133 km/mol),
+       1687.5265 cm⁻¹ (98.7010 km/mol)
+maximum broadened intensity: 9.25633945675822 km/mol
 ```
 
-The negative EHT mode indicates that the embedded geometry is not a
-stationary point; it is reported, not hidden.
+The EHT energy has no nuclear or electron repulsion, so these are not physical
+force constants (`notes` says so). Use PM3 or xTB for vibrational analysis.
 
 ## Output Types
 

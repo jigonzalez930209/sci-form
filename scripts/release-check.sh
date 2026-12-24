@@ -121,8 +121,15 @@ python_tests() {
   else
     echo "no venv backend (ensurepip or uv) available"; return 1
   fi
-  (cd /tmp && "$WORK/venv/bin/python" -I -m pytest -q --no-header -p no:cacheprovider \
-      "$ROOT/tests/integration/test_python_integration.py" "$ROOT/crates/python/tests/test_bindings.py" "$ROOT/crates/python/tests/test_ani_download.py") || return 1
+  # test_cisd takes most of the suite's time, so it runs beside the rest
+  local cisd="$ROOT/tests/integration/test_python_integration.py::test_cisd" cisd_pid status=0
+  (cd /tmp && "$WORK/venv/bin/python" -I -m pytest -q --no-header -p no:cacheprovider "$cisd") >"$WORK/cisd.log" 2>&1 &
+  cisd_pid=$!
+  (cd /tmp && "$WORK/venv/bin/python" -I -m pytest -q --no-header -p no:cacheprovider -k "not test_cisd" \
+      "$ROOT/tests/integration/test_python_integration.py" "$ROOT/crates/python/tests/test_bindings.py" "$ROOT/crates/python/tests/test_ani_download.py") || status=1
+  wait "$cisd_pid" || status=1
+  cat "$WORK/cisd.log"
+  [ "$status" -eq 0 ] || return 1
   (cd /tmp && "$WORK/venv/bin/python" -I "$ROOT/tests/integration/test_smirks_reactions.py") || return 1
 }
 step "python wheel + pytest + smirks" python_tests
