@@ -6,7 +6,7 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
-## v3.4.0 - unreleased - correctness review
+## v3.4.0 - 2026-12-23 - correctness review
 
 Fixes found by auditing the calculation algorithms; each has a regression test,
 and each was reproduced as a failure against v3.1.0, before 3.2.0 and 3.3.0. Validation figures and docs
@@ -43,7 +43,8 @@ This is a minor release: no public function or type was removed.
   an error that asks for a larger `e_max`.
 - CISD oscillator strengths come from the CI transition dipoles (they were a proxy, nonzero
   for triplets). The EEQ energy is the functional that its charges minimize (water: -12.47 to
-  -3.26 kcal/mol). Absolute pKa and redox values include the gas-phase proton free energy.
+  -3.26 kcal/mol). Absolute pKa values include the gas-phase proton free energy;
+  pKa and redox values also move with the new ALPB Born radii.
 - HTST rates use the Eyring prefactor k_B T/h instead of the imaginary frequency. ZPVE is no
   longer scaled by 0.9, and the thermochemistry includes translation and rotation.
 - ReaxFF: symmetric over-coordination factor and no pi bond orders on hydrogen (water:
