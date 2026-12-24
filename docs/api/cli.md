@@ -114,14 +114,14 @@ Charges error: Expected ')' at position 2 (found 'end of input') in "C("
 
 ### Negative numeric option values
 
-Several options take negative numbers (`--e-min`, `--e-max`, `--mu-ev`, `--v-min`, `--v-max`,
+Several options take negative numbers (`--e-min`, `--e-max`, `--v-min`, `--v-max`,
 `--reaction-free-energy`, …). Attach them with `=`, which
 works for every option. Most options also accept a space; `--charge` and `--reference-potential`
 do not:
 
 ```bash
-sci-form cpm "$EL" "$COORDS" --mu-ev=-0.5
-sci-form cpm "$EL" "$COORDS" --mu-ev -0.5      # also accepted
+sci-form dos "$EL" "$COORDS" --e-min=-30
+sci-form dos "$EL" "$COORDS" --e-min -30      # also accepted
 ```
 
 ### A reusable geometry
@@ -763,23 +763,22 @@ $ sci-form eht "$EL" "$COORDS"
 
 ### `eht-gradient`
 
-Compute EHT energy-surface gradients by central finite differences. Gradients in **eV/Å**.
+Compute EHT energy-surface gradients. Gradients in **eV/Å**.
 
 ```
 sci-form eht-gradient <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
-Central differences use a step of `1e-5 Å` on the EHT surface energy (band +
-screened repulsion). Cost: `6N` EHT solves. The net gradient over all atoms is
-zero within numerical noise.
+The gradient is the analytic derivative of the charge self-consistent EHT
+surface. The net gradient over all atoms is zero within numerical noise.
 
 ```bash
 $ sci-form eht-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[-1.4210854715202002e-09, -2.8421709430404003e-09, 2.718012554225879], [1.4210854715202002e-09, -1.2010296302378265, -1.3590062749813112], [2.8421709430404003e-09, 1.2010296245534846, -1.3590062735602257]],
-  "rms_gradient": 1.2457185647786855,
-  "max_gradient": 2.718012554225879,
-  "energy": -163.77986484051672
+  "gradients": [[-1.3445322042676843e-14, 6.217248937900877e-15, -0.040939267438568905], [-2.962968943084194e-15, -0.6634382205837168, 0.020469633719292946], [1.6408290985761037e-14, 0.6634382205837106, 0.02046963371927596]],
+  "rms_gradient": 0.3131940435949464,
+  "max_gradient": 0.6634382205837168,
+  "energy": -174.53896064216153
 }
 ```
 
@@ -801,18 +800,19 @@ sci-form optimize-geometry-eht [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--step-size <F>` | `0.2` | Maximum BFGS step size in Å (> 0) |
 
 The command exits 0 for a completed optimization even when `converged` is
-`false`; check that field. The EHT surface is qualitative: polar single bonds
-are too weak (C–F breaks), so the final geometry is not a production structure.
+`false`; check that field. On twelve molecules outside the fit, bond
+lengths differ from experiment by 1.6 % on average and angles by 2.7°. Metals
+are not validated.
 
 ```bash
 $ sci-form optimize-geometry-eht "[8,1,1]" "$WATER"
 {
-  "positions": [[-9.220918142906132e-11, 2.8420134479592313e-05, -0.1355354563024703], "..."],
-  "energy": -164.31380795638873,
-  "n_steps": 9,
+  "positions": [[1.7163295287916113e-12, 6.03106297881327e-9, 0.08870278632129071], "..."],
+  "energy": -174.56559968415874,
+  "n_steps": 5,
   "converged": true,
-  "rms_gradient": 0.0045089031616835406,
-  "energies": [-163.77986484051672, -164.09812865678117, "...", -164.31380795638873]
+  "rms_gradient": 0.0008872131118290301,
+  "energies": [-174.53896064216153, -174.54172480665056, "...", -174.56559968415874]
 }
 ```
 
@@ -1513,29 +1513,32 @@ and rejected by validation with exit code 1.
 $ sci-form ir-spectrum-broadened "[8,1,1]" "$WATER" --n-points 3
 {
   "wavenumbers": [400.0, 2200.0, 4000.0],
-  "intensities": [0.00862979742653686, 0.0038451546166971195, 0.00040635096891832837],
+  "intensities": [0.0024280094161452624, 0.0030742766948115307, 0.009280696844048857],
   "peaks": [
     {
-      "frequency_cm1": 941.4909405203558,
-      "ir_intensity": 441.4127553869093,
+      "frequency_cm1": 1305.1652180175115,
+      "ir_intensity": 392.67748969709436,
       "mode_index": 6,
-      "assignment": "unassigned"
+      "assignment": "O-H bend"
     },
     {
-      "frequency_cm1": 1193.1033356953374,
-      "ir_intensity": 153.24084582648044,
-      "mode_index": 7,
-      "assignment": "unassigned"
-    },
-    {
-      "frequency_cm1": 1687.3321917734438,
-      "ir_intensity": 98.79089098991646,
+      "frequency_cm1": 3620.073849186307,
+      "ir_intensity": 153.24084582657707,
       "mode_index": 8,
+      "assignment": "O-H (free) stretch"
+    },
+    {
+      "frequency_cm1": 3578.5573184899818,
+      "ir_intensity": 147.55107041599996,
+      "mode_index": 7,
       "assignment": "unassigned"
     }
   ],
   "gamma": 15.0,
-  "notes": ["IR spectrum generated with Lorentzian broadening (\u03b3 = 15 cm\u207b\u00b9).", "Vibrational analysis method: EHT."]
+  "notes": [
+    "IR spectrum generated with Lorentzian broadening (γ = 15 cm⁻¹).",
+    "Vibrational analysis method: EHT."
+  ]
 }
 ```
 
@@ -1543,8 +1546,8 @@ Peak assignments are element-aware: water cannot receive a `C-H` or `C-O`
 label, so modes without a matching functional group are `"unassigned"`.
 
 ::: warning
-The EHT Hessian is a one-electron model with no electron-electron repulsion, so the surface has
-no minimum and imaginary frequencies are expected. Use `--method pm3` or `--method xtb`.
+EHT frequencies are about 16 % off experiment on average over 14 small molecules, and about 30 %
+low for multiple bonds. PM3 (12 %) and `xtb` (4 %) are better.
 :::
 
 ---
@@ -2427,7 +2430,7 @@ malformed geometries exit 1. See [dispersion correction](/experimental/d4).
 
 ### `cpm` *(feature `experimental-cpm`)*
 
-Compute CPM charges at a fixed electrochemical potential.
+Compute CPM charges at a fixed electrode potential.
 
 ```
 sci-form cpm [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
@@ -2435,16 +2438,19 @@ sci-form cpm [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-m, --mu-ev <F>` | `4.44` | Absolute electrode potential in eV (SHE: 4.44; finite) |
+| `-m, --mu-ev <F>` | `4.44` | Absolute electrode potential in eV (SHE: 4.44; finite, ≥ 0) |
 | `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant (≥ 1) |
+| `--molecular` | off | Keep the molecule neutral between its PM3 frontier levels |
 
-The command is built only with `--features experimental-cpm`. Supported
+Without `--molecular` the model has no gap, as an electrode. The command is built only with `--features experimental-cpm`. Supported
 elements are H, C, N, O, F, P, S, Cl, Fe, Cu, Zn, Br and I; other elements,
 empty geometries and coordinate mismatches exit 1.
 
 ```bash
 $ sci-form cpm "[8,1,1]" "$WATER" --mu-ev=4.44
-{"charges":[-0.6097377685739144,-0.3988966079120429,-0.3988966079120429],"converged":true,"electrostatic_energy":-8.515219203674652,"grand_potential":-2.2657816329475313,"iterations":1,"mu_ev":4.44,"total_charge":-1.4075309843980002}
+{"charges":[-0.25034137275193474,-0.20860761258241503,-0.20860761258241503],"converged":true,"electrostatic_energy":-3.922668265198234,"grand_potential":-0.958716970447798,"iterations":1,"mu_ev":4.44,"total_charge":-0.6675565979167648}
+$ sci-form cpm "[8,1,1]" "$WATER" --mu-ev=4.44 --molecular
+{"charges":[-0.019792913108759243,0.009896456554380454,0.009896456554380454],"converged":true,"electrostatic_energy":-0.0035973619575097107,"grand_potential":-0.003597361957517105,"iterations":1,"mu_ev":4.44,"total_charge":1.6653345369377348e-15}
 ```
 
 See [constant potential method](/experimental/cpm) for the equations and the

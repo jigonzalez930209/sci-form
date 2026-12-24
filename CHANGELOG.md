@@ -16,19 +16,38 @@ human-written changelog for the repository.
   use these charges and change too (water: -335.95 to -280.20 kcal/mol). η and γ must be positive.
 - CPM: μ is the absolute electrode potential, with the SHE at +4.44 eV. The
   default was -4.44, the energy of the electron, which gave water a charge of
-  -5.4 e. The default is now 4.44 and the default scan 3.5 to 5.5 eV. The equations
-  did not change: a caller that passed -4.44 must now pass 4.44.
+  -5.4 e. The default is now 4.44 and the default scan 3.5 to 5.5 eV. A negative
+  potential is an error that gives the value to use.
+- CPM: the coupling is between Gaussian charges and the hardness is IP - EA (it was
+  half of it; oxygen also had the electronegativity of chlorine). With the
+  electrode model of LAMMPS `electrode/conp` the plate charges of a graphene bilayer
+  agree to 0.1 % (they were 76 % too large) and the pattern has a similarity of 1.000
+  (it was 0.44). Charges change for every system. CPU, GPU and WebGPU share one solver.
 - EHT `compute_eht_gradient` and `optimize_geometry_eht`: the energy added the
   bare repulsion of the nuclei to valence-only energies, and molecules flew
-  apart. It is now the ASED-MO energy. Water converges with O-H 0.939 Å. The
-  surface stays qualitative: the C-F bond of fluoromethane still breaks.
-  `eht_calculate` does not change.
+  apart. It is now a charge self-consistent surface with fitted parameters and an
+  analytic gradient. Against experiment, 12 molecules outside the fit have a mean error of
+  1.6 % in bonds and 2.7° in angles. Metals are not validated. `eht_calculate` does
+  not change.
+- EHT vibrational frequencies and IR spectra use that surface instead of the orbital
+  energies alone (water: 942, 1194, 1688 to 1304, 3581, 3624 cm⁻¹; experiment 1595,
+  3657, 3756). The mean error over 14 molecules is 16 %.
 - `optimize_framework` and `optimize_geometry_eht` stop on the energy only after
   ten flat steps in a row. One flat step used to end the run with large forces:
   20 of 96 perturbed starts of four molecules failed, and now none does.
 
+### Added
+
+- CPM `molecular` mode in Rust, Python, WASM and the CLI (`--molecular`): a molecule
+  stays neutral between its PM3 HOMO and LUMO, so water has no charge at the SHE.
+  `compute_cpm_charges_in_window` takes measured levels, and
+  `compute_cpm_charges_with_parameters` takes a hardness for each atom.
+- `scripts/validation/fit_eht_surface.py` reproduces the fit of the EHT surface.
+
 ### Documentation
 
+- ReaxFF energies do not match LAMMPS, only the bond orders do. The simplified van der
+  Waals term leaves a false barrier of about 340 kcal/mol when O-H of water is stretched.
 - Relative pKa values from UHF/STO-3G have a mean error of about 3 units over
   seven acids. This is a limit of the method and it is now stated.
 - The KPM `temperature` is in kelvin, not in eV.

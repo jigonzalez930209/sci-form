@@ -239,7 +239,7 @@ pub fn eht_orbital_mesh(
     serialize_or_error(&mesh)
 }
 
-/// Compute EHT energy-surface gradients (eV/Å) by central finite differences.
+/// Compute EHT energy-surface gradients (eV/Å), analytic.
 #[wasm_bindgen]
 pub fn compute_eht_gradient(elements: &str, coords_flat: &str) -> String {
     let (elems, positions) = match parse_elements_and_positions(elements, coords_flat) {

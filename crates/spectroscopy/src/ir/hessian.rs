@@ -11,7 +11,7 @@ use nalgebra::DMatrix;
 // match with a wildcard arm.
 #[non_exhaustive]
 pub enum HessianMethod {
-    /// Extended Hückel Theory (fastest, qualitative)
+    /// Extended Hückel geometry surface (`eht::gradients`)
     Eht,
     /// PM3 semi-empirical SCF
     Pm3,
@@ -63,11 +63,9 @@ fn evaluate_energy(
 ) -> Result<f64, String> {
     match method {
         HessianMethod::Eht => {
-            let result = crate::eht::solve_eht(elements, positions, None)?;
-            // EHT total electronic energy: sum of occupied orbital energies × 2
-            let n_occ = result.n_electrons / 2;
-            let total: f64 = result.energies.iter().take(n_occ).sum::<f64>() * 2.0;
-            Ok(total)
+            // The occupied orbital energies alone have no repulsion and no
+            // minimum at the geometry of the molecule.
+            crate::eht::gradients::eht_surface_energy(elements, positions)
         }
         HessianMethod::Pm3 => {
             let result = crate::pm3::solve_pm3(elements, positions)?;

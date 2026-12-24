@@ -60,8 +60,8 @@ Most commands print JSON on stdout; `parse`, `info` and the chart commands print
 **Negative option values** are attached with `=`, which works for every option. Most options also accept a space; `--charge` and `--reference-potential` do not:
 
 ```bash
-sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev=-0.5
-sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev -0.5      # also accepted
+sci-form dos "[6,8,1,1,1,1,1,1,1]" "[...]" --e-min=-30
+sci-form dos "[6,8,1,1,1,1,1,1,1]" "[...]" --e-min -30      # also accepted
 ```
 
 ---

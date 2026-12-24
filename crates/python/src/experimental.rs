@@ -325,14 +325,18 @@ mod cpm_py {
         pub all_converged: bool,
     }
 
-    /// Compute CPM charges at a given electrochemical potential.
+    /// Compute CPM charges at a given electrode potential (eV, SHE = 4.44).
+    ///
+    /// With ``molecular=True`` the system keeps its electrons between its PM3
+    /// frontier levels; the default is the gapless model of an electrode.
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, mu_ev=4.44, dielectric=78.5))]
+    #[pyo3(signature = (elements, coords, mu_ev=4.44, dielectric=78.5, molecular=false))]
     pub fn compute_cpm_charges(
         elements: Vec<u8>,
         coords: Vec<f64>,
         mu_ev: f64,
         dielectric: f64,
+        molecular: bool,
     ) -> PyResult<CpmResultPy> {
         if coords.len() != elements.len() * 3 {
             return Err(crate::errors::value_error(format!(
@@ -349,8 +353,12 @@ mod cpm_py {
             charge_tol: 1e-6,
             mu_per_atom: None,
         };
-        let r = sci_form_core::beta::cpm::compute_cpm_charges_checked(&elements, &pos, &config)
-            .map_err(crate::errors::value_error)?;
+        let compute = if molecular {
+            sci_form_core::cpm_molecular::compute_cpm_charges_molecular
+        } else {
+            sci_form_core::cpm::compute_cpm_charges_checked
+        };
+        let r = compute(&elements, &pos, &config).map_err(crate::errors::value_error)?;
         Ok(CpmResultPy {
             charges: r.charges,
             total_charge: r.total_charge,
@@ -362,9 +370,10 @@ mod cpm_py {
         })
     }
 
-    /// Scan electrochemical surface over a potential range.
+    /// Scan electrochemical surface over a potential range. ``molecular`` as in
+    /// ``compute_cpm_charges``.
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, mu_min=3.5, mu_max=5.5, n_points=10, dielectric=78.5))]
+    #[pyo3(signature = (elements, coords, mu_min=3.5, mu_max=5.5, n_points=10, dielectric=78.5, molecular=false))]
     pub fn compute_cpm_surface(
         elements: Vec<u8>,
         coords: Vec<f64>,
@@ -372,6 +381,7 @@ mod cpm_py {
         mu_max: f64,
         n_points: usize,
         dielectric: f64,
+        molecular: bool,
     ) -> PyResult<CpmSurfacePy> {
         crate::errors::check_coords_len(&coords, elements.len())?;
         if elements.is_empty() {
@@ -388,10 +398,13 @@ mod cpm_py {
             .iter()
             .map(|c| [c[0], c[1], c[2]])
             .collect();
-        let r = sci_form_core::cpm::compute_cpm_surface_checked(
-            &elements, &pos, mu_min, mu_max, n_points, dielectric,
-        )
-        .map_err(crate::errors::value_error)?;
+        let compute = if molecular {
+            sci_form_core::cpm_molecular::compute_cpm_surface_molecular
+        } else {
+            sci_form_core::cpm::compute_cpm_surface_checked
+        };
+        let r = compute(&elements, &pos, mu_min, mu_max, n_points, dielectric)
+            .map_err(crate::errors::value_error)?;
         Ok(CpmSurfacePy {
             mu_values: r.mu_values,
             total_charge: r.total_charge,

@@ -115,7 +115,7 @@ of the confidence region.
 | UFF minimization | RDKit UFF optimiser | 7.84e-10 kcal/mol/atom | 10 molecules, same start | local minima and convergence paths can differ |
 | MMFF94 energy | RDKit MMFF94 | 2.806e-11 kcal/mol; charges exactly 0 | 7 molecules | small molecule set; only MMFF94 types present in the fixture |
 | Analytic gradients | central differences of the same energy | UFF 4.0e-8; MMFF94 term 8.3e-8; EHT 3.1e-8; ANI 8.3e-7; SCF nuclear 3.9e-10 | H₂O₂, OH and term-level checks | not every element or every energy term has a gradient gate |
-| ReaxFF | LAMMPS `reaxff` | bond-order parity on the published points; analytic gradients self-consistent | CHON parameter set | no full LAMMPS energy parity; parameter coverage is limited to the default CHON set |
+| ReaxFF | LAMMPS `reaxff` | bond-order parity on the published points; analytic gradients self-consistent | CHON parameter set | energies do not match LAMMPS: a false barrier of ~340 kcal/mol when O–H of water is stretched; parameter coverage is limited to the default CHON set |
 | PM3 | MOPAC 23.2.5 | 0.0083 kcal/mol max abs | 24 molecules, same seed geometry | the fixture is geometry-dependent; `Z > 17` uses the legacy NDDO fallback |
 | GFN1-xTB | tblite 0.7.0 | 8.06e-5 eV; UKS 0.0336 eV | 18 closed-shell / 5 open-shell cases | no periodic GFN1; no element-wide coverage |
 | GFN2-xTB | tblite 0.7.0 | 2.25e-5 eV; UKS 0.0346 eV | 18 closed-shell / 5 open-shell cases | no periodic GFN2; no element-wide coverage |
@@ -192,7 +192,7 @@ energy derivative by `~9e-4 eV/Å`.
 | Kinetics / transition-state theory | Eyring expression and SciPy `solve_ivp` | rate 1.9e-16; equilibrium 8e-16 | small elementary networks | no Cantera mechanism I/O; the MBH adapter stays behind `beta-mbh` |
 | Live molecular dynamics | RDKit UFF forces | forces 3.6e-13; NVE drift 4.4e-4; reversibility 5.7e-17 | UFF systems, short trajectories | no long-trajectory thermostat benchmark; force field limited |
 | Electrical double layer | analytic Gouy-Chapman/Stern | worst 2.0e-14 | 3 temperatures × 3 ionic strengths × 6 potentials | 1:1 electrolyte, mean-field, no finite ion size beyond Stern |
-| Constant Potential Method | LAMMPS `fix electrode/conp` | plate charge scale 1.76×; per-atom cosine 0.44 | graphene bilayer, 3×3 cells, V = ±0.5/1/2 V | point-charge hardness 5 eV vs ~22 eV Gaussian self-energy; over-polarizes dense conductors |
+| Constant Potential Method | LAMMPS `fix electrode/conp` | plate charge ratio 0.999; per-atom cosine 1.000 | graphene bilayer, 3×3 cells, V = ±0.5/1/2 V | free-atom parameters, not fitted to electrodes |
 | Mobile Block Hessian | analytic diatomic + full Hessian | stretch 1.3e-5 SI; zero modes ≤5 cm⁻¹; 24/36 degrees of freedom | diatomic and benzene | experimental reference ±2 cm⁻¹ (Ghysels); global minima not integrated |
 
 ## Experimental modules: promotion gates
@@ -207,7 +207,7 @@ limitations.
 | Semidefinite relaxation | `sdr` | projections 4.4e-16; exact embeds 7e-15 | small distance sets | SDP scaling not benchmarked |
 | Electrical double layer | `edl` | worst 2.0e-14 | 3T × 3I × 6 potentials | mean-field, 1:1 electrolyte |
 | Kernel Polynomial Method | `kpm` | moments 3.5e-15; DOS 1.7e-14 | gapped spectra, up to 5000 sites | T=0 gapless Gibbs; stochastic noise |
-| Constant Potential Method | `cpm` | LAMMPS bilayer comparison | graphene bilayer | hardness gap |
+| Constant Potential Method | `cpm` | LAMMPS bilayer comparison | graphene bilayer | atomic parameters, not fitted |
 | Randomized eigensolver | `rand_nla` | rank-N/4 3.8e-4; N=600 9.6e-4 | near-identity/gapped EHT | full-spectrum fallback |
 | Riemannian geometry | `riemannian` | projection 8.2e-12 | small PSD matrices | Frobenius proxy, first-order retraction |
 | Growing String Method | `gsm` | barrier 1.6e-3 vs ASE | Müller-Brown + 5 wells | no pyGSM |

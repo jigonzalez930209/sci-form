@@ -933,8 +933,8 @@ interface VibrationalAnalysis {
 ```
 
 ::: warning
-The EHT Hessian is a one-electron model with no electron-electron repulsion, so the surface has
-no minimum and imaginary (negative) frequencies are expected. Use `pm3` or `xtb`.
+EHT frequencies are about 16 % off experiment on average over 14 small molecules, and about 30 %
+low for multiple bonds. PM3 (12 %) and `xtb` (4 %) are better.
 :::
 
 ### `compute_vibrational_analysis_uff`
@@ -2094,6 +2094,17 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `compute_dft` | `alpha-dft` |
 | `webgpu_status`, `init_webgpu` | `experimental-gpu` |
 | `alpha_*`, `beta_*` research functions | the matching `alpha-*` / `beta-*` features |
+
+### Constant-potential charges
+
+```typescript
+function compute_cpm_charges(elements: string, coords_flat: string, mu_ev: number, dielectric: number, molecular?: boolean): string
+function compute_cpm_surface(elements: string, coords_flat: string, mu_min: number, mu_max: number, n_points: number, dielectric: number, molecular?: boolean): string
+```
+
+`mu_ev` is the absolute electrode potential in eV (SHE 4.44, never negative). With `molecular` the
+system stays neutral between its PM3 HOMO and LUMO; the default has no gap, as an electrode. See
+[constant potential method](/experimental/cpm).
 
 ### Enhanced-sampling reweighting
 

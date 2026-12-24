@@ -230,25 +230,33 @@ pub struct IsosurfaceMesh {
 ## Gradients and geometry optimization
 
 The sum of the occupied orbital energies has no repulsion between atoms, so
-alone it is not a geometry surface. sci-form uses the ASED-MO form of Anderson
-([1974](https://doi.org/10.1063/1.1680898),
-J. Chem. Phys. 62, 1187, 1975):
+alone it is not a geometry surface. The optimizer uses a separate one:
 
-$$E(R) = \sum_k n_k \varepsilon_k + \sum_{i<j} Z_j\left[\frac{Z_i}{R_{ij}} - \int \frac{\rho_i(r)}{|R_j - r|}\,dr\right]$$
+$$E(R) = \sum_{\mu\nu} P_{\mu\nu} H^0_{\mu\nu} + \tfrac12\sum_{AB}\gamma_{AB}\,q_A q_B - TS + \sum_{A<B} E^{rep}_{AB}(R_{AB})$$
 
-$Z$ are the valence charges and $\rho_i$ is the valence density of the neutral,
-more electronegative atom of the pair, from the Slater exponents of the basis.
-On this surface the Wolfsberg–Helmholz constant falls with the distance,
-$K = 2.25\,e^{-0.13R}$ ($R$ in Å). Orbital energies reported by
-`eht_calculate` keep the constant $K = 1.75$. Nothing is fitted in sci-form:
-2.25 and 0.13 are the constants in common use for ASED-MO.
+- $H^0$ uses the weighted Wolfsberg–Helmholz formula,
+  $K = 1 + \kappa + \Delta^2 - \Delta^4\kappa$ with
+  $\Delta = (H_{ii} - H_{jj})/(H_{ii} + H_{jj})$ and $\kappa = 0.658$.
+- $q$ are the Mulliken charges, solved to self-consistency. $\gamma$ is the
+  Klopman–Ohno function of the GFN1-xTB hardnesses. This term makes it cost
+  energy to pull C⁺ and F⁻ apart; without it polar bonds break.
+- $E^{rep}$ is the electrostatic repulsion between neutral atoms of Anderson
+  ([1975](https://doi.org/10.1063/1.430562)): valence cores and spherical valence
+  densities, averaged over the two atoms.
+- $T$ is 300 K, which only matters for systems with no gap.
 
-The gradient is evaluated by central differences of that surface:
+The orbital parameters of this surface are **fitted** for H, B, C, N, O, F, Si, P,
+S, Cl, Br and I, to the experimental geometries and force constants of 40 small
+molecules (`scripts/validation/fit_eht_surface.py`). Hoffmann's parameters make
+water linear. Orbital energies, gaps and populations reported by `eht_calculate`
+keep the standard parameters and $K = 1.75$. Metals use their standard parameters
+on this surface too, and are not validated.
 
-<SvgDiagram src="/svg/eht-gradient.svg" alt="EHT gradients by central differences" />
+The gradient is analytic:
 
-- Step: `h = 1e-5 Å`, chosen small enough for the smooth EHT surface.
-- Cost: `6N` EHT solves (one per Cartesian coordinate), plus the reference.
+<SvgDiagram src="/svg/eht-gradient.svg" alt="Analytic EHT gradient on the charge self-consistent surface" />
+
+- Cost: one self-consistent solve per geometry.
 - `gradients` is one `[dE/dx, dE/dy, dE/dz]` triple per atom in eV/Å.
 - `rms_gradient` and `max_gradient` summarise the gradient norm.
 - The net gradient over all atoms is zero within numerical noise
@@ -258,9 +266,9 @@ For the PySCF water geometry
 `[0,0,0.1173, 0,0.7572,-0.4692, 0,-0.7572,-0.4692]`:
 
 ```text
-energy       = -163.77986484051672 eV
-rms_gradient = 1.2457185647786855 eV/Å
-max_gradient = 2.718012554225879 eV/Å
+energy       = -174.53896064216153 eV
+rms_gradient = 0.3131940435949464 eV/Å
+max_gradient = 0.6634382205837168 eV/Å
 ```
 
 The gradient is the derivative of the surface, not a force; the BFGS optimizer receives its negative.
@@ -274,27 +282,25 @@ be in `1..=118`, coordinates exactly `3N` finite values, and non-finite
 gradients/energies abort the run. The command reports `converged` explicitly
 and still exits 0 for a completed non-converged run.
 
-Bond lengths of the optimized geometries against experiment:
+Optimized geometries against experiment (`crates/qm/tests/eht_geometry.rs`):
 
-| Bond | EHT (Å) | Experiment (Å) | Error |
-|---|---:|---:|---:|
-| H–H | 0.696 | 0.741 | −6 % |
-| O–H (water) | 0.939 | 0.958 | −2 % |
-| N–H (ammonia) | 1.040 | 1.012 | +3 % |
-| C≡C (ethyne) | 1.222 | 1.203 | +2 % |
-| C=C (ethene) | 1.396 | 1.339 | +4 % |
-| C–C (ethane) | 1.728 | 1.535 | +13 % |
-| C–C (benzene) | 1.482 | 1.397 | +6 % |
-| C=O (formaldehyde) | 1.115 | 1.205 | −7 % |
-| C–O (methanol) | 1.415 | 1.421 | 0 % |
-| F–F | 1.612 | 1.412 | +14 % |
-| C–Cl (chloromethane) | 2.235 | 1.781 | +26 % |
-| C–F (fluoromethane) | dissociates | 1.383 | — |
+| Molecules | Bond error, mean (max) | Angle error, mean (max) |
+|---|---:|---:|
+| 12 not used in the fit | 1.6 % (5.0) | 2.7° (6.0) |
+| 40 used in the fit | 1.3 % (10.2) | 2.3° (7.0) |
 
-EHT has no cost for moving charge between atoms, so a polar single bond is too
-weak: in fluoromethane it breaks, and the run still reports `converged`. Angles
-are not reliable either (water opens to 154°). Use PM3, GFN2 or UFF for
-production structures.
+| Bond | Error | Angle | Error |
+|---|---:|---|---:|
+| C–F (fluoromethane) | +0.5 % | H–C–F | −1.3° |
+| C–Cl (chloromethane) | −0.7 % | H–C–Cl | +1.4° |
+| C–C (ethane) | +0.9 % | C–C–H | −2.3° |
+| C–C (benzene) | −0.6 % | C–O–H (methanol) | +3.8° |
+| O–H (water) | +0.8 % | H–O–H | +7.0° |
+| C–C (acetonitrile, not fitted) | +4.7 % | C–O–H (formic acid, not fitted) | +6.0° |
+
+The 12 molecules also served to choose between two strengths of the fit penalty,
+so they are not a fully blind test. The worst cases are the bonds of PH₃ and SiF₄.
+Use PM3, GFN2 or UFF for production structures.
 
 Versions up to 3.4.0 added the bare $Z_iZ_j/R$ of the full nuclei to the
 valence energies, and every molecule flew apart.

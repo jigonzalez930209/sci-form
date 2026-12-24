@@ -10,9 +10,9 @@
 | Question | Answer |
 |---|---|
 | Compared with | LAMMPS `fix electrode/conp` |
-| Measured separation | plate charge scale 1.76×; per-atom cosine similarity 0.44 |
+| Measured separation | plate charge 0.999 of LAMMPS; per-atom cosine similarity 1.000, with the electrode model of LAMMPS |
 | Confidence region | graphene bilayer, 3×3 cells, V = ±0.5/1/2 V, η = 1.979 |
-| Main limitation | point-charge hardness 5 eV vs ~22 eV Gaussian self-energy; over-polarizes dense conductors |
+| Main limitation | the comparison validates the equations and the solver; the atomic parameters are free-atom values, not fitted to electrodes |
 
 The raw rows and the exact tolerances are in the
 [full validation matrix](/validation/full-matrix).
@@ -31,7 +31,7 @@ Extends charge and electronic property calculations by coupling the molecule to 
 $\mu$ is the absolute **electrode potential** in eV: it rises with the voltage,
 a higher value removes electrons, and the SHE is at $+4.44$. It is not the
 energy of the electron, which has the opposite sign. Up to 3.4.0 the default and
-these pages used $-4.44$, which gave water a charge of $-5.4\,e$.
+these pages used $-4.44$. The checked entry points now reject a negative $\mu$.
 :::
 
 ---
@@ -54,19 +54,48 @@ $$q_i = \frac{\mu_i - \chi_i - \sum_{j \neq i} J_{ij} q_j}{\eta_i}
 \iff \sum_j M_{ij} q_j = \mu_i - \chi_i,
 \quad M_{ii} = \eta_i,\; M_{ij} = J_{ij}$$
 
-with Coulomb interaction
+with the interaction of two Gaussian charges
 
 $$
-J_{ij} = \frac{14.3996}{\varepsilon \, r_{ij}} \quad \text{(eV per e²)},
+J_{ij} = \frac{14.3996}{\varepsilon \, r_{ij}}
+\,\mathrm{erf}\!\left(\frac{r_{ij}}{\sqrt{2(w_i^2 + w_j^2)}}\right)
+\quad \text{(eV per e²)}, \qquad w_i = \frac{14.3996}{\sqrt{\pi}\,\eta_i},
 $$
 
-where $r_{ij}$ is in Å and 14.3996 is $e^2/(4\pi\varepsilon_0)$ in eV·Å.
+where $r_{ij}$ is in Å and 14.3996 is $e^2/(4\pi\varepsilon_0)$ in eV·Å. The
+width $w_i$ makes the self-energy of the Gaussian equal to the hardness, so
+$J_{ij}$ tends to $\eta$ at short distance and $M$ is positive definite. Point
+charges with a finite hardness do not have that property and over-polarize dense
+conductors.
+
+$\chi = (IP + EA)/2$ and $\eta = IP - EA$ come from the experimental levels of
+the free atoms. $\eta$ is the full second derivative of the energy; Pearson's
+tables list half of it. For other parameters use
+`compute_cpm_charges_with_parameters`.
 
 The solver inverts $M$ directly (LU). The damped fixed-point iteration
 ($q \leftarrow (q + q_\text{new})/2$) was removed in 2026-10-13: it diverges
 for electrode-sized conducting systems (charges blow up to 1e157 on a
 graphene bilayer — spectral radius of $J/\eta$ exceeds 1). LAMMPS
 `electrode/conp` likewise inverts the elastance matrix (`mat_inv`).
+
+### Molecules: the neutral window
+
+The equations above describe a metal: any $\mu$ other than the neutral one moves
+charge. A molecule has a gap. Removing an electron costs $IP$, adding one returns
+$EA$, and between them the molecule stays neutral:
+
+$$Q(\mu) = \begin{cases} C(\mu - EA) & \mu < EA \\ 0 & EA \le \mu \le IP \\ C(\mu - IP) & \mu > IP \end{cases}$$
+
+$C$ is the slope of the metallic model. Set `molecular` in Python, WASM and the
+CLI (`compute_cpm_charges_molecular` in Rust) to take $IP = -\varepsilon_{HOMO}$
+and $EA = -\varepsilon_{LUMO}$ from PM3. These are gas-phase levels: solvation of
+the ion narrows the real window. With measured levels call
+`compute_cpm_charges_in_window`.
+
+The window sets the total charge. How it is shared between atoms still comes from
+$\chi$ and $\eta$, which underestimate bond polarity: for the charges of a neutral
+molecule use EEQ or a population analysis.
 
 ### Multi-Electrode Setups
 
@@ -130,10 +159,6 @@ and `n_points >= 2`; the bare `compute_cpm_surface` remains infallible for
 internal callers. The
 unchecked Rust helper keeps its historical behaviour for internal callers.
 
-The LAMMPS comparison is on a graphene bilayer (3×3 cells, V = ±0.5/1/2 V,
-η = 1.979): plate charge scale 1.76× and per-atom cosine similarity 0.44. The
-point-charge hardness (5 eV) is much smaller than the ~22 eV Gaussian
-self-energy, so dense conductors are over-polarized.
 
 ### Python and WASM bindings
 
@@ -156,7 +181,8 @@ const result = JSON.parse(
 
 `energy` is a legacy alias of `grand_potential`. The beta wrapper uses the
 water dielectric (78.5); the canonical Python/WASM surface
-`compute_cpm_charges(..., mu_ev, dielectric)` exposes the dielectric.
+`compute_cpm_charges(..., mu_ev, dielectric, molecular)` also exposes the
+dielectric and the molecular mode.
 Both wrappers use the checked solver and reject non-3N coordinates,
 non-finite potentials, unsupported elements and empty geometries.
 
@@ -170,10 +196,8 @@ non-finite potentials, unsupported elements and empty geometries.
 | Typical scan range | $[3.5, 5.5]$ |
 
 A metal is neutral near its work function: copper ($\chi = 4.48$ eV) carries
-$-0.01\,e$ at the SHE potential. A molecule is not, because the model is a
-parabola with no gap between the energies to add and to remove an electron:
-water carries about $-1.4\,e$ at the SHE and is neutral at $7.6$ eV. For
-molecules, use the slope (the capacitance) and not the absolute charge.
+$-0.006\,e$ at the SHE potential. Water is neutral there with `molecular`; without
+it, it carries $-0.67\,e$, because the default model has no gap.
 
 ---
 
@@ -204,13 +228,14 @@ Oracle `scripts/validation/oracle_cpm_lammps.py` + fixture
 flakes, AB @ 3.35 Å) at V = ±0.5/1/2 V vs LAMMPS `fix electrode/conp`
 ($\eta = 1.979$). Compared on voltage-induced charges
 ($\Delta Q = Q(V) - Q(0)$, where $\chi$ cancels exactly): both exactly linear
-and antisymmetric; plate-Q scale 1.76x, per-atom pattern cosine similarity
-0.44 (tolerances 2.5x / 0.3).
+and antisymmetric; plate charge ratio 0.999 and per-atom cosine similarity 1.000
+(tolerances 0.5 % and 0.999).
 
-Model gap (documented): our point-charge hardness ($\eta_C = 5.0$ eV) vs the
-Gaussian self-energy (~22 eV) — ours over-polarizes dense conductors
-(onsite too soft, edge oscillations). Path forward: Gaussian smearing in $J$
-(ELECTRODE-style) and/or retuned onsite hardness.
+The gate uses the electrode model of LAMMPS, a hardness of
+$14.3996\,\eta\sqrt{2/\pi} = 22.7$ eV on every atom. With the free-atom hardness of
+carbon (10.0 eV) the plates hold more charge. Up to 3.4.0 the coupling was
+between point charges and the hardness was half its value: the ratio was 1.76 and
+the similarity 0.44.
 
 LAMMPS recipe notes: `atom_modify map yes`, `kspace_modify gewald` for
 uncharged starts, `pair_coeff` after `read_data`, two plates with `couple`

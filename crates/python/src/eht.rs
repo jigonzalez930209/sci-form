@@ -132,7 +132,7 @@ impl EhtOptResultPy {
     }
 }
 
-/// Compute EHT energy-surface gradients (eV/Å) by central finite differences.
+/// Compute EHT energy-surface gradients (eV/Å), analytic.
 #[pyfunction]
 fn compute_eht_gradient(elements: Vec<u8>, coords: Vec<f64>) -> PyResult<EhtGradientPy> {
     if coords.len() != elements.len() * 3 {

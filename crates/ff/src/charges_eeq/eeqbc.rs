@@ -56,7 +56,7 @@ pub const EEQBC_MAX_Z: usize = 103;
 /// The EEQ2019 module uses the cheaper Abramowitz & Stegun 7.1.26 rational
 /// approximation (~1.5e-7); EEQ-BC targets 1e-9 charge agreement with the
 /// reference, so the exact path is used here.
-fn erf_exact(x: f64) -> f64 {
+pub(crate) fn erf_exact(x: f64) -> f64 {
     let sign = if x < 0.0 { -1.0 } else { 1.0 };
     let t = x * x;
     let p = if t < 1.5 {

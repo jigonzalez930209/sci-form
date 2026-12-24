@@ -3,7 +3,9 @@
 //! Scans the electrochemical potential μ to compute Q(μ), Ω(μ),
 //! and capacitance C(μ) = ∂Q/∂μ curves.
 
-use super::grand_potential::{compute_cpm_charges, compute_cpm_charges_checked, CpmConfig};
+use super::grand_potential::{
+    compute_cpm_charges, compute_cpm_charges_checked, CpmConfig, CpmResult,
+};
 
 /// Electrochemical surface from a μ scan.
 #[derive(Debug, Clone)]
@@ -20,7 +22,6 @@ pub struct CpmSurface {
     pub all_converged: bool,
 }
 
-/// Compute electrochemical surface by scanning μ.
 /// Validate a CPM surface scan before evaluating it.
 ///
 /// The bare [`compute_cpm_surface`] keeps its historical infallible
@@ -35,6 +36,11 @@ pub fn validate_cpm_surface_params(
     if !mu_min.is_finite() || !mu_max.is_finite() {
         return Err(format!(
             "mu window must be finite (got mu_min={mu_min}, mu_max={mu_max})"
+        ));
+    }
+    if mu_min < 0.0 {
+        return Err(format!(
+            "mu is the absolute electrode potential (SHE = +4.44 eV) and cannot be negative; got mu_min={mu_min}"
         ));
     }
     if mu_max <= mu_min {
@@ -76,6 +82,7 @@ pub fn compute_cpm_surface_checked(
     ))
 }
 
+/// Compute electrochemical surface by scanning μ.
 pub fn compute_cpm_surface(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -83,6 +90,23 @@ pub fn compute_cpm_surface(
     mu_max: f64,
     n_points: usize,
     dielectric: f64,
+) -> CpmSurface {
+    scan(mu_min, mu_max, n_points, |mu_ev| {
+        let config = CpmConfig {
+            mu_ev,
+            dielectric,
+            ..Default::default()
+        };
+        compute_cpm_charges(elements, positions, &config)
+    })
+}
+
+/// Tabulate Q, Ω and C = ∂Q/∂μ from the charges at each potential.
+pub(super) fn scan(
+    mu_min: f64,
+    mu_max: f64,
+    n_points: usize,
+    charges_at: impl Fn(f64) -> CpmResult,
 ) -> CpmSurface {
     let n_points = n_points.max(2);
     let step = (mu_max - mu_min) / (n_points - 1) as f64;
@@ -94,13 +118,7 @@ pub fn compute_cpm_surface(
 
     for i in 0..n_points {
         let mu = mu_min + i as f64 * step;
-        let config = CpmConfig {
-            mu_ev: mu,
-            dielectric,
-            ..Default::default()
-        };
-
-        let result = compute_cpm_charges(elements, positions, &config);
+        let result = charges_at(mu);
         mu_values.push(mu);
         total_charge.push(result.total_charge);
         free_energy.push(result.grand_potential);

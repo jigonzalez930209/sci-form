@@ -16,11 +16,16 @@
 //! electrode is at **+4.44 eV**. It is the opposite of the energy of an
 //! electron against the vacuum level (−4.44 eV for the SHE). The per-element
 //! electronegativity χ and hardness η are in **eV**, the partial charges are
-//! in **e** (elementary charge), the Coulomb coupling is
-//! `14.3996 eV·Å / (ε · r_ij)` and the grand potential Ω and electrostatic
+//! in **e** (elementary charge), the Coulomb coupling is that of two Gaussian
+//! charges, `14.3996 eV·Å · erf(r_ij / s_ij) / (ε · r_ij)`, and the grand potential Ω and electrostatic
 //! energy E_elec are in **eV**. Positions are in **Å**.
 
+use crate::charges_eeq::eeqbc::erf_exact as erf;
+use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
+
+/// e²/(4πε₀) in eV·Å.
+const EV_ANGSTROM: f64 = 14.3996;
 
 /// CPM configuration.
 ///
@@ -36,7 +41,8 @@ pub struct CpmConfig {
     pub mu_ev: f64,
     /// Solvent dielectric constant (dimensionless; affects charge screening).
     pub dielectric: f64,
-    /// Maximum SCF iterations for charge equilibration.
+    /// Must be at least 1. The equations are linear and solved directly, so
+    /// it has no other effect.
     pub max_iter: usize,
     /// Convergence threshold for charge changes, in units of elementary
     /// charge (e).
@@ -75,60 +81,70 @@ pub struct CpmResult {
     pub electrostatic_energy: f64,
     /// Applied potential (eV).
     pub mu_ev: f64,
-    /// Number of SCF iterations.
+    /// Always 1: the equations are solved directly.
     pub iterations: usize,
     /// Whether converged.
     pub converged: bool,
 }
 
-/// Per-element electronegativity (Mulliken scale, eV).
+/// `(Z, ionization potential, electron affinity)` of the free atoms, eV
+/// (experimental values).
+const ATOMIC_LEVELS: [(u8, f64, f64); 13] = [
+    (1, 13.598, 0.754),
+    (6, 11.260, 1.262),
+    (7, 14.534, -0.07),
+    (8, 13.618, 1.461),
+    (9, 17.423, 3.401),
+    (15, 10.487, 0.746),
+    (16, 10.360, 2.077),
+    (17, 12.968, 3.613),
+    (26, 7.902, 0.153),
+    (29, 7.726, 1.236),
+    (30, 9.394, -0.49),
+    (35, 11.814, 3.364),
+    (53, 10.451, 3.059),
+];
+
+/// Ionization potential and electron affinity (eV); carbon when unknown.
+fn atomic_levels(z: u8) -> (f64, f64) {
+    ATOMIC_LEVELS
+        .iter()
+        .find(|level| level.0 == z)
+        .map_or((11.260, 1.262), |level| (level.1, level.2))
+}
+
+/// Mulliken electronegativity `(IP + EA)/2` (eV).
 pub fn chi_element(z: u8) -> f64 {
-    match z {
-        1 => 7.17,  // H
-        6 => 6.27,  // C
-        7 => 7.27,  // N
-        8 => 8.30,  // O
-        9 => 10.41, // F
-        15 => 5.62, // P
-        16 => 6.22, // S
-        17 => 8.30, // Cl
-        26 => 4.06, // Fe
-        29 => 4.48, // Cu
-        30 => 4.45, // Zn
-        35 => 7.59, // Br
-        53 => 6.76, // I
-        _ => 6.27,  // default C
-    }
+    let (ip, ea) = atomic_levels(z);
+    0.5 * (ip + ea)
 }
 
-/// Per-element hardness (eV).
+/// Hardness `IP − EA` (eV): the second derivative of the atomic energy with
+/// the charge, `E(q) = χ q + ½ η q²`. Pearson's tables list half of it.
 pub fn eta_element(z: u8) -> f64 {
-    match z {
-        1 => 6.43,
-        6 => 5.0,
-        7 => 5.7,
-        8 => 6.08,
-        9 => 7.01,
-        15 => 4.88,
-        16 => 4.14,
-        17 => 4.68,
-        26 => 3.90,
-        29 => 3.25,
-        30 => 4.94,
-        35 => 4.24,
-        53 => 3.70,
-        _ => 5.0,
-    }
+    let (ip, ea) = atomic_levels(z);
+    ip - ea
 }
 
-/// Compute CPM-equilibrated charges under applied potential μ.
+/// Coulomb energy (eV) of two unit charges `distance` Å apart in vacuum.
 ///
-/// The grand potential is: Ω({q}, μ) = Σ χ_i·q_i + ½·Σ η_i·q_i² + Σ_{i<j} q_i·J_ij·q_j - μ·Σ q_i
-/// Minimizing w.r.t. each q_i (no neutrality constraint):
-///   ∂Ω/∂q_i = χ_i + η_i·q_i + Σ_{j≠i} J_ij·q_j - μ = 0
+/// Every charge is a Gaussian whose self-energy is the hardness of its atom, so
+/// the interaction tends to the hardness at zero distance and the matrix stays
+/// positive definite. Point charges are not consistent with a finite hardness:
+/// at a C–C bond they repel as much as two charges on the same atom.
+pub fn gaussian_coulomb(hardness_a: f64, hardness_b: f64, distance: f64) -> f64 {
+    // Self-energy of a Gaussian of width σ: e²/(√π σ).
+    let width = |hardness: f64| EV_ANGSTROM / (std::f64::consts::PI.sqrt() * hardness);
+    let spread = (2.0 * (width(hardness_a).powi(2) + width(hardness_b).powi(2))).sqrt();
+    if distance < 1e-6 * spread {
+        return EV_ANGSTROM * std::f64::consts::FRAC_2_SQRT_PI / spread;
+    }
+    EV_ANGSTROM * erf(distance / spread) / distance
+}
+
 /// Whether an element has CPM electronegativity/hardness parameters.
 pub fn is_cpm_supported(z: u8) -> bool {
-    matches!(z, 1 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 26 | 29 | 30 | 35 | 53)
+    ATOMIC_LEVELS.iter().any(|level| level.0 == z)
 }
 
 /// Checked CPM charge calculation for external surfaces.
@@ -158,6 +174,12 @@ pub fn compute_cpm_charges_checked(
     if !config.mu_ev.is_finite() {
         return Err(format!("mu_ev must be finite; got {}", config.mu_ev));
     }
+    if config.mu_per_atom.is_none() && config.mu_ev < 0.0 {
+        return Err(format!(
+            "mu_ev is the absolute electrode potential (SHE = +4.44 eV) and cannot be negative; got {}. Up to 3.4.0 the sign was the opposite: use {}",
+            config.mu_ev, -config.mu_ev
+        ));
+    }
     if config.max_iter == 0 {
         return Err("max_iter must be >= 1".to_string());
     }
@@ -182,153 +204,96 @@ pub fn compute_cpm_charges_checked(
     Ok(compute_cpm_charges(elements, positions, config))
 }
 
+/// Compute CPM-equilibrated charges under applied potential μ.
+///
+/// The grand potential is: Ω({q}, μ) = Σ χ_i·q_i + ½·Σ η_i·q_i² + Σ_{i<j} q_i·J_ij·q_j - μ·Σ q_i
+/// Minimizing w.r.t. each q_i (no neutrality constraint):
+///   ∂Ω/∂q_i = χ_i + η_i·q_i + Σ_{j≠i} J_ij·q_j - μ = 0
 ///   → q_i = (μ - χ_i - Σ_{j≠i} J_ij·q_j) / η_i
 pub fn compute_cpm_charges(
     elements: &[u8],
     positions: &[[f64; 3]],
     config: &CpmConfig,
 ) -> CpmResult {
+    let chi: Vec<f64> = elements.iter().map(|&z| chi_element(z)).collect();
+    let eta: Vec<f64> = elements.iter().map(|&z| eta_element(z)).collect();
+    compute_cpm_charges_with_parameters(&chi, &eta, positions, config)
+}
+
+/// [`compute_cpm_charges`] with an explicit electronegativity and hardness
+/// (eV) for each atom, for elements outside the table or for a fitted
+/// electrode model.
+///
+/// LAMMPS `fix electrode/conp` with exponent `η_L` (Å⁻¹) is
+/// `hardness = 14.3996 · η_L · √(2/π)` and a uniform `chi`.
+pub fn compute_cpm_charges_with_parameters(
+    chi: &[f64],
+    eta: &[f64],
+    positions: &[[f64; 3]],
+    config: &CpmConfig,
+) -> CpmResult {
     // Tolerate a short coordinate array: atoms without a coordinate are
-    // treated as isolated (no Coulomb coupling) instead of panicking.
-    let n = elements.len().min(positions.len());
-    let mut charges = vec![0.0; n];
-    let _converged = false;
-
-    // Precompute Coulomb coupling matrix J_ij
-    // Screened by dielectric: J_ij = 1 / (ε · r_ij) in eV (with conversion)
-    let ev_per_angstrom = 14.3996; // e²/(4πε₀) in eV·Å
-    let mut j_mat = vec![vec![0.0; n]; n];
-    for i in 0..n {
-        for j in (i + 1)..n {
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-            if r > 1e-10 {
-                let j_ij = ev_per_angstrom / (config.dielectric * r);
-                j_mat[i][j] = j_ij;
-                j_mat[j][i] = j_ij;
-            }
+    // left out instead of panicking.
+    let n = chi.len().min(eta.len()).min(positions.len());
+    let coupling = DMatrix::from_fn(n, n, |i, j| {
+        if i == j {
+            return 0.0;
         }
-    }
+        let r2: f64 = (0..3)
+            .map(|k| (positions[i][k] - positions[j][k]).powi(2))
+            .sum();
+        gaussian_coulomb(eta[i], eta[j], r2.sqrt()) / config.dielectric
+    });
+    equilibrate(&chi[..n], &eta[..n], &coupling, config)
+}
 
+/// Charges at constant potential for a given coupling matrix (eV per e², zero
+/// diagonal, already screened by the dielectric).
+///
+/// The equations are linear, `(diag(η) + J) q = μ − χ`, and are solved
+/// directly, as LAMMPS `electrode/conp` does: a fixed-point iteration diverges
+/// for conducting systems of the size of an electrode.
+///
+/// # Panics
+///
+/// If `mu_per_atom` or `coupling` do not match the number of atoms.
+pub fn equilibrate(
+    chi: &[f64],
+    eta: &[f64],
+    coupling: &DMatrix<f64>,
+    config: &CpmConfig,
+) -> CpmResult {
+    let n = chi.len();
     // (μ_i = mu_ev, or mu_per_atom[i] for multi-electrode setups).
-    let mus: Vec<f64> = match &config.mu_per_atom {
+    let mu = match &config.mu_per_atom {
         Some(v) => {
-            assert!(
-                v.len() == n,
-                "mu_per_atom length {} != natoms {}",
-                v.len(),
-                n
-            );
-            v.clone()
+            assert!(v.len() == n, "mu_per_atom length {} != natoms {n}", v.len());
+            DVector::from_column_slice(v)
         }
-        None => vec![config.mu_ev; n],
+        None => DVector::from_element(n, config.mu_ev),
     };
-    // Direct solve of the linear CPM equations:
-    //   q_i = (μ_i − χ_i − Σ_{j≠i} J_ij q_j) / η_i
-    //   ⟺ Σ_j M_ij q_j = μ_i − χ_i,  M_ii = η_i, M_ij = J_ij (i≠j).
-    // The damped fixed-point iteration diverges for electrode-sized
-    // conducting systems (spectral radius of J/η exceeds 1: graphene
-    // bilayer charges blow up to 1e157); the system is linear, so an LU
-    // solve is exact and robust. (LAMMPS `electrode/conp` likewise inverts
-    // the elastance matrix with `mat_inv`.)
-    let n_f = n as f64;
-    let mut m_mat = nalgebra::DMatrix::<f64>::zeros(n, n);
-    let mut rhs = nalgebra::DVector::<f64>::zeros(n);
-    for i in 0..n {
-        m_mat[(i, i)] = eta_element(elements[i]);
-        rhs[i] = mus[i] - chi_element(elements[i]);
-        for j in 0..n {
-            if j != i {
-                m_mat[(i, j)] = j_mat[i][j];
-            }
-        }
-    }
-    let lu = m_mat.clone().lu();
-    let sol = lu.solve(&rhs);
-    let mut converged = false;
-    let iter: usize = 1;
-    match sol {
-        Some(v) => {
-            for i in 0..n {
-                charges[i] = v[i];
-            }
-            // Residual check: ||M q − rhs||_∞ per atom.
-            let mut max_res = 0.0f64;
-            for i in 0..n {
-                let mut acc = m_mat[(i, i)] * charges[i];
-                for j in 0..n {
-                    if j != i {
-                        acc += m_mat[(i, j)] * charges[j];
-                    }
-                }
-                max_res = max_res.max((acc - rhs[i]).abs());
-            }
-            // Charge tolerance scaled to a residual (eV·e).
-            converged = max_res < config.charge_tol * n_f.max(1.0) * 10.0;
-        }
-        None => {
-            // Singular matrix: fall back to damped fixed-point iteration.
-            for it in 0..config.max_iter {
-                let mut max_change = 0.0;
-                for i in 0..n {
-                    let chi = chi_element(elements[i]);
-                    let eta = eta_element(elements[i]);
-                    let mut coupling = 0.0;
-                    for j in 0..n {
-                        if j != i {
-                            coupling += j_mat[i][j] * charges[j];
-                        }
-                    }
-                    let new_q = (mus[i] - chi - coupling) / eta;
-                    let change = (new_q - charges[i]).abs();
-                    if change > max_change {
-                        max_change = change;
-                    }
-                    charges[i] = 0.5 * charges[i] + 0.5 * new_q;
-                    if !charges[i].is_finite() {
-                        break;
-                    }
-                }
-                if max_change < config.charge_tol {
-                    converged = true;
-                    break;
-                }
-                let _ = it;
-            }
-        }
-    }
-
-    // Compute energies
-    let total_charge: f64 = charges.iter().sum();
-
-    let mut e_elec = 0.0;
-    for i in 0..n {
-        e_elec += chi_element(elements[i]) * charges[i];
-        e_elec += 0.5 * eta_element(elements[i]) * charges[i] * charges[i];
-    }
-    for i in 0..n {
-        for j in (i + 1)..n {
-            e_elec += charges[i] * j_mat[i][j] * charges[j];
-        }
-    }
-
-    let grand_potential = e_elec
-        - mus
-            .iter()
-            .zip(charges.iter())
-            .map(|(m, q)| m * q)
-            .sum::<f64>();
+    let chi = DVector::from_column_slice(chi);
+    let matrix = coupling + DMatrix::from_diagonal(&DVector::from_column_slice(eta));
+    let rhs = &mu - &chi;
+    // Two atoms at one point make the matrix singular: zero charges, and the
+    // residual reports it as not converged.
+    let q = matrix
+        .clone()
+        .lu()
+        .solve(&rhs)
+        .unwrap_or_else(|| DVector::zeros(n));
+    let response = &matrix * &q;
+    let residual = (&response - &rhs).amax();
+    let electrostatic_energy = chi.dot(&q) + 0.5 * q.dot(&response);
 
     CpmResult {
-        charges,
-        total_charge,
-        grand_potential,
-        electrostatic_energy: e_elec,
+        total_charge: q.sum(),
+        grand_potential: electrostatic_energy - mu.dot(&q),
+        electrostatic_energy,
         mu_ev: config.mu_ev,
-        iterations: iter,
-        converged,
+        iterations: 1,
+        converged: residual < config.charge_tol * n.max(1) as f64 * 10.0,
+        charges: q.iter().copied().collect(),
     }
 }
 
@@ -385,6 +350,34 @@ mod tests {
         assert_eq!(she.mu_ev, 4.44);
         let q = compute_cpm_charges(&[29], &[[0.0; 3]], &she).total_charge;
         assert!(q.abs() < 0.05, "copper at the SHE potential: {q}");
+    }
+
+    #[test]
+    fn atomic_parameters_follow_the_atomic_levels() {
+        // Up to 3.4.0 the hardness was half of IP − EA, oxygen carried the
+        // electronegativity of chlorine and nitrogen a hardness of 5.7 eV.
+        for (z, chi, half_eta) in [(1, 7.18, 6.42), (8, 7.54, 6.08), (29, 4.48, 3.25)] {
+            assert!((chi_element(z) - chi).abs() < 0.01);
+            assert!((0.5 * eta_element(z) - half_eta).abs() < 0.01);
+        }
+    }
+
+    #[test]
+    fn coulomb_goes_from_the_hardness_to_the_point_charge() {
+        assert!((gaussian_coulomb(10.0, 10.0, 0.0) - 10.0).abs() < 1e-9);
+        assert!((gaussian_coulomb(10.0, 10.0, 1e-4) - 10.0).abs() < 1e-6);
+        assert!((gaussian_coulomb(10.0, 13.0, 9.0) - 14.3996 / 9.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_negative_potential_is_rejected_with_the_new_convention() {
+        let (el, pos) = water();
+        let config = CpmConfig {
+            mu_ev: -4.44,
+            ..Default::default()
+        };
+        let error = compute_cpm_charges_checked(&el, &pos, &config).unwrap_err();
+        assert!(error.contains("use 4.44"), "{error}");
     }
 
     #[test]

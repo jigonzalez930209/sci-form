@@ -168,8 +168,8 @@ Examples:
   solves the linear system.
 - **D4:** the GPU handles the dominant O(N²) term; the CPU keeps the auxiliary
   and corrective parts.
-- **CPM:** the GPU builds the Coulomb matrix; the CPU keeps the charge
-  iteration.
+- **CPM:** the GPU builds the Coulomb matrix; the CPU solves the linear
+  equations.
 
 This is cooperative hybrid execution, not blind duplication of the full
 calculation on both sides.

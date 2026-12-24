@@ -26,7 +26,7 @@ The full report, including the confidence region of every method, is in
 | Kernel Polynomial Method | NumPy `eigh` on GOE and gapped spectra | moments 3.5e-15; DOS L2 1.7e-14; Mulliken 3.8e-5 gapped / 2.6e-2 finite-T | gapped spectra, sparse matrices up to 5000 sites | T=0 gapless spectra show Gibbs ringing; stochastic noise |
 | Randomized eigensolver | exact symmetric eigensolver | rank-N/4 3.8e-4 with power iterations; N=600 low-rank 9.6e-4 | near-identity/gapped EHT, k ≥ N/4, lowest 4 states | full-spectrum path uses the exact fallback; clustered spectra degrade |
 | Riemannian geometry | NumPy + SciPy L-BFGS-B | projection 8.2e-12; Frobenius distance 2.2e-16 | small positive-semidefinite matrices | `psd_distance` is a Frobenius proxy, not the affine-invariant geodesic; first-order retraction |
-| Constant Potential Method | LAMMPS `fix electrode/conp` | plate charge scale 1.76×; per-atom cosine 0.44 | graphene bilayer, 3×3 cells, V = ±0.5/1/2 V | point-charge hardness 5 eV vs ~22 eV Gaussian self-energy; over-polarizes dense conductors |
+| Constant Potential Method | LAMMPS `fix electrode/conp` | plate charge ratio 0.999; per-atom cosine 1.000 | graphene bilayer, 3×3 cells, V = ±0.5/1/2 V | free-atom parameters, not fitted to electrodes |
 
 ---
 
@@ -297,7 +297,7 @@ projection(diag(2,3)) unchanged, was_psd = true
 
 **Module:** `sci_form::cpm` (core since 2026-10-13, F95 vs LAMMPS electrode/conp)
 
-Electrochemical charge equilibration at a **fixed electrochemical potential**
+Electrochemical charge equilibration at a **fixed electrode potential**
 $\mu$. Charges fluctuate to minimize the grand potential; the total charge is
 **not constrained to zero**. This is the constant-potential method, not a
 fixed-total-charge calculation.
@@ -346,8 +346,9 @@ print(result.converged, result.iterations)
 ```
 
 The canonical dielectric-aware entry point is
-`sci_form.compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5)`.
-The beta wrapper uses the water dielectric (78.5) and the same checked solver.
+`sci_form.compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5, molecular=False)`.
+The beta wrapper uses the water dielectric (78.5) and the same checked solver,
+without the molecular mode.
 
 Both beta bindings reject non-3N coordinates, non-finite potentials,
 unsupported elements, empty geometries and malformed configs. See the

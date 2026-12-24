@@ -29,7 +29,7 @@
 mod charges;
 mod eeq2019;
 mod eeq2019_data;
-mod eeqbc;
+pub(crate) mod eeqbc;
 mod eeqbc_data;
 mod energy;
 

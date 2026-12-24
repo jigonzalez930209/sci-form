@@ -65,7 +65,8 @@ This document records all physical, mathematical, GPU, and test-coverage limitat
 12. **Simplified ReaxFF Missing Terms & Discontinuity (`src/forcefield/reaxff/`)**
     - `torsion_energy` is always `0.0` (`energy.rs:16, 120`); `e_bond` ignores `bo.pi` and `bo.pipi` (`energy.rs:55`); `E_lp`, `E_coa`, `E_conj`, `E_hb`, and `E_pen` are absent.
     - `nonbonded.rs:39-44, 93-109` discards Morse vdW in favor of LJ and skips vdW when `bo_sigma > 0.3`, creating a hard energy discontinuity.
-    - EEM (`eem.rs:82, 96`) allows `J > η` at short bond lengths, inverting polarity (e.g. H₂O excluded from `F78`).
+    - The switch leaves a false barrier: with O–H at 1.6 Å water is at +56 kcal/mol, against −150 in LAMMPS.
+    - Fixed after 3.4.0: the EEM hardness and shielding, which inverted polarities.
 
 ---
 

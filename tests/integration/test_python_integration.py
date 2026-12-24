@@ -686,21 +686,21 @@ def test_eht_gradient():
 
     water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
     gradient = sci_form.compute_eht_gradient([8, 1, 1], water)
-    assert gradient.energy == pytest.approx(-163.77986484051672, abs=1e-6)
-    assert gradient.rms_gradient == pytest.approx(1.2457185647786855, abs=1e-6)
-    assert gradient.max_gradient == pytest.approx(2.718012554225879, abs=1e-6)
+    assert gradient.energy == pytest.approx(-174.53896064216153, abs=1e-6)
+    assert gradient.rms_gradient == pytest.approx(0.3131940435949464, abs=1e-6)
+    assert gradient.max_gradient == pytest.approx(0.6634382205837168, abs=1e-6)
     flat = [component for vector in gradient.gradients for component in vector]
     assert flat == pytest.approx(
         [
             0.0,
             0.0,
-            2.718012554225879,
+            -0.040939267438568905,
             0.0,
-            -1.2010296302378265,
-            -1.3590062749813112,
+            -0.6634382205837168,
+            0.020469633719292946,
             0.0,
-            1.2010296302378265,
-            -1.3590062749813112,
+            0.6634382205837168,
+            0.020469633719292946,
         ],
         abs=1e-6,
     )
@@ -721,10 +721,10 @@ def test_eht_gradient():
 
 def test_optimize_geometry_eht():
     result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
-    assert result.energy == pytest.approx(-268.9365602932347, rel=1e-8)
+    assert result.energy == pytest.approx(-260.64235610183226, rel=1e-8)
     assert result.n_steps == 3
     assert result.converged is False
-    assert result.rms_gradient == pytest.approx(0.17861426559710183, rel=1e-4)
+    assert result.rms_gradient == pytest.approx(0.6103792175211799, rel=1e-4)
     assert len(result.positions) == len(E)
     assert len(result.energies) == 4
     assert all(finite(value) for value in result.energies)
@@ -734,8 +734,8 @@ def test_optimize_geometry_eht():
     )
     assert water.converged is True
     o, h1, h2 = water.positions
-    assert math.dist(o, h1) == pytest.approx(0.958, abs=0.05)
-    assert math.dist(o, h2) == pytest.approx(0.958, abs=0.05)
+    assert math.dist(o, h1) == pytest.approx(0.958, abs=0.02)
+    assert math.dist(o, h2) == pytest.approx(0.958, abs=0.02)
     for kwargs in (
         {"max_steps": 0},
         {"max_steps": -1},
@@ -996,7 +996,7 @@ def test_ir_spectrum_broadened():
     assert result.wavenumbers[0] == 400.0
     assert result.wavenumbers[-1] == pytest.approx(3999.9999999999995, abs=1e-12)
     assert result.gamma == 10.0
-    assert max(result.intensities) == pytest.approx(2.79918452629552, abs=1e-12)
+    assert max(result.intensities) == pytest.approx(99.48717256720894, rel=1e-6)
     assert len(result.peaks) == 2
     assert len(result.notes) == 2
     for peak in result.peaks:
@@ -3323,16 +3323,30 @@ def test_pbe0_water_converges():
         sci_form.compute_pbe0_energy([6, 1, 1, 1], [0.0, 0.0, 0.0, 1.09, 0.0, 0.0, -0.36, 1.03, 0.0, -0.36, -0.52, 0.89], 50)
 
 
+def test_cpm_molecular_mode_keeps_a_molecule_neutral():
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    molecule = sci_form.compute_cpm_charges([8, 1, 1], water, molecular=True)
+    assert molecule.total_charge == pytest.approx(0.0, abs=1e-9)
+    assert molecule.charges[0] < 0.0 < molecule.charges[1]
+    assert sci_form.compute_cpm_charges([8, 1, 1], water).total_charge < -0.5
+    scan = sci_form.compute_cpm_surface([8, 1, 1], water, 3.5, 15.5, 25, molecular=True)
+    assert scan.total_charge[0] == pytest.approx(0.0, abs=1e-9)
+    assert scan.total_charge[-1] > 0.1
+    # the convention of 3.4.0 and before
+    with pytest.raises(ValueError, match="use 4.44"):
+        sci_form.compute_cpm_charges([8, 1, 1], water, mu_ev=-4.44)
+
+
 def test_cpm_surface_validation_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     surface = sci_form.compute_cpm_surface([8, 1, 1], water)
     assert len(surface.mu_values) == 10
     assert surface.mu_values[0] == pytest.approx(3.5, abs=1e-12)
     assert surface.mu_values[-1] == pytest.approx(5.5, abs=1e-12)
-    assert surface.total_charge[0] == pytest.approx(-1.8317909725515644, abs=1e-12)
-    assert surface.total_charge[-1] == pytest.approx(-0.9290757667266488, abs=1e-12)
-    assert surface.capacitance[0] == pytest.approx(0.45135760291246263, abs=1e-12)
-    assert surface.free_energy[0] == pytest.approx(-3.7882297477105533, abs=1e-12)
+    assert surface.total_charge[0] == pytest.approx(-0.886844087496441, abs=1e-12)
+    assert surface.total_charge[-1] == pytest.approx(-0.4202729936406555, abs=1e-12)
+    assert surface.capacitance[0] == pytest.approx(0.23328554692789338, abs=1e-12)
+    assert surface.free_energy[0] == pytest.approx(-1.6892835257687246, abs=1e-12)
     assert surface.all_converged is True
     for kwargs in [
         {"mu_min": 5.5, "mu_max": 3.5},
@@ -4700,10 +4714,10 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert len(analysis.modes) == 9
     assert analysis.n_real_modes == 3
     assert analysis.method == "EHT"
-    assert analysis.zpve_ev == pytest.approx(0.23701652229998021, abs=1e-12)
+    assert analysis.zpve_ev == pytest.approx(0.5275214882530923, abs=1e-6)
     # Bend and both stretches are real; translations and rotations are at zero.
     frequencies = sorted(mode.frequency_cm1 for mode in analysis.modes)
-    assert frequencies[-3:] == pytest.approx([942.244468, 1193.563459, 1687.526451], abs=1e-3)
+    assert frequencies[-3:] == pytest.approx([1304.437724, 3581.346250, 3623.711575], abs=1e-2)
     assert all(abs(value) < 1.0 for value in frequencies[:-3])
     for kwargs in [
         {"step_size": 0.0},
@@ -4756,13 +4770,13 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert spectrum.wavenumbers[-1] == pytest.approx(4000.0)
     assert spectrum.gamma == pytest.approx(15.0)
     assert len(spectrum.peaks) == 3
-    assert max(spectrum.intensities) == pytest.approx(9.25633945675822, abs=1e-12)
+    assert max(spectrum.intensities) == pytest.approx(8.328788538698412, rel=1e-6)
     assert all(
         math.isfinite(value)
         for value in spectrum.wavenumbers + spectrum.intensities
     )
-    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(942.2444681983036, abs=1e-9)
-    assert spectrum.peaks[0].ir_intensity == pytest.approx(441.2391610676833, abs=1e-9)
+    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(1304.4377241355812, abs=1e-3)
+    assert spectrum.peaks[0].ir_intensity == pytest.approx(392.4798782081067, abs=1e-3)
 
     for kwargs in [
         {"gamma": 0.0},

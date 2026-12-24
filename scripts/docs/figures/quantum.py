@@ -218,16 +218,16 @@ def eht_gradient(c: Canvas):
     sx, sy = c.plot(62, 56, 274, 154, (0.8, 1.5), (lo - 5, hi + 5), "O–H distance (Å)", "E (eV)", (0.8, 1.0, 1.2, 1.4), (), fx=str)
     pts = [(sx(r), sy(e)) for r, e in zip(d["R"], E)]
     c.draw(pts, BLUE)
-    k = 12
-    for q, col in ((k - 5, WARM), (k + 5, WARM), (k, INK)):
-        c.dot(*pts[q], 5, col)
-    a, b = pts[k - 5], pts[k + 5]
+    k = 22
+    a, b = pts[k - 1], pts[k + 1]
     m = (b[1] - a[1]) / (b[0] - a[0])
-    c.line([(a[0] - 26, a[1] - 26 * m), (b[0] + 26, b[1] + 26 * m)], stroke=WARM, dash="5 4")
-    c.text(a[0] + 10, a[1] - 6, "−h", size=12.5, fill=WARM, anchor="start")
-    c.text(b[0] + 9, b[1] - 6, "+h", size=12.5, fill=WARM, anchor="start")
-    c.badge(3, 214, 82)
-    c.text(230, 87, "slope of the chord", size=12, fill=WARM, anchor="start")
+    x, y = pts[k]
+    c.line([(x - 60, y - 60 * m), (x + 60, y + 60 * m)], stroke=WARM, dash="5 4")
+    c.dot(x, y, 5, WARM)
+    c.text(x - 4, y - 28, "slope dE/dr", size=12.5, fill=WARM, anchor="end")
+    k = E.index(lo)
+    c.dot(*pts[k], 5, INK)
+    c.text(pts[k][0], pts[k][1] + 18, f"minimum {d['R'][k]:.2f} Å", size=12)
     c.panel(364, 6, 340, 256, "One vector per atom (0.8 Å)", 2)
     from math import cos, sin
     A, r = d["a"], 88
@@ -243,7 +243,7 @@ def eht_gradient(c: Canvas):
     c.atom(*O, "O", 15)
     for p in H:
         c.atom(*p, "H", 11)
-    c.note(534, 236, "arrows: −gradient, 6N energies for N atoms")
+    c.note(534, 236, "arrows: −gradient, one solve for all atoms")
 
 
 @figure("implicit-solvation", 296)

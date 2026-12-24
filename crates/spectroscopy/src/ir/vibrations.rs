@@ -1062,19 +1062,12 @@ pub fn build_vibrational_analysis_from_hessian(
         298.15,
     ));
 
-    // A-H5: the EHT energy 2·Σ_occ ε_i is a one-electron sum without
-    // electron-electron or nuclear repulsion. Angles are described sensibly,
-    // but bond lengths are not: for H₂ it is 2α(1 + K·S)/(1 + S), which falls
-    // monotonically as the atoms approach, so there is no minimum at all. The
-    // stretching force constants must not be read as physical ones, and the
-    // user is told so instead of receiving a normal-looking spectrum.
     let mut notes: Vec<String> = Vec::new();
     if method == HessianMethod::Eht {
         notes.push(
-            "WARNING: the EHT vibrational analysis is not physically meaningful. The EHT energy \
-             is a one-electron sum without electron-electron or nuclear repulsion, so it has no \
-             reliable minimum along the bond lengths and its second derivative does not define \
-             force constants. Use the PM3 or xTB method for vibrational analysis."
+            "EHT frequencies come from a surface fitted to geometries: they are about 16 % off \
+             experiment on average and about 30 % low for multiple bonds. Use PM3 or xTB for \
+             better ones."
                 .to_string(),
         );
     }
@@ -1468,31 +1461,41 @@ mod tests {
         (elements, positions)
     }
 
-    /// A-H5 regression test: the EHT vibrational analysis must not return a
-    /// spectrum without saying that its force constants are not physical.
-    ///
-    /// H₂ shows why: the EHT energy keeps falling as the bond shrinks.
+    /// Up to 3.4.0 the EHT Hessian was that of the orbital energies alone, which
+    /// have no minimum along a bond (water: 942, 1194 and 1688 cm⁻¹).
     #[test]
-    fn test_eht_vibrational_analysis_reports_its_limitation() {
-        let h2 = |r: f64| {
-            let positions = [[0.0; 3], [r, 0.0, 0.0]];
-            crate::eht::solve_eht(&[1, 1], &positions, None)
-                .unwrap()
-                .energies[0]
-        };
-        assert!(h2(0.4) < h2(0.74) && h2(0.74) < h2(1.2));
+    fn test_eht_vibrational_analysis_is_physical() {
+        // At the EHT geometry; fundamentals from experiment.
+        for (elements, positions, experiment) in [
+            (
+                vec![8u8, 1, 1],
+                vec![
+                    [0.0, 0.0, 0.0887],
+                    [0.0, 0.7984, -0.4549],
+                    [0.0, -0.7984, -0.4549],
+                ],
+                vec![1595.0, 3657.0, 3756.0],
+            ),
+            (vec![17, 1], vec![[0.0; 3], [1.275, 0.0, 0.0]], vec![2886.0]),
+        ] {
+            let analysis =
+                compute_vibrational_analysis(&elements, &positions, HessianMethod::Eht, None)
+                    .unwrap();
+            let mut found: Vec<f64> = analysis.modes.iter().map(|m| m.frequency_cm1).collect();
+            found.sort_by(f64::total_cmp);
+            for (ours, reference) in found.iter().rev().zip(experiment.iter().rev()) {
+                assert!(
+                    (ours / reference - 1.0).abs() < 0.25,
+                    "{ours:.0} cm-1 against {reference:.0}"
+                );
+            }
+        }
 
         let (elements, positions) = staggered_ethane();
         let eht =
             compute_vibrational_analysis(&elements, &positions, HessianMethod::Eht, Some(0.005))
-                .expect("the EHT analysis itself must still run");
-        assert!(
-            eht.notes
-                .iter()
-                .any(|note| note.contains("not physically meaningful")),
-            "the EHT analysis must warn about its limitation, got: {:?}",
-            eht.notes
-        );
+                .unwrap();
+        assert!(eht.notes.iter().any(|note| note.contains("16 %")));
 
         // Physical reference: the same molecule with xTB.
         let xtb =

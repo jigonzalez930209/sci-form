@@ -1,12 +1,11 @@
 //! EHT energy gradients for geometry optimization.
 //!
-//! Computes the gradient of the EHT geometry surface by central finite
-//! differences of the ASED-MO energy: the occupied orbital energies plus a
-//! screened repulsion between neutral atoms (see [`super::surface`]).
+//! Analytic gradient of the charge self-consistent EHT surface (see the
+//! `surface` module) and the BFGS optimizer on it.
 
 use serde::{Deserialize, Serialize};
 
-use super::surface::surface_energy;
+use super::surface::surface;
 
 /// Result of EHT gradient calculation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -95,24 +94,30 @@ impl Default for EhtOptConfig {
     }
 }
 
-/// Compute the EHT nuclear gradient by central finite differences.
-///
-/// The gradient is the derivative of the EHT geometry-surface energy
-///
-///   E(R) = Σ_k n_k ε_k(R) + Σ_{i<j} E_rep(R_ij)
-///
-/// i.e. the occupied band energy plus the screened repulsion between neutral
-/// atoms of the ASED-MO method, evaluated by
-/// re-solving the EHT problem at `R ± δ` along each Cartesian component
-/// with `δ = 1e-5` Å. The returned components are `∂E/∂R` in eV/Å (the
-/// *gradient*, not the force: the force is its negative).
+/// Energy (eV) of the EHT geometry surface, the one [`compute_eht_gradient`]
+/// differentiates.
 ///
 /// # Errors
 ///
-/// Returns `Err` if any of the displaced EHT solves fails, e.g. because an
-/// element has no Extended Hückel parameter set or the overlap matrix
-/// could not be diagonalised. The underlying error string is propagated
-/// unchanged.
+/// As [`compute_eht_gradient`].
+pub fn eht_surface_energy(elements: &[u8], positions: &[[f64; 3]]) -> Result<f64, String> {
+    Ok(surface(elements, positions, false)?.0)
+}
+
+/// Compute the EHT nuclear gradient.
+///
+/// The gradient is the analytic derivative of the EHT geometry surface: the
+/// band energy, the energy of the atomic charges and the screened repulsion
+/// between neutral atoms, at self-consistent charges. Its parameters are not
+/// those of `solve_eht`: they are fitted to experimental geometries for H, B,
+/// C, N, O, F, Si, P, S, Cl, Br and I. Other elements use their standard
+/// parameters and are not validated. The returned components are `∂E/∂R` in
+/// eV/Å (the *gradient*, not the force: the force is its negative).
+///
+/// # Errors
+///
+/// Returns `Err` if an element has no Extended Hückel parameter set, the
+/// overlap matrix is singular or the atomic charges do not converge.
 ///
 /// # Example
 ///
@@ -130,27 +135,8 @@ pub fn compute_eht_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<EhtGradient, String> {
-    let delta = 1e-5; // Finite difference step in Å
     let n_atoms = elements.len();
-
-    // Reference energy (band + screened repulsion).
-    let e0 = surface_energy(elements, positions)?;
-
-    let mut gradients = vec![[0.0f64; 3]; n_atoms];
-
-    for atom in 0..n_atoms {
-        for coord in 0..3 {
-            let mut pos_plus = positions.to_vec();
-            let mut pos_minus = positions.to_vec();
-            pos_plus[atom][coord] += delta;
-            pos_minus[atom][coord] -= delta;
-
-            let e_plus = surface_energy(elements, &pos_plus)?;
-            let e_minus = surface_energy(elements, &pos_minus)?;
-
-            gradients[atom][coord] = (e_plus - e_minus) / (2.0 * delta);
-        }
-    }
+    let (energy, gradients) = surface(elements, positions, true)?;
 
     let rms = (gradients
         .iter()
@@ -169,7 +155,7 @@ pub fn compute_eht_gradient(
         gradients,
         rms_gradient: rms,
         max_gradient: max,
-        energy: e0,
+        energy,
     })
 }
 

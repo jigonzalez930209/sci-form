@@ -157,6 +157,15 @@ are rejected rather than silently mapped to the last element. The analytical
 gradient includes bond orders, bond/angle/coordination terms, buffered vdW,
 shielded Coulomb and the EEM charge response.
 
+::: warning
+Only the bond orders match LAMMPS `reaxff`. The energy is a simplified model: the
+van der Waals term is Lennard-Jones, switched off for bonded pairs, instead of the
+shielded Morse term, and the lone-pair, valence-angle, torsion and conjugation terms
+of ReaxFF are missing or replaced. Stretching one O–H bond of water to 1.6 Å crosses a
+barrier of about 340 kcal/mol that LAMMPS does not have. Do not use the energies for
+reaction barriers.
+:::
+
 ### Rust
 
 ```rust

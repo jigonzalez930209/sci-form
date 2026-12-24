@@ -578,7 +578,8 @@ fn main() {
             coords,
             mu_ev,
             dielectric,
-        } => experimental_cmds::cmd_cpm(&elements, &coords, mu_ev, dielectric),
+            molecular,
+        } => experimental_cmds::cmd_cpm(&elements, &coords, mu_ev, dielectric, molecular),
 
         #[cfg(feature = "alpha-edl")]
         Commands::EdlProfile {

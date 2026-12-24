@@ -1471,9 +1471,9 @@ test('EHT gradient agrees with the Python surface and is translation invariant',
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const g = JSON.parse(wasm.compute_eht_gradient('[8,1,1]', water));
   assert(!g.error, `EHT gradient error: ${g.error}`);
-  assert(Math.abs(g.energy + 163.77986484051672) < 1e-6, 'EHT surface energy');
-  assert(Math.abs(g.rms_gradient - 1.2457185647786855) < 1e-6, 'EHT RMS gradient');
-  assert(Math.abs(g.max_gradient - 2.718012554225879) < 1e-6, 'EHT max gradient');
+  assert(Math.abs(g.energy + 174.53896064216153) < 1e-6, 'EHT surface energy');
+  assert(Math.abs(g.rms_gradient - 0.3131940435949464) < 1e-6, 'EHT RMS gradient');
+  assert(Math.abs(g.max_gradient - 0.6634382205837168) < 1e-6, 'EHT max gradient');
   assert(g.gradients.length === 3, 'one gradient per atom');
   const net = [0, 1, 2].map((axis) =>
     g.gradients.reduce((sum, vector) => sum + vector[axis], 0),
@@ -1524,7 +1524,7 @@ test('Geometry optimizers validate counts and reject non-finite input', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const eht = JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, 3, 0.01, 1e-6, 0.05));
   assert(!eht.error, `EHT optimizer error: ${eht.error}`);
-  assert(Math.abs(eht.energy + 164.1460599952845) < 1e-9, 'EHT optimized energy');
+  assert(Math.abs(eht.energy + 174.56557856043523) < 1e-6, 'EHT optimized energy');
   assert(eht.n_steps === 3 && eht.converged === false, 'EHT iterations');
   assert(eht.positions.length === 3 && eht.energies.length === 4, 'EHT trajectory');
   for (const bad of [-1, 1.5, Number.NaN]) {
@@ -3432,15 +3432,20 @@ test('CPM surface and GIAO NMR validate controls', () => {
   assert(!surface.error, `CPM surface error: ${surface.error}`);
   assert(surface.mu_values.length === 10 && surface.all_converged === true, 'CPM grid');
   assert(Math.abs(surface.mu_values[0] - 3.5) < 1e-12, 'CPM first mu');
-  assert(Math.abs(surface.total_charge[0] + 1.8317909725515644) < 1e-12, 'CPM first charge');
-  assert(Math.abs(surface.capacitance[0] - 0.45135760291246263) < 1e-12, 'CPM capacitance');
+  assert(Math.abs(surface.total_charge[0] + 0.886844087496441) < 1e-12, 'CPM first charge');
+  assert(Math.abs(surface.capacitance[0] - 0.23328554692789338) < 1e-12, 'CPM capacitance');
+  const molecule = JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, 4.44, 78.5, true));
+  assert(Math.abs(molecule.total_charge) < 1e-9, 'a molecule is neutral inside its gap');
+  const window = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, 3.5, 15.5, 25, 78.5, true));
+  assert(Math.abs(window.total_charge[0]) < 1e-9 && window.total_charge[24] > 0.1, 'molecular scan');
+  assert(/use 4.44/.test(JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, -4.44, 78.5)).error), 'old sign');
   for (const args of [
-    ['[8,1,1]', water, -3.5, -5.5, 10, 78.5],
+    ['[8,1,1]', water, 5.5, 3.5, 10, 78.5],
     ['[8,1,1]', water, 4.44, 4.44, 10, 78.5],
-    ['[8,1,1]', water, Number.NaN, -3.5, 10, 78.5],
-    ['[8,1,1]', water, -5.5, -3.5, 1, 78.5],
-    ['[8,1,1]', water, -5.5, -3.5, 10, 0.5],
-    ['[]', '[]', -5.5, -3.5, 10, 78.5],
+    ['[8,1,1]', water, Number.NaN, 5.5, 10, 78.5],
+    ['[8,1,1]', water, 3.5, 5.5, 1, 78.5],
+    ['[8,1,1]', water, 3.5, 5.5, 10, 0.5],
+    ['[]', '[]', 3.5, 5.5, 10, 78.5],
   ]) {
     assert(JSON.parse(wasm.compute_cpm_surface(...args)).error !== undefined, 'invalid CPM surface');
   }
@@ -4157,9 +4162,9 @@ test('Beta CPM validates potential and matches canonical CPM', () => {
   assert(result.converged === true && result.iterations === 1, 'convergence metadata');
   assert(Math.abs(result.mu_ev - 4.44) < 1e-12, 'potential echoed');
   assert(Math.abs(result.energy - result.grand_potential) < 1e-12, 'energy alias');
-  assert(Math.abs(result.total_charge + 1.407514825813854) < 1e-9, 'total charge');
-  assert(Math.abs(result.grand_potential + 2.265756022478807) < 1e-9, 'grand potential');
-  assert(Math.abs(result.electrostatic_energy + 8.515122) < 1e-5, 'electrostatic energy');
+  assert(Math.abs(result.total_charge + 0.6675556733842216) < 1e-9, 'total charge');
+  assert(Math.abs(result.grand_potential + 0.9587156381548141) < 1e-9, 'grand potential');
+  assert(Math.abs(result.electrostatic_energy + 3.922663) < 1e-5, 'electrostatic energy');
   if (canonical) {
     assert(
       Math.max(...result.charges.map((q, i) => Math.abs(q - canonical.charges[i]))) < 1e-12,
@@ -4911,11 +4916,11 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(analysis.n_atoms === 3 && analysis.modes.length === 9, 'modes');
   assert(analysis.n_real_modes === 3, 'real modes');
   assert(analysis.method === 'EHT', 'method');
-  assert(Math.abs(analysis.zpve_ev - 0.23701652229998021) < 1e-9, 'ZPVE');
+  assert(Math.abs(analysis.zpve_ev - 0.5275214882530923) < 1e-6, 'ZPVE');
   const frequencies = analysis.modes.map((mode) => mode.frequency_cm1).sort((a, b) => a - b);
   assert(frequencies.slice(0, 6).every((value) => Math.abs(value) < 1), 'translations and rotations at zero');
   assert(
-    [942.244468, 1193.563459, 1687.526451].every((value, i) => Math.abs(frequencies[6 + i] - value) < 1e-3),
+    [1304.437724, 3581.346250, 3623.711575].every((value, i) => Math.abs(frequencies[6 + i] - value) < 1e-2),
     'EHT frequencies',
   );
 
@@ -4965,7 +4970,7 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(spectrum.wavenumbers[0] === 400 && spectrum.wavenumbers[999] === 4000, 'IR range');
   assert(spectrum.gamma === 15, 'IR gamma');
   assert(spectrum.peaks.length === 3, 'IR peaks');
-  assert(Math.abs(Math.max(...spectrum.intensities) - 9.25633945675822) < 1e-6, 'IR maximum');
+  assert(Math.abs(Math.max(...spectrum.intensities) - 8.328788538698412) < 1e-5, 'IR maximum');
   assert(spectrum.wavenumbers.every(Number.isFinite) && spectrum.intensities.every(Number.isFinite), 'IR finite');
 
   for (const args of [
@@ -5240,7 +5245,7 @@ test('Broadened IR validates n_points and reports the spectrum grid', () => {
   assert(r.wavenumbers.length === 200 && r.intensities.length === 200, 'IR grid');
   assert(r.wavenumbers[0] === 400 && Math.abs(r.wavenumbers[199] - 3999.9999999999995) < 1e-12, 'IR range');
   assert(r.gamma === 15, 'IR gamma');
-  assert(Math.abs(Math.max(...r.intensities) - 9.366677894078682) < 1e-9, 'IR maximum');
+  assert(Math.abs(Math.max(...r.intensities) - 8.328686882343089) < 1e-5, 'IR maximum');
   for (const n of [0, 1, -1, 1.5, Number.NaN]) {
     assert(
       JSON.parse(

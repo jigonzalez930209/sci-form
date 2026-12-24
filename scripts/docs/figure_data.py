@@ -612,7 +612,8 @@ def d_cpm_overview():
     e, c = mol("O")
     mu = list(range(11))
     rs = [pub(s.compute_cpm_charges(e, c, m, 78.5)) for m in mu]
-    return dict(mu=mu, q=[r["charges"] for r in rs], Q=[sum(r["charges"]) for r in rs], one=rs[4])
+    mol_q = [s.compute_cpm_charges(e, c, m, 78.5, molecular=True).total_charge for m in mu]
+    return dict(mu=mu, Qmol=mol_q, q=[r["charges"] for r in rs], Q=[sum(r["charges"]) for r in rs], one=rs[4])
 
 
 @entry

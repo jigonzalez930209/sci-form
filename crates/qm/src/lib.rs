@@ -17,6 +17,7 @@ pub use sci_form_ff::{
 #[cfg(feature = "experimental-ani")]
 pub mod ani;
 pub mod cga;
+pub mod cpm_molecular;
 pub mod dipole;
 pub mod dispersion;
 pub mod dos;

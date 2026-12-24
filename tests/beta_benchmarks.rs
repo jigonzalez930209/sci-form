@@ -407,12 +407,37 @@ mod mbh_vs_full_hessian {
 mod cpm_vs_analytic_two_site {
     use sci_form::cpm::{compute_cpm_charges, CpmConfig};
 
+    // Mulliken electronegativity (IP + EA)/2 and hardness IP − EA of H and O.
+    const CHI: [f64; 2] = [7.176, 7.5395];
+    const ETA: [f64; 2] = [12.844, 12.157];
+
+    /// Interaction of two Gaussian charges whose self-energies are `ETA`, with
+    /// `erf` from Simpson's rule so that it is independent of the library.
+    fn coupling(dielectric: f64, distance: f64) -> f64 {
+        let width = |eta: f64| 14.3996 / (std::f64::consts::PI.sqrt() * eta);
+        let x = distance / (2.0 * (width(ETA[0]).powi(2) + width(ETA[1]).powi(2))).sqrt();
+        let n = 2000;
+        let h = x / n as f64;
+        let sum: f64 = (0..=n)
+            .map(|k| {
+                let weight = match k {
+                    0 => 1.0,
+                    k if k == n => 1.0,
+                    k if k % 2 == 1 => 4.0,
+                    _ => 2.0,
+                };
+                weight * (-(k as f64 * h).powi(2)).exp()
+            })
+            .sum();
+        let erf = std::f64::consts::FRAC_2_SQRT_PI * sum * h / 3.0;
+        14.3996 * erf / (dielectric * distance)
+    }
+
     /// Closed-form solution of the two-site CPM linear system
     /// `[η_0 J; J η_1] q = μ − χ`.
     fn two_site_reference(mu: f64, dielectric: f64, distance: f64) -> [f64; 2] {
-        let chi = [7.17, 8.30]; // H, O
-        let eta = [6.43, 6.08]; // H, O
-        let j = 14.3996 / (dielectric * distance);
+        let (chi, eta) = (CHI, ETA);
+        let j = coupling(dielectric, distance);
         let det = eta[0] * eta[1] - j * j;
         let rhs = [mu - chi[0], mu - chi[1]];
         [
@@ -425,7 +450,7 @@ mod cpm_vs_analytic_two_site {
     fn cpm_charges_match_two_site_closed_form() {
         let elements = [1u8, 8];
         let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
-        let mu = -3.0;
+        let mu = 3.0;
         let dielectric = 2.0;
         let config = CpmConfig {
             mu_ev: mu,
@@ -452,10 +477,10 @@ mod cpm_vs_analytic_two_site {
         );
 
         // The returned charges satisfy the stationarity equations.
-        let j = 14.3996 / dielectric;
+        let j = coupling(dielectric, 1.0);
         let residual = [
-            7.17 + 6.43 * result.charges[0] + j * result.charges[1] - mu,
-            8.30 + 6.08 * result.charges[1] + j * result.charges[0] - mu,
+            CHI[0] + ETA[0] * result.charges[0] + j * result.charges[1] - mu,
+            CHI[1] + ETA[1] * result.charges[1] + j * result.charges[0] - mu,
         ];
         assert!(
             residual.iter().all(|r| r.abs() < 1e-10),

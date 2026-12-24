@@ -46,10 +46,10 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
         ("Errors", ["blocks of block_size", "per-bin block standard error"]),
         ("Result", ["ReweightResult", "surface + per-bin errors"]),
     ], ""),
-    "eht-gradient": ("EHT gradients by central differences", [
-        ("Energy", ["EHT surface energy", "at the input geometry"]),
-        ("Displace", ["each coordinate by ±h"]),
-        ("Difference", ["(E(+h) − E(−h)) / 2h", "gradient in eV/Å"]),
+    "eht-gradient": ("Analytic EHT gradient", [
+        ("Orbitals", ["H⁰ + potential of the charges", "occupied orbitals → density P"]),
+        ("Charges", ["Mulliken q from P", "repeat until q stops changing"]),
+        ("Derivative", ["of overlap, γ and repulsion", "gradient in eV/Å"]),
         ("Optimise", ["optional BFGS geometry optimisation"]),
     ], ""),
     "uff-aromatic-heuristic": ("UFF energy with the aromatic heuristic", [
@@ -188,7 +188,7 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
     ], ""),
     "cpm-overview": ("Constant-potential charges", [
         ("Input", ["elements + positions + μ", "geometry and CPM elements validated"]),
-        ("Coulomb", ["screened Coulomb matrix J"]),
+        ("Coulomb", ["Gaussian charges, screened by ε"]),
         ("System", ["M: η on the diagonal, J off it", "LU solve M q = μ − χ"]),
         ("Result", ["charges and total Q", "Ω = E_elec − Σ μ q"]),
     ], ""),

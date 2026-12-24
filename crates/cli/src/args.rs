@@ -403,7 +403,7 @@ pub enum Commands {
         #[arg(short, long, default_value_t = 500)]
         n_points: usize,
     },
-    /// Compute EHT energy-surface gradients (central finite differences)
+    /// Compute EHT energy-surface gradients (analytic)
     EhtGradient {
         /// JSON array of atomic numbers
         elements: String,
@@ -687,6 +687,9 @@ pub enum Commands {
         mu_ev: f64,
         #[arg(short, long, default_value_t = 78.5, allow_hyphen_values = true)]
         dielectric: f64,
+        /// Keep a molecule neutral between its PM3 frontier levels
+        #[arg(long, default_value_t = false)]
+        molecular: bool,
     },
 
     /// [experimental-alpha] Compute an EDL profile

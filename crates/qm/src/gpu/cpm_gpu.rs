@@ -16,21 +16,15 @@
 //!
 //! # Numerical differences w.r.t. the CPU implementation
 //!
-//! Two deliberate differences exist:
-//!
-//! 1. The charge equilibration uses a **damped fixed-point iteration**
-//!    (`q ← (q + q_new)/2`) instead of the exact LU solve of the CPU path.
-//!    For electrode-sized conducting systems the fixed-point iteration can
-//!    fail to converge, so `converged` must be checked by the caller.
-//! 2. `config.mu_per_atom` (multi-electrode setups) is **ignored**; the
-//!    global `config.mu_ev` is applied to every atom.
+//! The coupling is computed in `f32`, with an approximation of `erf` that is
+//! good to about 1e-7. The equations are solved by the same CPU code
+//! ([`crate::cpm::grand_potential::equilibrate`]).
 
 use super::context::{
-    bytes_to_f32_vec, ceil_div_u32, pack_uniform_values, pack_vec3_positions_f32,
-    ComputeBindingDescriptor, ComputeBindingKind, ComputeDispatchDescriptor, GpuContext,
-    UniformValue,
+    bytes_to_f32_vec, ceil_div_u32, pack_uniform_values, ComputeBindingDescriptor,
+    ComputeBindingKind, ComputeDispatchDescriptor, GpuContext, UniformValue,
 };
-use crate::cpm::grand_potential::{chi_element, eta_element};
+use crate::cpm::grand_potential::{chi_element, equilibrate, eta_element};
 use crate::cpm::{CpmConfig, CpmResult};
 
 const EV_PER_ANGSTROM: f64 = 14.3996;
@@ -68,32 +62,48 @@ pub fn compute_cpm_charges_gpu(
         return Err("System too small for GPU dispatch".to_string());
     }
 
-    let params_bytes = pack_uniform_values(&[
-        UniformValue::U32(n as u32),
-        UniformValue::U32(0),
-        UniformValue::U32(0),
-        UniformValue::U32(0),
-        UniformValue::F32(config.dielectric as f32),
-        UniformValue::F32(EV_PER_ANGSTROM as f32),
-        UniformValue::F32(0.0),
-        UniformValue::F32(0.0),
-    ]);
+    let descriptor = cpm_coulomb_descriptor(elements, positions, config.dielectric);
+    let mut outputs = ctx.run_compute(&descriptor)?.outputs;
+    let bytes = outputs.pop().ok_or("No output from CPM Coulomb kernel")?;
+    cpm_charges_from_coulomb(elements, &bytes, config)
+}
 
-    let descriptor = ComputeDispatchDescriptor {
+/// Dispatch of the Coulomb kernel, for the native and the WebGPU runtimes.
+pub fn cpm_coulomb_descriptor(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    dielectric: f64,
+) -> ComputeDispatchDescriptor {
+    let n = positions.len();
+    // xyz and the width of the Gaussian whose self-energy is the hardness.
+    let atoms = elements.iter().zip(positions).flat_map(|(&z, p)| {
+        let width = EV_PER_ANGSTROM / (std::f64::consts::PI.sqrt() * eta_element(z));
+        [p[0], p[1], p[2], width]
+    });
+    ComputeDispatchDescriptor {
         label: "cpm coulomb".to_string(),
         shader_source: CPM_COULOMB_SHADER.to_string(),
         entry_point: "main".to_string(),
         workgroup_count: [ceil_div_u32(n, 16), ceil_div_u32(n, 16), 1],
         bindings: vec![
             ComputeBindingDescriptor {
-                label: "positions".to_string(),
+                label: "atoms".to_string(),
                 kind: ComputeBindingKind::StorageReadOnly,
-                bytes: pack_vec3_positions_f32(positions),
+                bytes: atoms.flat_map(|x| (x as f32).to_ne_bytes()).collect(),
             },
             ComputeBindingDescriptor {
                 label: "params".to_string(),
                 kind: ComputeBindingKind::Uniform,
-                bytes: params_bytes,
+                bytes: pack_uniform_values(&[
+                    UniformValue::U32(n as u32),
+                    UniformValue::U32(0),
+                    UniformValue::U32(0),
+                    UniformValue::U32(0),
+                    UniformValue::F32(dielectric as f32),
+                    UniformValue::F32(EV_PER_ANGSTROM as f32),
+                    UniformValue::F32(0.0),
+                    UniformValue::F32(0.0),
+                ]),
             },
             ComputeBindingDescriptor {
                 label: "output".to_string(),
@@ -101,82 +111,45 @@ pub fn compute_cpm_charges_gpu(
                 bytes: vec![0u8; n * n * 4],
             },
         ],
-    };
+    }
+}
 
-    let mut outputs = ctx.run_compute(&descriptor)?.outputs;
-    let bytes = outputs.pop().ok_or("No output from CPM Coulomb kernel")?;
-    let j_matrix = bytes_to_f32_vec(&bytes);
-    if j_matrix.len() != n * n {
+/// Equilibrate the charges with the matrix read back from the kernel.
+///
+/// # Errors
+///
+/// If the read-back buffer does not hold an `n × n` matrix.
+pub fn cpm_charges_from_coulomb(
+    elements: &[u8],
+    bytes: &[u8],
+    config: &CpmConfig,
+) -> Result<CpmResult, String> {
+    let n = elements.len();
+    let values = bytes_to_f32_vec(bytes);
+    if values.len() != n * n {
         return Err(format!(
             "Output size mismatch: expected {}, got {}",
             n * n,
-            j_matrix.len()
+            values.len()
         ));
     }
-
-    let mut charges = vec![0.0; n];
-    let mut converged = false;
-    let mut iterations = 0;
-
-    for iteration in 0..config.max_iter {
-        iterations = iteration + 1;
-        let mut max_change = 0.0f64;
-
-        for i in 0..n {
-            let mut coupling = 0.0;
-            for j in 0..n {
-                if i != j {
-                    coupling += j_matrix[i * n + j] as f64 * charges[j];
-                }
-            }
-
-            let new_q =
-                (config.mu_ev - chi_element(elements[i]) - coupling) / eta_element(elements[i]);
-            let change = (new_q - charges[i]).abs();
-            max_change = max_change.max(change);
-            charges[i] = 0.5 * charges[i] + 0.5 * new_q;
-        }
-
-        if max_change < config.charge_tol {
-            converged = true;
-            break;
-        }
-    }
-
-    let total_charge: f64 = charges.iter().sum();
-    let mut electrostatic_energy = 0.0;
-    for i in 0..n {
-        electrostatic_energy += chi_element(elements[i]) * charges[i];
-        electrostatic_energy += 0.5 * eta_element(elements[i]) * charges[i] * charges[i];
-    }
-    for i in 0..n {
-        for j in (i + 1)..n {
-            electrostatic_energy += charges[i] * j_matrix[i * n + j] as f64 * charges[j];
-        }
-    }
-
-    Ok(CpmResult {
-        grand_potential: electrostatic_energy - config.mu_ev * total_charge,
-        electrostatic_energy,
-        total_charge,
-        mu_ev: config.mu_ev,
-        charges,
-        iterations,
-        converged,
-    })
+    let coupling = nalgebra::DMatrix::from_fn(n, n, |i, j| f64::from(values[i * n + j]));
+    let chi: Vec<f64> = elements.iter().map(|&z| chi_element(z)).collect();
+    let eta: Vec<f64> = elements.iter().map(|&z| eta_element(z)).collect();
+    Ok(equilibrate(&chi, &eta, &coupling, config))
 }
 
 /// WGSL source of the CPM Coulomb-matrix kernel.
 ///
 /// One invocation per matrix element (`@workgroup_size(16, 16, 1)`); the
 /// kernel writes the dielectrically screened coupling
-/// `J_ij = 14.3996 / (ε · r_ij)` (in **eV·Å**, positions in **Å**) for
-/// `i ≠ j` and zero on the diagonal. The uniform block carries `n_atoms`, the
+/// `J_ij = 14.3996 · erf(r_ij / s_ij) / (ε · r_ij)` (in **eV**, positions in
+/// **Å**, `s_ij² = 2 (w_i² + w_j²)` from the Gaussian widths `w`) for `i ≠ j` and zero on the diagonal. The uniform block carries `n_atoms`, the
 /// solvent dielectric constant ε (dimensionless), the Coulomb constant
 /// 14.3996 eV·Å and two padding words.
 pub const CPM_COULOMB_SHADER: &str = r#"
 struct AtomPos {
-    x: f32, y: f32, z: f32, _pad: f32,
+    x: f32, y: f32, z: f32, width: f32,
 };
 
 struct Params {
@@ -193,6 +166,14 @@ struct Params {
 @group(0) @binding(0) var<storage, read> positions: array<AtomPos>;
 @group(0) @binding(1) var<uniform> params: Params;
 @group(0) @binding(2) var<storage, read_write> output: array<f32>;
+
+// Abramowitz and Stegun 7.1.26, |error| < 1.5e-7, for x >= 0.
+fn erf(x: f32) -> f32 {
+    let t = 1.0 / (1.0 + 0.3275911 * x);
+    let poly = t * (0.254829592 + t * (-0.284496736
+        + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    return 1.0 - poly * exp(-x * x);
+}
 
 @compute @workgroup_size(16, 16, 1)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
@@ -212,10 +193,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let dz = pi.z - pj.z;
     let r = sqrt(dx * dx + dy * dy + dz * dz);
 
-    if (r > 1e-10) {
-        output[i * n + j] = params.ev_per_angstrom / (params.dielectric * r);
-    } else {
-        output[i * n + j] = 0.0;
+    let spread = sqrt(2.0 * (pi.width * pi.width + pj.width * pj.width));
+    var screened = 1.1283791671 / spread;
+    if (r > 1e-3 * spread) {
+        screened = erf(r / spread) / r;
     }
+    output[i * n + j] = params.ev_per_angstrom * screened / params.dielectric;
 }
 "#;

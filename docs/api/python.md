@@ -1298,9 +1298,8 @@ for mode in vib.modes:
 ```
 
 ::: warning
-The EHT Hessian is a one-electron model with no electron-electron repulsion: the surface has no
-minimum, so imaginary (negative) frequencies are expected. Use `pm3` or `xtb` for vibrational
-analysis.
+EHT frequencies are about 16 % off experiment on average over 14 small molecules, and about 30 %
+low for multiple bonds. PM3 (12 %) and `xtb` (4 %) are better.
 :::
 
 > **Deprecated alias:** `vibrational_analysis` → `compute_vibrational_analysis`.
@@ -2289,6 +2288,18 @@ These functions are exposed by the Python package when the matching Cargo featur
 | Conformal/active learning | always built | `conformal_calibrate`, `active_learning_propose` | — |
 | PBE0 | `alpha-dft-hybrid` | `compute_pbe0_energy` | — |
 | All-nuclide NMR | `alpha-nmr-all` | `active_nmr_isotopes`, `compute_all_nmr` | — |
+
+### Constant-potential charges
+
+```python
+def compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5, molecular=False)
+def compute_cpm_surface(elements, coords, mu_min=3.5, mu_max=5.5, n_points=10,
+                        dielectric=78.5, molecular=False)
+```
+
+`mu_ev` is the absolute electrode potential in eV (SHE 4.44, never negative). With
+`molecular=True` the system stays neutral between its PM3 HOMO and LUMO; the default has no gap,
+as an electrode. See [constant potential method](/experimental/cpm).
 
 ### Enhanced-sampling reweighting (JSON)
 

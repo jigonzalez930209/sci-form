@@ -117,7 +117,7 @@ mod cpm_tests {
     #[test]
     fn test_cpm_surface_capacitance_positive() {
         let (el, pos) = water();
-        let surface = compute_cpm_surface(&el, &pos, -5.0, -4.0, 15, 78.5);
+        let surface = compute_cpm_surface(&el, &pos, 4.0, 5.0, 15, 78.5);
         let positive_count = surface.capacitance.iter().filter(|&&c| c > 0.0).count();
         assert!(
             positive_count > surface.capacitance.len() / 2,
@@ -133,7 +133,7 @@ mod cpm_tests {
             &pos,
             &CpmConfig {
                 dielectric: 78.5,
-                mu_ev: -4.0,
+                mu_ev: 4.0,
                 ..Default::default()
             },
         );
@@ -142,7 +142,7 @@ mod cpm_tests {
             &pos,
             &CpmConfig {
                 dielectric: 1.0,
-                mu_ev: -4.0,
+                mu_ev: 4.0,
                 ..Default::default()
             },
         );
@@ -179,9 +179,11 @@ mod cpm_tests {
         serde_json::from_str(&text).expect("parse cpm fixture")
     }
 
-    fn cpm_run(elements: &[u8], pos: &[[f64; 3]], mus: Vec<f64>) -> Vec<f64> {
-        compute_cpm_charges(
-            elements,
+    fn cpm_run(hardness: f64, pos: &[[f64; 3]], mus: Vec<f64>) -> Vec<f64> {
+        let n = pos.len();
+        compute_cpm_charges_with_parameters(
+            &vec![0.0; n],
+            &vec![hardness; n],
             pos,
             &CpmConfig {
                 mu_ev: 0.0,
@@ -194,16 +196,11 @@ mod cpm_tests {
         .charges
     }
 
-    /// F95: our CPM (per-atom μ, direct LU solve) against LAMMPS conp on a
-    /// graphene bilayer capacitor. Our model is point-charge + hardness
-    /// while LAMMPS uses Gaussian-smeared Ewald electrostatics (no χ/η),
-    /// so the gate compares the voltage-INDUCED charges
-    /// (ΔQ = Q(±V) − Q(0), where χ cancels exactly by linearity) and locks
-    /// in the quantified model gap: totals within 2.5x, pattern cosine
-    /// similarity ≥ 0.3, exact antisymmetry/neutrality. Measured at V=±1:
-    /// ours ΔQ = ±0.666e vs LAMMPS ±0.379e (1.76x), similarity 0.44.
-    /// Path forward: Gaussian smearing in our J (ELECTRODE-style) and/or
-    /// retuned onsite hardness (ours 5.0 eV vs Gaussian self ~22 eV).
+    /// F95: the CPM equations against LAMMPS `fix electrode/conp` on a graphene
+    /// bilayer capacitor, with the electrode model LAMMPS used: Gaussian charges
+    /// of exponent 1.979 Å⁻¹, i.e. a hardness of 14.3996·1.979·√(2/π) eV.
+    /// Plate charges agree within 0.5 % and the per-atom pattern has a cosine
+    /// similarity above 0.999. The rest is the periodic images of the 40 Å box.
     #[test]
     fn test_cpm_bilayer_matches_lammps() {
         let fix = load_cpm_lammps();
@@ -232,7 +229,8 @@ mod cpm_tests {
             );
         }
 
-        let q0 = cpm_run(&fix.elements, &pos, vec![0.0; n]);
+        let hardness = 14.3996 * 1.979 * std::f64::consts::FRAC_2_PI.sqrt();
+        assert!(fix.elements.iter().all(|&z| z == 6));
         let mut worst_ratio = 0.0f64;
         let mut worst_sim = 1.0f64;
         for v in &fix.voltages {
@@ -243,8 +241,7 @@ mod cpm_tests {
             for m in mus.iter_mut().skip(np) {
                 *m = v.voltage;
             }
-            let qv = cpm_run(&fix.elements, &pos, mus);
-            let ind: Vec<f64> = qv.iter().zip(q0.iter()).map(|(a, b)| a - b).collect();
+            let ind = cpm_run(hardness, &pos, mus);
             let qb: f64 = ind[..np].iter().sum();
             let qt: f64 = ind[np..].iter().sum();
             // Exact antisymmetry (symmetric plates, uniform χ).
@@ -253,7 +250,6 @@ mod cpm_tests {
                 "ours not antisymmetric at V={}: {qb} {qt}",
                 v.voltage
             );
-            // Scale: documented model gap (Gaussian self vs hardness).
             let ratio = (qb / v.lammps_qbot).abs();
             worst_ratio = worst_ratio.max(ratio.max(1.0 / ratio));
             // Pattern: cosine similarity of induced per-atom charges.
@@ -272,12 +268,12 @@ mod cpm_tests {
             );
         }
         assert!(
-            worst_ratio <= 2.5,
-            "plate-Q scale ratio {worst_ratio:.3} exceeds 2.5"
+            worst_ratio <= 1.005,
+            "plate charge ratio {worst_ratio:.4} exceeds 1.005"
         );
         assert!(
-            worst_sim >= 0.3,
-            "pattern similarity {worst_sim:.3} below 0.3"
+            worst_sim >= 0.999,
+            "pattern similarity {worst_sim:.4} below 0.999"
         );
     }
 }

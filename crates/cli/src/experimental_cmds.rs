@@ -109,7 +109,7 @@ pub fn cmd_d4(elements: &str, coords: &str, three_body: bool) {
 
 /// CPM charges at a given potential.
 #[cfg(feature = "experimental-cpm")]
-pub fn cmd_cpm(elements: &str, coords: &str, mu_ev: f64, dielectric: f64) {
+pub fn cmd_cpm(elements: &str, coords: &str, mu_ev: f64, dielectric: f64, molecular: bool) {
     let (elems, _, positions) = parse_elems_coords(elements, coords);
     let config = sci_form::beta::cpm::CpmConfig {
         mu_ev,
@@ -118,7 +118,12 @@ pub fn cmd_cpm(elements: &str, coords: &str, mu_ev: f64, dielectric: f64) {
         charge_tol: 1e-6,
         mu_per_atom: None,
     };
-    match sci_form::beta::cpm::compute_cpm_charges_checked(&elems, &positions, &config) {
+    let compute = if molecular {
+        sci_form::cpm_molecular::compute_cpm_charges_molecular
+    } else {
+        sci_form::cpm::compute_cpm_charges_checked
+    };
+    match compute(&elems, &positions, &config) {
         Ok(r) => println!(
             "{}",
             serde_json::json!({

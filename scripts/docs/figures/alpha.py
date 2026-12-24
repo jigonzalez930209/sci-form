@@ -268,7 +268,7 @@ def cpm(c: Canvas):
     c.note(150, 246, "each atom takes the charge that costs μ")
     c.panel(298, 6, 406, 258, "Water in a dielectric of 78.5: charge against μ", 4)
     lo, hi = d["mu"][0], d["mu"][-1]
-    sx, sy = c.plot(342, 58, 340, 144, (lo, hi), (-4, 1.5), "μ (eV)", "charge (e)", (0, 2, 4, 6, 8, 10), (-4, -3, -2, -1, 0, 1), fx=lambda v: MINUS(str(v)), fy=lambda v: MINUS(str(v)))
+    sx, sy = c.plot(342, 58, 340, 144, (lo, hi), (-2, 1), "μ (eV)", "charge (e)", (0, 2, 4, 6, 8, 10), (-2, -1, 0, 1), fx=lambda v: MINUS(str(v)), fy=lambda v: MINUS(str(v)))
     c.line([(342, sy(0)), (682, sy(0))], dash="4 4", sw=1)
     c.draw([(sx(m), sy(q)) for m, q in zip(d["mu"], d["Q"])], INK, 2.6)
     for i, col in ((0, ROSE), (1, BLUE)):
@@ -278,13 +278,15 @@ def cpm(c: Canvas):
     c.dot(sx(z), sy(0), 5, WARM)
     c.text(sx(z) - 6, sy(0) - 10, f"neutral at {z:.1f}", size=12, fill=WARM, anchor="end")
     q0 = d["Q"][0] + C * (4.44 - lo)
-    c.line([(sx(4.44), sy(-4)), (sx(4.44), sy(q0))], stroke=WARM, dash="3 4")
+    c.line([(sx(4.44), sy(-2)), (sx(4.44), sy(q0))], stroke=WARM, dash="3 4")
+    c.line([(sx(m), sy(q)) for m, q in zip(d["mu"], d["Qmol"])], stroke=TEAL, sw=2.6)
+    c.text(sx(1.9), sy(0) - 9, "molecular: neutral", size=12, fill=TEAL)
     c.dot(sx(4.44), sy(q0), 4, WARM)
-    c.text(sx(4.44) + 6, sy(-3.1), "SHE, 4.44", size=12, fill=WARM, anchor="start")
-    c.text(sx(4.7), sy(-3.65), f"total Q, slope C = {C:.2f} e/eV", size=12.5, anchor="start")
-    c.text(sx(0.2), sy(-0.45), "one H", size=12, fill=BLUE, anchor="start")
-    c.text(sx(1.2), sy(-1.95), "O", size=12, fill=ROSE)
-    c.note(512, 254, "one linear solve per μ, so every curve is a straight line", size=12)
+    c.text(sx(4.44) + 6, sy(-1.35), "SHE, 4.44", size=12, fill=WARM, anchor="start")
+    c.text(sx(4.7), sy(-1.7), f"total Q, slope C = {C:.2f} e/eV", size=12.5, anchor="start")
+    c.text(sx(0.2), sy(-0.2), "one H", size=12, fill=BLUE, anchor="start")
+    c.text(sx(1.2), sy(-0.85), "O", size=12, fill=ROSE)
+    c.note(512, 254, "total, O and H without a gap; green: with the PM3 gap", size=12)
 
 
 @figure("kpm-density", 282)

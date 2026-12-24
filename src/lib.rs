@@ -227,6 +227,7 @@ pub use sci_form_ff::cpm;
 #[cfg(feature = "experimental-ani")]
 pub use sci_form_qm::ani;
 pub use sci_form_qm::cga;
+pub use sci_form_qm::cpm_molecular;
 pub use sci_form_qm::dipole;
 pub use sci_form_qm::dispersion;
 pub use sci_form_qm::dos;

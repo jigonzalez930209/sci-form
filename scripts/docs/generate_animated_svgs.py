@@ -1047,7 +1047,9 @@ def diagram_experimental_cpm() -> None:
     M = np.zeros((n, n))
     for i in range(n):
         for j in range(n):
-            M[i, j] = eta if i == j else 14.3996 / math.dist(pos[i], pos[j])
+            r = math.dist(pos[i], pos[j])
+            width = 14.3996 / (math.sqrt(math.pi) * eta)
+            M[i, j] = eta if i == j else 14.3996 * math.erf(r / (2 * width)) / r
     def solve(V):
         mu = np.array([V / 2 if p_[2] == 0 else -V / 2 for p_ in pos])
         return np.linalg.solve(M, mu - chi)
@@ -1083,7 +1085,7 @@ def diagram_experimental_cpm() -> None:
     x = 634
     b.append(rect(x, 50, 242, 330, rx=14, sw=1.3))
     b.append(text(x + 121, 74, "why LU, not fixed point", size=11, weight=700))
-    b.append(text(x + 121, 98, "Mᵢᵢ = ηᵢ, Mᵢⱼ = 14.3996/(ε rᵢⱼ)", size=9.5, weight=600))
+    b.append(text(x + 121, 98, "Mᵢᵢ = ηᵢ, Mᵢⱼ = 14.3996 erf(rᵢⱼ/s)/(ε rᵢⱼ)", size=9.5, weight=600))
     b.append(text(x + 121, 130, "fixed point q ← (q + q_new)/2", size=9.5, weight=500))
     b.append(text(x + 121, 148, "converges only if ρ(J/η) < 1", size=9.5, weight=500))
     b.append(text(x + 121, 178, f"this toy: ρ(J/η) = {rho:.2f}", size=11, fill="var(--sf-rose)" if rho > 1 else "var(--sf-accent2)", weight=800))
@@ -1091,8 +1093,8 @@ def diagram_experimental_cpm() -> None:
     b.append(text(x + 121, 232, "graphene bilayer: charges → 1e157", size=9.5, fill="var(--sf-rose)", weight=600))
     b.append(text(x + 121, 250, "before 2026-10-13 → LU since", size=9.5, weight=500))
     b.append(text(x + 121, 286, "vs LAMMPS electrode/conp:", size=9, fill="var(--sf-muted)", weight=450))
-    b.append(text(x + 121, 302, "plate charge scale 1.76×,", size=9, fill="var(--sf-warm)", weight=600))
-    b.append(text(x + 121, 318, "per-atom cosine 0.44", size=9, fill="var(--sf-warm)", weight=600))
+    b.append(text(x + 121, 302, "plate charge ratio 0.999,", size=9, fill="var(--sf-accent2)", weight=600))
+    b.append(text(x + 121, 318, "per-atom cosine 1.000", size=9, fill="var(--sf-accent2)", weight=600))
     b.append(text(x + 121, 348, "(experimental: not yet parity)", size=9, fill="var(--sf-muted)", weight=450))
     write(slug, 900, 396, "".join(b), label="Constant-potential method on a toy two-plate cell: the linear system gives opposite plate charges with larger edge charges, a linear charge-voltage response whose slope is the capacitance, and the spectral-radius reason the damped fixed point was replaced by a direct LU solve.")
 

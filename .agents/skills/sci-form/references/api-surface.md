@@ -233,10 +233,11 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 ### B5 — CPM (`beta-cpm`)
 
 - Rust: `beta::cpm::compute_cpm_charges_checked(elements, positions, config)` → `Result<CpmResult, String>`; unchecked `compute_cpm_charges` remains for internal callers
-- Python: `beta_compute_cpm_charges(elements, coords, potential=4.44)`; canonical `compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5)`
-- WASM: `beta_compute_cpm_charges(elements_json, coords_json, potential)`; canonical `compute_cpm_charges(elements_json, coords_json, mu_ev, dielectric)`
+- Python: `beta_compute_cpm_charges(elements, coords, potential=4.44)`; canonical `compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5, molecular=False)`
+- WASM: `beta_compute_cpm_charges(elements_json, coords_json, potential)`; canonical `compute_cpm_charges(elements_json, coords_json, mu_ev, dielectric, molecular?)`
   - Fields: charges, total_charge, grand_potential (legacy `energy`), electrostatic_energy, mu_ev, iterations, converged
-  - Fixed-potential CPM; total charge is not constrained to zero
+  - Fixed-potential CPM; total charge is not constrained to zero. `mu` is the absolute electrode potential (SHE 4.44), never negative
+  - `molecular`: neutral between the PM3 HOMO and LUMO (`cpm_molecular`); own levels with `cpm::compute_cpm_charges_in_window`
 
 ---
 
