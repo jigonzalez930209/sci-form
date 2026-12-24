@@ -4158,13 +4158,13 @@ def test_alpha_reaxff_gradient_validation_and_parity():
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     gradient = alpha.alpha_compute_reaxff_gradient([8, 1, 1], water)
-    assert gradient.energy_kcal_mol == pytest.approx(-280.2010611283648, abs=1e-4)
+    assert gradient.energy_kcal_mol == pytest.approx(-237.06161998107342, abs=1e-6)
     assert len(gradient.gradient) == 9
     assert all(math.isfinite(g) for g in gradient.gradient)
     assert abs(sum(gradient.gradient)) < 1e-9
 
     h2 = alpha.alpha_compute_reaxff_gradient([1, 1], [0.0, 0.0, 0.0, 0.74, 0.0, 0.0])
-    assert h2.energy_kcal_mol == pytest.approx(-146.205331673703, abs=1e-4)
+    assert h2.energy_kcal_mol == pytest.approx(-105.81156417665, abs=1e-6)
     assert len(h2.gradient) == 6
     assert abs(sum(h2.gradient)) < 1e-9
 
@@ -4176,7 +4176,7 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         0.629, -0.629, -0.629,
     ]
     ch4 = alpha.alpha_compute_reaxff_gradient([6, 1, 1, 1, 1], methane)
-    assert ch4.energy_kcal_mol == pytest.approx(-532.6255398767214, abs=1e-4)
+    assert ch4.energy_kcal_mol == pytest.approx(-463.1642148380267, abs=1e-6)
     assert len(ch4.gradient) == 15
     assert abs(sum(ch4.gradient)) < 1e-9
 
@@ -4189,17 +4189,33 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         breakdown.bonded + breakdown.coulomb + breakdown.van_der_waals, abs=1e-9
     )
     assert breakdown.total == pytest.approx(gradient.energy_kcal_mol, abs=1e-9)
+    assert len(breakdown.terms) == 12
+    assert sum(breakdown.terms.values()) == pytest.approx(breakdown.total, abs=1e-9)
+    assert breakdown.charges[0] == pytest.approx(-0.5251510555964243, abs=1e-9)
 
     for elements, coords in [
         ([8, 1, 1], water[:-1]),
         ([8, 1, 1], water + [1.0]),
         ([26, 1, 1], water),
+        ([7, 1, 1], water),
         ([], []),
     ]:
         with pytest.raises(ValueError):
             alpha.alpha_compute_reaxff_gradient(elements, coords)
     with pytest.raises(ValueError):
         alpha.alpha_compute_reaxff_gradient([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0])
+
+
+def test_alpha_gsm_reaxff_backend_is_available():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_gsm_find_ts"):
+        pytest.skip("the alpha-gsm feature is not built into this wheel")
+    result = alpha.alpha_gsm_find_ts(
+        "[H][H]", [0.0, 0.0, 0.0, 0.74, 0.0, 0.0], [0.0, 0.0, 0.0, 1.2, 0.0, 0.0],
+        n_nodes=3, method="reaxff",
+    )
+    assert result.backend == "reaxff"
+    assert result.path_energies[0] == pytest.approx(-105.81156417665, abs=1e-6)
 
 
 def test_alpha_eem_charges_validation_and_parity():

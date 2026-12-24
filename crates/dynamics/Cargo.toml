@@ -17,6 +17,7 @@ parallel = ["dep:rayon"]
 mlip-onnx = ["dep:tract-onnx"]
 mlip-safetensors = ["sci-form-core/sha256"]
 alpha-mlff = []
+# ReaxFF is core; kept as a compatible no-op.
 alpha-reaxff = []
 beta-mbh = []
 experimental-gpu = ["sci-form-qm/experimental-gpu"]

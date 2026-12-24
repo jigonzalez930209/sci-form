@@ -5,12 +5,8 @@
 //! The resulting [`Ffield`] keeps the raw published values (typed by section)
 //! so future energy terms can consume them without re-reading the file.
 //!
-//! # Scope
-//!
-//! This is a syntactic parser: it does not decide which sections the current
-//! energy model uses. The existing C/H/O energy path consumes the transcribed
-//! pair table in [`super::params`]; the remaining sections are preserved for
-//! the analytic-gradient work.
+//! This is a syntactic parser; [`super::ReaxffParams::from_ffield`] turns the
+//! values into the constants of the energy terms.
 
 use std::path::Path;
 
@@ -238,30 +234,15 @@ mod tests {
     }
 
     #[test]
-    fn parses_reference_ffield_when_available() {
-        let path = std::env::var("SCIFORM_FFIELD")
-            .ok()
-            .map(std::path::PathBuf::from)
-            .or_else(|| {
-                let candidate = std::path::PathBuf::from(
-                    ".cache/refdata/lammps-src/potentials/ffield.reax.cho",
-                );
-                candidate.exists().then_some(candidate)
-            });
-        let Some(path) = path else {
-            eprintln!("reference ffield not available; skipping");
-            return;
-        };
-        let ffield = Ffield::from_path(&path).expect("parse reference ffield");
+    fn parses_the_built_in_force_field() {
+        let ffield = Ffield::parse(include_str!("ffield_cho.dat")).unwrap();
         assert_eq!(ffield.general.len(), 39);
-        assert_eq!(ffield.atoms.len(), 3);
+        let symbols: Vec<_> = ffield.atoms.iter().map(|a| a.symbol.as_str()).collect();
+        assert_eq!(symbols, ["C", "H", "O"]);
         assert_eq!(ffield.bonds.len(), 6);
         assert_eq!(ffield.off_diagonal.len(), 3);
         assert_eq!(ffield.angles.len(), 18);
         assert_eq!(ffield.torsions.len(), 26);
         assert_eq!(ffield.hydrogen_bonds.len(), 1);
-        assert_eq!(ffield.atoms[0].symbol, "C");
-        assert_eq!(ffield.atoms[1].symbol, "H");
-        assert_eq!(ffield.atoms[2].symbol, "O");
     }
 }

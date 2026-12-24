@@ -151,20 +151,29 @@ geometry; it is a different method from the pure SVWN/PBE path.
 **Module:** `sci_form::forcefield::reaxff` (core since 2026-10-13, F78;
 `alpha::reaxff` re-export)
 
-Bond-order-based reactive force field for bond breaking and formation. The
-default parameter set is C/H/O/N (`default_chon`); elements outside that set
-are rejected rather than silently mapped to the last element. The analytical
-gradient includes bond orders, bond/angle/coordination terms, buffered vdW,
-shielded Coulomb and the EEM charge response.
+Reactive force field: every bond follows a bond order that depends on the
+distance, so bonds break and form without a predefined topology. The energy is the
+full expression of Chenoweth, van Duin and Goddard (*J. Phys. Chem. A* **2008**, 112,
+1040), with their parameters for combustion of C, H and O:
 
-::: warning
-Only the bond orders match LAMMPS `reaxff`. The energy is a simplified model: the
-van der Waals term is Lennard-Jones, switched off for bonded pairs, instead of the
-shielded Morse term, and the lone-pair, valence-angle, torsion and conjugation terms
-of ReaxFF are missing or replaced. Stretching one O–H bond of water to 1.6 Å crosses a
-barrier of about 340 kcal/mol that LAMMPS does not have. Do not use the energies for
-reaction barriers.
-:::
+| Term | Name in `terms` |
+|---|---|
+| Bonds, with the extra stability of the C≡O triple bond | `bond` |
+| Over- and under-coordination | `coordination` |
+| Lone pairs and C₂ correction | `lone_pair` |
+| Valence angles, double-bond penalty, three-body conjugation | `angle`, `penalty`, `coalition` |
+| Torsions and four-body conjugation | `torsion`, `conjugation` |
+| Hydrogen bonds | `hydrogen_bond` |
+| Shielded Morse van der Waals, for all pairs | `van_der_waals` |
+| Shielded Coulomb and charging energy of the atoms | `coulomb`, `polarization` |
+
+Only C, H and O have parameters; any other element, nitrogen included, is an error.
+`ReaxffParams::from_ffield` reads another `ffield.reax.*` file with elements up to Ne
+(Rust only; the terms are checked against LAMMPS with the C/H/O file).
+
+The zero of energy is isolated neutral atoms. The parameters were fitted for
+hydrocarbon oxidation: check them against a reference before using them for other
+chemistry.
 
 ### Rust
 
@@ -172,15 +181,14 @@ reaction barriers.
 use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
 
 let (energy, grad) =
-    compute_reaxff_gradient(&coords_flat, &elements, &ReaxffParams::default_chon())?;
+    compute_reaxff_gradient(&coords_flat, &elements, &ReaxffParams::cho())?;
 println!("ReaxFF energy: {:.4} kcal/mol", energy);
 // grad: [∂E/∂x0, ∂E/∂y0, ∂E/∂z0, ...] in kcal/(mol·Å)
 ```
 
-`compute_reaxff_gradient` rejects an empty geometry, non-3N or non-finite
-coordinates, and elements without C/H/O/N parameters. The analytical result
-is checked against central differences in `tests/alpha_reaxff_validation.rs`
-(worst component <1e-4 kcal/mol/Å on H₂, water, methane and methanol).
+`compute_reaxff_energy` returns every term and the charges. Both reject an empty
+geometry, non-3N or non-finite coordinates, coincident atoms and elements without
+parameters.
 
 ### WASM / TypeScript
 
@@ -207,23 +215,37 @@ The deprecated alias is `reaxff_gradient`.
 
 | System | Atoms | Energy (kcal/mol) | Gradient components | Sum of components |
 |---|---:|---:|---:|---:|
-| H₂ (0.74 Å) | 2 | −146.205 | 6 | 0.0 |
-| Water | 3 | −280.201 | 9 | 1.4e-13 |
-| Methane | 5 | −532.626 | 15 | 5.7e-14 |
+| H₂ (0.74 Å) | 2 | −105.812 | 6 | 0.0 |
+| Water | 3 | −237.062 | 9 | 0.0 |
+| Methane | 5 | −463.164 | 15 | 2.2e-16 |
 
 The near-zero sum is Newton's third law for an isolated molecule.
 
-The companion `alpha_compute_reaxff_energy` returns the component breakdown
-`{bonded, coulomb, van_der_waals, total}`. Its `total` matches the analytical
-gradient energy exactly (water −280.201061, H₂ −146.205332, methane
-−532.625540 kcal/mol) because both use the over-coordinated pair bond orders
-and the same shielded non-bonded terms. The components for water are
-`bonded=-311.425851`, `coulomb=-105.706238`, `van_der_waals=136.931027`.
+The companion `alpha_compute_reaxff_energy` returns
+`{bonded, coulomb, van_der_waals, total, terms, charges}`. `bonded` adds the terms that
+depend on bond orders and the hydrogen bonds; `coulomb` includes the charging energy of
+the atoms; `terms` has each term by name. For water: `bonded=-314.993`,
+`coulomb=-19.328`, `van_der_waals=97.259`, charge of O −0.525 e.
 
-### Parallelization
+### Validation
 
-The analytical gradient avoids the 6·N energy evaluations of central
-differences and uses the cached EEM inverse for the charge response.
+`tests/alpha_reaxff_validation.rs` compares each term with LAMMPS `pair_style reaxff`
+(22 Jul 2025) on 67 geometries: 21 molecules, each one also with random displacements,
+a water dimer, and one bond of methane and of water stretched from 0.8 to 3 Å.
+
+| Quantity | Largest deviation |
+|---|---:|
+| Any energy term, total energy | 7e-7 kcal/mol |
+| Atomic charges | 3e-12 e |
+| Forces | 0.33 kcal/mol/Å |
+| Gradient against finite differences of the energy | 5e-7 kcal/mol/Å |
+
+The forces differ because LAMMPS leaves out the response of the charges, whose
+equations use slightly different constants from the energy. The gradient here includes
+it. The reference is written by `scripts/validation/oracle_reaxff_lammps.py`.
+
+The model has the small steps of ReaxFF itself where a bond, an angle or a torsion
+crosses its bond-order cutoff.
 
 ---
 
@@ -279,7 +301,8 @@ print(result.charges, result.total_charge)
 
 The binding rejects non-3N coordinates, non-finite coordinates, empty
 geometries and invalid atomic numbers (`Z=0` or `Z>118`). H, C, N and O have
-element-specific parameters; other valid elements use the generic
+element-specific parameters (another published set than the one of the C/H/O ReaxFF
+energy, which has its own charges); other valid elements use the generic
 `chi=5.0, eta=7.0, gamma=0.9` set, so their charges are qualitative.
 
 | System | Charges (e) | Total |
@@ -688,7 +711,7 @@ energy evaluations). xTB is deterministic across replays:
 | GFN1 | −650.533799529669 eV | −0.36089904631433 eV | −34.43871150562188 eV | 0.48 s |
 | GFN2 | −616.6311506734645 eV | −0.42710728660608765 eV | −26.657136987426043 eV | 0.36 s |
 | HF-3c | −681.8535417330825 eV | 1.0599499575856726 eV | −58.27451457044401 eV | 0.63 s |
-| ReaxFF | 19.983288204118665 kcal/mol | −18384.849979624618 kcal/mol | −1637.977820326337 kcal/mol | <0.01 s |
+| ReaxFF | −102.96138935285788 kcal/mol | 2.8501748237921163 kcal/mol | −32.99303472230302 kcal/mol | <0.01 s |
 
 The negative barriers are expected for a raw 0.74→1.20 Å stretch: the
 endpoints are not minima, so this validates the backend wiring and units, not

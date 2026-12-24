@@ -12,8 +12,20 @@ human-written changelog for the repository.
 
 - EEM charges (`alpha-reaxff`): the hardness term is ηq² and γ is in Å⁻¹, as in
   ReaxFF. The matrix used η for 2η and γ for 1/γ, so oxygen was positive (water:
-  O +0.763 to -0.617 e; CO: C -0.414 to +0.272 e). ReaxFF energies and gradients
-  use these charges and change too (water: -335.95 to -280.20 kcal/mol). η and γ must be positive.
+  O +0.763 to -0.617 e; CO: C -0.414 to +0.272 e). η and γ must be positive.
+- ReaxFF is now the full energy expression, with the published C/H/O parameters. The old
+  model was simplified and had a false barrier of about 340 kcal/mol when O-H of water
+  was stretched. The 12 energy terms agree with LAMMPS `reaxff` to 7e-7 kcal/mol on 67
+  geometries, and the charges to 3e-12 e. All energies change (water: -335.95 to
+  -237.06 kcal/mol; methane: -463.16). The GSM `reaxff` backend uses the same energy.
+- The GSM `reaxff` backend works in every build. It was behind a feature that no package
+  turned on, so it always answered that the build did not enable it.
+- ReaxFF no longer accepts nitrogen: its parameters did not come from a published set.
+- ReaxFF, Rust API: use `compute_reaxff_energy`, `compute_reaxff_gradient` and
+  `ReaxffParams::cho` or `from_ffield`. The modules `analytic`, `gradients` and
+  `nonbonded`, `compute_bonded_energy`, `compute_bond_orders_pairs`,
+  `solve_eem_with_inverse` and the public fields of `ReaxffParams` are removed;
+  `compute_bond_orders` takes elements and returns the list of bonds.
 - CPM: μ is the absolute electrode potential, with the SHE at +4.44 eV. The
   default was -4.44, the energy of the electron, which gave water a charge of
   -5.4 e. The default is now 4.44 and the default scan 3.5 to 5.5 eV. A negative
@@ -42,12 +54,11 @@ human-written changelog for the repository.
   stays neutral between its PM3 HOMO and LUMO, so water has no charge at the SHE.
   `compute_cpm_charges_in_window` takes measured levels, and
   `compute_cpm_charges_with_parameters` takes a hardness for each atom.
+- `alpha_compute_reaxff_energy` also returns every energy term (`terms`) and the charges.
 - `scripts/validation/fit_eht_surface.py` reproduces the fit of the EHT surface.
 
 ### Documentation
 
-- ReaxFF energies do not match LAMMPS, only the bond orders do. The simplified van der
-  Waals term leaves a false barrier of about 340 kcal/mol when O-H of water is stretched.
 - Relative pKa values from UHF/STO-3G have a mean error of about 3 units over
   seven acids. This is a limit of the method and it is now stated.
 - The KPM `temperature` is in kelvin, not in eV.

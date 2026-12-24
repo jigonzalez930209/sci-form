@@ -45,7 +45,7 @@ Reference versions are pinned in `validation/refs.lock.json`:
 | xtb | 6.7.1 | GFN0 and GFN2 vibration reference |
 | multicharge | 0.6.0 | EEQ charges |
 | MOPAC | 23.2.5 | PM3 |
-| LAMMPS | 29Aug2024_update2 | ReaxFF, CPM electrode |
+| LAMMPS | 29Aug2024_update2 (CPM), 22Jul2025_update6 (ReaxFF) | ReaxFF, CPM electrode |
 | ASE | 3.29.0 | CI-NEB, k-meshes, stress |
 | pymatgen | 2026.9.24 | CIF and XRD |
 | pormake | 0.2.3 | MOF assembly |
@@ -115,7 +115,7 @@ of the confidence region.
 | UFF minimization | RDKit UFF optimiser | 7.84e-10 kcal/mol/atom | 10 molecules, same start | local minima and convergence paths can differ |
 | MMFF94 energy | RDKit MMFF94 | 2.806e-11 kcal/mol; charges exactly 0 | 7 molecules | small molecule set; only MMFF94 types present in the fixture |
 | Analytic gradients | central differences of the same energy | UFF 4.0e-8; MMFF94 term 8.3e-8; EHT 3.1e-8; ANI 8.3e-7; SCF nuclear 3.9e-10 | H₂O₂, OH and term-level checks | not every element or every energy term has a gradient gate |
-| ReaxFF | LAMMPS `reaxff` | bond-order parity on the published points; analytic gradients self-consistent | CHON parameter set | energies do not match LAMMPS: a false barrier of ~340 kcal/mol when O–H of water is stretched; parameter coverage is limited to the default CHON set |
+| ReaxFF | LAMMPS `reaxff` | 12 energy terms, charges and forces on 67 geometries: 7e-7 kcal/mol, 3e-12 e, 0.33 kcal/mol/Å | C/H/O parameter set | LAMMPS omits the charge response in its forces; no nitrogen parameters |
 | PM3 | MOPAC 23.2.5 | 0.0083 kcal/mol max abs | 24 molecules, same seed geometry | the fixture is geometry-dependent; `Z > 17` uses the legacy NDDO fallback |
 | GFN1-xTB | tblite 0.7.0 | 8.06e-5 eV; UKS 0.0336 eV | 18 closed-shell / 5 open-shell cases | no periodic GFN1; no element-wide coverage |
 | GFN2-xTB | tblite 0.7.0 | 2.25e-5 eV; UKS 0.0346 eV | 18 closed-shell / 5 open-shell cases | no periodic GFN2; no element-wide coverage |

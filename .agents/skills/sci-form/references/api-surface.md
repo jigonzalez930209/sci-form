@@ -133,8 +133,8 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 ### A2 — ReaxFF (`alpha-reaxff`)
 
 - Rust: `forcefield::reaxff::compute_reaxff_gradient(positions_flat, elements, params)` → `(energy_kcal_mol, gradient_flat)`; validates 3N/finite geometry and element coverage
-- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns components whose total matches the gradient energy
-- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total}`; `alpha_compute_eem_charges` returns `{charges, total_charge}`.
+- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns `bonded`, `coulomb`, `van_der_waals`, `total`, `terms` (by name) and `charges`; C/H/O only
+- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total, terms, charges}`; `alpha_compute_eem_charges` returns `{charges, total_charge}`.
 - Gradient/energy reject elements outside H/C/N/O; EEM has specific H/C/N/O parameters and a generic fallback for other valid Z.
 - EEM validates 3N finite coordinates, non-empty geometry, `Z=1..=118`, and finite parameters; the binding fixes total charge at 0.
   - **Parallelized** (with `features = ["parallel"]`): each coordinate displacement independent
@@ -275,7 +275,7 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 | Feature | What it enables | Modules |
 |---------|-----------------|---------|
-| `parallel` | rayon multithreading in compute-intensive loops | AEV, ReaxFF gradients, KPM probes |
+| `parallel` | rayon multithreading in compute-intensive loops | AEV, KPM probes |
 | `experimental-gpu` | wgpu-based GPU acceleration (CPU fallback) | MMFF94 nonbonded, experimental AEV offload |
 | `alpha-dft` | Kohn-Sham DFT solver (requires Obara-Saika) | A1 |
 | `alpha-reaxff` | ReaxFF force field + EEM charges | A2 |

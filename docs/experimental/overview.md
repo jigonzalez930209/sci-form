@@ -35,7 +35,7 @@ top-level paths. The old paths still compile.
 | `beta::cpm` | `sci_form::cpm` | LAMMPS `fix electrode/conp` bilayer comparison |
 | `beta::rand_nla` | `sci_form::rand_nla` | rank-N/4 3.8e-4; N=600 low-rank path 9.6e-4 |
 | `beta::riemannian` | `sci_form::riemannian` | projection 8.2e-12 vs SciPy L-BFGS-B |
-| `forcefield::reaxff` | `sci_form::forcefield::reaxff` | bond orders vs LAMMPS; analytical gradients |
+| `forcefield::reaxff` | `sci_form::forcefield::reaxff` | every energy term, charges and forces vs LAMMPS; C/H/O only |
 | `scf::obara_saika` | `sci_form::scf::obara_saika` | Boys/ERI/Schwarz vs SciPy + libcint |
 
 ## What is still gated

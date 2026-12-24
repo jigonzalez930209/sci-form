@@ -3,10 +3,12 @@
 //! Solves for atomic charges that equalize the electrochemical potential
 //! across all atoms, subject to total charge neutrality.
 
-use nalgebra::{DMatrix, DVector};
+use nalgebra::{DMatrix, DVector, Dyn, LU};
+
+use super::taper::{taper_derivative, taper_function};
 
 /// Coulomb constant e²/(4πε₀) in eV·Å.
-const COULOMB_EV_ANGSTROM: f64 = 14.4;
+pub(super) const COULOMB_EV_ANGSTROM: f64 = 14.4;
 
 /// EEM parameters for an atom type, with the conventions of a ReaxFF
 /// `ffield` file.
@@ -20,22 +22,27 @@ pub struct EemAtomParams {
     pub gamma: f64,
 }
 
-/// Solution of the augmented EEM system.
-pub struct EemSolution {
-    /// Atomic partial charges (e).
-    pub charges: Vec<f64>,
-    /// Inverse of the `(n+1) × (n+1)` augmented system.
-    pub inverse: DMatrix<f64>,
-    /// Full solution vector `[q; μ]` (the last entry is the Lagrange multiplier).
-    pub augmented: DVector<f64>,
-}
-
 /// Shielded Coulomb energy of two unit charges (eV) and its radial derivative
-/// (eV/Å): `14.4 / (r³ + (γ_i γ_j)^(−3/2))^(1/3)`.
-pub(super) fn shielded_coulomb(a: &EemAtomParams, b: &EemAtomParams, r: f64) -> (f64, f64) {
+/// (eV/Å): `14.4 / (r³ + (γ_i γ_j)^(−3/2))^(1/3)`, tapered to zero at `cutoff`.
+pub(super) fn shielded_coulomb(
+    a: &EemAtomParams,
+    b: &EemAtomParams,
+    r: f64,
+    cutoff: Option<f64>,
+) -> (f64, f64) {
     let cube = r.powi(3) + (a.gamma * b.gamma).powf(-1.5);
     let value = COULOMB_EV_ANGSTROM / cube.cbrt();
-    (value, -value * r * r / cube)
+    let slope = -value * r * r / cube;
+    match cutoff {
+        Some(cutoff) => {
+            let tap = taper_function(r, cutoff);
+            (
+                tap * value,
+                tap * slope + taper_derivative(r, cutoff) * value,
+            )
+        }
+        None => (value, slope),
+    }
 }
 
 /// Solve EEM equations to equilibrate charges.
@@ -50,19 +57,6 @@ pub fn solve_eem(
     atom_params: &[EemAtomParams],
     total_charge: f64,
 ) -> Result<Vec<f64>, String> {
-    Ok(solve_eem_with_inverse(positions_flat, atom_params, total_charge)?.charges)
-}
-
-/// Solve EEM and also return the inverse of the augmented system matrix.
-///
-/// The inverse is used by the analytical ReaxFF gradient: differentiating
-/// `A q = b` gives `dq = -A⁻¹ (dA) q`, so one factorization per geometry is
-/// enough for every Cartesian displacement.
-pub fn solve_eem_with_inverse(
-    positions_flat: &[f64],
-    atom_params: &[EemAtomParams],
-    total_charge: f64,
-) -> Result<EemSolution, String> {
     let n = atom_params.len();
     if n == 0 {
         return Err("EEM requires at least one atom".into());
@@ -90,51 +84,51 @@ pub fn solve_eem_with_inverse(
         }
     }
 
-    // Build the (n+1) × (n+1) system: [J λ; 1 0] [q; μ] = [-χ; Q]
-    let dim = n + 1;
-    let mut a = DMatrix::zeros(dim, dim);
-    let mut b = DVector::zeros(dim);
+    let system = charge_matrix(positions_flat, atom_params, None).lu();
+    solve_charges(&system, atom_params, total_charge)
+}
 
+/// Augmented system `[J 1; 1 0]` whose solution is `[q; μ]`.
+pub(super) fn charge_matrix(
+    x: &[f64],
+    atoms: &[EemAtomParams],
+    cutoff: Option<f64>,
+) -> DMatrix<f64> {
+    let n = atoms.len();
+    let mut a = DMatrix::zeros(n + 1, n + 1);
     for i in 0..n {
-        // Diagonal: d²(η q²)/dq² = 2 η_i
-        a[(i, i)] = 2.0 * atom_params[i].eta;
-
-        // Off-diagonal: shielded Coulomb
+        // d²(η q²)/dq²
+        a[(i, i)] = 2.0 * atoms[i].eta;
         for j in (i + 1)..n {
-            let dx = positions_flat[3 * i] - positions_flat[3 * j];
-            let dy = positions_flat[3 * i + 1] - positions_flat[3 * j + 1];
-            let dz = positions_flat[3 * i + 2] - positions_flat[3 * j + 2];
-            let r2 = dx * dx + dy * dy + dz * dz;
-            let (coulomb, _) = shielded_coulomb(&atom_params[i], &atom_params[j], r2.sqrt());
-
+            let r = super::energy::distance(x, i, j);
+            let (coulomb, _) = shielded_coulomb(&atoms[i], &atoms[j], r, cutoff);
             a[(i, j)] = coulomb;
             a[(j, i)] = coulomb;
         }
-
-        // Lagrange multiplier column/row
         a[(i, n)] = 1.0;
         a[(n, i)] = 1.0;
-
-        // RHS: -χ_i
-        b[i] = -atom_params[i].chi;
     }
+    a
+}
 
-    // Charge neutrality constraint
-    b[n] = total_charge;
-
-    // Solve via LU decomposition
-    let inverse = a
-        .clone()
-        .try_inverse()
-        .ok_or("EEM linear system is singular")?;
-    let solution = &inverse * &b;
-
-    let charges: Vec<f64> = solution.rows(0, n).iter().copied().collect();
-    Ok(EemSolution {
-        charges,
-        inverse,
-        augmented: solution,
-    })
+pub(super) fn solve_charges(
+    system: &LU<f64, Dyn, Dyn>,
+    atoms: &[EemAtomParams],
+    total_charge: f64,
+) -> Result<Vec<f64>, String> {
+    let n = atoms.len();
+    let rhs = DVector::from_fn(
+        n + 1,
+        |i, _| {
+            if i < n {
+                -atoms[i].chi
+            } else {
+                total_charge
+            }
+        },
+    );
+    let solution = system.solve(&rhs).ok_or("EEM linear system is singular")?;
+    Ok(solution.rows(0, n).iter().copied().collect())
 }
 
 /// Default EEM parameters for common elements.
@@ -224,7 +218,7 @@ mod tests {
         for a in [1u8, 6, 7, 8, 26] {
             for b in [1u8, 6, 7, 8, 26] {
                 let (pa, pb) = (default_eem_params(a), default_eem_params(b));
-                let (j, _) = shielded_coulomb(&pa, &pb, 0.0);
+                let (j, _) = shielded_coulomb(&pa, &pb, 0.0, None);
                 assert!(pa.eta + pb.eta > j, "Z={a}/{b}");
             }
         }

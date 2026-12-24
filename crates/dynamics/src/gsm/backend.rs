@@ -33,7 +33,7 @@ use std::str::FromStr;
 
 const EV_TO_KCAL: f64 = EV_TO_HARTREE * HARTREE_TO_KCAL;
 const HF_EXPLICIT_BASIS_ELEMENTS: [u8; 8] = [1, 6, 7, 8, 9, 15, 16, 17];
-const REAXFF_CHON_ELEMENTS: [u8; 4] = [1, 6, 7, 8];
+const REAXFF_CHO_ELEMENTS: [u8; 3] = [1, 6, 8];
 
 /// Rigid-body align the product onto the reactant frame.
 ///
@@ -85,8 +85,7 @@ pub enum GsmEnergyBackend {
     Gfn2,
     /// HF-3c composite ab-initio method (hartree).
     Hf3c,
-    /// ReaxFF reactive force field (kcal/mol); requires the `alpha-reaxff`
-    /// feature flag and the default CHON parameter set.
+    /// ReaxFF reactive force field (kcal/mol); C, H and O only.
     Reaxff,
 }
 
@@ -585,25 +584,17 @@ fn capability_for_backend(backend: GsmEnergyBackend, elements: &[u8]) -> GsmBack
             }
         }
         GsmEnergyBackend::Reaxff => {
-            let unsupported = unsupported_elements(elements, |z| REAXFF_CHON_ELEMENTS.contains(&z));
-            #[allow(unused_mut)]
-            let mut limitations =
-                unsupported_message("ReaxFF default CHON parameter set", &unsupported);
-            #[cfg(not(feature = "alpha-reaxff"))]
-            {
-                limitations.push(
-                    "This build does not enable the 'alpha-reaxff' feature flag.".to_string(),
-                );
-            }
+            let unsupported = unsupported_elements(elements, |z| REAXFF_CHO_ELEMENTS.contains(&z));
+            let limitations = unsupported_message("ReaxFF C/H/O parameter set", &unsupported);
             GsmBackendCapability {
                 backend,
-                available: unsupported.is_empty() && cfg!(feature = "alpha-reaxff"),
-                suitable_for_reaction_path: unsupported.is_empty() && cfg!(feature = "alpha-reaxff"),
+                available: unsupported.is_empty(),
+                suitable_for_reaction_path: unsupported.is_empty(),
                 model_family: "reactive_force_field".to_string(),
                 energy_unit: "kcal/mol".to_string(),
                 support_level: None,
                 warnings: vec![
-                    "Current alpha ReaxFF exposure uses the default CHON parameter set.".to_string(),
+                    "The parameters were fitted for the combustion of C/H/O compounds.".to_string(),
                 ],
                 limitations,
             }
@@ -703,91 +694,11 @@ fn backend_raw_energy(
             ))
         }
         GsmEnergyBackend::Reaxff => {
-            #[cfg(feature = "alpha-reaxff")]
-            {
-                let params = crate::forcefield::reaxff::params::ReaxffParams::default_chon();
-                // per_atom_params is one entry per molecule atom (not per element type).
-                let per_atom_params = build_reaxff_atom_params(elements, &params);
-                let n = per_atom_params.len();
-                let eem_params: Vec<_> = elements
-                    .iter()
-                    .map(|&z| crate::forcefield::reaxff::eem::default_eem_params(z))
-                    .collect();
-                let charges = crate::forcefield::reaxff::eem::solve_eem(coords, &eem_params, 0.0)?;
-                let bond_orders = crate::forcefield::reaxff::bond_order::compute_bond_orders(
-                    coords,
-                    &per_atom_params,
-                    params.cutoff,
-                );
-                // Build per-molecule params: atom_params indexed by atom (not element type)
-                // and bond_de rebuilt as n_atoms×n_atoms to match bond_orders dimensions.
-                let mut atom_bond_de = vec![vec![100.0f64; n]; n];
-                for ia in 0..n {
-                    for ib in 0..n {
-                        let ti = params
-                            .element_index(per_atom_params[ia].element)
-                            .unwrap_or(0);
-                        let tj = params
-                            .element_index(per_atom_params[ib].element)
-                            .unwrap_or(0);
-                        atom_bond_de[ia][ib] = params.get_bond_de(ti, tj);
-                    }
-                }
-                let mut energy_params = params.clone();
-                energy_params.atom_params = per_atom_params;
-                energy_params.bond_de = atom_bond_de;
-                let bonded = crate::forcefield::reaxff::energy::compute_bonded_energy(
-                    coords,
-                    &bond_orders,
-                    &energy_params,
-                );
-                let (van_der_waals, coulomb) =
-                    crate::forcefield::reaxff::nonbonded::compute_nonbonded_energy(
-                        coords,
-                        &charges,
-                        elements,
-                        params.cutoff,
-                    );
-                let total = bonded.total + van_der_waals + coulomb;
-                Ok((total, "kcal/mol", total, None))
-            }
-            #[cfg(not(feature = "alpha-reaxff"))]
-            {
-                Err("ReaxFF backend requires the 'alpha-reaxff' feature flag".to_string())
-            }
+            use crate::forcefield::reaxff::{compute_reaxff_energy, ReaxffParams};
+            let total = compute_reaxff_energy(coords, elements, &ReaxffParams::cho())?.total();
+            Ok((total, "kcal/mol", total, None))
         }
     }
-}
-
-#[cfg(feature = "alpha-reaxff")]
-fn build_reaxff_atom_params(
-    elements: &[u8],
-    params: &crate::forcefield::reaxff::params::ReaxffParams,
-) -> Vec<crate::forcefield::reaxff::params::ReaxffAtomParams> {
-    let fallback = params.atom_params.last().cloned().unwrap_or(
-        crate::forcefield::reaxff::params::ReaxffAtomParams {
-            element: 1,
-            r_sigma: 1.0,
-            r_pi: 0.0,
-            r_pipi: 0.0,
-            p_bo1: 0.0,
-            p_bo2: 1.0,
-            p_bo3: 0.0,
-            p_bo4: 1.0,
-            p_bo5: 0.0,
-            p_bo6: 1.0,
-            valence: 1.0,
-        },
-    );
-    elements
-        .iter()
-        .map(|&z| {
-            params
-                .element_index(z)
-                .map(|idx| params.atom_params[idx].clone())
-                .unwrap_or_else(|| fallback.clone())
-        })
-        .collect()
 }
 
 fn unsupported_elements<F>(elements: &[u8], mut supported: F) -> Vec<u8>
@@ -904,6 +815,21 @@ mod tests {
         .unwrap();
         assert_eq!(evaluation.status, GsmBackendStatus::Success);
         assert!(evaluation.energy_kcal_mol.unwrap().is_finite());
+    }
+
+    #[test]
+    fn reaxff_backend_covers_cho_without_a_feature_flag() {
+        let water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0];
+        let evaluation = evaluate_gsm_backend("O", &water, GsmEnergyBackend::Reaxff).unwrap();
+        assert_eq!(evaluation.status, GsmBackendStatus::Success);
+        let energy = evaluation.energy_kcal_mol.unwrap();
+        assert!((energy + 237.0616).abs() < 1e-3, "{energy}");
+
+        let ammonia = plan_gsm_backends(&[7, 1, 1, 1])
+            .into_iter()
+            .find(|entry| entry.backend == GsmEnergyBackend::Reaxff)
+            .unwrap();
+        assert!(!ammonia.available);
     }
 
     #[test]

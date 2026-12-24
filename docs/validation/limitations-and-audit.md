@@ -62,11 +62,9 @@ This document records all physical, mathematical, GPU, and test-coverage limitat
     - Docstrings and `tests/alpha_mlff_validation.rs:8` claim analytical backprop forces, yet `compute_mlff_forces` ignores `_aevs` and runs 6N central finite differences (`step = 1e-4 Å`).
     - AEVs are species-agnostic (ignore `elements`), and no trained weights exist.
 
-12. **Simplified ReaxFF Missing Terms & Discontinuity (`src/forcefield/reaxff/`)**
-    - `torsion_energy` is always `0.0` (`energy.rs:16, 120`); `e_bond` ignores `bo.pi` and `bo.pipi` (`energy.rs:55`); `E_lp`, `E_coa`, `E_conj`, `E_hb`, and `E_pen` are absent.
-    - `nonbonded.rs:39-44, 93-109` discards Morse vdW in favor of LJ and skips vdW when `bo_sigma > 0.3`, creating a hard energy discontinuity.
-    - The switch leaves a false barrier: with O–H at 1.6 Å water is at +56 kcal/mol, against −150 in LAMMPS.
-    - Fixed after 3.4.0: the EEM hardness and shielding, which inverted polarities.
+12. **ReaxFF (`crates/ff/src/forcefield/reaxff/`)** — fixed after 3.4.0
+    - The simplified model (Lennard-Jones instead of shielded Morse, missing lone-pair, torsion, conjugation, penalty and hydrogen-bond terms) left a false barrier of about 340 kcal/mol when O–H of water was stretched.
+    - It is now the full expression; every term agrees with LAMMPS to 7e-7 kcal/mol on 67 geometries. Only C, H and O have parameters.
 
 ---
 

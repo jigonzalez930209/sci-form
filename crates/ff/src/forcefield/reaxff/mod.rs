@@ -1,35 +1,32 @@
-//! ReaxFF reactive force field (core since 2026-10-13, F78 vs LAMMPS `reaxff`).
+//! ReaxFF reactive force field.
 //!
-//! Implements continuous bond-order based reactive force fields that allow
-//! bond breaking and formation during molecular dynamics.
+//! The full energy expression of Chenoweth, van Duin and Goddard (2008): bonds
+//! follow continuous bond orders, so they can break and form, and the charges
+//! are equilibrated at every geometry. Each term is checked against LAMMPS
+//! `pair_style reaxff` (F78).
 //!
 //! # Modules
 //!
-//! - [`bond_order`] — Continuous bond-order calculation from distances
-//! - [`taper`] — Hermite tapering polynomial for smooth cutoff
-//! - [`energy`] — Bonded energy terms as functions of continuous BO
-//! - [`nonbonded`] — van der Waals + shielded Coulomb
-//! - [`eem`] — Electronegativity Equalization Method for charges
-//! - [`params`] — transcribed C/H/O pair parameters used by the energy model
-//! - [`ffield`] — full `ffield.reax.*` parser (general/atom/bond/off-diagonal/
-//!   angle/torsion/hydrogen-bond sections)
-//! - [`analytic`] — analytical gradients for every energy term
-//! - [`gradients`] — public energy/gradient entry point (analytical)
+//! - [`energy`] — energy terms, charges and analytical gradient
+//! - [`bond_order`] — bond orders from distances, with their corrections
+//! - [`eem`] — electronegativity equalization charges
+//! - [`params`] — parameters of the energy terms (C/H/O built in)
+//! - [`ffield`] — `ffield.reax.*` parser
+//! - [`taper`] — smooth cutoff
 //!
 //! `alpha-reaxff` survives as a no-op feature alias.
 
-pub mod analytic;
 pub mod bond_order;
+mod bonded;
+mod dual;
 pub mod eem;
 pub mod energy;
 pub mod ffield;
-pub mod gradients;
-pub mod nonbonded;
+mod nonbonded;
 pub mod params;
 pub mod taper;
 
 pub use bond_order::compute_bond_orders;
-pub use energy::ReaxffEnergy;
+pub use energy::{compute_reaxff_energy, compute_reaxff_gradient, ReaxffEnergy};
 pub use ffield::{Ffield, FfieldAtom, FfieldRecord};
-pub use gradients::compute_reaxff_gradient;
 pub use params::ReaxffParams;

@@ -40,8 +40,8 @@
 //! - [`etkdg_lite`] — Lightweight ETKDG helpers (M6 empirical torsion).
 //! - [`dg_terms`] — Distance-geometry specific energy contributions.
 //! - [`torsion_scan`] — Systematic torsion angle scanning.
-//! - [`reaxff`] — Reactive force field (bond orders, EEM, shielded nonbonded;
-//!   validated vs LAMMPS `reaxff`, F78).
+//! - [`reaxff`] — Reactive force field for C/H/O (every energy term checked
+//!   against LAMMPS `reaxff`, F78).
 //!
 //! # Caveats
 //!

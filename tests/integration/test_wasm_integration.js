@@ -4266,13 +4266,13 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
   const gradient = JSON.parse(alpha.alpha_compute_reaxff_gradient('[8,1,1]', water));
   assert(!gradient.error, `ReaxFF error: ${gradient.error}`);
   assert(Object.keys(gradient).length === 2, 'gradient payload keys');
-  assert(Math.abs(gradient.energy_kcal_mol + 280.2010611283648) < 1e-4, 'water energy');
+  assert(Math.abs(gradient.energy_kcal_mol + 237.06161998107342) < 1e-6, 'water energy');
   assert(gradient.gradient.length === 9, 'gradient length');
   assert(gradient.gradient.every(Number.isFinite), 'finite gradient');
   assert(Math.abs(gradient.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'translation sum');
 
   const h2 = JSON.parse(alpha.alpha_compute_reaxff_gradient('[1,1]', '[0,0,0,0.74,0,0]'));
-  assert(Math.abs(h2.energy_kcal_mol + 146.205331673703) < 1e-4, 'H2 energy');
+  assert(Math.abs(h2.energy_kcal_mol + 105.81156417665) < 1e-6, 'H2 energy');
   assert(h2.gradient.length === 6 && Math.abs(h2.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'H2 gradient');
 
   const breakdown = JSON.parse(alpha.alpha_compute_reaxff_energy('[8,1,1]', water));
@@ -4285,6 +4285,10 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
     Math.abs(breakdown.total - gradient.energy_kcal_mol) < 1e-9,
     'energy breakdown matches the gradient energy',
   );
+  const terms = Object.values(breakdown.terms);
+  assert(terms.length === 12, 'twelve energy terms');
+  assert(Math.abs(terms.reduce((a, b) => a + b, 0) - breakdown.total) < 1e-9, 'terms add up');
+  assert(Math.abs(breakdown.charges[0] + 0.5251510555964243) < 1e-9, 'oxygen charge');
   assert(
     [breakdown.bonded, breakdown.coulomb, breakdown.van_der_waals, breakdown.total].every(
       Number.isFinite,

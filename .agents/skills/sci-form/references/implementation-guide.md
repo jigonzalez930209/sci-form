@@ -61,7 +61,6 @@ Use this repo when you need to implement or fix chemistry functionality across t
 - Keep parallelism behind `#[cfg(feature = "parallel")]` so single-threaded builds remain valid.
 - Extract pure helpers before parallelizing. Current repo patterns:
 	- `compute_aevs` delegates per-atom work to a helper and parallelizes the outer atom loop.
-	- `compute_reaxff_gradient` parallelizes independent central-difference coordinate displacements.
 	- `ChebyshevExpansion::from_matrix` computes per-probe moments independently and reduces at the end.
 - Prefer collecting `Result<T, String>` in parallel and failing only after collection, instead of panicking inside rayon workers.
 - Preserve determinism when randomization is involved by generating seeds, probes, or task slices before the parallel section.
@@ -133,7 +132,7 @@ When a public function is added or changed, check each layer explicitly.
 Use this when routing work quickly.
 
 - Alpha DFT: minimal-basis Kohn-Sham, XC methods SVWN/PBE, depends on ERI infrastructure.
-- Alpha ReaxFF: reactive bonded/nonbonded model, EEM charge equilibration, gradient path is parallelizable.
+- Alpha ReaxFF: full C/H/O energy expression checked term by term against LAMMPS, analytical gradient.
 - Alpha MLFF: atomic environment vectors and neural network energy/force inference.
 - Alpha Obara-Saika: ERI engine, Boys functions, Schwarz screening.
 - Alpha CGA: rigid-body and torsional geometry operations via conformal geometric algebra.

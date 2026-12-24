@@ -31,7 +31,7 @@ per-ficha gates `tests/{alpha,beta}_*_validation.rs`, see Ficha column).
 | `eeq2019_charges.json` | F87-EEQ2019 | `oracle_eeq2019.py` | cargas EEQ2019 (numpy, ecuaciones publicadas) de 14 sistemas (3 cargados) |
 | `hla_couplings.json` | F54 | `oracle_hla.py` | ³J de la calculadora HLA de referencia (84 casos) |
 | `cpm_lammps.json` | F95 | `oracle_cpm_lammps.py` (LAMMPS ELECTRODE) | bilayer grafeno 3×3: cargas por átomo/placa a V=±0.5/1/2 |
-| `reaxff_lammps.json` | F78 | `oracle_reaxff_lammps.py` (LAMMPS REAXFF) | pulls C–H/O–H con `ffield.reax.cho`: E + BO |
+| `reaxff_lammps.json` | F78 | `oracle_reaxff_lammps.py` (LAMMPS REAXFF) | 67 geometrías C/H/O con `ffield.reax.cho`: 14 términos de energía, cargas, fuerzas y BO |
 | `literature_barriers.json` | F89 | curada a mano (ver notas) | barreras exp.: etano 2.93, metanol 1.07, NH₃ 5.79 kcal/mol |
 | `dftd4_dispersion.json` | F46 | `oracle_dftd4.py` | dftd4 PBE (D4) y s-dftd3 con parámetros HF-3c (18 moléculas) |
 | `xtb_hessian.json` | F48/F49 | `oracle_hessian.py` (XTB=…) | xtb 6.7.1 GFN2 opt+hess: matriz H (Ha/Bohr²) + frecuencias (6 moléculas) |

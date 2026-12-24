@@ -63,7 +63,7 @@
 //! | Chart payloads/builders | `render_bridge` | JSON Schema + pack round-trip (F90); EDL/kinetics/periodic/GSM domain builders are core |
 //! | Riemannian PSD | `riemannian` | Projection/optimizer vs scipy (F94; Frobenius proxy documented); tetrahedron Gram recovery 6.0e-9 (`tests/beta_benchmarks.rs`) |
 //! | CPM | `cpm` | Constant-potential electrochemistry vs LAMMPS `electrode/conp` (F95); two-site closed form 1.3e-15 (`tests/beta_benchmarks.rs`) |
-//! | ReaxFF | `forcefield::reaxff` | Bond orders vs LAMMPS (F78) + analytical gradients (2026-11-08) |
+//! | ReaxFF | `forcefield::reaxff` | Every energy term, charges and forces vs LAMMPS (F78); C/H/O |
 //! | MMFF94 parameters | `forcefield::mmff94_params` | Real published parameter tables (F100) |
 //! | KPM | `kpm` | Chebyshev DOS/moments; exact moments vs numpy, sparse CSR 5000 sites in 0.22 s, E_F <0.1 eV vs diagonalization (F91) |
 //! | RandNLA | `rand_nla` | F93 3.8e-4 at rank-N/4; EHT backend; N=600 low-rank path at 9.6e-4 in ~80 ms vs ~143 ms |

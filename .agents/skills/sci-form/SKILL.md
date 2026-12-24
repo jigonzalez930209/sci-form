@@ -61,7 +61,7 @@ Use this skill for any task in the sci-form repo that touches core chemistry cod
 ### Alpha modules (proof-of-concept, may break API)
 
 - **DFT** — Kohn-Sham (SVWN/PBE) with minimal Gaussian basis
-- **ReaxFF** — Reactive force field with bond-order-dependent potentials, EEM charges, parallelized central-difference gradients
+- **ReaxFF** — Full C/H/O reactive force field (every term matches LAMMPS `reaxff`), charge equilibration, analytical gradient
 - **MLFF** — Neural network FF with AEV (Behler-Parrinello) descriptors, parallelized outer atom loop
 - **Obara-Saika** — Two-electron repulsion integrals, Boys function, Schwarz screening (ERI engine for DFT/HF)
 - **CGA** — Conformal Geometric Algebra motors for exact rigid dihedral rotations
@@ -86,7 +86,6 @@ Use this skill for any task in the sci-form repo that touches core chemistry cod
 ### Parallelization (via rayon, activated with `features = ["parallel"]`)
 
 - `compute_aevs` — outer atom loop (O(1) per atom with thread count)
-- `compute_reaxff_gradient` — central differences (each coordinate displacement independent)
 - `ChebyshevExpansion::from_matrix` — random probe vectors (KPM stochastic trace)
 
 ## Feature gate patterns

@@ -25,7 +25,7 @@ Available backends are grouped by role:
 
 - Exploratory force fields: UFF, MMFF94.
 - Barrier-capable electronic methods: PM3, xTB/GFN0, GFN1-xTB, GFN2-xTB, HF-3c.
-- Reactive force field: ReaxFF with the CHON parameter set. The module is core; the historical `alpha-reaxff` flag is only a compatibility alias.
+- Reactive force field: ReaxFF with the C/H/O combustion parameter set (no nitrogen). The module is core; the historical `alpha-reaxff` flag is only a compatibility alias.
 - Orbital-only analysis: EHT.
 
 ## Energy surface and gradient of each backend

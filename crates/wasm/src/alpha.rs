@@ -43,8 +43,8 @@ pub fn alpha_compute_reaxff_gradient(elements_json: &str, coords_flat_json: &str
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
-    let params = sci_form::forcefield::reaxff::params::ReaxffParams::default_chon();
-    match sci_form::forcefield::reaxff::gradients::compute_reaxff_gradient(&flat, &elems, &params) {
+    let params = sci_form::forcefield::reaxff::ReaxffParams::cho();
+    match sci_form::forcefield::reaxff::compute_reaxff_gradient(&flat, &elems, &params) {
         Ok((energy, gradient)) => serde_json::json!({
             "energy_kcal_mol": energy,
             "gradient": gradient
@@ -56,7 +56,9 @@ pub fn alpha_compute_reaxff_gradient(elements_json: &str, coords_flat_json: &str
 
 /// Compute ReaxFF energy components for a molecule (no gradient).
 ///
-/// Returns JSON with keys `bonded`, `coulomb`, `van_der_waals`, `total`.
+/// Returns JSON with keys `bonded`, `coulomb` (with the charging energy of the
+/// atoms), `van_der_waals`, `total` (kcal/mol), `terms` (each term by name) and
+/// `charges` (e). Only C, H and O have parameters.
 #[cfg(feature = "alpha-reaxff")]
 #[wasm_bindgen]
 pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) -> String {
@@ -68,47 +70,32 @@ pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) 
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
-    let params = match sci_form::forcefield::reaxff::params::ReaxffParams::default_chon()
-        .for_elements(&elems)
-    {
-        Ok(params) => params,
-        Err(error) => return json_error(&error),
-    };
-    let eem_params: Vec<_> = elems
-        .iter()
-        .map(|&z| sci_form::forcefield::reaxff::eem::default_eem_params(z))
-        .collect();
-    let charges = match sci_form::forcefield::reaxff::eem::solve_eem(&flat, &eem_params, 0.0) {
-        Ok(charges) => charges,
-        Err(e) => return json_error(&e),
-    };
-    let bo = sci_form::forcefield::reaxff::bond_order::compute_bond_orders_pairs(
-        &flat,
-        &params.atom_params,
-        &params,
-        params.cutoff,
-    );
-    let bo_sigma: Vec<Vec<f64>> = bo
-        .iter()
-        .map(|row| row.iter().map(|bond| bond.sigma).collect())
-        .collect();
-    let bonded = sci_form::forcefield::reaxff::energy::compute_bonded_energy(&flat, &bo, &params);
-    let (van_der_waals, coulomb) =
-        sci_form::forcefield::reaxff::nonbonded::compute_nonbonded_energy_excluding(
-            &flat,
-            &charges,
-            &elems,
-            params.cutoff,
-            &bo_sigma,
-            0.3,
-        );
-    serde_json::json!({
-        "bonded": bonded.total,
-        "coulomb": coulomb,
-        "van_der_waals": van_der_waals,
-        "total": bonded.total + coulomb + van_der_waals
-    })
-    .to_string()
+    let params = sci_form::forcefield::reaxff::ReaxffParams::cho();
+    match sci_form::forcefield::reaxff::compute_reaxff_energy(&flat, &elems, &params) {
+        Ok(energy) => serde_json::json!({
+            "bonded": energy.bonded(),
+            "coulomb": energy.electrostatic(),
+            "van_der_waals": energy.van_der_waals,
+            "total": energy.total(),
+            "terms": {
+                "bond": energy.bond,
+                "coordination": energy.coordination,
+                "lone_pair": energy.lone_pair,
+                "angle": energy.angle,
+                "penalty": energy.penalty,
+                "coalition": energy.coalition,
+                "hydrogen_bond": energy.hydrogen_bond,
+                "torsion": energy.torsion,
+                "conjugation": energy.conjugation,
+                "van_der_waals": energy.van_der_waals,
+                "coulomb": energy.coulomb,
+                "polarization": energy.polarization,
+            },
+            "charges": energy.charges,
+        })
+        .to_string(),
+        Err(e) => json_error(&e),
+    }
 }
 
 /// Solve EEM charges for a molecule using the ReaxFF charge model.

@@ -155,15 +155,15 @@ fn h2_equilibrium_more_stable_than_stretched() {
     );
 
     // ReaxFF
-    use sci_form::forcefield::reaxff::gradients::compute_reaxff_gradient;
-    use sci_form::forcefield::reaxff::params::ReaxffParams;
-    let params = ReaxffParams::default_chon();
+    use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
+    let params = ReaxffParams::cho();
     let (e_eq, _) =
         compute_reaxff_gradient(&[0.0, 0.0, 0.0, 0.74, 0.0, 0.0], &elements, &params).unwrap();
     let (e_str, _) =
         compute_reaxff_gradient(&[0.0, 0.0, 0.0, 3.0, 0.0, 0.0], &elements, &params).unwrap();
 
-    // ReaxFF might not show the same ordering due to simplified params,
-    // but both should produce finite energies
-    assert!(e_eq.is_finite() && e_str.is_finite());
+    assert!(
+        e_eq < e_str,
+        "ReaxFF: equilibrium ({e_eq:.2}) should be lower than stretched ({e_str:.2})"
+    );
 }

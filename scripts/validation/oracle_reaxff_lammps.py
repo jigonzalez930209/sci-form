@@ -1,181 +1,165 @@
 #!/usr/bin/env python3
 """Generate `tests/fixtures/validation/reaxff_lammps.json` from LAMMPS REAXFF.
 
-Runs the source-built LAMMPS (`pair_style reaxff` + `fix qeq/reaxff` +
-`fix reaxff/bonds`, `ffield.reax.cho`) on single-bond stretch series
-(CH4 C-H pull, H2O O-H pull) and records total energies (kcal/mol) and the
-pulled-bond bond order.
+Runs `pair_style reaxff` with `fix qeq/reaxff` and `ffield.reax.cho`
+(Chenoweth, van Duin, Goddard, J. Phys. Chem. A 2008, 112, 1040) on C/H/O
+molecules and records, for each one, the 14 energy terms of `compute pair`,
+the atomic charges, the forces and the bond orders above 0.3. The Rust gate
+(`tests/alpha_reaxff_validation.rs`) compares every term on the same geometry.
 
-Our side (`forcefield::reaxff` with the transcribed ffield pair table) runs
-in-test; the fixture holds the LAMMPS reference + geometries only. Energies
-are compared RELATIVELY (E(r) - E(eq)): absolute zeros differ (LAMMPS
-includes atomic heat increments). Bond orders compare absolutely.
+The geometries come from `sci_form.embed`; each molecule also has one copy
+with random displacements, so that angles and torsions are away from their
+equilibrium values. Two series stretch one bond of methane and water.
 
 Usage:
-    python scripts/validation/oracle_reaxff_lammps.py [--out FILE] [--lmp LMP]
+    python scripts/validation/oracle_reaxff_lammps.py --lmp LMP --ffield FILE [--out FILE]
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-import os
-import re
+import math
+import random
 import subprocess
 import tempfile
 from pathlib import Path
 
-import numpy as np
+import sci_form
 
 REPO = Path(__file__).resolve().parents[2]
 DEFAULT_OUT = REPO / "tests/fixtures/validation/reaxff_lammps.json"
-# The source-built LAMMPS and its REAXFF force field are not vendored:
-# point SCIFORM_REF_DATA at the checkout, or pass --ffield / --lmp.
-_REF_DATA = Path(os.environ.get("SCIFORM_REF_DATA", REPO / ".cache" / "refdata"))
-DEFAULT_FFIELD = _REF_DATA / "lammps-src" / "potentials" / "ffield.reax.cho"
-DEFAULT_LMP = _REF_DATA / "lammps-src" / "build" / "lmp"
 
-INPUT_TEMPLATE = """units real
+# Order of the values of `compute pair reaxff` (LAMMPS documentation).
+TERMS = ["eb", "ea", "elp", "emol", "ev", "epen", "ecoa", "ehb", "et", "eco", "ew", "ep", "efi", "eqeq"]
+MASSES = {6: 12.0000, 1: 1.0080, 8: 15.9990}
+TYPES = {6: 1, 1: 2, 8: 3}
+SMILES = [
+    "[H][H]", "O", "C", "CC", "C=C", "C#C", "O=O", "[C-]#[O+]", "O=C=O", "C=O", "CO", "CCO",
+    "OO", "C=CC=C", "CC(=O)O", "c1ccccc1", "Oc1ccccc1", "C1CC1", "COC", "CC#C", "OCC(O)CO",
+]
+
+
+def stretch_series() -> list[dict]:
+    """Methane C-H and water O-H, one bond pulled along x."""
+    a = 1.09
+    methane = [
+        [0.0, 0.0, 0.0], [a, 0.0, 0.0], [-a / 3, a * 0.9428, 0.0],
+        [-a / 3, -a * 0.4714, a * 0.8165], [-a / 3, -a * 0.4714, -a * 0.8165],
+    ]
+    angle = math.radians(104.5)
+    water = [[0.0, 0.0, 0.0], [0.96, 0.0, 0.0], [0.96 * math.cos(angle), 0.96 * math.sin(angle), 0.0]]
+    series = []
+    for name, elements, base in [("CH4_pull", [6, 1, 1, 1, 1], methane), ("H2O_pull", [8, 1, 1], water)]:
+        for r in [0.8, 0.9, 1.0, 1.1, 1.2, 1.35, 1.5, 1.6, 1.8, 2.0, 2.5, 3.0]:
+            coords = [list(p) for p in base]
+            coords[1][0] = r
+            series.append({"name": f"{name}_{r}", "elements": elements, "coords": sum(coords, [])})
+    return series
+
+
+def systems() -> list[dict]:
+    rng = random.Random(20261224)
+    out = []
+    for smiles in SMILES:
+        conf = sci_form.embed(smiles, 42)
+        if conf.error:
+            raise RuntimeError(f"{smiles}: {conf.error}")
+        coords = [round(x, 6) for x in conf.coords]
+        out.append({"name": smiles, "elements": list(conf.elements), "coords": coords})
+        moved = [round(x + rng.uniform(-0.08, 0.08), 6) for x in coords]
+        out.append({"name": f"{smiles} displaced", "elements": list(conf.elements), "coords": moved})
+    # Water dimer: the only hydrogen bond between two molecules.
+    out.append({
+        "name": "water dimer",
+        "elements": [8, 1, 1, 8, 1, 1],
+        "coords": [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.24, 0.9266, 0.0,
+                   2.85, 0.1, 0.05, 3.15, 0.75, 0.68, 3.2, -0.78, 0.35],
+    })
+    return out + stretch_series()
+
+
+def lammps_block(k: int, system: dict, ffield: Path, work: Path) -> str:
+    data = work / f"{k}.data"
+    lines = ["ReaxFF", "", f"{len(system['elements'])} atoms", "3 atom types", ""]
+    lines += [f"-30.0 30.0 {a}lo {a}hi" for a in "xyz"] + ["", "Masses", ""]
+    lines += [f"{t} {MASSES[z]}" for z, t in TYPES.items()] + ["", "Atoms # charge", ""]
+    xyz = system["coords"]
+    for i, z in enumerate(system["elements"]):
+        lines.append(f"{i + 1} {TYPES[z]} 0.0 {xyz[3*i]!r} {xyz[3*i+1]!r} {xyz[3*i+2]!r}")
+    data.write_text("\n".join(lines) + "\n")
+    values = " ".join(f"c_r[{i + 1}]" for i in range(len(TERMS)))
+    return f"""clear
+units real
 atom_style charge
 boundary p p p
+atom_modify map yes sort 0 0
 pair_style reaxff NULL
-atom_modify map yes
 read_data {data}
-pair_coeff * * {ffield} {symbols}
-fix qeq all qeq/reaxff 1 0.0 10.0 1e-6 reaxff
-fix bonds all reaxff/bonds 1 {bonds}
-thermo 1
-thermo_style custom step pe etotal
+pair_coeff * * {ffield} C H O
+fix qeq all qeq/reaxff 1 0.0 10.0 1e-12 reaxff
+fix bonds all reaxff/bonds 1 {work}/{k}.bonds
+compute r all pair reaxff
+thermo_style custom step pe {values}
+thermo_modify format float %.12g
+dump d all custom 1 {work}/{k}.dump id q fx fy fz
+dump_modify d sort id format float %.12g
 run 0
 """
 
-MASSES = {1: 1.0080, 6: 12.0000, 8: 15.9990}
 
-
-def ch4_series() -> tuple[list[int], list[np.ndarray], int, int]:
-    """CH4, pull H[1] along +x. Returns (elements, geometries, i, j)."""
-    a = 1.09
-    base = np.array(
-        [
-            [0.0, 0.0, 0.0],
-            [a, 0.0, 0.0],
-            [-a / 3, a * 0.9428, 0.0],
-            [-a / 3, -a * 0.4714, a * 0.8165],
-            [-a / 3, -a * 0.4714, -a * 0.8165],
-        ]
-    )
-    elements = [6, 1, 1, 1, 1]
-    dists = [0.8, 0.9, 1.0, 1.09, 1.2, 1.4, 1.6, 2.0, 2.5]
-    geos = []
-    for d in dists:
-        g = base.copy()
-        g[1] = np.array([d, 0.0, 0.0])
-        geos.append((d, g + 10.0))
-    return elements, geos, 0, 1
-
-
-def h2o_series() -> tuple[list[int], list[np.ndarray], int, int]:
-    """H2O, pull H[1]. Returns (elements, geometries, i, j)."""
-    ang = np.deg2rad(104.5)
-    r = 0.96
-    base = np.array(
-        [
-            [0.0, 0.0, 0.0],
-            [r, 0.0, 0.0],
-            [r * np.cos(ang), r * np.sin(ang), 0.0],
-        ]
-    )
-    elements = [8, 1, 1]
-    dists = [0.8, 0.9, 0.96, 1.1, 1.3, 1.6, 2.0]
-    geos = []
-    for d in dists:
-        g = base.copy()
-        g[1] = np.array([d, 0.0, 0.0])
-        geos.append((d, g + 10.0))
-    return elements, geos, 0, 1
-
-
-def write_data(path: Path, elements: list[int], pos: np.ndarray, types: list[str]) -> None:
-    type_id = {s: k + 1 for k, s in enumerate(types)}
-    with open(path, "w") as f:
-        f.write(f"LAMMPS reaxff\n\n{len(elements)} atoms\n{len(types)} atom types\n\n")
-        f.write("0.0 20.0 xlo xhi\n0.0 20.0 ylo yhi\n0.0 20.0 zlo zhi\n\nMasses\n\n")
-        for s in types:
-            z = {"C": 6, "H": 1, "O": 8}[s]
-            f.write(f"{type_id[s]} {MASSES[z]}\n")
-        f.write("\nAtoms # charge\n\n")
-        z_of = {"C": 6, "H": 1, "O": 8}
-        sym_of = {v: k for k, v in z_of.items()}
-        for k, (z, (x, y, zc)) in enumerate(zip(elements, pos)):
-            f.write(f"{k + 1} {type_id[sym_of[z]]} 0.0 {x:.4f} {y:.4f} {zc:.4f}\n")
-
-
-def run_one(lmp: str, workdir: Path, elements, pos, types, tag) -> tuple[float, float]:
-    data = workdir / f"{tag}.data"
-    write_data(data, elements, pos, types)
-    inp = INPUT_TEMPLATE.format(
-        data=data, ffield=DEFAULT_FFIELD, symbols=" ".join(types), bonds=workdir / f"{tag}.bonds"
-    )
-    (workdir / f"{tag}.in").write_text(inp)
-    r = subprocess.run([lmp, "-in", str(workdir / f"{tag}.in")], capture_output=True, text=True, cwd=workdir)
-    if r.returncode != 0:
-        raise RuntimeError(f"LAMMPS failed ({tag}):\n{r.stderr[-2000:]}")
-    m = re.search(r"^\s*0\s+([-\d.eE+]+)\s+([-\d.eE+]+)\s*$", r.stdout, re.M)
-    if not m:
-        raise RuntimeError(f"no thermo energy ({tag})")
-    energy = float(m.group(1))
-    # pulled bond order: partners are atoms 1 and 2 (C-H / O-H)
-    bo = None
-    for line in open(workdir / f"{tag}.bonds"):
+def read_bonds(path: Path) -> list[list[float]]:
+    bonds = []
+    for line in path.read_text().splitlines():
         p = line.split()
-        if len(p) < 6 or not p[0].isdigit():
+        if not p or p[0].startswith("#"):
             continue
-        idx, nb = int(p[0]), int(p[2])
-        ids = [int(x) for x in p[3 : 3 + nb]]
-        mol = int(p[3 + nb])
-        bos = [float(x) for x in p[3 + nb + 1 : 3 + nb + 1 + nb]]
-        if idx == 2 and 1 in ids:
-            bo = bos[ids.index(1)]
-        if idx == 1 and 2 in ids:
-            bo = max(bo or 0.0, bos[ids.index(2)])
-    if bo is None:
-        # Below the coarse bond-order cutoff (0.3): bond considered broken.
-        bo = 0.0
-    return energy, bo
+        i, count = int(p[0]), int(p[2])
+        for j, order in zip(p[3:3 + count], p[4 + count:4 + 2 * count]):
+            if i < int(j):
+                bonds.append([i - 1, int(j) - 1, float(order)])
+    return sorted(bonds)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--lmp", required=True)
+    ap.add_argument("--ffield", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    ap.add_argument("--lmp", default=str(DEFAULT_LMP))
     args = ap.parse_args()
 
-    systems = []
-    for name, gen, types in [("CH4_CH_pull", ch4_series, ["C", "H"]), ("H2O_OH_pull", h2o_series, ["O", "H"])]:
-        elements, geos, i, j = gen()
-        with tempfile.TemporaryDirectory(prefix="reaxff_oracle_") as tmp:
-            workdir = Path(tmp)
-            points = []
-            for d, g in geos:
-                e, bo = run_one(args.lmp, workdir, elements, g, types, f"{name}_{d}")
-                print(f"{name} r={d}: E={e:.3f} BO={bo:.4f}", flush=True)
-                points.append(
-                    {
-                        "distance": d,
-                        "coords": [float(c) for row in g for c in row],
-                        "lammps_energy_kcal": e,
-                        "lammps_bo": bo,
-                    }
-                )
-        systems.append({"name": name, "elements": elements, "bond": [i, j], "points": points})
+    items = systems()
+    with tempfile.TemporaryDirectory(prefix="reaxff_oracle_") as tmp:
+        work = Path(tmp)
+        script = work / "in.all"
+        ffield = args.ffield.resolve()
+        script.write_text("".join(lammps_block(k, s, ffield, work) for k, s in enumerate(items)))
+        run = subprocess.run([args.lmp, "-in", str(script)], capture_output=True, text=True, cwd=work)
+        if run.returncode != 0:
+            raise RuntimeError(f"LAMMPS failed:\n{run.stdout[-1500:]}\n{run.stderr[-1500:]}")
+        version = run.stdout.split("(", 1)[1].split(")", 1)[0]
+        rows = []
+        lines = run.stdout.splitlines()
+        for n, line in enumerate(lines):
+            if line.split()[:2] == ["Step", "PotEng"]:
+                rows.append([float(x) for x in lines[n + 1].split()[1:]])
+        if len(rows) != len(items):
+            raise RuntimeError(f"{len(rows)} results for {len(items)} systems")
+        for k, (system, row) in enumerate(zip(items, rows)):
+            system["energy"] = row[0]
+            system["terms"] = dict(zip(TERMS, row[1:]))
+            atoms = [line.split() for line in (work / f"{k}.dump").read_text().splitlines()[9:]]
+            system["charges"] = [float(a[1]) for a in atoms]
+            system["forces"] = [float(x) for a in atoms for x in a[2:]]
+            system["bonds"] = read_bonds(work / f"{k}.bonds")
 
     payload = {
-        "reference": "LAMMPS REAXFF (29Aug2024-U2 source build) ffield.reax.cho + qeq/reaxff; energies relative in gate",
+        "reference": f"LAMMPS {version}, pair_style reaxff + fix qeq/reaxff, ffield.reax.cho; kcal/mol, e, Angstrom",
         "generated": "scripts/validation/oracle_reaxff_lammps.py",
-        "systems": systems,
     }
-    args.out.write_text(json.dumps(payload, indent=1) + "\n")
-    print("wrote", args.out)
+    body = ",\n".join(json.dumps(s) for s in items)
+    args.out.write_text(json.dumps(payload, indent=1)[:-2] + ',\n "systems": [\n' + body + "\n]}\n")
+    print("wrote", args.out, len(items), "systems", version)
 
 
 if __name__ == "__main__":

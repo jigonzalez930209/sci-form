@@ -92,7 +92,7 @@ fn main() -> Result<(), String> {
 
     #[cfg(feature = "alpha-reaxff")]
     {
-        let params = ReaxffParams::default_chon();
+        let params = ReaxffParams::cho();
         let (energy, gradient) = compute_reaxff_gradient(&ethanol.coords, &ethanol.elements, &params)?;
         println!("ReaxFF energy: {:.3} gradient length: {}", energy, gradient.len());
     }
