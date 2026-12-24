@@ -1,6 +1,6 @@
 # Release checklist `3.4.0` — correctness review
 
-**Status: release candidate, not published.** 3.4.0 fixes the errors found by
+**Status: published on 2026-12-24.** 3.4.0 fixes the errors found by
 auditing the calculation algorithms. No public function or type was removed;
 several numerical results change because the old ones were wrong. The full list
 is in the [changelog](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md).
@@ -29,9 +29,9 @@ is in the [changelog](https://github.com/jigonzalez930209/sci-form/blob/main/CHA
 - [x] Version `3.4.0` in every published package (`scripts/ci/check_versions.sh`), `Cargo.lock` and the README status line.
 - [x] `CHANGELOG.md` has a `v3.4.0` section with the behaviour changes and known gaps.
 - [x] Validation report current: core 125/125 PASS; experimental 40/43 with 3 documented gaps.
-- [ ] `scripts/release-check.sh`: ALL CHECKS PASSED for the release commit.
-- [ ] `v3.4.0` tagged; every job of the Release workflow succeeded.
-- [ ] Smoke test from the registries (crates.io, PyPI, npm).
+- [x] `scripts/release-check.sh`: ALL CHECKS PASSED for the release commit.
+- [x] `v3.4.0` tagged; every job of the Release workflow succeeded.
+- [x] Smoke test from the registries (crates.io, PyPI, npm), on Linux x86_64.
 
 ## Known gaps
 
