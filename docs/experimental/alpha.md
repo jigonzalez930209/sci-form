@@ -280,8 +280,16 @@ element-specific parameters; other valid elements use the generic
 | CO (1.13 Å) | −0.414192, +0.414192 | 0.0 |
 | FeH (1.5 Å, generic Fe) | +0.840952, −0.840952 | 0.0 |
 
-Water's oxygen is negative and the hydrogens positive, as expected; H₂ is
-symmetric and neutral.
+H₂ is symmetric and neutral, and every total is zero.
+
+::: warning Known defect: the signs are not physical
+The table is what 3.4.0 returns. Oxygen in water should be negative and comes
+out positive, and the same happens in CO and in O–H groups. The diagonal of the
+matrix uses $\eta$ where the ReaxFF parameters expect $2\eta$, so the matrix
+is not positive definite and the solution is not a minimum of the energy. Do
+not use these charges as physical partial charges; use Gasteiger, EEQ or GFN2
+charges instead.
+:::
 
 ---
 

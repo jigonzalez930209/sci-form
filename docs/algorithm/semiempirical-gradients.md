@@ -170,6 +170,11 @@ rebuilds).
 * **Translational invariance.** The net force over all atoms is below
   `1·10⁻³ eV/Å` in the unit tests.
 
+The step of a central difference is a compromise: a large one adds truncation
+error, and a small one amplifies the SCF noise.
+
+<SvgDiagram src="/svg/gradient-central-difference.svg" alt="Central difference: the secant through E(R−h) and E(R+h), and the error against h, limited by SCF noise on one side and truncation on the other." />
+
 ## 4. Where the gradients are consumed
 
 | Consumer | Backend `"pm3"` | Backend `"xtb"` |

@@ -17,11 +17,10 @@ solute–solvent potential and the solvent susceptibility are caller-supplied.
 
 ## Equations
 
-In Fourier space, for a one-component solvent,
+In Fourier space the solute–solvent equation is
 
 $$
-h(\mathbf{k}) =
-\frac{c(\mathbf{k})}{1-\chi(\mathbf{k})c(\mathbf{k})},
+h(\mathbf{k}) = c(\mathbf{k})\,\chi(\mathbf{k}),
 $$
 
 where `h` is the total correlation function, `c` the direct correlation

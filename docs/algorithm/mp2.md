@@ -5,8 +5,9 @@ top of the existing RHF/STO-3G orbitals. It is a conventional four-index MP2,
 not yet the RI/local variant.
 
 > **Status.** Implemented and exposed on the Rust, Python, WASM and CLI
-> surfaces. The RI approximation, local PNO correlation and a PySCF parity
-> benchmark are pending. See the [v2.x roadmap](/v2-roadmap).
+> surfaces. Correlation energies agree with PySCF to 1.3 × 10⁻⁸ Ha on seven
+> closed-shell molecules. The RI approximation and local PNO correlation are
+> pending. See the [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-mp2` (included in `alpha-v2`).
 
@@ -93,9 +94,9 @@ non-convergence remains `NotConvergedError`/`{error}`.
 | Water correlation | Negative and finite | passes |
 | Energy decomposition | Total = HF + correlation | < 1e-12 |
 | Invalid geometry | Length mismatch | rejected |
+| PySCF parity (F102) | RHF and correlation energy, 7 molecules, all electrons | 1.0 × 10⁻⁸ and 1.3 × 10⁻⁸ Ha |
 
-A PySCF MP2 comparison and a basis-convergence study are still required before
-promotion. The CLI and bindings run neutral, closed-shell systems only; an odd
+A basis-convergence study is still required before promotion. The CLI and bindings run neutral, closed-shell systems only; an odd
 electron count or a basis with no virtual orbital is rejected.
 
 ## Bindings
@@ -116,7 +117,7 @@ The CLI prints the full JSON result.
 - No RI, SCS/SOS or local correlation.
 - No analytical MP2 gradient or response properties.
 - No RI/local approximation and no analytic gradient.
-- No benchmark against PySCF/ORCA yet.
+- The PySCF comparison covers seven small molecules in STO-3G.
 
 ## Next steps
 
@@ -124,5 +125,5 @@ The CLI prints the full JSON result.
 2. Add RI-MP2 and SCS/SOS scaling.
 3. Add frozen-core handling.
 4. Add local PNO correlation.
-5. Add PySCF parity and basis-convergence gates.
+5. Add a basis-convergence gate.
 6. Add an analytic MP2 gradient.

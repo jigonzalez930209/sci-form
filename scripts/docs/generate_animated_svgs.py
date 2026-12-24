@@ -18,7 +18,10 @@ from __future__ import annotations
 
 import math
 import os
+import re
 from pathlib import Path
+
+from reflow import reflow
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/public/svg"
@@ -29,7 +32,7 @@ OUT = ROOT / "docs/public/svg"
 
 CSS = """
 .sf-d{
-  --sf-ink:#0f172a; --sf-muted:#5b6b82; --sf-line:#9aa9bd;
+  --sf-page:#fdfeff; --sf-ink:#0f172a; --sf-muted:#5b6b82; --sf-line:#9aa9bd;
   --sf-card:rgba(255,255,255,.62); --sf-card2:rgba(255,255,255,.34);
   --sf-accent:#2563eb; --sf-accent2:#0d9488; --sf-warm:#d97706;
   --sf-violet:#7c3aed; --sf-rose:#e11d48;
@@ -37,7 +40,7 @@ CSS = """
   font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
 }
 html.dark .sf-d{
-  --sf-ink:#e6edf7; --sf-muted:#9fb0c7; --sf-line:#5b6b82;
+  --sf-page:#1b1b1f; --sf-ink:#e6edf7; --sf-muted:#9fb0c7; --sf-line:#5b6b82;
   --sf-card:rgba(15,23,42,.52); --sf-card2:rgba(15,23,42,.28);
   --sf-accent:#60a5fa; --sf-accent2:#2dd4bf; --sf-warm:#fbbf24;
   --sf-violet:#a78bfa; --sf-rose:#fb7185;
@@ -58,6 +61,7 @@ html.dark .sf-d{
 .sf-float{transform-box:fill-box;transform-origin:center;animation:sf-float 4.5s ease-in-out infinite}
 .sf-spin{transform-box:fill-box;transform-origin:center;animation:sf-spin 12s linear infinite}
 .sf-draw{stroke-dasharray:400;stroke-dashoffset:400;animation:sf-draw 2s ease forwards}
+.sf-lbl{paint-order:stroke;stroke:var(--sf-page);stroke-width:4px;stroke-linejoin:round}
 .sf-blink{animation:sf-blink 2.4s ease-in-out infinite}
 .sf-rise{animation:sf-rise .9s ease both}
 .sf-d1{animation-delay:.25s}.sf-d2{animation-delay:.5s}.sf-d3{animation-delay:.75s}
@@ -300,12 +304,12 @@ def benzene(cx: float, cy: float, r: float = 46, *, rotate: float = 0, cls: str 
 
 def axes(x: float, y: float, w: float, h: float, *, xlabel: str = "", ylabel: str = "") -> str:
     out = path(f"M{x},{y} L{x},{y+h} M{x},{y+h} L{x+w},{y+h}", stroke="var(--sf-line)", sw=1.2)
-    out += path(f"M{x},{y+h} l4,-4 M{x},{y+h} l-4,-4", stroke="var(--sf-line)", sw=1.1)
+    out += path(f"M{x+w},{y+h} l-4,-4 M{x+w},{y+h} l-4,4", stroke="var(--sf-line)", sw=1.1)
     out += path(f"M{x},{y} l-4,4 M{x},{y} l4,4", stroke="var(--sf-line)", sw=1.1)
     if xlabel:
         out += text(x + w / 2, y + h + 22, xlabel, size=10, fill="var(--sf-muted)", weight=500)
     if ylabel:
-        out += text(x - 18, y + h / 2, ylabel, size=10, fill="var(--sf-muted)", weight=500, rotate=-90)
+        out += text(x - 34, y + h / 2, ylabel, size=10, fill="var(--sf-muted)", weight=500, rotate=-90)
     return out
 
 
@@ -336,6 +340,11 @@ def sparkle(cx: float, cy: float, r: float = 3, color: str = "var(--sf-accent2)"
     )
 
 
+# ``sf-draw`` dashes are 400 long: pathLength makes that the whole curve, so
+# curves longer than 400 units are not cut.
+DRAWN = re.compile(r'<path (?=[^>]*class="[^"]*sf-draw)')
+
+
 def begin(slug: str) -> None:
     global MARKER
     MARKER = f"sf-{slug}-arrow"
@@ -362,13 +371,15 @@ def svg(slug: str, w: int, h: int, body: str, *, label: str = "") -> str:
   </linearGradient>
 </defs>
 <rect x="0" y="0" width="{w}" height="{h}" fill="url(#sf-{slug}-glow)" stroke="none"/>
-{body}
+{DRAWN.sub(r'<path pathLength="400" ', body)}
 </svg>
 '''
 
 
 def write(slug: str, w: int, h: int, body: str, *, label: str = "") -> None:
     OUT.mkdir(parents=True, exist_ok=True)
+    if w > 720:
+        w, h, body = reflow(slug, w, h, body)
     (OUT / f"{slug}.svg").write_text(svg(slug, w, h, body, label=label), encoding="utf-8")
 
 
@@ -583,11 +594,12 @@ def diagram_experimental_kpm() -> None:
     # left: Chebyshev polynomials
     b.append(rect(24, 50, 260, 330, rx=14, sw=1.3))
     b.append(text(38, 72, "T_{k+1} = 2H̃T_k − T_{k−1}", size=10.5, weight=700, anchor="start"))
-    px, py, pw, ph = 48, 92, 220, 150
+    px, py, pw, ph = 48, 88, 220, 146
+    x_label = {1: 110, 2: 138, 3: 166, 5: 194}
     for k, col in [(1, "var(--sf-accent)"), (2, "var(--sf-accent2)"), (3, "var(--sf-violet)"), (5, "var(--sf-warm)")]:
         pts = [(px + (x + 1) / 2 * pw, py + ph / 2 - math.cos(k * math.acos(x)) * ph / 2 * 0.95) for x in [-1 + 2 * i / 100 for i in range(101)]]
         b.append(path("M" + " L".join(f"{u:.1f},{v:.1f}" for u, v in pts), stroke=col, sw=1.8))
-        b.append(text(px + pw + 2, pts[-1][1] + 3, f"T{k}", size=8.5, fill=col, weight=700, anchor="start"))
+        b.append(text(x_label[k], py + ph + 6, f"T{k}", size=9, fill=col, weight=700))
     b.append(path(f"M{px},{py+ph/2} L{px+pw},{py+ph/2}", sw=0.8, dash="2 3"))
     b.append(text(154, 266, "H̃ = (H − b)/a ∈ [−1, 1]", size=9.5, weight=600))
     b.append(text(154, 290, "μₖ = Tr[T_k(H̃)]/N", size=10, weight=700))
@@ -614,7 +626,7 @@ def diagram_experimental_kpm() -> None:
     b.append(text(px + pw, py + ph + 26, "E (hopping units)", size=8.5, fill="var(--sf-muted)", weight=500, anchor="end"))
     lg = [("exact eigenvalue histogram", "var(--sf-line)", None), ("M = 20, no kernel (Gibbs ringing)", "var(--sf-rose)", "3 3"), ("M = 20, Jackson", "var(--sf-warm)", None), ("M = 100, Jackson", "var(--sf-accent)", None)]
     for i, (t_, col, dash) in enumerate(lg):
-        yy = py + 104 + i * 18
+        yy = py + 40 + i * 18
         b.append(path(f"M{sx(-0.85)},{yy} l18,0", stroke=col, sw=2.4 if i else 6, dash=dash))
         b.append(text(sx(-0.85) + 24, yy + 3, t_, size=9, weight=500, anchor="start"))
     b.append(text(x + 286, 364, "van Hove peaks at band edges ±2 sharpen as M grows; validated moments 3.5e-15, DOS L2 1.7e-14", size=9, fill="var(--sf-muted)", weight=450))
@@ -856,8 +868,8 @@ def diagram_experimental_alpb() -> None:
     b.append(text(cx + 50, cy - 50, "buried → larger R", size=8.5, fill="var(--sf-accent)", weight=600, anchor="start"))
     b.append(text(x + 126, 290, "ΔG_np = γ_SA · SASA", size=10, weight=700))
     b.append(text(x + 126, 308, "water SASA = 123.4 Å² (sci-form)", size=9.5, weight=500))
-    b.append(text(x + 126, 334, "vs tblite 0.7.0 ALPB:", size=9, fill="var(--sf-muted)", weight=450))
-    b.append(text(x + 126, 350, "electrostatic within 3.14 kcal/mol (tol. 5)", size=9, fill="var(--sf-warm)", weight=600))
+    b.append(text(x + 126, 334, "vs tblite 0.7.0, same radii:", size=9, fill="var(--sf-muted)", weight=450))
+    b.append(text(x + 126, 350, "electrostatic within 0.001 kcal/mol", size=9, fill="var(--sf-warm)", weight=600))
     write(slug, 900, 396, "".join(b), label="Generalized Born with ALPB: the GB kernel interpolating from the Born self term to the Coulomb distance, the ALPB scaling factor versus solvent dielectric, and OBC Born radii with the non-polar SASA term.")
 
 
@@ -1000,7 +1012,7 @@ def diagram_experimental_sdr() -> None:
     b.append(path(f"M{px},{py} L{px},{py+ph} L{px+pw},{py+ph}", sw=1))
     b.append(path("M" + " L".join(f"{sx(k):.1f},{sy(v):.1f}" for k, v in enumerate(hist)), stroke="var(--sf-accent2)", sw=2.2, cls="sf-draw"))
     b.append(path(f"M{px},{sy(1e-6):.1f} L{px+pw},{sy(1e-6):.1f}", stroke="var(--sf-rose)", sw=1.1, dash="4 4"))
-    b.append(text(px + pw - 2, sy(1e-6) - 5, "stop 1e−6", size=9, fill="var(--sf-rose)", weight=700, anchor="end"))
+    b.append(text(px + 62, sy(1e-6) - 5, "stop 1e−6", cls="sf-lbl", size=9, fill="var(--sf-rose)", weight=700, anchor="end"))
     for e_ in (0, -2, -4, -6, -8):
         b.append(text(px - 6, sy(10 ** e_) + 3, f"1e{e_}" if e_ else "1", size=8.5, fill="var(--sf-muted)", weight=500, anchor="end"))
     b.append(text(px + pw, py + ph + 14, f"{m} iterations", size=8.5, fill="var(--sf-muted)", weight=500, anchor="end"))
@@ -1475,10 +1487,10 @@ CAPTION = dict(size=9.5, fill="var(--sf-muted)", weight=450)
 # Real sci-form output for water (embed("O", seed 42) → EHT). Used by every
 # electronic-structure diagram so the numbers agree across pages.
 WATER_XYZ = [(-0.0057, 0.3852, 0.0), (-0.7961, -0.1947, 0.0), (0.8018, -0.1905, 0.0)]  # O, H, H (Å)
-WATER_EHT = [-32.71, -15.90, -15.26, -14.80, -8.96, -8.26]  # eV, 8 electrons → HOMO = 4th
-WATER_MULLIKEN = [-1.168, 0.584, 0.584]
-WATER_LOWDIN = [-1.096, 0.548, 0.548]
-WATER_DIPOLE_D = (0.045, -3.242, 0.0)
+WATER_EHT = [-33.20, -17.14, -15.42, -14.80, -1.27, 7.13]  # eV, 8 electrons → HOMO = 4th
+WATER_MULLIKEN = [-0.877, 0.439, 0.438]
+WATER_LOWDIN = [-0.702, 0.350, 0.352]
+WATER_DIPOLE_D = (0.030, -2.432, 0.0)
 
 
 def water_2d(slug: str, cx: float, cy: float, k: float, *, charges: list | None = None, r: float = 13) -> str:
@@ -1557,7 +1569,7 @@ def diagram_pipeline_overview() -> None:
         b.append(text(lx + 16, y + 61 + k * 18, s_, size=10, weight=500, anchor="start"))
     b.append(text(lx, y + 102, "1-2 bonds, 1-3 angles,", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     b.append(text(lx, y + 116, "1-4 torsions, VDW", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
-    b.append(text(lx, y + 136, "Floyd–Warshall smoothing", size=9.5, fill="var(--sf-warm)", anchor="start"))
+    b.append(text(lx, y + 136, "Floyd–Warshall", size=9.5, fill="var(--sf-warm)", anchor="start"))
 
     # 4 · Random distances inside [l, u]
     x, y = cols[0], rows[1]
@@ -1930,7 +1942,7 @@ def diagram_bounds_matrix_overview() -> None:
     U = {1: 1.52, 2: 2.51, 3: 3.81, 4: 5.02}
     L = {1: 1.50, 2: 2.43, 3: 2.52, 4: 2.38}
     x0, y0, cs, n = 70, 90, 54, 5
-    b.append(rect(x0 - 14, y0 - 30, n * cs + 28, n * cs + 44, rx=14, fill="var(--sf-card)", sw=1.3))
+    b.append(rect(x0 - 28, y0 - 30, n * cs + 42, n * cs + 56, rx=14, fill="var(--sf-card)", sw=1.3))
     for i in range(n):
         b.append(text(x0 - 6, y0 + i * cs + cs / 2 + 3, f"C{i+1}", size=9, fill="var(--sf-muted)", anchor="end"))
         b.append(text(x0 + i * cs + cs / 2, y0 - 10, f"C{i+1}", size=9, fill="var(--sf-muted)"))
@@ -1947,7 +1959,7 @@ def diagram_bounds_matrix_overview() -> None:
     # triangle labels
     b.append(text(x0 + n * cs - 4, y0 + n * cs + 6, "", size=1))
     b.append(text(x0 + n * cs * 0.78, y0 + n * cs * 0.2 - 2, "", size=1))
-    b.append(text(x0 + n * cs / 2, y0 + n * cs + 6, "upper triangle uᵢⱼ (i < j) · lower triangle lᵢⱼ · diagonal 0", size=9.5, fill="var(--sf-muted)", weight=500))
+    b.append(text(x0 + n * cs / 2, y0 + n * cs + 14, "upper triangle uᵢⱼ (i < j) · lower triangle lᵢⱼ · diagonal 0", size=9.5, fill="var(--sf-muted)", weight=500))
     # highlighted 1-4 pair (both triangles)
     for (i, j) in [(0, 3), (3, 0)]:
         b.append(rect(x0 + j * cs - 2, y0 + i * cs - 2, cs + 1, cs + 1, rx=6, fill="none", stroke="var(--sf-ink)", sw=2, cls="sf-pulse"))
@@ -2071,7 +2083,7 @@ def diagram_bounds_matrix_1_4() -> None:
     b.append(curve_path([(sx(a), sy(planar_14(r, th, a))) for a in range(0, 361, 10)], color="var(--sf-violet)", sw=2.2, cls=""))
     for v, lbl, col in [(2.52, "l₁₄ = d_cis", "var(--sf-rose)"), (3.81, "u₁₄ = d_trans", "var(--sf-accent2)")]:
         b.append(path(f"M{px},{sy(v):.1f} L{px+pw},{sy(v):.1f}", stroke=col, sw=1.2, dash="4 4"))
-        b.append(text(px + pw - 4, sy(v) - 5, f"{lbl} = {v}", size=9.5, fill=col, anchor="end"))
+        b.append(text(px + pw / 2, sy(v) + (13 if v < 3 else -5), f"{lbl} = {v}", size=9.5, fill=col))
     for a in (0, 60, 180, 300, 360):
         b.append(text(sx(a), py + ph + 13, f"{a}", size=8.5, fill="var(--sf-muted)", weight=500))
     g = planar_14(r, th, 65)
@@ -2180,7 +2192,7 @@ def diagram_etkdg_torsion() -> None:
     start = 95
     d = f"M{sx(start):.1f},{sy(torsion_v(start)):.1f} " + " ".join(f"L{sx(a):.1f},{sy(torsion_v(a)):.1f}" for a in range(start, 59, -5))
     b.append(circle(sx(start), sy(torsion_v(start)), 5, fill="var(--sf-warm)"))
-    b.append(text(sx(start) + 8, sy(torsion_v(start)) - 6, f"DG start φ = {start}°", size=9.5, fill="var(--sf-warm)", anchor="start"))
+    b.append(text(sx(start) + 8, sy(torsion_v(start)) - 6, f"DG start φ = {start}°", cls="sf-lbl", size=9.5, fill="var(--sf-warm)", anchor="start"))
     b.append(particle(d, dur=2.4, r=4, fill="var(--sf-warm)"))
     b.append(path(d, stroke="var(--sf-warm)", sw=1.4, dash="3 4", cls="sf-flow"))
     b.append(text(450, 352, "BFGS slides each dihedral into its nearest well. With V₃ alone, anti and gauche wells are equally deep (0 kcal/mol);", size=9.5, fill="var(--sf-muted)", weight=500))
@@ -2636,7 +2648,7 @@ def diagram_esp_grid() -> None:
     b.append(text(x + 221, 194, "+R", size=9, fill="var(--sf-accent)", anchor="end"))
     b.append(text(x + 16, 222, "red: electron-rich (O lone pairs)", size=10, fill="var(--sf-rose)", weight=600, anchor="start"))
     b.append(text(x + 16, 240, "blue: electron-poor (O–H hydrogens)", size=10, fill="var(--sf-accent)", weight=600, anchor="start"))
-    b.append(text(x + 16, 272, "charges: O −1.168, H +0.584", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
+    b.append(text(x + 16, 272, "charges: O −0.877, H +0.44", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
     b.append(text(x + 16, 290, "points within 0.35 Å clamped for display", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
     b.append(text(x + 16, 320, "parallel: Rayon chunks over points", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
     b.append(text(x + 16, 338, "export: Gaussian .cube (bohr)", size=9.5, fill="var(--sf-muted)", weight=500, anchor="start"))
@@ -2683,7 +2695,7 @@ def diagram_population_mulliken() -> None:
     b.append(text(x + 150, 74, "gross populations (valence e⁻)", size=11.5, weight=700))
     pops = [6 - WATER_MULLIKEN[0], 1 - WATER_MULLIKEN[1], 1 - WATER_MULLIKEN[2]]
     population_bars(b, x + 22, 100, 160, pops, [6, 1, 1], "var(--sf-violet)")
-    b.append(text(x + 150, 250, "Tr(PS) = 7.168 + 0.416 + 0.416 = 8", size=10, weight=600))
+    b.append(text(x + 150, 250, "Tr(PS) = 6.877 + 0.561 + 0.562 = 8", size=10, weight=600))
     b.append(text(x + 150, 270, "= N_electrons → Σ q_A = 0", size=10, fill="var(--sf-accent2)", weight=600))
     b.append(text(x + 150, 300, "outline = Z (valence electrons)", size=9.5, fill="var(--sf-muted)", weight=450))
     # right: charges on molecule
@@ -2693,7 +2705,7 @@ def diagram_population_mulliken() -> None:
     b.append(water_2d(slug, x + 106, 190, 70, charges=WATER_MULLIKEN, r=16))
     b.append(text(x + 106, 300, "EHT exaggerates polarity", size=9.5, fill="var(--sf-muted)", weight=450))
     b.append(text(x + 106, 316, "(qualitative trend: O ≪ H)", size=9.5, fill="var(--sf-muted)", weight=450))
-    write(slug, 900, 366, "".join(b), label="Mulliken analysis of water from sci-form EHT: the PS diagonal summed per atom gives 7.168 electrons on O and 0.416 on each H, so charges are −1.168 and +0.584 and sum to zero.")
+    write(slug, 900, 366, "".join(b), label="Mulliken analysis of water from sci-form EHT: the PS diagonal summed per atom gives 6.877 electrons on O and 0.56 on each H, so charges are −0.877 and +0.44 and sum to zero.")
 
 
 def diagram_population_lowdin() -> None:
@@ -2735,10 +2747,10 @@ def diagram_population_lowdin() -> None:
     # 4 charges compared
     x = xs[3]
     b.append(water_2d(slug, x + 98, Y + 112, 58, charges=WATER_LOWDIN, r=14))
-    b.append(text(x + W / 2, Y + 184, "Löwdin O −1.096 · H +0.548", size=10, fill="var(--sf-violet)", weight=700))
-    b.append(text(x + W / 2, Y + 202, "Mulliken O −1.168 · H +0.584", **CAPTION))
+    b.append(text(x + W / 2, Y + 184, "Löwdin O −0.702 · H +0.35", size=10, fill="var(--sf-violet)", weight=700))
+    b.append(text(x + W / 2, Y + 202, "Mulliken O −0.877 · H +0.44", **CAPTION))
     b.append(text(x + W / 2, Y + 220, "Σ q = 0 in both schemes", **CAPTION))
-    write(slug, 900, 308, "".join(b), label="Löwdin analysis: diagonalize the overlap, build the symmetric orthogonalizer, read the diagonal of the transformed density; water gives O −1.096 and H +0.548 versus Mulliken −1.168 and +0.584.")
+    write(slug, 900, 308, "".join(b), label="Löwdin analysis: diagonalize the overlap, build the symmetric orthogonalizer, read the diagonal of the transformed density; water gives O −0.702 and H +0.35 versus Mulliken −0.877 and +0.584.")
 
 
 def diagram_dipole_vector() -> None:
@@ -2756,7 +2768,7 @@ def diagram_dipole_vector() -> None:
     # dipole arrow from O toward H side (negative → positive, page convention)
     mx, my = WATER_DIPOLE_D[0], WATER_DIPOLE_D[1]
     ox, oy = cx + WATER_XYZ[0][0] * k, cy - WATER_XYZ[0][1] * k
-    L = 38
+    L = 50
     x1, y1, x2, y2 = ox + 34, oy + 8, ox + 34 + mx * L, oy + 8 - my * L
     b.append(path(f"M{x1:.1f},{y1:.1f} L{x2:.1f},{y2 - 12:.1f}", stroke="var(--sf-warm)", sw=3.5, cls="sf-pulse"))
     b.append(path(f"M{x2-8:.1f},{y2-14:.1f} L{x2:.1f},{y2:.1f} L{x2+8:.1f},{y2-14:.1f} Z", fill="var(--sf-warm)", stroke="var(--sf-warm)", sw=1))
@@ -2780,11 +2792,11 @@ def diagram_dipole_vector() -> None:
     b.append(text(x + 20, 212, "μ_y = Σ q·y", size=10, weight=700, anchor="start"))
     b.append(text(cols[4], 212, f"{tot:+.3f}", size=10, weight=700, anchor="start", mono=True))
     b.append(text(x + 20, 244, f"× 4.80321 → μ_y = {tot*4.80321:+.2f} D", size=11, fill="var(--sf-warm)", weight=700, anchor="start"))
-    b.append(text(x + 20, 266, "μ_x = +0.04 D, μ_z = 0", size=10, weight=500, anchor="start"))
-    b.append(text(x + 20, 292, "|μ| = 3.24 D", size=13, fill="var(--sf-warm)", weight=800, anchor="start"))
+    b.append(text(x + 20, 266, "μ_x = +0.03 D, μ_z = 0", size=10, weight=500, anchor="start"))
+    b.append(text(x + 20, 292, "|μ| = 2.43 D", size=13, fill="var(--sf-warm)", weight=800, anchor="start"))
     b.append(text(x + 20, 316, "experiment 1.85 D: EHT charges are too large,", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     b.append(text(x + 20, 332, "so use EHT dipoles for trends, not values", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
-    write(slug, 900, 386, "".join(b), label="Water dipole from sci-form Mulliken charges and coordinates: the q·y sum gives −0.675 e·Å, which is 3.24 D, larger than the experimental 1.85 D because EHT charges are exaggerated.")
+    write(slug, 900, 386, "".join(b), label="Water dipole from sci-form Mulliken charges and coordinates: the q·y sum gives −0.506 e·Å, which is 2.43 D, larger than the experimental 1.85 D because EHT charges are exaggerated.")
 
 
 def diagram_dos_smearing() -> None:
@@ -2793,11 +2805,11 @@ def diagram_dos_smearing() -> None:
     b = [element_defs(slug)]
     b.append(text(450, 30, "Water DOS: six EHT eigenvalues broadened by Gaussians", size=15, weight=700))
     px, py, pw, ph = 70, 70, 560, 250
-    lo, hi = -36.0, -4.0
+    lo, hi = -36.0, 10.0
     sx = lambda e: px + (e - lo) / (hi - lo) * pw
     def dos(E, sg):
         return sum(math.exp(-((E - e) ** 2) / (2 * sg * sg)) / (sg * math.sqrt(2 * math.pi)) for e in WATER_EHT)
-    ymax = dos(-15.3, 0.3) * 1.1
+    ymax = max(dos(-15.42, 0.3), dos(-15.1, 0.3)) * 1.15
     sy = lambda v: py + ph - v / ymax * ph
     b.append(rect(px - 46, py - 20, pw + 70, ph + 66, rx=14, sw=1.3))
     b.append(rect(sx(lo), py, sx(-14.8 + 0.01) - sx(lo), ph, rx=0, fill="var(--sf-violet)", stroke="none", opacity=0.07))
@@ -2808,10 +2820,10 @@ def diagram_dos_smearing() -> None:
     for sg, col, sw_, dash in [(0.1, "var(--sf-line)", 1.2, "3 3"), (0.3, "var(--sf-accent)", 2.4, None), (0.5, "var(--sf-accent2)", 1.6, "6 4")]:
         pts = [(sx(lo + (hi - lo) * i / 400), sy(min(dos(lo + (hi - lo) * i / 400, sg), ymax))) for i in range(401)]
         b.append(path("M" + " L".join(f"{a:.1f},{c:.1f}" for a, c in pts), stroke=col, sw=sw_, dash=dash, cls="sf-draw"))
-    for e in (-35, -30, -25, -20, -15, -10, -5):
+    for e in (-30, -20, -10, 0, 10):
         b.append(text(sx(e), py + ph + 13, str(e), size=8.5, fill="var(--sf-muted)", weight=500))
     b.append(text(sx(-14.8), py - 6, "HOMO −14.80", size=9, fill="var(--sf-violet)", anchor="end"))
-    b.append(text(sx(-8.96), py - 6, "LUMO −8.96", size=9, fill="var(--sf-rose)", anchor="start"))
+    b.append(text(sx(-1.27), py - 6, "LUMO −1.27", size=9, fill="var(--sf-rose)"))
     # legend / formula
     x = 676
     b.append(rect(x, 50, 200, 316, rx=14, sw=1.3))
@@ -2828,8 +2840,8 @@ def diagram_dos_smearing() -> None:
     b.append(text(x + 16, 254, "grid: min εᵢ − 5σ … max + 5σ", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     b.append(text(x + 16, 272, "PDOS: weights w_Ai = Σ|C_μi|²", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     b.append(text(x + 16, 290, "Σ_A D_A(E) = D(E)", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
-    b.append(text(x + 16, 318, "−15.90 / −15.26 pair: shoulder", size=9.5, fill="var(--sf-accent)", weight=600, anchor="start"))
-    b.append(text(x + 16, 334, "at 0.3 eV, single peak at 0.5 eV", size=9.5, fill="var(--sf-accent)", weight=600, anchor="start"))
+    b.append(text(x + 16, 318, "−15.42 / −14.80 pair: nearly", size=9.5, fill="var(--sf-accent)", weight=600, anchor="start"))
+    b.append(text(x + 16, 334, "merged at 0.3 eV, one peak at 0.5 eV", size=9.5, fill="var(--sf-accent)", weight=600, anchor="start"))
     write(slug, 900, 380, "".join(b), label="Water density of states from its six sci-form EHT eigenvalues, broadened with Gaussian widths 0.1, 0.3 and 0.5 eV; nearby levels merge as sigma grows.")
 
 
@@ -2855,7 +2867,7 @@ def chain_2d(pts: list, color: str, *, label: str = "", dash: str | None = None,
     out = path("M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts), stroke=color, sw=2.4, dash=dash)
     for i, (x, y) in enumerate(pts):
         out += circle(x, y, r, fill=color, opacity=0.9)
-        if label:
+        if label and (label == "all" or i == 0):
             out += text(x, y + 3, str(i + 1), size=8, fill="#fff", weight=700)
     return out
 
@@ -2872,14 +2884,14 @@ def diagram_kabsch_alignment() -> None:
     proj = lambda M, cx, cy, k: [(cx + v[0] * k, cy - v[1] * k) for v in M]
     # 1 inputs
     x = xs[0]
-    b.append(chain_2d(proj(Q, x + 70, Y + 130, 26), "var(--sf-accent2)", label="1"))
-    b.append(chain_2d(proj(P, x + 70, Y + 130, 26), "var(--sf-rose)", label="1", dash="4 3"))
+    b.append(chain_2d(proj(Q, x + 70, Y + 130, 26), "var(--sf-accent2)", label="all"))
+    b.append(chain_2d(proj(P, x + 74, Y + 116, 26), "var(--sf-rose)", label="all", dash="4 3"))
     b.append(text(x + W / 2, Y + 214, "Q target · P reference", size=10, weight=600))
     b.append(text(x + W / 2, Y + 232, "same atom order, N = 4", **CAPTION))
     # 2 centered
     x = xs[1]
-    b.append(chain_2d(proj(Qc, x + 98, Y + 130, 30), "var(--sf-accent2)", label="1"))
-    b.append(chain_2d(proj(Pc, x + 98, Y + 130, 30), "var(--sf-rose)", label="1", dash="4 3"))
+    b.append(chain_2d(proj(Qc, x + 98, Y + 130, 38), "var(--sf-accent2)", label="1"))
+    b.append(chain_2d(proj(Pc, x + 98, Y + 130, 38), "var(--sf-rose)", label="1", dash="4 3"))
     b.append(circle(x + 98, Y + 130, 3, fill="var(--sf-ink)"))
     b.append(text(x + W / 2, Y + 214, "subtract centroids", size=10, weight=600))
     b.append(text(x + W / 2, Y + 232, "rotation left: 40° about z", **CAPTION))
@@ -2954,7 +2966,7 @@ def diagram_materials_unit_cell() -> None:
         p2 = P(corners[name]); p0 = P(O)
         b.append(path(f"M{p0[0]:.1f},{p0[1]:.1f} L{p2[0]:.1f},{p2[1]:.1f}", stroke=col, sw=2.4))
         b.append(circle(p2[0], p2[1], 4, fill=col))
-        b.append(text(p2[0] + 10, p2[1] + 4, f"{name} = {CELL[name]:.0f} Å", size=10.5, fill=col, weight=700, anchor="start"))
+        b.append(text(p2[0] + (10 if name != "c" else -10), p2[1] + (4 if name != "b" else -8), f"{name} = {CELL[name]:.0f} Å", size=10.5, fill=col, weight=700, anchor="start" if name != "c" else "end"))
     f = (0.5, 0.5, 0.5)
     r = tuple(sum(M[i][j] * f[i] for i in range(3)) for j in range(3))
     pc = P(r)
@@ -3078,6 +3090,7 @@ def diagram_transport_arrow() -> None:
         b.append(text(x + 16, yy + 20, name, size=10.5, fill=col, weight=700, anchor="start"))
         b.append(text(x + 16, yy + 34, typ, size=8.5, fill="var(--sf-muted)", weight=500, anchor="start"))
         bw = 84 if typ == "Float64" else 40
+        bw = 76 if name == "coords" else bw
         for j, v in enumerate(vals):
             b.append(rect(x + 100 + j * (bw + 3), yy + 6, bw, 28, rx=3, fill=col, stroke="none", opacity=0.25))
             b.append(text(x + 100 + j * (bw + 3) + bw / 2, yy + 24, str(v), size=9.2, weight=600, mono=True))
@@ -3129,13 +3142,10 @@ def diagram_transport_chunked() -> None:
 # Real sci-form outputs used by the spectroscopy diagrams.
 # Benzaldehyde (embed seed 42) → compute_stda_uvvis(σ = 0.3 eV): (energy eV, f).
 BENZALDEHYDE_STDA = [
-    (5.612, 0.2288), (5.29, 0.2235), (6.431, 0.1438), (6.267, 0.132), (3.813, 0.1229), (6.593, 0.1121), (7.026, 0.0978),
-    (6.93, 0.0945), (6.561, 0.09), (7.548, 0.0887), (6.235, 0.0778), (6.367, 0.074), (4.039, 0.0688), (6.397, 0.0688),
-    (6.139, 0.0664), (0.69, 0.0552), (7.128, 0.0522), (6.757, 0.0509), (1.165, 0.0497), (6.365, 0.0486), (7.356, 0.0482),
-    (7.621, 0.0474), (6.789, 0.0467), (1.248, 0.0414), (1.292, 0.0405), (7.099, 0.0376), (7.16, 0.0369), (6.463, 0.0366),
-    (6.952, 0.0363), (7.156, 0.0353), (7.229, 0.03), (7.089, 0.0285), (4.43, 0.0214), (7.919, 0.0209), (7.992, 0.0205),
-    (7.003, 0.0174), (5.516, 0.0171), (3.522, 0.0146), (5.18, 0.0113), (5.908, 0.0102), (5.319, 0.0099), (5.387, 0.0087),
-    (1.375, 0.0084), (0.607, 0.0084), (7.506, 0.0075), (7.538, 0.0071), (7.324, 0.0066), (3.909, 0.0048),
+    (2.813, 0.4983), (4.542, 0.4087), (4.698, 0.3589), (5.465, 0.3037), (5.261, 0.1026), (2.656, 0.1007), (5.621, 0.0438),
+    (8.069, 0.025), (4.347, 0.012), (7.155, 0.0059), (7.146, 0.0048), (5.027, 0.0033), (5.439, 0.0027), (8.192, 0.0017),
+    (6.598, 0.0016), (4.864, 0.0009), (3.79, 0.0008), (7.672, 0.0006), (6.22, 0.0003), (5.383, 0.0003), (2.631, 0.0002),
+    (6.816, 0.0002), (8.106, 0.0002), (6.759, 0.0002), (4.71, 0.0002),
 ]
 # Water (embed seed 42) → compute_vibrational_analysis(method = "xtb"): (cm⁻¹, km/mol).
 WATER_IR_XTB = [(1586.9, 90.5), (3204.5, 49.83), (3352.2, 56.54)]
@@ -3166,7 +3176,7 @@ def spectrum_plot(b: list, x: float, y: float, w: float, h: float, sticks: list,
     b.append(path(f"M{x},{y+h} L{x+w},{y+h}", sw=1))
     for t in ticks:
         b.append(text(sx(t), y + h + 13, f"{t:g}", size=8.5, fill="var(--sf-muted)", weight=500))
-    b.append(text(x + w, y + h + 26, xlabel, size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
+    b.append(text(x + w, y - 4 if h == 120 else y + h + 26, xlabel, size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
     return sx, sy
 
 
@@ -3180,7 +3190,7 @@ def diagram_uvvis_stda_pipeline() -> None:
     xs = stage_row(b, 24, Y, W, H, 18, cards)
     # 1 levels around the gap
     x = xs[0]
-    lv = [-13.4, -12.48, -12.01, -11.93, -11.32, -10.76, -10.64]
+    lv = [-13.32, -12.99, -12.83, -12.81, -10.17, -8.29, -7.37]
     slots = [Y + 214, Y + 184, Y + 160, Y + 136, Y + 104, Y + 80, Y + 62]  # schematic spacing
     for i, e in enumerate(lv):
         yy = slots[i]
@@ -3190,39 +3200,39 @@ def diagram_uvvis_stda_pipeline() -> None:
         b.append(text(x + 64, yy + 3, f"{e:.2f}", size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
     b.append(text(x + 156, slots[3] + 3, "HOMO 19", size=9, fill="var(--sf-violet)", anchor="start"))
     b.append(text(x + 156, slots[4] + 3, "LUMO 20", size=9, fill="var(--sf-rose)", anchor="start"))
-    b.append(text(x + W / 2, Y + 250, "40 valence e⁻ · gap 0.61 eV", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 250, "40 valence e⁻ · gap 2.63 eV", size=10, weight=600))
     b.append(text(x + W / 2, Y + 268, "εᵢ in eV, frontier window", **CAPTION))
     # 2 transitions
     x = xs[1]
     b.append(text(x + W / 2, Y + 64, "ΔE_ia = ε_a − ε_i", size=11, weight=700))
     b.append(text(x + W / 2, Y + 88, "λ_ia = 1239.84 / ΔE_ia  nm", size=10, weight=500))
-    for k, (fr, to, e) in enumerate([(16, 24, 3.813), (16, 25, 5.29), (8, 24, 5.612)]):
+    for k, (fr, to, e) in enumerate([(17, 20, 2.813), (18, 21, 4.542), (17, 21, 4.698)]):
         yy = Y + 120 + k * 34
         b.append(rect(x + 20, yy, 214, 28, rx=7, fill="var(--sf-card2)", sw=0.8))
         b.append(text(x + 32, yy + 18, f"{fr} → {to}", size=10, weight=700, anchor="start", mono=True))
         b.append(text(x + 222, yy + 18, f"{e:.2f} eV = {1239.84 / e:.0f} nm", size=10, weight=500, anchor="end"))
-    b.append(text(x + W / 2, Y + 250, "50 transitions kept (1–8 eV window)", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 268, "every occupied → virtual pair", **CAPTION))
+    b.append(text(x + W / 2, Y + 250, "36 occupied → virtual pairs", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 268, "three of the strongest shown", **CAPTION))
     # 3 stick spectrum
     x = xs[2]
     sx = lambda e: x + 20 + (e - 0.5) / 7.7 * 214
     for e, f in BENZALDEHYDE_STDA:
-        b.append(path(f"M{sx(e):.1f},{Y+214} L{sx(e):.1f},{Y + 214 - f / 0.2288 * 140:.1f}", stroke="var(--sf-warm)", sw=1.6))
+        b.append(path(f"M{sx(e):.1f},{Y+214} L{sx(e):.1f},{Y + 214 - f / 0.4983 * 140:.1f}", stroke="var(--sf-warm)", sw=1.6))
     b.append(path(f"M{x+20},{Y+214} L{x+234},{Y+214}", sw=1))
     for t in (1, 3, 5, 7):
         b.append(text(sx(t), Y + 227, str(t), size=8.5, fill="var(--sf-muted)", weight=500))
-    b.append(text(sx(5.612), Y + 66, "f = 0.229", size=9, fill="var(--sf-warm)"))
+    b.append(text(sx(2.813), Y + 66, "f = 0.498", size=9, fill="var(--sf-warm)"))
     b.append(text(x + W / 2, Y + 250, "f_ia ∝ ΔE_ia |μ_ia|²", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 268, "one-center AO transition dipoles", **CAPTION))
+    b.append(text(x + W / 2, Y + 268, "full dipole integrals between MOs", **CAPTION))
     # 4 broadened in wavelength
     x = xs[3]
     def eps_nm(lam):
         E = 1239.84 / lam
         return sum(f * gauss(E - e, 0.3) for e, f in BENZALDEHYDE_STDA)
-    spectrum_plot(b, x + 20, Y + 64, 214, 150, [(1239.84 / e, f) for e, f in BENZALDEHYDE_STDA], (160, 420), eps_nm, color="var(--sf-accent2)", stick_color="var(--sf-warm)", xlabel="λ (nm)", ticks=[200, 300, 400])
+    spectrum_plot(b, x + 20, Y + 64, 214, 150, [(1239.84 / e, f) for e, f in BENZALDEHYDE_STDA], (180, 520), eps_nm, color="var(--sf-accent2)", stick_color="var(--sf-warm)", xlabel="λ (nm)", ticks=[200, 300, 400, 500])
     b.append(text(x + W / 2, Y + 250, "Gaussian σ = 0.3 eV on the energy axis", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 268, "maxima ≈ 191, 225, 319 nm (overlapping lines)", **CAPTION))
-    write(slug, 1100, 364, "".join(b), label="Real sTDA output for benzaldehyde: EHT frontier orbitals with a 0.61 eV gap, enumerated occupied-to-virtual transitions, oscillator-strength sticks and the Gaussian-broadened absorption with maxima near 191, 225 and 319 nm.")
+    b.append(text(x + W / 2, Y + 268, "maxima ≈ 232, 268, 445 nm", **CAPTION))
+    write(slug, 1100, 364, "".join(b), label="Real sTDA output for benzaldehyde: EHT frontier orbitals with a 2.63 eV gap, enumerated occupied-to-virtual transitions, oscillator-strength sticks and the Gaussian-broadened absorption with maxima near 232, 268 and 445 nm.")
 
 
 def diagram_spectroscopy_overview() -> None:
@@ -3255,8 +3265,8 @@ def diagram_spectroscopy_overview() -> None:
     spectrum_plot(b, 520, 182, 340, 66, WATER_IR_XTB, (1000, 4000), ir, color="var(--sf-warm)", stick_color="var(--sf-line)", xlabel="ν̃ (cm⁻¹)", ticks=[1000, 2000, 3000, 4000], reverse=True)
     b.append(text(300, 242, "1587 bend · 3205 / 3352 stretch", size=9.5, weight=600, anchor="start"))
     b.append(text(300, 260, "ZPVE 0.505 eV", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
-    b.append(text(300, 130, "bands 5.61 · 5.29 · 3.81 eV", size=9.5, weight=600, anchor="start"))
-    b.append(text(300, 148, "(221 · 234 · 325 nm)", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
+    b.append(text(300, 130, "bands 2.81 · 4.54 · 4.70 eV", size=9.5, weight=600, anchor="start"))
+    b.append(text(300, 148, "(441 · 273 · 264 nm)", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     # NMR
     lines = []
     for _, d0, n, _, w8 in ETHANOL_H:
@@ -3301,7 +3311,7 @@ def diagram_broadening_functions() -> None:
     b.append(circle(sx(1), sy(g1), 4, fill="var(--sf-accent)"))
     b.append(circle(sx(1), sy(l1), 4, fill="var(--sf-rose)"))
     b.append(text(sx(1) + 8, sy(l1) - 6, f"L(1 eV) = {l1:.3f}", size=9, fill="var(--sf-rose)", anchor="start"))
-    b.append(text(sx(1) + 8, sy(g1) + 12, f"G(1 eV) = {g1:.4f}", size=9, fill="var(--sf-accent)", anchor="start"))
+    b.append(text(sx(1) + 8, sy(g1) + 12, f"G(1 eV) = {g1:.4f}", cls="sf-lbl", size=9, fill="var(--sf-accent)", anchor="start"))
     b.append(text(x + 156, 334, f"at 1 eV the Lorentzian is {l1/g1:.0f}× larger:", size=9.5, weight=600))
     b.append(text(x + 156, 352, "distant bands leak into each other", size=9.5, fill="var(--sf-muted)", weight=450))
     write(slug, 900, 386, "".join(b), label="Gaussian and Lorentzian line shapes with width 0.3 eV: the Gaussian is taller with FWHM 0.71 eV, the Lorentzian has FWHM 0.60 eV and, at 1 eV from the centre, a tail about twenty times larger.")
@@ -3367,7 +3377,7 @@ def diagram_ir_hessian_pipeline() -> None:
     def ir(nu):
         return sum(i * lorentz(nu - f, 20) for f, i in WATER_IR_XTB)
     spectrum_plot(b, x + 16, Y + 60, 166, 120, WATER_IR_XTB, (1000, 4000), ir, color="var(--sf-rose)", stick_color="var(--sf-warm)", xlabel="ν̃ (cm⁻¹)", ticks=[1000, 2500, 4000], reverse=True)
-    b.append(text(x + W / 2, Y + 212, "Iₖ ∝ |∂μ/∂Qₖ|² · Lorentz γ = 20", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 214, "Iₖ ∝ |∂μ/∂Qₖ|² · Lorentz γ = 20", size=10, weight=600))
     b.append(text(x + W / 2, Y + 230, "90.5 · 49.8 · 56.5 km/mol", **CAPTION))
     write(slug, 1100, 324, "".join(b), label="Numerical-Hessian IR for water with xTB: finite displacements, the 9 by 9 Hessian, mass weighting and diagonalization with six near-zero modes removed, three normal modes at 1587, 3205 and 3352 per centimetre, and the Lorentzian spectrum.")
 
@@ -3445,14 +3455,14 @@ def diagram_nmr_karplus() -> None:
     b.append(curve_path([(sx(a), sy(J(a))) for a in range(0, 361, 5)], color="var(--sf-accent2)", sw=2.6, cls=""))
     avg = A / 2 + C
     b.append(path(f"M{px},{sy(avg):.1f} L{px+pw},{sy(avg):.1f}", stroke="var(--sf-warm)", sw=1.4, dash="5 4"))
-    b.append(text(px + pw - 4, sy(avg) - 6, f"free-rotation average A/2 + C = {avg:.2f} Hz", size=9.5, fill="var(--sf-warm)", anchor="end"))
+    b.append(text(sx(180), sy(avg) - 6, f"free-rotation average A/2 + C = {avg:.2f} Hz", size=9.5, fill="var(--sf-warm)"))
     for v in (0, 2, 4, 6, 8, 10):
         b.append(text(px - 8, sy(v) + 3, str(v), size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
     for a in range(0, 361, 60):
         b.append(text(sx(a), py + ph + 13, str(a), size=8.5, fill="var(--sf-muted)", weight=500))
     for a, lbl in [(0, "eclipsed"), (60, "gauche"), (90, "orthogonal"), (180, "anti")]:
         b.append(circle(sx(a), sy(J(a)), 5, fill="var(--sf-accent2)", cls="sf-pulse"))
-        b.append(text(sx(a) + (10 if a < 180 else 0), sy(J(a)) - 10, f"{J(a):.2f} Hz", size=9.5, fill="var(--sf-accent2)", weight=700, anchor="start" if a < 180 else "middle"))
+        b.append(text(sx(a) + (10 if a < 180 else 0), sy(J(a)) + (16 if a == 90 else -10), f"{J(a):.2f} Hz", size=9.5, fill="var(--sf-accent2)", weight=700, anchor="start" if a < 180 else "middle"))
         b.append(newman(sx(a) + (26 if a == 0 else (-14 if a == 60 else (14 if a == 90 else 0))), 86, a, r=15))
         b.append(text(sx(a) + (26 if a == 0 else (-14 if a == 60 else (14 if a == 90 else 0))), 126, f"{lbl} {a}°", size=9, fill="var(--sf-muted)"))
     b.append(text(450, 386, "with 3D coordinates the actual dihedral is used; topology only → the 5.28 Hz average", size=9.5, fill="var(--sf-muted)", weight=500))
@@ -3468,7 +3478,7 @@ def diagram_energy_surface_map() -> None:
         b.append(text(x, 62, h_, size=10.5, fill="var(--sf-muted)", weight=700, anchor="start"))
     rows = [
         (["uff", "mmff94"], "classical force field", "analytic", "var(--sf-accent2)"),
-        (["pm3"], "MOPAC-parity PM3 (Z ≤ 17)", "stationary density: rebuild H, G(P), E_nuc at R ± h", "var(--sf-accent)"),
+        (["pm3"], "MOPAC-parity PM3 (Z ≤ 17)", "stationary density, H rebuilt", "var(--sf-accent)"),
         (["xtb", "gfn2", "gfn0*"], "GFN2-xTB (solve_gfn2)", "analytic fixed-density gradient", "var(--sf-violet)"),
         (["gfn1"], "GFN1-xTB (solve_gfn1)", "analytic fixed-density gradient", "var(--sf-warm)"),
         (["hf3c"], "HF-3c", "central differences", "var(--sf-rose)"),
@@ -3591,8 +3601,8 @@ def diagram_gradient_central_difference() -> None:
     for le in (-3, -5, -7, -9):
         b.append(text(qx - 6, ly(le) + 3, f"1e{le}", size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
     b.append(text(qx + qw, qy + qh + 26, "h (Å)", size=8.5, fill="var(--sf-muted)", anchor="end", weight=500))
-    b.append(text(qx + 6, ly(-6.4), "noise ε/2h", size=9, fill="var(--sf-rose)", weight=600, anchor="start"))
-    b.append(text(lx(-4.6), ly(-7.4), "truncation ∝ h²", size=9, fill="var(--sf-accent)", weight=600, anchor="start"))
+    b.append(text(qx + 12, ly(-5.8), "noise ε/2h", cls="sf-lbl", size=9, fill="var(--sf-rose)", weight=600, anchor="start"))
+    b.append(text(lx(-4.3), ly(-7.9), "truncation ∝ h²", cls="sf-lbl", size=9, fill="var(--sf-accent)", weight=600, anchor="start"))
     b.append(text(x + 196, 346, "ε illustrative · DIIS keeps SCF noise below truncation", size=9, fill="var(--sf-muted)", weight=450))
     write(slug, 900, 386, "".join(b), label="Central difference geometry: the secant through E(R−h) and E(R+h) approximates the tangent with O(h²) error, and the error versus h trades truncation against SCF noise; at sci-form's h = 5e-4 angstrom truncation dominates at about 5e-6 eV per angstrom.")
 
@@ -3727,8 +3737,8 @@ def diagram_benchmarks_timing() -> None:
     b.append(polyline([(lx(n), ly(t)) for n, t in ALKANE_TIMING], color="var(--sf-accent)", sw=2.4, cls="sf-draw"))
     for n, t in ALKANE_TIMING:
         b.append(circle(lx(n), ly(t), 3.6, fill="var(--sf-accent)"))
-    b.append(text(lx(302) - 4, ly(1771) + 20, "302 atoms: 1.77 s", size=9.5, fill="var(--sf-accent)", weight=700, anchor="end"))
-    b.append(text(lx(17) + 6, ly(1.37) - 8, "17 atoms: 1.4 ms", size=9.5, fill="var(--sf-accent)", weight=700, anchor="start"))
+    b.append(text(lx(302) - 4, ly(1771) + 46, "302 atoms: 1.77 s", cls="sf-lbl", size=9.5, fill="var(--sf-accent)", weight=700, anchor="end"))
+    b.append(text(lx(17) + 14, ly(1.37) + 5, "17 atoms: 1.4 ms", cls="sf-lbl", size=9.5, fill="var(--sf-accent)", weight=700, anchor="start"))
     x = 624
     b.append(rect(x, 50, 252, 324, rx=14, sw=1.3))
     b.append(text(x + 14, 74, "what dominates", size=11.5, weight=700, anchor="start"))
@@ -3858,9 +3868,9 @@ def diagram_hf3c_architecture() -> None:
     for k, (nm, v, col) in enumerate(corr):
         yy = Y + 64 + k * 46
         w = v / 0.035 * 50
-        b.append(text(x + 14, yy + 16, nm, size=10.5, fill=col, weight=700, anchor="start"))
+        b.append(text(x + 14, yy + 17, nm, size=10.5, fill=col, weight=700, anchor="start"))
         b.append(rect(zero + min(w, 0), yy + 4, max(abs(w), 2), 18, rx=3, fill=col, stroke="none", opacity=0.75))
-        b.append(text(x + 240, yy + 36, f"{v:+.5f}", size=9.5, weight=600, anchor="end", mono=True))
+        b.append(text(x + 240, yy + 17, f"{v:+.5f}", size=9.5, weight=600, anchor="end", mono=True))
     b.append(path(f"M{zero},{Y+60} L{zero},{Y+200}", sw=1, dash="2 3"))
     b.append(text(x + W / 2, Y + 214, "dispersion · basis-set superposition", size=9.5, weight=600))
     b.append(text(x + W / 2, Y + 232, "· short-range basis", size=9.5, weight=600))

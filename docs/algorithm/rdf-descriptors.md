@@ -11,9 +11,12 @@ smooths each pair distance with a Gaussian.
 For a grid radius $r_k$, atom weights $w_i$ and pair distances $r_{ij}$:
 
 $$
-\mathrm{RDF}_w(r_k) = \frac{1}{4\pi r_k^2}
+\mathrm{RDF}_w(r_k) =
 \sum_{i<j} w_i w_j \exp\!\left[-\beta (r_k-r_{ij})^2\right].
 $$
+
+There is no $1/4\pi r^2$ factor: this is the molecular descriptor, not the
+$g(r)$ of a liquid.
 
 The grid is the midpoint rule
 

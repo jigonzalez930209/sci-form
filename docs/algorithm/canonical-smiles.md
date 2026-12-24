@@ -8,9 +8,10 @@ different input orders and stabilise fixtures.
 
 ## Invariants include bond order
 
-The initial rank combines atomic number, degree, bond-order sum, hydrogen
-count, formal charge and aromaticity. The refinement hashes each atom with its
-neighbours' ranks **and bond orders**. Without the bond-order term, the two
+The initial rank orders the atoms by heavy-atom degree, atomic number,
+bond-order sum, hydrogen count, formal charge, aromaticity and isotope. Each
+refinement round sorts them again by their own rank and the sorted list of
+their neighbours' ranks **and bond orders**, until no class splits. Without the bond-order term, the two
 terminal oxygens of ozone would be considered equivalent and the output would
 depend on the input atom order.
 

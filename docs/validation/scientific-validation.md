@@ -371,6 +371,8 @@ python3 scripts/docs/generate_validation_matrix.py
 
 # Re-render the animated diagrams (theme-aware, transparent)
 python3 scripts/docs/generate_animated_svgs.py
+python3 scripts/docs/check_animated_svgs.py
+python3 scripts/docs/check_svg_layout.py  # needs Chrome
 ```
 
 The Rust gates named in the matrix are run by the regular test targets, for

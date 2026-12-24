@@ -26,6 +26,33 @@ def fail(message: str) -> None:
     sys.exit(1)
 
 
+SHAPE = re.compile(r"<(g|/g|rect|circle|text)\b([^>]*)>")
+
+
+def attribute(tag: str, name: str) -> float:
+    match = re.search(rf'(?:^|\s){name}="(-?[\d.]+)"', tag)
+    return float(match.group(1)) if match else 0.0
+
+
+def extent(body: str) -> tuple[float, float]:
+    """Largest x and y drawn, with the translation of the enclosing groups."""
+    offsets, max_x, max_y = [(0.0, 0.0)], 0.0, 0.0
+    for kind, tag in SHAPE.findall(body):
+        dx, dy = offsets[-1]
+        if kind == "/g":
+            offsets.pop()
+        elif kind == "g":
+            move = re.search(r'translate\((-?[\d.]+)[ ,]+(-?[\d.]+)\)', tag)
+            offsets.append((dx + float(move.group(1)), dy + float(move.group(2))) if move else (dx, dy))
+        elif kind == "circle":
+            r = attribute(tag, "r")
+            max_x, max_y = max(max_x, dx + attribute(tag, "cx") + r), max(max_y, dy + attribute(tag, "cy") + r)
+        else:  # a text is measured by its anchor; check_svg_layout.py has the real widths
+            w, h = attribute(tag, "width"), attribute(tag, "height")
+            max_x, max_y = max(max_x, dx + attribute(tag, "x") + w), max(max_y, dy + attribute(tag, "y") + h)
+    return max_x, max_y
+
+
 def main() -> None:
     referenced: set[str] = set()
     for page in DOCS.rglob("*.md"):
@@ -59,21 +86,7 @@ def main() -> None:
         if not viewbox:
             fail(f"{name}: missing viewBox")
         width, height = map(int, viewbox.groups())
-        max_x = max_y = 0.0
-        for match in re.finditer(
-            r'<rect[^>]*x="([\d.]+)"[^>]*y="([\d.]+)"[^>]*width="([\d.]+)"[^>]*height="([\d.]+)"',
-            text,
-        ):
-            x, y, w, h = map(float, match.groups())
-            max_x, max_y = max(max_x, x + w), max(max_y, y + h)
-        for match in re.finditer(
-            r'<circle[^>]*cx="([\d.]+)"[^>]*cy="([\d.]+)"[^>]*r="([\d.]+)"', text
-        ):
-            x, y, r = map(float, match.groups())
-            max_x, max_y = max(max_x, x + r), max(max_y, y + r)
-        for match in re.finditer(r'<text[^>]*x="([\d.]+)"[^>]*y="([\d.]+)"', text):
-            x, y = map(float, match.groups())
-            max_x, max_y = max(max_x, x), max(max_y, y)
+        max_x, max_y = extent(body)
         if max_x > width + 1 or max_y > height + 1:
             fail(f"{name}: content ({max_x:.1f}, {max_y:.1f}) exceeds viewBox ({width}, {height})")
 

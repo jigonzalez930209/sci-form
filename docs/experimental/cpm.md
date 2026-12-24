@@ -27,6 +27,14 @@ Extends charge and electronic property calculations by coupling the molecule to 
 
 <SvgDiagram src="/svg/cpm-overview.svg" alt="Constant-potential charges" />
 
+::: warning Zero of the potential
+The equations use $\mu - \chi_i$ with positive $\chi_i$, so a molecule is neutral
+near its own electronegativity, not at an electrode potential on the vacuum
+scale. Water is neutral at $\mu \approx 7.6$ eV, and at the SHE value of
+$-4.44$ eV used below it carries about $-5.4\,e$. Read differences and slopes
+(the capacitance), not absolute charges.
+:::
+
 ---
 
 ## Theory

@@ -8,7 +8,7 @@ This note collects the current validation surface for PM3, GFN0/xTB, GFN1, GFN2,
 
 - PM3 lives in [src/pm3/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/pm3/solver.rs) and already exposes SCF results, gradients, and heat-of-formation estimates.
 - GFN0/xTB lives in [src/xtb/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/solver.rs) and is the current tight-binding base.
-- GFN1 and GFN2 are currently layered on top of GFN0 in [src/xtb/gfn1.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn1.rs) and [src/xtb/gfn2.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn2.rs); they are not yet independent, literature-faithful parameterizations.
+- GFN1 and GFN2 live in [src/xtb/gfn1.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn1.rs) and [src/xtb/gfn2.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn2.rs), each with its own parameter table and shell-resolved self-consistency. Against tblite 0.7.0 the largest energy difference over 18 closed-shell cases is 8.06e-5 eV (GFN1) and 2.25e-5 eV (GFN2).
 - HF-3c lives in [src/hf/api.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/hf/api.rs) and is already integrated into the public API.
 
 ## What the repo already validates
@@ -123,7 +123,7 @@ Do not force a single 1% rule onto every observable.
 - Store the reference observable for each molecule: energy, geometry, charge distribution, dipole, and gradient norm when available.
 - Done (2026-11-07): the compact gap table above is historical; the live baseline is `reports/validation/summary.json` (127 fichas, 120 passing and 7 provenance-only).
 
-### Phase 2: Separate the models cleanly
+### Phase 2: Separate the models cleanly (done)
 
 - Keep GFN0 as the minimal base.
 - Move GFN1 to its own parameter table and shell-resolved self-consistency path.
@@ -163,4 +163,4 @@ The current measured data already supports three concrete decisions:
 
 - PM3 and the current GFN0/xTB path can start using the compact eight-molecule gap panel as an immediate regression baseline.
 - HF-3c should stay anchored to CCCBDB/PySCF-like references until the current `HF-3c vs experimental SCF` mismatch is resolved.
-- GFN1 and GFN2 still need an external same-method reference corpus before any 1% target becomes technically defensible.
+- GFN1 and GFN2 are compared with tblite in [scientific validation](/validation/scientific-validation); what is missing there is element-wide and periodic coverage.

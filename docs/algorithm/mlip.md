@@ -102,7 +102,7 @@ Enable the optional dependency:
 
 ```toml
 [dependencies]
-sci-form = { version = "2.2", features = ["mlip-onnx"] }
+sci-form = { version = "3.4", features = ["mlip-onnx"] }
 ```
 
 Load a user-supplied checkpoint:

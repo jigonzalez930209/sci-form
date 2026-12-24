@@ -1,9 +1,9 @@
 """Pipeline diagrams for the algorithm pages that had none.
 
-Each page gets one ``<page>-flow.svg``: a column of numbered stage cards joined by
-animated arrows (the house style of ``generate_animated_svgs.py``), plus a
-scope strip that states what the method does *not* do. The text is taken from
-the page itself; keep the two in step when a page changes.
+Each page gets one ``<page>-flow.svg``: an illustration of the algorithm (package
+``figures``), its numbered steps, and a scope strip that states what the method
+does *not* do. The text is taken from the page itself; keep the two in step when
+a page changes. Numbers in the pictures come from ``figure_data.json``.
 
     python3 scripts/docs/algorithm_flow_svgs.py          # writes docs/public/svg/*-flow.svg
 """
@@ -23,8 +23,8 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Acquire", ["committee disagreement", "rank unlabelled candidates", "query the most uncertain"]),
     ], "Model-agnostic wrapper: the interval is only as good as the exchangeability of calibration and new data."),
     "canonical-smiles": ("Canonical SMILES: one deterministic string per molecular graph", [
-        ("Initial rank", ["Z, degree, Σ bond order", "H count, charge,", "aromaticity"]),
-        ("Refine", ["hash(rank, neighbour ranks + bond orders)", "until the partition is stable", "(separates O=O–O ends)"]),
+        ("Initial rank", ["degree, Z, Σ bond order", "H count, charge,", "aromaticity"]),
+        ("Refine", ["sort by (rank, neighbour ranks + bond orders)", "until the partition is stable", "(separates O=O–O ends)"]),
         ("Break ties", ["individualise each tied atom", "re-refine, keep the", "smallest signature"]),
         ("Write", ["DFS from rank 0", "bracket atoms keep [OH], [nH]", "explicit H count"]),
     ], "Used to deduplicate reaction-network species and to compare molecules parsed in different atom orders."),
@@ -115,7 +115,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Exact exchange", ["K from (μλ|νσ)", "E_x^HF = −¼ Σ P P (μλ|νσ)"]),
         ("XC mix", ["a E_x^HF + (1−a) E_x^PBE + E_c^PBE", "a = 0.25"]),
         ("Fock", ["F = H + J + V_xc − (a/2) K", "iterate to SCF"]),
-    ], "Range-separated hybrids, unrestricted exact exchange and the ORCA/PySCF gate are pending."),
+    ], "Matches PySCF to 4 × 10⁻⁵ Ha; range-separated hybrids and open-shell exact exchange are pending."),
     "implicit-solvation": ("Implicit solvation: non-polar SASA + Generalized Born", [
         ("SASA", ["Shrake–Rupley", "probe 1.4 Å"]),
         ("Non-polar", ["ΔG_np = Σ σ_i A_i", "per-element ASP"]),
@@ -165,7 +165,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Quarter transforms", ["(μν|λσ) → (ia|jb)", "one index at a time", "memory O(N² N_occ N_vir)"]),
         ("Pair energies", ["[2(ia|jb) − (ib|ja)] (ia|jb)", "/ (ε_i + ε_j − ε_a − ε_b)"]),
         ("Total", ["E = E_RHF + E_MP2"]),
-    ], "Conventional four-index MP2: RI, local PNO and the PySCF benchmark are pending."),
+    ], "Conventional four-index MP2, 10⁻⁸ Ha from PySCF; RI and local PNO are pending."),
     "neb-paths": ("Reaction-path primitives: interpolate, relax with springs", [
         ("Endpoints", ["reactant, product", "fixed"]),
         ("Interpolate", ["n_images linear points"]),
@@ -181,7 +181,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     "open-shell-hf": ("Open-shell Hartree–Fock: UHF and ROHF", [
         ("UHF", ["separate α, β orbitals", "F^α, F^β SCF"]),
         ("Energy", ["½ Tr[P(H⁰+F^α) + P^β F^β]", "reported densities"]),
-        ("Spin", ["⟨S²⟩ vs S(S+1)", "CH₃: 0.7586 (+0.0086)"]),
+        ("Spin", ["⟨S²⟩ vs S(S+1)", "0.75 for one free electron, contamination above it"]),
         ("ROHF", ["project to shared orbitals", "average Fock", "⟨S²⟩ = 0.75 exactly"]),
     ], "Energies in Hartree, HOMO–LUMO gap in eV."),
     "periodic-molecules": ("Space groups and periodic molecular graphs", [
@@ -207,7 +207,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("References", ["literature data", "external codes (PySCF…)"]),
         ("Compare", ["energies, gradients", "heats of formation"]),
         ("Gate", ["tolerances in tests", "regressions block release"]),
-    ], "GFN1/GFN2 are layered on GFN0, not independent literature parameterisations."),
+    ], "GFN1 and GFN2 have their own parameters and match tblite to 10⁻⁴ eV on 18 closed-shell cases."),
     "raman": ("Raman activities for UFF normal modes", [
         ("Modes", ["UFF Hessian", "normal modes Q_k"]),
         ("Polarisability", ["HF/STO-3G uncoupled", "sum-over-states α"]),
@@ -218,7 +218,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Pairs", ["r_ij for all i < j", "N(N−1)/2"]),
         ("Weights", ["unit, mass, charge…", "Gasteiger if no charges"]),
         ("Grid", ["r_k = (k + ½) r_max / N"]),
-        ("Smooth", ["Σ w_i w_j exp(−β(r_k − r_ij)²)", "/ 4π r_k²"]),
+        ("Smooth", ["Σ w_i w_j exp(−β(r_k − r_ij)²)", "over all pairs i < j"]),
     ], "Coarse grids miss short distances: use enough grid points for O–H near 1 Å."),
     "reaction-networks": ("Rule-based reaction network discovery", [
         ("Seed", ["canonical species"]),
@@ -242,7 +242,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
     "rism": ("3D-RISM: Ornstein–Zernike on a periodic grid", [
         ("Inputs", ["u(r) solute–solvent", "χ(k) susceptibility", "(caller-supplied)"]),
         ("Closure", ["Kovalenko–Hirata", "c from h and u"]),
-        ("OZ in k-space", ["h = c / (1 − χ c)", "3D FFT"]),
+        ("OZ in k-space", ["h(k) = c(k) · χ(k)", "3D FFT"]),
         ("Iterate", ["mix until converged"]),
         ("Output", ["g(r) = h + 1", "mean interaction energy"]),
     ], "Real solvent parameters and the excess chemical potential are follow-ups."),
@@ -334,70 +334,69 @@ def sentences(fragments: list[str]) -> list[str]:
     return out
 
 
-def down_arrow(x: float, y1: float, y2: float, color: str) -> str:
-    """A clearly visible downward arrow with a moving particle."""
-    d = f"M{x},{y1} L{x},{y2 - 7}"
-    head = f'<path d="M{x - 6},{y2 - 8} L{x + 6},{y2 - 8} L{x},{y2} Z" fill="{color}"/>'
-    return g.path(d, stroke=color, sw=2.4, cls="sf-flow") + head + g.particle(d, fill=color, r=3)
-
-
-def render_flow(slug: str, title: str, stages: list, note: str) -> None:
-    """Vertical pipeline: one full-width card per stage, arrows pointing down.
+def render_flow(slug: str, title: str, stages: list, note: str, art: str | None = None) -> None:
+    """Title, illustration, numbered steps and scope note, in one 720-wide column.
 
     Each stage is (name, [key line, caption fragment, ...]); the caption
-    fragments are joined into one sentence and wrapped to the card width.
+    fragments are joined into sentences and wrapped to the column. ``art`` is the
+    key in ``figures.FIGURES``; pages that do not describe an algorithm have none.
     """
+    from figures import FIGURES
+    from figures.kit import Canvas
+
     g.begin(slug)
-    x0, pad = 20, 18
-    cw = WIDTH - 2 * x0
-    name_w = 200                       # left column: badge + stage name
-    body_x = x0 + name_w
-    body_w = cw - name_w - pad
     b: list[str] = []
-    y = 16
-    for line in wrap(title, 19, cw):
-        y += 26
+    y = 14
+    for line in wrap(title, 19, WIDTH - 40):
+        y += 25
         b.append(g.text(WIDTH / 2, y, line, size=19, weight=700))
-    y += 20
+    y += 12
+    if art in FIGURES:
+        height, draw = FIGURES[art]
+        canvas = Canvas(slug)
+        draw(canvas)
+        b.append(f'<g transform="translate(0 {y})">' + "".join(canvas.parts) + "</g>")
+        y += height + 8
+    x0, name_x, body_x = 20, 60, 196
+    body_w = WIDTH - body_x - 30
+    top = y
+    rows: list[str] = []
     for i, (name, lines) in enumerate(stages):
         color = COLORS[i % len(COLORS)]
         joined = sentences(lines)          # a fragment may continue the key line
-        key = wrap(joined[0], 16, body_w - 24)
-        cap = [ln for s in joined[1:] for ln in wrap(s, 15, body_w)]
-        nm = wrap(name, 16 * 1.15, name_w - 62)      # bold glyphs run wider
-        h = max(16 + 14 + 22 * len(key) + 22 * len(cap) + 12, 22 + 21 * len(nm) + 12, 66)
-        b.append(g.rect(x0, y, cw, h, rx=14, sw=1.3))
-        b.append(g.rect(x0 + 1.5, y + 1.5, 5, h - 3, rx=2.5, fill=color, stroke="none"))
-        b.append(g.circle(x0 + 34, y + 32, 15, fill=color))
-        b.append(g.text(x0 + 34, y + 37.5, str(i + 1), size=15, fill="#fff", weight=700))
+        key = wrap(joined[0], 14.5, body_w)
+        cap = [ln for s in joined[1:] for ln in wrap(s, 13.5, body_w)]
+        nm = wrap(name, 15 * 1.15, body_x - name_x - 8)
+        h = max(17 + 19 * len(key) + 18 * len(cap), 17 + 19 * len(nm))
+        if i:
+            rows.append(g.path(f"M{x0 + 16},{y} L{WIDTH - x0 - 16},{y}", stroke="var(--sf-line)", sw=0.6, opacity=0.5))
+        rows.append(g.circle(x0 + 22, y + 20, 11, fill=color, cls=f"sf-pulse sf-d{i + 1}"))
+        rows.append(g.text(x0 + 22, y + 24.3, str(i + 1), size=12.5, fill="#fff", weight=700))
         for k, ln in enumerate(nm):
-            b.append(g.text(x0 + 58, y + 38 + 21 * k, ln, size=16, weight=700, anchor="start"))
-        ky = y + 14
-        b.append(g.rect(body_x, ky, body_w, 10 + 22 * len(key), rx=7, fill="var(--sf-soft)", stroke=color, sw=0.9))
+            rows.append(g.text(name_x, y + 25 + 19 * k, ln, size=15, weight=700, anchor="start"))
         for k, ln in enumerate(key):
-            b.append(g.text(body_x + 12, ky + 21 + 22 * k, ln, size=16, fill=color, weight=700, anchor="start"))
-        ky += 14 + 22 * len(key)
+            rows.append(g.text(body_x, y + 25 + 19 * k, ln, size=14.5, fill=color, weight=650, anchor="start"))
         for k, ln in enumerate(cap):
-            b.append(g.text(body_x + 2, ky + 18 + 22 * k, ln, size=15, fill="var(--sf-muted)", weight=500, anchor="start"))
+            rows.append(g.text(body_x, y + 24 + 19 * len(key) + 18 * k, ln, size=13.5, fill="var(--sf-muted)", weight=500, anchor="start"))
         y += h
-        if i < len(stages) - 1:
-            b.append(down_arrow(x0 + 34, y + 3, y + 31, color))
-            y += 34
+    y += 4
+    b.append(g.rect(x0 - 4, top, WIDTH - 2 * x0 + 8, y - top, rx=12, sw=1.2))
+    b += rows
     if note:
-        nl = wrap(note, 14.5, cw - 32)
-        y += 14
-        nh = 18 + 21 * len(nl)
-        b.append(g.rect(x0, y, cw, nh, rx=10, fill="var(--sf-card2)", stroke="var(--sf-line)", sw=0.8))
+        nl = wrap(note, 13.5, WIDTH - 90)
+        y += 8
+        nh = 14 + 19 * len(nl)
+        b.append(g.rect(x0 - 4, y, WIDTH - 2 * x0 + 8, nh, rx=10, fill="var(--sf-card2)", stroke="var(--sf-line)", sw=0.8))
         for k, ln in enumerate(nl):
-            b.append(g.text(WIDTH / 2, y + 25 + 21 * k, ln, size=14.5, fill="var(--sf-muted)", weight=550))
+            b.append(g.text(WIDTH / 2, y + 21 + 19 * k, ln, size=13.5, fill="var(--sf-muted)", weight=550))
         y += nh
     label = f"{title}. " + " → ".join(f"{name}: {lines[0]}" for name, lines in stages) + (f". {note}" if note else "")
-    g.write(slug, WIDTH, int(y + 16), "".join(b), label=label)
+    g.write(slug, WIDTH, int(y + 14), "".join(b), label=label)
 
 
 def diagram_flow(page: str) -> None:
     title, stages, note = FLOWS[page]
-    render_flow(f"{page}-flow", title, stages, note)
+    render_flow(f"{page}-flow", title, stages, note, page)
 
 
 def main() -> None:
@@ -406,7 +405,7 @@ def main() -> None:
     for page in FLOWS:
         diagram_flow(page)
     for slug, (title, stages, note) in SECTION_FLOWS.items():
-        render_flow(slug, title, stages, note)
+        render_flow(slug, title, stages, note, slug)
 
 
 if __name__ == "__main__":

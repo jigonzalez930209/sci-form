@@ -4,7 +4,7 @@ The molecular dipole moment $\vec{\mu}$ measures the overall polarity of a molec
 
 ## Dipole Calculation
 
-<SvgDiagram src="/svg/dipole-vector.svg" alt="Water dipole from Mulliken charges and coordinates: −0.675 e·Å, i.e. 3.24 D (EHT overestimates the 1.85 D experiment)." />
+<SvgDiagram src="/svg/dipole-vector.svg" alt="Water dipole from Mulliken charges and coordinates: −0.506 e·Å, i.e. 2.43 D (EHT overestimates the 1.85 D experiment)." />
 
 ### Formula
 

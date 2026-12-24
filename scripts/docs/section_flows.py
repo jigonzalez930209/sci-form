@@ -119,7 +119,7 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
     ], ""),
     "sssr": ("Smallest set of smallest rings (SSSR)", [
         ("Graph", ["adjacency list", "of the molecular graph"]),
-        ("Candidates", ["for each edge: remove it", "shortest path between its endpoints → cycle candidate"]),
+        ("Candidates", ["remove each edge in turn", "BFS between its ends → a ring candidate"]),
         ("Basis", ["minimum-weight independent cycles"]),
         ("Result", ["rings + atom membership", "+ ring-size histogram"]),
     ], ""),
@@ -162,8 +162,8 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
     ], ""),
     "alpha-gsm": ("Growing string method", [
         ("Endpoints", ["reactant + product, 3N Å", "endpoints and config validated"]),
-        ("String", ["3-node linear string"]),
-        ("Grow", ["add nodes + perpendicular relaxation", "arc-length reparametrisation"]),
+        ("String", ["reactant, midpoint, product"]),
+        ("Grow", ["a node next to each end, then relax perpendicular", "equal arc-length spacing"]),
         ("Climb", ["highest interior node", "saddle refinement"]),
         ("Result", ["TS coordinates, energies, barriers"]),
     ], ""),

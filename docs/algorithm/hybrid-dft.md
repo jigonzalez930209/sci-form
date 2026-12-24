@@ -5,8 +5,9 @@ engine. PBE0 is PBE exchange-correlation plus 25 % exact Hartree–Fock exchange
 The exact-exchange path is currently restricted to closed-shell systems.
 
 > **Status.** Implemented behind `alpha-dft-hybrid` and exposed on the Rust,
-> Python, WASM and CLI surfaces. Range-separated hybrids, unrestricted exact
-> exchange and the ORCA/PySCF parity gate are still pending. See the
+> Python, WASM and CLI surfaces. Total energies agree with PySCF to
+> 4.1 × 10⁻⁵ Ha on seven closed-shell molecules. Range-separated hybrids and
+> unrestricted exact exchange are still pending. See the
 > [v2.x roadmap](/v2-roadmap).
 >
 > **Feature.** `alpha-dft-hybrid` (included in `alpha-v2`).
@@ -106,9 +107,10 @@ follow-up.
 | Water PBE0 energy | Finite and negative | passes |
 | Electron count | 10 electrons | passes |
 | Unrestricted PBE0 | Explicit error | guarded |
+| PySCF parity (F101) | Total energy, 7 closed-shell H/C/N/O/F molecules, `GridQuality::VeryFine` | PBE 5.2 × 10⁻⁵ Ha, PBE0 4.1 × 10⁻⁵ Ha (limit 10⁻³) |
 
-The important missing gate is **method parity** against PySCF/ORCA for the same
-PBE0/basis. Until that exists, the implementation is a prototype.
+The comparison uses the minimal basis; larger basis sets are not covered. See
+[scientific validation](/validation/scientific-validation).
 
 ## Bindings
 
@@ -127,7 +129,7 @@ All three are built only with `alpha-dft-hybrid` (or `alpha-v2`).
 - PBE0 uses the existing PBE evaluator with the exchange scaled by 0.75; no B3LYP.
 - No range separation, no exact-exchange gradient and no response properties.
 - Native builds and bindings need the `alpha-dft-hybrid` feature.
-- No benchmark against PySCF/ORCA yet.
+- The PySCF comparison covers seven small molecules in a minimal basis.
 
 ## Next steps
 
@@ -135,5 +137,4 @@ All three are built only with `alpha-dft-hybrid` (or `alpha-v2`).
 2. Add RI/Cholesky exact exchange for larger systems.
 3. Add range-separated hybrids.
 4. Add the analytical PBE0 gradient.
-5. Add PySCF/ORCA parity and a 20-molecule reaction-energy set.
-6. Add a 20-molecule reaction-energy benchmark.
+5. Add a 20-molecule reaction-energy benchmark.
