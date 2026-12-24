@@ -57,11 +57,11 @@ Almost every command takes one of two argument shapes:
 
 Most commands print JSON on stdout; `parse`, `info` and the chart commands print plain text.
 
-**Negative option values** must be attached with `=`, because the argument parser would otherwise read `-4.44` as a flag:
+**Negative option values** are attached with `=`, which works for every option. Most options also accept a space; `--charge` and `--reference-potential` do not:
 
 ```bash
-sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev=-4.44     # correct
-sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev -4.44      # usage error
+sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev=-0.5
+sci-form cpm "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev -0.5      # also accepted
 ```
 
 ---
@@ -342,7 +342,7 @@ cargo install sci-form-cli --features experimental-alpb,experimental-d4,experime
 # Solvation, dispersion and electrochemistry
 sci-form alpb "[6,8,1,1,1,1,1,1,1]" "[...]" --dielectric 78.5
 sci-form d4   "[6,8,1,1,1,1,1,1,1]" "[...]" --three-body
-sci-form cpm  "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev=-4.44
+sci-form cpm  "[6,8,1,1,1,1,1,1,1]" "[...]" --mu-ev=4.44
 
 # Electrical double layer
 sci-form edl-profile --model gouy-chapman-stern --potential 0.05 --ionic-strength 0.1

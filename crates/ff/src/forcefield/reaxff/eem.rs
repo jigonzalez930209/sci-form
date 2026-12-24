@@ -5,14 +5,18 @@
 
 use nalgebra::{DMatrix, DVector};
 
-/// EEM parameters for an atom type.
+/// Coulomb constant e²/(4πε₀) in eV·Å.
+const COULOMB_EV_ANGSTROM: f64 = 14.4;
+
+/// EEM parameters for an atom type, with the conventions of a ReaxFF
+/// `ffield` file.
 #[derive(Debug, Clone)]
 pub struct EemAtomParams {
     /// Electronegativity (eV).
     pub chi: f64,
-    /// Chemical hardness (eV).
+    /// Atomic hardness (eV): the charge energy of an atom is `χ q + η q²`.
     pub eta: f64,
-    /// Shielding parameter (Å).
+    /// Shielding parameter (Å⁻¹).
     pub gamma: f64,
 }
 
@@ -26,9 +30,18 @@ pub struct EemSolution {
     pub augmented: DVector<f64>,
 }
 
+/// Shielded Coulomb energy of two unit charges (eV) and its radial derivative
+/// (eV/Å): `14.4 / (r³ + (γ_i γ_j)^(−3/2))^(1/3)`.
+pub(super) fn shielded_coulomb(a: &EemAtomParams, b: &EemAtomParams, r: f64) -> (f64, f64) {
+    let cube = r.powi(3) + (a.gamma * b.gamma).powf(-1.5);
+    let value = COULOMB_EV_ANGSTROM / cube.cbrt();
+    (value, -value * r * r / cube)
+}
+
 /// Solve EEM equations to equilibrate charges.
 ///
-/// Minimizes E_charge = Σ_i (χ_i q_i + ½ η_i q_i²) + Σ_{i<j} q_i q_j / r_ij(shielded)
+/// Minimizes E_charge = Σ_i (χ_i q_i + η_i q_i²) + Σ_{i<j} q_i q_j J(r_ij),
+/// with the shielded Coulomb term J of ReaxFF,
 /// subject to Σ_i q_i = Q_total.
 ///
 /// Uses Lagrange multiplier method → (n+1) × (n+1) linear system.
@@ -70,6 +83,11 @@ pub fn solve_eem_with_inverse(
         if !params.chi.is_finite() || !params.eta.is_finite() || !params.gamma.is_finite() {
             return Err(format!("EEM parameters for atom {i} must be finite"));
         }
+        if params.eta <= 0.0 || params.gamma <= 0.0 {
+            return Err(format!(
+                "EEM hardness and shielding of atom {i} must be > 0"
+            ));
+        }
     }
 
     // Build the (n+1) × (n+1) system: [J λ; 1 0] [q; μ] = [-χ; Q]
@@ -78,8 +96,8 @@ pub fn solve_eem_with_inverse(
     let mut b = DVector::zeros(dim);
 
     for i in 0..n {
-        // Diagonal: η_i (hardness)
-        a[(i, i)] = atom_params[i].eta;
+        // Diagonal: d²(η q²)/dq² = 2 η_i
+        a[(i, i)] = 2.0 * atom_params[i].eta;
 
         // Off-diagonal: shielded Coulomb
         for j in (i + 1)..n {
@@ -87,13 +105,7 @@ pub fn solve_eem_with_inverse(
             let dy = positions_flat[3 * i + 1] - positions_flat[3 * j + 1];
             let dz = positions_flat[3 * i + 2] - positions_flat[3 * j + 2];
             let r2 = dx * dx + dy * dy + dz * dz;
-
-            // Shielded Coulomb: 1 / (r³ + γ³)^{1/3}
-            let gamma_ij = (atom_params[i].gamma + atom_params[j].gamma) / 2.0;
-            let shielded = 1.0 / (r2.powf(1.5) + gamma_ij.powi(3)).powf(1.0 / 3.0);
-
-            // Convert to eV·Å units (Coulomb constant in eV·Å)
-            let coulomb = 14.4 * shielded; // e²/(4πε₀) ≈ 14.4 eV·Å
+            let (coulomb, _) = shielded_coulomb(&atom_params[i], &atom_params[j], r2.sqrt());
 
             a[(i, j)] = coulomb;
             a[(j, i)] = coulomb;
@@ -182,6 +194,40 @@ mod tests {
             (charges[0] - charges[1]).abs() < 1e-10,
             "symmetric molecule should have equal charges"
         );
+    }
+
+    #[test]
+    fn the_more_electronegative_atom_is_negative() {
+        // 3.4.0 used η for 2η and γ for 1/γ: the matrix had a negative
+        // eigenvalue and oxygen came out at +0.76 e in water.
+        let water = [
+            0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692,
+        ];
+        let q = |elements: &[u8], positions: &[f64]| {
+            let params: Vec<_> = elements.iter().map(|&z| default_eem_params(z)).collect();
+            solve_eem(positions, &params, 0.0).unwrap()
+        };
+        let charges = q(&[8, 1, 1], &water);
+        assert!((-0.9..-0.5).contains(&charges[0]), "water: {charges:?}");
+        assert!((charges[1] - charges[2]).abs() < 1e-10);
+        for (heavy, light, r) in [(8u8, 1u8, 0.97), (8, 6, 1.13), (7, 1, 1.01), (7, 6, 1.16)] {
+            for r in [0.5 * r, r, 2.0 * r] {
+                let charges = q(&[heavy, light], &[0.0, 0.0, 0.0, r, 0.0, 0.0]);
+                assert!(charges[0] < 0.0, "Z={heavy}/{light} at {r} Å: {charges:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_charges_are_a_minimum_at_any_distance() {
+        // Two opposite charges must cost energy: 2η + 2η − 2J > 0, down to r = 0.
+        for a in [1u8, 6, 7, 8, 26] {
+            for b in [1u8, 6, 7, 8, 26] {
+                let (pa, pb) = (default_eem_params(a), default_eem_params(b));
+                let (j, _) = shielded_coulomb(&pa, &pb, 0.0);
+                assert!(pa.eta + pb.eta > j, "Z={a}/{b}");
+            }
+        }
     }
 
     #[test]

@@ -10,8 +10,8 @@
 //! Absolute pKa and redox potentials require a solvation free energy for the
 //! proton or electron and inherit the systematic error of the electronic
 //! structure method. The recommended workflow is therefore a **relative**
-//! cycle against a reference couple with a known experimental value: the
-//! systematic error largely cancels. Absolute values are still available, but
+//! cycle against a reference couple with a known experimental value: the part
+//! of the error common to both couples cancels. Absolute values are still available, but
 //! the result carries the convention and a warning in [`PkaResult::notes`] or
 //! [`RedoxResult::notes`].
 //!
@@ -33,6 +33,9 @@
 //! The default electronic method is HF/STO-3G because it supports charged
 //! closed-shell states and the existing GFN2-xTB path is neutral-only. This is
 //! a fast first-principles screening model, not a claim of chemical accuracy.
+//! On seven acids relative to acetic acid the mean pKa error is about 3 units
+//! (formic acid: 1.2 against 3.75). It comes from the gas-phase energy of the
+//! minimal basis: relaxing the geometries with GFN2-xTB leaves it unchanged.
 //! The result reports the conformer spread, the method and the exact
 //! conventions used.
 
@@ -568,8 +571,8 @@ fn deprotonation_energy(
 /// pKa(target) = pKa(ref) + (ΔG(target) - ΔG(ref)) / (RT ln 10)
 /// ```
 ///
-/// The reference cancels the proton-solvation convention and most of the
-/// method's systematic error. With `reference = None`, the absolute cycle uses
+/// The reference cancels the proton-solvation convention and the error common
+/// to both acids. With `reference = None`, the absolute cycle uses
 /// the configured proton solvation free energy; that value is reported and
 /// flagged in the notes.
 ///
@@ -639,7 +642,7 @@ pub fn compute_pka(
     ];
     if relative {
         notes.push(
-            "Relative pKa: the reference cancels the proton-solvation convention and most systematic error."
+            "Relative pKa: the reference cancels the proton-solvation convention, not the error of the electronic method. With UHF/STO-3G the mean error on seven acids is about 3 pKa units: do not rank acids closer than that."
                 .to_string(),
         );
     } else {

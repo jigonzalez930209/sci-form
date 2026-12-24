@@ -66,7 +66,8 @@ pub struct FrameworkOptConfig {
     pub max_iter: usize,
     /// Force convergence threshold (eV/Å).
     pub force_tol: f64,
-    /// Energy convergence threshold (eV).
+    /// Energy change (eV) under which a step counts as flat. Ten flat steps in
+    /// a row stop the run; it converged only if the forces agree.
     pub energy_tol: f64,
     /// Maximum step size (Å).
     pub max_step: f64,
@@ -246,6 +247,21 @@ where
     }
 }
 
+/// Accepted steps in a row with a flat energy that count as a stall.
+///
+/// One flat step is not enough: a step that lands on the other side of a
+/// valley changes the energy by nearly nothing while the forces are large.
+const STALL_STEPS: usize = 10;
+
+/// Whether each of the last [`STALL_STEPS`] steps changed the energy by less
+/// than `energy_tol`.
+fn stalled(energy_history: &[f64], energy_tol: f64) -> bool {
+    energy_history.len() > STALL_STEPS
+        && energy_history[energy_history.len() - STALL_STEPS - 1..]
+            .windows(2)
+            .all(|pair| (pair[0] - pair[1]).abs() < energy_tol)
+}
+
 /// Steepest descent optimizer.
 fn optimize_steepest_descent<F>(
     elements: &[u8],
@@ -312,14 +328,11 @@ where
             // energy unchanged and must not fake a stall.
             energy_history.push(energy);
 
-            if energy_history.len() > 1 {
-                let de = (energy_history[energy_history.len() - 2] - energy).abs();
-                if de < config.energy_tol {
-                    // Stalled: stop, but only claim convergence if the forces
-                    // agree (a flat energy is not a minimum by itself).
-                    converged = max_force_magnitude(&forces) < config.force_tol;
-                    break;
-                }
+            // Stalled: stop, but only claim convergence if the forces agree (a
+            // flat energy is not a minimum by itself).
+            if stalled(&energy_history, config.energy_tol) {
+                converged = max_force_magnitude(&forces) < config.force_tol;
+                break;
             }
         } else {
             step_size *= 0.5;
@@ -488,14 +501,10 @@ where
         grad = new_grad;
         energy_history.push(energy);
 
-        if energy_history.len() > 1 {
-            let de = (energy_history[energy_history.len() - 2] - energy).abs();
-            if de < config.energy_tol {
-                // Stalled: stop, but only claim convergence if the forces
-                // agree (a flat energy between two bad steps is not a minimum).
-                converged = max_force_magnitude(&forces) < config.force_tol;
-                break;
-            }
+        // Stalled: stop, but only claim convergence if the forces agree.
+        if stalled(&energy_history, config.energy_tol) {
+            converged = max_force_magnitude(&forces) < config.force_tol;
+            break;
         }
     }
     let max_force = max_force_magnitude(&forces);
@@ -747,6 +756,32 @@ mod tests {
         assert!(result.converged);
         assert!(result.positions[0][0].abs() < 0.1);
         assert!(result.positions[0][1].abs() < 0.1);
+    }
+
+    #[test]
+    fn one_flat_step_does_not_stop_the_optimizer() {
+        // The first step crosses the valley floor and lands at the same height
+        // on the other side: the energy is flat and the force is large.
+        let valley = |_: &[u8], p: &[[f64; 3]]| -> Result<(f64, Vec<[f64; 3]>), String> {
+            let (x, y) = (p[0][0], p[0][1]);
+            Ok((50.0 * x * x + 0.5 * y * y, vec![[-100.0 * x, -y, 0.0]]))
+        };
+        for method in [OptMethod::SteepestDescent, OptMethod::Bfgs] {
+            let config = FrameworkOptConfig {
+                method,
+                max_iter: 2000,
+                force_tol: 0.01,
+                ..Default::default()
+            };
+            let start = [[0.10000001, 0.02, 0.0]];
+            let result = optimize_framework(&[6], &start, &valley, &config).unwrap();
+            assert!(
+                result.converged && result.max_force < 0.01,
+                "{method:?}: stopped at {} eV/Å after {} steps",
+                result.max_force,
+                result.n_iterations
+            );
+        }
     }
 
     #[test]

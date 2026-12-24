@@ -25,9 +25,13 @@ satisfy `force_tol`.
 
 The steepest-descent path moves along the force direction with an adaptive
 step: multiplied by 1.2 after an accepted step (up to `max_step`) and halved
-after a rejected step. It stops when the force criterion is met, when the
-energy change is below `energy_tol` (only counted as converged if the forces
-agree), or when the step shrinks below `1e-10`.
+after a rejected step. It stops when the force criterion is met or when the
+step shrinks below `1e-10`.
+
+Both methods also stop after ten accepted steps in a row with an energy change
+below `energy_tol`, and count as converged only if the forces agree. One flat
+step does not stop them: a step that lands on the other side of a valley leaves
+the energy the same with large forces.
 
 ## Periodic systems
 

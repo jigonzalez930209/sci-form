@@ -1,16 +1,12 @@
 //! EHT energy gradients for geometry optimization.
 //!
 //! Computes the gradient of the EHT geometry surface by central finite
-//! differences of
-//!
-//!   E(R) = Σ_k n_k ε_k(R) + Σ_{i<j} Z_i Z_j / R_ij
-//!
-//! (occupied band energy plus nuclear repulsion, the latter in eV·Å with the
-//! e²/4πε₀ constant). Without the repulsion term the surface has no short-range
-//! wall and optimizations collapse onto each other; the repulsion is what makes
-//! the minimum physical at the qualitative EHT level.
+//! differences of the ASED-MO energy: the occupied orbital energies plus a
+//! screened repulsion between neutral atoms (see [`super::surface`]).
 
 use serde::{Deserialize, Serialize};
+
+use super::surface::surface_energy;
 
 /// Result of EHT gradient calculation.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,59 +95,14 @@ impl Default for EhtOptConfig {
     }
 }
 
-/// Compute EHT analytical gradients.
-///
-/// Uses the expression:
-///   ∂E/∂R_A = Σ_μν P_μν ∂H_μν/∂R_A − Σ_μν W_μν ∂S_μν/∂R_A
-///
-/// Gradients of S and H are computed via numerical finite differences
-/// on the basis function overlaps and Hamiltonian elements.
-/// Coulomb constant e²/(4πε₀) in eV·Å.
-const COULOMB_EV_ANGSTROM: f64 = 14.399_645;
-
-/// Nuclear repulsion energy (eV) of the EHT geometry surface.
-fn eht_nuclear_repulsion(elements: &[u8], positions: &[[f64; 3]]) -> f64 {
-    let n = elements.len();
-    let mut energy = 0.0;
-    for i in 0..n {
-        for j in (i + 1)..n {
-            let dx = positions[i][0] - positions[j][0];
-            let dy = positions[i][1] - positions[j][1];
-            let dz = positions[i][2] - positions[j][2];
-            let r = (dx * dx + dy * dy + dz * dz).sqrt();
-            if r > 1e-10 {
-                energy += COULOMB_EV_ANGSTROM * (elements[i] as f64) * (elements[j] as f64) / r;
-            }
-        }
-    }
-    energy
-}
-
-/// Occupied-band energy (eV) from an EHT result (SOMO counted once).
-fn eht_band_energy(eht: &crate::eht::EhtResult) -> f64 {
-    let n_occ = eht.n_electrons.div_ceil(2); // include SOMO for odd electrons
-    let is_odd = eht.n_electrons % 2 == 1;
-    eht.energies
-        .iter()
-        .take(n_occ)
-        .enumerate()
-        .map(|(i, &e)| if is_odd && i == n_occ - 1 { e } else { 2.0 * e })
-        .sum()
-}
-
-/// EHT geometry-surface energy (eV): occupied band + nuclear repulsion.
-fn eht_surface_energy(elements: &[u8], positions: &[[f64; 3]]) -> Result<f64, String> {
-    let eht = crate::eht::solve_eht(elements, positions, None)?;
-    Ok(eht_band_energy(&eht) + eht_nuclear_repulsion(elements, positions))
-}
-
 /// Compute the EHT nuclear gradient by central finite differences.
 ///
 /// The gradient is the derivative of the EHT geometry-surface energy
 ///
-///   E(R) = Σ_k n_k ε_k(R) + Σ_{i<j} Z_i Z_j e²/(4πε₀ R_ij)
+///   E(R) = Σ_k n_k ε_k(R) + Σ_{i<j} E_rep(R_ij)
 ///
-/// i.e. the occupied band energy plus the nuclear repulsion, evaluated by
+/// i.e. the occupied band energy plus the screened repulsion between neutral
+/// atoms of the ASED-MO method, evaluated by
 /// re-solving the EHT problem at `R ± δ` along each Cartesian component
 /// with `δ = 1e-5` Å. The returned components are `∂E/∂R` in eV/Å (the
 /// *gradient*, not the force: the force is its negative).
@@ -182,8 +133,8 @@ pub fn compute_eht_gradient(
     let delta = 1e-5; // Finite difference step in Å
     let n_atoms = elements.len();
 
-    // Reference energy (band + nuclear repulsion).
-    let e0 = eht_surface_energy(elements, positions)?;
+    // Reference energy (band + screened repulsion).
+    let e0 = surface_energy(elements, positions)?;
 
     let mut gradients = vec![[0.0f64; 3]; n_atoms];
 
@@ -194,8 +145,8 @@ pub fn compute_eht_gradient(
             pos_plus[atom][coord] += delta;
             pos_minus[atom][coord] -= delta;
 
-            let e_plus = eht_surface_energy(elements, &pos_plus)?;
-            let e_minus = eht_surface_energy(elements, &pos_minus)?;
+            let e_plus = surface_energy(elements, &pos_plus)?;
+            let e_minus = surface_energy(elements, &pos_minus)?;
 
             gradients[atom][coord] = (e_plus - e_minus) / (2.0 * delta);
         }
@@ -222,14 +173,15 @@ pub fn compute_eht_gradient(
     })
 }
 
-/// Optimize molecular geometry using EHT gradients with steepest descent.
 /// Optimize a molecular geometry on the EHT energy surface.
 ///
 /// Uses the shared BFGS optimizer (same engine as the periodic materials
-/// optimizer) over `compute_eht_gradient`. The EHT surface is qualitative:
-/// bond lengths are not quantitative and polar molecules can dissociate
-/// (there is no correlation/repulsion parametrization), so prefer the
-/// force-field/ETKDG pipelines for production geometries.
+/// optimizer) over `compute_eht_gradient`. The surface is
+/// qualitative. Most bonds of H, C, N and O come out within about 10 % of
+/// experiment, but C–C single bonds are 13 % too long, polar single bonds are
+/// too weak (C–Cl +26 %, and C–F in CH3F breaks with `converged == true`), and
+/// water opens to about 154°. Prefer PM3, GFN2 or a force field for production
+/// geometries.
 ///
 /// # Errors
 ///
@@ -305,9 +257,7 @@ mod tests {
     #[test]
     fn test_optimize_geometry_eht_uses_shared_bfgs() {
         // The shared BFGS engine must drive the EHT surface downhill from a
-        // distorted start. The EHT surface itself is qualitative (see the
-        // module docs: it can favour dissociation for polar molecules), so the
-        // test checks mechanics, not bond lengths.
+        // distorted start and stop at a bound molecule.
         let elements = [8u8, 1, 1];
         let distorted = [[0.0, 0.0, 0.0], [1.25, 0.20, 0.10], [-1.05, -0.30, -0.15]];
         let result = optimize_geometry_eht(&elements, &distorted, None).unwrap();
@@ -328,6 +278,51 @@ mod tests {
             "rms gradient must be reported"
         );
     }
+
+    #[test]
+    fn optimized_bonds_are_close_to_experiment() {
+        // 3.4.0 added the bare Z·Z/R to a valence-only energy: every one of
+        // these molecules, H2 included, flew apart.
+        type Case = (&'static str, &'static [u8], &'static [[f64; 3]], f64);
+        let cases: [Case; 4] = [
+            ("H2", &[1, 1], &[[0.0; 3], [0.9, 0.0, 0.0]], 0.741),
+            ("N2", &[7, 7], &[[0.0; 3], [1.3, 0.0, 0.0]], 1.098),
+            (
+                "H2O",
+                &[8, 1, 1],
+                &[[0.0; 3], [1.1, 0.1, 0.0], [-0.3, 1.0, 0.1]],
+                0.958,
+            ),
+            (
+                "CH4",
+                &[6, 1, 1, 1, 1],
+                &[
+                    [0.0; 3],
+                    [0.7, 0.6, 0.6],
+                    [0.6, -0.6, -0.7],
+                    [-0.6, 0.7, -0.6],
+                    [-0.6, -0.6, 0.6],
+                ],
+                1.087,
+            ),
+        ];
+        for (name, elements, start, experiment) in cases {
+            let result = optimize_geometry_eht(elements, start, None).unwrap();
+            assert!(result.converged, "{name} did not converge");
+            let p = &result.positions;
+            for atom in 1..p.len() {
+                let bond = (0..3)
+                    .map(|k| (p[atom][k] - p[0][k]).powi(2))
+                    .sum::<f64>()
+                    .sqrt();
+                assert!(
+                    (bond / experiment - 1.0).abs() < 0.10,
+                    "{name}: bond {bond:.3} Å, experiment {experiment} Å"
+                );
+            }
+        }
+    }
+
     #[test]
     fn test_eht_optimization_config_is_validated() {
         let config = EhtOptConfig {

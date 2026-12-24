@@ -123,11 +123,9 @@ fn eem_co_polarized_charges() {
     let charges = solve_eem(&positions, &eem_params, 0.0).unwrap();
     let sum: f64 = charges.iter().sum();
     assert!(sum.abs() < 1e-10, "Total charge must be neutral");
-    // Due to O being more electronegative, expect q_O < 0 and q_C > 0
-    // BUT EEM uses simplified parameters, so just check they're opposite
     assert!(
-        (charges[0] + charges[1]).abs() < 1e-10,
-        "Charges should be equal and opposite"
+        charges[0] > 0.0 && charges[1] < 0.0,
+        "O is more electronegative than C: {charges:?}"
     );
 }
 
@@ -452,9 +450,8 @@ fn reaxff_atom_params(
 /// F78: σ bond orders against LAMMPS `fix reaxff/bonds` on C–H/O–H pulls,
 /// and the CH4 dissociation-curve shape (minimum location + asymptote).
 /// Our σ machinery uses the transcribed `ffield.reax.cho` pair table;
-/// known gaps (documented): LJ (not Morse) nonbonded with bonded-vdW exclusion instead
-/// of f13 shielding, EEM polarity inverts at short range (J>η) so H2O total
-/// energies are excluded from the shape gate.
+/// known gap (documented): LJ (not Morse) nonbonded with bonded-vdW exclusion
+/// instead of f13 shielding.
 #[test]
 fn f78_reaxff_matches_lammps() {
     use sci_form::forcefield::reaxff::bond_order::compute_bond_orders_pairs;

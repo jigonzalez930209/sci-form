@@ -6,6 +6,33 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## Unreleased
+
+### Behaviour changes
+
+- EEM charges (`alpha-reaxff`): the hardness term is ηq² and γ is in Å⁻¹, as in
+  ReaxFF. The matrix used η for 2η and γ for 1/γ, so oxygen was positive (water:
+  O +0.763 to -0.617 e; CO: C -0.414 to +0.272 e). ReaxFF energies and gradients
+  use these charges and change too (water: -335.95 to -280.20 kcal/mol). η and γ must be positive.
+- CPM: μ is the absolute electrode potential, with the SHE at +4.44 eV. The
+  default was -4.44, the energy of the electron, which gave water a charge of
+  -5.4 e. The default is now 4.44 and the default scan 3.5 to 5.5 eV. The equations
+  did not change: a caller that passed -4.44 must now pass 4.44.
+- EHT `compute_eht_gradient` and `optimize_geometry_eht`: the energy added the
+  bare repulsion of the nuclei to valence-only energies, and molecules flew
+  apart. It is now the ASED-MO energy. Water converges with O-H 0.939 Å. The
+  surface stays qualitative: the C-F bond of fluoromethane still breaks.
+  `eht_calculate` does not change.
+- `optimize_framework` and `optimize_geometry_eht` stop on the energy only after
+  ten flat steps in a row. One flat step used to end the run with large forces:
+  20 of 96 perturbed starts of four molecules failed, and now none does.
+
+### Documentation
+
+- Relative pKa values from UHF/STO-3G have a mean error of about 3 units over
+  seven acids. This is a limit of the method and it is now stated.
+- The KPM `temperature` is in kelvin, not in eV.
+
 ## v3.4.0 - 2026-12-23 - correctness review
 
 Fixes found by auditing the calculation algorithms; each has a regression test,

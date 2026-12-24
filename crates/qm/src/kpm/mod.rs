@@ -22,7 +22,7 @@
 //! # Units
 //!
 //! Energies, spectral bounds and the Fermi level are in **eV**, the
-//! electronic temperature in **eV**, the density of states in
+//! electronic temperature in **K**, the density of states in
 //! **states/eV** and the Mulliken charges in **e** (elementary charge).
 
 mod chebyshev;

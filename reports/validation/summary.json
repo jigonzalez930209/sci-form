@@ -1290,7 +1290,7 @@
   "ficha": "F80",
   "observable": "ani_gradient_max_abs",
   "metric": "max_abs",
-  "value": 5.779730471999755e-09,
+  "value": 1.730510734709867e-09,
   "tolerance": 1e-06,
   "pass": true,
   "n_cases": 2,
@@ -1302,8 +1302,8 @@
   "ficha": "F80",
   "observable": "eht_gradient_max_abs",
   "metric": "max_abs",
-  "value": 3.1263880373444415e-08,
-  "tolerance": 0.00014851309806402922,
+  "value": 1.7763568394002505e-08,
+  "tolerance": 2.7180125542258788e-06,
   "pass": true,
   "n_cases": 1,
   "source": "tests/gradient_parity.rs",
@@ -1935,7 +1935,7 @@
   "reference": {
    "tool": "CRC Handbook; relative to acetic acid 4.76"
   },
-  "notes": "single-point UHF/STO-3G on unoptimised ETKDG geometries; with 8 conformers the pKa moves by up to 8 units"
+  "notes": "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; with 8 conformers the pKa moves by up to 8 units"
  },
  {
   "ficha": "F109",

@@ -449,7 +449,7 @@ mod cpm_py {
     /// Returns:
     ///     CpmResult
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, potential = -4.44))]
+    #[pyo3(signature = (elements, coords, potential = 4.44))]
     pub fn beta_compute_cpm_charges(
         elements: Vec<u8>,
         coords: Vec<f64>,

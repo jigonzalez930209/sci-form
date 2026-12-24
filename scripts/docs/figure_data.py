@@ -610,9 +610,9 @@ def d_riemannian_psd():
 @entry
 def d_cpm_overview():
     e, c = mol("O")
-    mu = [-6 + i for i in range(17)]
+    mu = list(range(11))
     rs = [pub(s.compute_cpm_charges(e, c, m, 78.5)) for m in mu]
-    return dict(mu=mu, q=[r["charges"] for r in rs], Q=[sum(r["charges"]) for r in rs], one=rs[8])
+    return dict(mu=mu, q=[r["charges"] for r in rs], Q=[sum(r["charges"]) for r in rs], one=rs[4])
 
 
 @entry

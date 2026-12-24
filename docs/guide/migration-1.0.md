@@ -281,7 +281,7 @@ H⁺/H₂ electrode potential). In 1.0 the β copy is `beta_compute_cpm_charges`
 and `cpm_charges` is the standard one.
 
 ```python
-sci_form.cpm_charges(elements, coords)              # mu = -4.44 eV (correct)
+sci_form.cpm_charges(elements, coords)              # mu = 4.44 eV, the SHE (-4.44 up to 3.4.0)
 sci_form.beta_compute_cpm_charges(elements, coords)  # mu = 0.0 eV (the beta tier)
 ```
 

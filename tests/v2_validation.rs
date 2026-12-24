@@ -575,7 +575,7 @@ fn f108_relative_pka_vs_experiment() {
         level: "L4",
         units: "pKa",
         reference: "CRC Handbook; relative to acetic acid 4.76",
-        notes: "single-point UHF/STO-3G on unoptimised ETKDG geometries; with 8 conformers the pKa moves by up to 8 units",
+        notes: "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; with 8 conformers the pKa moves by up to 8 units",
     };
     if mae <= 1.0 {
         gate(row);

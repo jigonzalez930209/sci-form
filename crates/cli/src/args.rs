@@ -683,7 +683,7 @@ pub enum Commands {
     Cpm {
         elements: String,
         coords: String,
-        #[arg(short, long, default_value_t = -4.44, allow_hyphen_values = true)]
+        #[arg(short, long, default_value_t = 4.44, allow_hyphen_values = true)]
         mu_ev: f64,
         #[arg(short, long, default_value_t = 78.5, allow_hyphen_values = true)]
         dielectric: f64,

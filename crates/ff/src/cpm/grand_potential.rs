@@ -10,8 +10,11 @@
 //!
 //! # Units
 //!
-//! The applied potential μ is in **eV** (referenced to the vacuum level; the
-//! standard hydrogen electrode sits at ≈ −4.44 eV), the per-element
+//! The applied potential μ is the absolute electrode potential times the
+//! elementary charge, in **eV**: the energy gained per unit of *positive*
+//! charge. It rises with the electrode potential, and the standard hydrogen
+//! electrode is at **+4.44 eV**. It is the opposite of the energy of an
+//! electron against the vacuum level (−4.44 eV for the SHE). The per-element
 //! electronegativity χ and hardness η are in **eV**, the partial charges are
 //! in **e** (elementary charge), the Coulomb coupling is
 //! `14.3996 eV·Å / (ε · r_ij)` and the grand potential Ω and electrostatic
@@ -27,8 +30,9 @@ use serde::{Deserialize, Serialize};
 /// in **eV**, charges in **e**, energies in **eV**).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CpmConfig {
-    /// Electrochemical potential in eV (vs vacuum).
-    /// SHE ≈ -4.44 eV. Range: [-5.5, -3.5] eV for typical electrochemistry.
+    /// Absolute electrode potential in eV: 4.44 is the SHE, 5.44 is +1 V vs
+    /// SHE. Typical electrochemistry is in [3.5, 5.5] eV. This is not the
+    /// energy of the electron, which has the opposite sign.
     pub mu_ev: f64,
     /// Solvent dielectric constant (dimensionless; affects charge screening).
     pub dielectric: f64,
@@ -47,7 +51,7 @@ pub struct CpmConfig {
 impl Default for CpmConfig {
     fn default() -> Self {
         Self {
-            mu_ev: -4.44,     // SHE
+            mu_ev: 4.44,      // SHE
             dielectric: 78.5, // water
             max_iter: 100,
             charge_tol: 1e-6,
@@ -77,7 +81,7 @@ pub struct CpmResult {
     pub converged: bool,
 }
 
-/// Per-element electronegativity (Pauling scale, eV).
+/// Per-element electronegativity (Mulliken scale, eV).
 pub fn chi_element(z: u8) -> f64 {
     match z {
         1 => 7.17,  // H
@@ -353,7 +357,7 @@ mod tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -4.0,
+                mu_ev: 5.0,
                 ..Default::default()
             },
         );
@@ -361,18 +365,26 @@ mod tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -5.0,
+                mu_ev: 4.0,
                 ..Default::default()
             },
         );
-        // Higher (less negative) μ → more electron donation → more negative total charge
-        // Lower μ → more positive total charge
+        // A higher electrode potential takes electrons: more positive charge.
         assert!(
             r1.total_charge > r2.total_charge,
-            "Q should decrease with lower μ: Q(-4)={}, Q(-5)={}",
+            "Q must rise with μ: Q(5)={}, Q(4)={}",
             r1.total_charge,
             r2.total_charge
         );
+    }
+
+    #[test]
+    fn a_metal_is_neutral_near_its_work_function() {
+        // The default was −4.44 eV up to 3.4.0: copper took −2.7 electrons.
+        let she = CpmConfig::default();
+        assert_eq!(she.mu_ev, 4.44);
+        let q = compute_cpm_charges(&[29], &[[0.0; 3]], &she).total_charge;
+        assert!(q.abs() < 0.05, "copper at the SHE potential: {q}");
     }
 
     #[test]

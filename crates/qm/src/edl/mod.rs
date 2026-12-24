@@ -209,9 +209,9 @@ pub struct EdlProfileResult {
 /// Configuration for coupling a CPM potential scan into EDL profiles.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CpmEdlAdapterConfig {
-    /// Minimum electrochemical potential in eV.
+    /// Minimum absolute electrode potential in eV (SHE: 4.44).
     pub mu_min_ev: f64,
-    /// Maximum electrochemical potential in eV.
+    /// Maximum absolute electrode potential in eV (SHE: 4.44).
     pub mu_max_ev: f64,
     /// Number of scan points.
     pub n_points: usize,
@@ -224,8 +224,8 @@ pub struct CpmEdlAdapterConfig {
 impl Default for CpmEdlAdapterConfig {
     fn default() -> Self {
         Self {
-            mu_min_ev: -5.5,
-            mu_max_ev: -3.5,
+            mu_min_ev: 3.5,
+            mu_max_ev: 5.5,
             n_points: 21,
             dielectric: 78.5,
             electrode_area_angstrom2: 100.0,

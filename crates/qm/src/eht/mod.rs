@@ -16,6 +16,7 @@ pub mod metal_fallback;
 pub mod overlap;
 pub mod params;
 pub mod solver;
+mod surface;
 pub mod volume;
 
 pub use crate::rand_nla::solve_eht_randnla_lowrank;

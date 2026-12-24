@@ -301,7 +301,7 @@ Gaps recorded with their measured value:
 |---|---|---|
 | F103 electrostatic embedding (L3) | 4.2 kcal/mol | the MM charges do not polarise the QM density |
 | F105 coupled polarizability (L3) | 21 % | no CPHF response |
-| F108 relative pKa (L4) | MAE 6.6 pKa units | single-point UHF/STO-3G on unoptimised ETKDG geometries; with 8 conformers the result moves by up to 8 units |
+| F108 relative pKa (L4) | MAE 6.6 pKa units | UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; with 8 conformers the result moves by up to 8 units |
 
 ## What PASS does not mean
 

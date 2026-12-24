@@ -1471,9 +1471,9 @@ test('EHT gradient agrees with the Python surface and is translation invariant',
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const g = JSON.parse(wasm.compute_eht_gradient('[8,1,1]', water));
   assert(!g.error, `EHT gradient error: ${g.error}`);
-  assert(Math.abs(g.energy - 88.8240876834233) < 1e-6, 'EHT surface energy');
-  assert(Math.abs(g.rms_gradient - 77.92220313638883) < 1e-6, 'EHT RMS gradient');
-  assert(Math.abs(g.max_gradient - 148.51309806402924) < 1e-6, 'EHT max gradient');
+  assert(Math.abs(g.energy + 163.77986484051672) < 1e-6, 'EHT surface energy');
+  assert(Math.abs(g.rms_gradient - 1.2457185647786855) < 1e-6, 'EHT RMS gradient');
+  assert(Math.abs(g.max_gradient - 2.718012554225879) < 1e-6, 'EHT max gradient');
   assert(g.gradients.length === 3, 'one gradient per atom');
   const net = [0, 1, 2].map((axis) =>
     g.gradients.reduce((sum, vector) => sum + vector[axis], 0),
@@ -1524,7 +1524,7 @@ test('Geometry optimizers validate counts and reject non-finite input', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const eht = JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, 3, 0.01, 1e-6, 0.05));
   assert(!eht.error, `EHT optimizer error: ${eht.error}`);
-  assert(Math.abs(eht.energy - 71.21482550679443) < 1e-9, 'EHT optimized energy');
+  assert(Math.abs(eht.energy + 164.1460599952845) < 1e-9, 'EHT optimized energy');
   assert(eht.n_steps === 3 && eht.converged === false, 'EHT iterations');
   assert(eht.positions.length === 3 && eht.energies.length === 4, 'EHT trajectory');
   for (const bad of [-1, 1.5, Number.NaN]) {
@@ -3428,15 +3428,15 @@ test('NMR shifts for one nucleus validate labels and SMILES', () => {
 
 test('CPM surface and GIAO NMR validate controls', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
-  const surface = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, -5.5, -3.5, 10, 78.5));
+  const surface = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, 3.5, 5.5, 10, 78.5));
   assert(!surface.error, `CPM surface error: ${surface.error}`);
   assert(surface.mu_values.length === 10 && surface.all_converged === true, 'CPM grid');
-  assert(Math.abs(surface.mu_values[0] + 5.5) < 1e-12, 'CPM first mu');
-  assert(Math.abs(surface.total_charge[0] + 5.894009398763684) < 1e-12, 'CPM first charge');
+  assert(Math.abs(surface.mu_values[0] - 3.5) < 1e-12, 'CPM first mu');
+  assert(Math.abs(surface.total_charge[0] + 1.8317909725515644) < 1e-12, 'CPM first charge');
   assert(Math.abs(surface.capacitance[0] - 0.45135760291246263) < 1e-12, 'CPM capacitance');
   for (const args of [
     ['[8,1,1]', water, -3.5, -5.5, 10, 78.5],
-    ['[8,1,1]', water, -4.44, -4.44, 10, 78.5],
+    ['[8,1,1]', water, 4.44, 4.44, 10, 78.5],
     ['[8,1,1]', water, Number.NaN, -3.5, 10, 78.5],
     ['[8,1,1]', water, -5.5, -3.5, 1, 78.5],
     ['[8,1,1]', water, -5.5, -3.5, 10, 0.5],
@@ -4148,17 +4148,17 @@ test('Beta CPM validates potential and matches canonical CPM', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const canonical =
     typeof wasm.compute_cpm_charges === 'function'
-      ? JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, -4.44, 78.5))
+      ? JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, 4.44, 78.5))
       : null;
-  const result = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, -4.44));
+  const result = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, 4.44));
   assert(!result.error, `CPM error: ${result.error}`);
   assert(result.charges.length === 3, 'one charge per atom');
   assert(result.charges.every(Number.isFinite), 'finite charges');
   assert(result.converged === true && result.iterations === 1, 'convergence metadata');
-  assert(Math.abs(result.mu_ev + 4.44) < 1e-12, 'potential echoed');
+  assert(Math.abs(result.mu_ev - 4.44) < 1e-12, 'potential echoed');
   assert(Math.abs(result.energy - result.grand_potential) < 1e-12, 'energy alias');
-  assert(Math.abs(result.total_charge + 5.41557033967648) < 1e-9, 'total charge');
-  assert(Math.abs(result.grand_potential + 32.56025415725588) < 1e-9, 'grand potential');
+  assert(Math.abs(result.total_charge + 1.407514825813854) < 1e-9, 'total charge');
+  assert(Math.abs(result.grand_potential + 2.265756022478807) < 1e-9, 'grand potential');
   assert(Math.abs(result.electrostatic_energy + 8.515122) < 1e-5, 'electrostatic energy');
   if (canonical) {
     assert(
@@ -4167,8 +4167,8 @@ test('Beta CPM validates potential and matches canonical CPM', () => {
     );
   }
 
-  const lessNegative = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, -3.44));
-  assert(lessNegative.total_charge > result.total_charge, 'charge response direction');
+  const higher = JSON.parse(beta.beta_compute_cpm_charges('[8,1,1]', water, 5.44));
+  assert(higher.total_charge > result.total_charge, 'charge response direction');
 
   for (const potential of [Number.NaN, Infinity, -Infinity]) {
     assert(
@@ -4179,17 +4179,17 @@ test('Beta CPM validates potential and matches canonical CPM', () => {
   assert(
     JSON.parse(
       beta.beta_compute_cpm_charges(
-        '[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]', -4.44,
+        '[8,1,1]', '[0,0,0,0.9572,0,0,-0.239987,0.927297]', 4.44,
       ),
     ).error !== undefined,
     'short coords must be an error',
   );
   assert(
-    JSON.parse(beta.beta_compute_cpm_charges('[0,1,1]', water, -4.44)).error !== undefined,
+    JSON.parse(beta.beta_compute_cpm_charges('[0,1,1]', water, 4.44)).error !== undefined,
     'unsupported element must be an error',
   );
   assert(
-    JSON.parse(beta.beta_compute_cpm_charges('[]', '[]', -4.44)).error !== undefined,
+    JSON.parse(beta.beta_compute_cpm_charges('[]', '[]', 4.44)).error !== undefined,
     'empty geometry must be an error',
   );
 });
@@ -4261,7 +4261,7 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
   const gradient = JSON.parse(alpha.alpha_compute_reaxff_gradient('[8,1,1]', water));
   assert(!gradient.error, `ReaxFF error: ${gradient.error}`);
   assert(Object.keys(gradient).length === 2, 'gradient payload keys');
-  assert(Math.abs(gradient.energy_kcal_mol + 335.94858902664447) < 1e-4, 'water energy');
+  assert(Math.abs(gradient.energy_kcal_mol + 280.2010611283648) < 1e-4, 'water energy');
   assert(gradient.gradient.length === 9, 'gradient length');
   assert(gradient.gradient.every(Number.isFinite), 'finite gradient');
   assert(Math.abs(gradient.gradient.reduce((a, b) => a + b, 0)) < 1e-9, 'translation sum');
@@ -4311,7 +4311,7 @@ test('Alpha EEM charges validate geometry and preserve neutrality', () => {
   assert(!result.error, `EEM error: ${result.error}`);
   assert(result.charges.length === 3, 'one charge per atom');
   assert(result.charges.every(Number.isFinite), 'finite charges');
-  const expected = [0.7627999533135112, -0.384184910409032, -0.37861504290447945];
+  const expected = [-0.6172195134017743, 0.30870172875843593, 0.30851778464333834];
   assert(
     Math.max(...result.charges.map((q, i) => Math.abs(q - expected[i]))) < 1e-10,
     'water charges match Python',
@@ -4321,7 +4321,7 @@ test('Alpha EEM charges validate geometry and preserve neutrality', () => {
   const h2 = JSON.parse(alpha.alpha_compute_eem_charges('[1,1]', '[0,0,0,0.74,0,0]'));
   assert(Math.abs(h2.charges[0]) < 1e-12 && Math.abs(h2.charges[1]) < 1e-12, 'symmetric H2');
   const co = JSON.parse(alpha.alpha_compute_eem_charges('[6,8]', '[0,0,0,1.13,0,0]'));
-  assert(co.charges[0] < 0 && co.charges[1] > 0, 'CO polarity');
+  assert(co.charges[0] > 0 && co.charges[1] < 0, 'CO polarity');
   assert(Math.abs(co.charges[0] + co.charges[1]) < 1e-10, 'CO neutrality');
 
   for (const [elements, coords] of [

@@ -327,7 +327,7 @@ mod cpm_py {
 
     /// Compute CPM charges at a given electrochemical potential.
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, mu_ev=-4.44, dielectric=78.5))]
+    #[pyo3(signature = (elements, coords, mu_ev=4.44, dielectric=78.5))]
     pub fn compute_cpm_charges(
         elements: Vec<u8>,
         coords: Vec<f64>,
@@ -364,7 +364,7 @@ mod cpm_py {
 
     /// Scan electrochemical surface over a potential range.
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, mu_min=-5.5, mu_max=-3.5, n_points=10, dielectric=78.5))]
+    #[pyo3(signature = (elements, coords, mu_min=3.5, mu_max=5.5, n_points=10, dielectric=78.5))]
     pub fn compute_cpm_surface(
         elements: Vec<u8>,
         coords: Vec<f64>,

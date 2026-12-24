@@ -125,7 +125,7 @@ let simple = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &z_per_si
 |-----------|---------|-------------|
 | `order` | 100 | Number of Chebyshev moments |
 | `n_vectors` | 0 | Random vectors for stochastic trace (0 = exact) |
-| `temperature` | 0.0 | Fermi-Dirac smearing in energy units (eV) for KPM Mulliken; 0 = zero temperature |
+| `temperature` | 0.0 | Fermi-Dirac smearing in kelvin for KPM Mulliken; 0 = zero temperature |
 
 ---
 

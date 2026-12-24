@@ -12,7 +12,7 @@
 //! | PM3                   | `pm3::compute_pm3_gradient`           | `pm3::solve_pm3`                    |
 //! | GFN-xTB               | `xtb::compute_xtb_gradient`           | `xtb::solve_xtb` (GFN2)             |
 //! | KS-DFT (alpha-dft)    | `dft::ks_nuclear_gradient`            | `dft::solve_ks_dft`                 |
-//! | EHT                   | `eht::gradients::compute_eht_gradient`| EHT band + nuclear repulsion        |
+//! | EHT                   | `eht::gradients::compute_eht_gradient`| EHT band + screened repulsion       |
 //! | UFF                   | `forcefield::traits` term gradients  | `forcefield::builder::build_uff_force_field` |
 //! | MMFF94                | `forcefield::mmff94` term gradients  | `Mmff94Builder::total_energy`       |
 //! | ANI                   | `ani::gradients::compute_forces`     | `ani::api::compute_ani`             |
@@ -313,41 +313,12 @@ mod f80_xtb {
 mod f80_eht {
     use super::*;
     use sci_form::eht::gradients::compute_eht_gradient;
-    use sci_form::eht::solve_eht;
 
-    /// Coulomb constant e²/(4πε₀) in eV·Å (same constant as
-    /// `eht::gradients`).
-    const COULOMB_EV_ANGSTROM: f64 = 14.399_645;
-
-    /// EHT geometry-surface energy (eV): occupied band energy plus the
-    /// nuclear repulsion — the same expression the analytic gradient
-    /// differentiates.
+    /// EHT geometry-surface energy (eV), as the library reports it.
     fn surface_energy(elements: &[u8], positions: &[[f64; 3]]) -> f64 {
-        let eht = solve_eht(elements, positions, None)
-            .unwrap_or_else(|e| panic!("EHT solve failed: {e}"));
-        let n_occ = eht.n_electrons.div_ceil(2);
-        let is_odd = eht.n_electrons % 2 == 1;
-        let band: f64 = eht
-            .energies
-            .iter()
-            .take(n_occ)
-            .enumerate()
-            .map(|(i, &e)| if is_odd && i + 1 == n_occ { e } else { 2.0 * e })
-            .sum();
-        let mut repulsion = 0.0;
-        for i in 0..elements.len() {
-            for j in (i + 1)..elements.len() {
-                let dx = positions[i][0] - positions[j][0];
-                let dy = positions[i][1] - positions[j][1];
-                let dz = positions[i][2] - positions[j][2];
-                let r = (dx * dx + dy * dy + dz * dz).sqrt();
-                if r > 1e-10 {
-                    repulsion +=
-                        COULOMB_EV_ANGSTROM * (elements[i] as f64) * (elements[j] as f64) / r;
-                }
-            }
-        }
-        band + repulsion
+        compute_eht_gradient(elements, positions)
+            .unwrap_or_else(|e| panic!("EHT solve failed: {e}"))
+            .energy
     }
 
     #[test]

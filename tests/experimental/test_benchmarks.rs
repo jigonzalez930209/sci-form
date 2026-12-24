@@ -1251,7 +1251,7 @@ mod bench_cpm_electrochemistry {
         let (elems, pos) = water();
 
         let mut charges_at_potentials = Vec::new();
-        for mu in [-5.0_f64, -4.5, -4.0, -3.5] {
+        for mu in [3.5_f64, 4.0, 4.5, 5.0] {
             let config = CpmConfig {
                 mu_ev: mu,
                 ..Default::default()
@@ -1277,7 +1277,7 @@ mod bench_cpm_electrochemistry {
     #[test]
     fn b10_cpm_surface_shape() {
         let (elems, pos) = water();
-        let surface = compute_cpm_surface(&elems, &pos, -5.5, -3.5, 10, 78.5);
+        let surface = compute_cpm_surface(&elems, &pos, 3.5, 5.5, 10, 78.5);
 
         println!("[B10] CPM surface points: {}", surface.mu_values.len());
         assert_eq!(surface.mu_values.len(), 10);
@@ -1288,7 +1288,7 @@ mod bench_cpm_electrochemistry {
     #[test]
     fn b10_grand_potential_decreases() {
         let (elems, pos) = water();
-        let surface = compute_cpm_surface(&elems, &pos, -5.5, -3.5, 20, 78.5);
+        let surface = compute_cpm_surface(&elems, &pos, 3.5, 5.5, 20, 78.5);
 
         let finite_energies: Vec<f64> = surface
             .free_energy
@@ -1319,7 +1319,7 @@ mod bench_cpm_electrochemistry {
     #[test]
     fn b10_capacitance_positive() {
         let (elems, pos) = water();
-        let surface = compute_cpm_surface(&elems, &pos, -5.5, -3.5, 10, 78.5);
+        let surface = compute_cpm_surface(&elems, &pos, 3.5, 5.5, 10, 78.5);
 
         for (i, &c) in surface.capacitance.iter().enumerate() {
             println!("[B10] C(µ={:.2}) = {:.4} e/eV", surface.mu_values[i], c);

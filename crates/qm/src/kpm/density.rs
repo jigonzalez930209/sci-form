@@ -17,7 +17,7 @@ pub struct KpmConfig {
     pub n_vectors: usize,
     /// RNG seed.
     pub seed: u64,
-    /// Electronic temperature for Fermi-Dirac smearing (eV). 0 = zero temperature.
+    /// Electronic temperature for Fermi-Dirac smearing (K). 0 = zero temperature.
     pub temperature: f64,
 }
 
@@ -94,7 +94,7 @@ pub fn fermi_dirac_coefficients(
                 0.5
             }
         } else {
-            let kt = temperature * 8.617333262e-5; // eV to eV (kB in eV/K)
+            let kt = temperature * 8.617333262e-5; // K to eV (kB in eV/K)
             1.0 / (1.0 + ((energy - mu) / kt).exp())
         };
 

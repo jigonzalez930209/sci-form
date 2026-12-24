@@ -115,12 +115,13 @@ Charges error: Expected ')' at position 2 (found 'end of input') in "C("
 ### Negative numeric option values
 
 Several options take negative numbers (`--e-min`, `--e-max`, `--mu-ev`, `--v-min`, `--v-max`,
-`--reaction-free-energy`, …). The argument parser treats a bare `-4.44` as a flag, so negative
-values must be attached with `=`:
+`--reaction-free-energy`, …). Attach them with `=`, which
+works for every option. Most options also accept a space; `--charge` and `--reference-potential`
+do not:
 
 ```bash
-sci-form cpm "$EL" "$COORDS" --mu-ev=-4.44     # correct
-sci-form cpm "$EL" "$COORDS" --mu-ev -4.44      # usage error
+sci-form cpm "$EL" "$COORDS" --mu-ev=-0.5
+sci-form cpm "$EL" "$COORDS" --mu-ev -0.5      # also accepted
 ```
 
 ### A reusable geometry
@@ -769,16 +770,16 @@ sci-form eht-gradient <ELEMENTS_JSON> <COORDS_JSON>
 ```
 
 Central differences use a step of `1e-5 Å` on the EHT surface energy (band +
-nuclear repulsion). Cost: `6N` EHT solves. The net gradient over all atoms is
+screened repulsion). Cost: `6N` EHT solves. The net gradient over all atoms is
 zero within numerical noise.
 
 ```bash
 $ sci-form eht-gradient "[8,1,1]" "$WATER"
 {
-  "gradients": [[1.4210854715202002e-09, 0.0, -148.51309806402924], [0.0, -103.83308053718564, 74.25654903698842], [4.263256414560601e-09, 103.83308053718564, 74.25654904125167]],
-  "rms_gradient": 77.92220313638883,
-  "max_gradient": 148.51309806402924,
-  "energy": 88.8240876834233
+  "gradients": [[-1.4210854715202002e-09, -2.8421709430404003e-09, 2.718012554225879], [1.4210854715202002e-09, -1.2010296302378265, -1.3590062749813112], [2.8421709430404003e-09, 1.2010296245534846, -1.3590062735602257]],
+  "rms_gradient": 1.2457185647786855,
+  "max_gradient": 2.718012554225879,
+  "energy": -163.77986484051672
 }
 ```
 
@@ -800,18 +801,18 @@ sci-form optimize-geometry-eht [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 | `--step-size <F>` | `0.2` | Maximum BFGS step size in Å (> 0) |
 
 The command exits 0 for a completed optimization even when `converged` is
-`false`; check that field. On the qualitative EHT surface, polar molecules can
-dissociate, so the final geometry is not a production structure.
+`false`; check that field. The EHT surface is qualitative: polar single bonds
+are too weak (C–F breaks), so the final geometry is not a production structure.
 
 ```bash
 $ sci-form optimize-geometry-eht "[8,1,1]" "$WATER"
 {
-  "positions": [[27.02651728190496, -6.926032714970064, 6.45992251518719], "..."],
-  "energy": -146.8021431890241,
-  "n_steps": 200,
-  "converged": false,
-  "rms_gradient": 0.07579648701753897,
-  "energies": [88.8240876834233, 49.23659707710456, "...", -146.8021431890241]
+  "positions": [[-9.220918142906132e-11, 2.8420134479592313e-05, -0.1355354563024703], "..."],
+  "energy": -164.31380795638873,
+  "n_steps": 9,
+  "converged": true,
+  "rms_gradient": 0.0045089031616835406,
+  "energies": [-163.77986484051672, -164.09812865678117, "...", -164.31380795638873]
 }
 ```
 
@@ -2434,7 +2435,7 @@ sci-form cpm [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-m, --mu-ev <F>` | `-4.44` | Electrochemical potential in eV (finite) |
+| `-m, --mu-ev <F>` | `4.44` | Absolute electrode potential in eV (SHE: 4.44; finite) |
 | `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant (≥ 1) |
 
 The command is built only with `--features experimental-cpm`. Supported
@@ -2442,8 +2443,8 @@ elements are H, C, N, O, F, P, S, Cl, Fe, Cu, Zn, Br and I; other elements,
 empty geometries and coordinate mismatches exit 1.
 
 ```bash
-$ sci-form cpm "[8,1,1]" "$WATER" --mu-ev=-4.44
-{"charges":[-1.9874049218707968,-1.7141127122578812,-1.7141127122578812],"converged":true,"electrostatic_energy":-8.51521920367465,"grand_potential":-32.56061794163098,"iterations":1,"mu_ev":-4.44,"total_charge":-5.415630346386559}
+$ sci-form cpm "[8,1,1]" "$WATER" --mu-ev=4.44
+{"charges":[-0.6097377685739144,-0.3988966079120429,-0.3988966079120429],"converged":true,"electrostatic_energy":-8.515219203674652,"grand_potential":-2.2657816329475313,"iterations":1,"mu_ev":4.44,"total_charge":-1.4075309843980002}
 ```
 
 See [constant potential method](/experimental/cpm) for the equations and the

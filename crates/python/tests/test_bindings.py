@@ -142,13 +142,13 @@ def test_cpm_charges_computes_at_the_standard_electrode_potential():
         warnings.simplefilter("ignore", DeprecationWarning)
         result = sci_form.cpm_charges(E, C)
     # The standard potential of the H+/H2 electrode, not mu = 0 eV.
-    assert result.mu_ev == pytest.approx(-4.44)
+    assert result.mu_ev == pytest.approx(4.44)
     assert len(result.charges) == 3
     assert result.converged in (True, False)
     # The beta variant exposes the same validated CpmResult fields.
     beta = sci_form.beta_compute_cpm_charges(E, C)
     assert beta.energy == pytest.approx(beta.grand_potential)
-    assert beta.mu_ev == pytest.approx(-4.44)
+    assert beta.mu_ev == pytest.approx(4.44)
     assert len(beta.charges) == 3
 
 

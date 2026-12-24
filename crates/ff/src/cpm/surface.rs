@@ -137,15 +137,15 @@ mod tests {
 
     #[test]
     fn test_surface_params_are_validated() {
-        assert!(validate_cpm_surface_params(-5.5, -3.5, 10, 78.5).is_ok());
+        assert!(validate_cpm_surface_params(3.5, 5.5, 10, 78.5).is_ok());
         for (min, max, points, dielectric) in [
-            (f64::NAN, -3.5, 10, 78.5),
-            (-5.5, f64::INFINITY, 10, 78.5),
-            (-3.5, -5.5, 10, 78.5),
-            (-5.5, -5.5, 10, 78.5),
-            (-5.5, -3.5, 1, 78.5),
-            (-5.5, -3.5, 10, 0.5),
-            (-5.5, -3.5, 10, f64::NAN),
+            (f64::NAN, 5.5, 10, 78.5),
+            (3.5, f64::INFINITY, 10, 78.5),
+            (5.5, 3.5, 10, 78.5),
+            (3.5, 3.5, 10, 78.5),
+            (3.5, 5.5, 1, 78.5),
+            (3.5, 5.5, 10, 0.5),
+            (3.5, 5.5, 10, f64::NAN),
         ] {
             assert!(validate_cpm_surface_params(min, max, points, dielectric).is_err());
         }
@@ -163,7 +163,7 @@ mod tests {
             [2.0, -0.9, 0.0],
         ];
 
-        let surface = compute_cpm_surface(&elements, &pos, -5.5, -3.5, 10, 78.5);
+        let surface = compute_cpm_surface(&elements, &pos, 3.5, 5.5, 10, 78.5);
         assert_eq!(surface.mu_values.len(), 10);
         assert_eq!(surface.total_charge.len(), 10);
         assert_eq!(surface.capacitance.len(), 10);
@@ -179,9 +179,9 @@ mod tests {
             [-0.5, -0.9, 0.0],
         ];
 
-        let surface = compute_cpm_surface(&elements, &pos, -5.5, -3.5, 20, 78.5);
+        let surface = compute_cpm_surface(&elements, &pos, 3.5, 5.5, 20, 78.5);
 
-        // Q should generally increase with μ (more positive potential → more electron donation)
+        // Q should generally increase with μ (a higher electrode potential takes electrons)
         let q_first = surface.total_charge.first().unwrap();
         let q_last = surface.total_charge.last().unwrap();
         assert!(
@@ -197,7 +197,7 @@ mod tests {
         let elements = vec![6u8, 6, 8];
         let pos = vec![[0.0, 0.0, 0.0], [1.5, 0.0, 0.0], [3.0, 0.0, 0.0]];
 
-        let surface = compute_cpm_surface(&elements, &pos, -5.5, -3.5, 15, 78.5);
+        let surface = compute_cpm_surface(&elements, &pos, 3.5, 5.5, 15, 78.5);
 
         // Capacitance should be positive (∂Q/∂μ > 0)
         for &c in &surface.capacitance {

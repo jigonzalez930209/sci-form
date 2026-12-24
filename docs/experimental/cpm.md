@@ -21,18 +21,17 @@ The raw rows and the exact tolerances are in the
 
 ## Overview
 
-Extends charge and electronic property calculations by coupling the molecule to a "virtual electrode" at electrochemical potential $\mu$. Charges fluctuate to equilibrate with the electrode, enabling simulation of **quantum capacitance**, charge response to potential, and electrochemical energy surfaces.
+Extends charge and electronic property calculations by coupling the molecule to a "virtual electrode" at electrode potential $\mu$. Charges fluctuate to equilibrate with the electrode, enabling simulation of **quantum capacitance**, charge response to potential, and electrochemical energy surfaces.
 
 <SvgDiagram src="/svg/experimental-cpm.svg" alt="Constant-potential toy cell: plate charges from one linear solve, linear Q(V), and why the damped fixed point diverges." />
 
 <SvgDiagram src="/svg/cpm-overview.svg" alt="Constant-potential charges" />
 
-::: warning Zero of the potential
-The equations use $\mu - \chi_i$ with positive $\chi_i$, so a molecule is neutral
-near its own electronegativity, not at an electrode potential on the vacuum
-scale. Water is neutral at $\mu \approx 7.6$ eV, and at the SHE value of
-$-4.44$ eV used below it carries about $-5.4\,e$. Read differences and slopes
-(the capacitance), not absolute charges.
+::: tip Sign of the potential
+$\mu$ is the absolute **electrode potential** in eV: it rises with the voltage,
+a higher value removes electrons, and the SHE is at $+4.44$. It is not the
+energy of the electron, which has the opposite sign. Up to 3.4.0 the default and
+these pages used $-4.44$, which gave water a charge of $-5.4\,e$.
 :::
 
 ---
@@ -93,7 +92,7 @@ use sci_form::cpm::*;
 
 // CPM charges at a given potential
 let config = CpmConfig {
-    mu_ev: -4.44,           // SHE reference (eV)
+    mu_ev: 4.44,            // SHE (eV)
     dielectric: 78.5,       // water
     max_iter: 100,
     charge_tol: 1e-6,
@@ -141,7 +140,7 @@ self-energy, so dense conductors are over-polarized.
 ```python
 from sci_form.beta import beta_compute_cpm_charges
 
-result = beta_compute_cpm_charges(elements, coords, potential=-4.44)
+result = beta_compute_cpm_charges(elements, coords, potential=4.44)
 # result.charges, total_charge, grand_potential, electrostatic_energy,
 # mu_ev, iterations, converged
 ```
@@ -149,7 +148,7 @@ result = beta_compute_cpm_charges(elements, coords, potential=-4.44)
 ```typescript
 import { beta_compute_cpm_charges } from 'sci-form-wasm/beta';
 const result = JSON.parse(
-  beta_compute_cpm_charges(elements_json, coords_json, -4.44),
+  beta_compute_cpm_charges(elements_json, coords_json, 4.44),
 );
 // { charges, total_charge, energy, grand_potential,
 //   electrostatic_energy, mu_ev, iterations, converged }
@@ -163,12 +162,18 @@ non-finite potentials, unsupported elements and empty geometries.
 
 ## Potential Scale
 
-| Reference | $\mu$ (eV) |
+| Electrode potential | $\mu$ (eV) |
 |-----------|-----------|
-| SHE (Standard Hydrogen Electrode) | $-4.44$ |
-| +1 V vs SHE | $-3.44$ |
-| -1 V vs SHE | $-5.44$ |
-| Typical scan range | $[-5.5, -3.5]$ |
+| SHE (Standard Hydrogen Electrode) | $4.44$ |
+| +1 V vs SHE | $5.44$ |
+| -1 V vs SHE | $3.44$ |
+| Typical scan range | $[3.5, 5.5]$ |
+
+A metal is neutral near its work function: copper ($\chi = 4.48$ eV) carries
+$-0.01\,e$ at the SHE potential. A molecule is not, because the model is a
+parabola with no gap between the energies to add and to remove an electron:
+water carries about $-1.4\,e$ at the SHE and is neutral at $7.6$ eV. For
+molecules, use the slope (the capacitance) and not the absolute charge.
 
 ---
 

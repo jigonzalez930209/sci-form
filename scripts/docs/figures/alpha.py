@@ -6,6 +6,7 @@ import math
 
 from .kit import (BLUE, DATA, INK, LINE, MUTED, ROSE, SOFT, TEAL, VIOLET, WARM, Canvas, figure, project)
 
+GAMMA_H, GAMMA_O = 0.8203, 1.0898  # Å⁻¹, crates/ff/src/forcefield/reaxff/eem.rs
 MINUS = lambda s: s.replace("-", "−")
 
 
@@ -57,7 +58,7 @@ def eem(c: Canvas):
         c.text(x0 - 12, y0 + s * i + 23, lab[i], size=12.5)
         for j in range(4):
             edge = i == 3 or j == 3
-            t = "0" if i == j == 3 else "1" if edge else "η" if i == j else "J"
+            t = "0" if i == j == 3 else "1" if edge else "2η" if i == j else "J"
             c.rect(x0 + s * j, y0 + s * i, s - 2, s - 2, fill=WARM if edge else BLUE if i == j else TEAL, stroke="none", rx=3, opacity=0.25 if edge else 0.6 if i == j else 0.35)
             c.text(x0 + s * j + 18, y0 + s * i + 23, t, size=13)
     c.text(236, y0 + 80, "·", size=20)
@@ -69,10 +70,10 @@ def eem(c: Canvas):
     c.panel(358, 6, 346, 250, "Shielded Coulomb term J", 3)
     sx, sy = c.plot(400, 58, 286, 134, (0, 5), (0, 20), "distance (Å)", "J (eV/e²)", (0, 1, 2, 3, 4, 5), (0, 10, 20))
     c.line([(sx(r), sy(14.4 / r)) for r in [0.72 + 0.05 * i for i in range(86)]], stroke=MUTED, dash="5 4")
-    c.draw([(sx(r), sy(14.4 / (r ** 3 + 0.955 ** 3) ** (1 / 3))) for r in [0.05 * i for i in range(101)]], TEAL)
+    c.draw([(sx(r), sy(14.4 / (r ** 3 + (GAMMA_O * GAMMA_H) ** -1.5) ** (1 / 3))) for r in [0.05 * i for i in range(101)]], TEAL)
     c.text(sx(1.12), sy(17), "14.4 / r", size=12.5, fill=MUTED, anchor="start")
-    c.text(sx(2.1), sy(9.4), "14.4 / (r³ + γ³)^⅓", size=12.5, fill=TEAL, anchor="start")
-    c.note(543, 246, "γ = 0.96 Å for O–H; J stays finite at r = 0", size=12)
+    c.text(sx(2.1), sy(9.4), "14.4 / (r³ + γ⁻³)^⅓", size=12.5, fill=TEAL, anchor="start")
+    c.note(543, 246, f"γ = {(GAMMA_O * GAMMA_H) ** 0.5:.2f} Å⁻¹ for O–H; J stays finite at r = 0", size=12)
 
 
 @figure("alpha-mlff", 284)
@@ -267,7 +268,7 @@ def cpm(c: Canvas):
     c.note(150, 246, "each atom takes the charge that costs μ")
     c.panel(298, 6, 406, 258, "Water in a dielectric of 78.5: charge against μ", 4)
     lo, hi = d["mu"][0], d["mu"][-1]
-    sx, sy = c.plot(342, 58, 340, 144, (lo, hi), (-6.5, 1.5), "μ (eV)", "charge (e)", (-6, -2, 2, 6, 10), (-6, -4, -2, 0), fx=lambda v: MINUS(str(v)), fy=lambda v: MINUS(str(v)))
+    sx, sy = c.plot(342, 58, 340, 144, (lo, hi), (-4, 1.5), "μ (eV)", "charge (e)", (0, 2, 4, 6, 8, 10), (-4, -3, -2, -1, 0, 1), fx=lambda v: MINUS(str(v)), fy=lambda v: MINUS(str(v)))
     c.line([(342, sy(0)), (682, sy(0))], dash="4 4", sw=1)
     c.draw([(sx(m), sy(q)) for m, q in zip(d["mu"], d["Q"])], INK, 2.6)
     for i, col in ((0, ROSE), (1, BLUE)):
@@ -276,9 +277,13 @@ def cpm(c: Canvas):
     z = lo - d["Q"][0] / C
     c.dot(sx(z), sy(0), 5, WARM)
     c.text(sx(z) - 6, sy(0) - 10, f"neutral at {z:.1f}", size=12, fill=WARM, anchor="end")
-    c.text(sx(-2.2), sy(-5.3), f"total Q, slope C = {C:.2f} e/eV", size=12.5, anchor="start")
-    c.text(sx(-5.6), sy(-0.55), "one H", size=12, fill=BLUE, anchor="start")
-    c.text(sx(-4), sy(-2.9), "O", size=12, fill=ROSE)
+    q0 = d["Q"][0] + C * (4.44 - lo)
+    c.line([(sx(4.44), sy(-4)), (sx(4.44), sy(q0))], stroke=WARM, dash="3 4")
+    c.dot(sx(4.44), sy(q0), 4, WARM)
+    c.text(sx(4.44) + 6, sy(-3.1), "SHE, 4.44", size=12, fill=WARM, anchor="start")
+    c.text(sx(4.7), sy(-3.65), f"total Q, slope C = {C:.2f} e/eV", size=12.5, anchor="start")
+    c.text(sx(0.2), sy(-0.45), "one H", size=12, fill=BLUE, anchor="start")
+    c.text(sx(1.2), sy(-1.95), "O", size=12, fill=ROSE)
     c.note(512, 254, "one linear solve per μ, so every curve is a straight line", size=12)
 
 

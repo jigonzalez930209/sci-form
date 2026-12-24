@@ -647,7 +647,7 @@ finite values, and `max_steps` must be a finite non-negative integer; invalid in
 `converged=False`.
 
 For `elements=[6,6,8]`, `coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3`, the
-measured result is `energy=754.8468205428047 eV`, `rms_gradient=186.31757333819186 eV/Å`,
+measured result is `energy=-268.9365602932347 eV`, `rms_gradient=0.17861426559710183 eV/Å`,
 `n_steps=3`, `converged=False`.
 
 ```python

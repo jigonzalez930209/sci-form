@@ -42,7 +42,7 @@ mod cpm_tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -3.0,
+                mu_ev: 6.0,
                 ..Default::default()
             },
         );
@@ -50,7 +50,7 @@ mod cpm_tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -6.0,
+                mu_ev: 3.0,
                 ..Default::default()
             },
         );
@@ -67,7 +67,7 @@ mod cpm_tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -5.5,
+                mu_ev: 3.5,
                 ..Default::default()
             },
         );
@@ -75,7 +75,7 @@ mod cpm_tests {
             &el,
             &pos,
             &CpmConfig {
-                mu_ev: -3.5,
+                mu_ev: 5.5,
                 ..Default::default()
             },
         );
@@ -93,7 +93,7 @@ mod cpm_tests {
     #[test]
     fn test_cpm_surface_scan() {
         let (el, pos) = water();
-        let surface = compute_cpm_surface(&el, &pos, -5.5, -3.5, 10, 78.5);
+        let surface = compute_cpm_surface(&el, &pos, 3.5, 5.5, 10, 78.5);
         assert_eq!(surface.mu_values.len(), 10);
         assert_eq!(surface.total_charge.len(), 10);
         assert_eq!(surface.capacitance.len(), 10);
@@ -102,7 +102,7 @@ mod cpm_tests {
     #[test]
     fn test_cpm_surface_charge_monotonic() {
         let (el, pos) = ethanol();
-        let surface = compute_cpm_surface(&el, &pos, -5.5, -3.5, 20, 78.5);
+        let surface = compute_cpm_surface(&el, &pos, 3.5, 5.5, 20, 78.5);
         // Q should generally increase with μ
         let first = surface.total_charge[0];
         let last = *surface.total_charge.last().unwrap();

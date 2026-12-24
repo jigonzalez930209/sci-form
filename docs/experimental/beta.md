@@ -293,7 +293,7 @@ projection(diag(2,3)) unchanged, was_psd = true
 
 ---
 
-## Constant Potential Method (core, `beta-cpm` alias)## Constant Potential Method (core, `beta-cpm` alias)
+## Constant Potential Method (core, `beta-cpm` alias)
 
 **Module:** `sci_form::cpm` (core since 2026-10-13, F95 vs LAMMPS electrode/conp)
 
@@ -310,7 +310,7 @@ $$\Omega(\{q_i\}, \mu) = E_\text{elec}(\{q_i\}) - \mu \sum_i q_i$$
 use sci_form::cpm::{compute_cpm_charges_checked, CpmConfig};
 
 let config = CpmConfig {
-    mu_ev: -4.44,      // SHE reference (vs vacuum)
+    mu_ev: 4.44,       // SHE, absolute electrode potential
     dielectric: 78.5,  // water
     ..Default::default()
 };
@@ -327,7 +327,7 @@ external surfaces use the checked path.
 ```typescript
 import { beta_compute_cpm_charges } from 'sci-form-wasm/beta';
 
-const result = JSON.parse(beta_compute_cpm_charges(elements_json, coords_json, -4.44));
+const result = JSON.parse(beta_compute_cpm_charges(elements_json, coords_json, 4.44));
 // { charges, total_charge, energy, grand_potential,
 //   electrostatic_energy, mu_ev, iterations, converged }
 ```
@@ -339,14 +339,14 @@ const result = JSON.parse(beta_compute_cpm_charges(elements_json, coords_json, -
 ```python
 from sci_form.beta import beta_compute_cpm_charges
 
-result = beta_compute_cpm_charges(elements, coords, potential=-4.44)
+result = beta_compute_cpm_charges(elements, coords, potential=4.44)
 print(result.charges, result.total_charge)
 print(result.grand_potential, result.electrostatic_energy)
 print(result.converged, result.iterations)
 ```
 
 The canonical dielectric-aware entry point is
-`sci_form.compute_cpm_charges(elements, coords, mu_ev=-4.44, dielectric=78.5)`.
+`sci_form.compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5)`.
 The beta wrapper uses the water dielectric (78.5) and the same checked solver.
 
 Both beta bindings reject non-3N coordinates, non-finite potentials,

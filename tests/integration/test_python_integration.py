@@ -686,21 +686,21 @@ def test_eht_gradient():
 
     water = [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
     gradient = sci_form.compute_eht_gradient([8, 1, 1], water)
-    assert gradient.energy == pytest.approx(88.8240876834233, abs=1e-6)
-    assert gradient.rms_gradient == pytest.approx(77.92220313638883, abs=1e-6)
-    assert gradient.max_gradient == pytest.approx(148.51309806402924, abs=1e-6)
+    assert gradient.energy == pytest.approx(-163.77986484051672, abs=1e-6)
+    assert gradient.rms_gradient == pytest.approx(1.2457185647786855, abs=1e-6)
+    assert gradient.max_gradient == pytest.approx(2.718012554225879, abs=1e-6)
     flat = [component for vector in gradient.gradients for component in vector]
     assert flat == pytest.approx(
         [
-            2.8421709430404003e-09,
             0.0,
-            -148.51309806402924,
-            -9.947598300641403e-09,
-            -103.83308053718564,
-            74.25654903698842,
-            -4.263256414560601e-09,
-            103.83308053718564,
-            74.25654904125167,
+            0.0,
+            2.718012554225879,
+            0.0,
+            -1.2010296302378265,
+            -1.3590062749813112,
+            0.0,
+            1.2010296302378265,
+            -1.3590062749813112,
         ],
         abs=1e-6,
     )
@@ -721,13 +721,21 @@ def test_eht_gradient():
 
 def test_optimize_geometry_eht():
     result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
-    assert result.energy == pytest.approx(754.8468205428047, rel=1e-10)
+    assert result.energy == pytest.approx(-268.9365602932347, rel=1e-8)
     assert result.n_steps == 3
     assert result.converged is False
-    assert result.rms_gradient == pytest.approx(186.31757333819186, rel=1e-10)
+    assert result.rms_gradient == pytest.approx(0.17861426559710183, rel=1e-4)
     assert len(result.positions) == len(E)
     assert len(result.energies) == 4
     assert all(finite(value) for value in result.energies)
+    # up to 3.4.0 every molecule dissociated on this surface
+    water = sci_form.optimize_geometry_eht(
+        [8, 1, 1], [0.0, 0.0, 0.1173, 0.0, 0.7572, -0.4692, 0.0, -0.7572, -0.4692]
+    )
+    assert water.converged is True
+    o, h1, h2 = water.positions
+    assert math.dist(o, h1) == pytest.approx(0.958, abs=0.05)
+    assert math.dist(o, h2) == pytest.approx(0.958, abs=0.05)
     for kwargs in (
         {"max_steps": 0},
         {"max_steps": -1},
@@ -3319,16 +3327,16 @@ def test_cpm_surface_validation_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     surface = sci_form.compute_cpm_surface([8, 1, 1], water)
     assert len(surface.mu_values) == 10
-    assert surface.mu_values[0] == pytest.approx(-5.5, abs=1e-12)
-    assert surface.mu_values[-1] == pytest.approx(-3.5, abs=1e-12)
-    assert surface.total_charge[0] == pytest.approx(-5.894009398763684, abs=1e-12)
-    assert surface.total_charge[-1] == pytest.approx(-4.991294192938768, abs=1e-12)
+    assert surface.mu_values[0] == pytest.approx(3.5, abs=1e-12)
+    assert surface.mu_values[-1] == pytest.approx(5.5, abs=1e-12)
+    assert surface.total_charge[0] == pytest.approx(-1.8317909725515644, abs=1e-12)
+    assert surface.total_charge[-1] == pytest.approx(-0.9290757667266488, abs=1e-12)
     assert surface.capacitance[0] == pytest.approx(0.45135760291246263, abs=1e-12)
-    assert surface.free_energy[0] == pytest.approx(-38.55433141862916, abs=1e-12)
+    assert surface.free_energy[0] == pytest.approx(-3.7882297477105533, abs=1e-12)
     assert surface.all_converged is True
     for kwargs in [
-        {"mu_min": -3.5, "mu_max": -5.5},
-        {"mu_min": -4.44, "mu_max": -4.44},
+        {"mu_min": 5.5, "mu_max": 3.5},
+        {"mu_min": 4.44, "mu_max": 4.44},
         {"mu_min": float("nan")},
         {"mu_max": float("inf")},
         {"n_points": 1},
@@ -4043,10 +4051,10 @@ def test_beta_cpm_charges_validation_and_canonical_parity():
         pytest.skip("the beta-cpm surface is not built into this wheel")
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
-    canonical = sci_form.compute_cpm_charges([8, 1, 1], water, -4.44)
-    result = beta.beta_compute_cpm_charges([8, 1, 1], water, potential=-4.44)
+    canonical = sci_form.compute_cpm_charges([8, 1, 1], water, 4.44)
+    result = beta.beta_compute_cpm_charges([8, 1, 1], water, potential=4.44)
 
-    assert result.mu_ev == pytest.approx(-4.44)
+    assert result.mu_ev == pytest.approx(4.44)
     assert result.converged is True
     assert result.iterations == 1
     assert result.energy == pytest.approx(result.grand_potential)
@@ -4061,11 +4069,11 @@ def test_beta_cpm_charges_validation_and_canonical_parity():
     assert result.grand_potential == pytest.approx(canonical.grand_potential, abs=1e-12)
 
     default = beta.beta_compute_cpm_charges([8, 1, 1], water)
-    assert default.mu_ev == pytest.approx(-4.44)
-    less_negative = beta.beta_compute_cpm_charges(
-        [8, 1, 1], water, potential=-3.44
+    assert default.mu_ev == pytest.approx(4.44)
+    higher = beta.beta_compute_cpm_charges(
+        [8, 1, 1], water, potential=5.44
     )
-    assert less_negative.total_charge > result.total_charge
+    assert higher.total_charge > result.total_charge
 
     for potential in (float("nan"), float("inf"), float("-inf")):
         with pytest.raises(ValueError):
@@ -4136,7 +4144,7 @@ def test_alpha_reaxff_gradient_validation_and_parity():
 
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     gradient = alpha.alpha_compute_reaxff_gradient([8, 1, 1], water)
-    assert gradient.energy_kcal_mol == pytest.approx(-335.94858902664447, abs=1e-4)
+    assert gradient.energy_kcal_mol == pytest.approx(-280.2010611283648, abs=1e-4)
     assert len(gradient.gradient) == 9
     assert all(math.isfinite(g) for g in gradient.gradient)
     assert abs(sum(gradient.gradient)) < 1e-9
@@ -4154,7 +4162,7 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         0.629, -0.629, -0.629,
     ]
     ch4 = alpha.alpha_compute_reaxff_gradient([6, 1, 1, 1, 1], methane)
-    assert ch4.energy_kcal_mol == pytest.approx(-482.36506343573006, abs=1e-4)
+    assert ch4.energy_kcal_mol == pytest.approx(-532.6255398767214, abs=1e-4)
     assert len(ch4.gradient) == 15
     assert abs(sum(ch4.gradient)) < 1e-9
 
@@ -4188,7 +4196,7 @@ def test_alpha_eem_charges_validation_and_parity():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     result = alpha.alpha_compute_eem_charges([8, 1, 1], water)
     assert result.charges == pytest.approx(
-        [0.7627999533135112, -0.384184910409032, -0.37861504290447945], abs=1e-10
+        [-0.6172195134017743, 0.30870172875843593, 0.30851778464333834], abs=1e-10
     )
     assert result.total_charge == pytest.approx(0.0, abs=1e-12)
     assert len(result.charges) == 3
@@ -4199,7 +4207,7 @@ def test_alpha_eem_charges_validation_and_parity():
     assert h2.total_charge == pytest.approx(0.0, abs=1e-12)
 
     co = alpha.alpha_compute_eem_charges([6, 8], [0.0, 0.0, 0.0, 1.13, 0.0, 0.0])
-    assert co.charges[0] < 0.0 < co.charges[1]
+    assert co.charges[1] < 0.0 < co.charges[0]
     assert co.charges[0] == pytest.approx(-co.charges[1], abs=1e-10)
 
     for elements, coords in [

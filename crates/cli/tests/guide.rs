@@ -991,13 +991,13 @@ fn cpm_reports_charges_and_validates_elements_and_dielectrics() {
     let elements = "[8,1,1]";
     let coords = "[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]";
     let out = Command::new(bin())
-        .args(["cpm", elements, coords, "--mu-ev", "-4.44"])
+        .args(["cpm", elements, coords, "--mu-ev", "4.44"])
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(value["charges"].as_array().unwrap().len(), 3);
-    assert!((value["total_charge"].as_f64().unwrap() + 5.415630).abs() < 1e-5);
+    assert!((value["total_charge"].as_f64().unwrap() + 1.407531).abs() < 1e-5);
     assert!((value["electrostatic_energy"].as_f64().unwrap() + 8.515219).abs() < 1e-5);
     assert_eq!(value["converged"], true);
 

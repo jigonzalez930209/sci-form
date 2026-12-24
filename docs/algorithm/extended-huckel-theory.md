@@ -229,9 +229,21 @@ pub struct IsosurfaceMesh {
 
 ## Gradients and geometry optimization
 
-The EHT surface energy is the sum of the occupied orbital band and the
-nuclear-repulsion term. Its gradient is evaluated by central differences of
-that surface:
+The sum of the occupied orbital energies has no repulsion between atoms, so
+alone it is not a geometry surface. sci-form uses the ASED-MO form of Anderson
+([1974](https://doi.org/10.1063/1.1680898),
+J. Chem. Phys. 62, 1187, 1975):
+
+$$E(R) = \sum_k n_k \varepsilon_k + \sum_{i<j} Z_j\left[\frac{Z_i}{R_{ij}} - \int \frac{\rho_i(r)}{|R_j - r|}\,dr\right]$$
+
+$Z$ are the valence charges and $\rho_i$ is the valence density of the neutral,
+more electronegative atom of the pair, from the Slater exponents of the basis.
+On this surface the Wolfsberg–Helmholz constant falls with the distance,
+$K = 2.25\,e^{-0.13R}$ ($R$ in Å). Orbital energies reported by
+`eht_calculate` keep the constant $K = 1.75$. Nothing is fitted in sci-form:
+2.25 and 0.13 are the constants in common use for ASED-MO.
+
+The gradient is evaluated by central differences of that surface:
 
 <SvgDiagram src="/svg/eht-gradient.svg" alt="EHT gradients by central differences" />
 
@@ -246,14 +258,12 @@ For the PySCF water geometry
 `[0,0,0.1173, 0,0.7572,-0.4692, 0,-0.7572,-0.4692]`:
 
 ```text
-energy       = 88.8240876834233 eV
-rms_gradient = 77.92220313638883 eV/Å
-max_gradient = 148.51309806402924 eV/Å
-Σ gradients  = (5.7e-9, 0.0, 1.4e-8) eV/Å
+energy       = -163.77986484051672 eV
+rms_gradient = 1.2457185647786855 eV/Å
+max_gradient = 2.718012554225879 eV/Å
 ```
 
-The gradient is the derivative of the band-plus-nuclear-repulsion surface, not
-a force; the BFGS optimizer receives its negative.
+The gradient is the derivative of the surface, not a force; the BFGS optimizer receives its negative.
 
 `optimize_geometry_eht` feeds the same gradient to the shared BFGS engine and
 returns the optimized positions, the energy at each step and the convergence
@@ -264,14 +274,30 @@ be in `1..=118`, coordinates exactly `3N` finite values, and non-finite
 gradients/energies abort the run. The command reports `converged` explicitly
 and still exits 0 for a completed non-converged run.
 
-For the C–C–O fixture `elements=[6,6,8]`,
-`coords=[0,0,0, 1.2,0.6,0, 2.4,0.6,0]` and `max_steps=3` (default
-`step_size=0.2`), the optimizer returns `energy=754.8468205428047 eV`,
-`rms_gradient=186.31757333819186 eV/Å`, `n_steps=3` and `converged=false`;
-the energy trajectory is `[976.5078583907841, 844.8270435923398,
-795.8796413095729, 754.8468205428047] eV`.
-Because the EHT surface has no electron-electron repulsion, optimized
-geometries are qualitative; use PM3/xTB or UFF for production structures.
+Bond lengths of the optimized geometries against experiment:
+
+| Bond | EHT (Å) | Experiment (Å) | Error |
+|---|---:|---:|---:|
+| H–H | 0.696 | 0.741 | −6 % |
+| O–H (water) | 0.939 | 0.958 | −2 % |
+| N–H (ammonia) | 1.040 | 1.012 | +3 % |
+| C≡C (ethyne) | 1.222 | 1.203 | +2 % |
+| C=C (ethene) | 1.396 | 1.339 | +4 % |
+| C–C (ethane) | 1.728 | 1.535 | +13 % |
+| C–C (benzene) | 1.482 | 1.397 | +6 % |
+| C=O (formaldehyde) | 1.115 | 1.205 | −7 % |
+| C–O (methanol) | 1.415 | 1.421 | 0 % |
+| F–F | 1.612 | 1.412 | +14 % |
+| C–Cl (chloromethane) | 2.235 | 1.781 | +26 % |
+| C–F (fluoromethane) | dissociates | 1.383 | — |
+
+EHT has no cost for moving charge between atoms, so a polar single bond is too
+weak: in fluoromethane it breaks, and the run still reports `converged`. Angles
+are not reliable either (water opens to 154°). Use PM3, GFN2 or UFF for
+production structures.
+
+Versions up to 3.4.0 added the bare $Z_iZ_j/R$ of the full nuclei to the
+valence energies, and every molecule flew apart.
 
 ---
 

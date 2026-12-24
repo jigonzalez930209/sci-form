@@ -17,7 +17,7 @@
 //! `tests/alpha_reaxff_validation.rs`.
 
 use super::bond_order::{overcoordination_factor, pair_rules, valence_bond_order, ComponentRule};
-use super::eem::{default_eem_params, solve_eem_with_inverse};
+use super::eem::{default_eem_params, shielded_coulomb, solve_eem_with_inverse};
 use super::params::{ReaxffAtomParams, ReaxffParams};
 use super::taper::{taper_derivative, taper_function};
 
@@ -387,10 +387,7 @@ pub fn compute_reaxff_gradient_analytic(
                 + dtap * e_coul;
 
             // EEM charge response: dq = -A⁻¹ dA q.
-            let gamma_ij = (eem_params[i].gamma + eem_params[j].gamma) / 2.0;
-            let shielded = 1.0 / (r.powi(3) + gamma_ij.powi(3)).powf(1.0 / 3.0);
-            let coulomb = 14.4 * shielded;
-            let d_coulomb = -coulomb * r * r / (r.powi(3) + gamma_ij.powi(3));
+            let (_, d_coulomb) = shielded_coulomb(&eem_params[i], &eem_params[j], r);
             let d_q = -d_coulomb * (q_aug[j] * inverse.column(i) + q_aug[i] * inverse.column(j));
             let mut charge_response = 0.0;
             for k in 0..n {

@@ -199,17 +199,17 @@ The deprecated alias is `reaxff_gradient`.
 | System | Atoms | Energy (kcal/mol) | Gradient components | Sum of components |
 |---|---:|---:|---:|---:|
 | H₂ (0.74 Å) | 2 | −146.205 | 6 | 0.0 |
-| Water | 3 | −335.949 | 9 | −1.1e-13 |
-| Methane | 5 | −482.365 | 15 | −2.8e-14 |
+| Water | 3 | −280.201 | 9 | 1.4e-13 |
+| Methane | 5 | −532.626 | 15 | 5.7e-14 |
 
 The near-zero sum is Newton's third law for an isolated molecule.
 
 The companion `alpha_compute_reaxff_energy` returns the component breakdown
 `{bonded, coulomb, van_der_waals, total}`. Its `total` matches the analytical
-gradient energy exactly (water −335.948589, H₂ −146.205332, methane
-−482.365063 kcal/mol) because both use the over-coordinated pair bond orders
+gradient energy exactly (water −280.201061, H₂ −146.205332, methane
+−532.625540 kcal/mol) because both use the over-coordinated pair bond orders
 and the same shielded non-bonded terms. The components for water are
-`bonded=-311.425851`, `coulomb=-161.453765`, `van_der_waals=136.931027`.
+`bonded=-311.425851`, `coulomb=-105.706238`, `van_der_waals=136.931027`.
 
 ### Parallelization
 
@@ -225,8 +225,8 @@ differences and uses the cached EEM inverse for the charge response.
 
 Electronegativity-equalization charges minimize
 
-$$E_q = \sum_i \left(\chi_i q_i + \frac12 \eta_i q_i^2\right)
-+ \sum_{i<j} \frac{q_i q_j}{(r_{ij}^3+\gamma_{ij}^3)^{1/3}}$$
+$$E_q = \sum_i \left(\chi_i q_i + \eta_i q_i^2\right)
++ \sum_{i<j} \frac{14.4\, q_i q_j}{\left(r_{ij}^3+(\gamma_i\gamma_j)^{-3/2}\right)^{1/3}}$$
 
 subject to $\sum_i q_i = Q_\text{total}$ (the bindings use $Q=0$). The
 Lagrange-multiplier system is solved by LU factorization.
@@ -275,21 +275,16 @@ element-specific parameters; other valid elements use the generic
 
 | System | Charges (e) | Total |
 |---|---|---:|
-| Water | +0.762800, −0.384185, −0.378615 | −2.2e-16 |
+| Water | −0.617220, +0.308702, +0.308518 | 0.0 |
 | H₂ (0.74 Å) | 0.0, 0.0 | 0.0 |
-| CO (1.13 Å) | −0.414192, +0.414192 | 0.0 |
-| FeH (1.5 Å, generic Fe) | +0.840952, −0.840952 | 0.0 |
+| CO (1.13 Å) | +0.271660, −0.271660 | 0.0 |
+| FeH (1.5 Å, generic Fe) | −0.078131, +0.078131 | 0.0 |
 
 H₂ is symmetric and neutral, and every total is zero.
 
-::: warning Known defect: the signs are not physical
-The table is what 3.4.0 returns. Oxygen in water should be negative and comes
-out positive, and the same happens in CO and in O–H groups. The diagonal of the
-matrix uses $\eta$ where the ReaxFF parameters expect $2\eta$, so the matrix
-is not positive definite and the solution is not a minimum of the energy. Do
-not use these charges as physical partial charges; use Gasteiger, EEQ or GFN2
-charges instead.
-:::
+The parameters follow the ReaxFF convention: the hardness term is $\eta q^2$, so
+the diagonal of the matrix is $2\eta$, and $\gamma$ is in Å⁻¹. Versions up to
+3.4.0 used $\eta$ and $\gamma^3$, which gave oxygen a positive charge.
 
 ---
 
