@@ -22,6 +22,16 @@ pub struct EemAtomParams {
     pub gamma: f64,
 }
 
+/// Solution of the augmented EEM system.
+pub struct EemSolution {
+    /// Atomic partial charges (e).
+    pub charges: Vec<f64>,
+    /// Inverse of the `(n+1) × (n+1)` augmented system.
+    pub inverse: DMatrix<f64>,
+    /// Full solution vector `[q; μ]` (the last entry is the Lagrange multiplier).
+    pub augmented: DVector<f64>,
+}
+
 /// Shielded Coulomb energy of two unit charges (eV) and its radial derivative
 /// (eV/Å): `14.4 / (r³ + (γ_i γ_j)^(−3/2))^(1/3)`, tapered to zero at `cutoff`.
 pub(super) fn shielded_coulomb(
@@ -57,6 +67,41 @@ pub fn solve_eem(
     atom_params: &[EemAtomParams],
     total_charge: f64,
 ) -> Result<Vec<f64>, String> {
+    check_input(positions_flat, atom_params, total_charge)?;
+    let system = charge_matrix(positions_flat, atom_params, None).lu();
+    solve_charges(&system, atom_params, total_charge)
+}
+
+/// Solve EEM and also return the inverse of the augmented system matrix.
+///
+/// Differentiating `A q = b` gives `dq = -A⁻¹ (dA) q`, so the inverse gives the
+/// response of the charges to every displacement.
+pub fn solve_eem_with_inverse(
+    positions_flat: &[f64],
+    atom_params: &[EemAtomParams],
+    total_charge: f64,
+) -> Result<EemSolution, String> {
+    check_input(positions_flat, atom_params, total_charge)?;
+    let inverse = charge_matrix(positions_flat, atom_params, None)
+        .try_inverse()
+        .ok_or("EEM linear system is singular")?;
+    let augmented = &inverse * right_hand_side(atom_params, total_charge);
+    Ok(EemSolution {
+        charges: augmented
+            .rows(0, atom_params.len())
+            .iter()
+            .copied()
+            .collect(),
+        inverse,
+        augmented,
+    })
+}
+
+fn check_input(
+    positions_flat: &[f64],
+    atom_params: &[EemAtomParams],
+    total_charge: f64,
+) -> Result<(), String> {
     let n = atom_params.len();
     if n == 0 {
         return Err("EEM requires at least one atom".into());
@@ -83,9 +128,7 @@ pub fn solve_eem(
             ));
         }
     }
-
-    let system = charge_matrix(positions_flat, atom_params, None).lu();
-    solve_charges(&system, atom_params, total_charge)
+    Ok(())
 }
 
 /// Augmented system `[J 1; 1 0]` whose solution is `[q; μ]`.
@@ -100,7 +143,7 @@ pub(super) fn charge_matrix(
         // d²(η q²)/dq²
         a[(i, i)] = 2.0 * atoms[i].eta;
         for j in (i + 1)..n {
-            let r = super::energy::distance(x, i, j);
+            let r = super::model::energy::distance(x, i, j);
             let (coulomb, _) = shielded_coulomb(&atoms[i], &atoms[j], r, cutoff);
             a[(i, j)] = coulomb;
             a[(j, i)] = coulomb;
@@ -116,19 +159,15 @@ pub(super) fn solve_charges(
     atoms: &[EemAtomParams],
     total_charge: f64,
 ) -> Result<Vec<f64>, String> {
-    let n = atoms.len();
-    let rhs = DVector::from_fn(
-        n + 1,
-        |i, _| {
-            if i < n {
-                -atoms[i].chi
-            } else {
-                total_charge
-            }
-        },
-    );
-    let solution = system.solve(&rhs).ok_or("EEM linear system is singular")?;
-    Ok(solution.rows(0, n).iter().copied().collect())
+    let solution = system
+        .solve(&right_hand_side(atoms, total_charge))
+        .ok_or("EEM linear system is singular")?;
+    Ok(solution.rows(0, atoms.len()).iter().copied().collect())
+}
+
+fn right_hand_side(atoms: &[EemAtomParams], total_charge: f64) -> DVector<f64> {
+    let chi = atoms.iter().map(|atom| -atom.chi);
+    DVector::from_iterator(atoms.len() + 1, chi.chain([total_charge]))
 }
 
 /// Default EEM parameters for common elements.

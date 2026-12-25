@@ -62,7 +62,7 @@ This document records all physical, mathematical, GPU, and test-coverage limitat
     - Docstrings and `tests/alpha_mlff_validation.rs:8` claim analytical backprop forces, yet `compute_mlff_forces` ignores `_aevs` and runs 6N central finite differences (`step = 1e-4 Å`).
     - AEVs are species-agnostic (ignore `elements`), and no trained weights exist.
 
-12. **ReaxFF (`crates/ff/src/forcefield/reaxff/`)** — fixed after 3.4.0
+12. **ReaxFF (`crates/ff/src/forcefield/reaxff/`)** — fixed in 3.5.0
     - The simplified model (Lennard-Jones instead of shielded Morse, missing lone-pair, torsion, conjugation, penalty and hydrogen-bond terms) left a false barrier of about 340 kcal/mol when O–H of water was stretched.
     - It is now the full expression; every term agrees with LAMMPS to 7e-7 kcal/mol on 67 geometries. Only C, H and O have parameters.
 

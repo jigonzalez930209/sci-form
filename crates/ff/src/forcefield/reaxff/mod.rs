@@ -7,26 +7,41 @@
 //!
 //! # Modules
 //!
-//! - [`energy`] — energy terms, charges and analytical gradient
-//! - [`bond_order`] — bond orders from distances, with their corrections
+//! - [`model`] — energy terms, charges, gradient, bond orders and parameters
+//!   (C/H/O built in, others from a file)
+//! - [`builtin`] — evaluation with the built-in parameters, H/C/N/O
 //! - [`eem`] — electronegativity equalization charges
-//! - [`params`] — parameters of the energy terms (C/H/O built in)
 //! - [`ffield`] — `ffield.reax.*` parser
 //! - [`taper`] — smooth cutoff
 //!
+//! `analytic`, `bond_order`, `energy`, `gradients`, `nonbonded` and `params` are
+//! the simplified model of 3.4.0. They are deprecated and keep their signatures.
+//!
 //! `alpha-reaxff` survives as a no-op feature alias.
 
+pub mod analytic;
 pub mod bond_order;
-mod bonded;
-mod dual;
+pub mod builtin;
 pub mod eem;
 pub mod energy;
 pub mod ffield;
-mod nonbonded;
+pub mod gradients;
+pub mod model;
+pub mod nonbonded;
 pub mod params;
 pub mod taper;
 
-pub use bond_order::compute_bond_orders;
-pub use energy::{compute_reaxff_energy, compute_reaxff_gradient, ReaxffEnergy};
+pub use builtin::{evaluate_builtin, BuiltinEvaluation};
 pub use ffield::{Ffield, FfieldAtom, FfieldRecord};
+pub use model::{
+    compute_reaxff_energy, compute_reaxff_energy_and_gradient, ReaxffForceField, ReaxffTerms,
+};
+
+#[allow(deprecated)]
+pub use bond_order::compute_bond_orders;
+#[allow(deprecated)]
+pub use energy::ReaxffEnergy;
+#[allow(deprecated)]
+pub use gradients::compute_reaxff_gradient;
+#[allow(deprecated)]
 pub use params::ReaxffParams;

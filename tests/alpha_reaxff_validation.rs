@@ -5,7 +5,8 @@
 
 use sci_form::forcefield::reaxff::eem::{default_eem_params, solve_eem};
 use sci_form::forcefield::reaxff::{
-    compute_bond_orders, compute_reaxff_energy, compute_reaxff_gradient, ReaxffParams,
+    compute_reaxff_energy, compute_reaxff_energy_and_gradient, model::compute_bond_orders,
+    ReaxffForceField,
 };
 use std::collections::BTreeMap;
 
@@ -52,7 +53,7 @@ impl Worst {
 /// F78: every energy term, the charges and the bond orders match LAMMPS.
 #[test]
 fn f78_reaxff_matches_lammps() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     let systems = references();
     assert!(systems.len() >= 60, "only {} systems", systems.len());
     let mut terms: BTreeMap<&str, Worst> = BTreeMap::new();
@@ -109,10 +110,11 @@ fn f78_reaxff_matches_lammps() {
 /// charge equations use slightly different constants), hence the tolerance.
 #[test]
 fn f78_reaxff_forces_match_lammps() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     let mut worst = Worst::default();
     for s in &references() {
-        let (_, gradient) = compute_reaxff_gradient(&s.coords, &s.elements, &params).unwrap();
+        let (_, gradient) =
+            compute_reaxff_energy_and_gradient(&s.coords, &s.elements, &params).unwrap();
         for (k, (g, f)) in gradient.iter().zip(&s.forces).enumerate() {
             worst.see(-g, *f, || format!("{} atom {}", s.name, k / 3));
         }
@@ -124,10 +126,11 @@ fn f78_reaxff_forces_match_lammps() {
 /// The gradient is the derivative of the energy, charges included.
 #[test]
 fn reaxff_gradient_is_the_derivative_of_the_energy() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     let mut worst = Worst::default();
     for s in &references() {
-        let (_, gradient) = compute_reaxff_gradient(&s.coords, &s.elements, &params).unwrap();
+        let (_, gradient) =
+            compute_reaxff_energy_and_gradient(&s.coords, &s.elements, &params).unwrap();
         for k in 0..s.coords.len() {
             let energy = |step: f64| {
                 let mut moved = s.coords.clone();
@@ -152,7 +155,7 @@ fn reaxff_gradient_is_the_derivative_of_the_energy() {
 /// separated fragments: no barrier on the way.
 #[test]
 fn reaxff_water_dissociates_without_a_barrier() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     let angle = 104.5f64.to_radians();
     let energy = |r: f64| {
         let coords = [
@@ -183,7 +186,7 @@ fn reaxff_water_dissociates_without_a_barrier() {
 /// continuous where the coordination crosses the valence.
 #[test]
 fn reaxff_energy_is_independent_of_atom_order_and_continuous() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     let methane = |r: f64, carbon: usize| {
         let d = r / 3.0f64.sqrt();
         let mut elements = vec![1u8; 4];
@@ -216,9 +219,9 @@ fn reaxff_energy_is_independent_of_atom_order_and_continuous() {
 /// Translation and rotation leave no net force or torque.
 #[test]
 fn reaxff_gradient_has_no_net_force_or_torque() {
-    let params = ReaxffParams::cho();
+    let params = ReaxffForceField::cho();
     for s in &references() {
-        let (_, g) = compute_reaxff_gradient(&s.coords, &s.elements, &params).unwrap();
+        let (_, g) = compute_reaxff_energy_and_gradient(&s.coords, &s.elements, &params).unwrap();
         for d in 0..3 {
             let (a, b) = ((d + 1) % 3, (d + 2) % 3);
             let force: f64 = g.iter().skip(d).step_by(3).sum();
@@ -234,8 +237,9 @@ fn reaxff_gradient_has_no_net_force_or_torque() {
 /// Invalid geometries and elements without parameters are rejected.
 #[test]
 fn reaxff_rejects_invalid_inputs() {
-    let params = ReaxffParams::cho();
-    let error = |x: &[f64], z: &[u8]| compute_reaxff_gradient(x, z, &params).unwrap_err();
+    let params = ReaxffForceField::cho();
+    let error =
+        |x: &[f64], z: &[u8]| compute_reaxff_energy_and_gradient(x, z, &params).unwrap_err();
     assert!(error(&[], &[]).contains("at least one atom"));
     assert!(error(&[0.0, 0.0, 0.0, 0.74, 0.0], &[1, 1]).contains("positions length"));
     assert!(error(&[0.0, 0.0, 0.0, f64::NAN, 0.0, 0.0], &[1, 1]).contains("finite"));

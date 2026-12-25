@@ -6,7 +6,11 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
-## Unreleased
+## v3.5.0 - 2026-12-25 - ReaxFF, CPM and EHT against references
+
+Code written for 3.4.0 still compiles and runs: no public Rust function, type or field was
+removed or changed, and Python, WASM and the CLI take the same arguments. The numbers
+listed below change because the old ones were wrong.
 
 ### Behaviour changes
 
@@ -20,16 +24,15 @@ human-written changelog for the repository.
   -237.06 kcal/mol; methane: -463.16). The GSM `reaxff` backend uses the same energy.
 - The GSM `reaxff` backend works in every build. It was behind a feature that no package
   turned on, so it always answered that the build did not enable it.
-- ReaxFF no longer accepts nitrogen: its parameters did not come from a published set.
-- ReaxFF, Rust API: use `compute_reaxff_energy`, `compute_reaxff_gradient` and
-  `ReaxffParams::cho` or `from_ffield`. The modules `analytic`, `gradients` and
-  `nonbonded`, `compute_bonded_energy`, `compute_bond_orders_pairs`,
-  `solve_eem_with_inverse` and the public fields of `ReaxffParams` are removed;
-  `compute_bond_orders` takes elements and returns the list of bonds.
+- ReaxFF has no published nitrogen parameters. In Python and WASM a molecule with
+  nitrogen still works, with the simplified model of 3.4.0: the result says so in `model`
+  and Python gives a `UserWarning`. The GSM `reaxff` backend covers C/H/O only; a build of
+  `sci-form-dynamics` with its `alpha-reaxff` feature used to accept nitrogen too.
 - CPM: μ is the absolute electrode potential, with the SHE at +4.44 eV. The
   default was -4.44, the energy of the electron, which gave water a charge of
   -5.4 e. The default is now 4.44 and the default scan 3.5 to 5.5 eV. A negative
-  potential is an error that gives the value to use.
+  potential is read as the energy of the electron, so -4.44 gives the result of 4.44 and a
+  scan from -5.5 to -3.5 that of 3.5 to 5.5. The result has the absolute values.
 - CPM: the coupling is between Gaussian charges and the hardness is IP - EA (it was
   half of it; oxygen also had the electronegativity of chlorine). With the
   electrode model of LAMMPS `electrode/conp` the plate charges of a graphene bilayer
@@ -48,13 +51,21 @@ human-written changelog for the repository.
   ten flat steps in a row. One flat step used to end the run with large forces:
   20 of 96 perturbed starts of four molecules failed, and now none does.
 
+### Deprecated
+
+- ReaxFF, Rust API: `ReaxffParams`, `ReaxffEnergy`, `compute_reaxff_gradient` and the
+  modules `analytic`, `bond_order`, `energy`, `gradients`, `nonbonded` and `params` are the
+  simplified model of 3.4.0, with the corrected charges. Use `ReaxffForceField::cho` or
+  `from_ffield` with `compute_reaxff_energy` or `compute_reaxff_energy_and_gradient`.
+
 ### Added
 
 - CPM `molecular` mode in Rust, Python, WASM and the CLI (`--molecular`): a molecule
   stays neutral between its PM3 HOMO and LUMO, so water has no charge at the SHE.
   `compute_cpm_charges_in_window` takes measured levels, and
   `compute_cpm_charges_with_parameters` takes a hardness for each atom.
-- `alpha_compute_reaxff_energy` also returns every energy term (`terms`) and the charges.
+- `alpha_compute_reaxff_energy` also returns every energy term (`terms`), the charges and the
+  `model`.
 - `scripts/validation/fit_eht_surface.py` reproduces the fit of the EHT surface.
 
 ### Documentation

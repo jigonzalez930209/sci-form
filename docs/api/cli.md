@@ -2438,7 +2438,7 @@ sci-form cpm [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `-m, --mu-ev <F>` | `4.44` | Absolute electrode potential in eV (SHE: 4.44; finite, ≥ 0) |
+| `-m, --mu-ev <F>` | `4.44` | Absolute electrode potential in eV (SHE: 4.44). A negative value is the energy of the electron: -4.44 is the same as 4.44 |
 | `-d, --dielectric <F>` | `78.5` | Solvent dielectric constant (≥ 1) |
 | `--molecular` | off | Keep the molecule neutral between its PM3 frontier levels |
 

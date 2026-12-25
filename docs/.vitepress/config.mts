@@ -328,6 +328,7 @@ export default defineConfig({
         {
           text: 'Releasing',
           items: [
+            { text: 'v3.5.0 Release Checklist', link: '/release-checklist-3.5' },
             { text: 'v3.4.0 Release Checklist', link: '/release-checklist-3.4' },
             { text: 'v2.0.0 Release Checklist', link: '/release-checklist-2.0' },
             { text: 'v1.0.0 Release Checklist', link: '/release-checklist-1.0' },

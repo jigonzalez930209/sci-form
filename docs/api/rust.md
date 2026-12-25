@@ -23,11 +23,11 @@
 
 ```toml
 [dependencies]
-sci-form = "3.4"
+sci-form = "3.5"
 # For parallel batch processing:
-sci-form = { version = "3.4", features = ["parallel"] }
+sci-form = { version = "3.5", features = ["parallel"] }
 # GPU acceleration:
-sci-form = { version = "3.4", features = ["experimental-gpu"] }
+sci-form = { version = "3.5", features = ["experimental-gpu"] }
 ```
 
 ---

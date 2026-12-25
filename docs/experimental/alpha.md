@@ -167,8 +167,10 @@ full expression of Chenoweth, van Duin and Goddard (*J. Phys. Chem. A* **2008**,
 | Shielded Morse van der Waals, for all pairs | `van_der_waals` |
 | Shielded Coulomb and charging energy of the atoms | `coulomb`, `polarization` |
 
-Only C, H and O have parameters; any other element, nitrogen included, is an error.
-`ReaxffParams::from_ffield` reads another `ffield.reax.*` file with elements up to Ne
+Only C, H and O have published parameters. In Python and WASM a molecule with nitrogen
+uses the simplified model of 3.4.0 instead: `model` is then `simplified-chon`, Python also
+gives a `UserWarning`, and the energies are qualitative and cannot be compared with
+those of C/H/O molecules. Other elements are an error. `ReaxffForceField::from_ffield` reads another `ffield.reax.*` file with elements up to Ne
 (Rust only; the terms are checked against LAMMPS with the C/H/O file).
 
 The zero of energy is isolated neutral atoms. The parameters were fitted for
@@ -178,15 +180,17 @@ chemistry.
 ### Rust
 
 ```rust
-use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
+use sci_form::forcefield::reaxff::{compute_reaxff_energy_and_gradient, ReaxffForceField};
 
 let (energy, grad) =
-    compute_reaxff_gradient(&coords_flat, &elements, &ReaxffParams::cho())?;
-println!("ReaxFF energy: {:.4} kcal/mol", energy);
+    compute_reaxff_energy_and_gradient(&coords_flat, &elements, &ReaxffForceField::cho())?;
+println!("ReaxFF energy: {:.4} kcal/mol", energy.total());
 // grad: [∂E/∂x0, ∂E/∂y0, ∂E/∂z0, ...] in kcal/(mol·Å)
 ```
 
-`compute_reaxff_energy` returns every term and the charges. Both reject an empty
+`compute_reaxff_energy` leaves out the gradient. `ReaxffParams`,
+`compute_reaxff_gradient` and the rest of the 3.4 API still compile. They are the old
+simplified model and are deprecated. All of them reject an empty
 geometry, non-3N or non-finite coordinates, coincident atoms and elements without
 parameters.
 
@@ -222,7 +226,7 @@ The deprecated alias is `reaxff_gradient`.
 The near-zero sum is Newton's third law for an isolated molecule.
 
 The companion `alpha_compute_reaxff_energy` returns
-`{bonded, coulomb, van_der_waals, total, terms, charges}`. `bonded` adds the terms that
+`{bonded, coulomb, van_der_waals, total, terms, charges, model}`. `bonded` adds the terms that
 depend on bond orders and the hydrogen bonds; `coulomb` includes the charging energy of
 the atoms; `terms` has each term by name. For water: `bonded=-314.993`,
 `coulomb=-19.328`, `van_der_waals=97.259`, charge of O −0.525 e.
@@ -1349,15 +1353,15 @@ accumulated coordinate is 0.37784954214178074 Å.
 
 ```toml
 [dependencies]
-sci-form = { version = "3.4", features = ["alpha-dft", "alpha-mlff"] }
+sci-form = { version = "3.5", features = ["alpha-dft", "alpha-mlff"] }
 
 # All still-gated alpha modules:
-sci-form = { version = "3.4", features = [
+sci-form = { version = "3.5", features = [
     "alpha-dft", "alpha-mlff", "alpha-reaction-dynamics"
 ] }
 
 # Alpha + parallelization:
-sci-form = { version = "3.4", features = ["alpha-mlff", "parallel"] }
+sci-form = { version = "3.5", features = ["alpha-mlff", "parallel"] }
 ```
 
 The old `alpha-gsm`, `alpha-kinetics`, `alpha-periodic-linear`,

@@ -31,7 +31,9 @@ Extends charge and electronic property calculations by coupling the molecule to 
 $\mu$ is the absolute **electrode potential** in eV: it rises with the voltage,
 a higher value removes electrons, and the SHE is at $+4.44$. It is not the
 energy of the electron, which has the opposite sign. Up to 3.4.0 the default and
-these pages used $-4.44$. The checked entry points now reject a negative $\mu$.
+these pages used $-4.44$. A negative $\mu$ is still accepted
+and read as that energy: $-4.44$ gives the result of $4.44$, and the result carries
+the value on the absolute scale.
 :::
 
 ---

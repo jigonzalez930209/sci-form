@@ -694,8 +694,8 @@ fn backend_raw_energy(
             ))
         }
         GsmEnergyBackend::Reaxff => {
-            use crate::forcefield::reaxff::{compute_reaxff_energy, ReaxffParams};
-            let total = compute_reaxff_energy(coords, elements, &ReaxffParams::cho())?.total();
+            use crate::forcefield::reaxff::{compute_reaxff_energy, ReaxffForceField};
+            let total = compute_reaxff_energy(coords, elements, &ReaxffForceField::cho())?.total();
             Ok((total, "kcal/mol", total, None))
         }
     }

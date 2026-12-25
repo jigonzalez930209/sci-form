@@ -3,9 +3,7 @@
 //! Scans the electrochemical potential μ to compute Q(μ), Ω(μ),
 //! and capacitance C(μ) = ∂Q/∂μ curves.
 
-use super::grand_potential::{
-    compute_cpm_charges, compute_cpm_charges_checked, CpmConfig, CpmResult,
-};
+use super::grand_potential::{charges_at, compute_cpm_charges_checked, CpmConfig, CpmResult};
 
 /// Electrochemical surface from a μ scan.
 #[derive(Debug, Clone)]
@@ -36,11 +34,6 @@ pub fn validate_cpm_surface_params(
     if !mu_min.is_finite() || !mu_max.is_finite() {
         return Err(format!(
             "mu window must be finite (got mu_min={mu_min}, mu_max={mu_max})"
-        ));
-    }
-    if mu_min < 0.0 {
-        return Err(format!(
-            "mu is the absolute electrode potential (SHE = +4.44 eV) and cannot be negative; got mu_min={mu_min}"
         ));
     }
     if mu_max <= mu_min {
@@ -82,7 +75,21 @@ pub fn compute_cpm_surface_checked(
     ))
 }
 
+/// Potential window on the absolute scale, in rising order. A window with no
+/// positive potential is in energies of the electron (−5.5 to −3.5 eV was the
+/// default up to 3.4.0): see [`CpmConfig::with_absolute_potential`].
+pub(super) fn absolute_window(mu_min: f64, mu_max: f64) -> (f64, f64) {
+    if mu_min < 0.0 && mu_max <= 0.0 {
+        (-mu_max, -mu_min)
+    } else {
+        (mu_min, mu_max)
+    }
+}
+
 /// Compute electrochemical surface by scanning μ.
+///
+/// `mu_values` in the result are on the absolute scale, also when the window is
+/// given as energies of the electron.
 pub fn compute_cpm_surface(
     elements: &[u8],
     positions: &[[f64; 3]],
@@ -91,13 +98,14 @@ pub fn compute_cpm_surface(
     n_points: usize,
     dielectric: f64,
 ) -> CpmSurface {
+    let (mu_min, mu_max) = absolute_window(mu_min, mu_max);
     scan(mu_min, mu_max, n_points, |mu_ev| {
         let config = CpmConfig {
             mu_ev,
             dielectric,
             ..Default::default()
         };
-        compute_cpm_charges(elements, positions, &config)
+        charges_at(elements, positions, &config)
     })
 }
 

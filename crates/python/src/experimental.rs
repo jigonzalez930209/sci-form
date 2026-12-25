@@ -327,6 +327,9 @@ mod cpm_py {
 
     /// Compute CPM charges at a given electrode potential (eV, SHE = 4.44).
     ///
+    /// A negative potential is read as the energy of the electron (-4.44 for the SHE,
+    /// the convention up to 3.4.0); the result has it on the absolute scale.
+    ///
     /// With ``molecular=True`` the system keeps its electrons between its PM3
     /// frontier levels; the default is the gapless model of an electrode.
     #[pyfunction]

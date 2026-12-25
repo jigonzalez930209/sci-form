@@ -5,7 +5,7 @@
 //! The resulting [`Ffield`] keeps the raw published values (typed by section)
 //! so future energy terms can consume them without re-reading the file.
 //!
-//! This is a syntactic parser; [`super::ReaxffParams::from_ffield`] turns the
+//! This is a syntactic parser; [`super::ReaxffForceField::from_ffield`] turns the
 //! values into the constants of the energy terms.
 
 use std::path::Path;
@@ -235,7 +235,7 @@ mod tests {
 
     #[test]
     fn parses_the_built_in_force_field() {
-        let ffield = Ffield::parse(include_str!("ffield_cho.dat")).unwrap();
+        let ffield = Ffield::parse(include_str!("model/ffield_cho.dat")).unwrap();
         assert_eq!(ffield.general.len(), 39);
         let symbols: Vec<_> = ffield.atoms.iter().map(|a| a.symbol.as_str()).collect();
         assert_eq!(symbols, ["C", "H", "O"]);

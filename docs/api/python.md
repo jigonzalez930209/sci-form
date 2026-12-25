@@ -2297,7 +2297,8 @@ def compute_cpm_surface(elements, coords, mu_min=3.5, mu_max=5.5, n_points=10,
                         dielectric=78.5, molecular=False)
 ```
 
-`mu_ev` is the absolute electrode potential in eV (SHE 4.44, never negative). With
+`mu_ev` is the absolute electrode potential in eV (SHE 4.44). A negative value is read as the energy of the
+electron, the convention up to 3.4.0 (-4.44 is 4.44). With
 `molecular=True` the system stays neutral between its PM3 HOMO and LUMO; the default has no gap,
 as an electrode. See [constant potential method](/experimental/cpm).
 

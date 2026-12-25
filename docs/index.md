@@ -4,7 +4,7 @@ layout: home
 hero:
   name: sci-form
   text: Computational Chemistry in Rust
-  tagline: Conformer generation, EHT, PM3, GFN-xTB, UV-Vis sTDA, IR, NMR, ML properties, force fields — Rust, Python, TypeScript, CLI (v3.4.0)
+  tagline: Conformer generation, EHT, PM3, GFN-xTB, UV-Vis sTDA, IR, NMR, ML properties, force fields — Rust, Python, TypeScript, CLI (v3.5.0)
   image:
     src: /logo.svg
     alt: sci-form

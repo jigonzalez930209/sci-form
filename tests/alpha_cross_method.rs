@@ -155,12 +155,14 @@ fn h2_equilibrium_more_stable_than_stretched() {
     );
 
     // ReaxFF
-    use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
-    let params = ReaxffParams::cho();
-    let (e_eq, _) =
-        compute_reaxff_gradient(&[0.0, 0.0, 0.0, 0.74, 0.0, 0.0], &elements, &params).unwrap();
-    let (e_str, _) =
-        compute_reaxff_gradient(&[0.0, 0.0, 0.0, 3.0, 0.0, 0.0], &elements, &params).unwrap();
+    use sci_form::forcefield::reaxff::{compute_reaxff_energy, ReaxffForceField};
+    let params = ReaxffForceField::cho();
+    let energy = |r: f64| {
+        compute_reaxff_energy(&[0.0, 0.0, 0.0, r, 0.0, 0.0], &elements, &params)
+            .unwrap()
+            .total()
+    };
+    let (e_eq, e_str) = (energy(0.74), energy(3.0));
 
     assert!(
         e_eq < e_str,

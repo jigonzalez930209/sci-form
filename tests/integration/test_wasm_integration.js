@@ -3438,7 +3438,8 @@ test('CPM surface and GIAO NMR validate controls', () => {
   assert(Math.abs(molecule.total_charge) < 1e-9, 'a molecule is neutral inside its gap');
   const window = JSON.parse(wasm.compute_cpm_surface('[8,1,1]', water, 3.5, 15.5, 25, 78.5, true));
   assert(Math.abs(window.total_charge[0]) < 1e-9 && window.total_charge[24] > 0.1, 'molecular scan');
-  assert(/use 4.44/.test(JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, -4.44, 78.5)).error), 'old sign');
+  const [oldSign, newSign] = [-4.44, 4.44].map((mu) => JSON.parse(wasm.compute_cpm_charges('[8,1,1]', water, mu, 78.5)));
+  assert(!oldSign.error && oldSign.total_charge === newSign.total_charge, 'the sign of 3.4.0 is accepted');
   for (const args of [
     ['[8,1,1]', water, 5.5, 3.5, 10, 78.5],
     ['[8,1,1]', water, 4.44, 4.44, 10, 78.5],
@@ -4287,6 +4288,10 @@ test('Alpha ReaxFF gradient matches analytical reference and validates input', (
   );
   const terms = Object.values(breakdown.terms);
   assert(terms.length === 12, 'twelve energy terms');
+  assert(breakdown.model === 'reaxff-cho', 'full model for C/H/O');
+  const ammonia = '[0,0,0.1162,0,0.9397,-0.2711,0.8138,-0.4699,-0.2711,-0.8138,-0.4699,-0.2711]';
+  const nitrogen = JSON.parse(alpha.alpha_compute_reaxff_energy('[7,1,1,1]', ammonia));
+  assert(nitrogen.model === 'simplified-chon' && Number.isFinite(nitrogen.total), 'nitrogen still works');
   assert(Math.abs(terms.reduce((a, b) => a + b, 0) - breakdown.total) < 1e-9, 'terms add up');
   assert(Math.abs(breakdown.charges[0] + 0.5251510555964243) < 1e-9, 'oxygen charge');
   assert(

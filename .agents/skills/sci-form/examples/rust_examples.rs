@@ -9,7 +9,7 @@ use sci_form::dft::ks_fock::{solve_ks_dft, DftConfig};
 #[cfg(feature = "alpha-mlff")]
 use sci_form::mlff::{compute_aevs, SymmetryFunctionParams};
 #[cfg(feature = "alpha-reaxff")]
-use sci_form::forcefield::reaxff::{compute_reaxff_gradient, ReaxffParams};
+use sci_form::forcefield::reaxff::{compute_reaxff_energy_and_gradient, ReaxffForceField};
 #[cfg(feature = "beta-cpm")]
 use sci_form::beta::cpm::{compute_cpm_charges, CpmConfig};
 #[cfg(feature = "beta-kpm")]
@@ -92,9 +92,9 @@ fn main() -> Result<(), String> {
 
     #[cfg(feature = "alpha-reaxff")]
     {
-        let params = ReaxffParams::cho();
-        let (energy, gradient) = compute_reaxff_gradient(&ethanol.coords, &ethanol.elements, &params)?;
-        println!("ReaxFF energy: {:.3} gradient length: {}", energy, gradient.len());
+        let params = ReaxffForceField::cho();
+        let (energy, gradient) = compute_reaxff_energy_and_gradient(&ethanol.coords, &ethanol.elements, &params)?;
+        println!("ReaxFF energy: {:.3} gradient length: {}", energy.total(), gradient.len());
     }
 
     #[cfg(feature = "alpha-mlff")]

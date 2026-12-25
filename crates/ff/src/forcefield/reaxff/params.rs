@@ -1,431 +1,349 @@
-//! ReaxFF parameters, organised by element, pair, angle and torsion.
+//! ReaxFF parameter set and parsing.
 //!
-//! The values come from a force-field file ([`Ffield`]); the combination
-//! rules turn them into the constants that the energy terms use.
+//! Simplified model of 3.4.0, kept so that existing code compiles. It is not
+//! the published force field: see [`super::model`].
+#![allow(deprecated)]
+// The tables below transcribe published parameter values verbatim; the
+// decimal literals are kept as published rather than replaced by symbolic
+// constants, so `clippy::approx_constant` does not apply here.
+#![allow(clippy::approx_constant)]
 
-use super::ffield::Ffield;
-use sci_form_core::io::element_from_symbol;
+use serde::{Deserialize, Serialize};
 
-/// The published C/H/O combustion force field.
-const FFIELD_CHO: &str = include_str!("ffield_cho.dat");
+/// Parameters for a single atom type in ReaxFF.
+#[deprecated(
+    since = "3.5.0",
+    note = "the simplified model of 3.4.0; use `compute_reaxff_energy` or `compute_reaxff_energy_and_gradient` with `ReaxffForceField`"
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReaxffAtomParams {
+    /// Atomic number.
+    pub element: u8,
+    /// σ bond equilibrium distance (Å).
+    pub r_sigma: f64,
+    /// π bond equilibrium distance (Å).
+    pub r_pi: f64,
+    /// ππ bond equilibrium distance (Å).
+    pub r_pipi: f64,
+    /// Bond order parameters.
+    ///
+    /// The six `p_bo` values are the empirical exponents of the ReaxFF
+    /// bond-order function (dimensionless); they are published in the
+    /// `ffield.reaxff` files of van Duin et al., *J. Phys. Chem. A* **2001**,
+    /// 105, 9393.
+    pub p_bo1: f64,
+    /// Second bond-order exponent (dimensionless).
+    pub p_bo2: f64,
+    /// Third bond-order exponent (dimensionless).
+    pub p_bo3: f64,
+    /// Fourth bond-order exponent (dimensionless).
+    pub p_bo4: f64,
+    /// Fifth bond-order exponent (dimensionless).
+    pub p_bo5: f64,
+    /// Sixth bond-order exponent (dimensionless).
+    pub p_bo6: f64,
+    /// Valence (nominal number of bonds).
+    pub valence: f64,
+}
 
-/// General parameters, with the symbols of the ReaxFF papers.
-#[derive(Debug, Clone)]
-pub(super) struct General {
-    pub boc1: f64,
-    pub boc2: f64,
-    pub coa2: f64,
-    pub coa3: f64,
-    pub coa4: f64,
-    /// Triple-bond stabilisation exponents and energy.
-    pub trip2: f64,
-    pub trip3: f64,
-    pub trip4: f64,
-    pub trip_energy: f64,
-    /// C₂ correction (kcal/mol).
-    pub c2: f64,
-    pub ovun3: f64,
-    pub ovun4: f64,
-    pub ovun6: f64,
-    pub ovun7: f64,
-    pub ovun8: f64,
-    pub val6: f64,
-    pub val8: f64,
-    pub val9: f64,
-    pub val10: f64,
-    pub lp1: f64,
-    pub pen2: f64,
-    pub pen3: f64,
-    pub pen4: f64,
-    pub tor2: f64,
-    pub tor3: f64,
-    pub tor4: f64,
-    pub cot2: f64,
-    pub vdw1: f64,
-    /// Bond order below which there is no bond.
-    pub bond_cut: f64,
+/// Full ReaxFF parameter set.
+#[deprecated(
+    since = "3.5.0",
+    note = "the simplified model of 3.4.0; use `compute_reaxff_energy` or `compute_reaxff_energy_and_gradient` with `ReaxffForceField`"
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReaxffParams {
+    /// Per-atom parameters.
+    pub atom_params: Vec<ReaxffAtomParams>,
+    /// Bond dissociation energy parameters.
+    pub bond_de: Vec<Vec<f64>>,
+    /// Bond energy parameters.
+    pub p_be1: f64,
+    /// Bond energy exponent (global fallback; per-pair values in
+    /// [`ReaxffParams::pair_table`] take precedence).
+    pub p_be2: f64,
+    /// Over-coordination penalty (kcal/mol).
+    pub p_ovun1: f64,
+    /// Over-coordination threshold (dimensionless bond-order sum).
+    pub p_val3: f64,
+    /// Under-coordination penalty (kcal/mol).
+    pub p_ovun5: f64,
+    /// Equilibrium angles (radians), indexed as `[i][j][k]`.
+    pub equilibrium_angles: Vec<f64>,
+    /// Angle force constants.
+    pub angle_force_constants: Vec<f64>,
     /// Non-bonded cutoff (Å).
     pub cutoff: f64,
+    /// Per-element-pair σ-bond data transcribed from `ffield.reax.cho`
+    /// (Chenoweth/van Duin/Goddard 2008, C/H/O combustion). Takes precedence
+    /// over the atom-averaged rules for the covered pairs.
+    pub pair_table: Vec<ReaxffPairParams>,
 }
 
-/// Parameters of one element.
-#[derive(Debug, Clone)]
-pub(super) struct Atom {
-    pub element: u8,
-    pub valence: f64,
-    pub valence_e: f64,
-    pub valence_boc: f64,
-    pub valence_val: f64,
-    pub ovun2: f64,
-    pub ovun5: f64,
-    pub lp2: f64,
-    pub val3: f64,
-    pub val5: f64,
-    /// Electronegativity (eV), half hardness (eV) and shielding (Å⁻¹).
-    pub chi: f64,
-    pub eta: f64,
-    pub gamma: f64,
-    /// Can accept (or donate through) a hydrogen bond.
-    pub hbond_heavy: bool,
-}
-
-/// Bond parameters of a pair of elements.
-#[derive(Debug, Clone)]
-pub(super) struct Bond {
-    /// `(r0, p1, p2)` of `exp(p1 (r/r0)^p2)` for σ, π and ππ, when present.
-    pub orders: [Option<(f64, f64, f64)>; 3],
-    pub de: [f64; 3],
-    pub be1: f64,
-    pub be2: f64,
-    pub ovun1: f64,
-    /// Over-coordination and 1–3 corrections apply to this pair.
-    pub correct_over: bool,
-    pub correct_13: bool,
-    pub boc3: f64,
-    pub boc4: f64,
-    pub boc5: f64,
-}
-
-/// Parameters of a pair of elements.
-#[derive(Debug, Clone)]
-pub(super) struct Pair {
-    pub bond: Option<Bond>,
-    pub d: f64,
-    pub alpha: f64,
-    pub r_vdw: f64,
-    pub gamma_w: f64,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct Angle {
-    pub theta00: f64,
-    pub val1: f64,
-    pub val2: f64,
-    pub coa1: f64,
-    pub val7: f64,
-    pub pen1: f64,
-    pub val4: f64,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct Torsion {
-    pub v: [f64; 3],
-    pub tor1: f64,
-    pub cot1: f64,
-}
-
-#[derive(Debug, Clone)]
-pub(super) struct HydrogenBond {
-    pub r0: f64,
-    pub hb1: f64,
-    pub hb2: f64,
-    pub hb3: f64,
-}
-
-/// A complete ReaxFF parameter set.
-#[derive(Debug, Clone)]
-pub struct ReaxffParams {
-    pub(super) general: General,
-    pub(super) atoms: Vec<Atom>,
-    pairs: Vec<Pair>,
-    angles: Vec<Vec<Angle>>,
-    torsions: Vec<Option<Torsion>>,
-    hydrogen_bonds: Vec<Option<HydrogenBond>>,
+/// Per-pair σ-bond parameters from a ReaxFF force field file.
+#[deprecated(
+    since = "3.5.0",
+    note = "the simplified model of 3.4.0; use `compute_reaxff_energy` or `compute_reaxff_energy_and_gradient` with `ReaxffForceField`"
+)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct ReaxffPairParams {
+    /// First element (atomic number).
+    pub z1: u8,
+    /// Second element (atomic number).
+    pub z2: u8,
+    /// Pair σ equilibrium distance (Å; off-diagonal value for hetero pairs).
+    pub r_sigma: f64,
+    /// σ bond-order exponent prefactor (`p_bo1`).
+    pub p_bo1: f64,
+    /// σ bond-order distance exponent (`p_bo2`).
+    pub p_bo2: f64,
+    /// σ dissociation energy (kcal/mol, `De_sigma`).
+    pub de_sigma: f64,
+    /// Bond-energy screening (`p_be1`).
+    pub p_be1: f64,
+    /// Bond-energy screening exponent (`p_be2`).
+    pub p_be2: f64,
 }
 
 impl ReaxffParams {
-    /// The C/H/O combustion force field of Chenoweth, van Duin and Goddard,
-    /// *J. Phys. Chem. A* **2008**, 112, 1040 (`ffield.reax.cho`).
-    pub fn cho() -> Self {
-        Ffield::parse(FFIELD_CHO)
-            .and_then(|ffield| Self::from_ffield(&ffield))
-            .expect("the built-in ReaxFF force field is valid")
-    }
-
-    /// Old name of [`ReaxffParams::cho`]. The set never had published nitrogen
-    /// parameters, and nitrogen is now an error.
-    #[deprecated(note = "use `ReaxffParams::cho`; there are no nitrogen parameters")]
+    /// Build default C/H/O/N parameters for ReaxFF.
     pub fn default_chon() -> Self {
-        Self::cho()
+        let atom_params = vec![
+            // H
+            ReaxffAtomParams {
+                element: 1,
+                r_sigma: 0.656,
+                r_pi: 0.0,
+                r_pipi: 0.0,
+                p_bo1: -0.0500,
+                p_bo2: 6.9136,
+                p_bo3: 0.0,
+                p_bo4: 6.0,
+                p_bo5: 0.0,
+                p_bo6: 6.0,
+                valence: 1.0,
+            },
+            // C
+            ReaxffAtomParams {
+                element: 6,
+                r_sigma: 1.3825,
+                r_pi: 1.1359,
+                r_pipi: 1.2104,
+                p_bo1: -0.0777,
+                p_bo2: 6.7268,
+                p_bo3: -0.1000,
+                p_bo4: 9.1628,
+                p_bo5: -0.1418,
+                p_bo6: 13.3056,
+                valence: 4.0,
+            },
+            // N
+            ReaxffAtomParams {
+                element: 7,
+                r_sigma: 1.2380,
+                r_pi: 1.1748,
+                r_pipi: 1.0630,
+                p_bo1: -0.1000,
+                p_bo2: 6.8773,
+                p_bo3: -0.1193,
+                p_bo4: 7.8431,
+                p_bo5: -0.1418,
+                p_bo6: 13.1260,
+                valence: 3.0,
+            },
+            // O
+            ReaxffAtomParams {
+                element: 8,
+                r_sigma: 1.2477,
+                r_pi: 1.0863,
+                r_pipi: 0.0,
+                p_bo1: -0.1363,
+                p_bo2: 5.6346,
+                p_bo3: -0.1743,
+                p_bo4: 7.6279,
+                p_bo5: 0.0,
+                p_bo6: 6.0,
+                valence: 2.0,
+            },
+        ];
+
+        // Build bond DE matrix (simplified)
+        let n = atom_params.len();
+        let mut bond_de = vec![vec![100.0; n]; n]; // kcal/mol
+                                                   // H-H, C-C, etc.
+        bond_de[0][0] = 104.2; // H-H
+        bond_de[1][1] = 145.0; // C-C
+        bond_de[0][1] = 99.0; // H-C
+        bond_de[1][0] = 99.0;
+        bond_de[0][3] = 111.0; // H-O
+        bond_de[3][0] = 111.0;
+        bond_de[1][3] = 85.0; // C-O
+        bond_de[3][1] = 85.0;
+        bond_de[1][2] = 73.0; // C-N
+        bond_de[2][1] = 73.0;
+
+        Self {
+            atom_params,
+            bond_de,
+            p_be1: -0.2,
+            p_be2: 6.25,
+            p_ovun1: 50.0,
+            p_val3: 3.0,
+            p_ovun5: 10.0,
+            equilibrium_angles: vec![
+                std::f64::consts::FRAC_PI_2 * 2.0 / 3.0 * std::f64::consts::PI;
+                100
+            ],
+            angle_force_constants: vec![50.0; 100],
+            cutoff: 10.0,
+            pair_table: ffield_cho_pairs(),
+        }
     }
 
-    /// Build the parameters from a parsed force-field file.
+    /// Look up per-pair σ data for elements (`z1`, `z2`), order-independent.
+    pub fn pair_params(&self, z1: u8, z2: u8) -> Option<&ReaxffPairParams> {
+        self.pair_table
+            .iter()
+            .find(|p| (p.z1 == z1 && p.z2 == z2) || (p.z1 == z2 && p.z2 == z1))
+    }
+
+    /// Get bond dissociation energy for pair (i, j) by atom index.
+    pub fn get_bond_de(&self, i: usize, j: usize) -> f64 {
+        if i < self.bond_de.len() && j < self.bond_de[i].len() {
+            self.bond_de[i][j]
+        } else {
+            100.0 // default
+        }
+    }
+
+    /// Get equilibrium angle for triplet i-j-k.
+    pub fn get_equilibrium_angle(&self, _i: usize, _j: usize, _k: usize) -> f64 {
+        109.47_f64.to_radians() // tetrahedral default
+    }
+
+    /// Get angle force constant for triplet i-j-k.
+    pub fn get_angle_force_constant(&self, _i: usize, _j: usize, _k: usize) -> f64 {
+        50.0 // kcal/mol/rad²
+    }
+
+    /// Map element to parameter index.
+    pub fn element_index(&self, z: u8) -> Option<usize> {
+        self.atom_params.iter().position(|a| a.element == z)
+    }
+
+    /// Build a copy whose per-atom and pair tables follow `elements`.
+    ///
+    /// This is the layout expected by
+    /// [`crate::forcefield::reaxff::energy::compute_bonded_energy`]:
+    /// `atom_params` and `bond_de` are indexed by atom, not by element.
     ///
     /// # Errors
     ///
-    /// Returns an error when a section is incomplete, or when the file asks for
-    /// something this implementation does not have: elements heavier than neon
-    /// (they use other lone-pair rules) or a van der Waals form other than the
-    /// shielded one.
-    pub fn from_ffield(ffield: &Ffield) -> Result<Self, String> {
-        let g = &ffield.general;
-        if g.len() < 39 {
-            return Err(format!(
-                "ReaxFF needs 39 general parameters, the file has {}",
-                g.len()
-            ));
+    /// Returns an error for an empty list or an element without parameters.
+    pub fn for_elements(&self, elements: &[u8]) -> Result<Self, String> {
+        if elements.is_empty() {
+            return Err("ReaxFF requires at least one atom".into());
         }
-        if g[11] != 0.0 || g[12] <= 0.0 {
-            return Err("ReaxFF taper radii must be 0 and a positive cutoff".into());
+        let mut atom_params = Vec::with_capacity(elements.len());
+        for &element in elements {
+            let index = self.element_index(element).ok_or_else(|| {
+                let available: Vec<u8> = self.atom_params.iter().map(|a| a.element).collect();
+                format!(
+                    "no ReaxFF parameters for element Z={element}; available elements: {available:?}"
+                )
+            })?;
+            atom_params.push(self.atom_params[index].clone());
         }
-        let general = General {
-            boc1: g[0],
-            boc2: g[1],
-            coa2: g[2],
-            trip4: g[3],
-            trip3: g[4],
-            c2: g[5],
-            ovun6: g[6],
-            trip2: g[7],
-            ovun7: g[8],
-            ovun8: g[9],
-            trip_energy: g[10],
-            cutoff: g[12],
-            val6: g[14],
-            lp1: g[15],
-            val9: g[16],
-            val10: g[17],
-            pen2: g[19],
-            pen3: g[20],
-            pen4: g[21],
-            tor2: g[23],
-            tor3: g[24],
-            tor4: g[25],
-            cot2: g[27],
-            vdw1: g[28],
-            bond_cut: 0.01 * g[29],
-            coa4: g[30],
-            ovun4: g[31],
-            ovun3: g[32],
-            val8: g[33],
-            coa3: g[38],
-        };
-
-        let n = ffield.atoms.len();
-        let mut atoms = Vec::with_capacity(n);
-        for atom in &ffield.atoms {
-            let v = &atom.values;
-            let element = element_from_symbol(&atom.symbol)
-                .ok_or_else(|| format!("unknown element '{}' in ffield", atom.symbol))?;
-            if element > 10 {
-                return Err(format!(
-                    "ReaxFF supports elements up to Ne; the file has {}",
-                    atom.symbol
-                ));
-            }
-            if v[9] <= 0.5 || v[29] > 0.01 {
-                return Err(format!(
-                    "{}: only the shielded van der Waals form is supported",
-                    atom.symbol
-                ));
-            }
-            atoms.push(Atom {
-                element,
-                valence: v[1],
-                valence_e: v[7],
-                valence_boc: v[10],
-                valence_val: v[27],
-                ovun2: v[24],
-                ovun5: v[11],
-                lp2: v[17],
-                val3: v[25],
-                val5: v[28],
-                chi: v[13],
-                eta: v[14],
-                gamma: v[5],
-                hbond_heavy: v[15] == 2.0,
-            });
-        }
-
-        let index = |types: &[usize], wildcard: bool| -> Result<Vec<Option<usize>>, String> {
-            types
-                .iter()
-                .map(|&t| match t {
-                    0 if wildcard => Ok(None),
-                    t if (1..=n).contains(&t) => Ok(Some(t - 1)),
-                    t => Err(format!("atom type {t} is not defined in ffield")),
-                })
-                .collect()
-        };
-        let known = |types: &[usize]| -> Result<Vec<usize>, String> {
-            Ok(index(types, false)?.into_iter().flatten().collect())
-        };
-
-        let mut pairs = Vec::with_capacity(n * n);
-        for i in 0..n {
-            for j in 0..n {
-                let same = |types: &[usize]| {
-                    types == [i + 1, j + 1].as_slice() || types == [j + 1, i + 1].as_slice()
-                };
-                let (a, b) = (&ffield.atoms[i].values, &ffield.atoms[j].values);
-                let geometric = |k: usize| (a[k] * b[k]).sqrt();
-                let mut d = geometric(4);
-                let mut r_vdw = 2.0 * geometric(3);
-                let mut alpha = geometric(8);
-                // σ, π and ππ radii; a component needs both atoms to have it.
-                let columns = [0, 6, 16];
-                let mut radii = columns.map(|k| 0.5 * (a[k] + b[k]));
-                if let Some(off) = ffield.off_diagonal.iter().find(|r| same(&r.atom_types)) {
-                    let o = &off.values;
-                    let replace = |target: &mut f64, value: f64| {
-                        if value > 0.0 {
-                            *target = value;
+        let n = atom_params.len();
+        let bond_de = (0..n)
+            .map(|i| {
+                (0..n)
+                    .map(|j| {
+                        let gi = self.element_index(atom_params[i].element);
+                        let gj = self.element_index(atom_params[j].element);
+                        match (gi, gj) {
+                            (Some(a), Some(b)) => self.get_bond_de(a, b),
+                            _ => 100.0,
                         }
-                    };
-                    replace(&mut d, o[0]);
-                    replace(&mut r_vdw, 2.0 * o[1]);
-                    replace(&mut alpha, o[2]);
-                    for (radius, &value) in radii.iter_mut().zip(&o[3..6]) {
-                        replace(radius, value);
-                    }
-                }
-                let bond = ffield.bonds.iter().find(|r| same(&r.atom_types)).map(|r| {
-                    let p = &r.values;
-                    let exponents = [(p[12], p[13]), (p[9], p[10]), (p[4], p[6])];
-                    Bond {
-                        orders: std::array::from_fn(|k| {
-                            (a[columns[k]] > 0.0 && b[columns[k]] > 0.0).then_some((
-                                radii[k],
-                                exponents[k].0,
-                                exponents[k].1,
-                            ))
-                        }),
-                        de: [p[0], p[1], p[2]],
-                        be1: p[3],
-                        be2: p[8],
-                        ovun1: p[7],
-                        correct_over: p[14] >= 0.001,
-                        correct_13: p[5] >= 0.001,
-                        boc3: geometric(20),
-                        boc4: geometric(19),
-                        boc5: geometric(21),
-                    }
-                });
-                pairs.push(Pair {
-                    bond,
-                    d,
-                    alpha,
-                    r_vdw,
-                    gamma_w: geometric(9),
-                });
-            }
-        }
-
-        let mut angles = vec![Vec::new(); n * n * n];
-        for record in &ffield.angles {
-            let t = known(&record.atom_types)?;
-            let v = &record.values;
-            let angle = Angle {
-                theta00: v[0],
-                val1: v[1],
-                val2: v[2],
-                coa1: v[3],
-                val7: v[4],
-                pen1: v[5],
-                val4: v[6],
-            };
-            angles[(t[0] * n + t[1]) * n + t[2]].push(angle.clone());
-            if t[0] != t[2] {
-                angles[(t[2] * n + t[1]) * n + t[0]].push(angle);
-            }
-        }
-
-        // Records with explicit outer atoms take precedence over wildcards.
-        let mut torsions = vec![None; n * n * n * n];
-        for wildcard in [true, false] {
-            for record in &ffield.torsions {
-                let t = index(&record.atom_types, true)?;
-                let (Some(j), Some(k)) = (t[1], t[2]) else {
-                    return Err("ReaxFF torsion without central atoms".into());
-                };
-                let v = &record.values;
-                let torsion = Torsion {
-                    v: [v[0], v[1], v[2]],
-                    tor1: v[3],
-                    cot1: v[4],
-                };
-                let mut set = |i: usize, l: usize| {
-                    torsions[((i * n + j) * n + k) * n + l] = Some(torsion.clone());
-                    torsions[((l * n + k) * n + j) * n + i] = Some(torsion.clone());
-                };
-                match (t[0], t[3]) {
-                    (Some(i), Some(l)) if !wildcard => set(i, l),
-                    (None, None) if wildcard => {
-                        for i in 0..n {
-                            for l in 0..n {
-                                set(i, l);
-                            }
-                        }
-                    }
-                    (Some(_), Some(_)) | (None, None) => {}
-                    _ => return Err("ReaxFF torsion with a single wildcard".into()),
-                }
-            }
-        }
-
-        let mut hydrogen_bonds = vec![None; n * n * n];
-        for record in &ffield.hydrogen_bonds {
-            let t = known(&record.atom_types)?;
-            let v = &record.values;
-            hydrogen_bonds[(t[0] * n + t[1]) * n + t[2]] = Some(HydrogenBond {
-                r0: v[0],
-                hb1: v[1],
-                hb2: v[2],
-                hb3: v[3],
-            });
-        }
-
+                    })
+                    .collect()
+            })
+            .collect();
         Ok(Self {
-            general,
-            atoms,
-            pairs,
-            angles,
-            torsions,
-            hydrogen_bonds,
+            atom_params,
+            bond_de,
+            ..self.clone()
         })
     }
+}
 
-    /// Atomic numbers covered by the parameter set.
-    pub fn elements(&self) -> Vec<u8> {
-        self.atoms.iter().map(|atom| atom.element).collect()
-    }
-
-    /// Atom type of each element of a molecule.
-    pub(super) fn types(&self, elements: &[u8]) -> Result<Vec<usize>, String> {
-        elements
-            .iter()
-            .map(|&z| {
-                self.atoms
-                    .iter()
-                    .position(|atom| atom.element == z)
-                    .ok_or_else(|| {
-                        format!(
-                            "no ReaxFF parameters for element Z={z}; available elements: {:?}",
-                            self.elements()
-                        )
-                    })
-            })
-            .collect()
-    }
-
-    pub(super) fn pair(&self, i: usize, j: usize) -> &Pair {
-        &self.pairs[i * self.atoms.len() + j]
-    }
-
-    pub(super) fn angle(&self, i: usize, j: usize, k: usize) -> &[Angle] {
-        let n = self.atoms.len();
-        &self.angles[(i * n + j) * n + k]
-    }
-
-    pub(super) fn torsion(&self, i: usize, j: usize, k: usize, l: usize) -> Option<&Torsion> {
-        let n = self.atoms.len();
-        self.torsions[((i * n + j) * n + k) * n + l].as_ref()
-    }
-
-    pub(super) fn hydrogen_bond(&self, x: usize, h: usize, z: usize) -> Option<&HydrogenBond> {
-        let n = self.atoms.len();
-        self.hydrogen_bonds[(x * n + h) * n + z].as_ref()
-    }
+/// C/H/O σ-pair data transcribed from `ffield.reax.cho`
+/// (Chenoweth/van Duin/Goddard, J. Phys. Chem. A 112, 1040–1053 (2008)):
+/// bond section (`De_sigma`, `p_be1`, `p_be2`, `p_bo1`, `p_bo2`) plus the
+/// off-diagonal `ro(sigma)` for hetero pairs (homo pairs use atomic `ro`).
+fn ffield_cho_pairs() -> Vec<ReaxffPairParams> {
+    vec![
+        ReaxffPairParams {
+            z1: 6,
+            z2: 6,
+            r_sigma: 1.3825,
+            p_bo1: -0.0750,
+            p_bo2: 6.8316,
+            de_sigma: 156.5953,
+            p_be1: -0.8157,
+            p_be2: 0.4527,
+        },
+        ReaxffPairParams {
+            z1: 6,
+            z2: 1,
+            r_sigma: 1.1203,
+            p_bo1: -0.0500,
+            p_bo2: 6.8315,
+            de_sigma: 170.2316,
+            p_be1: -0.5931,
+            p_be2: 5.2267,
+        },
+        ReaxffPairParams {
+            z1: 1,
+            z2: 1,
+            r_sigma: 0.7853,
+            p_bo1: -0.0593,
+            p_bo2: 4.8358,
+            de_sigma: 156.0973,
+            p_be1: -0.1377,
+            p_be2: 2.9907,
+        },
+        ReaxffPairParams {
+            z1: 6,
+            z2: 8,
+            r_sigma: 1.2775,
+            p_bo1: -0.1463,
+            p_bo2: 5.2913,
+            de_sigma: 160.4802,
+            p_be1: -0.3873,
+            p_be2: 0.5341,
+        },
+        ReaxffPairParams {
+            z1: 8,
+            z2: 8,
+            r_sigma: 1.2477,
+            p_bo1: -0.1302,
+            p_bo2: 6.2919,
+            de_sigma: 60.1463,
+            p_be1: -0.2802,
+            p_be2: 0.2441,
+        },
+        ReaxffPairParams {
+            z1: 1,
+            z2: 8,
+            r_sigma: 0.9013,
+            p_bo1: -0.0657,
+            p_bo2: 5.0451,
+            de_sigma: 180.4373,
+            p_be1: -0.8074,
+            p_be2: 1.2490,
+        },
+    ]
 }
 
 #[cfg(test)]
@@ -433,28 +351,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cho_covers_its_three_elements() {
-        let params = ReaxffParams::cho();
-        assert_eq!(params.elements(), [6, 1, 8]);
-        let error = params.types(&[6, 7]).unwrap_err();
-        assert!(error.contains("Z=7"), "{error}");
-        // Off-diagonal values replace the combination rules.
-        assert_eq!(params.pair(0, 1).r_vdw, 2.8);
-        assert_eq!(
-            params.pair(1, 0).bond.as_ref().unwrap().orders[0],
-            Some((1.1203, -0.05, 6.8315))
-        );
-        // Hydrogen has no π radius.
-        assert!(params.pair(0, 1).bond.as_ref().unwrap().orders[1].is_none());
+    fn default_chon_has_four_elements() {
+        let params = ReaxffParams::default_chon();
+        assert_eq!(params.atom_params.len(), 4);
     }
 
     #[test]
-    fn unsupported_files_are_rejected() {
-        let mut ffield = Ffield::parse(FFIELD_CHO).unwrap();
-        ffield.atoms[0].symbol = "Fe".into();
-        let error = ReaxffParams::from_ffield(&ffield).unwrap_err();
-        assert!(error.contains("Fe"), "{error}");
-        ffield.general.truncate(10);
-        assert!(ReaxffParams::from_ffield(&ffield).is_err());
+    fn element_index_finds_carbon() {
+        let params = ReaxffParams::default_chon();
+        assert!(params.element_index(6).is_some(), "carbon should be found");
+    }
+
+    #[test]
+    fn element_index_none_for_missing() {
+        let params = ReaxffParams::default_chon();
+        assert!(
+            params.element_index(79).is_none(),
+            "gold should not be in CHON"
+        );
+    }
+
+    #[test]
+    fn bond_de_is_positive() {
+        let params = ReaxffParams::default_chon();
+        let de = params.get_bond_de(0, 1);
+        assert!(de > 0.0, "bond dissociation energy should be positive");
+    }
+
+    #[test]
+    fn equilibrium_angle_is_tetrahedral() {
+        let params = ReaxffParams::default_chon();
+        let angle = params.get_equilibrium_angle(0, 1, 2);
+        let tetra = 109.47_f64.to_radians();
+        assert!((angle - tetra).abs() < 0.01);
     }
 }

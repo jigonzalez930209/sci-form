@@ -36,8 +36,8 @@ const EV_ANGSTROM: f64 = 14.3996;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CpmConfig {
     /// Absolute electrode potential in eV: 4.44 is the SHE, 5.44 is +1 V vs
-    /// SHE. Typical electrochemistry is in [3.5, 5.5] eV. This is not the
-    /// energy of the electron, which has the opposite sign.
+    /// SHE. Typical electrochemistry is in [3.5, 5.5] eV. A negative value is
+    /// read as the energy of the electron: −4.44 is the same as 4.44.
     pub mu_ev: f64,
     /// Solvent dielectric constant (dimensionless; affects charge screening).
     pub dielectric: f64,
@@ -66,6 +66,21 @@ impl Default for CpmConfig {
     }
 }
 
+impl CpmConfig {
+    /// The same configuration with `mu_ev` on the absolute scale.
+    ///
+    /// Up to 3.4.0 the default was −4.44, the energy of the electron. No electrode
+    /// is below 0 on the absolute scale, so a negative `mu_ev` is read as that
+    /// energy and changes sign. `mu_per_atom` is used as given.
+    pub fn with_absolute_potential(&self) -> Self {
+        let mut config = self.clone();
+        if config.mu_ev < 0.0 {
+            config.mu_ev = -config.mu_ev;
+        }
+        config
+    }
+}
+
 /// Result of CPM charge calculation.
 #[derive(Debug, Clone)]
 pub struct CpmResult {
@@ -79,7 +94,7 @@ pub struct CpmResult {
     pub grand_potential: f64,
     /// Electrostatic energy E_elec (eV).
     pub electrostatic_energy: f64,
-    /// Applied potential (eV).
+    /// Applied potential on the absolute scale (eV).
     pub mu_ev: f64,
     /// Always 1: the equations are solved directly.
     pub iterations: usize,
@@ -174,12 +189,6 @@ pub fn compute_cpm_charges_checked(
     if !config.mu_ev.is_finite() {
         return Err(format!("mu_ev must be finite; got {}", config.mu_ev));
     }
-    if config.mu_per_atom.is_none() && config.mu_ev < 0.0 {
-        return Err(format!(
-            "mu_ev is the absolute electrode potential (SHE = +4.44 eV) and cannot be negative; got {}. Up to 3.4.0 the sign was the opposite: use {}",
-            config.mu_ev, -config.mu_ev
-        ));
-    }
     if config.max_iter == 0 {
         return Err("max_iter must be >= 1".to_string());
     }
@@ -215,6 +224,11 @@ pub fn compute_cpm_charges(
     positions: &[[f64; 3]],
     config: &CpmConfig,
 ) -> CpmResult {
+    charges_at(elements, positions, &config.with_absolute_potential())
+}
+
+/// [`compute_cpm_charges`] with `mu_ev` used as given, whatever its sign.
+pub(super) fn charges_at(elements: &[u8], positions: &[[f64; 3]], config: &CpmConfig) -> CpmResult {
     let chi: Vec<f64> = elements.iter().map(|&z| chi_element(z)).collect();
     let eta: Vec<f64> = elements.iter().map(|&z| eta_element(z)).collect();
     compute_cpm_charges_with_parameters(&chi, &eta, positions, config)
@@ -222,7 +236,7 @@ pub fn compute_cpm_charges(
 
 /// [`compute_cpm_charges`] with an explicit electronegativity and hardness
 /// (eV) for each atom, for elements outside the table or for a fitted
-/// electrode model.
+/// electrode model. `mu_ev` is used as given, whatever its sign.
 ///
 /// LAMMPS `fix electrode/conp` with exponent `η_L` (Å⁻¹) is
 /// `hardness = 14.3996 · η_L · √(2/π)` and a uniform `chi`.
@@ -370,14 +384,17 @@ mod tests {
     }
 
     #[test]
-    fn a_negative_potential_is_rejected_with_the_new_convention() {
+    fn a_negative_potential_is_the_energy_of_the_electron() {
         let (el, pos) = water();
-        let config = CpmConfig {
+        let old = CpmConfig {
             mu_ev: -4.44,
             ..Default::default()
         };
-        let error = compute_cpm_charges_checked(&el, &pos, &config).unwrap_err();
-        assert!(error.contains("use 4.44"), "{error}");
+        let expected = compute_cpm_charges(&el, &pos, &CpmConfig::default());
+        let result = compute_cpm_charges_checked(&el, &pos, &old).unwrap();
+        assert_eq!(result.charges, expected.charges);
+        assert_eq!(result.grand_potential, expected.grand_potential);
+        assert_eq!(result.mu_ev, 4.44);
     }
 
     #[test]

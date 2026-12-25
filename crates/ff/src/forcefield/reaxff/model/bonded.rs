@@ -7,8 +7,8 @@
 
 use super::bond_order::{BondAdjoint, BondOrders};
 use super::dual::Dual;
-use super::energy::{add_radial, add_scaled, cross, difference, distance, dot, ReaxffEnergy};
-use super::params::ReaxffParams;
+use super::energy::{add_radial, add_scaled, cross, difference, distance, dot, ReaxffTerms};
+use super::params::ReaxffForceField;
 
 /// Bond order below which a bond takes no part in angles and torsions.
 const ANGLE_CUT: f64 = 1e-3;
@@ -25,13 +25,13 @@ const HYDROGEN_BOND_CUT: f64 = 7.5;
 pub(super) struct System<'a> {
     pub x: &'a [f64],
     pub types: &'a [usize],
-    pub params: &'a ReaxffParams,
+    pub params: &'a ReaxffForceField,
     pub orders: &'a BondOrders,
 }
 
 pub(super) fn add_bonded(
     s: &System,
-    energy: &mut ReaxffEnergy,
+    energy: &mut ReaxffTerms,
     adjoint: &mut BondAdjoint,
     gradient: &mut [f64],
 ) {
@@ -42,7 +42,7 @@ pub(super) fn add_bonded(
     hydrogen_bonds(s, energy, adjoint, gradient);
 }
 
-fn bonds(s: &System, energy: &mut ReaxffEnergy, adjoint: &mut BondAdjoint) {
+fn bonds(s: &System, energy: &mut ReaxffTerms, adjoint: &mut BondAdjoint) {
     let g = &s.params.general;
     for (index, bond) in s.orders.bonds.iter().enumerate() {
         let (i, j) = (bond.i, bond.j);
@@ -92,7 +92,7 @@ fn lone_pairs<const N: usize>(
     (excess, count, 0.5 * (p.valence_e - p.valence) - count)
 }
 
-fn atoms(s: &System, energy: &mut ReaxffEnergy, adjoint: &mut BondAdjoint) {
+fn atoms(s: &System, energy: &mut ReaxffTerms, adjoint: &mut BondAdjoint) {
     let g = &s.params.general;
     for i in 0..s.types.len() {
         let p = &s.params.atoms[s.types[i]];
@@ -194,7 +194,7 @@ fn add_angle(gradient: &mut [f64], [i, j, k]: [usize; 3], geometry: &AngleGeomet
     add_scaled(gradient, j, -slope, geometry.d_k);
 }
 
-fn angles(s: &System, energy: &mut ReaxffEnergy, adjoint: &mut BondAdjoint, gradient: &mut [f64]) {
+fn angles(s: &System, energy: &mut ReaxffTerms, adjoint: &mut BondAdjoint, gradient: &mut [f64]) {
     let g = &s.params.general;
     for j in 0..s.types.len() {
         let near = &s.orders.neighbours[j];
@@ -307,12 +307,7 @@ fn angles(s: &System, energy: &mut ReaxffEnergy, adjoint: &mut BondAdjoint, grad
 
 const RADIANS: f64 = std::f64::consts::PI / 180.0;
 
-fn torsions(
-    s: &System,
-    energy: &mut ReaxffEnergy,
-    adjoint: &mut BondAdjoint,
-    gradient: &mut [f64],
-) {
+fn torsions(s: &System, energy: &mut ReaxffTerms, adjoint: &mut BondAdjoint, gradient: &mut [f64]) {
     let g = &s.params.general;
     for (central, bond) in s.orders.bonds.iter().enumerate() {
         let (j, k) = (bond.i, bond.j);
@@ -412,7 +407,7 @@ fn dihedral(x: &[f64], [i, j, k, l]: [usize; 4]) -> (f64, [[f64; 3]; 4]) {
 
 fn hydrogen_bonds(
     s: &System,
-    energy: &mut ReaxffEnergy,
+    energy: &mut ReaxffTerms,
     adjoint: &mut BondAdjoint,
     gradient: &mut [f64],
 ) {

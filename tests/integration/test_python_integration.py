@@ -3333,8 +3333,11 @@ def test_cpm_molecular_mode_keeps_a_molecule_neutral():
     assert scan.total_charge[0] == pytest.approx(0.0, abs=1e-9)
     assert scan.total_charge[-1] > 0.1
     # the convention of 3.4.0 and before
-    with pytest.raises(ValueError, match="use 4.44"):
-        sci_form.compute_cpm_charges([8, 1, 1], water, mu_ev=-4.44)
+    old = sci_form.compute_cpm_charges([8, 1, 1], water, mu_ev=-4.44)
+    assert old.mu_ev == pytest.approx(4.44)
+    assert old.charges == sci_form.compute_cpm_charges([8, 1, 1], water).charges
+    old_scan = sci_form.compute_cpm_surface([8, 1, 1], water, mu_min=-5.5, mu_max=-3.5)
+    assert old_scan.total_charge == sci_form.compute_cpm_surface([8, 1, 1], water).total_charge
 
 
 def test_cpm_surface_validation_and_values():
@@ -4197,13 +4200,28 @@ def test_alpha_reaxff_gradient_validation_and_parity():
         ([8, 1, 1], water[:-1]),
         ([8, 1, 1], water + [1.0]),
         ([26, 1, 1], water),
-        ([7, 1, 1], water),
         ([], []),
     ]:
         with pytest.raises(ValueError):
             alpha.alpha_compute_reaxff_gradient(elements, coords)
     with pytest.raises(ValueError):
         alpha.alpha_compute_reaxff_gradient([8, 1, 1], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0])
+
+
+def test_alpha_reaxff_still_accepts_nitrogen_with_a_warning():
+    alpha = pytest.importorskip("sci_form.alpha")
+    if not hasattr(alpha, "alpha_compute_reaxff_energy"):
+        pytest.skip("the alpha-reaxff feature is not built into this wheel")
+    ammonia = [0.0, 0.0, 0.1162, 0.0, 0.9397, -0.2711, 0.8138, -0.4699, -0.2711, -0.8138, -0.4699, -0.2711]
+    with pytest.warns(UserWarning, match="nitrogen"):
+        energy = alpha.alpha_compute_reaxff_energy([7, 1, 1, 1], ammonia)
+    with pytest.warns(UserWarning, match="nitrogen"):
+        gradient = alpha.alpha_compute_reaxff_gradient([7, 1, 1, 1], ammonia)
+    assert energy.model == "simplified-chon"
+    assert energy.total == pytest.approx(gradient.energy_kcal_mol, abs=1e-9)
+    assert energy.charges[0] < 0.0
+    water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
+    assert alpha.alpha_compute_reaxff_energy([8, 1, 1], water).model == "reaxff-cho"
 
 
 def test_alpha_gsm_reaxff_backend_is_available():

@@ -132,9 +132,9 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 
 ### A2 — ReaxFF (`alpha-reaxff`)
 
-- Rust: `forcefield::reaxff::compute_reaxff_gradient(positions_flat, elements, params)` → `(energy_kcal_mol, gradient_flat)`; validates 3N/finite geometry and element coverage
-- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns `bonded`, `coulomb`, `van_der_waals`, `total`, `terms` (by name) and `charges`; C/H/O only
-- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total, terms, charges}`; `alpha_compute_eem_charges` returns `{charges, total_charge}`.
+- Rust: `forcefield::reaxff::compute_reaxff_energy_and_gradient(positions_flat, elements, &ReaxffForceField::cho())` → `(ReaxffTerms, gradient_flat)`; `ReaxffParams` and `compute_reaxff_gradient` are the deprecated simplified model of 3.4; validates 3N/finite geometry and element coverage
+- Python: `sci_form.alpha.alpha_compute_reaxff_gradient(elements, coords)` (alias `reaxff_gradient`) → `ReaxffGradientResult(energy_kcal_mol, gradient)`; `alpha_compute_reaxff_energy` returns `bonded`, `coulomb`, `van_der_waals`, `total`, `terms` (by name), `charges` and `model`; with nitrogen it uses the simplified model and warns
+- WASM: `alpha_compute_reaxff_gradient(elements_json, coords_json)` → `{energy_kcal_mol, gradient}`; `alpha_compute_reaxff_energy` returns `{bonded, coulomb, van_der_waals, total, terms, charges, model}`; `alpha_compute_eem_charges` returns `{charges, total_charge}`.
 - Gradient/energy reject elements outside H/C/N/O; EEM has specific H/C/N/O parameters and a generic fallback for other valid Z.
 - EEM validates 3N finite coordinates, non-empty geometry, `Z=1..=118`, and finite parameters; the binding fixes total charge at 0.
   - **Parallelized** (with `features = ["parallel"]`): each coordinate displacement independent
@@ -236,7 +236,7 @@ This is a compact map of the major public surfaces. For exact signatures and cur
 - Python: `beta_compute_cpm_charges(elements, coords, potential=4.44)`; canonical `compute_cpm_charges(elements, coords, mu_ev=4.44, dielectric=78.5, molecular=False)`
 - WASM: `beta_compute_cpm_charges(elements_json, coords_json, potential)`; canonical `compute_cpm_charges(elements_json, coords_json, mu_ev, dielectric, molecular?)`
   - Fields: charges, total_charge, grand_potential (legacy `energy`), electrostatic_energy, mu_ev, iterations, converged
-  - Fixed-potential CPM; total charge is not constrained to zero. `mu` is the absolute electrode potential (SHE 4.44), never negative
+  - Fixed-potential CPM; total charge is not constrained to zero. `mu` is the absolute electrode potential (SHE 4.44); a negative value is read as the electron energy (-4.44 = 4.44)
   - `molecular`: neutral between the PM3 HOMO and LUMO (`cpm_molecular`); own levels with `cpm::compute_cpm_charges_in_window`
 
 ---

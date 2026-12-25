@@ -147,9 +147,7 @@ mod dft_py {
 #[cfg(feature = "alpha-reaxff")]
 mod reaxff_py {
     use pyo3::prelude::*;
-    use sci_form_core::forcefield::reaxff::{
-        compute_reaxff_energy, compute_reaxff_gradient, eem::solve_eem, ReaxffParams,
-    };
+    use sci_form_core::forcefield::reaxff::{eem::solve_eem, evaluate_builtin, BuiltinEvaluation};
 
     #[pyclass(name = "ReaxffGradientResult")]
     #[derive(Clone)]
@@ -177,6 +175,23 @@ mod reaxff_py {
         /// Atomic charges (e).
         #[pyo3(get)]
         pub charges: Vec<f64>,
+        /// "reaxff-cho", or "simplified-chon" for a molecule with nitrogen.
+        #[pyo3(get)]
+        pub model: &'static str,
+    }
+
+    fn evaluate(py: Python<'_>, elements: &[u8], coords: &[f64]) -> PyResult<BuiltinEvaluation> {
+        crate::errors::check_coords_len(coords, elements.len())?;
+        let result = evaluate_builtin(coords, elements).map_err(crate::errors::value_error)?;
+        if result.simplified {
+            PyErr::warn(
+                py,
+                &py.get_type::<pyo3::exceptions::PyUserWarning>(),
+                c"ReaxFF has no published nitrogen parameters: the simplified model of 3.4.0 is used, and its energies cannot be compared with those of C/H/O molecules",
+                1,
+            )?;
+        }
+        Ok(result)
     }
 
     #[pyclass(name = "EemChargesResult")]
@@ -188,7 +203,10 @@ mod reaxff_py {
         pub total_charge: f64,
     }
 
-    /// Compute the ReaxFF analytical gradient and total energy. C, H and O only.
+    /// Compute the ReaxFF analytical gradient and total energy.
+    ///
+    /// C, H and O use the published force field. With nitrogen the simplified model
+    /// of 3.4.0 is used, with a ``UserWarning``.
     ///
     /// Args:
     ///     elements (list[int]): Atomic numbers.
@@ -198,53 +216,40 @@ mod reaxff_py {
     ///     ReaxffGradientResultPy: energy_kcal_mol, gradient
     #[pyfunction]
     pub fn alpha_compute_reaxff_gradient(
+        py: Python<'_>,
         elements: Vec<u8>,
         coords: Vec<f64>,
     ) -> PyResult<ReaxffGradientResultPy> {
-        crate::errors::check_coords_len(&coords, elements.len())?;
-        let (energy, gradient) = compute_reaxff_gradient(&coords, &elements, &ReaxffParams::cho())
-            .map_err(crate::errors::value_error)?;
+        let result = evaluate(py, &elements, &coords)?;
         Ok(ReaxffGradientResultPy {
-            energy_kcal_mol: energy,
-            gradient,
+            energy_kcal_mol: result.terms.total(),
+            gradient: result.gradient,
         })
     }
 
-    /// Compute ReaxFF energy breakdown (no gradient), in kcal/mol. C, H and O only.
+    /// Compute ReaxFF energy breakdown (no gradient), in kcal/mol. Nitrogen as in
+    /// ``alpha_compute_reaxff_gradient``.
     ///
     /// Returns:
     ///     ReaxffEnergyResultPy: bonded, coulomb (with the charging energy of the
-    ///     atoms), van_der_waals, total, terms (each term by name), charges (e)
+    ///     atoms), van_der_waals, total, terms (each term by name), charges (e), model
     #[pyfunction]
     pub fn alpha_compute_reaxff_energy(
+        py: Python<'_>,
         elements: Vec<u8>,
         coords: Vec<f64>,
     ) -> PyResult<ReaxffEnergyResultPy> {
-        crate::errors::check_coords_len(&coords, elements.len())?;
-        let energy = compute_reaxff_energy(&coords, &elements, &ReaxffParams::cho())
-            .map_err(crate::errors::value_error)?;
+        let result = evaluate(py, &elements, &coords)?;
+        let model = result.model();
+        let energy = result.terms;
         Ok(ReaxffEnergyResultPy {
             bonded: energy.bonded(),
             coulomb: energy.electrostatic(),
             van_der_waals: energy.van_der_waals,
             total: energy.total(),
-            terms: [
-                ("bond", energy.bond),
-                ("coordination", energy.coordination),
-                ("lone_pair", energy.lone_pair),
-                ("angle", energy.angle),
-                ("penalty", energy.penalty),
-                ("coalition", energy.coalition),
-                ("hydrogen_bond", energy.hydrogen_bond),
-                ("torsion", energy.torsion),
-                ("conjugation", energy.conjugation),
-                ("van_der_waals", energy.van_der_waals),
-                ("coulomb", energy.coulomb),
-                ("polarization", energy.polarization),
-            ]
-            .into_iter()
-            .collect(),
+            terms: energy.by_name().into_iter().collect(),
             charges: energy.charges,
+            model,
         })
     }
 

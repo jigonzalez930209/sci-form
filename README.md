@@ -11,9 +11,9 @@ Native bindings for **Rust**, **Python**, **TypeScript/JavaScript (WASM)**, and 
 [![npm](https://img.shields.io/npm/v/sci-form-wasm)](https://www.npmjs.com/package/sci-form-wasm)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/jigonzalez930209/sci-form/blob/main/LICENSE)
 
-See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md) · [**Migrating to 2.0**](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) · [Migrating to 1.0 (historical)](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) · [Release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-3.4) · [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md) · [Roadmap: v2.x feature roadmap](https://jigonzalez930209.github.io/sci-form/v2-roadmap) · [Dynamics & reactivity](https://jigonzalez930209.github.io/sci-form/dynamics_reactivity_roadmap) · [Maturity roadmap](https://github.com/jigonzalez930209/sci-form/blob/main/docs/maturity-roadmap.md)
+See also: [CHANGELOG.md](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md) · [**Migrating to 2.0**](https://jigonzalez930209.github.io/sci-form/guide/migration-2.0) · [Migrating to 1.0 (historical)](https://jigonzalez930209.github.io/sci-form/guide/migration-1.0) · [Release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-3.5) · [TESTING.md](https://github.com/jigonzalez930209/sci-form/blob/main/TESTING.md) · [Roadmap: v2.x feature roadmap](https://jigonzalez930209.github.io/sci-form/v2-roadmap) · [Dynamics & reactivity](https://jigonzalez930209.github.io/sci-form/dynamics_reactivity_roadmap) · [Maturity roadmap](https://github.com/jigonzalez930209/sci-form/blob/main/docs/maturity-roadmap.md)
 
-> **Status: 3.4.0 — correctness review of the calculation algorithms: several numerical results change, so read the [3.4 release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-3.4) before upgrading.** 3.2 and 3.3 aligned SMILES with RDKit and added isotopes; 3.1 added ANI-2x with TorchANI's trained weights (Beta).
+> **Status: 3.5.0 — ReaxFF and constant-potential charges match LAMMPS, and EHT geometries and frequencies follow experiment. Code written for 3.4 still works, but these numerical results change: see the [3.5 release checklist](https://jigonzalez930209.github.io/sci-form/release-checklist-3.5).** 3.4 was a correctness review of the calculation algorithms; 3.2 and 3.3 aligned SMILES with RDKit and added isotopes; 3.1 added ANI-2x with TorchANI's trained weights (Beta).
 > The 2.0 baseline removed panics on malformed input and made force-field
 > results reproducible. 2.1 promoted GCMC, reaction networks and kMC to core;
 > 2.2 promoted enhanced sampling and active learning. 2.3 ships all three v2
@@ -144,9 +144,9 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 
 ```toml
 [dependencies]
-sci-form = "3.4"
+sci-form = "3.5"
 # For parallel batch + ESP:
-sci-form = { version = "3.4", features = ["parallel"] }
+sci-form = { version = "3.5", features = ["parallel"] }
 ```
 
 ```rust

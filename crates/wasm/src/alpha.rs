@@ -43,11 +43,10 @@ pub fn alpha_compute_reaxff_gradient(elements_json: &str, coords_flat_json: &str
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
-    let params = sci_form::forcefield::reaxff::ReaxffParams::cho();
-    match sci_form::forcefield::reaxff::compute_reaxff_gradient(&flat, &elems, &params) {
-        Ok((energy, gradient)) => serde_json::json!({
-            "energy_kcal_mol": energy,
-            "gradient": gradient
+    match sci_form::forcefield::reaxff::evaluate_builtin(&flat, &elems) {
+        Ok(result) => serde_json::json!({
+            "energy_kcal_mol": result.terms.total(),
+            "gradient": result.gradient
         })
         .to_string(),
         Err(e) => json_error(&e),
@@ -58,7 +57,8 @@ pub fn alpha_compute_reaxff_gradient(elements_json: &str, coords_flat_json: &str
 ///
 /// Returns JSON with keys `bonded`, `coulomb` (with the charging energy of the
 /// atoms), `van_der_waals`, `total` (kcal/mol), `terms` (each term by name) and
-/// `charges` (e). Only C, H and O have parameters.
+/// `charges` (e) and `model`: `reaxff-cho`, or `simplified-chon` (the model of
+/// 3.4.0) for a molecule with nitrogen, which has no published parameters.
 #[cfg(feature = "alpha-reaxff")]
 #[wasm_bindgen]
 pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) -> String {
@@ -70,28 +70,15 @@ pub fn alpha_compute_reaxff_energy(elements_json: &str, coords_flat_json: &str) 
         Ok(v) => v,
         Err(e) => return json_error(&bad_json("'elements'", elements_json, &e)),
     };
-    let params = sci_form::forcefield::reaxff::ReaxffParams::cho();
-    match sci_form::forcefield::reaxff::compute_reaxff_energy(&flat, &elems, &params) {
-        Ok(energy) => serde_json::json!({
-            "bonded": energy.bonded(),
-            "coulomb": energy.electrostatic(),
-            "van_der_waals": energy.van_der_waals,
-            "total": energy.total(),
-            "terms": {
-                "bond": energy.bond,
-                "coordination": energy.coordination,
-                "lone_pair": energy.lone_pair,
-                "angle": energy.angle,
-                "penalty": energy.penalty,
-                "coalition": energy.coalition,
-                "hydrogen_bond": energy.hydrogen_bond,
-                "torsion": energy.torsion,
-                "conjugation": energy.conjugation,
-                "van_der_waals": energy.van_der_waals,
-                "coulomb": energy.coulomb,
-                "polarization": energy.polarization,
-            },
-            "charges": energy.charges,
+    match sci_form::forcefield::reaxff::evaluate_builtin(&flat, &elems) {
+        Ok(result) => serde_json::json!({
+            "bonded": result.terms.bonded(),
+            "coulomb": result.terms.electrostatic(),
+            "van_der_waals": result.terms.van_der_waals,
+            "total": result.terms.total(),
+            "terms": std::collections::BTreeMap::from(result.terms.by_name()),
+            "charges": result.terms.charges,
+            "model": result.model(),
         })
         .to_string(),
         Err(e) => json_error(&e),

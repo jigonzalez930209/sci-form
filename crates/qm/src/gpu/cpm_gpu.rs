@@ -136,7 +136,12 @@ pub fn cpm_charges_from_coulomb(
     let coupling = nalgebra::DMatrix::from_fn(n, n, |i, j| f64::from(values[i * n + j]));
     let chi: Vec<f64> = elements.iter().map(|&z| chi_element(z)).collect();
     let eta: Vec<f64> = elements.iter().map(|&z| eta_element(z)).collect();
-    Ok(equilibrate(&chi, &eta, &coupling, config))
+    Ok(equilibrate(
+        &chi,
+        &eta,
+        &coupling,
+        &config.with_absolute_potential(),
+    ))
 }
 
 /// WGSL source of the CPM Coulomb-matrix kernel.

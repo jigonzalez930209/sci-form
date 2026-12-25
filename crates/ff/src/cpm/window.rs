@@ -17,10 +17,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::grand_potential::{
-    compute_cpm_charges, compute_cpm_charges_checked, CpmConfig, CpmResult,
-};
-use super::surface::{scan, validate_cpm_surface_params, CpmSurface};
+use super::grand_potential::{charges_at, compute_cpm_charges_checked, CpmConfig, CpmResult};
+use super::surface::{absolute_window, scan, validate_cpm_surface_params, CpmSurface};
 
 /// Potentials between which a molecule exchanges no electrons (eV).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -64,7 +62,8 @@ pub fn compute_cpm_charges_in_window(
         return Err("a neutral window needs one potential, not mu_per_atom".to_string());
     }
     compute_cpm_charges_checked(elements, positions, config)?;
-    Ok(charges_in_window(elements, positions, config, window))
+    let config = config.with_absolute_potential();
+    Ok(charges_in_window(elements, positions, &config, window))
 }
 
 fn charges_in_window(
@@ -78,7 +77,7 @@ fn charges_in_window(
             mu_ev,
             ..config.clone()
         };
-        compute_cpm_charges(elements, positions, &config)
+        charges_at(elements, positions, &config)
     };
     // Q is linear in μ: two points give the potential of the neutral molecule.
     let (q0, q1) = (at(0.0).total_charge, at(1.0).total_charge);
@@ -109,6 +108,7 @@ pub fn compute_cpm_surface_in_window(
     window: NeutralWindow,
 ) -> Result<CpmSurface, String> {
     validate_cpm_surface_params(mu_min, mu_max, n_points, dielectric)?;
+    let (mu_min, mu_max) = absolute_window(mu_min, mu_max);
     let config = |mu_ev: f64| CpmConfig {
         mu_ev,
         dielectric,
@@ -122,6 +122,7 @@ pub fn compute_cpm_surface_in_window(
 
 #[cfg(test)]
 mod tests {
+    use super::super::grand_potential::compute_cpm_charges;
     use super::*;
 
     const WATER: [[f64; 3]; 3] = [[0.0, 0.0, 0.0], [0.757, 0.586, 0.0], [-0.757, 0.586, 0.0]];
@@ -186,6 +187,23 @@ mod tests {
         );
         assert!((closed.total_charge - metal.total_charge).abs() < 1e-9);
         assert!((closed.grand_potential - metal.grand_potential).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_window_of_electron_energies_is_the_same_scan() {
+        let scan = |min: f64, max: f64| {
+            compute_cpm_surface_in_window(&[8, 1, 1], &WATER, min, max, 5, 78.5, GAP).unwrap()
+        };
+        let (old, new) = (scan(-8.0, -4.0), scan(4.0, 8.0));
+        assert_eq!(old.mu_values, new.mu_values);
+        assert_eq!(old.total_charge, new.total_charge);
+        assert!(*old.total_charge.last().unwrap() > 0.0);
+        let metal = |min: f64, max: f64| {
+            super::super::compute_cpm_surface_checked(&[8, 1, 1], &WATER, min, max, 5, 78.5)
+                .unwrap()
+        };
+        assert_eq!(metal(-5.5, -3.5).total_charge, metal(3.5, 5.5).total_charge);
+        assert_eq!(metal(-1.0, 3.0).mu_values[0], -1.0);
     }
 
     #[test]
