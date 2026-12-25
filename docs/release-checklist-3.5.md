@@ -1,6 +1,6 @@
 # Release checklist `3.5.0` — ReaxFF, CPM and EHT against references
 
-**Status: in preparation.** 3.5.0 replaces three models whose results did not agree
+**Status: published on 2026-12-25.** 3.5.0 replaces three models whose results did not agree
 with their references. Code written for 3.4 compiles and runs without changes. The full list
 is in the [changelog](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md).
 
@@ -33,9 +33,9 @@ is in the [changelog](https://github.com/jigonzalez930209/sci-form/blob/main/CHA
 
 - [x] Version `3.5.0` in every published package (`scripts/ci/check_versions.sh`), `Cargo.lock` and the README status line.
 - [x] `CHANGELOG.md` has a `v3.5.0` section with the behaviour changes.
-- [ ] `scripts/release-check.sh`: ALL CHECKS PASSED for the release commit.
-- [ ] `v3.5.0` tagged; every job of the Release workflow succeeded.
-- [ ] Smoke test from the registries (crates.io, PyPI, npm), on Linux x86_64.
+- [x] `scripts/release-check.sh`: ALL CHECKS PASSED for the release commit.
+- [x] `v3.5.0` tagged; every job of the Release workflow succeeded.
+- [x] Smoke test from the registries (crates.io, PyPI, npm), on Linux x86_64.
 
 ## Known gaps
 
