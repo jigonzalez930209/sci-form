@@ -208,6 +208,7 @@ fn search_conformers_with_uff(
     seed: u64,
     rmsd_threshold: f64,
 ) -> PyResult<ConformerSearchResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::search_conformers_with_uff(smiles, n_samples, seed, rmsd_threshold)
         .map(|r| ConformerSearchResultPy {
             generated: r.generated,

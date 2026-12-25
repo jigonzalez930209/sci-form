@@ -179,6 +179,7 @@ fn embed_batch(
     num_threads: usize,
 ) -> PyResult<Vec<ConformerResult>> {
     let refs: Vec<&str> = smiles_list.iter().map(|s| s.as_str()).collect();
+    crate::errors::warn_dropped_fragments_in(&refs)?;
     let config = sci_form_core::ConformerConfig { seed, num_threads };
     sci_form_core::embed_batch(&refs, &config)
         .map_err(engine_error)

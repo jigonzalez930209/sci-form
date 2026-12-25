@@ -100,6 +100,7 @@ pub fn cmd_batch(
             return;
         }
         let smiles_refs: Vec<&str> = chunk.iter().map(|s| s.as_str()).collect();
+        crate::print_fragment_warnings(smiles_refs.iter().copied());
         let results = match sci_form::embed_batch(&smiles_refs, &config) {
             Ok(v) => v,
             Err(e) => {

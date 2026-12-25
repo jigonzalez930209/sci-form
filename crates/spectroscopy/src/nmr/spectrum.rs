@@ -446,7 +446,7 @@ pub fn compute_nmr_spectrum_for_shifts(
             effective_gamma,
             effective_gamma * default_frequency_mhz(nucleus)
         ),
-        "Chemical shifts come from the fast empirical inference layer. ¹H uses explicit vicinal J-coupling splitting; other nuclei are rendered as screening-level singlets unless a dedicated model is available.".to_string(),
+        "Chemical shifts come from substituent tables. ¹H uses explicit vicinal J-coupling splitting; other nuclei are rendered as singlets.".to_string(),
         "Equivalent nuclei are grouped before rendering, and exchangeable O-H/N-H/S-H couplings are suppressed in the default 1H spectrum.".to_string(),
         "First-order splitting uses explicit coupling groups; strongly coupled pairs (|Δν|/|J| < 10) are flagged below and their exact second-order spectrum is available through `nmr::SpinSystem`.".to_string(),
     ];

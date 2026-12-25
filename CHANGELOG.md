@@ -19,8 +19,15 @@ removed. The numbers listed below change because the old ones were wrong.
   3.57 ppm (measured 3.72). Nitriles, imines, esters, carbamates, isocyanates, allenes and other
   groups have their own `environment` label.
 - KPM populations at zero temperature are purified, so they agree with diagonalisation when the
-  gap is small. The charges of phenol, pyridine and acetamide were off by up to 0.45 e. A
-  system without a gap at that filling keeps the resolution of the expansion, as before.
+  gap is small. The charges of phenol, pyridine and acetamide were off by up to 0.45 e. They are
+  also exact without a gap (a degenerate level is filled evenly), with an odd number of electrons
+  and at `temperature > 0`. More electrons than the orbitals can hold is now an error.
+- ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se shifts start from measured parent compounds plus
+  substituent increments. The mean error over 275 published signals is 0.7 to 4.4 ppm, depending on
+  the nucleus (⁷⁷Se has no such check). They used to be one constant for each broad class. The ³³S
+  scale is now (NH₄)₂SO₄ = 0, the IUPAC reference; it was CS₂ = 0, which is 332 ppm away.
+- Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
+  ¹H by 0.05 ppm.
 - Quantum, charge and solvation methods reject two atoms at the same point, unknown atomic
   numbers and coordinates above 10⁶ Å. They used to return a finite energy or NaN.
 - `compute_electrostatic_approach` uses EEQ charges of the real fragments. It took Gasteiger
@@ -35,7 +42,8 @@ removed. The numbers listed below change because the old ones were wrong.
 
 - A SMILES with several fragments, of which only the largest is used, now says so: `UserWarning`
   in Python, a `warning` field in the JSON of WASM, a line on stderr in the CLI, and
-  `Molecule::dropped_fragments_warning` in Rust. The result is the same as before.
+  `Molecule::dropped_fragments_warning` in Rust. Batch functions report it for each entry. The
+  result is the same as before.
 - `n_rotatable_bonds_heavy` and `wiener_index_heavy`, with the usual definitions, next to the old
   fields, which keep their values. In Rust: `ml::rotatable_bonds_heavy` and
   `ml::wiener_index_heavy`. Both match RDKit on the validation set.

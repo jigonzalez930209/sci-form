@@ -498,6 +498,7 @@ pub fn cmd_ecfp_batch(smiles_list: &str, radius: usize, n_bits: usize) {
         fail(crate::format::bad_json("'smiles list'", smiles_list, &e));
     });
     let refs: Vec<&str> = smiles.iter().map(|s| s.as_str()).collect();
+    crate::print_fragment_warnings(refs.iter().copied());
     match sci_form::compute_ecfp_batch(&refs, radius, n_bits) {
         Ok(fps) => println!("{}", serde_json::to_string_pretty(&fps).unwrap()),
         Err(e) => {

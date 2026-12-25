@@ -253,11 +253,35 @@ pub(crate) fn serialize_for_smiles<T: serde::Serialize>(smiles: &str, val: &T) -
     with_fragment_warning(smiles, serialize_or_error(val))
 }
 
+/// Serialize one result per SMILES as a JSON array, each with its own
+/// `"warning"` as in [`serialize_for_smiles`].
+pub(crate) fn serialize_for_smiles_list<T: serde::Serialize>(
+    smiles: &[&str],
+    values: &[T],
+) -> String {
+    let items: Vec<String> = smiles
+        .iter()
+        .zip(values)
+        .map(|(smiles, value)| serialize_for_smiles(smiles, value))
+        .collect();
+    format!("[{}]", items.join(","))
+}
+
 /// Add the `"warning"` of [`serialize_for_smiles`] to a JSON object payload.
 pub(crate) fn with_fragment_warning(smiles: &str, json: String) -> String {
-    let Some(message) = sci_form::graph::Molecule::dropped_fragments_warning(smiles) else {
+    with_fragment_warnings(&[smiles], json)
+}
+
+/// [`with_fragment_warning`] for a result that depends on several SMILES.
+pub(crate) fn with_fragment_warnings(smiles: &[&str], json: String) -> String {
+    let messages: Vec<String> = smiles
+        .iter()
+        .filter_map(|s| sci_form::graph::Molecule::dropped_fragments_warning(s))
+        .collect();
+    if messages.is_empty() {
         return json;
-    };
+    }
+    let message = messages.join("; ");
     match json.strip_prefix('{') {
         Some("}") | None => json,
         Some(rest) => format!("{{\"warning\":{},{rest}", serde_json::Value::from(message)),
@@ -277,6 +301,21 @@ mod tests {
         assert_eq!(parsed["a"], 1);
         assert!(parsed["warning"].as_str().unwrap().contains("fragments"));
         assert_eq!(serialize_for_smiles("CCO.O", &[1, 2]), "[1,2]");
+
+        let list = serialize_for_smiles_list(&["CCO", "CCO.O"], &[value.clone(), value.clone()]);
+        let parsed: serde_json::Value = serde_json::from_str(&list).unwrap();
+        assert!(parsed[0].get("warning").is_none() && parsed[1].get("warning").is_some());
+
+        let both = with_fragment_warnings(&["CCO.O", "CC.O"], value.to_string());
+        let parsed: serde_json::Value = serde_json::from_str(&both).unwrap();
+        assert_eq!(
+            parsed["warning"]
+                .as_str()
+                .unwrap()
+                .matches("fragments")
+                .count(),
+            2
+        );
     }
 
     /// C-C1 regression: every WASM error path must emit a payload that

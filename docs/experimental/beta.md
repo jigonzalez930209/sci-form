@@ -83,6 +83,15 @@ let mulliken = compute_kpm_mulliken_atoms(
 // mulliken.n_electrons_kpm, mulliken.fermi_level
 ```
 
+The populations equal those from diagonalisation for any `config.order`. At
+`temperature: 0` the expansion is purified to the projector on the occupied
+states; electrons that do not fill a degenerate level are spread evenly over it.
+At `temperature > 0` the expansion is made at a high temperature, where it
+converges, and cooled with the exact identity
+$f(2x) = f^2 / (f^2 + (1-f)^2)$ of the Fermi function. The populations use dense
+matrices, so their cost grows as $O(N^3)$. The DOS keeps the resolution of the
+expansion.
+
 `compute_kpm_mulliken(h, s, n_electrons, nuclear_charges, config)` remains for
 models with one basis function per atom (for example a Hückel chain). It is
 not the EHT path: an atom with several basis functions would be counted once

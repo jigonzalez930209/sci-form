@@ -122,7 +122,7 @@ pub fn compute_charges_configured(
         convergence_threshold,
     };
     match sci_form::compute_charges_configured(smiles, &config) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

@@ -113,7 +113,7 @@ Charges error: Expected ')' at position 2 (found 'end of input') in "C("
 ```
 
 When a SMILES has several fragments (`CCO.O`, salts) and the command uses only the largest one, a
-`warning:` line on stderr says how many atoms were ignored. The output and the exit code do not
+`warning:` line on stderr says how many atoms were ignored; `batch` and `ecfp-batch` print one per entry. The output and the exit code do not
 change.
 
 ### Negative numeric option values

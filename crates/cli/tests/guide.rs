@@ -3798,3 +3798,29 @@ fn ecfp_batch_validates_bit_width_and_preserves_order() {
         assert_eq!(out.status.code(), Some(1));
     }
 }
+
+/// A batch says which of its entries lose fragments, on stderr only.
+#[test]
+fn batch_commands_warn_about_dropped_fragments() {
+    let out = Command::new(bin())
+        .args(["ecfp-batch", r#"["CCO","CCO.O","CC.O"]"#])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stderr.matches("warning: ").count(), 2, "{stderr}");
+    let fingerprints: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(fingerprints.as_array().unwrap().len(), 3);
+
+    let input = std::env::temp_dir().join(format!("sci-form-batch-{}.smi", std::process::id()));
+    std::fs::write(&input, "CCO\nCCO.O\n").unwrap();
+    let out = Command::new(bin())
+        .args(["batch", "--input"])
+        .arg(&input)
+        .output()
+        .unwrap();
+    std::fs::remove_file(&input).unwrap();
+    assert!(out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert_eq!(stderr.matches("warning: ").count(), 1, "{stderr}");
+}

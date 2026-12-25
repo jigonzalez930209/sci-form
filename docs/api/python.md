@@ -156,8 +156,8 @@ print(result.is_ok())        # True
 
 A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one. `embed`, `parse`
 and the other functions that describe one molecule raise a `UserWarning` that says how many atoms
-were ignored; use `warnings.simplefilter("error")` to turn it into an exception. `embed_batch`
-does not warn.
+were ignored; use `warnings.simplefilter("error")` to turn it into an exception. Batch
+functions warn once for each entry.
 
 ### `embed_batch`
 

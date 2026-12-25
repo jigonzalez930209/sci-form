@@ -127,6 +127,7 @@ fn compute_ecfp_batch(
     let radius = radius as usize;
     let n_bits = n_bits as usize;
     let refs: Vec<&str> = smiles_list.iter().map(|s| s.as_str()).collect();
+    crate::errors::warn_dropped_fragments_in(&refs)?;
     sci_form_core::compute_ecfp_batch(&refs, radius, n_bits)
         .map(|fps| {
             fps.into_iter()

@@ -811,7 +811,7 @@ names (`carbon`) and aliases (`proton`). An empty or malformed SMILES and an unk
 return `Err`; a valid nucleus with no matching atom returns an empty vector. Isotope
 abundances are not modeled, so `2H` returns a relative shift for every hydrogen position.
 
-The fast path remains most accurate for ¹H and ¹³C. Other nuclei are screening-level relative estimates intended to show rough trend and neighborhood sensitivity.
+The fast path remains most accurate for ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se come from measured parent compounds ([accuracy](/algorithm/nmr-spectroscopy#heteronuclei)). Other nuclei are relative estimates for screening.
 
 ```rust
 let cl35 = sci_form::predict_nmr_shifts_for_nucleus("[Cl]", "35Cl").unwrap();
@@ -956,7 +956,7 @@ pub fn compute_nmr_spectrum(
 
 Full NMR spectrum pipeline: SMILES → nucleus-specific shifts → couplings → multiplet splitting → Lorentzian broadening.
 
-Only ¹H currently gets explicit vicinal J splitting by default. Other nuclei are rendered as fast screening spectra using the inferred shifts and nucleus-specific linewidth defaults.
+Only ¹H currently gets explicit vicinal J splitting by default. Other nuclei are rendered as singlets at the predicted shifts and nucleus-specific linewidth defaults.
 
 **Returns** `NmrSpectrum { ppm_axis, intensities, peaks, nucleus, gamma }`.
 

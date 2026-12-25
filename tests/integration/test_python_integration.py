@@ -1046,9 +1046,16 @@ def test_dropped_fragments_raise_a_warning():
                  sci_form.predict_nmr_shifts, sci_form.compute_ml_descriptors):
         with pytest.warns(UserWarning, match="fragments"):
             call("CCO.O")
+    for call in (sci_form.embed_batch, sci_form.compute_ecfp_batch):
+        with pytest.warns(UserWarning, match="fragments") as caught:
+            assert len(call(["CCO", "CCO.O", "CC.O"])) == 3
+        assert len(caught) == 2
+    with pytest.warns(UserWarning, match="fragments"):
+        sci_form.search_conformers_with_uff("CCO.O", 2, 42, 0.5)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         sci_form.parse("CCO")
+        sci_form.embed_batch(["CCO", "CC"])
 
 
 def test_heavy_atom_descriptors():
@@ -1078,7 +1085,7 @@ def test_nmr_shifts_for_nucleus_contract():
 
     deuterium = sci_form.predict_nmr_shifts_for_nucleus("CCO", "2H")
     assert len(deuterium) == 6
-    assert deuterium[0].shift_ppm == pytest.approx(1.16, abs=1e-9)
+    assert deuterium[0].shift_ppm == pytest.approx(1.11, abs=1e-9)
     assert deuterium[0].environment.endswith("_relative")
     assert len(sci_form.predict_nmr_shifts_for_nucleus("CCO", "proton")) == 6
     assert sci_form.predict_nmr_shifts_for_nucleus("CCO", "35Cl") == []

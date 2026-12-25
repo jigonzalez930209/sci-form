@@ -109,6 +109,11 @@ pub(crate) fn warn_dropped_fragments(smiles: &str) -> PyResult<()> {
     })
 }
 
+/// [`warn_dropped_fragments`] for each SMILES of a call that takes several.
+pub(crate) fn warn_dropped_fragments_in(smiles: &[&str]) -> PyResult<()> {
+    smiles.iter().try_for_each(|s| warn_dropped_fragments(s))
+}
+
 /// Enrich a SMILES parser error with the offending input and the position.
 ///
 /// The core parser reports bare messages such as `Expected ')'`.  The

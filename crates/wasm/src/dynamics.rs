@@ -182,7 +182,7 @@ pub fn search_conformers_with_uff_seed64(
     rmsd_threshold: f64,
 ) -> String {
     match sci_form::search_conformers_with_uff(smiles, n_samples, seed, rmsd_threshold) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

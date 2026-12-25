@@ -1,14 +1,14 @@
 # NMR Spectroscopy — Additivity Rules, HOSE Codes & Karplus Equation
 
-sci-form predicts representative NMR chemical shifts from the molecular graph: ¹H and ¹³C with published substituent additivity rules, the other nuclei with empirical estimates. It also estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
+sci-form predicts representative NMR chemical shifts from the molecular graph: ¹H and ¹³C with published substituent additivity rules, eight heteronuclei from measured parent compounds, the rest with a relative estimate. It also estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
 
-The highest-confidence targets remain ¹H and ¹³C. A broader nucleus registry is also available for fast relative inference, including halogens, alkali metals, alkaline-earth metals, selected main-group nuclei, and transition-metal isotopes.
+The most accurate nuclei are ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se have their own [substituent tables](#heteronuclei). The other nuclei of the registry (heavier halogens, alkali and alkaline-earth metals, transition metals) only get a relative value for screening.
 
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
 >
 > **Coverage note.** The registry lists many NMR-active nuclides, but only ¹H
-> and ¹³C have additivity and HOSE tables and the GIAO route is still restricted to
+> and ¹³C have HOSE tables and the GIAO route is still restricted to
 > closed-shell singlets with STO-3G. Quantitative shielding for every active
 > isotope is a v2.x candidate in the [v2.x roadmap](/v2-roadmap).
 
@@ -70,9 +70,8 @@ The lookup filters atoms by atomic number, so a valid nucleus with no matching
 atom returns an empty list rather than an error. Empty or malformed SMILES and
 unknown nucleus labels are errors (`ValueError` in Python, `{"error": ...}` in
 WASM). Isotope abundances are not modeled: `2H`, `13C`, `35Cl` and the other
-isotope labels report relative shifts for every atom of that element. The
-isotope labels use the documented relative offsets and lower confidence for
-quadrupolar/less-common nuclei.
+isotope labels report shifts for every atom of that element. Isotopes of one
+element get the same shift in ppm (real isotope effects are below 1 ppm).
 
 ### Chemical Shift Prediction
 
@@ -102,6 +101,32 @@ Against the CDCl₃ shifts of common solvents and reagents in Fulmer *et al.*,
 1.28 ppm for ¹³C (66 signals) and 0.07 ppm for ¹H (57 signals); the test is
 `crates/spectroscopy/tests/nmr_experimental_shifts.rs`. O–H and N–H shifts depend on
 concentration and are not part of that comparison.
+
+#### Heteronuclei
+
+These shifts start from measured values of parent compounds and add increments for the
+substituents. The table gives the mean and largest deviation over the compounds of
+`crates/spectroscopy/tests/nmr_heteronuclei.rs`.
+
+| Nucleus | Reference (0 ppm) | Source of the values | Signals | Mean error | Largest |
+|---|---|---|---|---|---|
+| ¹⁹F | CFCl₃ | Pretsch *et al.* 2009 | 44 | 1.3 | 13 |
+| ³¹P | H₃PO₄ | Pretsch *et al.* 2009 | 57 | 1.0 | 7 |
+| ¹⁵N | liquid NH₃ | de Oliveira *et al.*, Arkivoc 2020 ii; Bruker Almanac | 31 | 4.4 | 26 |
+| ¹⁷O | water | Bernhardt *et al.*, [ChemCatChem 2018, 10, 1547](https://pmc.ncbi.nlm.nih.gov/articles/PMC5915748/) | 61 | 4.1 | 33 |
+| ³³S | (NH₄)₂SO₄ | Gerothanassis and Krivdin, Molecules 2024, 29, 3301 | 25 | 0.8 | 7 |
+| ¹¹B | BF₃·OEt₂ | T. Cole, SDSU table | 16 | 0.7 | 3 |
+| ²⁹Si | TMS | Uhlig and Marsmann, Gelest | 41 | 1.9 | 10 |
+| ⁷⁷Se | Me₂Se | few open values | – | not measured | – |
+
+Most of those compounds are also the parents of the rules, so the errors tell how well the rules
+reproduce the tables. Expect larger errors for groups that are not in them; the `confidence` of an
+interpolated class is below 0.5. The model does not see solvent, pH, conformation or cis/trans
+geometry: the two isomers of a fluoroalkene get the mean of both values.
+
+The ¹⁹F increments for fluoroalkenes and fluoroazines are printed in the book with the opposite
+sign. With the printed sign vinyl fluoride would be at −146 ppm (measured −114); sci-form uses the
+sign that reproduces the measured compounds.
 
 #### Reference Ranges
 
@@ -415,6 +440,6 @@ console.log(`Most intense peak at δ ${ppm.toFixed(2)} ppm`);
 - Predictions are empirical; the strongest calibration target remains ¹H/¹³C.
 - Stereochemical effects (axial/equatorial, diastereotopic protons) are partially handled through 3D Karplus.
 - Solvent and temperature effects are not modeled.
-- Expanded heteronuclear support is screening-level relative inference; quadrupolar linewidths and isotope abundances are not modeled quantitatively.
+- Nuclei without a substituent table (heavier halogens, metals) only get a relative value for screening. Quadrupolar linewidths and isotope abundances are not modeled quantitatively.
 - Metals outside the named isotopes use the NMR catalog (Y, Tc, lanthanides except Ce, Hf, Ta, Re, Os, Ir, and actinides through Am). Cerium emits no shift: every natural isotope has spin 0.
 - For HOSE code matching, the built-in table covers common environments; without an external `HoseDatabase`, rare environments fall back to hybridization-based defaults.

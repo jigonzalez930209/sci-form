@@ -81,5 +81,5 @@ red-shifts the band; it is not an S1 geometry optimization.
 Passing a 3D organometallic structure returns a spectrum when EHT can build the orbitals. That spectrum is a screening estimate.
 
 - UV-Vis and fluorescence use minimal-basis EHT. Literature parameters cover the d-block already in the table. Every other metal through Z = 103 uses a hydrogenic fallback: H_ii is the first ionization potential and ζ = sqrt(IP / 13.6 eV). Lanthanides and actinides keep the f shell in the core (valence ns/np/(n−1)d), because the overlap is s/p/d. Shells with n = 6 and n = 7 reuse the STO-3G contraction of n = 5, scaled by (5/n)². Odd-electron molecules keep the SOMO occupied. None of this is TD-DFT.
-- NMR shifts exist for the NMR-active isotopes in the nucleus registry, including the metal catalog. Cerium is omitted: every natural Ce isotope has $I = 0$. Shifts other than ¹H/¹³C are relative screening values.
+- NMR shifts exist for the NMR-active isotopes in the nucleus registry, including the metal catalog. Cerium is omitted: every natural Ce isotope has $I = 0$. ¹H, ¹³C and [eight heteronuclei](/algorithm/nmr-spectroscopy#heteronuclei) have substituent tables; the rest are relative screening values.
 - IR frequencies use atomic masses through $Z = 103$. The Hessian still needs a method that can evaluate the energy of those elements (`eht`, `pm3`, `xtb`, or `uff`).

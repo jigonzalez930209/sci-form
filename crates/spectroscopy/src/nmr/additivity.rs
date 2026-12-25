@@ -21,7 +21,7 @@ use std::collections::VecDeque;
 
 /// A substituent as seen from the atom it is attached to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Sub {
+pub(super) enum Sub {
     Alkyl,
     Vinyl,
     Alkynyl,
@@ -342,17 +342,17 @@ fn alkynyl_c13(sub: Sub, heavy: usize) -> [f64; 2] {
 }
 
 /// A predicted shift with its environment label and confidence.
-type Prediction = (f64, String, f64);
+pub(super) type Prediction = (f64, String, f64);
 
-fn prediction(shift: f64, label: &str, confidence: f64) -> Prediction {
+pub(super) fn prediction(shift: f64, label: &str, confidence: f64) -> Prediction {
     (shift, label.to_string(), confidence)
 }
 
 /// Additivity model bound to one molecule with perceived aromaticity.
 pub(super) struct Additivity<'a> {
-    mol: &'a Molecule,
+    pub(super) mol: &'a Molecule,
     /// Smallest rings, as atom indices in cyclic order.
-    rings: Vec<Vec<usize>>,
+    pub(super) rings: Vec<Vec<usize>>,
 }
 
 impl<'a> Additivity<'a> {
@@ -366,26 +366,26 @@ impl<'a> Additivity<'a> {
         Self { mol, rings }
     }
 
-    fn element(&self, atom: NodeIndex) -> u8 {
+    pub(super) fn element(&self, atom: NodeIndex) -> u8 {
         self.mol.graph[atom].element
     }
 
-    fn heavy_neighbors(&self, atom: NodeIndex) -> impl Iterator<Item = NodeIndex> + '_ {
+    pub(super) fn heavy_neighbors(&self, atom: NodeIndex) -> impl Iterator<Item = NodeIndex> + '_ {
         self.mol
             .graph
             .neighbors(atom)
             .filter(|&n| self.element(n) != 1)
     }
 
-    fn heavy_degree(&self, atom: NodeIndex) -> usize {
+    pub(super) fn heavy_degree(&self, atom: NodeIndex) -> usize {
         self.heavy_neighbors(atom).count()
     }
 
-    fn hydrogens(&self, atom: NodeIndex) -> usize {
+    pub(super) fn hydrogens(&self, atom: NodeIndex) -> usize {
         self.mol.graph.neighbors(atom).count() - self.heavy_degree(atom)
     }
 
-    fn is_aromatic(&self, atom: NodeIndex) -> bool {
+    pub(super) fn is_aromatic(&self, atom: NodeIndex) -> bool {
         self.mol
             .graph
             .edges(atom)
@@ -393,7 +393,7 @@ impl<'a> Additivity<'a> {
     }
 
     /// Neighbours reached through a bond of the given order.
-    fn bonded(&self, atom: NodeIndex, order: BondOrder) -> Vec<NodeIndex> {
+    pub(super) fn bonded(&self, atom: NodeIndex, order: BondOrder) -> Vec<NodeIndex> {
         self.mol
             .graph
             .edges(atom)
@@ -408,17 +408,17 @@ impl<'a> Additivity<'a> {
             .collect()
     }
 
-    fn doubly_bonded_chalcogen(&self, atom: NodeIndex) -> Option<NodeIndex> {
+    pub(super) fn doubly_bonded_chalcogen(&self, atom: NodeIndex) -> Option<NodeIndex> {
         self.bonded(atom, BondOrder::Double)
             .into_iter()
             .find(|&n| matches!(self.element(n), 8 | 16))
     }
 
-    fn is_carbonyl(&self, atom: NodeIndex) -> bool {
+    pub(super) fn is_carbonyl(&self, atom: NodeIndex) -> bool {
         self.element(atom) == 6 && self.doubly_bonded_chalcogen(atom).is_some()
     }
 
-    fn smallest_ring(&self, atom: NodeIndex) -> Option<usize> {
+    pub(super) fn smallest_ring(&self, atom: NodeIndex) -> Option<usize> {
         self.rings
             .iter()
             .find(|ring| ring.contains(&atom.index()))
@@ -525,7 +525,7 @@ impl<'a> Additivity<'a> {
         }
     }
 
-    fn sub(&self, from: NodeIndex, at: NodeIndex) -> Sub {
+    pub(super) fn sub(&self, from: NodeIndex, at: NodeIndex) -> Sub {
         self.classify(from, at, &mut Vec::new())
     }
 
@@ -758,7 +758,7 @@ impl<'a> Additivity<'a> {
     }
 
     /// The aromatic ring used for an atom: six-membered when it has one.
-    fn aromatic_ring(&self, atom: NodeIndex) -> Option<&[usize]> {
+    pub(super) fn aromatic_ring(&self, atom: NodeIndex) -> Option<&[usize]> {
         let aromatic = |ring: &&Vec<usize>| {
             ring.contains(&atom.index())
                 && (5..=6).contains(&ring.len())
@@ -772,7 +772,7 @@ impl<'a> Additivity<'a> {
     }
 
     /// Visit each ring atom with its distance from `atom` along the ring.
-    fn ring_positions(ring: &[usize], atom: NodeIndex) -> Vec<(NodeIndex, usize)> {
+    pub(super) fn ring_positions(ring: &[usize], atom: NodeIndex) -> Vec<(NodeIndex, usize)> {
         let size = ring.len();
         let start = ring.iter().position(|&a| a == atom.index()).unwrap_or(0);
         (0..size)
@@ -781,7 +781,7 @@ impl<'a> Additivity<'a> {
     }
 
     /// The heteroatom that gives two electrons to a five-membered ring.
-    fn donor(&self, ring: &[usize]) -> Option<NodeIndex> {
+    pub(super) fn donor(&self, ring: &[usize]) -> Option<NodeIndex> {
         ring.iter().map(|&a| NodeIndex::new(a)).find(|&a| {
             matches!(self.element(a), 8 | 16 | 34)
                 || (self.element(a) == 7 && self.mol.graph.neighbors(a).count() == 3)

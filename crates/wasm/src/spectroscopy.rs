@@ -360,7 +360,7 @@ pub fn compute_nmr_spectrum(
         Err(error) => return json_error(&error),
     };
     match sci_form::compute_nmr_spectrum(smiles, nucleus, gamma, ppm_min, ppm_max, n_points) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

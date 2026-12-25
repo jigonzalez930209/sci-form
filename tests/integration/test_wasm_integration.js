@@ -3408,6 +3408,17 @@ test('a SMILES with ignored fragments carries a warning', () => {
   assert(JSON.parse(wasm.embed('CCO.O', 42)).warning !== undefined, 'embed warning');
   assert(JSON.parse(wasm.compute_tpsa('CCO.O')).warning !== undefined, 'tpsa warning');
   assert(JSON.parse(wasm.parse_smiles('CCO')).warning === undefined, 'no warning for one fragment');
+  for (const batch of [
+    JSON.parse(wasm.embed_batch('CCO\nCCO.O', 42)),
+    JSON.parse(wasm.compute_ecfp_batch('["CCO","CCO.O"]', 2, 1024)),
+  ]) {
+    assert(batch.length === 2 && batch[0].warning === undefined, 'batch entry without warning');
+    assert(batch[1].warning.includes('3 of 12 atoms'), 'batch entry warning');
+  }
+  assert(
+    JSON.parse(wasm.compute_nmr_spectrum('CCO.O', '1H', 0.01, 0, 10, 100)).warning !== undefined,
+    'spectrum warning',
+  );
 });
 
 test('descriptors include the hydrogen-suppressed counts', () => {
@@ -3432,7 +3443,7 @@ test('NMR shifts for one nucleus validate labels and SMILES', () => {
   assert(carbon.length === 2 && Math.abs(carbon[0].shift_ppm - 16.9) < 1e-9, 'C shifts');
 
   const deuterium = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '2H'));
-  assert(deuterium.length === 6 && Math.abs(deuterium[0].shift_ppm - 1.16) < 1e-9, 'D shifts');
+  assert(deuterium.length === 6 && Math.abs(deuterium[0].shift_ppm - 1.11) < 1e-9, 'D shifts');
   assert(deuterium[0].environment.endsWith('_relative'), 'D environment');
 
   const chlorine = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('[Cl]', '35Cl'));

@@ -1,6 +1,6 @@
 //! Electrochemistry WASM bindings: pKa and redox potentials.
 
-use crate::helpers::{json_error, serialize_or_error};
+use crate::helpers::{json_error, serialize_or_error, with_fragment_warnings};
 use wasm_bindgen::prelude::*;
 
 fn method(name: &str) -> Result<sci_form::electrochemistry::ElectrochemistryMethod, String> {
@@ -35,7 +35,9 @@ pub fn compute_pka(acid_smiles: &str, base_smiles: &str, method_name: &str) -> S
         Err(error) => return json_error(&error),
     };
     match sci_form::compute_pka(acid_smiles, base_smiles, None, &config) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => {
+            with_fragment_warnings(&[acid_smiles, base_smiles], serialize_or_error(&result))
+        }
         Err(error) => json_error(&error),
     }
 }
@@ -60,7 +62,10 @@ pub fn compute_pka_relative(
         pka: reference_pka,
     };
     match sci_form::compute_pka(acid_smiles, base_smiles, Some(&reference), &config) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => with_fragment_warnings(
+            &[acid_smiles, base_smiles, reference_acid, reference_base],
+            serialize_or_error(&result),
+        ),
         Err(error) => json_error(&error),
     }
 }
@@ -88,7 +93,10 @@ pub fn compute_redox_potential(
         None,
         &config,
     ) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => with_fragment_warnings(
+            &[oxidized_smiles, reduced_smiles],
+            serialize_or_error(&result),
+        ),
         Err(error) => json_error(&error),
     }
 }
@@ -125,7 +133,15 @@ pub fn compute_redox_potential_relative(
         Some(&reference),
         &config,
     ) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => with_fragment_warnings(
+            &[
+                oxidized_smiles,
+                reduced_smiles,
+                reference_oxidized,
+                reference_reduced,
+            ],
+            serialize_or_error(&result),
+        ),
         Err(error) => json_error(&error),
     }
 }

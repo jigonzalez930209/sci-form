@@ -267,11 +267,11 @@ pub fn compute_kpm_mulliken(
 /// The density matrix uses the closed-shell (spin-degenerate) Fermi-Dirac
 /// projector; odd electron counts therefore use a fractional occupation.
 ///
-/// At zero temperature and with a gap at the Fermi level the expansion is
-/// purified to the idempotent projector, so the charges equal those from
-/// diagonalisation. Without a gap, or with `temperature > 0`, they carry the
-/// resolution of `config.order`; compare
-/// [`KpmMullikenResult::n_electrons_kpm`] with the target.
+/// The expansion is only the starting point: at zero temperature it is purified
+/// to the projector on the occupied states, and at finite temperature it is
+/// sharpened with the doubling identity of the Fermi function. The charges
+/// equal those from diagonalisation in both cases, whatever `config.order` is.
+/// Electrons that do not fill a degenerate level are spread evenly over it.
 ///
 /// # Errors
 ///
@@ -374,27 +374,71 @@ fn kpm_orbital_populations(
     let s_inv_sqrt = &s_eigen.eigenvectors * &s_inv_sqrt * s_eigen.eigenvectors.transpose();
     let h_orth = &s_inv_sqrt * h * &s_inv_sqrt;
 
-    // Step 2: Find Fermi level by bisection
-    let (e_min, e_max) = estimate_spectral_bounds(&h_orth);
+    // Step 2: density matrix in the orthogonal basis. Closed shell: each
+    // spatial orbital holds 2 electrons, so n_electrons/2 states are filled
+    // and the result is doubled (spin degeneracy).
+    let target = n_electrons as f64 / 2.0;
+    if target > n as f64 {
+        return Err(format!(
+            "{n_electrons} electrons do not fit in {n} spatial orbitals"
+        ));
+    }
+    let (p_orth, mu) = if config.temperature < 1e-10 {
+        ground_state_density(&h_orth, target, config)
+    } else {
+        thermal_density(&h_orth, target, config)?
+    };
+
+    // Step 3: Transform back + spin degeneracy: P_AO = 2 S^{-1/2} P_orth S^{-1/2}
+    let p_ao = (&s_inv_sqrt * &p_orth * &s_inv_sqrt) * 2.0;
+
+    // Step 4: Mulliken orbital populations (P S)_{mu mu}
+    let ps = &p_ao * s;
+    let orbital_populations: Vec<f64> = (0..n).map(|i| ps[(i, i)]).collect();
+    let n_elec_kpm: f64 = orbital_populations.iter().sum();
+
+    Ok((orbital_populations, n_elec_kpm, mu))
+}
+
+/// `sum_k c_k T_k(H_tilde)` for coefficients that already include any damping.
+fn chebyshev_sum(h_tilde: &DMatrix<f64>, coeffs: &[f64]) -> DMatrix<f64> {
+    let n = h_tilde.nrows();
+    let mut t_prev = DMatrix::identity(n, n);
+    let mut t_curr = h_tilde.clone();
+    let mut sum = &t_prev * coeffs[0];
+    if let Some(&c1) = coeffs.get(1) {
+        sum += &t_curr * c1;
+    }
+    for &c in coeffs.iter().skip(2) {
+        let t_next = h_tilde * &t_curr * 2.0 - &t_prev;
+        sum += &t_next * c;
+        t_prev = t_curr;
+        t_curr = t_next;
+    }
+    sum
+}
+
+/// Zero-temperature density matrix and Fermi level (eV) for `target` filled
+/// states.
+fn ground_state_density(
+    h_orth: &DMatrix<f64>,
+    target: f64,
+    config: &KpmConfig,
+) -> (DMatrix<f64>, f64) {
+    let n = h_orth.nrows();
+    let (e_min, e_max) = estimate_spectral_bounds(h_orth);
     let a = (e_max - e_min) / 2.0;
     let b = (e_max + e_min) / 2.0;
-    let h_tilde = rescale_matrix(&h_orth, e_min, e_max);
-
-    // Closed shell: each spatial orbital holds 2 electrons, so the
-    // Fermi level is bisected for n_electrons/2 filled states and the
-    // resulting projector is doubled (spin degeneracy).
-    let target = n_electrons as f64 / 2.0;
-    let mut mu_lo = e_min;
-    let mut mu_hi = e_max;
+    let h_tilde = rescale_matrix(h_orth, e_min, e_max);
 
     // The moments Tr[T_k(H)] do not depend on mu, so the matrix recursion runs
     // once and every bisection step is a scalar sum.
-    let moments: Vec<f64> = ChebyshevExpansion::from_matrix_exact(&h_orth, config.order)
+    let moments: Vec<f64> = ChebyshevExpansion::from_matrix_exact(h_orth, config.order)
         .moments
         .iter()
         .map(|moment| moment * n as f64)
         .collect();
-    let gk = jackson_kernel(config.order);
+    let (mut mu_lo, mut mu_hi) = (e_min, e_max);
     for _ in 0..60 {
         let mu = (mu_lo + mu_hi) / 2.0;
         if electron_count(&moments, a, b, mu, config) < target {
@@ -405,49 +449,139 @@ fn kpm_orbital_populations(
     }
     let mu = (mu_lo + mu_hi) / 2.0;
 
-    // Step 3: Build density matrix via Chebyshev expansion
-    let coeffs = fermi_dirac_coefficients(config.order, a, b, mu, config.temperature);
-
-    // P_orth = sum_k (c_k * g_k) * T_k(H_tilde)  in orthogonal basis.
-    // NOTE: fermi_dirac_coefficients already folds the 1/2 of c_0 into
-    // coeffs[0], so k >= 1 terms enter WITHOUT an extra factor of 2.
-    let mut p_orth = DMatrix::zeros(n, n);
-    let mut t_prev = DMatrix::identity(n, n);
-    let mut t_curr = h_tilde.clone();
-
-    // k=0 contribution
-    let c0 = coeffs[0] * gk[0];
-    p_orth += &t_prev * c0;
-
-    if config.order > 1 {
-        let c1 = coeffs[1] * gk[1];
-        p_orth += &t_curr * c1;
-    }
-
-    for k in 2..config.order {
-        let t_next = &h_tilde * &t_curr * 2.0 - &t_prev;
-        p_orth += &t_next * (coeffs[k] * gk[k]);
-        t_prev = t_curr;
-        t_curr = t_next;
-    }
+    let gk = jackson_kernel(config.order);
+    let coeffs: Vec<f64> = fermi_dirac_coefficients(config.order, a, b, mu, 0.0)
+        .iter()
+        .zip(&gk)
+        .map(|(c, g)| c * g)
+        .collect();
+    let smeared = chebyshev_sum(&h_tilde, &coeffs);
 
     // A finite expansion smears the step over ~pi*a/order, several eV for an
     // EHT spectrum: wider than most HOMO-LUMO gaps. Purification removes it.
-    if config.temperature < 1e-10 && n_electrons.is_multiple_of(2) {
-        if let Some(projector) = purify_projector(&p_orth, target) {
-            p_orth = projector;
-        }
+    (fill_states(&smeared, target), mu)
+}
+
+/// Fill `target` states of a smeared density matrix.
+///
+/// Where the filling ends inside a degenerate level (or leaves an odd
+/// electron), the level is occupied evenly: a weighted mean of the projectors
+/// below and above it.
+fn fill_states(smeared: &DMatrix<f64>, target: f64) -> DMatrix<f64> {
+    let n = smeared.nrows();
+    let projector = |states: usize| match states {
+        0 => Some(DMatrix::zeros(n, n)),
+        s if s >= n => Some(DMatrix::identity(n, n)),
+        s => purify_projector(smeared, s as f64),
+    };
+    let (below, lower) = (0..=target.floor() as usize)
+        .rev()
+        .find_map(|states| Some((states, projector(states)?)))
+        .expect("the empty projector always exists");
+    if below as f64 == target {
+        return lower;
     }
+    let (above, upper) = (below + 1..=n)
+        .skip_while(|&states| (states as f64) < target)
+        .find_map(|states| Some((states, projector(states)?)))
+        .expect("the full projector always exists");
+    let weight = (target - below as f64) / (above - below) as f64;
+    lower * (1.0 - weight) + upper * weight
+}
 
-    // Step 4: Transform back + spin degeneracy: P_AO = 2 S^{-1/2} P_orth S^{-1/2}
-    let p_ao = (&s_inv_sqrt * &p_orth * &s_inv_sqrt) * 2.0;
+/// Finite-temperature density matrix and Fermi level (eV).
+///
+/// The Fermi function `f(x) = 1/(1 + e^x)` obeys two exact identities,
+///
+/// ```text
+/// f(2x)    = f^2 / (f^2 + (1 - f)^2)
+/// f(x - d) = f / (f + e^-d (1 - f))
+/// ```
+///
+/// The expansion is done once at a temperature high enough for it to converge;
+/// the second identity moves the Fermi level and repeated use of the first
+/// one cools the matrix to `config.temperature`.
+fn thermal_density(
+    h_orth: &DMatrix<f64>,
+    target: f64,
+    config: &KpmConfig,
+) -> Result<(DMatrix<f64>, f64), String> {
+    const KB_EV: f64 = 8.617333262e-5;
+    let n = h_orth.nrows();
+    if target >= n as f64 {
+        // Every state is full at any temperature.
+        return Ok((DMatrix::identity(n, n), f64::INFINITY));
+    }
+    let (e_min, e_max) = estimate_spectral_bounds(h_orth);
+    let a = (e_max - e_min) / 2.0;
+    let center = (e_max + e_min) / 2.0;
+    let kt = config.temperature * KB_EV;
 
-    // Step 5: Mulliken orbital populations (P S)_{mu mu}
-    let ps = &p_ao * s;
-    let orbital_populations: Vec<f64> = (0..n).map(|i| ps[(i, i)]).collect();
-    let n_elec_kpm: f64 = orbital_populations.iter().sum();
+    // The poles of f at ±i·pi·kT set the convergence rate of the series:
+    // exp(-order * asinh(pi kT / a)) reaches 1e-15 at this temperature.
+    let order = config.order.max(32);
+    let kt_converged = a * (35.0 / order as f64).sinh() / std::f64::consts::PI;
+    let doublings = (kt_converged / kt).log2().ceil().max(0.0) as i32;
+    let kt_hot = kt * 2f64.powi(doublings);
+    let coeffs = fermi_dirac_coefficients(order, a, center, center, kt_hot / KB_EV);
+    let hot = chebyshev_sum(&rescale_matrix(h_orth, e_min, e_max), &coeffs);
+    let identity = DMatrix::<f64>::identity(n, n);
+    let hole = &identity - &hot;
 
-    Ok((orbital_populations, n_elec_kpm, mu))
+    // numerator · denominator^-1; both commute, and the denominator is
+    // positive definite.
+    let quotient = |numerator: &DMatrix<f64>, denominator: DMatrix<f64>| {
+        nalgebra::Cholesky::new(denominator)
+            .map(|factor| {
+                let q = factor.solve(numerator);
+                (&q + q.transpose()) * 0.5
+            })
+            .ok_or_else(|| "KPM thermal density: singular Fermi quotient".to_string())
+    };
+    let density_at = |mu: f64| -> Result<DMatrix<f64>, String> {
+        let shift = (mu - center) / kt_hot;
+        // Scaled so that neither exponential overflows.
+        let (up, down) = ((shift / 2.0).exp(), (-shift / 2.0).exp());
+        let filled = &hot * up;
+        let mut f = quotient(&filled, &filled + &hole * down)?;
+        for _ in 0..doublings {
+            let f2 = &f * &f;
+            // f^2 + (1 - f)^2 = 1 - 2f + 2f^2
+            let denominator = &identity - &f * 2.0 + &f2 * 2.0;
+            f = quotient(&f2, denominator)?;
+        }
+        Ok(f)
+    };
+
+    // Safeguarded Newton on Tr f = target, with dN/dmu = Tr f(1 - f) / kT.
+    // Outside these bounds every state is empty or full to 1e-17.
+    let (mut lo, mut hi) = (e_min - 40.0 * kt, e_max + 40.0 * kt);
+    let mut mu = lo + (hi - lo) * target / n as f64;
+    let mut density = density_at(mu)?;
+    for _ in 0..80 {
+        let excess = density.trace() - target;
+        if excess.abs() < 1e-11 * n as f64 {
+            break;
+        }
+        if excess > 0.0 {
+            hi = mu;
+        } else {
+            lo = mu;
+        }
+        let slope = (density.trace() - density.norm_squared()) / kt;
+        let newton = mu - excess / slope;
+        // Far from a level the slope vanishes: bisect instead.
+        mu = if slope > 1e-3 * n as f64 / a && newton > lo && newton < hi {
+            newton
+        } else {
+            0.5 * (lo + hi)
+        };
+        if hi - lo < 1e-14 * (1.0 + mu.abs()) {
+            break;
+        }
+        density = density_at(mu)?;
+    }
+    Ok((density, mu))
 }
 
 /// States occupied at a given Fermi level, from the moments `Tr[T_k(H)]`.
@@ -677,5 +811,107 @@ mod tests {
         // Two degenerate levels, one electron pair: no unique projector.
         let p = DMatrix::from_diagonal_element(2, 2, 0.5);
         assert!(purify_projector(&p, 1.0).is_none());
+    }
+
+    /// Occupations `occupation(energy)` of the eigenstates, as populations.
+    fn populations(h: &DMatrix<f64>, occupation: impl Fn(usize, f64) -> f64) -> Vec<f64> {
+        let eigen = nalgebra::SymmetricEigen::new(h.clone());
+        let n = h.nrows();
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|&i, &j| eigen.eigenvalues[i].total_cmp(&eigen.eigenvalues[j]));
+        (0..n)
+            .map(|mu| {
+                order
+                    .iter()
+                    .enumerate()
+                    .map(|(rank, &k)| {
+                        2.0 * occupation(rank, eigen.eigenvalues[k])
+                            * eigen.eigenvectors[(mu, k)].powi(2)
+                    })
+                    .sum()
+            })
+            .collect()
+    }
+
+    fn assert_close(got: &[f64], exact: &[f64]) {
+        for (a, b) in got.iter().zip(exact) {
+            assert!((a - b).abs() < 1e-7, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn degenerate_frontier_level_is_filled_evenly() {
+        // A 4-ring at half filling: levels -2, 0, 0, 2 with one pair in the
+        // degenerate middle one.
+        let mut h = DMatrix::zeros(4, 4);
+        for i in 0..4 {
+            h[(i, (i + 1) % 4)] = -1.0;
+            h[((i + 1) % 4, i)] = -1.0;
+        }
+        let s = DMatrix::identity(4, 4);
+        let (got, n, _) = kpm_orbital_populations(&h, &s, 4, &KpmConfig::default()).unwrap();
+        assert!((n - 4.0).abs() < 1e-9);
+        assert_close(&got, &[1.0; 4]);
+
+        // The triangular ring cation-radical: levels -2, 1, 1 with 3 electrons.
+        let h = DMatrix::from_fn(3, 3, |i, j| if i == j { 0.0 } else { -1.0 });
+        let s = DMatrix::identity(3, 3);
+        let (got, _, _) = kpm_orbital_populations(&h, &s, 3, &KpmConfig::default()).unwrap();
+        assert_close(&got, &[1.0; 3]);
+    }
+
+    #[test]
+    fn odd_electron_count_half_fills_one_level() {
+        let mut h = huckel_chain(5, -10.0, -2.0);
+        h[(0, 0)] = -11.0;
+        let s = DMatrix::identity(5, 5);
+        let exact = populations(&h, |rank, _| match rank {
+            0 | 1 => 1.0,
+            2 => 0.5,
+            _ => 0.0,
+        });
+        let (got, _, _) = kpm_orbital_populations(&h, &s, 5, &KpmConfig::default()).unwrap();
+        assert_close(&got, &exact);
+    }
+
+    #[test]
+    fn thermal_populations_match_diagonalization() {
+        let mut h = huckel_chain(9, -10.0, -0.3);
+        h[(0, 0)] = -40.0;
+        h[(8, 8)] = 30.0;
+        h[(3, 3)] = -10.4;
+        let s = DMatrix::identity(9, 9);
+        for temperature in [1.0, 300.0, 5000.0, 1e6] {
+            for order in [1, 100] {
+                for n_electrons in [2, 7, 8, 16] {
+                    let config = KpmConfig {
+                        order,
+                        temperature,
+                        ..Default::default()
+                    };
+                    let (got, n, mu) =
+                        kpm_orbital_populations(&h, &s, n_electrons, &config).unwrap();
+                    assert!(
+                        (n - n_electrons as f64).abs() < 1e-8,
+                        "{n} at {temperature} K"
+                    );
+                    let kt = temperature * 8.617333262e-5;
+                    let exact = populations(&h, |_, e| 1.0 / (1.0 + ((e - mu) / kt).exp()));
+                    assert_close(&got, &exact);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn too_many_electrons_are_an_error() {
+        let h = huckel_chain(3, 0.0, -1.0);
+        let s = DMatrix::identity(3, 3);
+        assert!(kpm_orbital_populations(&h, &s, 7, &KpmConfig::default()).is_err());
+        let hot = KpmConfig {
+            temperature: 300.0,
+            ..Default::default()
+        };
+        assert!(kpm_orbital_populations(&h, &s, 6, &hot).is_ok());
     }
 }

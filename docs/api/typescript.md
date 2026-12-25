@@ -190,8 +190,9 @@ console.log(result.num_atoms, result.coords.length);
 
 A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one. The JSON object
 returned by `embed`, `parse_smiles`, the descriptors, charges, NMR shifts, rings and fingerprints then has a
-`warning` string that says how many atoms were ignored. Calls that return an array or typed array
-cannot carry it.
+`warning` string that says how many atoms were ignored. In `embed_batch`,
+`embed_diverse` and `compute_ecfp_batch` each entry has its own. Typed arrays and the array of
+`predict_nmr_shifts_for_nucleus` cannot carry it.
 
 ### `embed_seed64`
 

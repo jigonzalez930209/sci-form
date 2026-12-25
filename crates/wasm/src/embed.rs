@@ -19,7 +19,7 @@
 
 use wasm_bindgen::prelude::*;
 
-use crate::helpers::{json_error, json_error_list, truncate};
+use crate::helpers::{json_error, json_error_list, serialize_for_smiles_list, truncate};
 use crate::typed::{js_error, TypedEmbedding};
 
 /// Message used when an embedding fails.
@@ -160,9 +160,7 @@ pub fn embed_batch_seed64(smiles_list: &str, seed: u64) -> String {
         num_threads: 0,
     };
     match sci_form::embed_batch(&lines, &config) {
-        Ok(results) => {
-            serde_json::to_string(&results).unwrap_or_else(|e| json_error_list(&e.to_string()))
-        }
+        Ok(results) => serialize_for_smiles_list(&lines, &results),
         Err(e) => json_error_list(&e),
     }
 }
@@ -215,9 +213,7 @@ pub fn embed_diverse(
     base_seed: u64,
 ) -> String {
     match sci_form::embed_diverse_checked(smiles, n_conformers, rmsd_cutoff, base_seed) {
-        Ok(results) => {
-            serde_json::to_string(&results).unwrap_or_else(|e| json_error(&e.to_string()))
-        }
+        Ok(results) => serialize_for_smiles_list(&vec![smiles; results.len()], &results),
         Err(e) => json_error(&e),
     }
 }

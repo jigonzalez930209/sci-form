@@ -189,6 +189,9 @@ fn compute_pka(
         n_conformers: n_conformers as usize,
         ..Default::default()
     };
+    let mut inputs = vec![acid_smiles, base_smiles];
+    inputs.extend(reference_acid.into_iter().chain(reference_base));
+    crate::errors::warn_dropped_fragments_in(&inputs)?;
     let result = sci_form_core::compute_pka(acid_smiles, base_smiles, reference.as_ref(), &config)
         .map_err(core_error)?;
     Ok(PkaResultPy {
@@ -270,6 +273,9 @@ fn compute_redox_potential(
         n_conformers: n_conformers as usize,
         ..Default::default()
     };
+    let mut inputs = vec![oxidized_smiles, reduced_smiles];
+    inputs.extend(reference_oxidized.into_iter().chain(reference_reduced));
+    crate::errors::warn_dropped_fragments_in(&inputs)?;
     let result = sci_form_core::compute_redox_potential(
         oxidized_smiles,
         reduced_smiles,

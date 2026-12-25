@@ -2,12 +2,13 @@
 //!
 //! Implements Phase D3 of the spectroscopy roadmap:
 //! - HOSE code generation for atomic environment characterization
-//! - Empirical chemical shift prediction for ¹H and ¹³C
+//! - Empirical chemical shift prediction for ¹H, ¹³C and eight heteronuclei
 //! - J-coupling estimation via Karplus equation
 //! - Lorentzian-broadened NMR spectrum generation
 
 mod additivity;
 pub mod coupling;
+mod heteronuclei;
 pub mod hose;
 /// NMR-active nuclides and their tabulated reference data.
 ///

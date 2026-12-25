@@ -835,7 +835,7 @@ fn test_nmr_shifts_for_nucleus_contract_and_empty_smiles() {
 
     let deuterium = sci_form::predict_nmr_shifts_for_nucleus("CCO", "2H").unwrap();
     assert_eq!(deuterium.len(), 6);
-    assert!((deuterium[0].shift_ppm - 1.16).abs() < 1e-9);
+    assert!((deuterium[0].shift_ppm - 1.11).abs() < 1e-9);
     assert!(deuterium[0].environment.ends_with("_relative"));
     assert!(
         sci_form::predict_nmr_shifts_for_nucleus("CCO", "proton")

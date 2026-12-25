@@ -931,6 +931,7 @@ fn warn_dropped_fragments(command: &Commands) {
         Commands::Embed { smiles, .. }
         | Commands::Parse { smiles }
         | Commands::Charges { smiles }
+        | Commands::ChargesConfigured { smiles, .. }
         | Commands::EmbedDiverse { smiles, .. }
         | Commands::Stereo { smiles, .. }
         | Commands::Sssr { smiles }
@@ -939,7 +940,15 @@ fn warn_dropped_fragments(command: &Commands) {
         | Commands::Ensemble { smiles } => smiles,
         _ => return,
     };
-    if let Some(warning) = sci_form::graph::Molecule::dropped_fragments_warning(smiles) {
+    print_fragment_warnings([smiles.as_str()]);
+}
+
+/// One `warning:` line on stderr for each SMILES that loses fragments.
+pub(crate) fn print_fragment_warnings<'a>(smiles: impl IntoIterator<Item = &'a str>) {
+    for warning in smiles
+        .into_iter()
+        .filter_map(sci_form::graph::Molecule::dropped_fragments_warning)
+    {
         eprintln!("warning: {warning}");
     }
 }

@@ -1,7 +1,7 @@
 //! WASM bindings for ring detection (SSSR), ECFP fingerprints, Tanimoto
 //! similarity, and Butina clustering.
 
-use crate::helpers::{bad_json, json_error, serialize_or_error};
+use crate::helpers::{bad_json, json_error, serialize_for_smiles_list, serialize_or_error};
 use wasm_bindgen::prelude::*;
 
 /// Compute the Smallest Set of Smallest Rings (SSSR) for a SMILES string.
@@ -56,7 +56,7 @@ pub fn compute_ecfp_batch(smiles_list_json: &str, radius: f64, n_bits: f64) -> S
     };
     let refs: Vec<&str> = smiles.iter().map(|s| s.as_str()).collect();
     match sci_form::compute_ecfp_batch(&refs, radius, n_bits) {
-        Ok(fps) => serialize_or_error(&fps),
+        Ok(fps) => serialize_for_smiles_list(&refs, &fps),
         Err(e) => json_error(&e),
     }
 }
