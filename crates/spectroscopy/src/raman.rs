@@ -90,7 +90,7 @@ pub fn compute_polarizability(
     elements: &[u8],
     positions_angstrom: &[[f64; 3]],
 ) -> Result<Polarizability, SciFormError> {
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     let scf = crate::compute_uhf(elements, positions_angstrom, 0, 1)?;
     if !scf.converged {
         return Err(SciFormError::numerical(
@@ -177,7 +177,7 @@ pub fn compute_polarizability_coupled(
     elements: &[u8],
     positions_angstrom: &[[f64; 3]],
 ) -> Result<Polarizability, SciFormError> {
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     let mol_sys =
         crate::scf::types::MolecularSystem::try_from_angstrom(elements, positions_angstrom, 0, 1)?;
     let basis = BasisSet::sto3g(&mol_sys.atomic_numbers, &mol_sys.positions_bohr);
@@ -245,7 +245,7 @@ pub fn compute_raman_spectrum(
             "step_angstrom must be finite and > 0",
         ));
     }
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     let analysis =
         crate::compute_vibrational_analysis_uff(smiles, elements, positions_angstrom, None)?;
     let masses: Vec<f64> = elements

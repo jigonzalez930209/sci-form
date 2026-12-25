@@ -983,7 +983,7 @@ pub fn solve_gfn0(
     charge: f64,
 ) -> Result<Gfn0Result, String> {
     use super::gfn0_params::GFN0_NVALENCE;
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     let n = elements.len();
     if n == 0 {
         return Err("GFN0: empty molecule (at least one atom is required)".to_string());

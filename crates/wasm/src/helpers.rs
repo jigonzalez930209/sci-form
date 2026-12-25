@@ -245,9 +245,39 @@ pub(crate) fn serialize_or_error<T: serde::Serialize>(val: &T) -> String {
     serde_json::to_string(val).unwrap_or_else(|e| json_error(&e.to_string()))
 }
 
+/// Serialize the result of a call that took a SMILES.
+///
+/// When the SMILES has fragments that were ignored, a JSON object gets a
+/// `"warning"` string; every other result is unchanged.
+pub(crate) fn serialize_for_smiles<T: serde::Serialize>(smiles: &str, val: &T) -> String {
+    with_fragment_warning(smiles, serialize_or_error(val))
+}
+
+/// Add the `"warning"` of [`serialize_for_smiles`] to a JSON object payload.
+pub(crate) fn with_fragment_warning(smiles: &str, json: String) -> String {
+    let Some(message) = sci_form::graph::Molecule::dropped_fragments_warning(smiles) else {
+        return json;
+    };
+    match json.strip_prefix('{') {
+        Some("}") | None => json,
+        Some(rest) => format!("{{\"warning\":{},{rest}", serde_json::Value::from(message)),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fragment_warning_keeps_valid_json() {
+        let value = serde_json::json!({"a": 1});
+        assert_eq!(serialize_for_smiles("CCO", &value), r#"{"a":1}"#);
+        let text = serialize_for_smiles("CCO.O", &value);
+        let parsed: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(parsed["a"], 1);
+        assert!(parsed["warning"].as_str().unwrap().contains("fragments"));
+        assert_eq!(serialize_for_smiles("CCO.O", &[1, 2]), "[1,2]");
+    }
 
     /// C-C1 regression: every WASM error path must emit a payload that
     /// `JSON.parse()` can read back, whatever the message contains.

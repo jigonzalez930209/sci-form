@@ -23,7 +23,7 @@ use crate::cpm::{
 ///
 /// If PM3 has no parameters for an element or does not converge.
 pub fn neutral_window(elements: &[u8], positions: &[[f64; 3]]) -> Result<NeutralWindow, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     let pm3 = crate::pm3::solve_pm3(elements, positions)?;
     if !pm3.converged {
         return Err("the PM3 levels of the neutral window did not converge".to_string());

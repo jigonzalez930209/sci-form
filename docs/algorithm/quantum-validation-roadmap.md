@@ -6,10 +6,10 @@ This note collects the current validation surface for PM3, GFN0/xTB, GFN1, GFN2,
 
 ## Current state in the repo
 
-- PM3 lives in [src/pm3/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/pm3/solver.rs) and already exposes SCF results, gradients, and heat-of-formation estimates.
-- GFN0/xTB lives in [src/xtb/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/solver.rs) and is the current tight-binding base.
-- GFN1 and GFN2 live in [src/xtb/gfn1.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn1.rs) and [src/xtb/gfn2.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn2.rs), each with its own parameter table and shell-resolved self-consistency. Against tblite 0.7.0 the largest energy difference over 18 closed-shell cases is 8.06e-5 eV (GFN1) and 2.25e-5 eV (GFN2).
-- HF-3c lives in [src/hf/api.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/hf/api.rs) and is already integrated into the public API.
+- PM3 lives in [crates/qm/src/pm3/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/pm3/solver.rs) and already exposes SCF results, gradients, and heat-of-formation estimates.
+- GFN0/xTB lives in [crates/qm/src/xtb/solver.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/solver.rs) and is the current tight-binding base.
+- GFN1 and GFN2 live in [crates/qm/src/xtb/gfn1.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn1.rs) and [crates/qm/src/xtb/gfn2.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/xtb/gfn2.rs), each with its own parameter table and shell-resolved self-consistency. Against tblite 0.7.0 the largest energy difference over 18 closed-shell cases is 8.06e-5 eV (GFN1) and 2.25e-5 eV (GFN2).
+- HF-3c lives in [crates/qm/src/hf/api.rs](https://github.com/jigonzalez930209/sci-form/blob/main/src/hf/api.rs) and is already integrated into the public API.
 
 ## What the repo already validates
 

@@ -46,7 +46,7 @@ pub fn compute_mmff94_energy(smiles: &str, coords: &str) -> String {
 #[wasm_bindgen]
 pub fn compute_empirical_pka(smiles: &str) -> String {
     match sci_form::compute_empirical_pka(smiles) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => crate::helpers::serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

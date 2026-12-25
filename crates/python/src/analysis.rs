@@ -146,6 +146,7 @@ fn compute_uv_vis_spectrum(
 
 #[pyfunction]
 fn analyze_graph_features(smiles: &str) -> PyResult<GraphFeatureAnalysisPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::analyze_graph_features(smiles)
         .map(|r| GraphFeatureAnalysisPy {
             aromatic_atoms: r.aromaticity.aromatic_atoms,

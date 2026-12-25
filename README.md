@@ -79,7 +79,7 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 - **UV-Vis** — sTDA vertical excitations on EHT orbitals, Gaussian/Lorentzian broadening
 - **Fluorescence** — Kasha emission from those singlets, spontaneous-emission lineshape, Einstein A lifetime
 - **IR** — Numerical Hessian vibrational analysis, dipole intensities, thermochemistry (RRHO), peak assignment; atomic masses through Z = 103
-- **NMR** — Chemical shifts via HOSE codes for NMR-active nuclei including metals (Ce omitted, I = 0), J-coupling (Karplus 2J–5J including long-range), ensemble averaging
+- **NMR** — Chemical shifts by substituent additivity (¹H, ¹³C) and empirical estimates for other NMR-active nuclei including metals (Ce omitted, I = 0), J-coupling (Karplus 2J–5J including long-range), ensemble averaging
 
 ### Machine Learning
 - **ANI-2x** — TorchANI's trained ANI-2x network (Devereux et al., JCTC 2020; weights from `aiqm/ani-model-zoo`, MIT), matched to TorchANI to 3.4e-13 Ha, with analytic forces; H, C, N, O, S, F, Cl. Weights are downloaded separately ([guide](https://jigonzalez930209.github.io/sci-form/guide/ani2x), [notices](THIRD_PARTY_NOTICES.md)). ANI-TM: experimental descriptors only (24 elements)

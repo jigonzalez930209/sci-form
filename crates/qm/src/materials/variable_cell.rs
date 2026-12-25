@@ -212,14 +212,14 @@ pub fn optimize_variable_cell(
     let mut converged = false;
     let mut n_iter = 0;
 
-    let (mut energy, mut forces) = energy_fn(elements, &positions, &lattice)?;
-    energy_history.push(energy);
+    let (initial_energy, _) = energy_fn(elements, &positions, &lattice)?;
+    energy_history.push(initial_energy);
 
     for outer in 0..config.max_outer {
         n_iter = outer + 1;
 
         // 1) Position relaxation at the current cell.
-        {
+        let (relaxed, energy, forces) = {
             let cell = lattice;
             let closure = |els: &[u8], pos: &[[f64; 3]]| energy_fn(els, pos, &cell);
             let inner_config = super::geometry_opt::FrameworkOptConfig {
@@ -228,17 +228,16 @@ pub fn optimize_variable_cell(
                 lattice: Some(lattice),
                 ..Default::default()
             };
-            if let Ok(result) = super::geometry_opt::optimize_framework(
+            let result = super::geometry_opt::optimize_framework(
                 elements,
                 &positions,
                 &closure,
                 &inner_config,
-            ) {
-                positions = result.positions;
-                energy = result.energy;
-                forces = result.forces;
-            }
-        }
+            )
+            .map_err(|error| format!("position relaxation at outer step {n_iter}: {error}"))?;
+            (result.positions, result.energy, result.forces)
+        };
+        positions = relaxed;
 
         // 2) Stress (recomputed after every position relaxation).
         let stress = numerical_stress(
@@ -293,7 +292,6 @@ pub fn optimize_variable_cell(
                 if trial_energy < energy {
                     lattice = trial_lattice;
                     positions = trial_positions;
-                    energy = trial_energy;
                     accepted = true;
                     break;
                 }
@@ -484,6 +482,32 @@ mod tests {
                 result.energy_history
             );
         }
+    }
+
+    /// A failing energy model must not be reported as a finished relaxation.
+    #[test]
+    fn relaxation_errors_are_propagated() {
+        let calls = std::sync::atomic::AtomicUsize::new(0);
+        let failing = move |els: &[u8], pos: &[[f64; 3]], _: &[[f64; 3]; 3]| {
+            if calls.fetch_add(1, std::sync::atomic::Ordering::Relaxed) == 0 {
+                Ok((0.0, vec![[0.0; 3]; pos.len().min(els.len())]))
+            } else {
+                Err("model failed".to_string())
+            }
+        };
+        let lattice = [[4.0, 0.0, 0.0], [0.0, 4.0, 0.0], [0.0, 0.0, 4.0]];
+        let error = optimize_variable_cell(
+            &[18],
+            &[[0.0; 3]],
+            &lattice,
+            &failing,
+            &VariableCellConfig::default(),
+        )
+        .unwrap_err();
+        assert!(
+            error.contains("outer step 1") && error.contains("model failed"),
+            "{error}"
+        );
     }
 
     #[test]

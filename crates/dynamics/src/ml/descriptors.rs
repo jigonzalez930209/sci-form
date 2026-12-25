@@ -16,7 +16,10 @@ pub struct MolecularDescriptors {
     pub n_hydrogens: usize,
     /// Number of bonds.
     pub n_bonds: usize,
-    /// Number of rotatable bonds (single bonds between non-H heavy atoms, not in rings).
+    /// Number of rotatable bonds: acyclic single bonds between two heavy atoms
+    /// that each have another neighbour, **hydrogens included**. Bonds to CH₃,
+    /// OH and NH₂ therefore count; see [`rotatable_bonds_heavy`] for the usual
+    /// definition without them.
     pub n_rotatable_bonds: usize,
     /// Number of H-bond donors (N-H, O-H).
     pub n_hbd: usize,
@@ -30,7 +33,9 @@ pub struct MolecularDescriptors {
     pub max_charge: f64,
     /// Min partial charge.
     pub min_charge: f64,
-    /// Wiener index (sum of shortest-path distances for all pairs).
+    /// Wiener index (sum of shortest-path distances for all pairs) over every
+    /// atom of the graph passed in, **hydrogens included** when it has them;
+    /// see [`wiener_index_heavy`] for the hydrogen-suppressed value.
     pub wiener_index: f64,
     /// Number of rings (from graph cycles, approximate).
     pub n_rings: usize,
@@ -319,6 +324,95 @@ fn balaban_j(n: usize, bonds: &[(usize, usize, u8)]) -> f64 {
     (m as f64 / denom) * sum
 }
 
+/// Neighbour lists of the hydrogen-suppressed graph, indexed like `elements`.
+fn heavy_adjacency(elements: &[u8], bonds: &[(usize, usize, u8)]) -> Vec<Vec<usize>> {
+    let mut adj = vec![Vec::new(); elements.len()];
+    for &(i, j, _) in bonds {
+        if i < elements.len() && j < elements.len() && elements[i] != 1 && elements[j] != 1 {
+            adj[i].push(j);
+            adj[j].push(i);
+        }
+    }
+    adj
+}
+
+/// Rotatable bonds in the usual (Daylight) sense: acyclic single bonds between
+/// two non-terminal heavy atoms, neither of them in a triple bond.
+///
+/// Terminal groups (CH₃, OH, NH₂, halogens) do not count, unlike in
+/// [`MolecularDescriptors::n_rotatable_bonds`]. Amide and ester C–N and C–O
+/// bonds do.
+///
+/// ```
+/// use sci_form_dynamics::ml::rotatable_bonds_heavy;
+///
+/// // Butane without hydrogens: only the central bond.
+/// let bonds = [(0, 1, 1), (1, 2, 1), (2, 3, 1)];
+/// assert_eq!(rotatable_bonds_heavy(&[6, 6, 6, 6], &bonds), 1);
+/// ```
+pub fn rotatable_bonds_heavy(elements: &[u8], bonds: &[(usize, usize, u8)]) -> usize {
+    let adj = heavy_adjacency(elements, bonds);
+    let mut linear = vec![false; elements.len()];
+    for &(i, j, order) in bonds {
+        if order == 3 && i < elements.len() && j < elements.len() {
+            linear[i] = true;
+            linear[j] = true;
+        }
+    }
+    bonds
+        .iter()
+        .filter(|&&(i, j, order)| {
+            order == 1
+                && i < elements.len()
+                && j < elements.len()
+                && elements[i] != 1
+                && elements[j] != 1
+                && adj[i].len() >= 2
+                && adj[j].len() >= 2
+                && !linear[i]
+                && !linear[j]
+                && !is_bond_in_ring(i, j, &adj)
+        })
+        .count()
+}
+
+/// Wiener index of the hydrogen-suppressed graph, the definition used in the
+/// QSAR literature (n-butane = 10).
+///
+/// Pairs in different fragments do not contribute.
+///
+/// ```
+/// use sci_form_dynamics::ml::wiener_index_heavy;
+///
+/// let bonds = [(0, 1, 1), (1, 2, 1), (2, 3, 1)];
+/// assert_eq!(wiener_index_heavy(&[6, 6, 6, 6], &bonds), 10.0);
+/// ```
+pub fn wiener_index_heavy(elements: &[u8], bonds: &[(usize, usize, u8)]) -> f64 {
+    wiener_index(&heavy_adjacency(elements, bonds))
+}
+
+/// Sum of the topological distances over all connected atom pairs.
+fn wiener_index(adj: &[Vec<usize>]) -> f64 {
+    let n = adj.len();
+    let mut wiener = 0.0;
+    for start in 0..n {
+        let mut dist = vec![u32::MAX; n];
+        dist[start] = 0;
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back(start);
+        while let Some(u) = queue.pop_front() {
+            for &v in &adj[u] {
+                if dist[v] == u32::MAX {
+                    dist[v] = dist[u] + 1;
+                    wiener += dist[v] as f64;
+                    queue.push_back(v);
+                }
+            }
+        }
+    }
+    wiener / 2.0 // each pair counted twice
+}
+
 /// Compute molecular descriptors from elements, bonds, and partial charges.
 ///
 /// `elements`: atomic numbers.
@@ -401,28 +495,7 @@ pub fn compute_descriptors(
         (0.0, 0.0, 0.0)
     };
 
-    // Wiener index: BFS from each node
-    let mut wiener = 0.0;
-    for start in 0..n {
-        let mut dist = vec![u32::MAX; n];
-        dist[start] = 0;
-        let mut queue = std::collections::VecDeque::new();
-        queue.push_back(start);
-        while let Some(u) = queue.pop_front() {
-            for &v in &adj[u] {
-                if dist[v] == u32::MAX {
-                    dist[v] = dist[u] + 1;
-                    queue.push_back(v);
-                }
-            }
-        }
-        wiener += dist
-            .iter()
-            .filter(|&&d| d != u32::MAX)
-            .map(|&d| d as f64)
-            .sum::<f64>();
-    }
-    wiener /= 2.0; // each pair counted twice
+    let wiener = wiener_index(&adj);
 
     // Ring count (approximate): n_bonds - n_atoms + n_components
     let n_components = {

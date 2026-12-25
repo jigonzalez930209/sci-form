@@ -195,8 +195,8 @@ Practical note:
 | `compute_ir_spectrum` | `compute_ir_spectrum` | `ir_spectrum` | `compute_ir_spectrum` | – | Broadened IR spectrum from a vibrational analysis | Lorentzian broadening |
 | `compute_ir_spectrum_broadened` | `compute_ir_spectrum_broadened` | – | `compute_ir_spectrum_broadened` | `ir-spectrum-broadened` | IR with selectable broadening type | Gaussian or Lorentzian broadening |
 | `ir::assign_peaks` | `assign_peaks` | – | `assign_peaks` | `assign-peaks` | Assign IR peaks to functional groups | Group-frequency tables |
-| `predict_nmr_shifts` | `predict_nmr_shifts` | `nmr_shifts` | `predict_nmr_shifts` | – | Chemical shift prediction | HOSE/environment heuristics |
-| `predict_nmr_shifts_for_nucleus` | `predict_nmr_shifts_for_nucleus` | `nmr_shifts_for_nucleus` | `predict_nmr_shifts_for_nucleus` | – | Shifts for one requested nucleus | HOSE/environment heuristics |
+| `predict_nmr_shifts` | `predict_nmr_shifts` | `nmr_shifts` | `predict_nmr_shifts` | – | Chemical shift prediction | Substituent additivity for ¹H/¹³C, empirical for the rest |
+| `predict_nmr_shifts_for_nucleus` | `predict_nmr_shifts_for_nucleus` | `nmr_shifts_for_nucleus` | `predict_nmr_shifts_for_nucleus` | – | Shifts for one requested nucleus | Substituent additivity for ¹H/¹³C, empirical for the rest |
 | `predict_nmr_shifts_with_hose_database` | – | – | – | – | Shifts with an external NMRShiftDB2/SDBS HOSE database | Longest-prefix HOSE lookup overrides 1H/13C |
 | `predict_nmr_couplings` | `predict_nmr_couplings` | `nmr_couplings` | `predict_nmr_couplings` | – | J-coupling prediction | Karplus + topological heuristics |
 | `compute_ensemble_j_couplings` | `compute_ensemble_j_couplings` | – | `compute_ensemble_j_couplings` | `ensemble-j-couplings` | Boltzmann-averaged J-couplings across conformers | Ensemble averaging |

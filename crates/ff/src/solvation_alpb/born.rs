@@ -126,7 +126,7 @@ pub fn compute_born_radii_with(
     probe_radius: f64,
     set: BornRadiiSet,
 ) -> Result<AlpbBornRadii, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     crate::validation::validate_atomic_numbers(elements)?;
     crate::validation::validate_probe_radius(probe_radius)?;
     let (intrinsic, scale, offset): (Vec<f64>, Vec<f64>, f64) = match set {

@@ -49,7 +49,7 @@ pub fn compute_mp2_energy(
     elements: &[u8],
     positions_angstrom: &[[f64; 3]],
 ) -> Result<Mp2Result, SciFormError> {
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     let scf = crate::compute_uhf(elements, positions_angstrom, 0, 1)?;
     if !scf.converged {
         return Err(SciFormError::numerical(

@@ -51,7 +51,10 @@ pub use constrained_opt::{
     optimize_frame_sequence, optimize_with_constraints, relax_neb_images, ConstrainedOptConfig,
     ConstrainedOptResult, DistanceConstraint,
 };
-pub use electrostatics::{compute_electrostatic_approach, ElectrostaticApproachInfo};
+pub use electrostatics::{
+    compute_electrostatic_approach, compute_electrostatic_approach_with_charges,
+    ElectrostaticApproachInfo,
+};
 pub use idpp::generate_idpp_path;
 pub use irc::{compute_irc, IrcConfig, IrcResult};
 pub use orbital_approach::{compute_orbital_approach_direction, OrbitalApproachInfo};
@@ -581,12 +584,15 @@ pub fn compute_reaction_dynamics_3d(
     // ── 5b. Optional: electrostatic steering for initial orientation ─
     if config.use_electrostatic_steering && approach_dir.is_none() && r_confs.len() >= 2 {
         let n0 = r_confs[0].num_atoms;
-        if let Some(info) = electrostatics::compute_electrostatic_approach(
-            &r_elements[..n0],
-            &r_coords[..n0 * 3],
-            &r_elements[n0..],
-            &r_coords[n0 * 3..],
-        ) {
+        let steering = fragment_charges(&r_confs).and_then(|charges| {
+            electrostatics::compute_electrostatic_approach_with_charges(
+                &charges[..n0],
+                &r_coords[..n0 * 3],
+                &charges[n0..],
+                &r_coords[n0 * 3..],
+            )
+        });
+        if let Some(info) = steering {
             approach_dir = Some(info.direction);
             complex::orient_fragment_along_direction(&mut r_coords, n0, r_total, info.direction);
         }
@@ -1115,6 +1121,22 @@ pub fn compute_reaction_dynamics_3d(
     })
 }
 
+/// Gasteiger charges of every reactant fragment, concatenated in atom order.
+///
+/// They come from each fragment's own SMILES, so bond orders and formal
+/// charges are the real ones. `None` when an element has no parameters.
+fn fragment_charges(fragments: &[crate::ConformerResult]) -> Option<Vec<f64>> {
+    let mut charges = Vec::new();
+    for fragment in fragments {
+        let result = crate::compute_charges(&fragment.smiles).ok()?;
+        if result.charges.len() != fragment.num_atoms {
+            return None;
+        }
+        charges.extend(result.charges);
+    }
+    Some(charges)
+}
+
 /// Reactant-only approach-PES scan — no product SMILES required.
 ///
 /// Embeds the reactant fragments, identifies reactive sites using Fukui/FMO
@@ -1251,12 +1273,15 @@ pub fn compute_approach_dynamics(
 
     if approach_dir.is_none() && config.use_electrostatic_steering && confs.len() >= 2 {
         let n0 = confs[0].num_atoms;
-        if let Some(info) = electrostatics::compute_electrostatic_approach(
-            &r_elements[..n0],
-            &r_coords[..n0 * 3],
-            &r_elements[n0..],
-            &r_coords[n0 * 3..],
-        ) {
+        let steering = fragment_charges(&confs).and_then(|charges| {
+            electrostatics::compute_electrostatic_approach_with_charges(
+                &charges[..n0],
+                &r_coords[..n0 * 3],
+                &charges[n0..],
+                &r_coords[n0 * 3..],
+            )
+        });
+        if let Some(info) = steering {
             approach_dir = Some(info.direction);
             notes.push("Electrostatic steering applied.".into());
             complex::orient_fragment_along_direction(&mut r_coords, n0, r_total, info.direction);

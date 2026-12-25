@@ -6,6 +6,7 @@
 //! - J-coupling estimation via Karplus equation
 //! - Lorentzian-broadened NMR spectrum generation
 
+mod additivity;
 pub mod coupling;
 pub mod hose;
 /// NMR-active nuclides and their tabulated reference data.

@@ -119,6 +119,7 @@ fn compute_uff_energy_with_aromatic_heuristics(
 
 #[pyfunction]
 fn compute_empirical_pka(smiles: &str) -> PyResult<EmpiricalPkaResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::compute_empirical_pka(smiles)
         .map(|r| {
             let map_site = |s: sci_form_core::reactivity::EmpiricalPkaSite| EmpiricalPkaSitePy {

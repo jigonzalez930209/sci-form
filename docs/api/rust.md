@@ -152,6 +152,10 @@ println!("{} atoms at ({:.2}, {:.2}, {:.2})",
     result.num_atoms, result.coords[0], result.coords[1], result.coords[2]);
 ```
 
+A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one.
+`graph::Molecule::dropped_fragments_warning(smiles)` returns a message with the number of atoms
+ignored, or `None`; `Molecule::from_smiles_all` keeps every fragment.
+
 ### `embed_batch`
 
 ```rust
@@ -776,7 +780,7 @@ println!("{} peaks labelled", spec.peaks.len());
 pub fn predict_nmr_shifts(smiles: &str) -> Result<nmr::NmrShiftResult, SciFormError>
 ```
 
-Predict ¹H and ¹³C chemical shifts from SMILES using HOSE code environment matching.
+Predict ¹H and ¹³C chemical shifts from SMILES with substituent additivity rules.
 
 Returns representative shifts for the default nucleus of each element found in the molecule. Legacy fields such as `h_shifts`, `c_shifts`, `f_shifts`, and `p_shifts` are preserved, and additional nuclei are available under `other_shifts`.
 

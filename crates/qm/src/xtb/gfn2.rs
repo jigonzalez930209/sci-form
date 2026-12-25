@@ -378,7 +378,7 @@ fn solve_gfn2_inner(
     convergence: (f64, f64),
     terms_out: Option<&mut Gfn2FixedTerms>,
 ) -> Result<Gfn2Result, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     for &z in elements {
         if gfn2_params::get_gfn2_params(z).is_none() {
             return Err(format!("Element Z={} not supported by GFN2-xTB", z));

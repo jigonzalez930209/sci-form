@@ -183,6 +183,8 @@ fn classify(message: &str) -> SciFormError {
         || lower.contains("start/end coordinate")
         || lower.contains("empty geometry")
         || lower.contains("coordinates")
+        || lower.contains(" coincide ")
+        || lower.contains("has a coordinate of")
         || lower.contains("non-finite")
         || lower.contains("nan")
     {
@@ -203,6 +205,15 @@ fn classify(message: &str) -> SciFormError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn singular_geometries_are_geometry_errors() {
+        for positions in [[[0.0; 3], [0.0; 3]], [[0.0; 3], [1e7, 0.0, 0.0]]] {
+            let message =
+                crate::validation::validate_molecular_geometry(&[1, 1], &positions).unwrap_err();
+            assert!(classify(&message).is_geometry(), "{message}");
+        }
+    }
 
     #[test]
     fn classifies_parse_messages() {

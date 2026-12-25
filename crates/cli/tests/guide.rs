@@ -215,7 +215,7 @@ fn ensemble_j_couplings_rejects_mismatched_energies() {
 #[test]
 fn hf3c_rejects_an_unsupported_element_without_panicking() {
     let out = Command::new(bin())
-        .args(["hf3c", "[119]", "[0,0,0]"])
+        .args(["hf3c", "[26]", "[0,0,0]"])
         .output()
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
@@ -338,7 +338,7 @@ fn eeq_validates_input_and_accepts_a_negative_total_charge() {
     );
 
     let unsupported = Command::new(bin())
-        .args(["eeq", "[119]", "[0,0,0]"])
+        .args(["eeq", "[92]", "[0,0,0]"])
         .output()
         .unwrap();
     assert_eq!(unsupported.status.code(), Some(1));

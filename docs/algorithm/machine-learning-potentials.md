@@ -65,7 +65,7 @@ Each unordered neighbour pair (*j*, *k*) contributes once.
 
 ### `sci_form::ml::symmetry_functions` — species-agnostic layout (feature `alpha-mlff`)
 
-The generalized descriptor module used by the MLFF path (`src/ml/symmetry_functions.rs`) is a different, species-agnostic layout:
+The generalized descriptor module used by the MLFF path (`crates/dynamics/src/ml/symmetry_functions.rs`) is a different, species-agnostic layout:
 
 | Block | Layout | Entries |
 |-------|--------|---------|

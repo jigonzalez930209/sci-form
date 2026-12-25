@@ -50,10 +50,10 @@ Unit tests live in `#[cfg(test)]` modules inside each source file:
 
 | File | Tests |
 |------|-------|
-| `src/smiles.rs` | SMILES round-trip, stereo, isotopes |
-| `src/smarts/parser.rs` | SMARTS atom/bond query parsing |
-| `src/smarts/torsion_matcher.rs` | Torsion SMARTS matching |
-| `src/etkdg.rs` | ETKDGv2 entry point, seed reproducibility |
+| `crates/core/src/smiles.rs` | SMILES round-trip, stereo, isotopes |
+| `crates/conformer/src/smarts/parser.rs` | SMARTS atom/bond query parsing |
+| `crates/conformer/src/smarts/torsion_matcher.rs` | Torsion SMARTS matching |
+| `crates/conformer/src/etkdg.rs` | ETKDGv2 entry point, seed reproducibility |
 
 ```bash
 cargo test --lib
@@ -198,7 +198,7 @@ cargo test --test regression test_session_algorithms
 | Population Public API (§9) | 2 | Water/ethanol via `compute_population()` wrapper |
 | EEQ Damping (§10) | 4 | Charge neutrality, O negative, charged molecule, H₂O symmetry |
 
-### Population Internal Unit Tests (`src/population/population.rs`)
+### Population Internal Unit Tests (`crates/qm/src/population/population.rs`)
 
 Internal `#[cfg(test)]` tests for `pub(crate)` functions not accessible from integration tests:
 

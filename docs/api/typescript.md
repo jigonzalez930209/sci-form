@@ -145,7 +145,7 @@ aliases of `predict_ml_properties` and `compute_ml_descriptors`). The historical
 function version(): string
 ```
 
-Returns `"sci-form 2.2.0"`.
+Returns `"sci-form 3.5.0"`.
 
 ### `alpha_modules_info` / `beta_modules_info`
 
@@ -187,6 +187,11 @@ interface ConformerResult {
 const result = JSON.parse(embed('CCO', 42));
 console.log(result.num_atoms, result.coords.length);
 ```
+
+A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one. The JSON object
+returned by `embed`, `parse_smiles`, the descriptors, charges, NMR shifts, rings and fingerprints then has a
+`warning` string that says how many atoms were ignored. Calls that return an array or typed array
+cannot carry it.
 
 ### `embed_seed64`
 
@@ -1332,14 +1337,16 @@ interface MolecularDescriptors {
   n_heavy_atoms: number;
   n_hydrogens: number;
   n_bonds: number;
-  n_rotatable_bonds: number;
+  n_rotatable_bonds: number;       // counts bonds to CH3, OH, NH2
+  n_rotatable_bonds_heavy: number; // usual definition, without them
   n_hbd: number;
   n_hba: number;
   fsp3: number;
   total_abs_charge: number;
   max_charge: number;
   min_charge: number;
-  wiener_index: number;
+  wiener_index: number;            // hydrogens included
+  wiener_index_heavy: number;      // heavy atoms only
   n_rings: number;
   n_aromatic: number;
   balaban_j: number;

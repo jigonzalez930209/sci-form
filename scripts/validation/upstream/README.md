@@ -10,7 +10,7 @@ depending on a network fetch at run time.
 * **Upstream**: <https://raw.githubusercontent.com/rdkit/rdkit/master/Code/ForceField/MMFF/Params.cpp>
   (RDKit, BSD-3-Clause).
 * **SHA-256**: `9e6c21cf735e1fefe9083d04c00b61d2f2eb105297a3c8d1e8ecb3f40fa16700`
-  — the same digest that `src/forcefield/mmff94_params.rs` records in its
+  — the same digest that `crates/ff/src/forcefield/mmff94_params.rs` records in its
   header, so the provenance of every number stays traceable.
 * **Data licence**: the MMFF94 parameter set itself is
   Copyright (c) Merck and Co., Inc., 1994, 1995, 1996 (the published set of

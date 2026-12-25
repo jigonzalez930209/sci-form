@@ -213,6 +213,7 @@ fn map_giao_result(result: sci_form_core::GiaoNmrResult) -> GiaoNmrResultPy {
 
 #[pyfunction]
 fn predict_nmr_shifts(smiles: &str) -> PyResult<NmrShiftResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::predict_nmr_shifts(smiles)
         .map(|r| NmrShiftResultPy {
             h_shifts: map_shifts(&r.h_shifts),
@@ -233,6 +234,7 @@ fn predict_nmr_shifts(smiles: &str) -> PyResult<NmrShiftResultPy> {
 
 #[pyfunction]
 fn predict_nmr_shifts_for_nucleus(smiles: &str, nucleus: &str) -> PyResult<Vec<ChemicalShiftPy>> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::predict_nmr_shifts_for_nucleus(smiles, nucleus)
         .map(|shifts| map_shifts(&shifts))
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
@@ -309,6 +311,7 @@ fn compute_giao_nmr(
 #[pyfunction]
 #[pyo3(signature = (smiles, coords=vec![]))]
 fn predict_nmr_couplings(smiles: &str, coords: Vec<f64>) -> PyResult<Vec<JCouplingPy>> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     if !coords.len().is_multiple_of(3) {
         return Err(crate::errors::value_error(format!(
             "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",
@@ -400,6 +403,7 @@ fn compute_nmr_spectrum(
     ppm_max: f64,
     n_points: i64,
 ) -> PyResult<NmrSpectrumPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     if n_points < 2 {
         return Err(crate::errors::value_error(format!(
             "n_points must be >= 2 (got {n_points})"
@@ -450,6 +454,7 @@ fn compute_nmr_spectrum(
 #[pyfunction]
 #[pyo3(signature = (smiles, max_radius=2))]
 fn compute_hose_codes(smiles: &str, max_radius: i64) -> PyResult<Vec<(usize, u8, String)>> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     if max_radius < 1 {
         return Err(crate::errors::value_error("max_radius must be >= 1"));
     }

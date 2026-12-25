@@ -10,7 +10,7 @@ use wasm_bindgen::prelude::*;
 #[wasm_bindgen]
 pub fn compute_sssr(smiles: &str) -> String {
     match sci_form::compute_sssr(smiles) {
-        Ok(r) => serialize_or_error(&r),
+        Ok(r) => crate::helpers::serialize_for_smiles(smiles, &r),
         Err(e) => json_error(&e),
     }
 }
@@ -35,7 +35,7 @@ pub fn compute_ecfp(smiles: &str, radius: f64, n_bits: f64) -> String {
         Err(error) => return json_error(&error),
     };
     match sci_form::compute_ecfp(smiles, radius, n_bits) {
-        Ok(fp) => serialize_or_error(&fp),
+        Ok(fp) => crate::helpers::serialize_for_smiles(smiles, &fp),
         Err(e) => json_error(&e),
     }
 }

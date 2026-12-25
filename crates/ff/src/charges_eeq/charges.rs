@@ -427,7 +427,7 @@ pub(crate) fn validate_eeq_input(
     positions: &[[f64; 3]],
     config: &EeqConfig,
 ) -> Result<(), String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 86) {
         return Err(format!(
             "EEQ supports elements Z=1..=86 (H..Rn); got Z={element}"
@@ -522,7 +522,7 @@ mod tests {
         assert!(mismatch.contains("positions"), "{mismatch}");
 
         let unsupported =
-            compute_eeq_charges_checked(&[119], &[[0.0, 0.0, 0.0]], &config).unwrap_err();
+            compute_eeq_charges_checked(&[92], &[[0.0, 0.0, 0.0]], &config).unwrap_err();
         assert!(unsupported.contains("Z=1..=86"), "{unsupported}");
 
         let nan = compute_eeq_charges_checked(&[8], &[[f64::NAN, 0.0, 0.0]], &config).unwrap_err();

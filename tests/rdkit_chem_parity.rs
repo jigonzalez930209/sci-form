@@ -538,6 +538,21 @@ mod f82_descriptors {
             d_fsp3 = d_fsp3.max((full.fsp3 - case.fraction_csp3).abs());
             d_wiener = d_wiener.max((heavy.wiener_index - case.wiener_index).abs());
 
+            // The hydrogen-suppressed functions must agree with RDKit when
+            // they are given the graph with its hydrogens.
+            assert_eq!(
+                sci_form::ml::wiener_index_heavy(&elements, &bonds),
+                case.wiener_index,
+                "{}",
+                case.smiles
+            );
+            assert_eq!(
+                sci_form::ml::rotatable_bonds_heavy(&elements, &bonds),
+                case.num_rotatable_nonstrict,
+                "{}",
+                case.smiles
+            );
+
             d_hbd = d_hbd.max((full.n_hbd as f64 - case.num_hbd as f64).abs());
             d_hba = d_hba.max((full.n_hba as f64 - case.num_hba as f64).abs());
             d_rot_full = d_rot_full

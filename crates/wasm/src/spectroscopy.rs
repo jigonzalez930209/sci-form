@@ -273,7 +273,7 @@ pub fn compute_ensemble_j_couplings(
 #[wasm_bindgen]
 pub fn predict_nmr_shifts(smiles: &str) -> String {
     match sci_form::predict_nmr_shifts(smiles) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => crate::helpers::serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

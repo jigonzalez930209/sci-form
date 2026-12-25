@@ -3153,7 +3153,7 @@ BENZALDEHYDE_STDA = [
 WATER_IR_XTB = [(1586.9, 90.5), (3204.5, 49.83), (3352.2, 56.54)]
 WATER_ZPVE_XTB = 0.505
 # Ethanol → predict_nmr_shifts / predict_nmr_couplings (topological), 400 MHz ¹H.
-ETHANOL_H = [("CH₃", 0.90, 3, "t", [1, 2, 1]), ("CH₂", 2.01, 2, "quint", [1, 4, 6, 4, 1]), ("OH", 2.50, 1, "t", [1, 2, 1])]
+ETHANOL_H = [("CH₃", 1.11, 3, "t", [1, 2, 1]), ("CH₂", 3.57, 2, "quint", [1, 4, 6, 4, 1]), ("OH", 2.50, 1, "t", [1, 2, 1])]
 KARPLUS = (7.76, 1.10, 1.40)
 
 
@@ -3249,7 +3249,7 @@ def diagram_spectroscopy_overview() -> None:
     tracks = [
         ("UV-Vis · sTDA", "benzaldehyde · EHT MOs → i→a → f", "var(--sf-accent)", 60),
         ("IR · numerical Hessian", "water · GFN2-xTB · 3N − 6 = 3 modes", "var(--sf-warm)", 172),
-        ("¹H NMR · HOSE + Karplus", "ethanol · 400 MHz · topological J", "var(--sf-accent2)", 284),
+        ("¹H NMR · additivity + Karplus", "ethanol · 400 MHz · topological J", "var(--sf-accent2)", 284),
     ]
     for name, sub, col, y in tracks:
         b.append(connector(f"M188,225 C230,225 230,{y+53} 268,{y+53}", color=col, delay=y / 200))
@@ -3279,8 +3279,8 @@ def diagram_spectroscopy_overview() -> None:
             lines.append((d0 + (i - (m - 1) / 2) * J, n * wi / tot))
     def nmr(d):
         return sum(wi * lorentz(d - di, 0.004) for di, wi in lines)
-    spectrum_plot(b, 520, 294, 340, 66, [(d, w8) for d, w8 in lines], (0.0, 3.5), nmr, color="var(--sf-accent2)", stick_color="var(--sf-line)", xlabel="δ (ppm)", ticks=[0, 1, 2, 3], reverse=True)
-    b.append(text(300, 354, "CH₃ 0.90 t · CH₂ 2.01 quint · OH 2.50 t", size=9.5, weight=600, anchor="start"))
+    spectrum_plot(b, 520, 294, 340, 66, [(d, w8) for d, w8 in lines], (0.0, 4.5), nmr, color="var(--sf-accent2)", stick_color="var(--sf-line)", xlabel="δ (ppm)", ticks=[0, 1, 2, 3, 4], reverse=True)
+    b.append(text(300, 354, "CH₃ 1.11 t · CH₂ 3.57 quint · OH 2.50 t", size=9.5, weight=600, anchor="start"))
     b.append(text(300, 372, "³J = 7.0 Hz", size=9.5, fill="var(--sf-muted)", weight=450, anchor="start"))
     write(slug, 900, 406, "".join(b), label="One embedded geometry feeding three tracks with real sci-form outputs: sTDA UV-Vis of benzaldehyde, xTB infrared spectrum of water and the predicted 1H NMR spectrum of ethanol.")
 
@@ -3390,7 +3390,7 @@ def diagram_nmr_pipeline() -> None:
     b = [element_defs(slug)]
     b.append(text(550, 30, "¹H NMR of ethanol (CCO) — real sci-form prediction at 400 MHz", size=15, weight=700))
     W, H, Y = 254, 300, 54
-    cards = [("1", "HOSE environments", "var(--sf-accent)"), ("2", "Shifts δ", "var(--sf-violet)"), ("3", "Couplings J", "var(--sf-warm)"), ("4", "Multiplets + Lorentz", "var(--sf-accent2)")]
+    cards = [("1", "Substituent positions", "var(--sf-accent)"), ("2", "Shifts δ", "var(--sf-violet)"), ("3", "Couplings J", "var(--sf-warm)"), ("4", "Multiplets + Lorentz", "var(--sf-accent2)")]
     xs = stage_row(b, 24, Y, W, H, 18, cards)
     # 1 HOSE spheres around CH2 carbon
     x = xs[0]; cx, cy = x + 110, Y + 130
@@ -3399,20 +3399,20 @@ def diagram_nmr_pipeline() -> None:
     C1, C2, O = (cx - 44, cy + 20), (cx, cy), (cx + 44, cy + 20)
     b.append(path(f"M{C1[0]},{C1[1]} L{C2[0]},{C2[1]} L{O[0]},{O[1]}", stroke="var(--sf-ink)", sw=2.4))
     b.append(atom_ball(slug, *C1, "C", 10)); b.append(atom_ball(slug, *C2, "C", 10)); b.append(atom_ball(slug, *O, "O", 10))
-    b.append(text(cx, cy - 76, "sphere 2", size=8.5, fill="var(--sf-accent)"))
-    b.append(text(cx, cy - 46, "sphere 1", size=8.5, fill="var(--sf-violet)"))
-    b.append(text(x + W / 2, Y + 236, "BFS to radius 4 from each atom", size=10, weight=600))
-    b.append(text(x + W / 2, Y + 254, "CH₂ carbon: neighbors C and O", **CAPTION))
+    b.append(text(cx, cy - 76, "β", size=9.5, fill="var(--sf-accent)"))
+    b.append(text(cx, cy - 46, "α", size=9.5, fill="var(--sf-violet)"))
+    b.append(text(x + W / 2, Y + 236, "walk up to 4 bonds from each carbon", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 254, "CH₂ carbon: C and O are both α", **CAPTION))
     # 2 shifts table
     x = xs[1]
-    rows = [("H (CH₃) ×3", "0.90", "sp3_methyl"), ("H (CH₂) ×2", "2.01", "sp3_methylene"), ("H (OH)", "2.50", "alcohol_O-H"), ("C1 (CH₃)", "20.0", "methyl_C"), ("C2 (CH₂)", "36.9", "methylene_C")]
+    rows = [("H (CH₃) ×3", "1.11", "sp3_methyl"), ("H (CH₂) ×2", "3.57", "sp3_methylene"), ("H (OH)", "2.50", "alcohol_O-H"), ("C1 (CH₃)", "16.9", "methyl_C"), ("C2 (CH₂)", "55.8", "methylene_C")]
     for k, (a_, d_, env) in enumerate(rows):
         yy = Y + 64 + k * 34
         b.append(rect(x + 14, yy - 16, 226, 28, rx=7, fill="var(--sf-card2)", sw=0.8))
         b.append(text(x + 24, yy + 2, a_, size=10, weight=600, anchor="start"))
         b.append(text(x + 150, yy + 2, d_, size=10.5, fill="var(--sf-violet)", weight=700, anchor="end", mono=True))
         b.append(text(x + 158, yy + 2, env, size=8, fill="var(--sf-muted)", weight=500, anchor="start", mono=True))
-    b.append(text(x + W / 2, Y + 236, "base + inductive + group corrections", size=10, weight=600))
+    b.append(text(x + W / 2, Y + 236, "base + substituent increments", size=10, weight=600))
     b.append(text(x + W / 2, Y + 254, "ppm · ¹H and ¹³C", **CAPTION))
     # 3 couplings
     x = xs[2]
@@ -3434,13 +3434,13 @@ def diagram_nmr_pipeline() -> None:
             lines.append((d0 + (i - (m - 1) / 2) * J, n * wi / tot))
     def nmr(d):
         return sum(wi * lorentz(d - di, 0.004) for di, wi in lines)
-    sx, _ = spectrum_plot(b, x + 18, Y + 70, 218, 100, lines, (0.4, 2.9), nmr, color="var(--sf-accent2)", stick_color="var(--sf-line)", xlabel="δ (ppm)", ticks=[0.5, 1.0, 1.5, 2.0, 2.5], reverse=True)
+    sx, _ = spectrum_plot(b, x + 18, Y + 70, 218, 100, lines, (0.6, 4.0), nmr, color="var(--sf-accent2)", stick_color="var(--sf-line)", xlabel="δ (ppm)", ticks=[1, 2, 3, 4], reverse=True)
     for name, d0, n, mult, w8 in ETHANOL_H:
         b.append(text(sx(d0), Y + 62, f"{name} {mult}", size=8.5, fill="var(--sf-accent2)", weight=700))
     b.append(text(x + W / 2, Y + 214, "areas 3 : 2 : 1", size=10, weight=600))
     b.append(text(x + W / 2, Y + 236, "Pascal weights 1:2:1 · 1:4:6:4:1", size=10, weight=600))
     b.append(text(x + W / 2, Y + 254, "γ = 0.004 ppm here (default 0.01)", **CAPTION))
-    write(slug, 1100, 374, "".join(b), label="Ethanol 1H NMR from sci-form: HOSE spheres, predicted shifts 0.90, 2.01 and 2.50 ppm, couplings of 12, 7 and 1 Hz, and the Lorentzian spectrum with a triplet, quintet and triplet in a 3:2:1 ratio.")
+    write(slug, 1100, 374, "".join(b), label="Ethanol 1H NMR from sci-form: substituent positions, predicted shifts 1.11, 3.57 and 2.50 ppm, couplings of 12, 7 and 1 Hz, and the Lorentzian spectrum with a triplet, quintet and triplet in a 3:2:1 ratio.")
 
 
 def diagram_nmr_karplus() -> None:

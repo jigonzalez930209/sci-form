@@ -1473,7 +1473,7 @@ mod alpha_kinetics_py {
         let last = trace.frames.last();
         Ok(serde_json::json!({
             "n_steps": trace.frames.len(),
-            "converged": diagnostics.is_steady_state,
+            "converged": reached_steady_state(&trace, tol),
             "residual": diagnostics.max_rate_of_change,
             "tol": tol,
             "final_time_s": last.map(|f| f.time_s),

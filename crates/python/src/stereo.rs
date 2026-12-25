@@ -49,6 +49,7 @@ pub(crate) struct StereoAnalysisPy {
 #[pyfunction]
 #[pyo3(signature = (smiles, coords=vec![]))]
 fn analyze_stereo(smiles: &str, coords: Vec<f64>) -> PyResult<StereoAnalysisPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::analyze_stereo(smiles, &coords)
         .map(|r| StereoAnalysisPy {
             stereocenters: r

@@ -114,7 +114,7 @@ pub fn compute_epr_hyperfine(
     positions_angstrom: &[[f64; 3]],
     config: &EprConfig,
 ) -> Result<EprHyperfineResult, SciFormError> {
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     if config.multiplicity == 0 {
         return Err(SciFormError::validation("multiplicity must be >= 1"));
     }

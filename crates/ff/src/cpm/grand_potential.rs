@@ -174,7 +174,7 @@ pub fn compute_cpm_charges_checked(
     positions: &[[f64; 3]],
     config: &CpmConfig,
 ) -> Result<CpmResult, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if let Some(&element) = elements.iter().find(|&&z| !is_cpm_supported(z)) {
         return Err(format!(
             "CPM parameters are not available for Z={element}; supported: H, C, N, O, F, P, S, Cl, Fe, Cu, Zn, Br, I"

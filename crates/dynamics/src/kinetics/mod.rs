@@ -565,14 +565,26 @@ pub fn solve_microkinetic_network(
     Ok(MicrokineticTrace { rates, frames })
 }
 
+/// Whether a trace reached steady state: the largest rate of change between
+/// its last two frames is at most `tol` (**s⁻¹** of the normalized population).
+///
+/// This is the criterion behind the `converged` field of the CLI, Python and
+/// WASM steady-state results.
+pub fn reached_steady_state(trace: &MicrokineticTrace, tol: f64) -> bool {
+    trace.frames.len() >= 2 && extract_kinetics_diagnostics(trace).max_rate_of_change <= tol
+}
+
 /// Steady-state solver for a microkinetic network via simple time propagation to equilibrium.
 ///
-/// `convergence_tol` is the tolerance on the change of the population between
-/// the last two frames (normalized units).
+/// Exactly `config.n_frames` frames are propagated. The trace is returned
+/// whether or not it is stationary by then: check it with
+/// [`reached_steady_state`] and the same `convergence_tol`, and propagate for
+/// a longer time when it is not.
 ///
 /// # Errors
 ///
-/// Propagates the errors of [`solve_microkinetic_network`].
+/// `convergence_tol` must be positive and finite; the errors of
+/// [`solve_microkinetic_network`] are propagated.
 pub fn solve_microkinetic_steady_state(
     config: &MicrokineticNetworkConfig,
     convergence_tol: f64,
@@ -580,29 +592,7 @@ pub fn solve_microkinetic_steady_state(
     if !convergence_tol.is_finite() || convergence_tol <= 0.0 {
         return Err("convergence_tol must be positive and finite".to_string());
     }
-    // Propagate exactly the requested number of frames; the caller decides
-    // whether that is enough to reach the steady state.
-    let mut extended_config = config.clone();
-    extended_config.n_frames = config.n_frames;
-    let trace = solve_microkinetic_network(&extended_config)?;
-
-    // Check if converged by comparing last two frames
-    if let (Some(last), Some(prev)) = (
-        trace.frames.last(),
-        trace.frames.get(trace.frames.len().saturating_sub(2)),
-    ) {
-        let max_change: f64 = last
-            .species
-            .iter()
-            .zip(&prev.species)
-            .map(|(a, b)| (a.population - b.population).abs())
-            .fold(0.0, f64::max);
-        if max_change > convergence_tol {
-            // Not converged — return what we have
-        }
-    }
-
-    Ok(trace)
+    solve_microkinetic_network(config)
 }
 
 /// Build an HTST rate analysis by chaining GSM transition-state search and MBH frequencies.
@@ -926,7 +916,10 @@ mod tests {
         let mut bad_frames = config.clone();
         bad_frames.n_frames = 1;
         assert!(solve_microkinetic_steady_state(&bad_frames, 1e-10).is_err());
-        assert!(solve_microkinetic_steady_state(&config, 1e-10).is_ok());
+        let trace = solve_microkinetic_steady_state(&config, 1e-10).unwrap();
+        let rate = extract_kinetics_diagnostics(&trace).max_rate_of_change;
+        assert!(reached_steady_state(&trace, rate));
+        assert!(rate == 0.0 || !reached_steady_state(&trace, 0.5 * rate));
     }
 
     #[test]

@@ -172,7 +172,7 @@ Returns a JSON-quoted canonical SMILES string, e.g. `"\"FC(Cl)(Br)I\""`. Salts k
 
 ```typescript
 import { version } from 'sci-form-wasm';
-console.log(version()); // "sci-form 2.2.0"
+console.log(version()); // "sci-form 3.5.0"
 ```
 
 ## Browser usage

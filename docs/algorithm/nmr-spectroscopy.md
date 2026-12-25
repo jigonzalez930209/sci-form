@@ -1,6 +1,6 @@
-# NMR Spectroscopy — HOSE Codes & Karplus Equation
+# NMR Spectroscopy — Additivity Rules, HOSE Codes & Karplus Equation
 
-sci-form predicts representative NMR chemical shifts from the molecular graph using HOSE-style local environments plus empirical heuristics, and estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
+sci-form predicts representative NMR chemical shifts from the molecular graph: ¹H and ¹³C with published substituent additivity rules, the other nuclei with empirical estimates. It also estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
 
 The highest-confidence targets remain ¹H and ¹³C. A broader nucleus registry is also available for fast relative inference, including halogens, alkali metals, alkaline-earth metals, selected main-group nuclei, and transition-metal isotopes.
 
@@ -8,15 +8,15 @@ The highest-confidence targets remain ¹H and ¹³C. A broader nucleus registry 
 > method are recorded in [Scientific validation](/validation/scientific-validation).
 >
 > **Coverage note.** The registry lists many NMR-active nuclides, but only ¹H
-> and ¹³C have HOSE tables and the GIAO route is still restricted to
+> and ¹³C have additivity and HOSE tables and the GIAO route is still restricted to
 > closed-shell singlets with STO-3G. Quantitative shielding for every active
 > isotope is a v2.x candidate in the [v2.x roadmap](/v2-roadmap).
 
-For quantum-mechanical shielding, sci-form also exposes a high-level public GIAO route that runs the crate's RHF SCF implementation and then evaluates isotope-specific shieldings for a requested nucleus. That route is currently restricted to singlet closed-shell systems and defaults to rejecting elements that only have the hydrogen-like fallback basis in the public STO-3G path.
+sci-form also has a GIAO-style route that runs the crate's RHF SCF and evaluates isotropic shieldings for a requested nucleus. It is an **empirical estimator built on the SCF density**, not a GIAO calculation: it has no magnetic-field integrals and no coupled response. It is restricted to closed-shell singlets and by default rejects elements that only have the hydrogen-like fallback basis in STO-3G.
 
 ## Pipeline
 
-<SvgDiagram src="/svg/nmr-pipeline.svg" alt="Ethanol 1H NMR from sci-form: HOSE spheres, shifts, couplings and the triplet/quintet/triplet spectrum." />
+<SvgDiagram src="/svg/nmr-pipeline.svg" alt="Ethanol 1H NMR from sci-form: substituent positions, shifts, couplings and the triplet/quintet/triplet spectrum." />
 
 ## Theory
 
@@ -76,22 +76,32 @@ quadrupolar/less-common nuclei.
 
 ### Chemical Shift Prediction
 
-The predicted shift for atom $i$ is a combination of:
-
-1. **Hybridization base value** — sp³, sp², sp (alkyne), and aromatic carbons/hydrogens have distinct chemical shift ranges.
-2. **Electronegativity correction** — adjacent electronegative atoms (O, N, F, halogens) deshield via inductive effects:
+¹H and ¹³C shifts are sums of a base value for the type of atom and one increment per
+substituent:
 
 $$
-\delta_\text{ind} = \sum_{j \in \text{neighbors}} k_\alpha (\chi_j - \chi_\text{ref})
+\delta = \delta_0(\text{type}) + \sum_{s} Z_s(\text{position})
 $$
 
-3. **Ring current effect** — aromatic rings cause through-space shielding/deshielding:
+| Atom | Base (ppm) | Increments by |
+|---|---|---|
+| sp³ carbon | −2.3 (methane) | position α, β, γ, δ, plus steric corrections |
+| alkene carbon | 123.3 (ethylene) | C-1 or C-2 |
+| aromatic carbon | 128.5 (benzene) | ipso, ortho, meta, para |
+| CH₃, CH₂, CH | by degree of substitution | α and β substituents |
+| alkene hydrogen | 5.25 (ethylene) | gem, cis, trans |
+| aromatic hydrogen | 7.27 (benzene) | ortho, meta, para |
 
-$$
-\delta_\text{ring} = \begin{cases} +1.5 \; \text{ppm} & \text{H} \text{ in aromatic ring} \\ -0.5 \; \text{ppm} & \text{H} \text{ above aromatic ring (anisotropy)} \end{cases}
-$$
+Carbonyl, nitrile, imine, isocyanate, allene and similar carbons, and O–H, N–H, S–H and
+aldehyde hydrogens, have a typical value for each class. The tables are those of Pretsch,
+Bühlmann and Badertscher, *Structure Determination of Organic Compounds*, 4th ed. (2009),
+[doi:10.1007/978-3-540-93810-1](https://doi.org/10.1007/978-3-540-93810-1).
 
-4. **Functional group corrections** — carbonyl (C=O), carboxylic acid, aldehyde, ether, amine corrections applied by pattern matching.
+Against the CDCl₃ shifts of common solvents and reagents in Fulmer *et al.*,
+[Organometallics 2010, 29, 2176](https://doi.org/10.1021/om100106e), the mean error is
+1.28 ppm for ¹³C (66 signals) and 0.07 ppm for ¹H (57 signals); the test is
+`crates/spectroscopy/tests/nmr_experimental_shifts.rs`. O–H and N–H shifts depend on
+concentration and are not part of that comparison.
 
 #### Reference Ranges
 
@@ -201,8 +211,8 @@ where $w_k$ are Pascal's triangle weights and $\gamma$ is the half-width (defaul
 Empty/whitespace or malformed SMILES are rejected (`ValueError` in Python,
 `{"error": ...}` in WASM). Every returned shift must have a finite `shift_ppm`
 and a confidence in `0..1`; the atom index must belong to the input molecule.
-Ethanol returns 6 ¹H shifts (`0.9`, `0.9`, `0.9`, `2.012…`, `2.012…`, `2.5`
-ppm) and 2 ¹³C shifts (`20.0`, `36.9` ppm).
+Ethanol returns 6 ¹H shifts (`1.11` ×3, `3.57` ×2, `2.5` ppm; measured in CDCl₃:
+1.25 and 3.72) and 2 ¹³C shifts (`16.9`, `55.8` ppm; measured: 18.41 and 58.28).
 
 ### `predict_nmr_couplings`
 

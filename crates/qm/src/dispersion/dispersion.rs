@@ -134,7 +134,7 @@ pub fn compute_d4_energy_checked(
     config: &D4Config,
 ) -> Result<D4Result, String> {
     config.validate()?;
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
         return Err(format!("D4 supports elements Z=1..=118; got Z={element}"));
     }

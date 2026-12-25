@@ -156,6 +156,61 @@ pub fn validate_probe_radius(value: f64) -> Result<(), String> {
     Ok(())
 }
 
+/// Smallest separation accepted between two atoms by
+/// [`validate_molecular_geometry`], in the unit of the coordinates.
+///
+/// The shortest chemical bond (H–H) is 0.74 Å, so 0.001 of either Å or bohr
+/// is always an input error.
+pub const MIN_ATOM_SEPARATION: f64 = 1e-3;
+
+/// Largest coordinate magnitude accepted by [`validate_molecular_geometry`].
+///
+/// Beyond it the squared distances lose all precision and finally overflow.
+pub const MAX_COORDINATE_MAGNITUDE: f64 = 1e6;
+
+/// Validate a molecular geometry for a method that evaluates interatomic
+/// integrals or Coulomb terms.
+///
+/// On top of [`validate_geometry`] it rejects atomic numbers outside
+/// `1..=118`, coordinates beyond [`MAX_COORDINATE_MAGNITUDE`] and atoms closer
+/// than [`MIN_ATOM_SEPARATION`]. Those inputs are finite, but the `1/r` terms
+/// and the overlap matrix are singular for them and the solvers returned `NaN`
+/// energies without an error.
+pub fn validate_molecular_geometry(elements: &[u8], positions: &[[f64; 3]]) -> Result<(), String> {
+    validate_geometry(elements, positions)?;
+    validate_atomic_numbers(elements)?;
+    for (atom, p) in positions.iter().enumerate() {
+        if let Some(v) = p.iter().find(|v| v.abs() > MAX_COORDINATE_MAGNITUDE) {
+            return Err(format!(
+                "atom {atom} has a coordinate of {v:e}; the magnitude must be <= {MAX_COORDINATE_MAGNITUDE:e}"
+            ));
+        }
+    }
+    // Sweep along x: only atoms within the threshold in x can coincide, so
+    // the check stays O(n log n) for ordinary molecules.
+    let mut order: Vec<usize> = (0..positions.len()).collect();
+    order.sort_by(|&i, &j| positions[i][0].total_cmp(&positions[j][0]));
+    for (rank, &i) in order.iter().enumerate() {
+        for &j in &order[rank + 1..] {
+            if positions[j][0] - positions[i][0] >= MIN_ATOM_SEPARATION {
+                break;
+            }
+            let r = (0..3)
+                .map(|k| (positions[i][k] - positions[j][k]).powi(2))
+                .sum::<f64>()
+                .sqrt();
+            if r < MIN_ATOM_SEPARATION {
+                return Err(format!(
+                    "atoms {} and {} coincide (separation {r:.1e}); every atom needs its own position",
+                    i.min(j),
+                    i.max(j)
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Validate that every component of every coordinate triple is finite.
 pub fn validate_coords_finite(positions: &[[f64; 3]]) -> Result<(), String> {
     for (atom, p) in positions.iter().enumerate() {
@@ -207,6 +262,26 @@ mod tests {
             validate_geometry(&[1, 8], &[[0.0, 0.0, 0.0], [0.0, f64::INFINITY, 0.0]]).unwrap_err();
         assert!(err.contains("non-finite"), "{}", err);
         assert!(err.contains("y-coordinate"), "{}", err);
+    }
+
+    #[test]
+    fn molecular_geometry_rejects_singular_input() {
+        let ok = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.74]];
+        assert!(validate_molecular_geometry(&[1, 1], &ok).is_ok());
+        // Same x and y, as in every planar or linear molecule.
+        assert!(validate_molecular_geometry(
+            &[8, 1, 1],
+            &[[0.0; 3], [0.0, 0.9, 0.0], [0.0, -0.9, 0.0]]
+        )
+        .is_ok());
+
+        let err =
+            validate_molecular_geometry(&[8, 1, 1], &[[1.0; 3], [0.0; 3], [1.0; 3]]).unwrap_err();
+        assert!(err.contains("atoms 0 and 2 coincide"), "{err}");
+        let err = validate_molecular_geometry(&[1, 1], &[[0.0; 3], [1e200, 0.0, 0.0]]).unwrap_err();
+        assert!(err.contains("magnitude"), "{err}");
+        let err = validate_molecular_geometry(&[0, 1], &ok).unwrap_err();
+        assert!(err.contains("Z=0"), "{err}");
     }
 
     #[test]

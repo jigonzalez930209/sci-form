@@ -2652,7 +2652,7 @@ pub fn solve_microkinetic_steady_state_wasm(network_json: &str, n_steps: f64, to
     let last = trace.frames.last();
     serde_json::json!({
         "n_steps": trace.frames.len(),
-        "converged": diagnostics.is_steady_state,
+        "converged": reached_steady_state(&trace, tol),
         "residual": diagnostics.max_rate_of_change,
         "tol": tol,
         "final_time_s": last.map(|f| f.time_s),

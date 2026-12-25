@@ -151,6 +151,7 @@ impl ParseResult {
 #[pyfunction]
 #[pyo3(signature = (smiles, seed=42))]
 fn embed(smiles: &str, seed: u64) -> PyResult<ConformerResult> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     let result = sci_form_core::embed(smiles, seed);
     if let Some(ref e) = result.error {
         return Err(crate::errors::smiles_or_engine_error(
@@ -196,6 +197,7 @@ fn embed_diverse(
     rmsd_cutoff: f64,
     base_seed: u64,
 ) -> PyResult<Vec<ConformerResult>> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::embed_diverse_checked(smiles, n_conformers, rmsd_cutoff, base_seed)
         .map(|results| results.into_iter().map(|r| r.into()).collect())
         .map_err(value_error)
@@ -215,6 +217,7 @@ fn to_canonical_smiles(smiles: &str) -> PyResult<String> {
 /// SMILES is malformed.
 #[pyfunction]
 fn parse(smiles: &str) -> PyResult<ParseResult> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     let mol = sci_form_core::parse(smiles).map_err(|e| value_error(smiles_error(&e, smiles)))?;
     let n = mol.graph.node_count();
     let mut atoms = Vec::with_capacity(n);

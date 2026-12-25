@@ -112,6 +112,10 @@ $ sci-form charges "C("
 Charges error: Expected ')' at position 2 (found 'end of input') in "C("
 ```
 
+When a SMILES has several fragments (`CCO.O`, salts) and the command uses only the largest one, a
+`warning:` line on stderr says how many atoms were ignored. The output and the exit code do not
+change.
+
 ### Negative numeric option values
 
 Several options take negative numbers (`--e-min`, `--e-max`, `--v-min`, `--v-max`,
@@ -310,7 +314,7 @@ sci-form info
 
 ```bash
 $ sci-form info
-sci-form 2.2.0
+sci-form 3.5.0
 Features: ETKDG distance geometry, CSD torsion patterns, SMARTS matching
   EHT, PM3, xTB, GFN1, GFN2, HF-3c, ANI, PBE0 DFT, MP2, QM/MM,
    charges, SASA, ESP, DOS, MMFF94, UFF, stereochemistry, solvation, SSSR,

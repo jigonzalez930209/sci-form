@@ -32,6 +32,7 @@ pub(crate) struct SssrResultPy {
 /// Compute the Smallest Set of Smallest Rings (SSSR) for a SMILES string.
 #[pyfunction]
 fn compute_sssr(smiles: &str) -> PyResult<SssrResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::compute_sssr(smiles)
         .map(|r| SssrResultPy {
             rings: r
@@ -75,6 +76,7 @@ pub(crate) struct ECFPFingerprintPy {
 #[pyfunction]
 #[pyo3(signature = (smiles, radius=2, n_bits=2048))]
 fn compute_ecfp(smiles: &str, radius: i64, n_bits: i64) -> PyResult<ECFPFingerprintPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     if radius < 0 {
         return Err(crate::errors::value_error("radius must be >= 0"));
     }

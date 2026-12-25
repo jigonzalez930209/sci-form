@@ -91,7 +91,7 @@ pub fn compute_vcd_spectrum(
     positions_angstrom: &[[f64; 3]],
     config: &VcdRoaConfig,
 ) -> Result<VcdSpectrum, SciFormError> {
-    crate::validation::validate_geometry(elements, positions_angstrom)?;
+    crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
     if !config.min_frequency_cm1.is_finite() || config.min_frequency_cm1 < 0.0 {
         return Err(SciFormError::validation(
             "min_frequency_cm1 must be finite and >= 0",

@@ -161,6 +161,7 @@ impl MultiMethodDosResultPy {
 /// charge solver fails.
 #[pyfunction]
 fn compute_charges(smiles: &str) -> PyResult<ChargeResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     sci_form_core::compute_charges(smiles)
         .map(|r| ChargeResultPy {
             charges: r.charges,
@@ -184,6 +185,7 @@ fn compute_charges_configured(
     initial_damping: f64,
     convergence_threshold: f64,
 ) -> PyResult<ChargeResultPy> {
+    crate::errors::warn_dropped_fragments(smiles)?;
     if max_iter < 1 {
         return Err(crate::errors::value_error(format!(
             "max_iter must be >= 1 (got {max_iter})"

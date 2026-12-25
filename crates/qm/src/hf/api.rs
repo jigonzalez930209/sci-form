@@ -161,7 +161,7 @@ pub fn solve_hf3c_with_basis(
     basis_kind: Hf3cBasis,
 ) -> Result<Hf3cResult, String> {
     config.validate().map_err(|error| error.to_string())?;
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     for &element in elements {
         if !hf3c_supports_element(element) {
             return Err(format!(
@@ -636,8 +636,10 @@ mod tests {
 
     #[test]
     fn hf3c_rejects_elements_without_a_basis() {
-        let error = solve_hf3c(&[119], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
+        let error = solve_hf3c(&[26], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
         assert!(error.contains("no STO-3G basis"), "{error}");
+        let error = solve_hf3c(&[119], &[[0.0, 0.0, 0.0]], &HfConfig::default()).unwrap_err();
+        assert!(error.contains("Z=119"), "{error}");
     }
 
     #[test]
@@ -721,7 +723,7 @@ pub fn compute_cisd_from_geometry(
     positions: &[[f64; 3]],
     n_states: usize,
 ) -> Result<CisdGeometryResult, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     for &element in elements {
         if !hf3c_supports_element(element) {
             return Err(format!(

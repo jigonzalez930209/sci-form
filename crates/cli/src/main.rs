@@ -27,6 +27,8 @@ fn main() {
         }
     };
 
+    warn_dropped_fragments(&command);
+
     match command {
         Commands::Topics { topic } => guide::cmd_commands(topic),
         Commands::Examples { command, run } => guide::cmd_examples(command, run),
@@ -919,5 +921,25 @@ fn main() {
         Commands::Ensemble { smiles } => calc_cmds::cmd_ensemble(&smiles),
         Commands::ParseCif { path } => calc_cmds::cmd_parse_cif(&path),
         Commands::WriteCif { path } => calc_cmds::cmd_write_cif(&path),
+    }
+}
+
+/// Say on stderr when a command that works on one molecule ignores part of
+/// its SMILES (`CCO.O` is computed as ethanol alone).
+fn warn_dropped_fragments(command: &Commands) {
+    let smiles = match command {
+        Commands::Embed { smiles, .. }
+        | Commands::Parse { smiles }
+        | Commands::Charges { smiles }
+        | Commands::EmbedDiverse { smiles, .. }
+        | Commands::Stereo { smiles, .. }
+        | Commands::Sssr { smiles }
+        | Commands::Ecfp { smiles, .. }
+        | Commands::Tpsa { smiles }
+        | Commands::Ensemble { smiles } => smiles,
+        _ => return,
+    };
+    if let Some(warning) = sci_form::graph::Molecule::dropped_fragments_warning(smiles) {
+        eprintln!("warning: {warning}");
     }
 }

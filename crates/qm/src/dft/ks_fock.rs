@@ -275,7 +275,7 @@ fn solve_ks_dft_inner(
     config: &DftConfig,
     density_mixing: f64,
 ) -> Result<DftResult, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if let Some(&element) = elements.iter().find(|&&z| z == 0 || z > 118) {
         return Err(format!(
             "invalid atomic number Z={element}; expected 1..=118"

@@ -628,7 +628,7 @@ pub(crate) fn solve_gfn1_state_with_tolerance(
     energy_tolerance: f64,
     charge_tolerance: f64,
 ) -> Result<(Gfn1Result, Gfn1State), String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if elements.len() != positions.len() {
         return Err(format!(
             "elements ({}) and positions ({}) length mismatch",

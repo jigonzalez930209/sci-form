@@ -83,7 +83,7 @@ pub fn compute_nonpolar_solvation(
     positions: &[[f64; 3]],
     probe_radius: Option<f64>,
 ) -> Result<NonPolarSolvation, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     if let Some(r) = probe_radius {
         crate::validation::validate_probe_radius(r)?;
     }
@@ -153,7 +153,7 @@ pub fn compute_gb_solvation(
     solute_dielectric: Option<f64>,
     probe_radius: Option<f64>,
 ) -> Result<GbSolvation, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     crate::validation::validate_charges(elements.len(), charges)?;
     let eps_out = solvent_dielectric.unwrap_or(78.5); // water at 25°C
     let eps_in = solute_dielectric.unwrap_or(1.0);

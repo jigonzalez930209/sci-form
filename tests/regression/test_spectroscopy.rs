@@ -825,17 +825,17 @@ fn test_nmr_shifts_for_expanded_nuclei() {
 fn test_nmr_shifts_for_nucleus_contract_and_empty_smiles() {
     let h = sci_form::predict_nmr_shifts_for_nucleus("CCO", "1H").unwrap();
     assert_eq!(h.len(), 6);
-    assert!((h[0].shift_ppm - 0.9).abs() < 1e-12);
+    assert!((h[0].shift_ppm - 1.11).abs() < 1e-9);
     assert_eq!(h[0].environment, "sp3_methyl");
 
     let carbon = sci_form::predict_nmr_shifts_for_nucleus("CCO", "13C").unwrap();
     assert_eq!(carbon.len(), 2);
-    assert!((carbon[0].shift_ppm - 20.0).abs() < 1e-12);
-    assert!((carbon[1].shift_ppm - 36.9).abs() < 1e-12);
+    assert!((carbon[0].shift_ppm - 16.9).abs() < 1e-9);
+    assert!((carbon[1].shift_ppm - 55.8).abs() < 1e-9);
 
     let deuterium = sci_form::predict_nmr_shifts_for_nucleus("CCO", "2H").unwrap();
     assert_eq!(deuterium.len(), 6);
-    assert!((deuterium[0].shift_ppm - 0.95).abs() < 1e-12);
+    assert!((deuterium[0].shift_ppm - 1.16).abs() < 1e-9);
     assert!(deuterium[0].environment.ends_with("_relative"));
     assert!(
         sci_form::predict_nmr_shifts_for_nucleus("CCO", "proton")

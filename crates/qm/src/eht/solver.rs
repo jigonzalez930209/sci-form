@@ -202,7 +202,7 @@ pub fn solve_eht(
     use super::overlap::build_overlap_matrix;
 
     validate_k(k)?;
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
 
     let support = analyze_eht_support(elements);
     if !support.unsupported_elements.is_empty() {
@@ -284,7 +284,7 @@ pub fn solve_eht_randnla(
     use crate::rand_nla::solve_eht_randnla_checked as solve_randnla;
 
     validate_k(k)?;
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
 
     let support = analyze_eht_support(elements);
     if !support.unsupported_elements.is_empty() {

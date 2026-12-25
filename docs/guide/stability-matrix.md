@@ -33,4 +33,4 @@ cargo add sci-form --features experimental-ani
 cargo build --release -p sci-form-cli --features experimental-ani,experimental-gpu
 ```
 
-For the full per-module promotion criteria and cross-library *ficha* references, see `src/experimental_status.rs` and [Experimental Overview](/experimental/overview).
+For the full per-module promotion criteria and cross-library *ficha* references, see `crates/core/src/experimental_status.rs` and [Experimental Overview](/experimental/overview).

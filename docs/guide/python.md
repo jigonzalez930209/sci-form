@@ -94,8 +94,8 @@ for atom in info.atoms:
 ### `version() → str`
 
 ```python
-print(sci_form.version())         # "sci-form 2.2.0"
-print(sci_form.__version__)       # "2.2.0"
+print(sci_form.version())         # "sci-form 3.5.0"
+print(sci_form.__version__)       # "3.5.0"
 ```
 
 ## ConformerResult

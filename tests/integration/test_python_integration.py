@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import math
+import warnings
 
 import pytest
 
@@ -1021,13 +1022,13 @@ def test_nmr_shifts():
     result = sci_form.predict_nmr_shifts("CCO")
     assert len(result.h_shifts) == 6
     assert len(result.c_shifts) == 2
-    assert result.h_shifts[0].shift_ppm == 0.9
+    assert result.h_shifts[0].shift_ppm == pytest.approx(1.11, abs=1e-9)
     assert result.h_shifts[0].environment == "sp3_methyl"
     assert result.h_shifts[0].confidence == 0.75
-    assert result.h_shifts[3].shift_ppm == pytest.approx(2.0120000000000005, abs=1e-12)
+    assert result.h_shifts[3].shift_ppm == pytest.approx(3.57, abs=1e-9)
     assert result.h_shifts[5].shift_ppm == 2.5
-    assert result.c_shifts[0].shift_ppm == 20.0
-    assert result.c_shifts[1].shift_ppm == pytest.approx(36.900000000000006, abs=1e-12)
+    assert result.c_shifts[0].shift_ppm == pytest.approx(16.9, abs=1e-9)
+    assert result.c_shifts[1].shift_ppm == pytest.approx(55.8, abs=1e-9)
     assert all(
         math.isfinite(shift.shift_ppm) and 0.0 <= shift.confidence <= 1.0
         for shift in result.h_shifts + result.c_shifts
@@ -1037,18 +1038,47 @@ def test_nmr_shifts():
             sci_form.predict_nmr_shifts(smiles)
 
 
+def test_dropped_fragments_raise_a_warning():
+    """``CCO.O`` is computed as ethanol: say so instead of hiding it."""
+    with pytest.warns(UserWarning, match="3 of 12 atoms"):
+        assert sci_form.parse("CCO.O").num_atoms == 9
+    for call in (sci_form.embed, sci_form.compute_charges, sci_form.compute_tpsa,
+                 sci_form.predict_nmr_shifts, sci_form.compute_ml_descriptors):
+        with pytest.warns(UserWarning, match="fragments"):
+            call("CCO.O")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        sci_form.parse("CCO")
+
+
+def test_heavy_atom_descriptors():
+    aspirin = sci_form.compute_ml_descriptors("CC(=O)Oc1ccccc1C(=O)O")
+    assert aspirin.n_rotatable_bonds == 5
+    assert aspirin.n_rotatable_bonds_heavy == 3
+    butane = sci_form.compute_ml_descriptors("CCCC")
+    assert butane.wiener_index_heavy == 10.0
+    assert butane.wiener_index > butane.wiener_index_heavy
+
+
+def test_coincident_atoms_are_an_error():
+    elements, coords = [8, 1, 1], [0.0, 0.0, 0.0, 0.0, 0.76, 0.59, 0.0, 0.0, 0.0]
+    for call in (sci_form.compute_pm3, sci_form.compute_xtb):
+        with pytest.raises(ValueError, match="coincide"):
+            call(elements, coords)
+
+
 def test_nmr_shifts_for_nucleus_contract():
     h = sci_form.predict_nmr_shifts_for_nucleus("CCO", "1H")
     assert isinstance(h, list) and len(h) == 6
-    assert h[0].shift_ppm == pytest.approx(0.9, abs=1e-12)
+    assert h[0].shift_ppm == pytest.approx(1.11, abs=1e-9)
     assert h[0].environment == "sp3_methyl"
 
     carbon = sci_form.predict_nmr_shifts_for_nucleus("CCO", "13C")
-    assert [shift.shift_ppm for shift in carbon] == pytest.approx([20.0, 36.9], abs=1e-12)
+    assert [shift.shift_ppm for shift in carbon] == pytest.approx([16.9, 55.8], abs=1e-9)
 
     deuterium = sci_form.predict_nmr_shifts_for_nucleus("CCO", "2H")
     assert len(deuterium) == 6
-    assert deuterium[0].shift_ppm == pytest.approx(0.95, abs=1e-12)
+    assert deuterium[0].shift_ppm == pytest.approx(1.16, abs=1e-9)
     assert deuterium[0].environment.endswith("_relative")
     assert len(sci_form.predict_nmr_shifts_for_nucleus("CCO", "proton")) == 6
     assert sci_form.predict_nmr_shifts_for_nucleus("CCO", "35Cl") == []

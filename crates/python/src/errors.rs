@@ -90,6 +90,25 @@ fn unclosed_position(text: &str, open: u8, close: u8) -> Option<usize> {
     stack.last().copied()
 }
 
+/// Raise a `UserWarning` when a SMILES has fragments that the call ignores.
+///
+/// `Molecule::from_smiles` keeps the largest fragment only, so `CCO.O` would
+/// otherwise silently describe ethanol alone.
+pub(crate) fn warn_dropped_fragments(smiles: &str) -> PyResult<()> {
+    let Some(message) = sci_form_core::graph::Molecule::dropped_fragments_warning(smiles) else {
+        return Ok(());
+    };
+    let message = std::ffi::CString::new(message).map_err(|e| value_error(e.to_string()))?;
+    Python::attach(|py| {
+        PyErr::warn(
+            py,
+            &py.get_type::<pyo3::exceptions::PyUserWarning>(),
+            &message,
+            1,
+        )
+    })
+}
+
 /// Enrich a SMILES parser error with the offending input and the position.
 ///
 /// The core parser reports bare messages such as `Expected ')'`.  The
@@ -116,6 +135,7 @@ pub(crate) fn smiles_error(message: &str, smiles: &str) -> String {
 /// Classify a core error string and turn it into the right Python exception.
 ///
 /// * A message that reports a non-convergence becomes [`NotConvergedError`].
+/// * Coincident atoms and out-of-range coordinates become a `ValueError`.
 /// * Everything else becomes a plain [`RuntimeError`].
 ///
 /// The caller decides separately whether the failure was caused by malformed
@@ -131,6 +151,9 @@ pub(crate) fn engine_error(message: impl Into<String>) -> PyErr {
         || lower.contains("maximum number of iterations")
     {
         not_converged(message)
+    } else if lower.contains(" coincide ") || lower.contains("has a coordinate of") {
+        // `validate_molecular_geometry`: the caller's geometry is singular
+        value_error(message)
     } else {
         runtime_error(message)
     }

@@ -60,7 +60,7 @@ pub fn compute_pm3<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<pm3::Pm3Result, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     pm3::solve_pm3(elements, &triples).map_err(SciFormError::from)
 }
 
@@ -70,7 +70,7 @@ pub fn compute_xtb<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<xtb::XtbResult, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     let gfn2 = xtb::gfn2::solve_gfn2(elements, &triples).map_err(SciFormError::from)?;
     Ok(xtb::XtbResult {
         energy_unit: "eV".to_string(),
@@ -96,7 +96,7 @@ pub fn compute_gfn1<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<xtb::gfn1::Gfn1Result, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     xtb::gfn1::solve_gfn1(elements, &triples).map_err(SciFormError::from)
 }
 
@@ -106,7 +106,7 @@ pub fn compute_gfn2<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<xtb::gfn2::Gfn2Result, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     xtb::gfn2::solve_gfn2(elements, &triples).map_err(SciFormError::from)
 }
 
@@ -153,7 +153,7 @@ pub fn compute_hf3c(
     positions: &[[f64; 3]],
     config: &hf::HfConfig,
 ) -> Result<hf::Hf3cResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     config.validate()?;
     hf::solve_hf3c(elements, positions, config).map_err(SciFormError::from)
@@ -167,7 +167,7 @@ pub fn compute_gfn1_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<xtb::gradients::XtbGradientResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     xtb::gfn1::compute_gfn1_gradient(elements, positions).map_err(SciFormError::from)
 }

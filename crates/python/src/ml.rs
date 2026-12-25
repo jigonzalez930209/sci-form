@@ -16,6 +16,9 @@ pub(crate) struct MolecularDescriptorsPy {
     n_bonds: usize,
     #[pyo3(get)]
     n_rotatable_bonds: usize,
+    /// Without terminal groups (CH3, OH, NH2): the usual definition.
+    #[pyo3(get)]
+    n_rotatable_bonds_heavy: usize,
     #[pyo3(get)]
     n_hbd: usize,
     #[pyo3(get)]
@@ -30,6 +33,9 @@ pub(crate) struct MolecularDescriptorsPy {
     min_charge: f64,
     #[pyo3(get)]
     wiener_index: f64,
+    /// Wiener index of the hydrogen-suppressed graph.
+    #[pyo3(get)]
+    wiener_index_heavy: f64,
     #[pyo3(get)]
     n_rings: usize,
     #[pyo3(get)]
@@ -246,6 +252,7 @@ fn parse_mol_for_ml(smiles: &str) -> PyResult<MolElementsAndBonds> {
     }
     let mol = sci_form_core::parse(smiles)
         .map_err(|e| crate::errors::value_error(crate::errors::smiles_error(&e, smiles)))?;
+    crate::errors::warn_dropped_fragments(smiles)?;
     let n = mol.graph.node_count();
     let elements: Vec<u8> = (0..n)
         .map(|i| mol.graph[sci_form_core::graph::NodeIndex::new(i)].element)
@@ -299,6 +306,7 @@ fn compute_ml_descriptors(smiles: &str) -> PyResult<MolecularDescriptorsPy> {
         n_hydrogens: desc.n_hydrogens,
         n_bonds: desc.n_bonds,
         n_rotatable_bonds: desc.n_rotatable_bonds,
+        n_rotatable_bonds_heavy: sci_form_core::ml::rotatable_bonds_heavy(&elements, &bonds),
         n_hbd: desc.n_hbd,
         n_hba: desc.n_hba,
         fsp3: desc.fsp3,
@@ -306,6 +314,7 @@ fn compute_ml_descriptors(smiles: &str) -> PyResult<MolecularDescriptorsPy> {
         max_charge: desc.max_charge,
         min_charge: desc.min_charge,
         wiener_index: desc.wiener_index,
+        wiener_index_heavy: sci_form_core::ml::wiener_index_heavy(&elements, &bonds),
         n_rings: desc.n_rings,
         n_aromatic: desc.n_aromatic,
         balaban_j: desc.balaban_j,

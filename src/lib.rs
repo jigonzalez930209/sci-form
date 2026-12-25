@@ -281,7 +281,7 @@ pub fn compute_xtb_gradient_charged(
     positions: &[[f64; 3]],
     charge: i32,
 ) -> Result<xtb::XtbGradientResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     xtb::gradients::compute_xtb_gradient_charged(elements, positions, charge)
         .map_err(SciFormError::from)
@@ -1504,7 +1504,7 @@ pub fn compute_population<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<population::PopulationResult, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     let eht_result = eht::solve_eht(elements, &triples, None)?;
     Ok(population::compute_population_with_orbitals(
         elements,
@@ -1533,7 +1533,7 @@ pub fn compute_dipole(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<dipole::DipoleResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(dipole::compute_dipole_from_eht(
@@ -1553,7 +1553,7 @@ pub fn compute_frontier_descriptors(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<reactivity::FrontierDescriptors, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(reactivity::compute_frontier_descriptors(
@@ -1571,7 +1571,7 @@ pub fn compute_fukui_descriptors(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<reactivity::FukuiDescriptors, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(reactivity::compute_fukui_descriptors(
@@ -1589,7 +1589,7 @@ pub fn compute_reactivity_ranking(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<reactivity::ReactivityRanking, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     let fukui = reactivity::compute_fukui_descriptors(elements, positions, &eht_result);
@@ -1622,7 +1622,7 @@ pub fn compute_uv_vis_spectrum(
     e_max: f64,
     n_points: usize,
 ) -> Result<reactivity::UvVisSpectrum, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     if !sigma.is_finite() || sigma <= 0.0 {
         return Err(SciFormError::validation(format!(
             "sigma must be finite and > 0 (got {sigma})"
@@ -1676,7 +1676,7 @@ pub fn compute_bond_orders(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<population::BondOrderResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     Ok(population::compute_bond_orders(
@@ -1703,7 +1703,7 @@ pub fn compute_topology_checked(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<topology::TopologyAnalysisResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     Ok(topology::analyze_topology(elements, positions))
 }
@@ -1999,7 +1999,7 @@ pub fn compute_dos(
     n_points: usize,
 ) -> Result<dos::DosResult, SciFormError> {
     dos::validate_dos_params(sigma, e_min, e_max, n_points)?;
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     let eht_result = eht::solve_eht(elements, positions, None)?;
     let flat: Vec<f64> = positions.iter().flat_map(|p| p.iter().copied()).collect();
@@ -2236,7 +2236,7 @@ pub fn compute_pm3<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<pm3::Pm3Result, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     pm3::solve_pm3(elements, &triples).map_err(SciFormError::from)
 }
 
@@ -2248,7 +2248,7 @@ pub fn compute_pm3_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<pm3::Pm3GradientResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     pm3::compute_pm3_gradient(elements, positions).map_err(SciFormError::from)
 }
@@ -2362,7 +2362,7 @@ pub fn compute_xtb<'a>(
     positions: impl IntoCoordsRef<'a>,
 ) -> Result<xtb::XtbResult, SciFormError> {
     let triples = positions.into_coords_ref().as_triples()?;
-    validation::validate_geometry(elements, &triples)?;
+    validation::validate_molecular_geometry(elements, &triples)?;
     xtb::solve_xtb(elements, &triples).map_err(SciFormError::from)
 }
 
@@ -2392,7 +2392,7 @@ pub fn compute_xtb_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<xtb::XtbGradientResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     xtb::compute_xtb_gradient(elements, positions).map_err(SciFormError::from)
 }
@@ -2435,7 +2435,7 @@ pub fn compute_stda_uvvis(
     n_points: usize,
     broadening: reactivity::BroadeningType,
 ) -> Result<reactivity::StdaUvVisSpectrum, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     reactivity::compute_stda_uvvis_spectrum(
         elements, positions, sigma, e_min, e_max, n_points, broadening,
     )
@@ -2452,7 +2452,7 @@ pub fn compute_fluorescence(
     positions: &[[f64; 3]],
     config: spectroscopy::FluorescenceConfig,
 ) -> Result<spectroscopy::FluorescenceSpectrum, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     spectroscopy::compute_fluorescence_spectrum(elements, positions, &config)
         .map_err(SciFormError::from)
 }
@@ -2469,7 +2469,7 @@ pub fn compute_vibrational_analysis(
     method: &str,
     step_size: Option<f64>,
 ) -> Result<ir::VibrationalAnalysis, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     let hessian_method: ir::HessianMethod =
         match method.to_ascii_lowercase().as_str() {
             "uff" => return Err(SciFormError::validation(
@@ -2491,7 +2491,7 @@ pub fn compute_vibrational_analysis_uff(
     positions: &[[f64; 3]],
     step_size: Option<f64>,
 ) -> Result<ir::VibrationalAnalysis, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     ir::vibrations::compute_vibrational_analysis_uff(smiles, elements, positions, step_size)
         .map_err(SciFormError::from)
 }
@@ -2702,7 +2702,7 @@ pub fn predict_nmr_couplings(
         let elements: Vec<u8> = (0..mol.graph.node_count())
             .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
             .collect();
-        validation::validate_geometry(&elements, positions)?;
+        validation::validate_molecular_geometry(&elements, positions)?;
     }
     Ok(nmr::predict_j_couplings(&mol, positions))
 }
@@ -2800,7 +2800,7 @@ fn preflight_giao_nmr(
             "GIAO NMR requires at least one atom.",
         ));
     }
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     if config.max_scf_iterations == 0 {
         return Err(SciFormError::validation(
             "GIAO NMR requires max_scf_iterations > 0.",
@@ -3018,7 +3018,7 @@ pub fn compute_nmr_spectrum_with_coords(
         let elements: Vec<u8> = (0..mol.graph.node_count())
             .map(|i| mol.graph[petgraph::graph::NodeIndex::new(i)].element)
             .collect();
-        validation::validate_geometry(&elements, positions)?;
+        validation::validate_molecular_geometry(&elements, positions)?;
     }
     let couplings = nmr::predict_j_couplings(&mol, positions);
     let nuc = parse_nmr_nucleus(nucleus)?;
@@ -3909,7 +3909,7 @@ pub fn compute_hf3c(
     positions: &[[f64; 3]],
     config: &hf::HfConfig,
 ) -> Result<hf::Hf3cResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     config.validate()?;
     hf::solve_hf3c(elements, positions, config).map_err(SciFormError::from)
@@ -3933,7 +3933,7 @@ pub fn evaluate_mlip(
 ) -> Result<mlip::MlipResult, SciFormError> {
     let manifest = model.manifest();
     manifest.validate()?;
-    validation::validate_geometry(elements, positions_angstrom)?;
+    validation::validate_molecular_geometry(elements, positions_angstrom)?;
     validation::validate_atomic_numbers(elements)?;
     if !manifest.covers(elements) {
         let missing: Vec<u8> = elements
@@ -4033,7 +4033,7 @@ pub fn compute_ani(
     positions: &[[f64; 3]],
     model: &ani::AniModel,
 ) -> Result<ani::AniResult, SciFormError> {
-    validation::validate_geometry(elements, positions)?;
+    validation::validate_molecular_geometry(elements, positions)?;
     validation::validate_atomic_numbers(elements)?;
     model
         .compute(elements, positions, &ani::AniConfig::default())
@@ -5556,13 +5556,13 @@ mod tests {
         let result = predict_nmr_shifts("CCO").unwrap();
         assert_eq!(result.h_shifts.len(), 6);
         assert_eq!(result.c_shifts.len(), 2);
-        assert_eq!(result.h_shifts[0].shift_ppm, 0.9);
+        assert!((result.h_shifts[0].shift_ppm - 1.11).abs() < 1e-9);
         assert_eq!(result.h_shifts[0].environment, "sp3_methyl");
         assert_eq!(result.h_shifts[0].confidence, 0.75);
-        assert!((result.h_shifts[3].shift_ppm - 2.0120000000000005).abs() < 1e-12);
+        assert!((result.h_shifts[3].shift_ppm - 3.57).abs() < 1e-9);
         assert_eq!(result.h_shifts[5].shift_ppm, 2.5);
-        assert_eq!(result.c_shifts[0].shift_ppm, 20.0);
-        assert!((result.c_shifts[1].shift_ppm - 36.900000000000006).abs() < 1e-12);
+        assert!((result.c_shifts[0].shift_ppm - 16.9).abs() < 1e-9);
+        assert!((result.c_shifts[1].shift_ppm - 55.8).abs() < 1e-9);
         assert!(result.other_shifts.iter().all(|series| series
             .shifts
             .iter()

@@ -62,7 +62,7 @@ pub fn embed_seed64(smiles: &str, seed: u64) -> String {
     if let Some(ref e) = result.error {
         return json_error(&embed_error(smiles, e));
     }
-    crate::helpers::serialize_or_error(&result)
+    crate::helpers::serialize_for_smiles(smiles, &result)
 }
 
 /// Generate 3D coordinates only (compact format).
@@ -88,7 +88,7 @@ pub fn embed_coords_seed64(smiles: &str, seed: u64) -> String {
     if let Some(ref e) = result.error {
         return json_error(&embed_error(smiles, e));
     }
-    format!(
+    let json = format!(
         "{{\"coords\":[{}],\"num_atoms\":{}}}",
         result
             .coords
@@ -97,7 +97,8 @@ pub fn embed_coords_seed64(smiles: &str, seed: u64) -> String {
             .collect::<Vec<_>>()
             .join(","),
         result.num_atoms
-    )
+    );
+    crate::helpers::with_fragment_warning(smiles, json)
 }
 
 /// Generate 3D coordinates as a Float64Array (typed-array transfer).
@@ -188,12 +189,13 @@ pub fn parse_smiles(smiles: &str) -> String {
                     })
                 })
                 .collect();
-            serde_json::json!({
+            let json = serde_json::json!({
                 "num_atoms": n,
                 "num_bonds": mol.graph.edge_count(),
                 "atoms": atoms,
             })
-            .to_string()
+            .to_string();
+            crate::helpers::with_fragment_warning(smiles, json)
         }
         Err(e) => json_error(&crate::helpers::smiles_error(&e, smiles)),
     }

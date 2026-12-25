@@ -1,14 +1,13 @@
 //! Chemical shift prediction for ¹H and ¹³C NMR.
 //!
-//! Uses empirical additivity rules based on local atomic environment:
-//! - Hybridization state (sp, sp2, sp3)
-//! - Electronegativity of neighboring atoms
-//! - Ring current effects for aromatic systems
-//! - Functional group corrections
+//! ¹³C and C–H ¹H shifts come from published substituent increments (see the
+//! `additivity` module source for the tables and their references). The other
+//! nuclei use coarse class values meant for screening.
 
+use super::additivity::Additivity;
 use super::hose::{generate_hose_codes, HoseDatabase};
 use super::nucleus::NmrNucleus;
-use crate::graph::{BondOrder, Hybridization, Molecule};
+use crate::graph::{BondOrder, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
@@ -280,20 +279,21 @@ fn generic_relative_shift(
 
 fn predict_shift_for_nucleus(
     mol: &Molecule,
+    rules: &Additivity,
     idx: NodeIndex,
     nucleus: NmrNucleus,
 ) -> (f64, String, f64) {
     match nucleus {
-        NmrNucleus::H1 => predict_h_shift(mol, idx),
+        NmrNucleus::H1 => predict_h_shift(mol, rules, idx),
         NmrNucleus::H2 | NmrNucleus::H3 => {
-            let (shift_ppm, environment, confidence) = predict_h_shift(mol, idx);
+            let (shift_ppm, environment, confidence) = predict_h_shift(mol, rules, idx);
             (
                 apply_isotope_offset(shift_ppm, nucleus),
                 format!("{}_relative", environment),
                 confidence * 0.92,
             )
         }
-        NmrNucleus::C13 => predict_c_shift(mol, idx),
+        NmrNucleus::C13 => rules.carbon(idx),
         NmrNucleus::F19 => predict_f_shift(mol, idx),
         NmrNucleus::P31 => predict_p_shift(mol, idx),
         NmrNucleus::N15 => predict_n_shift(mol, idx),
@@ -324,16 +324,12 @@ fn predict_shift_for_nucleus(
 
 // ─── ¹H Chemical Shift Prediction ──────────────────────────────────────────
 //
-// Base shifts by carbon hybridization attached to:
-//   sp3-C-H: ~0.9 ppm (methyl), ~1.3 (methylene), ~1.5 (methine)
-//   sp2-C-H (alkene): ~5.0 ppm
-//   sp2-C-H (aromatic): ~7.3 ppm
-//   sp-C-H (alkyne): ~2.5 ppm
-//   O-H: ~1.0–5.0 (alcohol), ~9.0–12.0 (carboxylic acid)
-//   N-H: ~1.0–5.0 (amine)
-//   aldehyde C-H: ~9.5 ppm
+// C–H protons use the additivity tables. Exchangeable protons depend on
+// concentration and solvent, so they only get a class value:
+//   O-H: 2.5 (alcohol), 5.5 (phenol), 11.0 (carboxylic acid)
+//   N-H: 1.5–2.2 (amine), 5.5–8.0 (amide), 8.5 (aromatic)
 
-fn predict_h_shift(mol: &Molecule, h_idx: NodeIndex) -> (f64, String, f64) {
+fn predict_h_shift(mol: &Molecule, rules: &Additivity, h_idx: NodeIndex) -> (f64, String, f64) {
     // Find the heavy atom that H is bonded to
     let neighbors: Vec<NodeIndex> = mol.graph.neighbors(h_idx).collect();
     if neighbors.is_empty() {
@@ -342,125 +338,9 @@ fn predict_h_shift(mol: &Molecule, h_idx: NodeIndex) -> (f64, String, f64) {
 
     let parent = neighbors[0];
     let parent_elem = mol.graph[parent].element;
-    let parent_hyb = &mol.graph[parent].hybridization;
 
     match parent_elem {
-        // H bonded to carbon
-        6 => {
-            let is_aromatic = mol
-                .graph
-                .edges(parent)
-                .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-
-            if is_aromatic {
-                // Aromatic C-H: base ~7.27 ppm
-                let mut shift = 7.27;
-                // Neighbor electronegativity corrections
-                for nb in mol.graph.neighbors(parent) {
-                    if nb == h_idx {
-                        continue;
-                    }
-                    let nb_elem = mol.graph[nb].element;
-                    let en_diff = electronegativity(nb_elem) - electronegativity(6);
-                    shift += en_diff * 0.3;
-                }
-                (shift, "aromatic_C-H".to_string(), 0.80)
-            } else {
-                match parent_hyb {
-                    Hybridization::SP3 => {
-                        // Count H neighbors on parent carbon
-                        let h_count = mol
-                            .graph
-                            .neighbors(parent)
-                            .filter(|n| mol.graph[*n].element == 1)
-                            .count();
-
-                        let base = match h_count {
-                            3 => 0.90, // methyl
-                            2 => 1.30, // methylene
-                            _ => 1.50, // methine
-                        };
-
-                        // Electronegativity corrections from heavy-atom neighbors
-                        let mut shift = base;
-                        for nb in mol.graph.neighbors(parent) {
-                            if mol.graph[nb].element == 1 {
-                                continue;
-                            }
-                            let nb_elem = mol.graph[nb].element;
-                            let en_diff = electronegativity(nb_elem) - electronegativity(6);
-                            if en_diff > 0.3 {
-                                shift += en_diff * 0.8;
-                            }
-                        }
-
-                        // Check if adjacent to C=O (alpha to carbonyl)
-                        for nb in mol.graph.neighbors(parent) {
-                            if mol.graph[nb].element != 6 {
-                                continue;
-                            }
-                            for nb2_edge in mol.graph.edges(nb) {
-                                let nb2 = if nb2_edge.source() == nb {
-                                    nb2_edge.target()
-                                } else {
-                                    nb2_edge.source()
-                                };
-                                if mol.graph[nb2].element == 8
-                                    && matches!(nb2_edge.weight().order, BondOrder::Double)
-                                {
-                                    shift += 0.5;
-                                    break;
-                                }
-                            }
-                        }
-
-                        let env = if h_count >= 3 {
-                            "methyl"
-                        } else if h_count == 2 {
-                            "methylene"
-                        } else {
-                            "methine"
-                        };
-                        (shift, format!("sp3_{}", env), 0.75)
-                    }
-                    Hybridization::SP2 => {
-                        // Alkene C-H
-                        let mut shift = 5.25;
-                        // Check for conjugation
-                        for nb in mol.graph.neighbors(parent) {
-                            if nb == h_idx {
-                                continue;
-                            }
-                            let nb_elem = mol.graph[nb].element;
-                            let en_diff = electronegativity(nb_elem) - electronegativity(6);
-                            shift += en_diff * 0.5;
-
-                            // Check for aldehyde: C(=O)H
-                            if nb_elem == 8
-                                && mol.graph.edges(parent).any(|e| {
-                                    let other = if e.source() == parent {
-                                        e.target()
-                                    } else {
-                                        e.source()
-                                    };
-                                    mol.graph[other].element == 8
-                                        && matches!(e.weight().order, BondOrder::Double)
-                                })
-                            {
-                                shift = 9.50; // aldehyde H
-                                return (shift, "aldehyde_C-H".to_string(), 0.82);
-                            }
-                        }
-                        (shift, "alkene_C-H".to_string(), 0.70)
-                    }
-                    Hybridization::SP => {
-                        // Alkyne C-H
-                        (2.50, "alkyne_C-H".to_string(), 0.75)
-                    }
-                    _ => (1.5, "unknown_C-H".to_string(), 0.40),
-                }
-            }
-        }
+        6 => rules.proton_on_carbon(parent),
         // H bonded to oxygen
         8 => {
             // Check if carboxylic acid O-H
@@ -504,6 +384,8 @@ fn predict_h_shift(mol: &Molecule, h_idx: NodeIndex) -> (f64, String, f64) {
                 .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
             if is_aromatic_n {
                 (8.5, "aromatic_N-H".to_string(), 0.55)
+            } else if let Some(amide) = rules.amide_proton(parent) {
+                amide
             } else {
                 let h_on_n = mol
                     .graph
@@ -519,139 +401,6 @@ fn predict_h_shift(mol: &Molecule, h_idx: NodeIndex) -> (f64, String, f64) {
         // H bonded to sulfur
         16 => (1.8, "thiol_S-H".to_string(), 0.50),
         _ => (2.0, "other_X-H".to_string(), 0.30),
-    }
-}
-
-// ─── ¹³C Chemical Shift Prediction ─────────────────────────────────────────
-//
-// Base shifts by hybridization:
-//   sp3-C: 0–50 ppm (depends on substitution)
-//   sp2-C (alkene): 100–150 ppm
-//   sp2-C (aromatic): 120–140 ppm
-//   sp-C (alkyne): 70–90 ppm
-//   C=O (carbonyl): 170–220 ppm
-
-fn predict_c_shift(mol: &Molecule, c_idx: NodeIndex) -> (f64, String, f64) {
-    let hyb = &mol.graph[c_idx].hybridization;
-    let is_aromatic = mol
-        .graph
-        .edges(c_idx)
-        .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-
-    // Check for carbonyl C=O
-    let has_carbonyl_o = mol.graph.edges(c_idx).any(|e| {
-        let other = if e.source() == c_idx {
-            e.target()
-        } else {
-            e.source()
-        };
-        mol.graph[other].element == 8 && matches!(e.weight().order, BondOrder::Double)
-    });
-
-    if has_carbonyl_o {
-        // Carbonyl carbon
-        let has_oh = mol.graph.neighbors(c_idx).any(|nb| {
-            if mol.graph[nb].element != 8 {
-                return false;
-            }
-            mol.graph.neighbors(nb).any(|n| mol.graph[n].element == 1)
-        });
-
-        if has_oh {
-            // Carboxylic acid
-            return (175.0, "carboxylic_acid_C".to_string(), 0.75);
-        }
-
-        let has_n = mol
-            .graph
-            .neighbors(c_idx)
-            .any(|nb| mol.graph[nb].element == 7);
-        if has_n {
-            // Amide
-            return (170.0, "amide_C=O".to_string(), 0.72);
-        }
-
-        // Ketone/aldehyde
-        let has_h = mol
-            .graph
-            .neighbors(c_idx)
-            .any(|nb| mol.graph[nb].element == 1);
-        if has_h {
-            return (200.0, "aldehyde_C=O".to_string(), 0.75);
-        }
-        return (205.0, "ketone_C=O".to_string(), 0.73);
-    }
-
-    if is_aromatic {
-        let mut shift = 128.0;
-        // Corrections for substituents
-        for nb in mol.graph.neighbors(c_idx) {
-            let nb_elem = mol.graph[nb].element;
-            match nb_elem {
-                7 => shift += 5.0,  // N substituent
-                8 => shift -= 10.0, // O substituent (shielding)
-                9 => shift -= 5.0,  // F
-                17 => shift += 2.0, // Cl
-                35 => shift += 3.0, // Br
-                _ => {}
-            }
-        }
-        return (shift, "aromatic_C".to_string(), 0.78);
-    }
-
-    match hyb {
-        Hybridization::SP3 => {
-            let mut shift = 20.0;
-            let heavy_neighbors: Vec<u8> = mol
-                .graph
-                .neighbors(c_idx)
-                .filter(|nb| mol.graph[*nb].element != 1)
-                .map(|nb| mol.graph[nb].element)
-                .collect();
-
-            // Substitution increments
-            let n_heavy = heavy_neighbors.len();
-            shift += (n_heavy as f64 - 1.0) * 8.0;
-
-            // Electronegativity corrections
-            for &nb_elem in &heavy_neighbors {
-                let en_diff = electronegativity(nb_elem) - electronegativity(6);
-                if en_diff > 0.3 {
-                    shift += en_diff * 10.0;
-                }
-            }
-
-            let env = match n_heavy {
-                0 | 1 => "methyl_C",
-                2 => "methylene_C",
-                3 => "methine_C",
-                _ => "quaternary_C",
-            };
-            (shift.clamp(0.0, 80.0), env.to_string(), 0.70)
-        }
-        Hybridization::SP2 => {
-            // Alkene carbon
-            let mut shift = 125.0;
-            for nb in mol.graph.neighbors(c_idx) {
-                let nb_elem = mol.graph[nb].element;
-                let en_diff = electronegativity(nb_elem) - electronegativity(6);
-                shift += en_diff * 8.0;
-            }
-            (shift.clamp(80.0, 165.0), "alkene_C".to_string(), 0.65)
-        }
-        Hybridization::SP => {
-            // Alkyne
-            let mut shift = 80.0;
-            let has_h = mol
-                .graph
-                .neighbors(c_idx)
-                .any(|nb| mol.graph[nb].element == 1);
-            if has_h {
-                shift = 70.0; // terminal alkyne
-            }
-            (shift, "alkyne_C".to_string(), 0.70)
-        }
-        _ => (30.0, "unknown_C".to_string(), 0.40),
     }
 }
 
@@ -995,6 +744,7 @@ pub fn predict_chemical_shifts_for_nucleus(
     let perceived = crate::rings::perceived_aromaticity(mol);
     let mol: &Molecule = perceived.as_ref().unwrap_or(mol);
 
+    let rules = Additivity::new(mol);
     let n = mol.graph.node_count();
     let mut shifts = Vec::new();
 
@@ -1005,7 +755,8 @@ pub fn predict_chemical_shifts_for_nucleus(
             continue;
         }
 
-        let (shift_ppm, environment, confidence) = predict_shift_for_nucleus(mol, idx, nucleus);
+        let (shift_ppm, environment, confidence) =
+            predict_shift_for_nucleus(mol, &rules, idx, nucleus);
         shifts.push(ChemicalShift {
             atom_index: atom_idx,
             element,
@@ -1025,6 +776,7 @@ pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
     let perceived = crate::rings::perceived_aromaticity(mol);
     let mol: &Molecule = perceived.as_ref().unwrap_or(mol);
 
+    let rules = Additivity::new(mol);
     let n = mol.graph.node_count();
     let mut h_shifts = Vec::new();
     let mut c_shifts = Vec::new();
@@ -1050,7 +802,7 @@ pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
             continue;
         };
 
-        let (shift, env, conf) = predict_shift_for_nucleus(mol, idx, nucleus);
+        let (shift, env, conf) = predict_shift_for_nucleus(mol, &rules, idx, nucleus);
 
         let cs = ChemicalShift {
             atom_index: atom_idx,
@@ -1096,7 +848,7 @@ pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
         other_shifts,
         notes: {
             let mut notes = vec![
-            "Chemical shifts predicted using empirical additivity rules based on local atomic environment.".to_string(),
+            "¹H and ¹³C shifts of C-H and C atoms use published substituent increments (Pretsch, Bühlmann, Badertscher 2009); O-H and N-H are class values because they depend on solvent and concentration.".to_string(),
             "¹H and ¹³C remain the main accuracy targets. Other nuclei use fast relative inference intended for screening and trend inspection.".to_string(),
             format!(
                 "Representative nuclei are exported through legacy fields plus other_shifts. Full per-nucleus access is available for {} nuclei.",

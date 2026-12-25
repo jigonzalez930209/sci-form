@@ -60,7 +60,7 @@ pub fn predict_ml_properties(smiles: &str) -> String {
     };
     let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
     let result = sci_form::predict_ml_properties(&desc);
-    serde_json::json!({
+    let json = serde_json::json!({
         "logp": result.logp,
         "molar_refractivity": result.molar_refractivity,
         "log_solubility": result.log_solubility,
@@ -68,7 +68,8 @@ pub fn predict_ml_properties(smiles: &str) -> String {
         "lipinski_passes": result.lipinski.passes,
         "druglikeness": result.druglikeness,
     })
-    .to_string()
+    .to_string();
+    crate::helpers::with_fragment_warning(smiles, json)
 }
 
 /// Predict molecular properties using ML proxy models.
@@ -81,6 +82,16 @@ pub fn compute_ml_properties(smiles: &str) -> String {
     predict_ml_properties(smiles)
 }
 
+/// Descriptors plus the two hydrogen-suppressed counts, which the Rust struct
+/// cannot hold without breaking code that builds it.
+#[derive(serde::Serialize)]
+struct DescriptorsJson {
+    #[serde(flatten)]
+    descriptors: sci_form::ml::MolecularDescriptors,
+    n_rotatable_bonds_heavy: usize,
+    wiener_index_heavy: f64,
+}
+
 /// Compute molecular descriptors from SMILES.
 ///
 /// Canonical name matching the Rust root (`sci_form::compute_ml_descriptors`).
@@ -91,7 +102,14 @@ pub fn compute_ml_descriptors(smiles: &str) -> String {
         Err(error) => return crate::helpers::json_error(&error),
     };
     let desc = sci_form::compute_ml_descriptors(&elements, &bonds, &charges, &aromatic_atoms);
-    crate::helpers::serialize_or_error(&desc)
+    crate::helpers::serialize_for_smiles(
+        smiles,
+        &DescriptorsJson {
+            descriptors: desc,
+            n_rotatable_bonds_heavy: sci_form::ml::rotatable_bonds_heavy(&elements, &bonds),
+            wiener_index_heavy: sci_form::ml::wiener_index_heavy(&elements, &bonds),
+        },
+    )
 }
 
 /// Compute molecular descriptors from SMILES.
@@ -391,7 +409,10 @@ pub fn train_gradient_boosting(
 #[wasm_bindgen]
 pub fn compute_tpsa(smiles: &str) -> String {
     match sci_form::compute_tpsa_from_smiles(smiles) {
-        Ok(tpsa) => format!("{{\"tpsa\":{tpsa:.6},\"unit\":\"Å²\"}}"),
+        Ok(tpsa) => crate::helpers::with_fragment_warning(
+            smiles,
+            format!("{{\"tpsa\":{tpsa:.6},\"unit\":\"Å²\"}}"),
+        ),
         Err(e) => crate::helpers::json_error(&crate::helpers::smiles_error(&e, smiles)),
     }
 }
@@ -404,7 +425,7 @@ pub fn compute_tpsa(smiles: &str) -> String {
 #[wasm_bindgen]
 pub fn predict_ensemble(smiles: &str) -> String {
     match sci_form::predict_ensemble_from_smiles(smiles) {
-        Ok(result) => crate::helpers::serialize_or_error(&result),
+        Ok(result) => crate::helpers::serialize_for_smiles(smiles, &result),
         Err(e) => crate::helpers::json_error(&crate::helpers::smiles_error(&e, smiles)),
     }
 }

@@ -6,6 +6,52 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## Unreleased
+
+Code written for 3.4 and 3.5 still compiles and runs: no public Rust function, type or field was
+removed. The numbers listed below change because the old ones were wrong.
+
+### Behaviour changes
+
+- ¹H and ¹³C shifts come from published substituent additivity tables (Pretsch, Bühlmann,
+  Badertscher, 4th ed.). Against the CDCl₃ shifts of Fulmer *et al.* the mean error is
+  1.28 ppm for ¹³C and 0.07 ppm for ¹H. Ethanol: CH₂ 36.9 to 55.8 ppm (measured 58.28) and 2.01 to
+  3.57 ppm (measured 3.72). Nitriles, imines, esters, carbamates, isocyanates, allenes and other
+  groups have their own `environment` label.
+- KPM populations at zero temperature are purified, so they agree with diagonalisation when the
+  gap is small. The charges of phenol, pyridine and acetamide were off by up to 0.45 e. A
+  system without a gap at that filling keeps the resolution of the expansion, as before.
+- Quantum, charge and solvation methods reject two atoms at the same point, unknown atomic
+  numbers and coordinates above 10⁶ Å. They used to return a finite energy or NaN.
+- `compute_electrostatic_approach` uses EEQ charges of the real fragments. It took Gasteiger
+  charges from an invented chain with the same elements.
+- Variable-cell optimisation returns the error of the energy model. It used to stop and report the
+  last geometry as a result.
+- `converged` of the microkinetic steady state in Python and WASM uses the `tol` of the call; it
+  used a fixed 1e-10.
+- The fuzzy HOSE match counts repeated neighbours.
+
+### New
+
+- A SMILES with several fragments, of which only the largest is used, now says so: `UserWarning`
+  in Python, a `warning` field in the JSON of WASM, a line on stderr in the CLI, and
+  `Molecule::dropped_fragments_warning` in Rust. The result is the same as before.
+- `n_rotatable_bonds_heavy` and `wiener_index_heavy`, with the usual definitions, next to the old
+  fields, which keep their values. In Rust: `ml::rotatable_bonds_heavy` and
+  `ml::wiener_index_heavy`. Both match RDKit on the validation set.
+- `kinetics::reached_steady_state(trace, tol)` tells whether a microkinetic trace converged.
+- `validation::validate_molecular_geometry` and
+  `reaction_dynamics::compute_electrostatic_approach_with_charges`.
+
+### Removed
+
+- 21 source files that no crate compiled: old copies of modules that live in `src/` and in the
+  other crates.
+
+### Documentation
+
+- The limitations page lists what applies today; most of the bugs it described were already fixed.
+
 ## v3.5.0 - 2026-12-25 - ReaxFF, CPM and EHT against references
 
 Code written for 3.4.0 still compiles and runs: no public Rust function, type or field was

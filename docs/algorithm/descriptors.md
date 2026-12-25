@@ -51,11 +51,13 @@ even when the caller only supplies a SMILES.
 | Field | Meaning |
 |---|---|
 | `molecular_weight`, `n_heavy_atoms`, `n_hydrogens`, `n_bonds` | Composition and graph size |
-| `n_rotatable_bonds` | Single heavy-atom bonds, not in rings |
+| `n_rotatable_bonds` | Single bonds between heavy atoms, not in rings, that have another neighbour, hydrogens included: bonds to CH₃, OH and NH₂ count |
+| `n_rotatable_bonds_heavy` | The usual definition, without those terminal groups (aspirin: 3, against 5 above). Python and WASM; in Rust, `ml::rotatable_bonds_heavy(elements, bonds)` |
 | `n_hbd`, `n_hba` | N-H/O-H donors and N/O acceptors |
 | `fsp3` | Fraction of four-coordinate carbons |
 | `total_abs_charge`, `max_charge`, `min_charge` | Gasteiger charge summaries |
-| `wiener_index` | Sum of graph shortest-path distances |
+| `wiener_index` | Sum of graph shortest-path distances, hydrogens included |
+| `wiener_index_heavy` | The same sum over heavy atoms only, as in the literature (butane: 10). In Rust, `ml::wiener_index_heavy(elements, bonds)` |
 | `n_rings`, `n_aromatic` | Cycle count and aromatic atoms |
 | `balaban_j` | Bond-order weighted Balaban index |
 | `sum_electronegativity`, `sum_polarizability` | Atomic-property sums |

@@ -88,11 +88,11 @@ Concretely, the checks that exist today are:
 
 | Check | Where | What it asserts |
 |-------|-------|-----------------|
-| `test_fixed_point_accumulation_matches_cpu_energy` | `src/gpu/mmff94_gpu.rs` | The fixed-point GPU accumulation reproduces the CPU MMFF94 energy |
-| `test_tiled_cpu_matches_untiled` | `src/gpu/mmff94_gpu.rs` | The tiled CPU path matches the untiled one |
-| `test_eri_packing_round_trip_matches_cpu` | `src/gpu/two_electron_gpu.rs` | The GPU ERI packing round-trips to the CPU integrals |
-| `test_cpu_fallback_creation`, `test_best_available_never_panics` | `src/gpu/context.rs` | A missing or broken adapter falls back to CPU instead of panicking |
-| `test_with_report_falls_back_to_cpu` | `src/gpu/mmff94_gpu.rs` | The activation report records the CPU fallback |
+| `test_fixed_point_accumulation_matches_cpu_energy` | `crates/qm/src/gpu/mmff94_gpu.rs` | The fixed-point GPU accumulation reproduces the CPU MMFF94 energy |
+| `test_tiled_cpu_matches_untiled` | `crates/qm/src/gpu/mmff94_gpu.rs` | The tiled CPU path matches the untiled one |
+| `test_eri_packing_round_trip_matches_cpu` | `crates/qm/src/gpu/two_electron_gpu.rs` | The GPU ERI packing round-trips to the CPU integrals |
+| `test_cpu_fallback_creation`, `test_best_available_never_panics` | `crates/qm/src/gpu/context.rs` | A missing or broken adapter falls back to CPU instead of panicking |
+| `test_with_report_falls_back_to_cpu` | `crates/qm/src/gpu/mmff94_gpu.rs` | The activation report records the CPU fallback |
 | `bench_*` | `tests/regression/test_gpu_candidates.rs` | Timing of the GPU candidate paths against their CPU baselines (ESP grid, orbital grid, density grid, Fock build, isosurface, sTDA, …) |
 | `*_matches_cpu` | `tests/gpu_parity.rs` | Hard parity assertions on a real adapter: vector add, s-only ERI, Fock build, gamma matrix, orbital/density grids, ESP grid, EEQ and CPM |
 
@@ -131,9 +131,9 @@ different models, not implementations of the same one:
 They remain available as GPU candidates and now say so in their module docs; the CPU
 implementations are the reference for production numbers.
 
-The HTST sweep (`src/alpha/kinetics/gpu.rs`), the periodic Bloch assembly
-(`src/alpha/periodic_linear/gpu.rs`) and the EDL scan/profiles
-(`src/edl/gpu.rs`) are real WGSL kernels. Chart packing remains CPU by design:
+The HTST sweep (`crates/dynamics/src/kinetics/gpu.rs`), the periodic Bloch assembly
+(`crates/qm/src/periodic_linear/gpu.rs`) and the EDL scan/profiles
+(`crates/qm/src/edl/gpu.rs`) are real WGSL kernels. Chart packing remains CPU by design:
 it is a memory-bound copy, and a GPU round-trip would be slower.
 
 The ERI kernel is **s-only**. It rejects p/d/f bases before dispatch instead of

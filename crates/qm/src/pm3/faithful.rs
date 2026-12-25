@@ -1605,7 +1605,7 @@ pub fn fixed_density_energy(
     positions: &[[f64; 3]],
     density: &DMatrix<f64>,
 ) -> Result<f64, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     let n_atoms = elements.len();
     let params: Vec<&Pm3Params> = elements
         .iter()
@@ -1740,7 +1740,7 @@ pub fn solve_with_charge(
     positions: &[[f64; 3]],
     charge: i32,
 ) -> Result<FaithfulResult, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     let n_atoms = elements.len();
     let params: Vec<&Pm3Params> = elements
         .iter()

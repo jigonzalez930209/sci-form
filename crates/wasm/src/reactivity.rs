@@ -67,7 +67,7 @@ pub fn compute_uv_vis_spectrum(
 #[wasm_bindgen]
 pub fn analyze_graph_features(smiles: &str) -> String {
     match sci_form::analyze_graph_features(smiles) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => crate::helpers::serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }

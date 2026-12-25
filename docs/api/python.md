@@ -11,8 +11,8 @@ Primary compute functions (`compute_uff_energy`, `compute_uff_gradient`, `comput
 ```python
 import sci_form
 
-print(sci_form.__version__)   # "2.2.0"
-print(sci_form.version())      # "sci-form 2.2.0"
+print(sci_form.__version__)   # "3.5.0"
+print(sci_form.version())      # "sci-form 3.5.0"
 ```
 
 ---
@@ -128,8 +128,8 @@ message, and a NaN is never returned.
 
 | Name | Type | Description |
 |---|---|---|
-| `sci_form.__version__` | `str` | Crate version, e.g. `"2.2.0"` |
-| `version` | `str` | `"sci-form 2.2.0"` (also available as `sci_form.version()`) |
+| `sci_form.__version__` | `str` | Crate version, e.g. `"3.5.0"` |
+| `version` | `str` | `"sci-form 3.5.0"` (also available as `sci_form.version()`) |
 | `sci_form.NotConvergedError` | exception | Subclass of `RuntimeError` |
 
 ---
@@ -153,6 +153,11 @@ print(result.num_atoms)      # 9
 print(result.get_positions() # [(x, y, z), ...] in Å
 print(result.is_ok())        # True
 ```
+
+A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one. `embed`, `parse`
+and the other functions that describe one molecule raise a `UserWarning` that says how many atoms
+were ignored; use `warnings.simplefilter("error")` to turn it into an exception. `embed_batch`
+does not warn.
 
 ### `embed_batch`
 
@@ -1216,7 +1221,7 @@ with RMSE `1.1180873733924923`.
 
 | Class | Attributes |
 |---|---|
-| `MolecularDescriptors` | `molecular_weight`, `n_heavy_atoms`, `n_hydrogens`, `n_bonds`, `n_rotatable_bonds`, `n_hbd`, `n_hba`, `fsp3`, `wiener_index`, `n_rings`, `n_aromatic`, `sum_electronegativity`, `sum_polarizability` |
+| `MolecularDescriptors` | `molecular_weight`, `n_heavy_atoms`, `n_hydrogens`, `n_bonds`, `n_rotatable_bonds`, `n_rotatable_bonds_heavy`, `n_hbd`, `n_hba`, `fsp3`, `wiener_index`, `wiener_index_heavy`, `n_rings`, `n_aromatic`, `sum_electronegativity`, `sum_polarizability` |
 | `MlPropertyResult` | `logp`, `molar_refractivity`, `log_solubility`, `druglikeness`, `lipinski_violations`, `lipinski_passes` |
 | `WhimDescriptors` | `eigenvalues`, `lambda_`, `nu`, `gamma`, `eta`, `total_spread`, `anisotropy`, `directional`, `kurtosis` |
 | `RdfDescriptors` | `radii` (Å), `rdf_unweighted`, `rdf_mass`, `rdf_electronegativity`, `rdf_charge`, `beta` (Å⁻²), `n_pairs` |

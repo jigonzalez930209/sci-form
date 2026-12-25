@@ -1,7 +1,7 @@
 //! Electrostatic steering for reaction approach direction.
 //!
-//! Uses Gasteiger partial charges to compute a Coulombic potential
-//! and determine the optimal electrostatic approach direction.
+//! Uses the partial charges of the two fragments to compute a Coulombic
+//! interaction and determine the electrostatic approach direction.
 
 /// Result of electrostatic approach analysis.
 pub struct ElectrostaticApproachInfo {
@@ -20,48 +20,67 @@ pub struct ElectrostaticApproachInfo {
 /// Finds the most nucleophilic atom on fragment A (most negative charge)
 /// and the most electrophilic atom on fragment B (most positive charge),
 /// then returns the direction from A→B that maximises favourable interaction.
+///
+/// The charges are EEQ charges at the given geometry for neutral fragments.
+/// Use [`compute_electrostatic_approach_with_charges`] for ions, or when
+/// charges from another method are at hand.
+///
+/// Returns `None` for an empty or inconsistent fragment and for elements EEQ
+/// does not cover.
 pub fn compute_electrostatic_approach(
     elements_a: &[u8],
     coords_a: &[f64],
     elements_b: &[u8],
     coords_b: &[f64],
 ) -> Option<ElectrostaticApproachInfo> {
-    let smiles_a = elements_to_dummy_smiles(elements_a);
-    let smiles_b = elements_to_dummy_smiles(elements_b);
+    let charges = |elements: &[u8], coords: &[f64]| {
+        crate::validation::validate_flat_geometry(elements, coords).ok()?;
+        let positions = coords.as_chunks::<3>().0;
+        let config = crate::charges_eeq::EeqConfig::default();
+        crate::charges_eeq::compute_eeq_charges_checked(elements, positions, &config)
+            .ok()
+            .map(|result| result.charges)
+    };
+    compute_electrostatic_approach_with_charges(
+        &charges(elements_a, coords_a)?,
+        coords_a,
+        &charges(elements_b, coords_b)?,
+        coords_b,
+    )
+}
 
-    let charges_a = crate::compute_charges(&smiles_a).ok()?;
-    let charges_b = crate::compute_charges(&smiles_b).ok()?;
-
-    let n_a = elements_a.len();
-    let n_b = elements_b.len();
-
-    if charges_a.charges.len() < n_a || charges_b.charges.len() < n_b {
+/// [`compute_electrostatic_approach`] with caller-supplied partial charges
+/// (in **e**, one per atom).
+///
+/// Returns `None` when a fragment is empty or its coordinates do not hold
+/// three values per charge.
+pub fn compute_electrostatic_approach_with_charges(
+    charges_a: &[f64],
+    coords_a: &[f64],
+    charges_b: &[f64],
+    coords_b: &[f64],
+) -> Option<ElectrostaticApproachInfo> {
+    let n_a = charges_a.len();
+    let n_b = charges_b.len();
+    if coords_a.len() != n_a * 3 || coords_b.len() != n_b * 3 {
         return None;
     }
 
     // Find most negative atom on A (nucleophilic site)
-    let (nuc_idx, _nuc_charge) = charges_a.charges[..n_a]
+    let (nuc_idx, _nuc_charge) = charges_a
         .iter()
         .enumerate()
         .min_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))?;
 
     // Find most positive atom on B (electrophilic site)
-    let (elec_idx, _elec_charge) = charges_b.charges[..n_b]
+    let (elec_idx, _elec_charge) = charges_b
         .iter()
         .enumerate()
         .max_by(|(_, a), (_, b)| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))?;
 
-    // Direction from nucleophilic atom on A toward electrophilic atom on B
-    let _ax = coords_a[nuc_idx * 3];
-    let _ay = coords_a[nuc_idx * 3 + 1];
-    let _az = coords_a[nuc_idx * 3 + 2];
-    let _bx = coords_b[elec_idx * 3];
-    let _by = coords_b[elec_idx * 3 + 1];
-    let _bz = coords_b[elec_idx * 3 + 2];
-
     // If fragments aren't close, use COM→COM direction with charge-biased weighting
-    let com_a = charge_weighted_centroid(coords_a, &charges_a.charges[..n_a], true);
-    let com_b = charge_weighted_centroid(coords_b, &charges_b.charges[..n_b], false);
+    let com_a = charge_weighted_centroid(coords_a, charges_a, true);
+    let com_b = charge_weighted_centroid(coords_b, charges_b, false);
 
     let dx = com_b[0] - com_a[0];
     let dy = com_b[1] - com_a[1];
@@ -78,9 +97,9 @@ pub fn compute_electrostatic_approach(
     let mut e_int = 0.0f64;
     let kcal_au = 332.0637; // conversion eÅ → kcal/mol
     for i in 0..n_a {
-        let qi = charges_a.charges[i];
+        let qi = charges_a[i];
         for j in 0..n_b {
-            let qj = charges_b.charges[j];
+            let qj = charges_b[j];
             let dxx = coords_a[i * 3] - coords_b[j * 3];
             let dyy = coords_a[i * 3 + 1] - coords_b[j * 3 + 1];
             let dzz = coords_a[i * 3 + 2] - coords_b[j * 3 + 2];
@@ -128,36 +147,4 @@ fn charge_weighted_centroid(coords: &[f64], charges: &[f64], negative_bias: bool
     }
 
     c
-}
-
-/// Convert element list to a dummy SMILES for Gasteiger charges.
-///
-/// This is a heuristic — Gasteiger requires bond topology. For simple organic
-/// molecules we can often reconstruct a reasonable SMILES from elements alone.
-/// Falls back to atom-only SMILES for problematic cases.
-fn elements_to_dummy_smiles(elements: &[u8]) -> String {
-    // Simple heuristic: count heavy atoms and generate a chain
-    let symbols: Vec<&str> = elements
-        .iter()
-        .map(|&z| match z {
-            1 => "[H]",
-            6 => "C",
-            7 => "N",
-            8 => "O",
-            9 => "F",
-            15 => "P",
-            16 => "S",
-            17 => "[Cl]",
-            35 => "[Br]",
-            53 => "[I]",
-            _ => "[*]",
-        })
-        .collect();
-
-    // For charges we just need a rough SMILES — concat heavy atoms as a chain
-    let heavy: Vec<&str> = symbols.iter().copied().filter(|&s| s != "[H]").collect();
-    if heavy.is_empty() {
-        return "[H]".into();
-    }
-    heavy.join("")
 }

@@ -420,6 +420,47 @@ fn electrostatic_approach_returns_direction() {
     }
 }
 
+/// The sites must follow the real molecule: carbonyl oxygen of acetone as the
+/// nucleophile and the hydroxyl hydrogen of methanol as the electrophile.
+#[test]
+fn electrostatic_approach_finds_the_chemical_sites() {
+    use sci_form::alpha::reaction_dynamics::electrostatics;
+
+    let acetone = sci_form::embed("CC(=O)C", 42);
+    let methanol = sci_form::embed("CO", 42);
+    let shifted: Vec<f64> = methanol
+        .coords
+        .iter()
+        .enumerate()
+        .map(|(i, x)| if i % 3 == 0 { x + 6.0 } else { *x })
+        .collect();
+    let info = electrostatics::compute_electrostatic_approach(
+        &acetone.elements,
+        &acetone.coords,
+        &methanol.elements,
+        &shifted,
+    )
+    .expect("both molecules are covered by EEQ");
+    assert_eq!(acetone.elements[info.nucleophilic_atom], 8);
+    let hydroxyl_h = methanol
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, &z)| z == 1)
+        .min_by(|(a, _), (b, _)| {
+            let d = |h: usize| -> f64 {
+                (0..3)
+                    .map(|k| (methanol.coords[3 * h + k] - methanol.coords[3 + k]).powi(2))
+                    .sum()
+            };
+            d(*a).total_cmp(&d(*b))
+        })
+        .unwrap()
+        .0;
+    assert_eq!(info.electrophilic_atom, hydroxyl_h);
+    assert!(info.direction[0] > 0.9, "{:?}", info.direction);
+}
+
 // ─── IRC tests ─────────────────────────────────────────────────────────────
 
 #[test]

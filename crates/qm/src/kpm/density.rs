@@ -62,7 +62,8 @@ pub struct KpmMullikenResult {
     pub n_electrons_kpm: f64,
     /// Target electron count.
     pub n_electrons_target: usize,
-    /// Fermi level (eV).
+    /// Fermi level (eV): the energy at which the expansion holds the target
+    /// electron count. Inside a gap it is only defined to the KPM resolution.
     pub fermi_level: f64,
 }
 
@@ -76,8 +77,24 @@ pub fn fermi_dirac_coefficients(
     mu: f64,
     temperature: f64,
 ) -> Vec<f64> {
-    let n_quad = order * 4; // Quadrature points
     let mut coeffs = vec![0.0; order];
+
+    if temperature < 1e-10 {
+        // Step function: the integral is elementary. Quadrature of a
+        // discontinuous integrand only resolved mu to one node spacing.
+        let theta = ((mu - b) / a).clamp(-1.0, 1.0).acos();
+        for (k, c) in coeffs.iter_mut().enumerate() {
+            *c = if k == 0 {
+                1.0 - theta / std::f64::consts::PI
+            } else {
+                let k = k as f64;
+                -2.0 * (k * theta).sin() / (k * std::f64::consts::PI)
+            };
+        }
+        return coeffs;
+    }
+
+    let n_quad = order * 4; // Quadrature points
 
     for q in 0..n_quad {
         let theta = std::f64::consts::PI * (q as f64 + 0.5) / n_quad as f64;
@@ -85,18 +102,8 @@ pub fn fermi_dirac_coefficients(
         let energy = a * x + b;
 
         // Fermi-Dirac distribution
-        let f_fd = if temperature < 1e-10 {
-            if energy < mu {
-                1.0
-            } else if energy > mu {
-                0.0
-            } else {
-                0.5
-            }
-        } else {
-            let kt = temperature * 8.617333262e-5; // K to eV (kB in eV/K)
-            1.0 / (1.0 + ((energy - mu) / kt).exp())
-        };
+        let kt = temperature * 8.617333262e-5; // K to eV (kB in eV/K)
+        let f_fd = 1.0 / (1.0 + ((energy - mu) / kt).exp());
 
         // Chebyshev polynomials at x via recurrence
         let mut t_prev = 1.0;
@@ -260,6 +267,12 @@ pub fn compute_kpm_mulliken(
 /// The density matrix uses the closed-shell (spin-degenerate) Fermi-Dirac
 /// projector; odd electron counts therefore use a fractional occupation.
 ///
+/// At zero temperature and with a gap at the Fermi level the expansion is
+/// purified to the idempotent projector, so the charges equal those from
+/// diagonalisation. Without a gap, or with `temperature > 0`, they carry the
+/// resolution of `config.order`; compare
+/// [`KpmMullikenResult::n_electrons_kpm`] with the target.
+///
 /// # Errors
 ///
 /// Returns an error for empty/non-square matrices, mismatched `h`/`s` sizes,
@@ -374,11 +387,17 @@ fn kpm_orbital_populations(
     let mut mu_lo = e_min;
     let mut mu_hi = e_max;
 
-    // Bisection for Fermi level
+    // The moments Tr[T_k(H)] do not depend on mu, so the matrix recursion runs
+    // once and every bisection step is a scalar sum.
+    let moments: Vec<f64> = ChebyshevExpansion::from_matrix_exact(&h_orth, config.order)
+        .moments
+        .iter()
+        .map(|moment| moment * n as f64)
+        .collect();
+    let gk = jackson_kernel(config.order);
     for _ in 0..60 {
         let mu = (mu_lo + mu_hi) / 2.0;
-        let ne = electron_count_kpm(&h_tilde, a, b, mu, config);
-        if ne < target {
+        if electron_count(&moments, a, b, mu, config) < target {
             mu_lo = mu;
         } else {
             mu_hi = mu;
@@ -388,7 +407,6 @@ fn kpm_orbital_populations(
 
     // Step 3: Build density matrix via Chebyshev expansion
     let coeffs = fermi_dirac_coefficients(config.order, a, b, mu, config.temperature);
-    let gk = jackson_kernel(config.order);
 
     // P_orth = sum_k (c_k * g_k) * T_k(H_tilde)  in orthogonal basis.
     // NOTE: fermi_dirac_coefficients already folds the 1/2 of c_0 into
@@ -408,10 +426,17 @@ fn kpm_orbital_populations(
 
     for k in 2..config.order {
         let t_next = &h_tilde * &t_curr * 2.0 - &t_prev;
-        let ck = coeffs[k] * gk[k.min(gk.len() - 1)];
-        p_orth += &t_next * ck;
+        p_orth += &t_next * (coeffs[k] * gk[k]);
         t_prev = t_curr;
         t_curr = t_next;
+    }
+
+    // A finite expansion smears the step over ~pi*a/order, several eV for an
+    // EHT spectrum: wider than most HOMO-LUMO gaps. Purification removes it.
+    if config.temperature < 1e-10 && n_electrons.is_multiple_of(2) {
+        if let Some(projector) = purify_projector(&p_orth, target) {
+            p_orth = projector;
+        }
     }
 
     // Step 4: Transform back + spin degeneracy: P_AO = 2 S^{-1/2} P_orth S^{-1/2}
@@ -425,32 +450,42 @@ fn kpm_orbital_populations(
     Ok((orbital_populations, n_elec_kpm, mu))
 }
 
-/// Count electrons at a given Fermi level using Chebyshev expansion of f_FD.
-fn electron_count_kpm(h_tilde: &DMatrix<f64>, a: f64, b: f64, mu: f64, config: &KpmConfig) -> f64 {
-    let n = h_tilde.nrows();
+/// States occupied at a given Fermi level, from the moments `Tr[T_k(H)]`.
+fn electron_count(moments: &[f64], a: f64, b: f64, mu: f64, config: &KpmConfig) -> f64 {
     let coeffs = fermi_dirac_coefficients(config.order, a, b, mu, config.temperature);
     let gk = jackson_kernel(config.order);
+    moments
+        .iter()
+        .zip(coeffs.iter().zip(&gk))
+        .map(|(moment, (c, g))| moment * c * g)
+        .sum()
+}
 
-    // N_e = Tr[f(H)] = N * sum_k c_k * g_k * mu_k
-    // where mu_k = (1/N) Tr[T_k(H_tilde)]
-
-    let mut t_prev = DMatrix::identity(n, n);
-    let mut t_curr = h_tilde.clone();
-
-    let mut ne = coeffs[0] * gk[0] * t_prev.trace();
-
-    if config.order > 1 {
-        ne += coeffs[1] * gk[1] * t_curr.trace();
+/// Turn a smeared density matrix into the idempotent projector on `n_occupied`
+/// states with trace-correcting purification (Niklasson 2002, SP2).
+///
+/// `P -> P^2` lowers the trace and `P -> 2P - P^2` raises it; both keep the
+/// eigenvectors and the order of the occupations. The Jackson-damped step is
+/// monotone in the energy, so the limit is the projector on the lowest
+/// `n_occupied` states. Returns `None` when there is no gap at that filling
+/// (degenerate frontier levels), where no such projector exists.
+fn purify_projector(p: &DMatrix<f64>, n_occupied: f64) -> Option<DMatrix<f64>> {
+    let mut p = p.clone();
+    for _ in 0..100 {
+        let p2 = &p * &p;
+        if (&p2 - &p).amax() < 1e-12 {
+            return ((p.trace() - n_occupied).abs() < 1e-8).then_some(p);
+        }
+        let trace = p.trace();
+        let trace_sq = p2.trace();
+        // Take the branch whose trace lands closer to the target.
+        p = if (trace_sq - n_occupied).abs() < (2.0 * trace - trace_sq - n_occupied).abs() {
+            p2
+        } else {
+            &p * 2.0 - p2
+        };
     }
-
-    for k in 2..config.order {
-        let t_next = h_tilde * &t_curr * 2.0 - &t_prev;
-        ne += coeffs[k] * gk[k.min(gk.len() - 1)] * t_next.trace();
-        t_prev = t_curr;
-        t_curr = t_next;
-    }
-
-    ne
+    None
 }
 
 #[cfg(test)]
@@ -577,7 +612,6 @@ mod tests {
         let n = 10;
         let h = huckel_chain(n, 0.0, -1.0);
         let (e_min, e_max) = estimate_spectral_bounds(&h);
-        let h_tilde = rescale_matrix(&h, e_min, e_max);
         let a = (e_max - e_min) / 2.0;
         let b_val = (e_max + e_min) / 2.0;
 
@@ -588,12 +622,60 @@ mod tests {
         };
 
         // At mu = 0 (band center), should give ~N/2 electrons
-        let ne = electron_count_kpm(&h_tilde, a, b_val, 0.0, &config);
+        let moments: Vec<f64> = ChebyshevExpansion::from_matrix_exact(&h, config.order)
+            .moments
+            .iter()
+            .map(|m| m * n as f64)
+            .collect();
+        let ne = electron_count(&moments, a, b_val, 0.0, &config);
         assert!(
-            (ne - n as f64 / 2.0).abs() < 2.0,
+            (ne - n as f64 / 2.0).abs() < 1e-9,
             "Expected ~{} electrons at mu=0, got {:.2}",
             n / 2,
             ne
         );
+    }
+
+    /// Charges must match diagonalisation at the default order even when the
+    /// gap (0.4) is far below the KPM resolution of the spectrum (width 60).
+    #[test]
+    fn purified_populations_match_diagonalization() {
+        let n = 12;
+        let h = DMatrix::from_fn(n, n, |i, j| {
+            if i == j {
+                match i {
+                    0..=5 => -12.0 + 0.3 * i as f64,
+                    11 => 50.0,
+                    _ => -10.1 + 0.3 * (i - 6) as f64,
+                }
+            } else {
+                0.05 / (1.0 + i.abs_diff(j) as f64)
+            }
+        });
+        let s = DMatrix::identity(n, n);
+        let eigen = nalgebra::SymmetricEigen::new(h.clone());
+        let mut order: Vec<usize> = (0..n).collect();
+        order.sort_by(|&i, &j| eigen.eigenvalues[i].total_cmp(&eigen.eigenvalues[j]));
+        let exact: Vec<f64> = (0..n)
+            .map(|mu| {
+                order[..6]
+                    .iter()
+                    .map(|&k| 2.0 * eigen.eigenvectors[(mu, k)].powi(2))
+                    .sum()
+            })
+            .collect();
+        let (got, n_electrons, _) =
+            kpm_orbital_populations(&h, &s, 12, &KpmConfig::default()).unwrap();
+        assert!((n_electrons - 12.0).abs() < 1e-7, "{n_electrons}");
+        for (a, b) in got.iter().zip(&exact) {
+            assert!((a - b).abs() < 1e-7, "{a} vs {b}");
+        }
+    }
+
+    #[test]
+    fn purification_reports_a_missing_gap() {
+        // Two degenerate levels, one electron pair: no unique projector.
+        let p = DMatrix::from_diagonal_element(2, 2, 0.5);
+        assert!(purify_projector(&p, 1.0).is_none());
     }
 }

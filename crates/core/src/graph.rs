@@ -216,7 +216,8 @@ impl Molecule {
     ///
     /// Automatically adds implicit hydrogens, assigns hybridization, detects
     /// ring membership (SSSR), and retains only the largest fragment if the
-    /// SMILES contains multiple disconnected components (e.g. salts).
+    /// SMILES contains multiple disconnected components (e.g. salts);
+    /// [`Molecule::dropped_fragments_warning`] tells what was left out.
     pub fn from_smiles(smiles: &str) -> Result<Self, String> {
         let mut mol = Self::from_smiles_all(smiles)?;
         // If molecule has disconnected fragments (salts etc.), keep only the largest
@@ -238,6 +239,32 @@ impl Molecule {
         let mut parser = crate::smiles::SmilesParser::new(smiles, &mut mol);
         parser.parse()?;
         Ok(mol)
+    }
+
+    /// Message for a SMILES whose smaller fragments [`Molecule::from_smiles`]
+    /// drops, or `None` when it keeps every atom (or cannot be parsed).
+    ///
+    /// ```
+    /// use sci_form_core::graph::Molecule;
+    ///
+    /// assert!(Molecule::dropped_fragments_warning("CCO").is_none());
+    /// let warning = Molecule::dropped_fragments_warning("CCO.O").unwrap();
+    /// assert!(warning.contains("3 of 12 atoms"));
+    /// ```
+    pub fn dropped_fragments_warning(smiles: &str) -> Option<String> {
+        if !smiles.contains('.') {
+            return None;
+        }
+        let all = Self::from_smiles_all(smiles).ok()?;
+        let total = all.graph.node_count();
+        let fragments = petgraph::algo::connected_components(&all.graph);
+        if fragments < 2 {
+            return None;
+        }
+        let dropped = total - all.largest_fragment().graph.node_count();
+        Some(format!(
+            "SMILES '{smiles}' has {fragments} disconnected fragments; only the largest is used and {dropped} of {total} atoms are ignored"
+        ))
     }
 
     /// Like [`Molecule::from_smiles_all`], also returning the isotopes written in the string.

@@ -94,7 +94,7 @@ pub fn compute_alpb_solvation_with_radii(
     config: &AlpbConfig,
     radii: BornRadiiSet,
 ) -> Result<AlpbResult, String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     crate::validation::validate_charges(elements.len(), charges)?;
     crate::validation::validate_dielectric("solvent_dielectric", config.solvent_dielectric)?;
     crate::validation::validate_probe_radius(config.probe_radius)?;

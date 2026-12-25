@@ -168,7 +168,7 @@ pub fn esp_grid_metadata_checked(
     positions: &[[f64; 3]],
     config: EspGridConfig,
 ) -> Result<([f64; 3], [usize; 3]), String> {
-    crate::validation::validate_geometry(elements, positions)?;
+    crate::validation::validate_molecular_geometry(elements, positions)?;
     crate::validation::validate_atomic_numbers(elements)?;
     esp_grid_metadata(positions, config)
 }

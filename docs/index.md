@@ -31,7 +31,7 @@ features:
     details: "HF-3c Engine, EHT (all elements), PM3 (NDDO SCF, thermochemistry), GFN-xTB (25 elements, ultra-fast)."
   - icon: 🌈
     title: Spectroscopy (Track D)
-    details: "UV-Vis sTDA with oscillator strengths (Gaussian/Lorentzian broadening), IR via numerical Hessian (3N modes, ZPVE, km/mol intensities), ¹H/¹³C NMR with HOSE codes + Karplus ³J-couplings."
+    details: "UV-Vis sTDA with oscillator strengths (Gaussian/Lorentzian broadening), IR via numerical Hessian (3N modes, ZPVE, km/mol intensities), ¹H/¹³C NMR with substituent additivity + Karplus ³J-couplings."
   - icon: ⚛️
     title: Extended Hückel Theory
     details: "Wolfsberg-Helmholtz Hamiltonian, Löwdin orthogonalization, HOMO/LUMO gaps, population analysis, dipole moments."

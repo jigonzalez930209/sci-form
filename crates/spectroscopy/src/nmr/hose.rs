@@ -9,7 +9,6 @@ use crate::graph::{BondOrder, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
 
 /// A HOSE code descriptor for a specific atom.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -643,16 +642,18 @@ fn fuzzy_hose_match(hose: &str, pattern: &str) -> bool {
         return false;
     }
 
-    // Fuzzy match sphere-1: check if sorted neighbor sets overlap
-    let hose_neighbors: BTreeSet<&str> = hose_parts[1].split(',').collect();
-    let pat_neighbors: BTreeSet<&str> = pat_parts[1].split(',').collect();
-
-    let intersection = hose_neighbors.intersection(&pat_neighbors).count();
-    let union = hose_neighbors.union(&pat_neighbors).count();
-
-    if union == 0 {
-        return false;
+    // Multiset overlap: "C,H,H,H" and "C,C,C,H" share only two of six.
+    let mut hose_neighbors: Vec<&str> = hose_parts[1].split(',').collect();
+    let pat_neighbors: Vec<&str> = pat_parts[1].split(',').collect();
+    let total = hose_neighbors.len() + pat_neighbors.len();
+    let mut intersection = 0usize;
+    for neighbor in &pat_neighbors {
+        if let Some(found) = hose_neighbors.iter().position(|n| n == neighbor) {
+            hose_neighbors.swap_remove(found);
+            intersection += 1;
+        }
     }
+    let union = total - intersection;
 
     // Require at least 50% overlap
     (intersection as f64 / union as f64) > 0.5
@@ -687,6 +688,14 @@ mod tests {
         // All carbon atoms should have similar HOSE codes due to symmetry
         let carbon_codes: Vec<&HoseCode> = codes.iter().filter(|c| c.element == 6).collect();
         assert!(!carbon_codes.is_empty());
+    }
+
+    #[test]
+    fn fuzzy_match_counts_repeated_neighbours() {
+        // A methyl carbon is not a methine carbon: same set, other counts.
+        assert!(!fuzzy_hose_match("C/C,H,H,H", "C/C,C,C,H"));
+        assert!(fuzzy_hose_match("C/C,H,H,H", "C/C,H,H,H/H,H,H"));
+        assert!(fuzzy_hose_match("C/C,C,H,H", "C/C,H,H,H"));
     }
 
     #[test]

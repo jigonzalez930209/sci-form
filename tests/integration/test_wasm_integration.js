@@ -3386,11 +3386,11 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
 test('NMR shifts validate SMILES and report ethanol values', () => {
   const result = JSON.parse(wasm.predict_nmr_shifts('CCO'));
   assert(result.h_shifts.length === 6 && result.c_shifts.length === 2, 'ethanol shift counts');
-  assert(result.h_shifts[0].shift_ppm === 0.9 && result.h_shifts[0].environment === 'sp3_methyl', 'methyl H');
-  assert(Math.abs(result.h_shifts[3].shift_ppm - 2.0120000000000005) < 1e-12, 'methylene H');
+  assert(Math.abs(result.h_shifts[0].shift_ppm - 1.11) < 1e-9 && result.h_shifts[0].environment === 'sp3_methyl', 'methyl H');
+  assert(Math.abs(result.h_shifts[3].shift_ppm - 3.57) < 1e-9, 'methylene H');
   assert(result.h_shifts[5].shift_ppm === 2.5, 'OH H');
-  assert(result.c_shifts[0].shift_ppm === 20.0, 'methyl C');
-  assert(Math.abs(result.c_shifts[1].shift_ppm - 36.900000000000006) < 1e-12, 'methylene C');
+  assert(Math.abs(result.c_shifts[0].shift_ppm - 16.9) < 1e-9, 'methyl C');
+  assert(Math.abs(result.c_shifts[1].shift_ppm - 55.8) < 1e-9, 'methylene C');
   assert(
     result.h_shifts.concat(result.c_shifts).every(
       (shift) => Number.isFinite(shift.shift_ppm) && shift.confidence >= 0 && shift.confidence <= 1,
@@ -3402,16 +3402,37 @@ test('NMR shifts validate SMILES and report ethanol values', () => {
   }
 });
 
+test('a SMILES with ignored fragments carries a warning', () => {
+  const parsed = JSON.parse(wasm.parse_smiles('CCO.O'));
+  assert(parsed.num_atoms === 9 && parsed.warning.includes('3 of 12 atoms'), 'parse warning');
+  assert(JSON.parse(wasm.embed('CCO.O', 42)).warning !== undefined, 'embed warning');
+  assert(JSON.parse(wasm.compute_tpsa('CCO.O')).warning !== undefined, 'tpsa warning');
+  assert(JSON.parse(wasm.parse_smiles('CCO')).warning === undefined, 'no warning for one fragment');
+});
+
+test('descriptors include the hydrogen-suppressed counts', () => {
+  const d = JSON.parse(wasm.compute_ml_descriptors('CC(=O)Oc1ccccc1C(=O)O'));
+  assert(d.n_rotatable_bonds === 5 && d.n_rotatable_bonds_heavy === 3, 'aspirin rotatable bonds');
+  assert(JSON.parse(wasm.compute_ml_descriptors('CCCC')).wiener_index_heavy === 10, 'butane Wiener index');
+});
+
+test('coincident atoms are an error in every quantum method', () => {
+  for (const f of [wasm.compute_pm3, wasm.compute_xtb]) {
+    const r = JSON.parse(f('[8,1,1]', '[0,0,0,0,0.76,0.59,0,0,0]'));
+    assert(r.error !== undefined && r.error.includes('coincide'), 'coincident atoms');
+  }
+});
+
 test('NMR shifts for one nucleus validate labels and SMILES', () => {
   const h = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '1H'));
   assert(Array.isArray(h) && h.length === 6, 'H shifts');
-  assert(Math.abs(h[0].shift_ppm - 0.9) < 1e-12 && h[0].environment === 'sp3_methyl', 'H shift payload');
+  assert(Math.abs(h[0].shift_ppm - 1.11) < 1e-9 && h[0].environment === 'sp3_methyl', 'H shift payload');
 
   const carbon = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '13C'));
-  assert(carbon.length === 2 && Math.abs(carbon[0].shift_ppm - 20) < 1e-12, 'C shifts');
+  assert(carbon.length === 2 && Math.abs(carbon[0].shift_ppm - 16.9) < 1e-9, 'C shifts');
 
   const deuterium = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('CCO', '2H'));
-  assert(deuterium.length === 6 && Math.abs(deuterium[0].shift_ppm - 0.95) < 1e-12, 'D shifts');
+  assert(deuterium.length === 6 && Math.abs(deuterium[0].shift_ppm - 1.16) < 1e-9, 'D shifts');
   assert(deuterium[0].environment.endsWith('_relative'), 'D environment');
 
   const chlorine = JSON.parse(wasm.predict_nmr_shifts_for_nucleus('[Cl]', '35Cl'));

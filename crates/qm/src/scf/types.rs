@@ -118,7 +118,7 @@ impl MolecularSystem {
     /// The RHF driver uses this because a closed-shell calculation does not
     /// care about the requested spin multiplicity.
     pub fn validate_geometry(&self) -> Result<(), String> {
-        crate::validation::validate_geometry(&self.atomic_numbers, &self.positions_bohr)
+        crate::validation::validate_molecular_geometry(&self.atomic_numbers, &self.positions_bohr)
     }
 
     /// Number of atoms.
