@@ -44,7 +44,7 @@ hybridization.
 | Area | Gap |
 |---|---|
 | TPSA | Differs on about 7 % of flat and 11 % of stereo molecules: sulfur and phosphorus (RDKit leaves them out by default), nitrogen in three-membered rings, charged atoms. |
-| ECFP | Bits are not those of RDKit's Morgan fingerprint (differ on every molecule). Use them only for sci-form's own comparisons. |
+| ECFP | Same bits as RDKit's Morgan fingerprint for 55,449 of 55,455 molecules of nmrshiftdb2 (they differed on every molecule up to 3.5.0). RDKit counts a hydrogen written next to `/` as an atom (`[H]/C=C/C`); here the fingerprint does not depend on how the molecule is written. |
 | 3D embedding | About 4.5 % of the stereo corpus gets a wrong centre, mostly nitrogen in small or bridged rings (the volume test needs four neighbours); 0.2–0.6 % fail to embed. |
 | Isotopes | Parsed and written, but molecular weight, SMIRKS products and force fields use natural-abundance masses. `Atom` has no mass-number field until a major release. |
 | SMILES syntax | `->` and `<-` dative bonds, `$` quadruple bonds and `@SP1` / `@TB` / `@OH` chirality are rejected. `c1cccc[cH-]1` is accepted, RDKit rejects it. |

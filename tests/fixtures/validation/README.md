@@ -15,7 +15,7 @@ per-ficha gates `tests/{alpha,beta}_*_validation.rs`, see Ficha column).
 | `gasteiger_rdkit.json` | F21 | `oracle_rdkit.py charges` | RDKit Gasteiger charges (nIter=6) for 259 molecules |
 | `parse_rdkit.json` | F01 | `oracle_rdkit.py parse` | composition, heavy-atom bond orders (unsanitized), formal charges, hybridizations |
 | `sssr_rdkit.json` | F05 | `oracle_rdkit.py sssr` | strict SSSR (Figueras) ring-size multisets |
-| `sasa_rdkit.json` | F28 | `oracle_rdkit.py sasa` | FreeSASA Shrake-Rupley areas with sci-form's radii table |
+| `sasa_rdkit.json` | F28 | `oracle_rdkit.py sasa` | FreeSASA Lee-Richards areas (100 000 slices) with sci-form's radii table |
 | `uff_opt.json` | F70 | `oracle_uffopt.py` | RDKit UFF-opt (ETKDG seed 42 → `UFFOptimizeMolecule`): geometrías inicial/final + E (10 moléculas) |
 | `uff_rdkit.json` | F16 | `oracle_rdkit.py uff` | RDKit UFF energies on fixture geometries (400 cases; Kekulé input is aromatized by `rings::perceive_aromaticity` before typing) |
 | `uff_labels_rdkit.json` | F17 | `oracle_rdkit.py labels` | RDKit `getAtomLabel` UFF types (298 molecules, 33 641 labels) |

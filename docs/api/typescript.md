@@ -338,7 +338,7 @@ interface SasaResult {
   total_sasa: number;    // Å²
   atom_sasa: number[];   // Å²
   probe_radius: number;  // Å
-  num_points: number;
+  num_points: number;    // 0: exact area, no sampling points
 }
 ```
 
@@ -1314,7 +1314,7 @@ return an error object.
 function compute_tanimoto(fp1_json: string, fp2_json: string): string
 ```
 
-Returns `{"tanimoto": 0.333333}`. Both fingerprints must use the same `radius`
+Returns `{"tanimoto": 0.272727}`. Both fingerprints must use the same `radius`
 and `n_bits`; mismatched or malformed fingerprints return `{"error": ...}`.
 
 ### `butina_cluster`

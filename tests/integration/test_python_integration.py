@@ -175,10 +175,10 @@ def test_charges_configured():
 def test_sasa():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     result = sci_form.compute_sasa([8, 1, 1], water)
-    assert result.probe_radius == 1.4 and result.num_points == 960
+    assert result.probe_radius == 1.4 and result.num_points == 0
     assert len(result.atom_sasa) == 3
-    assert result.total_sasa == pytest.approx(121.0663203982794, abs=1e-9)
-    assert result.atom_sasa[0] == pytest.approx(53.461340888129484, abs=1e-9)
+    assert result.total_sasa == pytest.approx(121.6332155479927, abs=1e-9)
+    assert result.atom_sasa[0] == pytest.approx(53.8275036005982, abs=1e-9)
     assert sci_form.sasa(E, C).total_sasa > 0.0
     for elements in ([0, 1, 1], [119, 1, 1]):
         with pytest.raises(ValueError):
@@ -1250,8 +1250,8 @@ def test_fluorescence():
 def test_nonpolar_solvation():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     result = sci_form.compute_nonpolar_solvation([8, 1, 1], water)
-    assert result.energy_kcal_mol == pytest.approx(-8.401347730858445, abs=1e-9)
-    assert result.total_sasa == pytest.approx(121.0663203982794, abs=1e-9)
+    assert result.energy_kcal_mol == pytest.approx(-8.460725614067538, abs=1e-9)
+    assert result.total_sasa == pytest.approx(121.6332155479927, abs=1e-9)
     assert sci_form.nonpolar_solvation(E, C).total_sasa > 0.0
     for elements in ([0, 1, 1], [119, 1, 1]):
         with pytest.raises(ValueError):
@@ -1265,8 +1265,8 @@ def test_alpb_solvation_and_born_radii():
     charges = [-0.834, 0.417, 0.417]
     result = sci_form.compute_alpb_solvation([8, 1, 1], water, charges)
     assert result.electrostatic_energy == pytest.approx(-10.756620450688859, abs=1e-9)
-    assert result.nonpolar_energy == pytest.approx(0.6060052641760819, abs=1e-9)
-    assert result.total_energy == pytest.approx(-10.150615186512777, abs=1e-9)
+    assert result.nonpolar_energy == pytest.approx(0.6081346422326648, abs=1e-9)
+    assert result.total_energy == pytest.approx(-10.148485808456194, abs=1e-9)
     assert result.born_radii == pytest.approx(
         [1.474860791359857, 1.2765880380053958, 1.2765880380053958], abs=1e-12
     )
@@ -1309,9 +1309,9 @@ def test_gb_solvation():
         -4.651071419856793, abs=1e-12
     )
     assert gb.nonpolar_energy_kcal_mol == pytest.approx(
-        -8.474218145319718, abs=1e-12
+        -8.461086387031385, abs=1e-12
     )
-    assert gb.total_energy_kcal_mol == pytest.approx(-13.12528956517651, abs=1e-12)
+    assert gb.total_energy_kcal_mol == pytest.approx(-13.112157806888177, abs=1e-12)
     assert gb.born_radii == pytest.approx(
         [1.4749070900158496, 1.276562635197877, 1.276562635197877], abs=1e-12
     )
@@ -2630,14 +2630,14 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
 
     absolute = sci_form.compute_pka(acid, base, n_conformers=1)
     assert absolute.relative is False
-    assert absolute.pka == pytest.approx(98.1067577262867, abs=1e-6)
-    assert absolute.delta_g_kcal_mol == pytest.approx(133.84185114339925, abs=1e-6)
+    assert absolute.pka == pytest.approx(98.11074539953285, abs=1e-6)
+    assert absolute.delta_g_kcal_mol == pytest.approx(133.8472913147125, abs=1e-6)
     assert absolute.proton_solvation_kcal_mol == pytest.approx(-265.9, abs=1e-12)
 
     redox = sci_form.compute_redox_potential(acid, base, 1, n_conformers=1)
     assert redox.relative is False
-    assert redox.absolute_potential_v == pytest.approx(-17.524404841011165, abs=1e-6)
-    assert redox.potential_vs_reference_v == pytest.approx(-21.964404841011167, abs=1e-6)
+    assert redox.absolute_potential_v == pytest.approx(-17.524640749156482, abs=1e-6)
+    assert redox.potential_vs_reference_v == pytest.approx(-21.964640749156484, abs=1e-6)
     assert math.isclose(
         redox.absolute_potential_v - redox.potential_vs_reference_v,
         4.44,
@@ -2720,7 +2720,7 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
         n_conformers=1,
     )
     assert tfa.relative is True
-    assert tfa.pka == pytest.approx(1.2928361419781713, abs=1e-9)
+    assert tfa.pka == pytest.approx(1.2867648810432772, abs=1e-9)
     assert tfa.reference.pka == 4.76
     assert math.isfinite(tfa.delta_g_kcal_mol)
     assert math.isfinite(tfa.reference.delta_g_kcal_mol)
@@ -4676,6 +4676,12 @@ def test_alpha_sdr_embedding_and_validation():
             alpha.alpha_sdr_embed(*args, **kwargs)
 
 
+def test_malformed_smiles_are_errors():
+    for smiles in ["CC)CCO", "C#", "C1C1", "Sn", "C..C"]:
+        with pytest.raises(ValueError):
+            sci_form.parse(smiles)
+
+
 def test_compute_uv_vis_spectrum_limits_and_values():
     water = [0.0, 0.0, 0.0, 0.9572, 0.0, 0.0, -0.239987, 0.927297, 0.0]
     # The first EHT excitation of water is at 14.55 eV, above the default window.
@@ -4687,7 +4693,7 @@ def test_compute_uv_vis_spectrum_limits_and_values():
     assert result.peaks
     assert len(result.peaks) <= 24
     assert all(math.isfinite(value) for value in result.energies_ev + result.intensities)
-    assert max(result.intensities) == pytest.approx(2.4485674138606472, abs=1e-12)
+    assert max(result.intensities) == pytest.approx(0.4748685328804671, abs=1e-9)
     assert all(0.0 <= peak.from_mo < peak.to_mo for peak in result.peaks)
     assert all(peak.energy_ev > 0.0 and peak.wavelength_nm > 0.0 for peak in result.peaks)
 

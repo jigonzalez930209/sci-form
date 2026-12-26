@@ -1466,9 +1466,9 @@ Cross-library agreement tests (RDKit / FreeSASA / NumPy references) live outside
 the main suites. Catalog, tolerances and fichas: `docs/validation/cross-library-validation.es.md`.
 
 ```bash
-# Oracle venv (RDKit + FreeSASA are only needed to regenerate fixtures)
+# Oracle venv (RDKit is only needed to regenerate fixtures)
 python3 -m venv .venv-validation
-.venv-validation/bin/pip install rdkit freesasa numpy scipy
+.venv-validation/bin/pip install rdkit numpy scipy
 
 # End-to-end: build CLI, regenerate fixtures, run tests, collect summary
 VALIDATION_PYTHON=.venv-validation/bin/python scripts/run_validation.sh

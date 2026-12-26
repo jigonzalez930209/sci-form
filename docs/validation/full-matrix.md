@@ -29,7 +29,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F22 | <code>eeqbc_<wbr>cn_<wbr>vs_<wbr>multicharge</code> | — | <code>max_<wbr>abs</code> | 1.908e-11 | 1.000e-10 | L2 | PASS |
 | F23 | <code>mulliken_<wbr>charges_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.339e-07 | 0.005 | L2 | PASS |
 | F26 | <code>scf_<wbr>mulliken_<wbr>dipole_<wbr>parity_<wbr>debye</code> | — | <code>max_<wbr>abs</code> | 9.456e-07 | 1.000e-06 | L2 | PASS |
-| F28 | <code>sasa_<wbr>max_<wbr>rel_<wbr>error</code> | FreeSASA python-bindings calcCoord (same radii/probe/npoints) | <code>max_<wbr>rel</code> | 0.0153304 | 0.02 | L2 | PASS |
+| F28 | <code>sasa_<wbr>max_<wbr>rel_<wbr>error</code> | FreeSASA in RDKit 2026.09.3 (Lee-Richards, 100000 slices, same radii) | <code>max_<wbr>rel</code> | 7.335e-07 | 1.000e-05 | L2 | PASS |
 | F31 | <code>eht_<wbr>metal_<wbr>params_<wbr>vs_<wbr>yaehmop</code> | — | <code>max_<wbr>abs</code> | 0 | 0.02 | L2 | PASS |
 | F36 | <code>scf_<wbr>matrices_<wbr>energy_<wbr>mulliken</code> | PySCF 2.14.0 | <code>max_<wbr>abs_<wbr>e_<wbr>tot</code> | 1.223e-08 | 1.000e-07 | L2 | PASS |
 | F37 | <code>two_<wbr>electron_<wbr>integrals_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.139e-11 | 1.000e-10 | L2 | PASS |
@@ -55,7 +55,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F49 | <code>ir_<wbr>group_<wbr>recall_<wbr>vs_<wbr>nist</code> | — | <code>recall</code> | 1 | 0.9 | L2 | PASS |
 | F54 | <code>hla_<wbr>baseline_<wbr>vs_<wbr>reference</code> | — | <code>max_<wbr>abs</code> | 0.004 | 0.01 | L2 | PASS |
 | F54 | <code>hla_<wbr>substituent_<wbr>vs_<wbr>reference</code> | — | <code>max_<wbr>abs</code> | 0.420899 | 0.5 | L2 | PASS |
-| F59 | <code>ecfp_<wbr>tanimoto_<wbr>rank_<wbr>correlation</code> | RDKit 2026.09.1 Morgan/ECFP4 | <code>spearman</code> | 0.755541 | 0.7 | L2 | PASS |
+| F59 | <code>ecfp_<wbr>tanimoto_<wbr>rank_<wbr>correlation</code> | RDKit 2026.09.1 Morgan/ECFP4 | <code>spearman</code> | 1 | 0.999 | L2 | PASS |
 | F64 | <code>space_<wbr>groups_<wbr>vs_<wbr>spglib</code> | — | <code>max_<wbr>abs_<wbr>translation</code> | 0 | 1.000e-12 | L2 | PASS |
 | F65 | <code>cif_<wbr>roundtrip_<wbr>vs_<wbr>pymatgen</code> | pymatgen 2026.9.24 | <code>max_<wbr>abs_<wbr>lattice_<wbr>param</code> | 0 | 1.000e-06 | L2 | PASS |
 | F66 | <code>minimum_<wbr>image_<wbr>distance_<wbr>vs_<wbr>ase</code> | ASE 3.29.0 | <code>max_<wbr>abs</code> | 1.332e-15 | 1.000e-10 | L0/L2 | PASS |
@@ -110,8 +110,8 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F79b | <code>ir_<wbr>frequencies_<wbr>max_<wbr>abs_<wbr>cm1</code> | — | <code>max_<wbr>abs</code> | 0.284003 | 5 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>exact_<wbr>dipole_<wbr>reference_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 37.1477 | 60 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
-| F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 5.780e-09 | 1.000e-06 | L2 | PASS |
-| F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.126e-08 | 1.485e-04 | L2 | PASS |
+| F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.731e-09 | 1.000e-06 | L2 | PASS |
+| F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.478e-07 | 1.000e-06 | L2 | PASS |
 | F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.895e-07 | 1.085e-06 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.432e-08 | 3.698e-05 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>term_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.328e-08 | 1.000e-04 | L2 | PASS |
@@ -125,10 +125,10 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F82 | <code>ertl_<wbr>tpsa_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.684e-14 | 0.01 | L2 | PASS |
 | F82 | <code>hba_<wbr>definition_<wbr>difference</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 27 | 27 | L2 | PASS |
 | F82 | <code>ml_<wbr>descriptors_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 Descriptors / rdMolDescriptors | <code>max_<wbr>abs</code> | 5.230e-12 | 0.01 | L2 | PASS |
-| F83 | <code>canonical_<wbr>smiles_<wbr>identical_<wbr>to_<wbr>rdkit</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>fraction_<wbr>identical</code> | 0.25 | 0.25 | L2 | PASS |
+| F83 | <code>canonical_<wbr>smiles_<wbr>identical_<wbr>to_<wbr>rdkit</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>fraction_<wbr>identical</code> | 0.861111 | 0.861111 | L2 | PASS |
 | F83 | <code>canonical_<wbr>smiles_<wbr>roundtrip_<wbr>reordering</code> | RDKit 2026.09.1 MolToSmiles(canonical=True) | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
 | F84 | <code>alpb_<wbr>electrostatic_<wbr>max_<wbr>abs</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 9.762e-04 | 0.002 | L2 | PASS |
-| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 4.75599 | 4.75599 | L2 | PASS |
+| F84 | <code>alpb_<wbr>total_<wbr>vs_<wbr>tblite_<wbr>alpb_<wbr>reported</code> | tblite 0.7.0 GB/ALPB solvation | <code>max_<wbr>abs</code> | 4.7526 | 4.7526 | L2 | PASS |
 | F85 | <code>variable_<wbr>cell_<wbr>relaxed_<wbr>lattice_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 3.779e-04 | 0.001 | L2 | PASS |
 | F85 | <code>variable_<wbr>cell_<wbr>stress_<wbr>max_<wbr>abs</code> | ASE 3.29.0 LennardJones stress + UnitCellFilter | <code>max_<wbr>abs</code> | 4.291e-07 | 1.000e-05 | L2 | PASS |
 | F86-EHT | <code>eht_<wbr>derived_<wbr>vsip_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 4.441e-16 | 1.000e-12 | L2 | PASS |
@@ -161,7 +161,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F105 | <code>uncoupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF RHF/STO-3G sum-over-states (UCHF) | <code>max_<wbr>rel_<wbr>error</code> | 1.041e-06 | 0.001 | L2 | PASS |
 | F106 | <code>koopmans_<wbr>core_<wbr>binding_<wbr>energy</code> | PySCF UHF/STO-3G 1s orbital energies | <code>max_<wbr>abs_<wbr>error_<wbr>ev</code> | 1.840e-05 | 0.01 | L2 | PASS |
 | F107 | <code>ideal_<wbr>limit_<wbr>kh_<wbr>closure</code> | analytic: chi = 1 gives g = KH(-beta u) | <code>max_<wbr>abs_<wbr>error_<wbr>g</code> | 8.882e-16 | 1.000e-08 | L0 | PASS |
-| F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 3.66808 | 1 | L4 | GAP |
+| F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 3.66723 | 1 | L4 | GAP |
 | F109 | <code>bar_<wbr>vs_<wbr>pymbar</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.993e-15 | 1.000e-06 | L2 | PASS |
 | F109 | <code>fep_<wbr>vs_<wbr>pymbar_<wbr>exp</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.882e-16 | 1.000e-06 | L2 | PASS |
 | F109 | <code>mbar_<wbr>vs_<wbr>exact</code> | analytic: Delta f = ln(K_k/K_0)/2 (500 samples per state) | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 0.0100586 | 0.05 | L0 | PASS |

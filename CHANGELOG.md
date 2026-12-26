@@ -32,6 +32,12 @@ removed. The numbers listed below change because the old ones were wrong.
   4.4 ppm for ¹³C. That is the figure to expect for a new molecule, not the one of the tables.
 - Metals, ³⁵Cl and ⁷³Ge take the shift of measured complexes when the coordination shell matches one.
   ¹⁹⁵Pt was 717 ppm off on average and is now 130 to 150.
+- The solvent-accessible surface area is exact. It was sampled with 960 points per atom, so it
+  changed by about 1 % when the molecule was rotated. `num_points` in the result is 0; the Rust
+  function `surface::sasa::compute_sasa` still samples when it is given a number of points. The
+  non-polar solvation energies change with it, by about 1 %.
+- CISD calculates only the requested states. Methanol takes less than 3 seconds instead of 45,
+  with the same energies.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.
@@ -44,9 +50,35 @@ removed. The numbers listed below change because the old ones were wrong.
 - `converged` of the microkinetic steady state in Python and WASM uses the `tol` of the call; it
   used a fixed 1e-10.
 - The fuzzy HOSE match counts repeated neighbours.
+- Malformed SMILES are errors. Text after an unmatched `)` used to be dropped (`CC)CCO` was
+  ethane), and dangling bonds (`C#`), empty branches, ring closures between bonded atoms (`C1C1`)
+  and empty fragments (`C..C`) were accepted. So were elements without their brackets: `Sn` was
+  read as sulfur and nitrogen. The rules are RDKit's.
+- A lowercase atom with no aromatic neighbour gets its full count of hydrogens (`C1CcNC1` lacked
+  one), and arynes keep their triple bond instead of becoming diradicals.
+- `/` and `\` next to a double bond with two equal substituents on one end are ignored: it has no
+  E or Z form.
+- ECFP fingerprints have the same bits as RDKit's Morgan fingerprint (`GetMorganGenerator`). Of
+  55,455 molecules of nmrshiftdb2 6 differ, where RDKit counts a hydrogen written next to `/` as an
+  atom. The rank correlation of the similarities with RDKit's was 0.76 and is 1. Fingerprints stored
+  by an earlier version must be computed again, and similarity thresholds reviewed:
+  benzene and toluene go from 0.333 to 0.273.
+- `atom_in_ring` was true for every bonded atom, which also gave ring tolerances to sulfur and other
+  heavy sp² atoms outside of rings in distance geometry.
+- `C=P=O` and `N=P=O` with a substituted carbon or nitrogen are written with separated charges, and
+  rings of nine or more atoms with oxygen or sulfur are not aromatic, as in RDKit.
+- `compute_uv_vis_spectrum` uses oscillator strengths. The old intensities changed when the molecule
+  was rotated.
+- The WHIM `gamma` has no sign, which depended on the orientation.
+- ¹³C, ¹H, ¹⁵N and ¹⁷O shifts no longer depend on the order of the atoms in the SMILES (about 6 % of the
+  molecules changed by some tenths of ppm, a few by up to 30).
+- `[H]` gets the same hybridization as an implicit hydrogen, and every element up to 118 can be
+  written in brackets (Po, At, Rn and those after Am were missing).
 
 ### New
 
+- `rings::ecfp::compute_ecfp_with_isotopes`, `Molecule::from_smiles_isotopes`,
+  `graph::atoms_in_rings`. `compute_ecfp` of a SMILES distinguishes isotopes.
 - `predict_nmr_shifts_with_conditions` (Rust, WASM) and the `solvent`, `ph`, `pka` and `coords`
   arguments of `predict_nmr_shifts` (Python): exchangeable protons by solvent, averaging over
   protonated forms by pH, and ring currents and axial/equatorial positions of a conformer.

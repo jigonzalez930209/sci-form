@@ -479,10 +479,10 @@ sci-form sasa [OPTIONS] <ELEMENTS_JSON> <COORDS_JSON>
 ```bash
 $ sci-form sasa "[8,1,1]" "$WATER"
 {
-  "total_sasa": 121.68973804445778,
-  "atom_sasa": [53.90778214815562, 33.802489755074966, 33.97946614122719],
+  "total_sasa": 121.64001197180393,
+  "atom_sasa": [53.829863993260176, 33.90507398927188, 33.905073989271884],
   "probe_radius": 1.4,
-  "num_points": 960
+  "num_points": 0
 }
 ```
 
@@ -653,9 +653,9 @@ sci-form ecfp [OPTIONS] <SMILES>
 $ sci-form ecfp "c1ccccc1"
 {
   "n_bits": 2048,
-  "on_bits": [78, 373, 587, 1798, 1963, 2040],
+  "on_bits": [389, 1088, 1873],
   "radius": 2,
-  "raw_features": [9995780334538829739, 9995780334538829739, "..."]
+  "raw_features": [3218693969, 3218693969, "..."]
 }
 ```
 
@@ -677,8 +677,8 @@ sci-form ecfp-batch [OPTIONS] <SMILES_LIST>
 ```bash
 $ sci-form ecfp-batch '["CCO", "c1ccccc1"]'
 [
-  { "n_bits": 2048, "on_bits": [78, 236, 298, "..."], "radius": 2, "raw_features": [...] },
-  { "n_bits": 2048, "on_bits": [78, 373, 587, "..."], "radius": 2, "raw_features": [...] }
+  { "n_bits": 2048, "on_bits": [80, 222, 294, "..."], "radius": 2, "raw_features": [...] },
+  { "n_bits": 2048, "on_bits": [389, 1088, 1873], "radius": 2, "raw_features": [...] }
 ]
 ```
 
@@ -700,7 +700,7 @@ sci-form tanimoto [OPTIONS] <SMILES1> <SMILES2>
 ```bash
 $ sci-form tanimoto "c1ccccc1" "Cc1ccccc1"
 {
-  "tanimoto": 0.333333
+  "tanimoto": 0.272727
 }
 ```
 

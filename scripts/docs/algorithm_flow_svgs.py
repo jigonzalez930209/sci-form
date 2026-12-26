@@ -117,7 +117,7 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Fock", ["F = H + J + V_xc − (a/2) K", "iterate to SCF"]),
     ], "Matches PySCF to 4 × 10⁻⁵ Ha; range-separated hybrids and open-shell exact exchange are pending."),
     "implicit-solvation": ("Implicit solvation: non-polar SASA + Generalized Born", [
-        ("SASA", ["Shrake–Rupley", "probe 1.4 Å"]),
+        ("SASA", ["exact area", "probe 1.4 Å"]),
         ("Non-polar", ["ΔG_np = Σ σ_i A_i", "per-element ASP"]),
         ("Born radii", ["HCT/OBC analytic", "effective R_i per atom"]),
         ("GB", ["Still kernel f_ij", "ΔG_GB = −½(1/ε_in − 1/ε_out) Σ q q / f"]),
@@ -246,11 +246,11 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Iterate", ["mix until converged"]),
         ("Output", ["g(r) = h + 1", "mean interaction energy"]),
     ], "Real solvent parameters and the excess chemical potential are follow-ups."),
-    "surface-area": ("Solvent-accessible surface: Shrake–Rupley", [
+    "surface-area": ("Solvent-accessible surface: exact area", [
         ("Inflate", ["R_i = r_vdW + r_probe", "probe 1.4 Å (water)"]),
-        ("Sample", ["960 points per sphere"]),
-        ("Occlusion", ["point buried if inside", "any other inflated sphere"]),
-        ("Area", ["A_i = 4π R_i² N_acc / N", "total Å²"]),
+        ("Slice", ["parallels at height z", "each neighbour covers an arc"]),
+        ("Exposed angle", ["φ(z): arc that no", "inflated sphere covers"]),
+        ("Area", ["A_i = R_i² ∫ φ(z) dz", "total Å²"]),
     ], "Probe 0 gives the van der Waals surface; negative or non-finite radii are errors."),
     "transition-state-theory": ("Harmonic transition-state theory rate", [
         ("Inputs", ["ΔG‡ ≥ 0 (eV)", "ΔG_rxn, T > 0"]),

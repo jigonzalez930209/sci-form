@@ -867,7 +867,7 @@ def diagram_experimental_alpb() -> None:
     b.append(water_2d(slug, cx, cy, 40, r=11))
     b.append(text(cx + 50, cy - 50, "buried → larger R", size=8.5, fill="var(--sf-accent)", weight=600, anchor="start"))
     b.append(text(x + 126, 290, "ΔG_np = γ_SA · SASA", size=10, weight=700))
-    b.append(text(x + 126, 308, "water SASA = 123.4 Å² (sci-form)", size=9.5, weight=500))
+    b.append(text(x + 126, 308, "water SASA = 122.6 Å² (sci-form)", size=9.5, weight=500))
     b.append(text(x + 126, 334, "vs tblite 0.7.0, same radii:", size=9, fill="var(--sf-muted)", weight=450))
     b.append(text(x + 126, 350, "electrostatic within 0.001 kcal/mol", size=9, fill="var(--sf-warm)", weight=600))
     write(slug, 900, 396, "".join(b), label="Generalized Born with ALPB: the GB kernel interpolating from the Born self term to the Coulomb distance, the ALPB scaling factor versus solvent dielectric, and OBC Born radii with the non-polar SASA term.")

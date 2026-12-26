@@ -262,9 +262,9 @@ pub fn compute_sasa(
 ) -> Result<surface::sasa::SasaResult, SciFormError>
 ```
 
-Shrake-Rupley SASA computation using a Fibonacci sphere (`DEFAULT_NUM_POINTS = 960` points per
-atom sphere), Bondi radii, and an optional probe radius (`None` selects the default 1.4 Å for
-water).
+Exact solvent-accessible surface area with Bondi radii and an optional probe radius (`None` selects
+the default 1.4 Å for water). `surface::sasa::compute_sasa` also accepts a number of test points per
+sphere, for the Shrake-Rupley algorithm.
 
 **Returns:**
 
@@ -273,7 +273,7 @@ pub struct SasaResult {
     pub total_sasa: f64,      // Å²
     pub atom_sasa: Vec<f64>,  // per-atom SASA in Å²
     pub probe_radius: f64,    // Å
-    pub num_points: usize,    // test points per atom sphere
+    pub num_points: usize,    // test points per atom sphere, 0 for the exact area
 }
 ```
 
@@ -1070,7 +1070,7 @@ pub fn compute_nonpolar_solvation(
 ) -> solvation::NonPolarSolvation
 ```
 
-Non-polar solvation free energy: $\Delta G_{\text{np}} = \sum_i \sigma_i \cdot A_i$ using per-element atomic solvation parameters (ASP) and Shrake-Rupley SASA.
+Non-polar solvation free energy: $\Delta G_{\text{np}} = \sum_i \sigma_i \cdot A_i$ using per-element atomic solvation parameters (ASP) and the exact SASA.
 
 ```rust
 pub struct NonPolarSolvation {
@@ -1216,7 +1216,7 @@ Jaccard-Tanimoto similarity: $T = |A \cap B| / |A \cup B|$. Returns 1.0 for iden
 let fp_benz = sci_form::compute_ecfp("c1ccccc1", 2, 2048).unwrap();
 let fp_tol  = sci_form::compute_ecfp("Cc1ccccc1", 2, 2048).unwrap();
 let t = sci_form::compute_tanimoto(&fp_benz, &fp_tol);
-println!("Tanimoto benzene/toluene: {:.3}", t);  // 0.333
+println!("Tanimoto benzene/toluene: {:.3}", t);  // 0.273
 ```
 
 ---

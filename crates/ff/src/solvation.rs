@@ -87,7 +87,7 @@ pub fn compute_nonpolar_solvation(
     if let Some(r) = probe_radius {
         crate::validation::validate_probe_radius(r)?;
     }
-    let sasa = crate::surface::sasa::compute_sasa(elements, positions, probe_radius, Some(960));
+    let sasa = crate::surface::sasa::compute_sasa(elements, positions, probe_radius, None);
 
     let mut atom_contributions = Vec::with_capacity(elements.len());
     for (i, &z) in elements.iter().enumerate() {

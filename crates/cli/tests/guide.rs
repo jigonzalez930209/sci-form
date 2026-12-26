@@ -841,9 +841,9 @@ fn sasa_reports_the_expected_water_area_and_validates_the_probe() {
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!((value["total_sasa"].as_f64().unwrap() - 121.689738).abs() < 1e-5);
+    assert!((value["total_sasa"].as_f64().unwrap() - 121.640012).abs() < 1e-5);
     assert_eq!(value["atom_sasa"].as_array().unwrap().len(), 3);
-    assert_eq!(value["num_points"], 960);
+    assert_eq!(value["num_points"], 0);
 
     let vdw = Command::new(bin())
         .args(["sasa", elements, coords, "--probe-radius", "0"])
@@ -872,9 +872,9 @@ fn solvation_reports_nonpolar_and_gb_terms_with_sane_born_radii() {
         .unwrap();
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
-    assert!((value["energy_kcal_mol"].as_f64().unwrap() + 8.474218).abs() < 1e-5);
+    assert!((value["energy_kcal_mol"].as_f64().unwrap() + 8.461086).abs() < 1e-5);
     assert_eq!(value["atom_contributions"].as_array().unwrap().len(), 3);
-    assert!((value["total_sasa"].as_f64().unwrap() - 121.689738).abs() < 1e-5);
+    assert!((value["total_sasa"].as_f64().unwrap() - 121.640012).abs() < 1e-5);
 
     let charged = Command::new(bin())
         .args([
@@ -932,7 +932,7 @@ fn alpb_reports_gb_and_nonpolar_terms_and_validates_dielectric() {
     assert_eq!(out.status.code(), Some(0));
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
     assert!((value["electrostatic_energy"].as_f64().unwrap() + 4.6176410855913375).abs() < 1e-5);
-    assert!((value["nonpolar_energy"].as_f64().unwrap() - 0.608449).abs() < 1e-5);
+    assert!((value["nonpolar_energy"].as_f64().unwrap() - 0.608200).abs() < 1e-5);
     assert_eq!(value["born_radii"].as_array().unwrap().len(), 3);
 
     for args in [

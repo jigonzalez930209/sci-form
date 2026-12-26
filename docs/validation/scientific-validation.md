@@ -140,7 +140,7 @@ energy derivative by `~9e-4 eV/Å`.
 | EEQ2019 charges | independent NumPy oracle | 6.08e-7 e; total charge 8.33e-17 e | 14 cases | same equations, not an experimental reference |
 | Mulliken charges | PySCF 2.14.0 | 8.56e-8 e | 11 molecules, STO-3G | basis-set dependent; no NPA/NBO |
 | SCF dipole | PySCF 2.14.0 | 1.83e-7 D | 11 molecules, STO-3G | no correlation; minimal basis |
-| SASA | FreeSASA | 1.53% maximum relative error | same Bondi radii, probe 1.4 Å, 960 points; 60 molecules | residual is a point-set difference, not a model difference |
+| SASA | FreeSASA | 7.3e-7 maximum relative error | same Bondi radii, probe 1.4 Å, Lee-Richards with 100 000 slices; 60 molecules | both areas are converged |
 | ALPB solvation | tblite 0.7.0 | electrostatic 3.14 kcal/mol (tolerance 5); total 11.66 (tolerance 11.66) | 16 solutes in water | surface, CDS and empirical-shift terms differ; no solvent-specific fitting |
 | ESP grid | PySCF density | far field 4.39e-3 Ha/e (0.6% tolerance on the max); relative 3.2% | 2 molecules, far-field points | sci-form uses Mulliken point charges; near field is not a density parity test |
 | ECFP similarity | RDKit Morgan/ECFP4 | Spearman 0.756 | 780 pairs | bit vectors are not identical by design; ranking is the gate |

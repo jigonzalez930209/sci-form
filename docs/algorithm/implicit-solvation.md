@@ -46,10 +46,10 @@ Non-polar only:
 
 ```json
 {
-  "energy_kcal_mol": -8.346330003081825,
-  "atom_contributions": [-8.837527962847325, 0.2440504365039182, 0.24714752326158215],
-  "atom_sasa": [53.23812025811642, 34.86434807198832, 35.30678903736888],
-  "total_sasa": 123.4092573674736
+  "energy_kcal_mol": -8.278443107650206,
+  "atom_contributions": [-8.766751999051623, 0.2431883201121401, 0.24512057128927775],
+  "atom_sasa": [52.81175903043147, 34.74118858744858, 35.017224469896824],
+  "total_sasa": 122.57017208777688
 }
 ```
 
@@ -58,8 +58,8 @@ With charges:
 ```json
 {
   "electrostatic_energy_kcal_mol": -4.742424636411698,
-  "nonpolar_energy_kcal_mol": -8.346330003081825,
-  "total_energy_kcal_mol": -13.088754639493523,
+  "nonpolar_energy_kcal_mol": -8.278443107650206,
+  "total_energy_kcal_mol": -13.020867744061905,
   "born_radii": [1.4776592114935863, 1.2724685585099647, 1.2722091409049676],
   "charges": [-0.5460852203904293, 0.2730426101952145, 0.2730426101952145],
   "solvent_dielectric": 78.5,
@@ -80,8 +80,8 @@ surface tension. With the same water geometry (`embed("O", 42)`) and charges:
   "alpb_factor": 0.9927734691268697,
   "born_radii": [1.4776592114935863, 1.2724685585099647, 1.2722091409049676],
   "electrostatic_energy": -4.70833768600558,
-  "nonpolar_energy": 0.6170462868373681,
-  "total_energy": -4.091291399168211
+  "nonpolar_energy": 0.6128508604388844,
+  "total_energy": -4.095486825566695
 }
 ```
 
@@ -93,7 +93,7 @@ the electrostatic term is zero and only the non-polar term is reported.
 ## Validation and limits
 
 - The non-polar term is the same SASA/ASP decomposition used by the ALPB path
-  (F28 SASA gate: 60 molecules, 1.53 % maximum relative error).
+  (F28 SASA gate: 60 molecules, 7.3e-7 maximum relative error).
 - ALPB solvation (which uses the same Born-radii machinery) is gated against
   tblite/experiment in the scientific validation table; the plain GB command
   has no separate external energy gate.

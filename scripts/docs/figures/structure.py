@@ -522,7 +522,7 @@ def rings_stereo(c: Canvas):
 
 @figure("surface-area", 280)
 def sasa(c: Canvas):
-    c.panel(16, 6, 330, 268, "Points on the inflated spheres", 3)
+    c.panel(16, 6, 330, 268, "Inflated spheres and what they cover", 3)
     A = [(132, 156, 44), (222, 132, 40)]
     pr = 26
     for x, y, r in A:
@@ -530,11 +530,11 @@ def sasa(c: Canvas):
         c.dot(x, y, r + pr, "none", stroke=LINE, sw=1.2)
     for i, (x, y, r) in enumerate(A):
         X, Y, R = A[1 - i]
-        for k in range(44):
-            t = 2 * math.pi * k / 44
+        for k in range(220):
+            t = 2 * math.pi * k / 220
             p = (x + (r + pr) * math.cos(t), y + (r + pr) * math.sin(t))
             bur = math.dist(p, (X, Y)) < R + pr
-            c.dot(*p, 2.4 if bur else 3.4, ROSE if bur else TEAL, opacity=0.7 if bur else 1)
+            c.dot(*p, 1.2 if bur else 2, ROSE if bur else TEAL, opacity=0.7 if bur else 1)
     t = math.radians(-128)
     c.dot(132 + (44 + pr) * math.cos(t), 156 + (44 + pr) * math.sin(t), pr, BLUE, opacity=0.18, stroke=BLUE)
     c.text(132 + (44 + pr) * math.cos(t) - 8, 156 + (44 + pr) * math.sin(t) - 2, "1.4 Å", size=11.5, fill=BLUE)
@@ -549,7 +549,7 @@ def sasa(c: Canvas):
         X = 380 + 304 * (i + .5) / 9
         c.text(X, 228, n, size=12.5)
         c.text(X, 212 - 156 * d["atom_sasa"][i] / max(d["atom_sasa"]) - 5, f"{d['atom_sasa'][i]:.0f}", size=11.5)
-    c.note(531, 258, f"total {d['total_sasa']:.1f} Å², 960 points per sphere")
+    c.note(531, 258, f"total {d['total_sasa']:.1f} Å², exact")
 
 
 @figure("embedding-pipeline", 300)

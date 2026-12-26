@@ -341,8 +341,8 @@ test('GB solvation reports the water energy decomposition', () => {
   const r = JSON.parse(wasm.compute_gb_solvation(elements, coords, charges, 78.5, 1.0, 1.4));
   assert(!r.error, `GB error: ${r.error}`);
   assert(Math.abs(r.electrostatic_energy_kcal_mol + 4.651071419856793) < 1e-12, 'GB electrostatic');
-  assert(Math.abs(r.nonpolar_energy_kcal_mol + 8.474218145319718) < 1e-12, 'GB nonpolar');
-  assert(Math.abs(r.total_energy_kcal_mol + 13.12528956517651) < 1e-12, 'GB total');
+  assert(Math.abs(r.nonpolar_energy_kcal_mol + 8.461086387031385) < 1e-12, 'GB nonpolar');
+  assert(Math.abs(r.total_energy_kcal_mol + 13.112157806888177) < 1e-12, 'GB total');
   assert(Math.abs(r.born_radii[0] - 1.4749070900158496) < 1e-12, 'GB Born radius');
   assert(r.solvent_dielectric === 78.5 && r.solute_dielectric === 1.0, 'GB dielectrics');
 });
@@ -1737,8 +1737,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   const base = 'CC(=O)[O-]';
   const absolute = JSON.parse(wasm.compute_pka(acid, base, 'uhf'));
   assert(Number.isFinite(absolute.pka), `absolute pKa = ${absolute.pka}`);
-  assert(Math.abs(absolute.pka - 98.1067577262867) < 1e-6, 'absolute pKa value');
-  assert(Math.abs(absolute.delta_g_kcal_mol - 133.84185114339925) < 1e-6, 'absolute pKa delta G');
+  assert(Math.abs(absolute.pka - 98.11074539953285) < 1e-6, 'absolute pKa value');
+  assert(Math.abs(absolute.delta_g_kcal_mol - 133.8472913147125) < 1e-6, 'absolute pKa delta G');
   assert(absolute.relative === false, 'absolute cycle');
   const relative = JSON.parse(
     wasm.compute_pka_relative(acid, base, acid, base, 4.76, 'uhf'),
@@ -1764,7 +1764,7 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
     ),
   );
   assert(
-    Math.abs(tfa.pka - 1.2928361419781713) < 1e-9,
+    Math.abs(tfa.pka - 1.2867648810432772) < 1e-9,
     `TFA relative pKa = ${tfa.pka}`,
   );
   assert(tfa.reference.pka === 4.76 && Number.isFinite(tfa.reference.delta_g_kcal_mol), 'TFA reference');
@@ -1788,8 +1788,8 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
   );
 
   const redox = JSON.parse(wasm.compute_redox_potential(acid, base, 1, 'uhf'));
-  assert(Math.abs(redox.absolute_potential_v + 17.524404841011165) < 1e-6, 'absolute redox potential');
-  assert(Math.abs(redox.potential_vs_reference_v + 21.964404841011167) < 1e-6, 'SHE-relative redox potential');
+  assert(Math.abs(redox.absolute_potential_v + 17.524640749156482) < 1e-6, 'absolute redox potential');
+  assert(Math.abs(redox.potential_vs_reference_v + 21.964640749156484) < 1e-6, 'SHE-relative redox potential');
   assert(
     Math.abs(redox.absolute_potential_v - redox.potential_vs_reference_v - 4.44) < 1e-12,
     'absolute potential differs from the SHE-relative one by exactly 4.44 V',
@@ -3860,11 +3860,11 @@ test('SASA and non-polar solvation reject dummy elements', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   const sasa = JSON.parse(wasm.compute_sasa('[8,1,1]', water, 1.4));
   assert(!sasa.error, `SASA error: ${sasa.error}`);
-  assert(Math.abs(sasa.total_sasa - 121.0663203982794) < 1e-9, 'SASA total');
-  assert(sasa.atom_sasa.length === 3 && sasa.num_points === 960, 'SASA metadata');
+  assert(Math.abs(sasa.total_sasa - 121.6332155479927) < 1e-9, 'SASA total');
+  assert(sasa.atom_sasa.length === 3 && sasa.num_points === 0, 'SASA metadata');
   const nonpolar = JSON.parse(wasm.compute_nonpolar_solvation('[8,1,1]', water, 1.4));
   assert(!nonpolar.error, `nonpolar error: ${nonpolar.error}`);
-  assert(Math.abs(nonpolar.energy_kcal_mol + 8.401347730858445) < 1e-9, 'nonpolar energy');
+  assert(Math.abs(nonpolar.energy_kcal_mol + 8.460725614067538) < 1e-9, 'nonpolar energy');
   for (const elements of ['[0,1,1]', '[119,1,1]']) {
     assert(JSON.parse(wasm.compute_sasa(elements, water, 1.4)).error !== undefined, 'invalid SASA element');
     assert(
@@ -3882,8 +3882,8 @@ test('ALPB solvation and Born radii validate elements and parameters', () => {
   );
   assert(!result.error, `ALPB error: ${result.error}`);
   assert(Math.abs(result.electrostatic_energy + 10.756620450688859) < 1e-9, 'ALPB electrostatic');
-  assert(Math.abs(result.nonpolar_energy - 0.6060052641760819) < 1e-9, 'ALPB nonpolar');
-  assert(Math.abs(result.total_energy + 10.150615186512777) < 1e-9, 'ALPB total');
+  assert(Math.abs(result.nonpolar_energy - 0.6081346422326648) < 1e-9, 'ALPB nonpolar');
+  assert(Math.abs(result.total_energy + 10.148485808456194) < 1e-9, 'ALPB total');
   assert(Math.abs(result.alpb_factor - 0.9927734691268697) < 1e-12, 'ALPB factor');
   const radii = JSON.parse(wasm.compute_alpb_born_radii('[8,1,1]', water, 1.4));
   assert(!radii.error, `Born radii error: ${radii.error}`);
@@ -4753,6 +4753,12 @@ test('Alpha SDR embeds distance pairs and validates inputs', () => {
   }
 });
 
+test('malformed SMILES are errors', () => {
+  for (const smiles of ['CC)CCO', 'C#', 'C1C1', 'Sn', 'C..C']) {
+    assert(JSON.parse(wasm.parse_smiles(smiles)).error, smiles);
+  }
+});
+
 test('UV-Vis spectrum validates parameters and returns finite output', () => {
   const water = '[0,0,0,0.9572,0,0,-0.239987,0.927297,0]';
   // The first EHT excitation of water is at 14.55 eV.
@@ -4765,7 +4771,7 @@ test('UV-Vis spectrum validates parameters and returns finite output', () => {
   assert(result.peaks.length > 0 && result.peaks.length <= 24, 'peak limit');
   assert(result.energies_ev.every(Number.isFinite), 'finite grid');
   assert(result.intensities.every(Number.isFinite), 'finite intensity');
-  assert(Math.abs(Math.max(...result.intensities) - 2.4485674138606472) < 1e-12, 'reference maximum');
+  assert(Math.abs(Math.max(...result.intensities) - 0.4748685328804671) < 1e-9, 'reference maximum');
 
   for (const args of [
     ['[8,1,1]', water, 0, 0.5, 8.0, 600],

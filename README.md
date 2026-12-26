@@ -97,7 +97,7 @@ See the full [Stability Matrix](docs/guide/stability-matrix.md) for per-module a
 ### Electrostatics & Surface
 - **Electrostatic Potential (ESP)** — Coulomb grid from Mulliken charges, color mapping (red/white/blue), `.cube` export
 - **Parallel ESP** — rayon-accelerated grid computation (`parallel` feature)
-- **Solvent-Accessible Surface Area (SASA)** — Shrake-Rupley algorithm, Fibonacci sphere, Bondi radii, parallelized per-atom evaluation
+- **Solvent-Accessible Surface Area (SASA)** — exact area independent of the orientation, Bondi radii, parallelized per-atom evaluation
 - **Gasteiger-Marsili partial charges** — 6-iteration electronegativity equalization
 
 ### Parallel Computation

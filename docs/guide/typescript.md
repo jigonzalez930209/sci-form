@@ -783,7 +783,7 @@ parallel implementation:
 
 ```typescript
 // Browser: these run in parallel across cores
-const sasa = compute_sasa(elements, coords, 1.4);               // Shrake-Rupley per atom
+const sasa = compute_sasa(elements, coords, 1.4);               // exact, per atom
 const esp = compute_esp_grid_typed(elements, coords, 0.5, 3.0); // grid point evaluation
 const dos = compute_dos(elements, coords, 0.3, -30, 5, 500);    // energy grid
 const pop = compute_population(elements, coords);              // per-atom charge partitioning

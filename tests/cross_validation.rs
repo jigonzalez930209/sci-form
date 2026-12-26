@@ -843,13 +843,13 @@ mod f28_sasa {
         let mean = sum / fixture.cases.len() as f64;
         assert!(
             worst.0 <= fixture.tolerance,
-            "worst SASA rel error {:.4} for {} (tolerance {})",
+            "worst SASA rel error {:.2e} for {} (tolerance {})",
             worst.0,
             worst.1,
             fixture.tolerance
         );
         println!(
-            "F28 SASA: n={} mean_rel={:.4} max_rel={:.4}",
+            "F28 SASA: n={} mean_rel={:.2e} max_rel={:.2e}",
             fixture.cases.len(),
             mean,
             worst.0
@@ -867,14 +867,13 @@ mod f28_sasa {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-// F59 — ECFP Tanimoto ranking vs RDKit
+// F59 — ECFP bits and Tanimoto ranking vs RDKit
 // ═══════════════════════════════════════════════════════════════════════════
 
 mod f59_ecfp {
     use super::*;
 
     #[derive(Deserialize)]
-    #[allow(dead_code)]
     struct Case {
         smiles: String,
         on_bits: Vec<usize>,
@@ -889,17 +888,19 @@ mod f59_ecfp {
     }
 
     #[test]
-    fn f59_ecfp_similarity_ranking_matches_rdkit() {
+    fn f59_ecfp_bits_and_ranking_match_rdkit() {
         let fixture: Fixture = load("ecfp_rdkit.json");
         let mut fps = Vec::new();
         for case in &fixture.cases {
             let mol = sci_form::parse(&case.smiles)
                 .unwrap_or_else(|e| panic!("F59 failed to parse SMILES '{}': {e}", case.smiles));
-            fps.push(sci_form::rings::compute_ecfp(
-                &mol,
-                fixture.radius,
-                fixture.n_bits,
-            ));
+            let fp = sci_form::rings::compute_ecfp(&mol, fixture.radius, fixture.n_bits);
+            assert!(
+                fp.on_bits.iter().eq(&case.on_bits),
+                "F59: the bits of '{}' are not those of RDKit",
+                case.smiles
+            );
+            fps.push(fp);
         }
         // Self-similarity must be exactly 1.
         for (i, fp) in fps.iter().enumerate() {
@@ -917,36 +918,19 @@ mod f59_ecfp {
             our_vals.push(sci_form::rings::compute_tanimoto(&fps[i], &fps[j]));
         }
         let rho = spearman(&ref_vals, &our_vals);
-        // Bit-identity statistics (reported, not gated: invariants differ by design).
-        let mut jaccards = Vec::new();
-        for &(i, j, _) in &fixture.pairs {
-            let a = &fps[i];
-            let b = &fps[j];
-            let inter = a.on_bits.intersection(&b.on_bits).count() as f64;
-            let union = a.on_bits.union(&b.on_bits).count() as f64;
-            if union > 0.0 {
-                jaccards.push(inter / union);
-            }
-        }
-        let mean_jaccard = jaccards.iter().sum::<f64>() / jaccards.len().max(1) as f64;
         println!(
-            "F59 ECFP: n_cases={} n_pairs={} spearman={:.4} mean_bit_jaccard={:.3}",
+            "F59 ECFP: n_cases={} n_pairs={} spearman={rho:.4}, bits identical",
             fixture.cases.len(),
             fixture.pairs.len(),
-            rho,
-            mean_jaccard
         );
-        assert!(
-            rho >= 0.7,
-            "ECFP Tanimoto ranking Spearman {rho:.4} < 0.7 vs RDKit"
-        );
+        assert!(rho > 1.0 - 1e-9, "ECFP Tanimoto ranking {rho} vs RDKit");
         record(
             "F59",
             "ecfp_tanimoto_rank_correlation",
             "spearman",
             rho,
-            0.7,
-            rho >= 0.7,
+            0.999,
+            rho >= 0.999,
             fixture.pairs.len(),
         );
     }

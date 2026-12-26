@@ -280,69 +280,57 @@ SCIFORM_VDW_RADII = {
     53: 1.98,
 }
 DEFAULT_VDW = 1.70
+SASA_SLICES = 100_000
 
 
 def run_sasa(limit: int, probe: float = 1.4) -> Report:
-    """Canonical FreeSASA reference with sci-form's own radii set.
+    """Converged FreeSASA reference with sci-form's own radii set.
 
     RDKit's rdFreeSASA.classifyAtoms returns zeros for non-protein molecules,
-    so the oracle calls FreeSASA directly with explicit (Bondi) radii. This
-    validates the Shrake-Rupley implementation itself; the radii table is a
-    separate, documented choice.
+    so the oracle passes explicit (Bondi) radii. This validates the area
+    itself; the radii table is a separate, documented choice. The Lee-Richards
+    algorithm converges to the exact area with the number of slices.
     """
-    try:
-        import freesasa
-    except ImportError:
-        print("freesasa is required for the SASA oracle (pip install freesasa)")
-        raise
-    params = freesasa.Parameters(
-        {
-            "algorithm": freesasa.ShrakeRupley,
-            "probe-radius": probe,
-            "n-points": 960,
-        }
-    )
+    options = rdFreeSASA.SASAOpts()
+    options.algorithm = rdFreeSASA.LeeRichards
+    options.probeRadius = probe
+    options.leeRichardsNumSlices = SASA_SLICES
     cases = []
     for rec in _fixture_records(limit):
-        smi = rec["smiles"]
         elems = [a["element"] for a in rec["atoms"]]
-        coords = [c for a in rec["atoms"] for c in (a["x"], a["y"], a["z"])]
+        mol = Chem.RWMol()
+        conformer = Chem.Conformer(len(elems))
+        for i, atom in enumerate(rec["atoms"]):
+            mol.AddAtom(Chem.Atom(atom["element"]))
+            conformer.SetAtomPosition(i, (atom["x"], atom["y"], atom["z"]))
+        mol.AddConformer(conformer)
         radii = [SCIFORM_VDW_RADII.get(z, DEFAULT_VDW) for z in elems]
-        try:
-            result = freesasa.calcCoord(coords, radii, params)
-        except Exception:
-            continue
         cases.append(
             {
-                "smiles": smi,
+                "smiles": rec["smiles"],
                 "elements": elems,
-                "coords": coords,
-                "reference_sasa": result.totalArea(),
+                "coords": [c for a in rec["atoms"] for c in (a["x"], a["y"], a["z"])],
+                "reference_sasa": rdFreeSASA.CalcSASA(mol, radii, -1, None, options),
             }
         )
-    freesasa_version = getattr(freesasa, "__version__", None) or getattr(
-        getattr(freesasa, "version", None), "__name__", None
-    )
-    if not isinstance(freesasa_version, str) or not freesasa_version:
-        freesasa_version = "python-bindings"
     payload = {
-        "reference": f"FreeSASA {freesasa_version} (Shrake-Rupley, radii=sci-form Bondi table)",
+        "reference": f"FreeSASA in {REFERENCE} (Lee-Richards, {SASA_SLICES} slices, radii=sci-form Bondi table)",
         "probe_radius": probe,
-        "tolerance": 0.02,
+        "tolerance": 1e-5,
         "generated": time.strftime("%Y-%m-%d"),
         "cases": cases,
     }
     report = Report(
         ficha="F28",
         observable="sasa_max_rel_error",
-        reference_tool=f"FreeSASA {freesasa_version} calcCoord (same radii/probe/npoints)",
+        reference_tool=f"FreeSASA in {REFERENCE} (Lee-Richards, {SASA_SLICES} slices, same radii)",
         units="relative",
-        tolerance=0.02,
+        tolerance=1e-5,
         level="L2",
         n_cases=len(cases),
         metric="max_rel",
         value=float("nan"),
-        notes="same Bondi radii + probe 1.4 + 960 points; residual is point-set difference",
+        notes="same Bondi radii + probe 1.4; both areas are converged",
     )
     emit_fixture_report("sasa_rdkit.json", payload, report)
     return report
@@ -559,14 +547,14 @@ def run_ecfp(limit: int) -> Report:
         observable="ecfp_tanimoto_rank_correlation",
         reference_tool=f"{REFERENCE} Morgan/ECFP4",
         units="spearman",
-        tolerance=0.7,
+        tolerance=0.999,
         level="L2",
         n_cases=len(cases),
         metric="spearman_geq",
         value=float("nan"),
         notes=(
-            "bit vectors are not identical (different atom invariants by "
-            "design); validation is on similarity ranking + self-similarity"
+            "the bits of every molecule must be those of RDKit; also checked: "
+            "similarity ranking + self-similarity"
         ),
     )
     emit_fixture_report("ecfp_rdkit.json", payload, report)

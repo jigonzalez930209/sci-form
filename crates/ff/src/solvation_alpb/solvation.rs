@@ -167,7 +167,7 @@ pub fn compute_alpb_solvation_with_radii(
     let coulomb_kcal_ang = 332.063;
     let e_electrostatic = e_alpb * coulomb_kcal_ang;
 
-    // Non-polar SASA term — use the full Shrake-Rupley implementation
+    // Non-polar SASA term — exact surface area
     let sasa_result =
         crate::surface::sasa::compute_sasa(elements, positions, Some(config.probe_radius), None);
     let sasa_total = sasa_result.total_sasa;
@@ -219,7 +219,7 @@ mod tests {
         let config = AlpbConfig::default();
         let result =
             compute_alpb_solvation(&elements, &positions, &charges, &config).expect("valid input");
-        // Same Shrake-Rupley implementation as `solvation::compute_nonpolar_solvation`.
+        // Same surface area as `solvation::compute_nonpolar_solvation`.
         let shared = crate::surface::sasa::compute_sasa(
             &elements,
             &positions,

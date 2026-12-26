@@ -1643,14 +1643,9 @@ pub fn compute_uv_vis_spectrum(
             "n_points must be >= 2".to_string(),
         ));
     }
-    let eht_result = eht::solve_eht(elements, positions, None)?;
-    Ok(reactivity::compute_uv_vis_like_spectrum(
-        &eht_result,
-        sigma,
-        e_min,
-        e_max,
-        n_points,
-    ))
+    Ok(reactivity::compute_eht_uv_vis_spectrum(
+        elements, positions, sigma, e_min, e_max, n_points,
+    )?)
 }
 
 /// Compute Wiberg-like and Mayer-like bond orders from EHT.
@@ -4163,7 +4158,7 @@ pub fn compute_nonpolar_solvation(
 /// Compute Generalized Born (Still-HCT) electrostatic + non-polar solvation.
 ///
 /// The non-polar term is `surface_tension · SASA` with the shared
-/// Shrake-Rupley implementation ([`surface::sasa`]). For the ALPB-corrected
+/// surface area ([`surface::sasa`]). For the ALPB-corrected
 /// variant (xTB-compatible) use [`compute_alpb_solvation`].
 ///
 /// # Errors
@@ -4269,14 +4264,7 @@ pub fn compute_ecfp(
     radius: usize,
     n_bits: usize,
 ) -> Result<rings::ecfp::ECFPFingerprint, SciFormError> {
-    if smiles.trim().is_empty() {
-        return Err(SciFormError::parse(
-            "empty SMILES: at least one atom is required",
-        ));
-    }
-    rings::ecfp::validate_ecfp_params(radius, n_bits).map_err(SciFormError::validation)?;
-    let mol = graph::Molecule::from_smiles(smiles)?;
-    Ok(rings::ecfp::compute_ecfp(&mol, radius, n_bits))
+    sci_form_core::compute_ecfp(smiles, radius, n_bits)
 }
 
 /// Compute ECFP fingerprints for a batch of SMILES (parallelized with rayon when enabled).
@@ -4285,18 +4273,7 @@ pub fn compute_ecfp_batch(
     radius: usize,
     n_bits: usize,
 ) -> Result<Vec<rings::ecfp::ECFPFingerprint>, SciFormError> {
-    rings::ecfp::validate_ecfp_params(radius, n_bits).map_err(SciFormError::validation)?;
-    if let Some(smiles) = smiles_list.iter().find(|smiles| smiles.trim().is_empty()) {
-        return Err(SciFormError::parse(format!(
-            "empty SMILES: at least one atom is required (got {smiles:?})"
-        )));
-    }
-    let mols: Result<Vec<_>, _> = smiles_list
-        .iter()
-        .map(|s| graph::Molecule::from_smiles(s))
-        .collect();
-    let mols = mols?;
-    Ok(rings::ecfp::compute_ecfp_batch(&mols, radius, n_bits))
+    sci_form_core::compute_ecfp_batch(smiles_list, radius, n_bits)
 }
 
 /// Compute Tanimoto similarity between two ECFP fingerprints.

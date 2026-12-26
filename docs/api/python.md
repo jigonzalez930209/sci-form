@@ -336,13 +336,13 @@ print(result.iterations)  # 12
 def compute_sasa(elements: list[int], coords: list[float], probe_radius: float = 1.4) -> SasaResult
 ```
 
-Solvent-accessible surface area (Shrake-Rupley) in **Å²**.
+Exact solvent-accessible surface area in **Å²**.
 
 ```python
 conf = sci_form.embed("CCO")
 sasa = sci_form.compute_sasa(conf.elements, conf.coords, probe_radius=1.4)
-print(sasa.total_sasa)   # 198.45192083308308  Å²
-print(sasa.num_points)    # 960
+print(sasa.total_sasa)   # 198.10233231154814  Å²
+print(sasa.num_points)   # 0: exact area, no sampling points
 ```
 
 > **Deprecated alias:** `sasa` → `compute_sasa`.
@@ -1562,7 +1562,7 @@ HOSE code fingerprints for all atoms: one `(atom_index, element, full_code)` tup
 def compute_nonpolar_solvation(elements: list[int], coords: list[float], probe_radius: float = 1.4) -> NonPolarSolvation
 ```
 
-Non-polar solvation `ΔG_np = Σ_i σ_i A_i` from per-element ASP and Shrake-Rupley SASA.
+Non-polar solvation `ΔG_np = Σ_i σ_i A_i` from per-element ASP and the exact SASA.
 Energy in **kcal/mol**, areas in **Å²**.
 
 > **Deprecated alias:** `nonpolar_solvation` → `compute_nonpolar_solvation`.

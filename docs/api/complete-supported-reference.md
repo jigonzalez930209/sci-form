@@ -139,7 +139,7 @@ Practical note:
 |------|--------|--------------------------|------|-----|---------|-------------------|
 | `compute_charges` | `compute_charges` | `charges` | `compute_charges` | `charges` | Gasteiger-Marsili partial charges | Electronegativity equalization |
 | `compute_charges_configured` | `compute_charges_configured` | – | `compute_charges_configured` | `charges-configured` | Tunable Gasteiger-Marsili calculation | Same model, configurable damping/iterations |
-| `compute_sasa` | `compute_sasa` | `sasa` | `compute_sasa` | `sasa` | Solvent-accessible surface area | Shrake-Rupley + Fibonacci sphere |
+| `compute_sasa` | `compute_sasa` | `sasa` | `compute_sasa` | `sasa` | Solvent-accessible surface area | exact, independent of the orientation |
 | `compute_population` | `compute_population` | `population` | `compute_population` | `population` | Mulliken/Löwdin population analysis | EHT + overlap-based charge partitioning |
 | `compute_dipole` | `compute_dipole` | `dipole` | `compute_dipole` | `dipole` | Molecular dipole moment | EHT-derived electronic distribution |
 | `compute_esp_grid` | `compute_esp_grid` | `compute_esp` / `esp` | `compute_esp_grid` | `esp` | Electrostatic potential on a 3D grid | Coulomb grid from atomic charges |
