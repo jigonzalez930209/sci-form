@@ -4,8 +4,8 @@ This appendix is generated from `reports/validation/summary.json`. It is the
 raw record behind the curated [scientific validation report](./scientific-validation.md)
 and the [automated release error report](./error-report.md).
 
-- Total rows: **170** (167 PASS, 3 GAP, 0 FAIL)
-- **Core (`Stable`, F01–F99):** **126/126 PASS** (0 GAP)
+- Total rows: **172** (169 PASS, 3 GAP, 0 FAIL)
+- **Core (`Stable`, F01–F99):** **128/128 PASS** (0 GAP)
 - **Experimental (`alpha-v2`, F100+):** **41/44 PASS** (3 GAP)
 - Reference tools: RDKit 2026.09.1, PySCF 2.14.0, tblite 0.7.0,
   dftd4 4.3.0, xtb 6.7.1, LAMMPS, ASE 3.29.0, pymatgen 2026.9.24,
@@ -34,7 +34,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F36 | <code>scf_<wbr>matrices_<wbr>energy_<wbr>mulliken</code> | PySCF 2.14.0 | <code>max_<wbr>abs_<wbr>e_<wbr>tot</code> | 1.223e-08 | 1.000e-07 | L2 | PASS |
 | F37 | <code>two_<wbr>electron_<wbr>integrals_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.139e-11 | 1.000e-10 | L2 | PASS |
 | F38 | <code>uhf_<wbr>rohf_<wbr>energy_<wbr>s2</code> | PySCF 2.14.0 | <code>max_<wbr>abs_<wbr>e_<wbr>tot</code> | 6.502e-08 | 1.000e-06 | L2 | PASS |
-| F39 | <code>ao_<wbr>to_<wbr>mo_<wbr>transform_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 ao2mo.full | <code>max_<wbr>abs</code> | 1.834e-14 | 1.000e-10 | L2 | PASS |
+| F39 | <code>ao_<wbr>to_<wbr>mo_<wbr>transform_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 ao2mo.full | <code>max_<wbr>abs</code> | 1.221e-15 | 1.000e-10 | L2 | PASS |
 | F41 | <code>ao_<wbr>dipole_<wbr>integrals_<wbr>max_<wbr>abs_<wbr>au</code> | — | <code>max_<wbr>abs</code> | 1.100e-09 | 1.000e-08 | L2 | PASS |
 | F41 | <code>cis_<wbr>oscillator_<wbr>strength_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 9.217e-07 | 0.005 | L2 | PASS |
 | F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA (singlets) | <code>mean_<wbr>abs</code> | 4.183e-06 | 0.01 | L2 | PASS |
@@ -82,6 +82,8 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F75 | <code>smarts_<wbr>match_<wbr>agreement</code> | RDKit 2026.09.1 GetSubstructMatches | <code>fraction_<wbr>geq</code> | 1 | 0.999 | L2 | PASS |
 | F75 | <code>smarts_<wbr>raw_<wbr>count_<wbr>agreement</code> | — | <code>fraction_<wbr>geq</code> | 0.999403 | 0.999 | L2 | PASS |
 | F76 | <code>csd_<wbr>torsion_<wbr>table_<wbr>drift</code> | RDKit Release_2026_09_1 torsionPreferences*.in | <code>differing_<wbr>entries</code> | 0 | 0 | L2 | PASS |
+| F77 | <code>cis_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.633e-06 | 0.001 | L2 | PASS |
+| F77 | <code>cis_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>total_<wbr>oscillator_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 9.409e-08 | 1.000e-05 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.687e-06 | 0.001 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 9.606e-08 | 1.000e-05 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>term_<wbr>effect_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 18.2198 | 20 | L2 | PASS |
