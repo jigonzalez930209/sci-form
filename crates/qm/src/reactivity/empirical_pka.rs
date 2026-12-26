@@ -14,6 +14,8 @@ use petgraph::visit::EdgeRef;
 /// How far an inductive effect is followed, in bonds; each saturated carbon keeps 40 % of it.
 const INDUCTIVE_RANGE: usize = 6;
 const INDUCTIVE_TRANSMISSION: f64 = 0.4;
+/// The same for the pKa of amines, whose losses each carbon halves.
+const AMINE_TRANSMISSION: f64 = 0.5;
 /// σ* of hydrogen on the Taft scale, where methyl is zero.
 const SIGMA_STAR_HYDROGEN: f64 = 0.49;
 
@@ -344,6 +346,8 @@ impl Graph<'_> {
 
     /// Conjugate acid of a nitrogen without aromatic bonds, whose protonated form has one
     /// hydrogen more than `hydrogens`.
+    ///
+    /// The parent of the class minus the losses of [`Self::amine_loss`].
     #[allow(clippy::approx_constant)] // ρ = 3.14 is not π
     fn amine(&self, nitrogen: usize, hydrogens: usize) -> f64 {
         let carbons: Vec<usize> = self
@@ -363,17 +367,92 @@ impl Graph<'_> {
             let more_rings = 4.0 * (rings.len() - 1) as f64;
             return parent - 2.88 * self.sum_sigma(ring, RingSite::Aniline) - more_rings;
         }
-        let groups: f64 = carbons
-            .iter()
-            .map(|&n| self.sigma_star(n, &mut vec![nitrogen]))
-            .sum();
-        let sigma = groups + SIGMA_STAR_HYDROGEN * hydrogens as f64;
-        let (parent, rho) = match hydrogens {
-            0 => (9.61, 3.30),
-            1 => (12.13, 3.23),
-            _ => (13.23, 3.14),
+        if carbons.iter().any(|&n| self.element(n) != 6) {
+            // Hydrazines and hydroxylamines: the Taft equations.
+            let groups: f64 = carbons
+                .iter()
+                .map(|&n| self.sigma_star(n, &mut vec![nitrogen]))
+                .sum();
+            let sigma = groups + SIGMA_STAR_HYDROGEN * hydrogens as f64;
+            let (parent, rho) = match hydrogens {
+                0 => (9.61, 3.30),
+                1 => (12.13, 3.23),
+                _ => (13.23, 3.14),
+            };
+            return parent - rho * sigma;
+        }
+        let methyls = carbons.iter().filter(|&&n| self.hydrogens(n) == 3).count();
+        let parent = match hydrogens {
+            0 => 10.75 - 0.32 * methyls as f64,
+            1 => 11.0,
+            _ => 10.64,
         };
-        parent - rho * sigma
+        let loss: f64 = carbons
+            .iter()
+            .map(|&n| self.amine_loss(n, &mut vec![nitrogen]))
+            .sum();
+        parent - loss
+    }
+
+    /// How much the group that starts at the carbon `atom` lowers the pKa of an amine.
+    ///
+    /// The losses of all the acceptors add up, without the saturation of the σ* constants.
+    fn amine_loss(&self, atom: usize, path: &mut Vec<usize>) -> f64 {
+        if path.len() >= INDUCTIVE_RANGE {
+            return 0.0;
+        }
+        path.push(atom);
+        let mut loss = 0.0;
+        for next in self.neighbors(atom) {
+            if self.element(next) == 1 || path.contains(&next) {
+                continue;
+            }
+            let saturated = self.element(next) == 6
+                && self
+                    .bonds(next)
+                    .all(|(_, order)| order == BondOrder::Single);
+            loss += if saturated {
+                AMINE_TRANSMISSION * self.amine_loss(next, path)
+            } else {
+                self.amine_acceptor(next, atom)
+            };
+        }
+        path.pop();
+        loss
+    }
+
+    /// Loss of pKa from an acceptor on the carbon next to the nitrogen of an amine.
+    fn amine_acceptor(&self, atom: usize, from: usize) -> f64 {
+        let bonded_to = |element: u8| {
+            self.neighbors(atom)
+                .any(|n| n != from && self.element(n) == element)
+        };
+        match self.element(atom) {
+            9 => 3.3,
+            17 | 35 | 53 => 3.7,
+            8 if self.charge(atom) == 0 && self.hydrogens(atom) > 0 => 2.3,
+            8 if self.charge(atom) == 0 => 2.5,
+            7 if self.charge(atom) > 0 && self.terminal_oxygens(atom) == 0 => 7.5,
+            7 if self.terminal_oxygens(atom) == 0 && !self.lone_pair_is_delocalised(atom) => 1.5,
+            6 if self.has_bond(atom, BondOrder::Triple) && bonded_to(7) => 5.3,
+            6 if self.has_bond(atom, BondOrder::Triple) => 2.5,
+            6 if self.doubly_bonded(atom, 8) > 0 => {
+                let ionised = self
+                    .neighbors(atom)
+                    .any(|n| self.element(n) == 8 && self.charge(n) < 0);
+                if ionised {
+                    0.9
+                } else if bonded_to(7) {
+                    2.6
+                } else {
+                    2.9
+                }
+            }
+            6 if self.is_aromatic(atom) => 1.3,
+            6 => 1.15,
+            // No measured amine to take it from: the usual ratio to σ*.
+            _ => 1.5 * self.sigma_star(atom, &mut vec![from]),
+        }
     }
 
     /// Conjugate acid of a nitrogen of an aromatic ring.
@@ -647,6 +726,12 @@ mod tests {
         for (smiles, measured, tolerance) in [
             ("CCN", 10.65, 0.5),
             ("CN(C)C", 9.80, 0.5),
+            // The constants of these acceptors come from the primary amines only.
+            ("NCC(F)(F)F", 5.70, 0.3),
+            ("N#CCN", 5.34, 0.3),
+            ("C1COCCN1", 8.50, 0.3),
+            ("CN1CCOCC1", 7.38, 0.6),
+            ("OCCNCCO", 8.96, 0.3),
             ("NN", 8.07, 0.5),
             ("Nc1ccccc1", 4.60, 0.2),
             ("CN(C)c1ccccc1", 5.07, 0.2),

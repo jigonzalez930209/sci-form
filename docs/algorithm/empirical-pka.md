@@ -56,10 +56,21 @@ The value is the pKa of the conjugate acid.
 
 | Environment | Site | Estimate | Confidence |
 |---|---|---|---|
-| `aliphatic_amine` | N with single bonds to saturated groups | primary `13.23 − 3.14 Σσ*`, secondary `12.13 − 3.23 Σσ*`, tertiary `9.61 − 3.30 Σσ*` (hydrogens count) | 0.75 |
+| `aliphatic_amine` | N with single bonds to saturated groups | primary 10.64, secondary 11.0, tertiary 10.75 − 0.32 per N-methyl, minus the losses below | 0.75 |
 | `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
 | `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms | 0.60 |
 | `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6 | 0.60 |
+
+The acceptors of an amine do not saturate as σ\* does, so each one lowers the pKa by its own amount and
+the amounts add up. These are the losses when the acceptor is on the carbon next to the nitrogen; each
+further carbon halves them:
+
+| C≡N | F | Cl, Br, I | ester, ketone, acid | amide | C≡C | OR | OH | NR₂ | aryl | C=C |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5.3 | 3.3 | 3.7 | 2.9 | 2.6 | 2.5 | 2.5 | 2.3 | 1.5 | 1.3 | 1.15 |
+
+Other groups lose 1.5 σ\*. Hydrazines and hydroxylamines keep the Taft equations
+(`13.23 − 3.14 Σσ*` for a primary one).
 
 A nitrogen next to C=O, C=S, C=N, C≡N, S=O or P=O (amide, urea, sulfonamide) is not a base, nor is
 one whose lone pair belongs to the aromatic sextet, as in pyrrole. The confidence is a fixed weight
@@ -75,11 +86,14 @@ Mean absolute error against measured values in water at 25 °C, in pKa units:
 | Phenols | 18 | 0.10 | 0.49 (4-methoxyphenol) |
 | Anilines | 13 | 0.05 | 0.22 |
 | Pyridines | 14 | 0.26 | 1.03 (4-acetylpyridine) |
-| Aliphatic amines | 27 | 0.43 | 1.71 (2,2,2-trifluoroethylamine) |
+| Aliphatic amines | 27 | 0.11 | 0.55 (N-methylmorpholine) |
 
-Read these as the error for common substituents. The constants were not fitted to this list, but
-constants of that kind, the ortho ones above all, come from measurements of the same simple
-compounds. Expect more for unusual groups, and up to 2 units for amines close to strong acceptors.
+Read these as the error for common substituents. The constants, except those of the amines, were not
+fitted to this list, but constants of that kind, the ortho ones above all, come from measurements of the
+same simple compounds. The constants of the amines do come from the list: the parents from its alkyl
+amines and most losses from its primary amines. Only four of its amines with acceptors were left out of
+that (morpholine, N-methylmorpholine, DABCO and diethanolamine), with a mean error of 0.28. Expect more
+for unusual groups.
 `scripts/validation/fit_pka_classes.py` holds the list and repeats the measurement.
 
 ## Measured examples
@@ -95,7 +109,7 @@ These values were produced by the Python binding; Rust and WASM return the same.
 | `CCS` | 10.57 `thiol_sulfur` | — |
 | `CP(=O)(O)O` | 2.43 `phosphorus_acid_oxygen` | — |
 | `OB(O)c1ccccc1` | 8.83 `boron_acid_oxygen` | — |
-| `CCN` | — | 10.47 `aliphatic_amine` |
+| `CCN` | — | 10.64 `aliphatic_amine` |
 | `c1ccncc1` | — | 5.25 `aromatic_nitrogen` |
 | `CN(C)c1ccncc1` | — | 9.97 `aromatic_nitrogen` |
 | `c1cc[nH]c1` | 17.00 `pyrrole_like_nitrogen` | — |
