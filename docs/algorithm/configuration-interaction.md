@@ -44,7 +44,7 @@ the determinant with the largest coefficient in that eigenvector.
 
 | Condition | Path | `approximation` |
 |---|---|---|
-| Determinants ≤ 40 000 and basis ≤ 64 | Exact determinant CISD | `full` |
+| Determinants ≤ 200 000 and basis ≤ 64 | Exact determinant CISD | `full` |
 | Larger space | CIS excitations + MP2 correlation energy | `perturbative` |
 
 The perturbative path keeps the CIS excitation energies and uses the MP2
@@ -52,24 +52,24 @@ correlation energy for the ground state, so `correlation_energy` and the
 excitation energies come from different approximations. This is reported
 explicitly through the `approximation` field.
 
-The Hamiltonian keeps only its non-zero elements. Spaces of up to 300
+The Hamiltonian is never stored: its product with a vector is a few products of
+matrices of MO integrals and CI coefficients (direct CI). Spaces of up to 300
 determinants are diagonalised completely. Larger ones use a block Davidson
-iteration that finds only the requested states, unless they are more than
-5 % of the space. It starts from the exact states of the 300 determinants of
-lowest energy, converges the residuals to 1e-9 and falls back to the complete
-diagonalisation if it does not converge. The energies of 17 molecules agree
-with the complete diagonalisation within 6e-12 Ha. Above 5000 determinants
-there is no complete diagonalisation: more states than 5 % of the space, or
-an iteration that does not converge, give the perturbative path.
+iteration that finds only the requested states. It starts from the exact states
+of the 300 determinants of lowest energy, converges the residuals to 1e-7,
+which leaves errors near 1e-14 Ha in the energies, and falls back to the
+complete diagonalisation if it does not converge.
 
-| Molecule | Determinants | Time, five states, 28 threads | Correlation energy − PySCF |
+Above 5000 determinants there is no complete diagonalisation. The perturbative
+path is then used if the iteration does not converge, if more than 5 % of the
+states are requested, or if determinants × (states + 5) exceeds 5 million: 20
+states of benzene, 130 of acetone.
+
+| Molecule | Determinants | Time, five states, one thread | Correlation energy − PySCF |
 |---|---|---|---|
-| Methanol | 2 836 | 0.6 s | 2.6e-8 Ha |
-| Formamide | 7 309 | 1.5 s | 2.3e-8 Ha |
-| Ethanol | 15 393 | 4.5 s | 3.0e-8 Ha |
-| Acetone | 36 721 | 13 s, 0.44 GB | 3.2e-8 Ha |
-
-On one thread, as in WebAssembly, ethanol takes 16 seconds.
+| Ethanol | 15 393 | 2.0 s | 3.0e-8 Ha |
+| Acetone | 36 721 | 5.8 s | 3.2e-8 Ha |
+| Benzene | 143 956 | 13 s on 28 threads, 0.65 GB | 4.0e-8 Ha |
 
 ## Oscillator strengths
 

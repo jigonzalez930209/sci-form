@@ -30,8 +30,8 @@
 //! CIS eigenvalue of the previous version. Validated against PySCF
 //! `ci.cisd.CISD` (gate F41, `pyscf_tda.json::cisd_correlation_hartree`).
 
-use super::mo_transform::ao_to_mo_transform;
-use nalgebra::{DMatrix, DVector, SymmetricEigen};
+use super::mo_transform::{ao_to_mo_transform, MoIntegrals};
+use nalgebra::{DMatrix, DMatrixView, DVector, SymmetricEigen};
 use serde::{Deserialize, Serialize};
 
 /// CISD excitation.
@@ -72,9 +72,12 @@ pub struct CisdResult {
 
 const HARTREE_TO_EV: f64 = 27.21138602;
 
-/// Largest determinant space built explicitly; above this the perturbative
-/// (CIS + MP2) path is used. The Hamiltonian takes about 1 GB at this size.
-const MAX_DETERMINANTS: usize = 40_000;
+/// Largest determinant space; above this the perturbative (CIS + MP2) path is used.
+const MAX_DETERMINANTS: usize = 200_000;
+
+/// Largest product of determinants and states of the iterative diagonalisation, whose
+/// vectors then take about 1 GB.
+const MAX_ITERATIVE_SIZE: usize = 5_000_000;
 
 /// Largest space for which a complete diagonalisation is affordable, when too
 /// many states are requested for the iterative one.
@@ -243,65 +246,422 @@ fn map_indices<T>(n: usize, f: impl Fn(usize) -> T) -> Vec<T> {
     (0..n).map(f).collect()
 }
 
-/// Non-zero elements of one row, below the diagonal.
-struct SparseRow {
-    columns: Box<[u32]>,
-    values: Box<[f64]>,
+/// Rows of each part of a product of tall matrices, on every core when possible.
+const PART: usize = 4096;
+
+/// `aᵀ b` for matrices with many rows.
+fn tall_tr_mul(a: DMatrixView<f64>, b: DMatrixView<f64>) -> DMatrix<f64> {
+    map_indices(a.nrows().div_ceil(PART), |part| {
+        let start = part * PART;
+        let rows = PART.min(a.nrows() - start);
+        a.rows(start, rows).tr_mul(&b.rows(start, rows))
+    })
+    .into_iter()
+    .sum()
 }
 
-impl SparseRow {
-    fn iter(&self) -> impl Iterator<Item = (usize, f64)> + '_ {
-        self.columns
-            .iter()
-            .zip(&self.values)
-            .map(|(&column, &value)| (column as usize, value))
+/// `a b` for `a` with many rows.
+fn tall_mul(a: DMatrixView<f64>, b: &DMatrix<f64>) -> DMatrix<f64> {
+    let parts = map_indices(a.nrows().div_ceil(PART), |part| {
+        let start = part * PART;
+        a.rows(start, PART.min(a.nrows() - start)) * b
+    });
+    let mut out = DMatrix::zeros(a.nrows(), b.ncols());
+    for (part, block) in parts.iter().enumerate() {
+        out.rows_mut(part * PART, block.nrows()).copy_from(block);
     }
+    out
 }
 
-/// Symmetric matrix that keeps only its non-zero elements.
-struct SparseSymmetric {
+/// CI coefficients by excitation: `ia` stands for `i * n_virtual + a`.
+///
+/// The doubles of equal spin are antisymmetric in `i, j` and in `a, b`, and are kept for
+/// every index, so that sums over them are matrix products.
+struct Amplitudes {
+    reference: f64,
+    /// Singles of alpha and beta spin.
+    singles: [DVector<f64>; 2],
+    /// αα and ββ doubles, `[ia, jb]`.
+    same: [DMatrix<f64>; 2],
+    /// αβ doubles, alpha `ia` in rows and beta `jb` in columns.
+    mixed: DMatrix<f64>,
+}
+
+/// Place of a determinant in [`Amplitudes`].
+#[derive(Clone, Copy)]
+enum Slot {
+    Reference,
+    Single { spin: usize, ia: usize },
+    Same { spin: usize, ia: usize, jb: usize },
+    Mixed { ia: usize, jb: usize },
+}
+
+/// The Hamiltonian relative to the energy of the reference, as contractions of the
+/// coefficients with blocks of the MO integrals. No matrix element is stored.
+struct Hamiltonian {
+    n_occupied: usize,
+    n_virtual: usize,
+    space: Vec<Determinant>,
+    /// Place of every determinant, and its sign relative to `a†_a a†_b a_j a_i |0⟩`.
+    slots: Vec<(Slot, f64)>,
     diagonal: Vec<f64>,
-    lower: Vec<SparseRow>,
+    elements: SlaterCondon,
+    /// `ε_a − ε_i`
+    gaps: DVector<f64>,
+    /// `(ia|jb)`
+    ovov: DMatrix<f64>,
+    /// `(ij|ab)` as `[ia, jb]`
+    oovv: DMatrix<f64>,
+    /// `(ac|bd)` as `[cd, ab]`
+    ladder_virtual: DMatrix<f64>,
+    /// `(ki|lj)` as `[kl, ij]`
+    ladder_occupied: DMatrix<f64>,
+    /// For every `c`, `(ca|jb)` as `[a, jb]`
+    vvov: Vec<DMatrix<f64>>,
+    /// For every `k`, `(ki|jb)` as `[i, jb]`
+    ooov: Vec<DMatrix<f64>>,
 }
 
-impl SparseSymmetric {
-    fn len(&self) -> usize {
-        self.diagonal.len()
+/// `m[ia, jb]` as `[ib, ja]`; its own inverse.
+fn swap_virtuals(m: &DMatrix<f64>, v: usize) -> DMatrix<f64> {
+    DMatrix::from_fn(m.nrows(), m.ncols(), |ia, jb| {
+        m[(ia / v * v + jb % v, jb / v * v + ia % v)]
+    })
+}
+
+/// `m[ia, jb] − m[ib, ja] − m[ja, ib] + m[jb, ia]`
+fn antisymmetrised(m: &DMatrix<f64>, v: usize) -> DMatrix<f64> {
+    let direct = m + m.transpose();
+    let exchanged = swap_virtuals(&direct, v);
+    direct - exchanged
+}
+
+impl Hamiltonian {
+    fn new(
+        orbital_energies: &[f64],
+        coefficients: &DMatrix<f64>,
+        eris: &[f64],
+        n_basis: usize,
+        n_occupied: usize,
+    ) -> Self {
+        let (o, v) = (n_occupied, n_basis - n_occupied);
+        let n = o * v;
+        let space = build_space(n_basis, n_occupied);
+        let elements = SlaterCondon::new(orbital_energies, coefficients, eris, n_basis, n_occupied);
+        let mo = &elements.mo;
+        let (occ, virt) = (|ia: usize| ia / v, |ia: usize| o + ia % v);
+
+        let reference = space[0];
+        let slots: Vec<(Slot, f64)> = space
+            .iter()
+            .map(|det| {
+                // The excitations of one spin, `ia` paired in ascending order.
+                let excitations = |det: u64, reference: u64| {
+                    let (mut holes, mut particles) = (reference & !det, det & !reference);
+                    std::iter::from_fn(move || {
+                        (holes != 0).then(|| {
+                            let i = holes.trailing_zeros() as usize;
+                            let a = particles.trailing_zeros() as usize - o;
+                            holes &= holes - 1;
+                            particles &= particles - 1;
+                            i * v + a
+                        })
+                    })
+                };
+                let mut alpha = excitations(det.alpha, reference.alpha);
+                let mut beta = excitations(det.beta, reference.beta);
+                let slot = match (alpha.next(), alpha.next(), beta.next(), beta.next()) {
+                    (Some(ia), Some(jb), ..) => Slot::Same { spin: 0, ia, jb },
+                    (_, _, Some(ia), Some(jb)) => Slot::Same { spin: 1, ia, jb },
+                    (Some(ia), _, Some(jb), _) => Slot::Mixed { ia, jb },
+                    (Some(ia), ..) => Slot::Single { spin: 0, ia },
+                    (_, _, Some(ia), _) => Slot::Single { spin: 1, ia },
+                    _ => Slot::Reference,
+                };
+                (slot, phase_between(&reference, det))
+            })
+            .collect();
+
+        let gaps = DVector::from_fn(n, |ia, _| {
+            orbital_energies[virt(ia)] - orbital_energies[occ(ia)]
+        });
+        let ovov = DMatrix::from_fn(n, n, |x, y| mo.get(occ(x), virt(x), occ(y), virt(y)));
+        let oovv = DMatrix::from_fn(n, n, |x, y| mo.get(occ(x), occ(y), virt(x), virt(y)));
+
+        // Energy of every determinant from its orbital energies and pair interactions.
+        let coulomb = |p: usize, q: usize| mo.get(p, p, q, q);
+        let exchange = |p: usize, q: usize| mo.get(p, q, q, p);
+        let single =
+            |ia: usize| gaps[ia] - coulomb(occ(ia), virt(ia)) + exchange(occ(ia), virt(ia));
+        let double = |ia: usize, jb: usize, same_spin: bool| {
+            let pair =
+                |p: usize, q: usize| coulomb(p, q) - if same_spin { exchange(p, q) } else { 0.0 };
+            let (i, a, j, b) = (occ(ia), virt(ia), occ(jb), virt(jb));
+            single(ia) + single(jb) + pair(i, j) + pair(a, b) - pair(i, b) - pair(j, a)
+        };
+        let diagonal = slots
+            .iter()
+            .map(|&(slot, _)| match slot {
+                Slot::Reference => 0.0,
+                Slot::Single { ia, .. } => single(ia),
+                Slot::Same { ia, jb, .. } => double(ia, jb, true),
+                Slot::Mixed { ia, jb } => double(ia, jb, false),
+            })
+            .collect();
+
+        let ladder_virtual = DMatrix::from_fn(v * v, v * v, |cd, ab| {
+            mo.get(o + ab / v, o + cd / v, o + ab % v, o + cd % v)
+        });
+        let ladder_occupied = DMatrix::from_fn(o * o, o * o, |kl, ij| {
+            mo.get(kl / o, ij / o, kl % o, ij % o)
+        });
+        let vvov = (0..v)
+            .map(|c| DMatrix::from_fn(v, n, |a, y| mo.get(o + c, o + a, occ(y), virt(y))))
+            .collect();
+        let ooov = (0..o)
+            .map(|k| DMatrix::from_fn(o, n, |i, y| mo.get(k, i, occ(y), virt(y))))
+            .collect();
+        Self {
+            n_occupied: o,
+            n_virtual: v,
+            space,
+            slots,
+            diagonal,
+            elements,
+            gaps,
+            ovov,
+            oovv,
+            ladder_virtual,
+            ladder_occupied,
+            vvov,
+            ooov,
+        }
     }
 
-    fn to_dense(&self) -> DMatrix<f64> {
-        let mut dense = DMatrix::from_diagonal(&DVector::from_column_slice(&self.diagonal));
-        for row in 0..self.len() {
-            for (col, value) in self.lower[row].iter() {
-                dense[(row, col)] = value;
-                dense[(col, row)] = value;
+    fn len(&self) -> usize {
+        self.space.len()
+    }
+
+    fn amplitudes(&self, x: &[f64]) -> Amplitudes {
+        let (n, v) = (self.gaps.len(), self.n_virtual);
+        let mut out = Amplitudes {
+            reference: 0.0,
+            singles: [DVector::zeros(n), DVector::zeros(n)],
+            same: [DMatrix::zeros(n, n), DMatrix::zeros(n, n)],
+            mixed: DMatrix::zeros(n, n),
+        };
+        for (&(slot, sign), x) in self.slots.iter().zip(x) {
+            let value = sign * x;
+            match slot {
+                Slot::Reference => out.reference = value,
+                Slot::Single { spin, ia } => out.singles[spin][ia] = value,
+                Slot::Mixed { ia, jb } => out.mixed[(ia, jb)] = value,
+                Slot::Same { spin, ia, jb } => {
+                    let (ib, ja) = (ia / v * v + jb % v, jb / v * v + ia % v);
+                    let block = &mut out.same[spin];
+                    block[(ia, jb)] = value;
+                    block[(jb, ia)] = value;
+                    block[(ib, ja)] = -value;
+                    block[(ja, ib)] = -value;
+                }
             }
         }
-        dense
+        out
     }
 
-    fn multiply(&self, x: &DVector<f64>) -> DVector<f64> {
-        // A fixed number of parts, so that the result does not depend on the threads.
-        const PARTS: usize = 32;
-        let partial = map_indices(PARTS, |part| {
-            let mut out = DVector::zeros(self.len());
-            for row in (part..self.len()).step_by(PARTS) {
-                let mut sum = self.diagonal[row] * x[row];
-                for (col, value) in self.lower[row].iter() {
-                    sum += value * x[col];
-                    out[col] += value * x[row];
+    fn vector(&self, amplitudes: &Amplitudes) -> DVector<f64> {
+        DVector::from_iterator(
+            self.len(),
+            self.slots.iter().map(|&(slot, sign)| {
+                sign * match slot {
+                    Slot::Reference => amplitudes.reference,
+                    Slot::Single { spin, ia } => amplitudes.singles[spin][ia],
+                    Slot::Same { spin, ia, jb } => amplitudes.same[spin][(ia, jb)],
+                    Slot::Mixed { ia, jb } => amplitudes.mixed[(ia, jb)],
                 }
-                out[row] += sum;
+            }),
+        )
+    }
+
+    /// `Σ_c s_ic (ca|jb) − Σ_k (ki|jb) s_ka` as `[ia, jb]`: a single that excites a second
+    /// electron.
+    fn doubles_from_singles(&self, singles: &DVector<f64>) -> DMatrix<f64> {
+        let (o, v) = (self.n_occupied, self.n_virtual);
+        let mut out = DMatrix::zeros(o * v, o * v);
+        for ic in 0..o * v {
+            let (i, c) = (ic / v, ic % v);
+            let mut rows = out.rows_mut(i * v, v);
+            rows.zip_apply(&self.vvov[c], |x, y| *x += singles[ic] * y);
+            for l in 0..o {
+                let mut row = out.row_mut(l * v + c);
+                row.zip_apply(&self.ooov[i].row(l), |x, y| *x -= singles[ic] * y);
             }
+        }
+        out
+    }
+
+    /// The transpose of [`Self::doubles_from_singles`].
+    fn singles_from_doubles(&self, doubles: &DMatrix<f64>) -> DVector<f64> {
+        let v = self.n_virtual;
+        DVector::from_fn(doubles.nrows(), |ic, _| {
+            let (i, c) = (ic / v, ic % v);
+            let particle = doubles.rows(i * v, v).dot(&self.vvov[c]);
+            let hole = doubles
+                .rows_with_step(c, self.n_occupied, v - 1)
+                .dot(&self.ooov[i]);
+            particle - hole
+        })
+    }
+
+    /// `Σ_cd (ac|bd) t[ic, jd] + Σ_kl (ki|lj) t[ka, lb]`
+    fn ladders(&self, t: &DMatrix<f64>) -> DMatrix<f64> {
+        let (o, v) = (self.n_occupied, self.n_virtual);
+        // [ij, ab]
+        let pairs = DMatrix::from_fn(o * o, v * v, |ij, ab| {
+            t[(ij / o * v + ab / v, ij % o * v + ab % v)]
+        });
+        let sum = &pairs * &self.ladder_virtual + self.ladder_occupied.tr_mul(&pairs);
+        DMatrix::from_fn(o * v, o * v, |ia, jb| {
+            sum[(ia / v * o + jb / v, ia % v * v + jb % v)]
+        })
+    }
+
+    /// Product of the Hamiltonian and a vector.
+    fn multiply(&self, x: &[f64]) -> DVector<f64> {
+        let v = self.n_virtual;
+        let x = self.amplitudes(x);
+        let direct = &self.ovov - &self.oovv;
+
+        let reference =
+            x.mixed.dot(&self.ovov) + 0.5 * (x.same[0].dot(&self.ovov) + x.same[1].dot(&self.ovov));
+
+        let mixed_t = x.mixed.transpose();
+        let singles = [0, 1].map(|spin| {
+            let mixed = if spin == 0 { &x.mixed } else { &mixed_t };
+            self.gaps.component_mul(&x.singles[spin])
+                + &direct * &x.singles[spin]
+                + &self.ovov * &x.singles[1 - spin]
+                + self.singles_from_doubles(&(&x.same[spin] + mixed))
+        });
+
+        let from_singles = [0, 1].map(|spin| self.doubles_from_singles(&x.singles[spin]));
+        let diagonal = |t: &DMatrix<f64>, out: &mut DMatrix<f64>| {
+            for (column, gap) in self.gaps.iter().enumerate() {
+                for (row, other) in self.gaps.iter().enumerate() {
+                    out[(row, column)] += (gap + other) * t[(row, column)];
+                }
+            }
+        };
+        let same = [0, 1].map(|spin| {
+            let mixed = if spin == 0 { &x.mixed } else { &mixed_t };
+            let mut ring = &x.same[spin] * &direct + mixed * &self.ovov + &from_singles[spin];
+            ring.zip_apply(&self.ovov, |r, k| *r += 0.5 * x.reference * k);
+            let mut out = antisymmetrised(&ring, v) + self.ladders(&x.same[spin]);
+            diagonal(&x.same[spin], &mut out);
             out
         });
-        partial.into_iter().sum()
+
+        // The particle of one spin with the hole of the other.
+        let crossed = swap_virtuals(&x.mixed, v);
+        let crossed = &crossed * &self.oovv + &self.oovv * &crossed;
+        let mut mixed = &x.mixed * &direct
+            + &direct * &x.mixed
+            + &x.same[0] * &self.ovov
+            + &self.ovov * &x.same[1]
+            + &from_singles[0]
+            + from_singles[1].transpose()
+            + self.ladders(&x.mixed)
+            - swap_virtuals(&crossed, v);
+        mixed.zip_apply(&self.ovov, |m, k| *m += x.reference * k);
+        diagonal(&x.mixed, &mut mixed);
+
+        self.vector(&Amplitudes {
+            reference,
+            singles,
+            same,
+            mixed,
+        })
+    }
+
+    /// Product of a one-electron operator, given in the MO basis, and a vector.
+    fn apply_one_electron(&self, operator: &DMatrix<f64>, x: &[f64]) -> DVector<f64> {
+        let (o, v) = (self.n_occupied, self.n_virtual);
+        let n = o * v;
+        let x = self.amplitudes(x);
+        let expected: f64 = 2.0 * (0..o).map(|i| operator[(i, i)]).sum::<f64>();
+        let excite = DVector::from_fn(n, |ia, _| operator[(ia / v, o + ia % v)]);
+        // Moves the particle or the hole of one excitation.
+        let shift = DMatrix::from_fn(n, n, |ia, jb| {
+            let (i, a, j, b) = (ia / v, ia % v, jb / v, jb % v);
+            let particle = if i == j {
+                operator[(o + a, o + b)]
+            } else {
+                0.0
+            };
+            let hole = if a == b { operator[(i, j)] } else { 0.0 };
+            particle - hole
+        });
+        let singles = [0, 1].map(|spin| {
+            let from_mixed = if spin == 0 {
+                &x.mixed * &excite
+            } else {
+                x.mixed.tr_mul(&excite)
+            };
+            &x.singles[spin] * expected
+                + &excite * x.reference
+                + &shift * &x.singles[spin]
+                + &x.same[spin] * &excite
+                + from_mixed
+        });
+        let same = [0, 1].map(|spin| {
+            let t = &x.same[spin];
+            t * expected
+                + &shift * t
+                + t * &shift
+                + antisymmetrised(&(&x.singles[spin] * excite.transpose()), v)
+        });
+        let mixed = &x.mixed * expected
+            + &shift * &x.mixed
+            + &x.mixed * &shift
+            + &x.singles[0] * excite.transpose()
+            + &excite * x.singles[1].transpose();
+        self.vector(&Amplitudes {
+            reference: expected * x.reference
+                + excite.dot(&x.singles[0])
+                + excite.dot(&x.singles[1]),
+            singles,
+            same,
+            mixed,
+        })
+    }
+
+    /// Matrix among some determinants, relative to the energy of the reference.
+    fn submatrix(&self, determinants: &[usize]) -> DMatrix<f64> {
+        let n = determinants.len();
+        let columns = map_indices(n, |column| {
+            let from = &self.space[determinants[column]];
+            (0..=column)
+                .map(|row| {
+                    if row == column {
+                        self.diagonal[determinants[row]]
+                    } else {
+                        self.elements.between(from, &self.space[determinants[row]])
+                    }
+                })
+                .collect::<Vec<_>>()
+        });
+        DMatrix::from_fn(n, n, |row, column| {
+            columns[row.max(column)][row.min(column)]
+        })
     }
 
     /// The `count` lowest eigenvalues in ascending order, with their eigenvectors as columns.
     /// `None` if they need the complete diagonalisation of a matrix too large for it.
     fn lowest_eigenpairs(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
-        if self.len() > DENSE_DETERMINANTS && count <= self.len() / 20 {
+        if self.len() > DENSE_DETERMINANTS
+            && count <= self.len() / 20
+            && self.len() * (count + 5) <= MAX_ITERATIVE_SIZE
+        {
             if let Some(pairs) = self.davidson(count) {
                 return Some(pairs);
             }
@@ -309,7 +669,8 @@ impl SparseSymmetric {
         if self.len() > MAX_DENSE_DETERMINANTS {
             return None;
         }
-        let (values, vectors) = sorted_eigen(self.to_dense());
+        let everything: Vec<usize> = (0..self.len()).collect();
+        let (values, vectors) = sorted_eigen(self.submatrix(&everything));
         Some((values[..count].to_vec(), vectors.columns(0, count).into()))
     }
 
@@ -319,7 +680,9 @@ impl SparseSymmetric {
     /// energy, so that every symmetry and spin with a low state is present, and follows
     /// some more states than asked so that none is skipped.
     fn davidson(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
-        const TOLERANCE: f64 = 1e-9;
+        // The error of an eigenvalue is about the square of its residual.
+        const TOLERANCE: f64 = 1e-7;
+        const TOLERANCE_OF_THE_REST: f64 = 1e-4;
         const MAX_ITERATIONS: usize = 100;
         let n = self.len();
         let followed = count + 5;
@@ -328,22 +691,7 @@ impl SparseSymmetric {
         lowest.sort_by(|&a, &b| self.diagonal[a].total_cmp(&self.diagonal[b]));
         let model_size = DENSE_DETERMINANTS.max(2 * followed).min(n);
         lowest.truncate(model_size);
-        let mut place = vec![usize::MAX; n];
-        for (k, &det) in lowest.iter().enumerate() {
-            place[det] = k;
-        }
-        let mut model = DMatrix::zeros(model_size, model_size);
-        for (k, &det) in lowest.iter().enumerate() {
-            model[(k, k)] = self.diagonal[det];
-            for (col, value) in self.lower[det].iter() {
-                let other = place[col];
-                if other != usize::MAX {
-                    model[(k, other)] = value;
-                    model[(other, k)] = value;
-                }
-            }
-        }
-        let (_, start) = sorted_eigen(model);
+        let (_, start) = sorted_eigen(self.submatrix(&lowest));
         // The trial vectors and their products with the matrix are the first `size` columns.
         let capacity = 13 * followed;
         let mut basis = DMatrix::zeros(n, capacity);
@@ -358,13 +706,13 @@ impl SparseSymmetric {
         let mut size = followed;
 
         for _ in 0..MAX_ITERATIONS {
-            for column in done..size {
-                let image = self.multiply(&basis.column(column).into_owned());
-                images.set_column(column, &image);
+            let new = map_indices(size - done, |k| {
+                self.multiply(basis.column(done + k).as_slice())
+            });
+            for (k, image) in new.iter().enumerate() {
+                images.set_column(done + k, image);
             }
-            let block = basis
-                .columns(0, size)
-                .tr_mul(&images.columns(done, size - done));
+            let block = tall_tr_mul(basis.columns(0, size), images.columns(done, size - done));
             for row in 0..size {
                 for column in done..size {
                     projected[(row, column)] = block[(row, column - done)];
@@ -373,15 +721,22 @@ impl SparseSymmetric {
             }
 
             let (values, rotation) = sorted_eigen(projected.view((0, 0), (size, size)).into());
-            let rotation = rotation.columns(0, followed);
-            let states = basis.columns(0, size) * rotation;
-            let state_images = images.columns(0, size) * rotation;
+            let rotation = rotation.columns(0, followed).into_owned();
+            let states = tall_mul(basis.columns(0, size), &rotation);
+            let state_images = tall_mul(images.columns(0, size), &rotation);
             let mut residuals = state_images.clone();
             for (k, mut residual) in residuals.column_iter_mut().enumerate() {
                 residual.axpy(-values[k], &states.column(k), 1.0);
             }
             let open: Vec<usize> = (0..followed)
-                .filter(|&k| residuals.column(k).norm() >= TOLERANCE)
+                .filter(|&k| {
+                    let tolerance = if k < count {
+                        TOLERANCE
+                    } else {
+                        TOLERANCE_OF_THE_REST
+                    };
+                    residuals.column(k).norm() >= tolerance
+                })
                 .collect();
             if open.is_empty() {
                 return Some((
@@ -412,13 +767,17 @@ impl SparseSymmetric {
                 }
                 correction.normalize_mut();
             }
-            let known = basis.columns(0, size);
-            corrections -= known * known.tr_mul(&corrections);
+            for _ in 0..2 {
+                let known = basis.columns(0, size);
+                let overlap = tall_tr_mul(known, corrections.columns(0, open.len()));
+                corrections -= tall_mul(known, &overlap);
+            }
             for correction in corrections.column_iter() {
                 let mut new = correction.into_owned();
                 for _ in 0..2 {
-                    let known = basis.columns(0, size);
-                    new -= known * known.tr_mul(&new);
+                    // Only the vectors added in this iteration are not orthogonal yet.
+                    let added = basis.columns(done, size - done);
+                    new -= added * added.tr_mul(&new);
                 }
                 let norm = new.norm();
                 if norm > 1e-8 {
@@ -496,60 +855,6 @@ pub fn compute_cisd_with_ao_dipoles(
     )
 }
 
-/// `Σ_J ⟨I|r|J⟩ c_J` for every determinant `I`, per Cartesian component.
-///
-/// The one-electron operator connects a determinant to itself and to the ones
-/// that differ by a single spin orbital.
-fn apply_dipole(
-    space: &[Determinant],
-    mo_dipoles: &[DMatrix<f64>; 3],
-    vector: &[f64],
-) -> [Vec<f64>; 3] {
-    let rows = map_indices(space.len(), |row| {
-        let d1 = &space[row];
-        let mut out = [0.0; 3];
-        for (col, d2) in space.iter().enumerate() {
-            let c = vector[col];
-            if c == 0.0 {
-                continue;
-            }
-            let diff_alpha = d1.alpha ^ d2.alpha;
-            let diff_beta = d1.beta ^ d2.beta;
-            match diff_alpha.count_ones() + diff_beta.count_ones() {
-                0 => {
-                    for mask in [d1.alpha, d1.beta] {
-                        let mut bits = mask;
-                        while bits != 0 {
-                            let p = bits.trailing_zeros() as usize;
-                            for axis in 0..3 {
-                                out[axis] += c * mo_dipoles[axis][(p, p)];
-                            }
-                            bits &= bits - 1;
-                        }
-                    }
-                }
-                2 => {
-                    // Both flips are in one spin: Ms is conserved in `space`.
-                    let (diff, to_mask) = if diff_alpha != 0 {
-                        (diff_alpha, d1.alpha)
-                    } else {
-                        (diff_beta, d1.beta)
-                    };
-                    let to = (diff & to_mask).trailing_zeros() as usize;
-                    let from = (diff & !to_mask).trailing_zeros() as usize;
-                    let phase = phase_between(d2, d1);
-                    for axis in 0..3 {
-                        out[axis] += c * phase * mo_dipoles[axis][(to, from)];
-                    }
-                }
-                _ => {}
-            }
-        }
-        out
-    });
-    [0, 1, 2].map(|axis| rows.iter().map(|row| row[axis]).collect())
-}
-
 fn compute_cisd_inner(
     orbital_energies: &[f64],
     coefficients: &DMatrix<f64>,
@@ -579,10 +884,9 @@ fn compute_cisd_inner(
         return perturbative();
     }
 
-    // Determinant space + Hamiltonian (shared builder).
-    let (space, h) = build_hamiltonian(orbital_energies, coefficients, eris, n_basis, n_occupied);
-    let n_dets = space.len();
-    let e_ref = h.diagonal[0];
+    let h = Hamiltonian::new(orbital_energies, coefficients, eris, n_basis, n_occupied);
+    let space = &h.space;
+    let n_dets = h.len();
 
     let Some((energies, vectors)) = h.lowest_eigenpairs(n_states.saturating_add(1).min(n_dets))
     else {
@@ -590,11 +894,13 @@ fn compute_cisd_inner(
     };
 
     let e_ground = energies[0];
-    let correlation_energy = e_ground - e_ref;
+    let correlation_energy = e_ground;
 
     let ground_dipole = ao_dipoles.map(|dipoles| {
-        let mo = [0, 1, 2].map(|axis| coefficients.transpose() * &dipoles[axis] * coefficients);
-        apply_dipole(&space, &mo, vectors.column(0).as_slice())
+        [0, 1, 2].map(|axis| {
+            let mo = coefficients.transpose() * &dipoles[axis] * coefficients;
+            h.apply_one_electron(&mo, vectors.column(0).as_slice())
+        })
     });
 
     // Excited states relative to the CI ground state.
@@ -788,159 +1094,88 @@ pub fn debug_space(n_basis: usize, n_occupied: usize) -> Vec<(u64, u64)> {
         .collect()
 }
 
-/// Build the CISD determinant space and Hamiltonian matrix.
-///
-/// Shared by [`compute_cisd`] and the cross-check test that compares the
-/// matrix against an explicit second-quantized reference
-/// (`tests/cisd_brute.rs`, exposed through [`debug_matrix`]).
-fn build_hamiltonian(
-    orbital_energies: &[f64],
-    coefficients: &DMatrix<f64>,
-    eris: &[f64],
-    n_basis: usize,
-    n_occupied: usize,
-) -> (Vec<Determinant>, SparseSymmetric) {
-    let space = build_space(n_basis, n_occupied);
-    let mo = ao_to_mo_transform(coefficients, eris, n_basis, n_basis);
-    let spin_of = |idx: usize| idx / n_basis;
-    let spatial_of = |idx: usize| idx % n_basis;
-    let mut h_mo = DMatrix::zeros(n_basis, n_basis);
-    for p in 0..n_basis {
-        for q in 0..n_basis {
-            let mut fock = 0.0;
-            for j in 0..n_occupied {
-                fock += 2.0 * mo.get(p, q, j, j) - mo.get(p, j, j, q);
-            }
-            h_mo[(p, q)] = if p == q {
-                orbital_energies[p] - fock
-            } else {
-                -fock
-            };
-        }
-    }
-    let so_h = |p: usize, q: usize| -> f64 {
-        if spin_of(p) == spin_of(q) {
-            h_mo[(spatial_of(p), spatial_of(q))]
-        } else {
-            0.0
-        }
-    };
-    let so_eri = |p: usize, q: usize, r: usize, s: usize| -> f64 {
-        if spin_of(p) == spin_of(q) && spin_of(r) == spin_of(s) {
-            mo.get(spatial_of(p), spatial_of(q), spatial_of(r), spatial_of(s))
-        } else {
-            0.0
-        }
-    };
-    let n_dets = space.len();
-    let mut occ_lists: Vec<u32> = Vec::with_capacity(n_dets * 2 * n_occupied);
-    let mut occ_offsets: Vec<usize> = Vec::with_capacity(n_dets + 1);
-    for det in &space {
-        occ_offsets.push(occ_lists.len());
-        let mut a = det.alpha;
-        while a != 0 {
-            occ_lists.push(a.trailing_zeros());
-            a &= a - 1;
-        }
-        let mut b = det.beta;
-        while b != 0 {
-            occ_lists.push(n_basis as u32 + b.trailing_zeros());
-            b &= b - 1;
-        }
-    }
-    occ_offsets.push(occ_lists.len());
-    let rows = map_indices(n_dets, |row| {
-        let mut diagonal = 0.0;
-        let mut columns = Vec::new();
-        let mut values = Vec::new();
-        for col in 0..=row {
-            let mut val = 0.0;
-            if row == col {
-                let occ = &occ_lists[occ_offsets[row]..occ_offsets[row + 1]];
-                for &p in occ {
-                    let p = p as usize;
-                    val += so_h(p, p);
-                    for &q in occ {
-                        let q = q as usize;
-                        val += 0.5 * (so_eri(p, p, q, q) - so_eri(p, q, q, p));
-                    }
-                }
-            } else {
-                let d1 = space[row];
-                let d2 = space[col];
-                let diff_alpha = (d1.alpha ^ d2.alpha).count_ones() as usize;
-                let diff_beta = (d1.beta ^ d2.beta).count_ones() as usize;
-                match diff_alpha + diff_beta {
-                    2 => {
-                        let (from, to) = if diff_alpha == 2 {
-                            (
-                                (d2.alpha & !d1.alpha).trailing_zeros() as usize,
-                                (d1.alpha & !d2.alpha).trailing_zeros() as usize,
-                            )
-                        } else {
-                            (
-                                (d2.beta & !d1.beta).trailing_zeros() as usize + n_basis,
-                                (d1.beta & !d2.beta).trailing_zeros() as usize + n_basis,
-                            )
-                        };
-                        let phase = phase_between(&d2, &d1);
-                        let mut one = so_h(from, to);
-                        for &j in &occ_lists[occ_offsets[col]..occ_offsets[col + 1]] {
-                            let j = j as usize;
-                            one += so_eri(from, to, j, j) - so_eri(from, j, j, to);
-                        }
-                        val = phase * one;
-                    }
-                    4 => {
-                        let mut removed = [0usize; 2];
-                        let mut added = [0usize; 2];
-                        let mut n_rem = 0;
-                        let mut n_add = 0;
-                        for spin in 0..2 {
-                            let (mask2, mask1) = if spin == 0 {
-                                (d2.alpha, d1.alpha)
-                            } else {
-                                (d2.beta, d1.beta)
-                            };
-                            let mut gone = mask2 & !mask1;
-                            while gone != 0 {
-                                removed[n_rem] = gone.trailing_zeros() as usize + spin * n_basis;
-                                n_rem += 1;
-                                gone &= gone - 1;
-                            }
-                            let mut new = mask1 & !mask2;
-                            while new != 0 {
-                                added[n_add] = new.trailing_zeros() as usize + spin * n_basis;
-                                n_add += 1;
-                                new &= new - 1;
-                            }
-                        }
-                        let phase = phase_between(&d2, &d1);
-                        val = phase
-                            * (so_eri(removed[0], added[0], removed[1], added[1])
-                                - so_eri(removed[0], added[1], removed[1], added[0]));
-                    }
-                    _ => {}
-                }
-            }
-            if row == col {
-                diagonal = val;
-            } else if val != 0.0 {
-                columns.push(col as u32);
-                values.push(val);
-            }
-        }
-        let row = SparseRow {
-            columns: columns.into(),
-            values: values.into(),
-        };
-        (diagonal, row)
-    });
-    let (diagonal, lower) = rows.into_iter().unzip();
-    (space, SparseSymmetric { diagonal, lower })
+/// Matrix elements between determinants that differ in one or two spin orbitals.
+struct SlaterCondon {
+    mo: MoIntegrals,
+    /// One-electron integrals in the MO basis.
+    core: DMatrix<f64>,
 }
 
-/// Debug helper: CISD Hamiltonian matrix (same builder as `compute_cisd`).
+impl SlaterCondon {
+    fn new(
+        orbital_energies: &[f64],
+        coefficients: &DMatrix<f64>,
+        eris: &[f64],
+        n_basis: usize,
+        n_occupied: usize,
+    ) -> Self {
+        let mo = ao_to_mo_transform(coefficients, eris, n_basis, n_basis);
+        let core = DMatrix::from_fn(n_basis, n_basis, |p, q| {
+            let repulsion: f64 = (0..n_occupied)
+                .map(|j| 2.0 * mo.get(p, q, j, j) - mo.get(p, j, j, q))
+                .sum();
+            if p == q {
+                orbital_energies[p] - repulsion
+            } else {
+                -repulsion
+            }
+        });
+        Self { mo, core }
+    }
+
+    /// `⟨to|H|from⟩` for two different determinants.
+    fn between(&self, from: &Determinant, to: &Determinant) -> f64 {
+        let masks = [(from.alpha, to.alpha), (from.beta, to.beta)];
+        let moved = |(f, t): (u64, u64)| (f & !t).count_ones();
+        let n_moved = moved(masks[0]) + moved(masks[1]);
+        if n_moved > 2 {
+            return 0.0;
+        }
+        // Spin, orbital left and orbital entered of each electron that moves.
+        let mut moves = [(0, 0, 0); 2];
+        let mut count = 0;
+        for (spin, (f, t)) in masks.into_iter().enumerate() {
+            let (mut left, mut entered) = (f & !t, t & !f);
+            while left != 0 {
+                moves[count] = (
+                    spin,
+                    left.trailing_zeros() as usize,
+                    entered.trailing_zeros() as usize,
+                );
+                count += 1;
+                left &= left - 1;
+                entered &= entered - 1;
+            }
+        }
+        let value = if n_moved == 1 {
+            let (spin, p, q) = moves[0];
+            let mut value = self.core[(p, q)];
+            for (other, (mut occupied, _)) in masks.into_iter().enumerate() {
+                while occupied != 0 {
+                    let j = occupied.trailing_zeros() as usize;
+                    value += self.mo.get(p, q, j, j);
+                    if other == spin {
+                        value -= self.mo.get(p, j, j, q);
+                    }
+                    occupied &= occupied - 1;
+                }
+            }
+            value
+        } else {
+            let [(spin_1, p, q), (spin_2, r, s)] = moves;
+            let direct = self.mo.get(p, q, r, s);
+            if spin_1 == spin_2 {
+                direct - self.mo.get(p, s, r, q)
+            } else {
+                direct
+            }
+        };
+        phase_between(from, to) * value
+    }
+}
+
+/// Debug helper: CISD Hamiltonian matrix, from products with the unit vectors as in
+/// `compute_cisd`, with the electronic energy of the reference on the diagonal.
 #[doc(hidden)]
 pub fn debug_matrix(
     orbital_energies: &[f64],
@@ -949,9 +1184,18 @@ pub fn debug_matrix(
     n_basis: usize,
     n_occupied: usize,
 ) -> DMatrix<f64> {
-    build_hamiltonian(orbital_energies, coefficients, eris, n_basis, n_occupied)
-        .1
-        .to_dense()
+    let h = Hamiltonian::new(orbital_energies, coefficients, eris, n_basis, n_occupied);
+    let e_ref: f64 = (0..n_occupied)
+        .map(|i| orbital_energies[i] + h.elements.core[(i, i)])
+        .sum();
+    let columns = map_indices(h.len(), |k| {
+        let mut unit = vec![0.0; h.len()];
+        unit[k] = 1.0;
+        let mut column = h.multiply(&unit);
+        column[k] += e_ref;
+        column
+    });
+    DMatrix::from_columns(&columns)
 }
 
 #[cfg(test)]
@@ -1017,30 +1261,31 @@ mod tests {
 
     #[test]
     fn test_cisd_perturbative_fallback() {
-        let n = 50;
-        assert!(space_size(4, 46) > MAX_DETERMINANTS);
+        let n = 40;
+        assert!(space_size(15, 25) > MAX_DETERMINANTS);
         let orbital_energies: Vec<f64> = (0..n).map(|i| -0.5 + 0.05 * i as f64).collect();
         let c = DMatrix::identity(n, n);
         let n_pair = n * (n + 1) / 2;
         let eris = vec![0.0; n_pair * (n_pair + 1) / 2];
-        let result = compute_cisd(&orbital_energies, &c, &eris, n, 4, 3);
+        let result = compute_cisd(&orbital_energies, &c, &eris, n, 15, 3);
         assert_eq!(result.approximation, "perturbative");
     }
 
     #[test]
     fn many_states_of_a_large_space_are_perturbative() {
         // Too many states for the iteration, too many determinants for the rest.
-        let n = 5001;
-        let h = SparseSymmetric {
-            diagonal: (0..n).map(|i| i as f64).collect(),
-            lower: map_indices(n, |_| SparseRow {
-                columns: Box::default(),
-                values: Box::default(),
-            }),
-        };
-        assert!(h.lowest_eigenpairs(n / 10).is_none());
+        let (n, occupied) = (20, 5);
+        let energies: Vec<f64> = (0..n).map(|p| (p * p) as f64).collect();
+        let n_pair = n * (n + 1) / 2;
+        let eris = vec![0.0; n_pair * (n_pair + 1) / 2];
+        let h = Hamiltonian::new(&energies, &DMatrix::identity(n, n), &eris, n, occupied);
+        assert!(h.len() > MAX_DENSE_DETERMINANTS);
+        assert!(h.lowest_eigenpairs(h.len() / 10).is_none());
+        // Independent electrons: the reference and both spins of the smallest gap.
         let (values, _) = h.lowest_eigenpairs(3).unwrap();
-        assert_eq!(values, [0.0, 1.0, 2.0]);
+        for (value, exact) in values.iter().zip([0.0, 9.0, 9.0]) {
+            assert!((value - exact).abs() < 1e-9, "{value}");
+        }
     }
 
     #[test]
@@ -1066,7 +1311,7 @@ mod tests {
             let basis = crate::hf::basis::build_sto3g_basis(elements, positions);
             let n = basis.n_basis();
             let occupied = elements.iter().map(|&z| z as usize).sum::<usize>() / 2;
-            let (_, h) = build_hamiltonian(
+            let h = Hamiltonian::new(
                 &scf.orbital_energies,
                 &scf.mo_coefficients,
                 &crate::hf::integrals::compute_eris(&basis),
@@ -1075,7 +1320,15 @@ mod tests {
             );
             assert!(h.len() > DENSE_DETERMINANTS);
             let (values, vectors) = h.davidson(12).expect("converges");
-            let (expected, _) = sorted_eigen(h.to_dense());
+            // The Slater-Condon elements and the contractions are the same matrix.
+            let everything: Vec<usize> = (0..h.len()).collect();
+            let matrix = h.submatrix(&everything);
+            for k in (0..h.len()).step_by(7) {
+                let mut unit = vec![0.0; h.len()];
+                unit[k] = 1.0;
+                assert!((h.multiply(&unit) - matrix.column(k)).amax() < 1e-11, "{k}");
+            }
+            let (expected, _) = sorted_eigen(matrix);
             for (value, exact) in values.iter().zip(&expected) {
                 assert!((value - exact).abs() < 1e-10, "{value} {exact}");
             }
