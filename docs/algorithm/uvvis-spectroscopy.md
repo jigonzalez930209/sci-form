@@ -14,7 +14,7 @@ spectrum, not the same method:
 | | `compute_stda_uvvis` | `compute_uv_vis_spectrum` |
 |---|---|---|
 | Transition model | sTDA-style enumeration | EHT MO energy differences |
-| Intensity | oscillator strengths | coefficient-overlap proxy |
+| Intensity | oscillator strengths | oscillator strengths |
 | Default window | 0.5–12 eV | 0.5–8 eV |
 | Default σ | 0.3 eV | 0.25 eV |
 | Default points | 500 | 600 |
@@ -24,9 +24,9 @@ spectrum, not the same method:
 `n_points >= 2`. It returns `energies_ev`, `intensities`, `peaks`, `sigma`
 and `notes`; each peak carries `energy_ev`, `wavelength_nm`, `intensity`,
 `from_mo` and `to_mo`. It is a qualitative visualization aid (no CI/TDDFT).
-For water at the defaults it returns 600 points and 6 peaks, all above the
-window (the lowest is at 15.21 eV), so the curve is zero; with `e_max=20` the
-maximum intensity is 2.4485674138606472.
+For water at the defaults it returns 600 points and 8 peaks, all above the
+window (the lowest is at 14.55 eV), so the curve is zero; with `e_max=20` the
+maximum intensity is 0.475.
 
 ## Overview
 

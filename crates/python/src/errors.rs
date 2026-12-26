@@ -225,14 +225,7 @@ pub(crate) fn check_charges_len(charges: &[f64], n_atoms: usize) -> Result<(), P
 /// The core reports a handful of bare messages (`Expected ')'`, `Unknown
 /// element: …`, …); they are all *malformed input*, not engine failures.
 pub(crate) fn is_parse_error(message: &str) -> bool {
-    message.starts_with("Expected '")
-        || message.starts_with("Unexpected character")
-        || message.starts_with("Unexpected end of SMILES")
-        || message.starts_with("Unknown element")
-        || message.starts_with("Unknown bracket element")
-        || message.starts_with("Invalid SMILES")
-        || message.starts_with("Unclosed ring closure")
-        || message.contains("SMILES")
+    sci_form_core::SciFormError::from(message).is_parse()
 }
 
 /// Classify an error raised by a function that takes a SMILES string.

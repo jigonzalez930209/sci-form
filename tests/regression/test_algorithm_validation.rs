@@ -801,7 +801,7 @@ mod rings_validation {
         assert_eq!(fp1.raw_features, fp2.raw_features);
     }
 
-    /// H5: Similar molecules should have Tanimoto > 0.3.
+    /// H5: Benzene and toluene have the similarity that RDKit gives (3/11).
     #[test]
     fn h5_ecfp_similar_molecules() {
         let benzene = Molecule::from_smiles("c1ccccc1").unwrap();
@@ -810,11 +810,7 @@ mod rings_validation {
         let fp2 = sci_form::rings::ecfp::compute_ecfp(&toluene, 2, 2048);
         let tanimoto = sci_form::rings::ecfp::compute_tanimoto(&fp1, &fp2);
 
-        assert!(
-            tanimoto > 0.3,
-            "Benzene-toluene Tanimoto ({:.3}) should be > 0.3",
-            tanimoto
-        );
+        assert!((tanimoto - 3.0 / 11.0).abs() < 1e-12, "{tanimoto}");
     }
 
     /// H5: Dissimilar molecules should have lower Tanimoto.

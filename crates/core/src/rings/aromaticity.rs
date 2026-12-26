@@ -5,8 +5,8 @@
 //! whether it was written with Kekulé bonds or with aromatic (lowercase)
 //! atoms. The steps and rules are those of RDKit's sanitisation:
 //!
-//! 1. pentavalent nitrogen and hypervalent halogens are written with separated
-//!    charges: `N(=O)=O` becomes `[N+](=O)[O-]`;
+//! 1. pentavalent nitrogen, hypervalent halogens and `C=P=O` are written with
+//!    separated charges: `N(=O)=O` becomes `[N+](=O)[O-]`;
 //! 2. aromatic bonds are assigned alternating single and double bonds;
 //! 3. the default aromaticity model marks every fused ring system of up to six
 //!    rings with 4n+2 π electrons, where exocyclic double bonds to a more
@@ -73,7 +73,7 @@ fn separate_charges(mol: &mut Molecule) {
         }
         for (edge, other) in edges.into_iter().rev() {
             // One bond is enough for nitrogen; a halogen gives up all of them.
-            if total_valence(mol, node) <= normal + i32::from(nitrogen) {
+            if valence_sum(mol, node) <= normal + i32::from(nitrogen) {
                 break;
             }
             let terminal = mol.graph.edges(other).count() == 1;
@@ -88,6 +88,41 @@ fn separate_charges(mol: &mut Molecule) {
                 mol.graph[node].formal_charge += 1;
             }
         }
+    }
+    for node in mol.graph.node_indices().collect::<Vec<_>>() {
+        if mol.graph[node].element == 15 {
+            separate_phosphorus_charges(mol, node);
+        }
+    }
+}
+
+/// `CN=P(=O)R` becomes `CN=[P+]([O-])R`.
+fn separate_phosphorus_charges(mol: &mut Molecule, phosphorus: NodeIndex) {
+    let heavy = |atom| {
+        let neighbors = mol.graph.neighbors(atom);
+        neighbors.filter(|&n| mol.graph[n].element != 1).count()
+    };
+    if mol.graph[phosphorus].formal_charge != 0 || heavy(phosphorus) != 3 {
+        return;
+    }
+    let mut oxide = None;
+    let mut ylidene = false;
+    for edge in mol.graph.edges(phosphorus) {
+        let other = edge.target();
+        if edge.weight().order == BondOrder::Double {
+            match mol.graph[other].element {
+                8 if heavy(other) == 1 && mol.graph[other].formal_charge == 0 => {
+                    oxide = Some((edge.id(), other));
+                }
+                6 | 7 if heavy(other) >= 2 => ylidene = true,
+                _ => {}
+            }
+        }
+    }
+    if let (Some((bond, oxygen)), true) = (oxide, ylidene) {
+        mol.graph[bond].order = BondOrder::Single;
+        mol.graph[oxygen].formal_charge = -1;
+        mol.graph[phosphorus].formal_charge = 1;
     }
 }
 
@@ -234,15 +269,16 @@ fn charged_valence(mol: &Molecule, node: NodeIndex) -> Option<i32> {
     default_valence(i32::from(atom.element) - i32::from(atom.formal_charge))
 }
 
-/// Sum of the bond orders. Aromatic bonds count 1.5, but the carbon of
-/// 2-pyridone, with an exocyclic double bond, is still tetravalent.
+/// Sum of the bond orders, where aromatic bonds count 1.5.
+fn valence_sum(mol: &Molecule, node: NodeIndex) -> i32 {
+    let orders = mol.graph.edges(node).map(|e| bond_order(&e.weight().order));
+    orders.sum::<f64>().round() as i32
+}
+
+/// [`valence_sum`], but the carbon of 2-pyridone, with an exocyclic double
+/// bond, is still tetravalent.
 fn total_valence(mol: &Molecule, node: NodeIndex) -> i32 {
-    let sum = mol
-        .graph
-        .edges(node)
-        .map(|e| bond_order(&e.weight().order))
-        .sum::<f64>()
-        .round() as i32;
+    let sum = valence_sum(mol, node);
     match charged_valence(mol, node) {
         Some(normal) if is_aromatic_atom(mol, node) => sum.min(normal),
         _ => sum,
@@ -284,7 +320,15 @@ fn kekulize_in_place(mol: &mut Molecule) -> bool {
                 _ => 1,
             })
             .sum();
-        if charged_valence(mol, node).is_some_and(|v| v > used) {
+        // Phosphorus, sulfur and the elements below them can expand their valence.
+        let atom = &mol.graph[node];
+        let expands = matches!(
+            i32::from(atom.element) - i32::from(atom.formal_charge),
+            15 | 16 | 33 | 34 | 51 | 52
+        );
+        if charged_valence(mol, node)
+            .is_some_and(|v| v > used || (expands && used > v && (used - v) % 2 == 1))
+        {
             local[node.index()] = Some(candidates.add_node(node.index()));
         }
     }
@@ -386,6 +430,14 @@ fn mark_aromatic_systems(mol: &mut Molecule, rings: &[Vec<usize>]) {
     let rings: Vec<&Vec<usize>> = rings
         .iter()
         .filter(|r| r.iter().all(|&a| electrons[a].is_some()))
+        // As in RDKit, O and S do not close large aromatic rings.
+        .filter(|r| {
+            r.len() < 9
+                || !r.iter().any(|&a| {
+                    let element = mol.graph[NodeIndex::new(a)].element;
+                    electrons[a] == Some(2) && matches!(element, 8 | 16)
+                })
+        })
         .collect();
     let edges: Vec<BTreeSet<(usize, usize)>> = rings
         .iter()
@@ -462,7 +514,10 @@ fn mark_aromatic_systems(mol: &mut Molecule, rings: &[Vec<usize>]) {
     }
     for (a, b) in aromatic {
         if let Some(edge) = mol.graph.find_edge(NodeIndex::new(a), NodeIndex::new(b)) {
-            mol.graph[edge].order = BondOrder::Aromatic;
+            // An aryne keeps its triple bond.
+            if mol.graph[edge].order != BondOrder::Triple {
+                mol.graph[edge].order = BondOrder::Aromatic;
+            }
         }
     }
 }
@@ -547,6 +602,28 @@ mod tests {
     #[test]
     fn kekule_benzene_is_perceived() {
         assert_eq!(aromatic_bonds(&perceived("C1=CC=CC=C1")), 6);
+    }
+
+    #[test]
+    fn large_rings_and_expanded_valences_follow_rdkit() {
+        assert_eq!(aromatic_bonds(&perceived("N1C=CC=CC=CC=C1")), 9);
+        assert_eq!(aromatic_bonds(&perceived("O1C=CC=CC=CC=C1")), 0);
+        assert_eq!(aromatic_bonds(&perceived("O1C=COC=CC=C1")), 8);
+        for (aromatic, kekule) in [
+            ("Cs1nccn1C", "CS1=NC=CN1C"),
+            ("c1coc(n1=O)O", "[O-][n+]1ccoc1O"),
+            ("CN=P(=O)C", "CN=[P+]([O-])C"),
+        ] {
+            let canonical = |s| crate::canonical_smiles::to_canonical_smiles(&perceived(s));
+            assert_eq!(canonical(aromatic), canonical(kekule), "{aromatic}");
+        }
+        // A terminal methylene and P=S stay as they are.
+        for smiles in ["C=P(=O)C", "CC=P(=S)C"] {
+            assert!(perceived(smiles)
+                .graph
+                .node_weights()
+                .all(|a| a.formal_charge == 0));
+        }
     }
 
     #[test]

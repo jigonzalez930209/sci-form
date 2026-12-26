@@ -276,8 +276,29 @@ impl Molecule {
         Ok((mol, isotopes))
     }
 
+    /// Like [`Molecule::from_smiles`], also returning the isotopes of the atoms that are kept.
+    pub fn from_smiles_isotopes(smiles: &str) -> Result<(Self, Isotopes), String> {
+        let (mol, isotopes) = Self::from_smiles_all_isotopes(smiles)?;
+        if petgraph::algo::connected_components(&mol.graph) <= 1 {
+            return Ok((mol, isotopes));
+        }
+        let (fragment, new_index) = mol.largest_fragment_with_indices();
+        let mut kept = Isotopes::new();
+        for (old, new) in new_index.into_iter().enumerate() {
+            if let Some(new) = new {
+                kept.set(new, isotopes.get(NodeIndex::new(old)));
+            }
+        }
+        Ok((fragment, kept))
+    }
+
     /// Returns a new Molecule containing only the largest connected component.
     fn largest_fragment(self) -> Molecule {
+        self.largest_fragment_with_indices().0
+    }
+
+    /// The largest connected component and the index in it of each atom of `self`.
+    fn largest_fragment_with_indices(self) -> (Molecule, Vec<Option<NodeIndex>>) {
         use petgraph::visit::EdgeRef;
         let n = self.graph.node_count();
         // BFS to find connected components
@@ -328,7 +349,7 @@ impl Molecule {
                 new_mol.graph.add_edge(na, nb, edge.weight().clone());
             }
         }
-        new_mol
+        (new_mol, old_to_new)
     }
 
     /// Add an atom node to the graph, returning its index.
@@ -562,14 +583,81 @@ pub fn min_path_excluding2(
     None
 }
 
-/// Check if an atom is in any ring (has an alternative path of length ≤ 8 through any neighbor).
+/// Whether an atom belongs to a ring of any size.
 pub fn atom_in_ring(mol: &Molecule, atom: petgraph::graph::NodeIndex) -> bool {
-    for nb in mol.graph.neighbors(atom) {
-        if min_path_excluding(mol, nb, atom, atom, 8).is_some() {
+    // It does when a walk that leaves through one neighbour, without coming back
+    // through the atom, reaches another one.
+    let ends: Vec<NodeIndex> = mol.graph.neighbors(atom).collect();
+    let mut visited = vec![false; mol.graph.node_count()];
+    visited[atom.index()] = true;
+    for &start in &ends {
+        if visited[start.index()] {
             return true;
+        }
+        let mut pending = vec![start];
+        visited[start.index()] = true;
+        while let Some(at) = pending.pop() {
+            for next in mol.graph.neighbors(at) {
+                if !std::mem::replace(&mut visited[next.index()], true) {
+                    pending.push(next);
+                }
+            }
         }
     }
     false
+}
+
+/// [`atom_in_ring`] for every atom at once, in linear time.
+pub fn atoms_in_rings(mol: &Molecule) -> Vec<bool> {
+    let n = mol.graph.node_count();
+    let mut depth = vec![usize::MAX; n];
+    let mut parent = vec![usize::MAX; n];
+    let mut order = Vec::with_capacity(n);
+    for root in 0..n {
+        if depth[root] != usize::MAX {
+            continue;
+        }
+        let mut pending = vec![(root, usize::MAX)];
+        while let Some((atom, from)) = pending.pop() {
+            if depth[atom] != usize::MAX {
+                continue;
+            }
+            depth[atom] = if from == usize::MAX {
+                0
+            } else {
+                depth[from] + 1
+            };
+            parent[atom] = from;
+            order.push(atom);
+            for next in mol.graph.neighbors(NodeIndex::new(atom)) {
+                if depth[next.index()] == usize::MAX {
+                    pending.push((next.index(), atom));
+                }
+            }
+        }
+    }
+    // Every bond outside the depth-first tree closes a ring over the tree path
+    // between its ends, and one end is an ancestor of the other.
+    let mut closures = vec![0i64; n];
+    for edge in mol.graph.edge_references() {
+        let (a, b) = (edge.source().index(), edge.target().index());
+        if parent[a] != b && parent[b] != a {
+            let (low, high) = if depth[a] > depth[b] { (a, b) } else { (b, a) };
+            closures[low] += 1;
+            closures[high] -= 1;
+        }
+    }
+    let mut in_ring = vec![false; n];
+    for &atom in order.iter().rev() {
+        if closures[atom] > 0 {
+            in_ring[atom] = true;
+            in_ring[parent[atom]] = true;
+        }
+        if parent[atom] != usize::MAX {
+            closures[parent[atom]] += closures[atom];
+        }
+    }
+    in_ring
 }
 
 /// Check if a bond (edge between a and b) is in a ring of exactly the given size.

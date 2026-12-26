@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::graph::{BondOrder, BondStereo, ChiralType, Molecule};
+use crate::graph::{BondOrder, BondStereo, ChiralType, Isotopes, Molecule};
 use crate::stereo::highest_priority_substituent;
 use petgraph::graph::NodeIndex;
 
@@ -89,9 +89,9 @@ impl Marks {
         }
     }
 
-    pub fn apply(&self, mol: &mut Molecule) {
+    pub fn apply(&self, mol: &mut Molecule, isotopes: &Isotopes) {
         self.apply_chirality(mol);
-        self.apply_double_bonds(mol);
+        self.apply_double_bonds(mol, isotopes);
     }
 
     /// Restate each chiral tag for the order the bonds were added in.
@@ -145,7 +145,23 @@ impl Marks {
     }
 
     /// Give each double bond with a marked substituent on both ends its E or Z.
-    fn apply_double_bonds(&self, mol: &mut Molecule) {
+    ///
+    /// A bond with two equal substituents on one end has neither.
+    fn apply_double_bonds(&self, mol: &mut Molecule, isotopes: &Isotopes) {
+        if self.directions.is_empty() {
+            return;
+        }
+        let classes = crate::canonical_smiles::symmetry_classes(mol, isotopes);
+        let equal_substituents = |mol: &Molecule, end: usize, partner: usize| {
+            let others: Vec<usize> = mol
+                .graph
+                .neighbors(NodeIndex::new(end))
+                .map(NodeIndex::index)
+                .filter(|&n| n != partner)
+                .collect();
+            matches!(others[..], [x, y] if classes[x] == classes[y])
+                && !self.has_stereo(mol, end, partner)
+        };
         // A marked neighbour of `end`, and whether it lies above it.
         let side = |end: usize, partner: usize| {
             self.directions.iter().find_map(|&(first, second, rising)| {
@@ -170,6 +186,9 @@ impl Marks {
             let (Some((near, near_up)), Some((far, far_up))) = (side(a, b), side(b, a)) else {
                 continue;
             };
+            if equal_substituents(mol, a, b) || equal_substituents(mol, b, a) {
+                continue;
+            }
             // E and Z compare the substituents of highest CIP priority.
             let together = (near_up == far_up)
                 ^ (highest_priority_substituent(mol, a, b) != Some(near))
@@ -180,5 +199,32 @@ impl Marks {
                 BondStereo::E
             };
         }
+    }
+
+    /// Whether the substituents of `end`, leaving out `partner`, hold stereochemistry
+    /// of their own, which can tell apart two that are otherwise equal.
+    fn has_stereo(&self, mol: &Molecule, end: usize, partner: usize) -> bool {
+        let mut seen = vec![false; mol.graph.node_count()];
+        seen[end] = true;
+        seen[partner] = true;
+        let mut pending: Vec<NodeIndex> = mol
+            .graph
+            .neighbors(NodeIndex::new(end))
+            .filter(|n| n.index() != partner)
+            .collect();
+        while let Some(atom) = pending.pop() {
+            if std::mem::replace(&mut seen[atom.index()], true) {
+                continue;
+            }
+            let marked = self
+                .directions
+                .iter()
+                .any(|&(x, y, _)| [x, y].contains(&atom.index()) && ![x, y].contains(&end));
+            if marked || mol.graph[atom].chiral_tag != ChiralType::Unspecified {
+                return true;
+            }
+            pending.extend(mol.graph.neighbors(atom));
+        }
+        false
     }
 }

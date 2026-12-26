@@ -421,6 +421,7 @@ pub(super) fn prediction(shift: f64, label: &str, confidence: f64) -> Prediction
 /// Additivity model bound to one molecule with perceived aromaticity.
 pub(super) struct Additivity<'a> {
     pub(super) mol: &'a Molecule,
+    ranks: Vec<u64>,
     /// Smallest rings, as atom indices in cyclic order.
     pub(super) rings: Vec<Vec<usize>>,
     /// Whether the solvent accepts hydrogen bonds.
@@ -434,9 +435,17 @@ impl<'a> Additivity<'a> {
             .into_iter()
             .map(|ring| ring.atoms)
             .collect();
-        rings.sort_by_key(Vec::len);
+        // Where a rule takes the first of several atoms or rings, the choice must
+        // not depend on the order in which the SMILES lists them.
+        let ranks = sci_form_core::canonical_smiles::canonical_ranks(mol);
+        rings.sort_by_cached_key(|ring| {
+            let mut members: Vec<u64> = ring.iter().map(|&a| ranks[a]).collect();
+            members.sort_unstable();
+            (ring.len(), members)
+        });
         Self {
             mol,
+            ranks,
             rings,
             accepting: false,
         }
@@ -451,10 +460,14 @@ impl<'a> Additivity<'a> {
     }
 
     pub(super) fn heavy_neighbors(&self, atom: NodeIndex) -> impl Iterator<Item = NodeIndex> + '_ {
-        self.mol
+        let mut found: Vec<NodeIndex> = self
+            .mol
             .graph
             .neighbors(atom)
             .filter(|&n| self.element(n) != 1)
+            .collect();
+        found.sort_by_key(|n| self.ranks[n.index()]);
+        found.into_iter()
     }
 
     pub(super) fn heavy_degree(&self, atom: NodeIndex) -> usize {
@@ -474,7 +487,8 @@ impl<'a> Additivity<'a> {
 
     /// Neighbours reached through a bond of the given order.
     pub(super) fn bonded(&self, atom: NodeIndex, order: BondOrder) -> Vec<NodeIndex> {
-        self.mol
+        let mut found: Vec<NodeIndex> = self
+            .mol
             .graph
             .edges(atom)
             .filter(|e| e.weight().order == order)
@@ -485,7 +499,9 @@ impl<'a> Additivity<'a> {
                     e.source()
                 }
             })
-            .collect()
+            .collect();
+        found.sort_by_key(|n| self.ranks[n.index()]);
+        found
     }
 
     pub(super) fn doubly_bonded_chalcogen(&self, atom: NodeIndex) -> Option<NodeIndex> {
@@ -1026,10 +1042,13 @@ impl<'a> Additivity<'a> {
 
     /// The heteroatom that gives two electrons to a five-membered ring.
     pub(super) fn donor(&self, ring: &[usize]) -> Option<NodeIndex> {
-        ring.iter().map(|&a| NodeIndex::new(a)).find(|&a| {
-            matches!(self.element(a), 8 | 16 | 34)
-                || (self.element(a) == 7 && self.mol.graph.neighbors(a).count() == 3)
-        })
+        ring.iter()
+            .map(|&a| NodeIndex::new(a))
+            .filter(|&a| {
+                matches!(self.element(a), 8 | 16 | 34)
+                    || (self.element(a) == 7 && self.mol.graph.neighbors(a).count() == 3)
+            })
+            .min_by_key(|a| self.ranks[a.index()])
     }
 
     /// Substituents on a ring atom, with a flag for ring fusion.

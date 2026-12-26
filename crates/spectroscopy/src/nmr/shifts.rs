@@ -534,6 +534,28 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shifts_do_not_depend_on_the_order_of_the_smiles() {
+        for (a, b) in [
+            ("c1coc(=O)[nH]1", "O=c1[nH]cco1"),
+            ("O=C1NCCCCC1N", "NC1CCCCNC1=O"),
+            ("C1N(C(OC1)=O)C=C", "C=CN1CCOC1=O"),
+            ("S1C(NC(=C1)C)=S", "Cc1csc(=S)[nH]1"),
+        ] {
+            let [x, y] = [a, b].map(|smiles| {
+                let result = predict_chemical_shifts(&Molecule::from_smiles(smiles).unwrap());
+                [result.c_shifts, result.h_shifts].map(|shifts| {
+                    let mut values: Vec<f64> = shifts.iter().map(|s| s.shift_ppm).collect();
+                    values.sort_by(f64::total_cmp);
+                    values
+                })
+            });
+            for (x, y) in x.iter().flatten().zip(y.iter().flatten()) {
+                assert!((x - y).abs() < 1e-9, "{a}: {x} vs {b}: {y}");
+            }
+        }
+    }
+
+    #[test]
     fn test_ethanol_h_shifts() {
         let mol = Molecule::from_smiles("CCO").unwrap();
         let result = predict_chemical_shifts(&mol);

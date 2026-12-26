@@ -607,6 +607,9 @@ pub fn compute_stda_uvvis_spectrum(
 }
 
 /// Build an exploratory UV-Vis-like spectrum from low-cost EHT occupied→virtual transitions.
+///
+/// The intensities are products of orbital coefficients, which change when the
+/// molecule is rotated. [`compute_eht_uv_vis_spectrum`] uses oscillator strengths.
 pub fn compute_uv_vis_like_spectrum(
     eht_result: &crate::eht::EhtResult,
     sigma: f64,
@@ -614,12 +617,6 @@ pub fn compute_uv_vis_like_spectrum(
     e_max: f64,
     n_points: usize,
 ) -> UvVisSpectrum {
-    let n_points = n_points.max(2);
-    let span = (e_max - e_min).max(1e-6);
-    let step = span / (n_points as f64 - 1.0);
-    let energies_ev: Vec<f64> = (0..n_points).map(|i| e_min + step * i as f64).collect();
-    let mut intensities = vec![0.0; n_points];
-
     let mut peaks = Vec::new();
     for occ in 0..=eht_result.homo_index {
         for virt in eht_result.lumo_index..eht_result.energies.len() {
@@ -627,37 +624,83 @@ pub fn compute_uv_vis_like_spectrum(
             if delta_e <= 1e-6 {
                 continue;
             }
-
-            let mut overlap_strength = 0.0;
-            for ao in 0..eht_result.coefficients.len() {
-                overlap_strength +=
-                    (eht_result.coefficients[ao][occ] * eht_result.coefficients[ao][virt]).abs();
-            }
-
-            let intensity = overlap_strength * overlap_strength;
-            if intensity <= 1e-12 {
-                continue;
-            }
-
+            let overlap_strength: f64 = eht_result
+                .coefficients
+                .iter()
+                .map(|row| (row[occ] * row[virt]).abs())
+                .sum();
             peaks.push(UvVisPeak {
                 energy_ev: delta_e,
-                wavelength_nm: 1239.841984 / delta_e,
-                intensity,
+                wavelength_nm: EV_TO_NM / delta_e,
+                intensity: overlap_strength * overlap_strength,
                 from_mo: occ,
                 to_mo: virt,
             });
-
-            for (idx, e) in energies_ev.iter().enumerate() {
-                intensities[idx] += intensity * gaussian(*e, delta_e, sigma);
-            }
         }
     }
+    uv_vis_from_peaks(
+        peaks,
+        [sigma, e_min, e_max],
+        n_points,
+        "Exploratory UV-Vis-like spectrum from EHT MO energy differences and coefficient-overlap intensity proxy.",
+    )
+}
 
-    peaks.sort_by(|a, b| {
-        b.intensity
-            .partial_cmp(&a.intensity)
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+/// Exploratory UV-Vis spectrum: every occupied→virtual EHT transition, with its
+/// oscillator strength as intensity.
+///
+/// `positions` are in Å; `sigma`, `e_min` and `e_max` in eV.
+///
+/// # Errors
+///
+/// As [`collect_stda_excitations`].
+pub fn compute_eht_uv_vis_spectrum(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    sigma: f64,
+    e_min: f64,
+    e_max: f64,
+    n_points: usize,
+) -> Result<UvVisSpectrum, String> {
+    let peaks = collect_stda_excitations(elements, positions, f64::INFINITY)?
+        .into_iter()
+        .map(|excitation| UvVisPeak {
+            energy_ev: excitation.energy_ev,
+            wavelength_nm: excitation.wavelength_nm,
+            intensity: excitation.oscillator_strength,
+            from_mo: excitation.from_mo,
+            to_mo: excitation.to_mo,
+        })
+        .collect();
+    Ok(uv_vis_from_peaks(
+        peaks,
+        [sigma, e_min, e_max],
+        n_points,
+        "Exploratory UV-Vis spectrum from EHT MO energy differences and oscillator strengths.",
+    ))
+}
+
+/// Broaden the peaks on a grid and keep the strongest ones.
+fn uv_vis_from_peaks(
+    mut peaks: Vec<UvVisPeak>,
+    [sigma, e_min, e_max]: [f64; 3],
+    n_points: usize,
+    note: &str,
+) -> UvVisSpectrum {
+    let n_points = n_points.max(2);
+    let step = (e_max - e_min).max(1e-6) / (n_points as f64 - 1.0);
+    let energies_ev: Vec<f64> = (0..n_points).map(|i| e_min + step * i as f64).collect();
+    peaks.retain(|peak| peak.intensity > 1e-12);
+    let intensities = energies_ev
+        .iter()
+        .map(|&e| {
+            peaks
+                .iter()
+                .map(|peak| peak.intensity * gaussian(e, peak.energy_ev, sigma))
+                .sum()
+        })
+        .collect();
+    peaks.sort_by(|a, b| b.intensity.total_cmp(&a.intensity));
     peaks.truncate(24); // the strongest ones
 
     UvVisSpectrum {
@@ -666,7 +709,7 @@ pub fn compute_uv_vis_like_spectrum(
         peaks,
         sigma,
         notes: vec![
-            "Exploratory UV-Vis-like spectrum from EHT MO energy differences and coefficient-overlap intensity proxy.".to_string(),
+            note.to_string(),
             "This is a qualitative visualization aid, not a calibrated excited-state method (no CI/TDDFT).".to_string(),
         ],
     }
@@ -1026,6 +1069,28 @@ mod tests {
             .collect();
         all.sort_by(|a, b| b.total_cmp(a));
         assert!((spectrum.peaks[23].intensity - all[23]).abs() < 1e-12);
+    }
+
+    #[test]
+    fn uv_vis_does_not_depend_on_the_orientation() {
+        let conformer = crate::embed("NC=O", 42);
+        let positions: Vec<[f64; 3]> = conformer
+            .coords
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        let rotation = nalgebra::Rotation3::from_euler_angles(0.4, -1.1, 2.3);
+        let turned: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|&p| (rotation * nalgebra::Vector3::from(p)).into())
+            .collect();
+        let [a, b] = [&positions, &turned].map(|p| {
+            compute_eht_uv_vis_spectrum(&conformer.elements, p, 0.3, 0.0, 40.0, 80).unwrap()
+        });
+        assert!(a.intensities.iter().any(|&i| i > 0.1));
+        for (x, y) in a.intensities.iter().zip(&b.intensities) {
+            assert!((x - y).abs() < 1e-8, "{x} vs {y}");
+        }
     }
 
     #[test]

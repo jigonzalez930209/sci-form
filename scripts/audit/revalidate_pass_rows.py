@@ -357,7 +357,7 @@ def check_cli(command: str, output: str) -> tuple[bool, str]:
             _close(float(text), 20.23, 1e-9)
         elif command == "tanimoto":
             value = json.loads(text)
-            _close(value["tanimoto"], 0.333333, 1e-6)
+            _close(value["tanimoto"], 0.272727, 1e-6)
         else:
             value = json.loads(text)
             checker = CLI_VALUE_CHECKS.get(command)

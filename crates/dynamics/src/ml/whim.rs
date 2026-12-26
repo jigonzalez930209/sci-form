@@ -18,7 +18,7 @@ pub struct WhimDescriptors {
     pub lambda: [f64; 3],
     /// Directional shape: ν_i = λ_i / (λ1 + λ2 + λ3).
     pub nu: [f64; 3],
-    /// Directional symmetry: γ_i (third moment / λ_i^1.5).
+    /// Directional asymmetry: γ_i = |third moment| / λ_i^1.5, 0 when symmetric.
     pub gamma: [f64; 3],
     /// Directional kurtosis: η_i (fourth moment / λ_i^2).
     pub eta: [f64; 3],
@@ -229,7 +229,8 @@ pub fn compute_whim(
         m3 /= w_sum;
         m4 /= w_sum;
 
-        gamma[axis] = m3 / lam.powf(1.5);
+        // The direction of a principal axis is arbitrary, and with it the sign.
+        gamma[axis] = m3.abs() / lam.powf(1.5);
         eta[axis] = m4 / (lam * lam);
     }
 
@@ -449,6 +450,18 @@ mod tests {
         let prolate = anisotropy([1.0, 1.0, 2.0]);
         assert!(prolate > 0.1);
         assert!((prolate - anisotropy([5.0, 5.0, 10.0])).abs() < 1e-9);
+    }
+
+    #[test]
+    fn asymmetry_does_not_depend_on_the_orientation() {
+        let positions = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [3.0, 0.5, 0.0]];
+        let turned = positions.map(|p: [f64; 3]| [-p[0], -p[1], p[2]]);
+        let [a, b] =
+            [positions, turned].map(|p| compute_whim(&[6; 3], &p, WhimWeighting::Unit).gamma);
+        assert!(a[0] > 0.1);
+        for (x, y) in a.iter().zip(b) {
+            assert!((x - y).abs() < 1e-9);
+        }
     }
 
     #[test]

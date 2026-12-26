@@ -109,7 +109,7 @@ An exploratory spectral helper is available via:
 
 - `compute_uv_vis_spectrum(elements, positions, sigma, e_min, e_max, n_points)`
 
-This output is generated from occupied→virtual EHT MO energy differences with a coefficient-overlap intensity proxy and Gaussian broadening.
+This output is generated from occupied→virtual EHT MO energy differences with oscillator strengths as intensities and Gaussian broadening.
 
 Limits:
 

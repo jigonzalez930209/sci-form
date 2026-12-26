@@ -18,6 +18,7 @@
 //! is the convenience wrapper that also keeps only the largest connected
 //! fragment.
 
+use crate::canonical_smiles::element_symbol;
 use crate::graph::{
     Atom, Bond, BondOrder, BondStereo, ChiralType, Hybridization, Isotopes, Molecule,
 };
@@ -75,6 +76,8 @@ pub struct SmilesParser<'a> {
     rings: HashMap<u32, (NodeIndex, BondOrder, bool)>,
     marks: marks::Marks,
     isotopes: Isotopes,
+    /// Atoms written in lowercase without brackets, and where.
+    lowercase: Vec<(NodeIndex, usize)>,
     mol: &'a mut Molecule,
 }
 
@@ -87,6 +90,7 @@ impl<'a> SmilesParser<'a> {
             rings: HashMap::new(),
             marks: marks::Marks::default(),
             isotopes: Isotopes::new(),
+            lowercase: Vec::new(),
             mol,
         }
     }
@@ -101,6 +105,9 @@ impl<'a> SmilesParser<'a> {
     /// Returns `Err` with a human-readable message on invalid input.
     pub fn parse(&mut self) -> Result<(), String> {
         self.parse_chain(None)?;
+        if self.pos < self.input.len() {
+            return Err(self.error_here("a '(' before this ')'"));
+        }
         if !self.rings.is_empty() {
             let mut open: Vec<u32> = self.rings.keys().copied().collect();
             open.sort_unstable();
@@ -112,10 +119,29 @@ impl<'a> SmilesParser<'a> {
                     .join(", ")
             ));
         }
+        self.check_aromatic_atoms()?;
         // After parsing, add implicit hydrogens
         self.add_implicit_hydrogens();
         crate::rings::sanitize(self.mol);
-        self.marks.apply(self.mol);
+        self.marks.apply(self.mol, &self.isotopes);
+        Ok(())
+    }
+
+    /// Lowercase atoms belong in rings. Outside of one they are most often an
+    /// element that needs brackets, such as tin written `Sn`.
+    fn check_aromatic_atoms(&self) -> Result<(), String> {
+        if self.lowercase.is_empty() {
+            return Ok(());
+        }
+        let in_ring = crate::graph::atoms_in_rings(self.mol);
+        for &(atom, position) in &self.lowercase {
+            if !in_ring[atom.index()] {
+                return Err(format!(
+                    "Aromatic atom '{}' at position {position} is not in a ring; elements other than B, C, N, O, P, S, F, Cl, Br and I need brackets, such as [Sn]",
+                    self.input[position] as char
+                ));
+            }
+        }
         Ok(())
     }
 
@@ -152,6 +178,10 @@ impl<'a> SmilesParser<'a> {
         // The `/` (`true`) or `\\` written before the next atom.
         let mut prev_mark = None::<bool>;
         let mut prev_bond_explicit = false;
+        // Whether this chain, or its fragment after a `.`, has an atom yet.
+        let mut started = false;
+        // Whether a bond symbol still waits for its atom.
+        let mut bond_open = false;
 
         let get_bond_order = |m: &Molecule,
                               prev: NodeIndex,
@@ -174,6 +204,18 @@ impl<'a> SmilesParser<'a> {
             let c = self
                 .peek()
                 .ok_or_else(|| "Unexpected end of SMILES input".to_string())?;
+            let bond = matches!(c, b'-' | b'=' | b'#' | b':' | b'/' | b'\\');
+            let needs_atom = match c {
+                // A stray `)` is reported by `parse`.
+                b')' if prev_node.is_none() && !started => false,
+                b'(' | b')' | b'.' => !started || bond_open,
+                b'%' | b'0'..=b'9' => !started,
+                _ => bond && (prev_node.is_none() || bond_open),
+            };
+            if needs_atom {
+                return Err(self.error_here("an atom"));
+            }
+            bond_open = bond;
             match c {
                 b'(' => {
                     self.advance();
@@ -211,6 +253,7 @@ impl<'a> SmilesParser<'a> {
                     // Disconnected fragment separator — no bond between previous and next atom
                     self.advance();
                     prev_node = None;
+                    started = false;
                     prev_bond_order = BondOrder::Single;
                     prev_mark = None;
                     prev_bond_explicit = false;
@@ -245,6 +288,11 @@ impl<'a> SmilesParser<'a> {
                     if let Some(prev) = prev_node {
                         if let Some((target, order, order_explicit)) = self.rings.remove(&ring_num)
                         {
+                            if prev == target || self.mol.graph.contains_edge(prev, target) {
+                                return Err(format!(
+                                    "Ring closure {ring_num} joins an atom to itself or to one it is already bonded to"
+                                ));
+                            }
                             let mut final_order = if prev_bond_order != BondOrder::Single {
                                 prev_bond_order
                             } else {
@@ -296,6 +344,7 @@ impl<'a> SmilesParser<'a> {
                     let hydrogen = self.mol.graph[node].explicit_h == 1;
                     self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
+                    started = true;
                     prev_bond_order = BondOrder::Single;
                     prev_mark = None;
                     prev_bond_explicit = false;
@@ -322,12 +371,16 @@ impl<'a> SmilesParser<'a> {
                     let hydrogen = self.mol.graph[node].explicit_h == 1;
                     self.marks.atom(prev_node, node, hydrogen, prev_mark);
                     prev_node = Some(node);
+                    started = true;
                     prev_bond_order = BondOrder::Single;
                     prev_mark = None;
                     prev_bond_explicit = false;
                 }
                 _ => return Err(format!("Unexpected character: {}", c as char)),
             }
+        }
+        if bond_open || (!started && !self.input.is_empty()) {
+            return Err(self.error_here("an atom"));
         }
         Ok(())
     }
@@ -337,27 +390,19 @@ impl<'a> SmilesParser<'a> {
         let c = self
             .peek()
             .ok_or_else(|| "Unexpected end of SMILES input".to_string())?;
+        let position = self.pos;
         self.advance();
         elem_str.push(c as char);
         if let Some(nc) = self.peek() {
-            if nc.is_ascii_lowercase()
-                && (c == b'C' && (nc == b'l' || nc == b'u' || nc == b'o' || nc == b'r')
-                    || c == b'B' && nc == b'r')
-            {
+            // `Co` and `Cu` are a carbon and an aromatic atom: metals need brackets.
+            if matches!((c, nc), (b'C', b'l') | (b'B', b'r')) {
                 elem_str.push(nc as char);
                 self.advance();
             }
         }
 
-        // Handle aromatic
-        let mut aromatic = false;
-        if elem_str
-            .chars()
-            .next()
-            .ok_or_else(|| "empty atom: expected an element symbol".to_string())?
-            .is_lowercase()
-        {
-            aromatic = true;
+        let aromatic = matches!(c, b'b' | b'c' | b'n' | b'o' | b'p' | b's');
+        if aromatic {
             elem_str = elem_str.to_uppercase();
         }
 
@@ -391,7 +436,11 @@ impl<'a> SmilesParser<'a> {
             no_implicit_h: false,
         };
 
-        Ok(self.mol.add_atom(atom))
+        let node = self.mol.add_atom(atom);
+        if aromatic {
+            self.lowercase.push((node, position));
+        }
+        Ok(node)
     }
 
     fn parse_bracket_atom(&mut self) -> Result<NodeIndex, String> {
@@ -442,105 +491,22 @@ impl<'a> SmilesParser<'a> {
             })?
             .is_lowercase()
         {
+            if !matches!(
+                elem_str.as_str(),
+                "b" | "c" | "n" | "o" | "p" | "s" | "se" | "as" | "te"
+            ) {
+                return Err(format!("Unknown aromatic element: {elem_str}"));
+            }
             aromatic = true;
             elem_str = elem_str.to_uppercase();
         }
 
-        let element: u8 = match elem_str.as_str() {
-            "H" => 1,
-            "HE" | "He" => 2,
-            "LI" | "Li" => 3,
-            "BE" | "Be" => 4,
-            "B" => 5,
-            "C" => 6,
-            "N" => 7,
-            "O" => 8,
-            "F" => 9,
-            "NE" | "Ne" => 10,
-            "NA" | "Na" => 11,
-            "MG" | "Mg" => 12,
-            "AL" | "Al" => 13,
-            "SI" | "Si" => 14,
-            "P" => 15,
-            "S" => 16,
-            "CL" | "Cl" => 17,
-            "AR" | "Ar" => 18,
-            "K" => 19,
-            "CA" | "Ca" => 20,
-            "SC" | "Sc" => 21,
-            "TI" | "Ti" => 22,
-            "V" => 23,
-            "CR" | "Cr" => 24,
-            "MN" | "Mn" => 25,
-            "FE" | "Fe" => 26,
-            "CO" | "Co" => 27,
-            "NI" | "Ni" => 28,
-            "CU" | "Cu" => 29,
-            "ZN" | "Zn" => 30,
-            "GA" | "Ga" => 31,
-            "GE" | "Ge" => 32,
-            "AS" | "As" => 33,
-            "SE" | "Se" => 34,
-            "BR" | "Br" => 35,
-            "KR" | "Kr" => 36,
-            "RB" | "Rb" => 37,
-            "SR" | "Sr" => 38,
-            "Y" => 39,
-            "TC" | "Tc" => 43,
-            "ZR" | "Zr" => 40,
-            "NB" | "Nb" => 41,
-            "MO" | "Mo" => 42,
-            "RU" | "Ru" => 44,
-            "RH" | "Rh" => 45,
-            "PD" | "Pd" => 46,
-            "AG" | "Ag" => 47,
-            "CD" | "Cd" => 48,
-            "IN" | "In" => 49,
-            "SN" | "Sn" => 50,
-            "SB" | "Sb" => 51,
-            "TE" | "Te" => 52,
-            "I" => 53,
-            "XE" | "Xe" => 54,
-            "CS" | "Cs" => 55,
-            "BA" | "Ba" => 56,
-            "LA" | "La" => 57,
-            "CE" | "Ce" => 58,
-            "PR" | "Pr" => 59,
-            "ND" | "Nd" => 60,
-            "PM" | "Pm" => 61,
-            "SM" | "Sm" => 62,
-            "EU" | "Eu" => 63,
-            "GD" | "Gd" => 64,
-            "TB" | "Tb" => 65,
-            "DY" | "Dy" => 66,
-            "HO" | "Ho" => 67,
-            "ER" | "Er" => 68,
-            "TM" | "Tm" => 69,
-            "YB" | "Yb" => 70,
-            "LU" | "Lu" => 71,
-            "HF" | "Hf" => 72,
-            "TA" | "Ta" => 73,
-            "W" => 74,
-            "RE" | "Re" => 75,
-            "OS" | "Os" => 76,
-            "IR" | "Ir" => 77,
-            "PT" | "Pt" => 78,
-            "AU" | "Au" => 79,
-            "HG" | "Hg" => 80,
-            "TL" | "Tl" => 81,
-            "PB" | "Pb" => 82,
-            "BI" | "Bi" => 83,
-            "FR" | "Fr" => 87,
-            "RA" | "Ra" => 88,
-            "AC" | "Ac" => 89,
-            "TH" | "Th" => 90,
-            "PA" | "Pa" => 91,
-            "U" => 92,
-            "NP" | "Np" => 93,
-            "PU" | "Pu" => 94,
-            "AM" | "Am" => 95,
-            "*" => 0,
-            _ => return Err(format!("Unknown bracket element: {}", elem_str)),
+        let element = if elem_str == "*" {
+            0
+        } else {
+            (1..=118)
+                .find(|&z| element_symbol(z).eq_ignore_ascii_case(&elem_str))
+                .ok_or_else(|| format!("Unknown bracket element: {elem_str}"))?
         };
 
         // Chirality
@@ -625,11 +591,12 @@ impl<'a> SmilesParser<'a> {
             position: Vector3::zeros(),
             charge: charge as f32,
             formal_charge: charge,
-            hybridization: if aromatic {
-                Hybridization::SP2
-            } else {
-                Hybridization::SP3
-            }, // Simplification
+            hybridization: match element {
+                // As the hydrogens that SMILES leaves implicit.
+                1 => Hybridization::Unknown,
+                _ if aromatic => Hybridization::SP2,
+                _ => Hybridization::SP3,
+            },
             chiral_tag: chiral,
             explicit_h: h_count,
             no_implicit_h: true,
@@ -655,8 +622,13 @@ impl<'a> SmilesParser<'a> {
                 to_add.push((ni, usize::from(atom.explicit_h)));
                 continue;
             }
-            // The parser marks aromatic (lowercase) atoms as sp².
-            let aromatic = atom.hybridization == Hybridization::SP2;
+            // Lowercase alone does not make an atom aromatic: it needs a neighbour
+            // in the same π system.
+            let aromatic = self
+                .mol
+                .graph
+                .edges(ni)
+                .any(|edge| edge.weight().order == BondOrder::Aromatic);
             let orders = self.mol.graph.edges(ni).map(|edge| edge.weight().order);
             let hydrogens = implicit_hydrogens(atom.element, aromatic, orders);
             to_add.push((ni, hydrogens));
@@ -822,6 +794,111 @@ mod tests {
         assert_eq!(formula("CP(=O)O")[&1], 5); // CH3-PH(=O)-OH
         assert!(!formula("FS(F)(F)(F)(F)F").contains_key(&1));
         assert_eq!(formula("c1ccpcc1")[&1], 5);
+    }
+
+    #[test]
+    fn malformed_strings_are_errors() {
+        // Each of these used to give a molecule: the text after a stray `)`
+        // was dropped, and `Sn` was a sulfur bonded to a nitrogen.
+        for smiles in [
+            ")",
+            "CC)",
+            "CC)CCO",
+            "C#",
+            "=C",
+            "C=",
+            "C(=)C",
+            "C()C",
+            "(C)O",
+            "C(.C)C",
+            "C.",
+            ".C",
+            "C..C",
+            ".",
+            "C==C",
+            "C-=C",
+            "1CC1",
+            "C11",
+            "C1C1",
+            "C12CC12",
+            "C(1CC1)C",
+            "Sn",
+            "CSn",
+            "c1cici1",
+            "C(C#)N",
+            "Nb",
+            "Co",
+            "cc",
+            "c1ccccc1c",
+        ] {
+            assert!(Molecule::from_smiles(smiles).is_err(), "{smiles}");
+        }
+        let error = Molecule::from_smiles("CSn").err().unwrap();
+        assert!(error.contains("'n' at position 2"), "{error}");
+        for smiles in [
+            "C(C.C)C",
+            "C(C)1CC1",
+            "C=1CC=1",
+            "C%12CC%12",
+            "Cc1ncco1",
+            "C/C=C/C",
+            "C.C",
+        ] {
+            Molecule::from_smiles(smiles).unwrap();
+        }
+    }
+
+    #[test]
+    fn equal_substituents_have_no_e_or_z() {
+        let stereo = |smiles: &str| {
+            let mol = Molecule::from_smiles(smiles).unwrap();
+            let marked = mol.graph.edge_weights();
+            marked.filter(|b| b.stereo != BondStereo::None).count()
+        };
+        assert_eq!(stereo("F/C(C)=C(/C)C"), 0);
+        assert_eq!(stereo("F/C(C)=C(/CC)C"), 1);
+        // The two chains differ in their own double bond.
+        assert_eq!(stereo("F/C=C(/C=C/C)\\C=C/C"), 3);
+        assert_eq!(stereo("F/C=C(/[13CH3])C"), 1);
+    }
+
+    #[test]
+    fn a_lone_lowercase_atom_is_not_aromatic() {
+        assert_eq!(formula("C1CcNC1")[&1], 9);
+        assert_eq!(formula("Cc1CCC=C1")[&1], 10);
+    }
+
+    #[test]
+    fn arynes_keep_their_triple_bond() {
+        for smiles in ["c1cc#ccc1", "C1=CC#CC=C1"] {
+            let mol = Molecule::from_smiles(smiles).unwrap();
+            let count = |order| {
+                mol.graph
+                    .edge_weights()
+                    .filter(|b| b.order == order)
+                    .count()
+            };
+            assert_eq!(count(BondOrder::Triple), 1, "{smiles}");
+            assert_eq!(count(BondOrder::Aromatic), 5, "{smiles}");
+        }
+    }
+
+    #[test]
+    fn every_element_can_be_written_in_brackets() {
+        for z in 1..=118 {
+            let mol = Molecule::from_smiles(&format!("[{}]", element_symbol(z))).unwrap();
+            assert_eq!(mol.graph.node_weights().next().unwrap().element, z);
+        }
+        assert!(Molecule::from_smiles("[Xx]").is_err());
+        assert!(Molecule::from_smiles("[fe]").is_err());
+    }
+
+    #[test]
+    fn written_hydrogens_match_implicit_ones() {
+        let mol = Molecule::from_smiles("CO[H]").unwrap();
+        for atom in mol.graph.node_weights().filter(|a| a.element == 1) {
+            assert_eq!(atom.hybridization, Hybridization::Unknown);
+        }
     }
 
     #[test]

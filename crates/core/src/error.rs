@@ -151,11 +151,16 @@ impl From<SciFormError> for String {
 /// Best-effort classification of a legacy message.
 fn classify(message: &str) -> SciFormError {
     let lower = message.to_ascii_lowercase();
-    if message.starts_with("Expected '")
+    if message.starts_with("Expected ") && message.contains(" at position ")
+        || message.starts_with("Expected '")
         || message.starts_with("Unexpected character")
         || message.starts_with("Unexpected end")
         || message.starts_with("Unknown element")
         || message.starts_with("Unknown bracket element")
+        || message.starts_with("Unknown aromatic element")
+        || message.starts_with("Aromatic atom ")
+        || message.starts_with("Ring closure ")
+        || message.starts_with("Unclosed ring closure")
         || message.starts_with("Invalid SMILES")
         || lower.contains("smiles")
         || lower.contains("parse")
@@ -220,6 +225,12 @@ mod tests {
         let error = SciFormError::from("Unexpected end of SMILES input");
         assert!(error.is_parse());
         assert_eq!(error.message(), "Unexpected end of SMILES input");
+        for smiles in [
+            "C(", "CC)O", "C#", "C1C1", "C1CC", "Sn", "[Xx]", "[fe]", "C%1",
+        ] {
+            let message = crate::graph::Molecule::from_smiles(smiles).err().unwrap();
+            assert!(classify(&message).is_parse(), "{message}");
+        }
     }
 
     #[test]

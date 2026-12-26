@@ -231,6 +231,21 @@ fn initial_ranks(mol: &Molecule, isotopes: &Isotopes) -> Vec<u64> {
     dense_ranks(&keys)
 }
 
+/// A rank for every atom that depends on the molecular graph and not on the
+/// order of its atoms. Heavy atoms get different ranks; those that a symmetry of
+/// the graph exchanges are interchangeable in the result.
+pub fn canonical_ranks(mol: &Molecule) -> Vec<u64> {
+    compute_morgan_ranks(mol, &Isotopes::new(), 1)
+        .pop()
+        .unwrap_or_default()
+}
+
+/// Atoms with the same number have the same surroundings in the whole graph,
+/// stereochemistry aside.
+pub(crate) fn symmetry_classes(mol: &Molecule, isotopes: &Isotopes) -> Vec<u64> {
+    refine_to_stability(mol, initial_ranks(mol, isotopes))
+}
+
 fn order_code(order: BondOrder) -> u64 {
     match order {
         BondOrder::Single => 1,
@@ -292,7 +307,7 @@ fn refine_to_stability(mol: &Molecule, mut ranks: Vec<u64>) -> Vec<u64> {
 }
 
 /// Element symbol for common organic atoms.
-fn element_symbol(z: u8) -> &'static str {
+pub(crate) fn element_symbol(z: u8) -> &'static str {
     match z {
         1 => "H",
         2 => "He",

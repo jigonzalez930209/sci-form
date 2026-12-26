@@ -85,7 +85,11 @@ The Extended-Connectivity Fingerprint hashes Morgan-style atom environments:
 
 <SvgDiagram src="/svg/ecfp-tanimoto.svg" alt="ECFP fingerprints and Tanimoto similarity" />
 
-Radius 2 is ECFP4 and radius 3 is ECFP6. Hashes are deterministic and the
+Radius 2 is ECFP4 and radius 3 is ECFP6. The atom invariants (element, degree,
+hydrogens, charge, isotope, ring), the hash and the removal of repeated
+environments are those of RDKit, so the bits are the same as with its
+`GetMorganGenerator(radius, fpSize)` and fingerprints of the two programs can be
+compared directly. Stereochemistry is not included. Hashes are deterministic and the
 output keeps the raw feature hashes alongside the on-bit indices. Tanimoto is
 dimensionless in `[0, 1]`: identical fingerprints give 1, disjoint fingerprints
 give 0, and the metric is symmetric.
@@ -109,6 +113,9 @@ give 0, and the metric is symmetric.
 - TPSA reproduces the Ertl fragment values above for N, O, P and S.
   Empty/malformed SMILES are errors; the raw Rust helper is tolerant and the
   checked variant rejects invalid elements/bonds.
+- ECFP has the bits of RDKit 2026.09.3 for 55,449 of 55,455 molecules of nmrshiftdb2
+  at radius 0, 2, 3 and 6. In the other six a hydrogen is written next to `/` or `\`,
+  and RDKit then keeps it as an atom of its own.
 - ECFP is deterministic for a fixed radius and bit width; Tanimoto is 1 for
   identical molecules and 0 for disjoint fingerprints.
 - `compute_ecfp` and `compute_ecfp_batch` require `0 <= radius <= 100` and

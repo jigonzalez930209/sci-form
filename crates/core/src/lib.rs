@@ -74,8 +74,18 @@ pub fn compute_ecfp(
         ));
     }
     rings::ecfp::validate_ecfp_params(radius, n_bits).map_err(SciFormError::validation)?;
-    let molecule = graph::Molecule::from_smiles(smiles)?;
-    Ok(rings::ecfp::compute_ecfp(&molecule, radius, n_bits))
+    ecfp_with_isotopes(smiles, radius, n_bits)
+}
+
+fn ecfp_with_isotopes(
+    smiles: &str,
+    radius: usize,
+    n_bits: usize,
+) -> Result<rings::ecfp::ECFPFingerprint, SciFormError> {
+    let (molecule, isotopes) = graph::Molecule::from_smiles_isotopes(smiles)?;
+    Ok(rings::ecfp::compute_ecfp_with_isotopes(
+        &molecule, &isotopes, radius, n_bits,
+    ))
 }
 
 /// Compute ECFP fingerprints for a batch of SMILES strings.
@@ -90,9 +100,17 @@ pub fn compute_ecfp_batch(
             "empty SMILES: at least one atom is required (got {smiles:?})"
         )));
     }
-    let molecules: Result<Vec<_>, _> = smiles_list
+    #[cfg(feature = "parallel")]
+    {
+        use rayon::prelude::*;
+        smiles_list
+            .par_iter()
+            .map(|smiles| ecfp_with_isotopes(smiles, radius, n_bits))
+            .collect()
+    }
+    #[cfg(not(feature = "parallel"))]
+    smiles_list
         .iter()
-        .map(|smiles| graph::Molecule::from_smiles(smiles))
-        .collect();
-    Ok(rings::ecfp::compute_ecfp_batch(&molecules?, radius, n_bits))
+        .map(|smiles| ecfp_with_isotopes(smiles, radius, n_bits))
+        .collect()
 }

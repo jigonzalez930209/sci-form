@@ -1,15 +1,17 @@
 //! Extended-Connectivity Fingerprints (ECFP / Morgan fingerprints).
 //!
-//! Implements Rogers & Hahn 2010 circular fingerprints:
-//! 1. Initialize atom invariants (element, degree, H-count, charge, ring)
-//! 2. Iteratively aggregate neighbor identifiers up to a given radius
+//! Circular fingerprints of Rogers & Hahn (2010) with the invariants, the hash and
+//! the removal of repeated environments of RDKit's Morgan fingerprint, so that the
+//! bits are the same as those of its `GetMorganGenerator(radius, fpSize)`:
+//! 1. Hash of each heavy atom: element, degree, hydrogens, charge, ring
+//! 2. Combine it with those of its neighbours, up to a given radius
 //! 3. Fold into a fixed-length bit vector
 
-use crate::graph::{BondOrder, Molecule};
-use petgraph::graph::NodeIndex;
+use crate::graph::{BondOrder, Isotopes, Molecule};
+use petgraph::graph::{EdgeIndex, NodeIndex};
 use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 
 /// An ECFP fingerprint represented as a set of on-bits in a folded bit vector.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,55 +42,120 @@ impl ECFPFingerprint {
     }
 }
 
-/// FNV-1a hash for deterministic fingerprint generation.
-fn fnv1a_hash(data: &[u64]) -> u64 {
-    let mut hash: u64 = 0xcbf29ce484222325; // FNV offset basis
-    for &val in data {
-        let bytes = val.to_le_bytes();
-        for &byte in &bytes {
-            hash ^= byte as u64;
-            hash = hash.wrapping_mul(0x100000001b3); // FNV prime
-        }
-    }
-    hash
+/// `boost::hash_combine` on 32 bits, as RDKit uses it.
+fn hash_combine(seed: u32, value: u32) -> u32 {
+    seed ^ value
+        .wrapping_add(0x9e37_79b9)
+        .wrapping_add(seed << 6)
+        .wrapping_add(seed >> 2)
 }
 
-/// Compute initial atom invariant for ECFP generation.
-///
-/// Encodes: atomic number, degree, H-count, formal charge, ring membership.
-fn atom_invariant(mol: &Molecule, idx: NodeIndex) -> u64 {
-    let atom = &mol.graph[idx];
-    let element = atom.element as u64;
-    let degree = mol.graph.edges(idx).count() as u64;
-    let h_count = mol
-        .graph
-        .neighbors(idx)
-        .filter(|n| mol.graph[*n].element == 1)
-        .count() as u64;
-    let formal_charge = (atom.formal_charge as i64 + 10) as u64; // offset to avoid negative
-    let is_aromatic = mol
-        .graph
-        .edges(idx)
-        .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-    let ring_flag = if crate::graph::atom_in_ring(mol, idx) {
-        1u64
-    } else {
-        0u64
-    };
-    let aromatic_flag = if is_aromatic { 1u64 } else { 0u64 };
+fn hash_all(values: impl IntoIterator<Item = u32>) -> u32 {
+    values.into_iter().fold(0, hash_combine)
+}
 
-    // Combine into a single hash
-    fnv1a_hash(&[
-        element,
-        degree,
-        h_count,
-        formal_charge,
-        ring_flag,
-        aromatic_flag,
-    ])
+/// Difference between the mass of an isotope and the atomic weight of its element,
+/// without the decimals.
+fn mass_difference(element: u8, mass_number: Option<u16>) -> i32 {
+    #[rustfmt::skip]
+    const WEIGHTS: [f64; 118] = [1.008, 4.003, 6.941, 9.012, 10.812, 12.011, 14.007, 15.999, 18.998, 20.18, 22.99, 24.305, 26.982, 28.086, 30.974, 32.067, 35.453, 39.948, 39.098, 40.078, 44.956, 47.867, 50.944, 51.996, 54.938, 55.845, 58.933, 58.693, 63.546, 65.39, 69.723, 72.61, 74.922, 78.96, 79.904, 83.8, 85.468, 87.62, 88.906, 91.224, 92.906, 95.94, 98.0, 101.07, 102.906, 106.42, 107.868, 112.412, 114.818, 118.711, 121.76, 127.6, 126.904, 131.29, 132.905, 137.328, 138.906, 140.116, 140.908, 144.24, 145.0, 150.36, 151.964, 157.25, 158.925, 162.5, 164.93, 167.26, 168.934, 173.04, 174.967, 178.49, 180.948, 183.84, 186.207, 190.23, 192.217, 195.078, 196.967, 200.59, 204.383, 207.2, 208.98, 209.0, 210.0, 222.0, 223.0, 226.0, 227.0, 232.038, 231.036, 238.029, 237.0, 244.0, 243.0, 247.0, 247.0, 251.0, 252.0, 257.0, 258.0, 259.0, 262.0, 267.0, 268.0, 269.0, 270.0, 269.0, 278.0, 281.0, 281.0, 285.0, 284.0, 289.0, 288.0, 293.0, 292.0, 294.0];
+    /// Natural isotopes and common radioactive labels whose mass defect takes the
+    /// difference past an integer: element, mass number, difference.
+    #[rustfmt::skip]
+    const BY_DEFECT: &[(u8, u16, i32)] = &[(1,2,1),(1,3,2),(2,3,0),(6,11,0),(15,32,0),(15,33,1),(21,46,0),(21,47,1),(24,50,-2),(24,51,-1),(24,53,0),(24,54,1),(34,73,-6),(34,74,-5),(34,75,-4),(34,76,-3),(34,77,-2),(34,78,-1),(34,80,0),(34,82,2),(42,92,-4),(42,94,-2),(42,95,-1),(42,97,0),(42,98,1),(42,99,2),(42,100,3),(43,99,0),(45,105,1),(63,151,-1),(63,153,0),(65,149,-10),(71,176,0),(71,177,1),(73,180,-1),(85,211,0),(88,223,-2),(89,225,-1),(92,234,-3),(92,235,-2)];
+    let Some(mass) = mass_number else { return 0 };
+    if let Some(&(.., difference)) = BY_DEFECT.iter().find(|x| (x.0, x.1) == (element, mass)) {
+        return difference;
+    }
+    let weight = WEIGHTS.get(usize::from(element).wrapping_sub(1));
+    weight.map_or(0, |w| (f64::from(mass) - w) as i32)
+}
+
+/// Metals that RDKit lets accept a dative bond.
+fn is_metal(element: u8) -> bool {
+    !matches!(element, 0..=2 | 5..=10 | 14..=18 | 33..=36 | 52..=54 | 85 | 86)
+}
+
+/// Bonds from the lone pair of a neutral atom that already has all its bonds, such as
+/// the nitrogen of an amine on platinum. RDKit gives them a type of their own.
+fn dative_bonds(mol: &Molecule) -> BTreeSet<EdgeIndex> {
+    let mut dative = BTreeSet::new();
+    if !mol.graph.node_weights().any(|a| is_metal(a.element)) {
+        return dative;
+    }
+    let kekule = super::aromaticity::kekulized(mol);
+    let graph = kekule.as_ref().map_or(&mol.graph, |m| &m.graph);
+    let mut accepted = vec![0usize; graph.node_count()];
+    for atom in graph.node_indices() {
+        let data = &graph[atom];
+        // The highest valence of the neutral element with as many electrons.
+        let most = match i32::from(data.element) - i32::from(data.formal_charge) {
+            6 => 4,
+            7 => 3,
+            8 => 2,
+            9 | 17 | 35 => 1,
+            10 | 18 | 36 => 0,
+            15 => 5,
+            16 => 6,
+            _ => continue,
+        };
+        let valence: i32 = graph
+            .edges(atom)
+            .map(|e| match e.weight().order {
+                BondOrder::Double => 2,
+                BondOrder::Triple => 3,
+                _ => 1,
+            })
+            .sum();
+        if is_metal(data.element) || valence <= most {
+            continue;
+        }
+        let metals = graph
+            .edges(atom)
+            .filter(|e| is_metal(graph[e.target()].element));
+        let best = metals.min_by_key(|e| {
+            let metal = e.target();
+            let element = graph[metal].element;
+            (accepted[metal.index()], std::cmp::Reverse(element))
+        });
+        if let Some(bond) = best {
+            accepted[bond.target().index()] += 1;
+            dative.insert(bond.id());
+        }
+    }
+    dative
+}
+
+/// A hydrogen counted on its heavy atom instead of being an atom of its own.
+fn is_implicit(mol: &Molecule, isotopes: &Isotopes, atom: NodeIndex) -> bool {
+    let mut neighbors = mol.graph.neighbors(atom);
+    isotopes.is_implicit_hydrogen(mol, atom)
+        && matches!((neighbors.next(), neighbors.next()), (Some(n), None) if mol.graph[n].element != 1)
+}
+
+/// Hash of element, degree, hydrogens, charge, isotope and ring membership.
+fn atom_invariant(mol: &Molecule, isotopes: &Isotopes, atom: NodeIndex, in_ring: bool) -> u32 {
+    let data = &mol.graph[atom];
+    let neighbors = mol.graph.neighbors(atom);
+    let hydrogens = neighbors.filter(|&n| mol.graph[n].element == 1).count();
+    let mut parts = vec![
+        u32::from(data.element),
+        mol.graph.edges(atom).count() as u32,
+        hydrogens as u32,
+        i32::from(data.formal_charge) as u32,
+        mass_difference(data.element, isotopes.get(atom)) as u32,
+    ];
+    if in_ring {
+        parts.push(1);
+    }
+    hash_all(parts)
 }
 
 /// Compute ECFP fingerprint for a molecule.
+///
+/// The bits are those of RDKit's Morgan fingerprint with its default options.
+/// Like it, stereochemistry is not included. A [`Molecule`] does not know its isotopes:
+/// see [`compute_ecfp_with_isotopes`].
 ///
 /// # Arguments
 /// - `mol`: parsed molecular graph
@@ -98,69 +165,105 @@ fn atom_invariant(mol: &Molecule, idx: NodeIndex) -> u64 {
 /// # Returns
 /// `ECFPFingerprint` with on-bits and raw features.
 pub fn compute_ecfp(mol: &Molecule, radius: usize, n_bits: usize) -> ECFPFingerprint {
-    let n = mol.graph.node_count();
+    compute_ecfp_with_isotopes(mol, &Isotopes::new(), radius, n_bits)
+}
+
+/// [`compute_ecfp`] for a molecule whose atoms carry `isotopes`.
+pub fn compute_ecfp_with_isotopes(
+    mol: &Molecule,
+    isotopes: &Isotopes,
+    radius: usize,
+    n_bits: usize,
+) -> ECFPFingerprint {
     let n_bits = n_bits.max(64);
-
-    // 1. Initialize invariants
-    let mut current_ids: Vec<u64> = (0..n)
-        .map(|i| atom_invariant(mol, NodeIndex::new(i)))
+    let dative = dative_bonds(mol);
+    // RDKit does not count the rings that a dative bond closes.
+    let in_ring = if dative.is_empty() {
+        crate::graph::atoms_in_rings(mol)
+    } else {
+        let mut covalent = mol.clone();
+        covalent
+            .graph
+            .retain_edges(|_, bond| !dative.contains(&bond));
+        crate::graph::atoms_in_rings(&covalent)
+    };
+    let atoms: Vec<NodeIndex> = mol
+        .graph
+        .node_indices()
+        .filter(|&atom| !is_implicit(mol, isotopes, atom))
         .collect();
+    let mut invariants = vec![0u32; mol.graph.node_count()];
+    for &atom in &atoms {
+        invariants[atom.index()] = atom_invariant(mol, isotopes, atom, in_ring[atom.index()]);
+    }
+    let mut features: Vec<u32> = atoms.iter().map(|a| invariants[a.index()]).collect();
 
-    let mut all_features: Vec<u64> = current_ids.clone();
-
-    // 2. Iterative neighborhood aggregation
-    for _r in 0..radius {
-        let mut next_ids = Vec::with_capacity(n);
-
-        for i in 0..n {
-            let node = NodeIndex::new(i);
-
-            // Collect neighbor identifiers with bond info
-            let mut neighbor_data: Vec<u64> = Vec::new();
-            for edge in mol.graph.edges(node) {
-                let neighbor = if edge.source() == node {
-                    edge.target()
-                } else {
-                    edge.source()
-                };
-                let bond_type: u64 = match edge.weight().order {
+    // The bonds that the environment of each atom covers. An environment that covers
+    // the same bonds as an earlier one adds nothing, and its atom stops growing.
+    // Sorted lists.
+    let mut covered: Vec<Vec<usize>> = vec![Vec::new(); mol.graph.node_count()];
+    let mut known: HashSet<Vec<usize>> = HashSet::new();
+    let mut growing = atoms;
+    for layer in 0..radius {
+        // As in RDKit, an atom that no longer grows counts as 0 for its neighbours.
+        let mut next = vec![0u32; invariants.len()];
+        let mut next_covered = covered.clone();
+        let mut environments = Vec::new();
+        for &atom in &growing {
+            let bonds: Vec<_> = mol
+                .graph
+                .edges(atom)
+                .filter(|e| !is_implicit(mol, isotopes, e.target()))
+                .collect();
+            if bonds.is_empty() {
+                continue;
+            }
+            let mut around: Vec<(u32, u32)> = Vec::with_capacity(bonds.len());
+            for bond in bonds {
+                let other = bond.target().index();
+                next_covered[atom.index()].push(bond.id().index());
+                next_covered[atom.index()].extend_from_slice(&covered[other]);
+                // RDKit's numbers for the bond types.
+                let order = match bond.weight().order {
+                    _ if dative.contains(&bond.id()) => 17,
                     BondOrder::Single => 1,
                     BondOrder::Double => 2,
                     BondOrder::Triple => 3,
-                    BondOrder::Aromatic => 4,
+                    BondOrder::Aromatic => 12,
                     BondOrder::Unknown => 0,
                 };
-                // Hash bond_type with neighbor's current ID
-                neighbor_data.push(fnv1a_hash(&[bond_type, current_ids[neighbor.index()]]));
+                around.push((order, invariants[other]));
             }
-
-            // Sort for order independence
-            neighbor_data.sort();
-
-            // Hash: [current_id, sorted_neighbor_hashes...]
-            let mut hash_input = vec![current_ids[i]];
-            hash_input.extend_from_slice(&neighbor_data);
-            let new_id = fnv1a_hash(&hash_input);
-
-            next_ids.push(new_id);
-            all_features.push(new_id);
+            next_covered[atom.index()].sort_unstable();
+            next_covered[atom.index()].dedup();
+            around.sort_unstable();
+            let own = hash_combine(layer as u32, invariants[atom.index()]);
+            let hash = around.into_iter().fold(own, |seed, (order, neighbor)| {
+                hash_combine(seed, hash_all([order, neighbor]))
+            });
+            next[atom.index()] = hash;
+            environments.push((next_covered[atom.index()].clone(), hash, atom));
         }
-
-        current_ids = next_ids;
-    }
-
-    // 3. Fold into bit vector
-    let mut on_bits = BTreeSet::new();
-    for &feature in &all_features {
-        let bit = (feature % n_bits as u64) as usize;
-        on_bits.insert(bit);
+        environments.sort_unstable();
+        growing.clear();
+        for (bonds, hash, atom) in environments {
+            if known.insert(bonds) {
+                features.push(hash);
+                growing.push(atom);
+            }
+        }
+        if growing.is_empty() {
+            break;
+        }
+        invariants = next;
+        covered = next_covered;
     }
 
     ECFPFingerprint {
         n_bits,
-        on_bits,
+        on_bits: features.iter().map(|&f| f as usize % n_bits).collect(),
         radius,
-        raw_features: all_features,
+        raw_features: features.into_iter().map(u64::from).collect(),
     }
 }
 
@@ -264,6 +367,68 @@ mod tests {
     use super::*;
 
     #[test]
+    fn bits_are_those_of_rdkit() {
+        // GetMorganGenerator(radius=2, fpSize=2048)
+        for (smiles, bits) in [
+            ("CCO", vec![80, 222, 294, 807, 1057, 1410]),
+            ("c1ccccc1", vec![389, 1088, 1873]),
+            (
+                "CC(=O)Oc1ccccc1C(=O)O",
+                vec![
+                    389, 456, 650, 695, 807, 909, 1017, 1035, 1047, 1057, 1088, 1199, 1380, 1410,
+                    1447, 1468, 1616, 1729, 1750, 1775, 1873, 1917, 1970, 1991,
+                ],
+            ),
+            (
+                "C[N+](C)(C)CC([O-])=O",
+                vec![
+                    80, 319, 414, 511, 628, 650, 715, 785, 807, 1057, 1226, 1402, 1546, 1592, 1917,
+                ],
+            ),
+        ] {
+            let fp = compute_ecfp(&Molecule::from_smiles(smiles).unwrap(), 2, 2048);
+            assert_eq!(fp.on_bits.into_iter().collect::<Vec<_>>(), bits, "{smiles}");
+        }
+    }
+
+    #[test]
+    fn isotopes_and_dative_bonds_match_rdkit() {
+        for (smiles, bits) in [
+            ("[2H]C", vec![1250, 1264, 1643]),
+            ("[13CH4]", vec![1264]),
+            ("[81Br]C", vec![729, 1057, 1117]),
+            (
+                "[Pt]1(NCCN1(C)C)(Cl)Cl",
+                vec![
+                    80, 195, 200, 511, 562, 598, 657, 667, 775, 1044, 1057, 1152, 1196, 1244, 1484,
+                    1683, 1816, 1996,
+                ],
+            ),
+        ] {
+            let fp = crate::compute_ecfp(smiles, 2, 2048).unwrap();
+            assert_eq!(fp.on_bits.into_iter().collect::<Vec<_>>(), bits, "{smiles}");
+        }
+    }
+
+    #[test]
+    fn ring_membership_matches_the_search_per_atom() {
+        for smiles in [
+            "CCO",
+            "C1CC1CCC1CCCCCCCCCCC1",
+            "c1ccc2ccccc2c1-c1ccccc1",
+            "C1CC2CCC1C2.CC",
+        ] {
+            let mol = Molecule::from_smiles_all(smiles).unwrap();
+            let each: Vec<bool> = mol
+                .graph
+                .node_indices()
+                .map(|a| crate::graph::atom_in_ring(&mol, a))
+                .collect();
+            assert_eq!(crate::graph::atoms_in_rings(&mol), each, "{smiles}");
+        }
+    }
+
+    #[test]
     fn ecfp_params_and_tanimoto_compatibility_are_validated() {
         assert!(validate_ecfp_params(2, 1024).is_ok());
         assert!(validate_ecfp_params(0, 64).is_ok());
@@ -321,11 +486,8 @@ mod tests {
         let fp2 = compute_ecfp(&toluene, 2, 2048);
         let tanimoto = compute_tanimoto(&fp1, &fp2);
 
-        assert!(
-            tanimoto > 0.3,
-            "Benzene-toluene similarity should be >0.3, got {}",
-            tanimoto
-        );
+        // RDKit's value.
+        assert!((tanimoto - 3.0 / 11.0).abs() < 1e-12, "{tanimoto}");
     }
 
     #[test]
@@ -369,15 +531,5 @@ mod tests {
             fp6.raw_features.len() >= fp4.raw_features.len(),
             "ECFP6 should have >= features than ECFP4"
         );
-    }
-
-    #[test]
-    fn test_fnv1a_deterministic() {
-        let a = fnv1a_hash(&[1, 2, 3]);
-        let b = fnv1a_hash(&[1, 2, 3]);
-        assert_eq!(a, b);
-
-        let c = fnv1a_hash(&[3, 2, 1]);
-        assert_ne!(a, c, "Different inputs should produce different hashes");
     }
 }

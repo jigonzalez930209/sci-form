@@ -24,7 +24,7 @@ The eigenvalues $\lambda_1 \geq \lambda_2 \geq \lambda_3$ of $C$ are the WHIM
 $$
 \nu_i = \frac{\lambda_i}{\sum_j \lambda_j},
 \qquad
-\gamma_i = \frac{\mu_{3,i}}{\lambda_i^{3/2}},
+\gamma_i = \frac{|\mu_{3,i}|}{\lambda_i^{3/2}},
 \qquad
 \eta_i = \frac{\mu_{4,i}}{\lambda_i^2},
 $$
@@ -55,7 +55,7 @@ $ sci-form whim "[8,1,1]" "$WATER"
   "eigenvalues": [0.06416193779850124, 0.034186202920713456, 0.0],
   "lambda": [0.06416193779850124, 0.034186202920713456, 0.0],
   "nu": [0.6523960425615413, 0.3476039574384588, 0.0],
-  "gamma": [0.0, -2.462116930662336, 0.0],
+  "gamma": [0.0, 2.462116930662336, 0.0],
   "eta": [8.936011904761907, 7.062019780254124, 0.0],
   "total_spread": 0.09834814071921469,
   "anisotropy": 1.0,
