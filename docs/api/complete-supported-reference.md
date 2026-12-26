@@ -159,7 +159,7 @@ Practical note:
 | `compute_uff_energy` | `compute_uff_energy` | `uff_energy` | `compute_uff_energy` | `uff` | UFF energy evaluation | Universal Force Field |
 | `compute_uff_energy_with_aromatic_heuristics` | `compute_uff_energy_with_aromatic_heuristics` | `uff_energy_with_aromatic_heuristics` | `compute_uff_energy_with_aromatic_heuristics` | – | UFF with aromaticity-informed correction | UFF + aromatic post-correction |
 | `compute_mmff94_energy` | `compute_mmff94_energy` | `mmff94_energy` | `compute_mmff94_energy` | – | Complete MMFF94 energy evaluation | Halgren MMFF94: stretch, bend, stretch-bend, OOP, torsion, vdW, Coulomb |
-| `compute_empirical_pka` | `compute_empirical_pka` | `empirical_pka` | `compute_empirical_pka` | – | Estimate acidic/basic pKa sites | Graph environment + charge heuristics |
+| `compute_empirical_pka` | `compute_empirical_pka` | `empirical_pka` | `compute_empirical_pka` | – | Estimate acidic/basic pKa sites | Hammett and Taft equations |
 | `compute_uff_energy_breakdown` | `compute_uff_energy_breakdown` | – | `compute_uff_energy_breakdown` | `uff-breakdown` | UFF energy split by term type | Bond/angle/torsion/vdw decomposition |
 | `compute_mmff94_energy_breakdown` | `compute_mmff94_energy_breakdown` | – | `compute_mmff94_energy_breakdown` | `mmff94-breakdown` | MMFF94 energy split by term type | bond/angle/stretch_bend/oop/torsion/vdw/electrostatic |
 
@@ -314,6 +314,7 @@ Practical note:
 | `render_bridge::chart_from_json` | `chart_from_json` | – | `chart_from_json` | `chart-from-json` | Chart deserialization | ChartPayload schema |
 | `render_bridge::ChartPayload::validate` | `validate_chart_schema` | – | `validate_chart_schema` | `validate-chart-schema` | Chart schema validation | Series ids, lengths, finiteness |
 | `electrochemistry::compute_pka` | `compute_pka` | – | `compute_pka` / `compute_pka_relative` | `pka` | Solution pKa | Thermodynamic cycle + ALPB |
+| `electrochemistry::compute_calibrated_pka` | `compute_calibrated_pka` | – | `compute_calibrated_pka` | `pka --calibrated` | pKa in water | GFN2-xTB cycle + line per class |
 | `electrochemistry::compute_redox_potential` | `compute_redox_potential` | – | `compute_redox_potential` / `_relative` | `redox` | Redox potential | Thermodynamic cycle + SHE |
 | `epr::compute_epr_hyperfine` | `compute_epr_hyperfine` | – | `compute_epr_hyperfine` | `epr` | Isotropic hyperfine | Fermi contact + UHF |
 | `mp2::compute_mp2_energy` | `compute_mp2_energy` | – | `compute_mp2_energy` | `mp2` | MP2 correlation | Four-index transform |

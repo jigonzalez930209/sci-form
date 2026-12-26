@@ -107,7 +107,6 @@ fn sto2g_coefficients(n: u8, l: u8) -> &'static [(f64, f64); 2] {
 
 //
 
-use num_dual::{DualDVec64, DualNum};
 use std::f64::consts::PI;
 
 // ── STO-3G expansion coefficients ──
@@ -654,83 +653,106 @@ pub fn cart_prim_overlap(
     s
 }
 
-fn overlap_1d_dual(la: u8, lb: u8, pa: &DualDVec64, pb: &DualDVec64, gamma: f64) -> DualDVec64 {
-    type D = DualDVec64;
-    let la = la as usize;
-    let lb = lb as usize;
-    let inv2g = D::from_re(0.5 / gamma);
-    let mut s = vec![vec![D::from_re(0.0); lb + 1]; la + 1];
-    s[0][0] = (D::from_re(gamma).recip()).sqrt() * D::from_re(PI.sqrt());
-    if la == 0 && lb == 0 {
-        return s[0][0].clone();
-    }
-    for i in 0..la {
-        s[i + 1][0] = &(pa * &s[i][0])
-            + if i > 0 {
-                &(&inv2g * &s[i - 1][0]) * D::from_re(i as f64)
+/// Highest powers in a table of one-dimensional overlaps.
+const MAX_POWER_A: usize = 8;
+const MAX_POWER_B: usize = 4;
+type PowerTable = [[f64; MAX_POWER_B + 1]; MAX_POWER_A + 1];
+
+/// One-dimensional overlaps of the powers `0..=la` about A with `0..=lb` about B, by the
+/// recursion of [`overlap_1d`].
+fn overlap_1d_table(la: usize, lb: usize, pa: f64, pb: f64, gamma: f64) -> PowerTable {
+    let inv2g = 0.5 / gamma;
+    let mut s = [[0.0; MAX_POWER_B + 1]; MAX_POWER_A + 1];
+    s[0][0] = (PI / gamma).sqrt();
+    for j in 0..=lb {
+        if j > 0 {
+            let below = if j > 1 {
+                (j - 1) as f64 * s[0][j - 2]
             } else {
-                D::from_re(0.0)
+                0.0
             };
-    }
-    for j in 0..lb {
-        s[0][j + 1] = &(pb * &s[0][j])
-            + if j > 0 {
-                &(&inv2g * &s[0][j - 1]) * D::from_re(j as f64)
-            } else {
-                D::from_re(0.0)
-            };
-        for i in 1..=la {
-            let a = &(pa * &s[i - 1][j + 1]);
-            let b = if i >= 2 {
-                &(&inv2g * &s[i - 2][j + 1]) * D::from_re((i - 1) as f64)
-            } else {
-                D::from_re(0.0)
-            };
-            let c = &(&inv2g * &s[i - 1][j]) * D::from_re((j + 1) as f64);
-            s[i][j + 1] = &(a + b) + c;
+            s[0][j] = pb * s[0][j - 1] + inv2g * below;
+        }
+        for i in 0..la {
+            let mut lower = 0.0;
+            if i > 0 {
+                lower += i as f64 * s[i - 1][j];
+            }
+            if j > 0 {
+                lower += j as f64 * s[i][j - 1];
+            }
+            s[i + 1][j] = pa * s[i][j] + inv2g * lower;
         }
     }
-    s[la][lb].clone()
+    s
 }
 
-fn primitive_overlap_dual(
-    lx_a: u8,
-    ly_a: u8,
-    lz_a: u8,
+/// Powers of x, y and z about A of the overlap, the dipole and the second moments
+/// `xx, xy, yy, xz, yz, zz`.
+const MOMENTS: [[usize; 3]; 10] = [
+    [0, 0, 0],
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+    [2, 0, 0],
+    [1, 1, 0],
+    [0, 2, 0],
+    [1, 0, 1],
+    [0, 1, 1],
+    [0, 0, 2],
+];
+
+/// The first `N` of [`MOMENTS`] between two Cartesian primitives without normalisation, and
+/// their derivatives with respect to A. Only the vector from A to B matters, so the
+/// derivatives with respect to B are the opposite.
+///
+/// A moment about A only raises the power of the first Gaussian, and the derivative of
+/// `x^l exp(-αx²)` with respect to its centre is `2α x^(l+1) - l x^(l-1)` times the exponential.
+fn primitive_moments_gradient<const N: usize>(
+    la: [u8; 3],
     alpha_a: f64,
-    a: &[DualDVec64; 3],
-    lx_b: u8,
-    ly_b: u8,
-    lz_b: u8,
+    a: &[f64; 3],
+    lb: [u8; 3],
     alpha_b: f64,
-    b: &[DualDVec64; 3],
-) -> DualDVec64 {
-    type D = DualDVec64;
+    b: &[f64; 3],
+) -> [(f64, [f64; 3]); N] {
+    let highest = if N > 4 { 2 } else { usize::from(N > 1) };
     let gamma = alpha_a + alpha_b;
-    let mu = alpha_a * alpha_b / gamma;
-    let dx = a[0].clone() - b[0].clone();
-    let dy = a[1].clone() - b[1].clone();
-    let dz = a[2].clone() - b[2].clone();
-    let r2 = &dx * &dx + &dy * &dy + &dz * &dz;
-    let k_ab = (r2 * D::from_re(-mu)).exp();
-    let p = [
-        (D::from_re(alpha_a) * a[0].clone() + D::from_re(alpha_b) * b[0].clone())
-            / D::from_re(gamma),
-        (D::from_re(alpha_a) * a[1].clone() + D::from_re(alpha_b) * b[1].clone())
-            / D::from_re(gamma),
-        (D::from_re(alpha_a) * a[2].clone() + D::from_re(alpha_b) * b[2].clone())
-            / D::from_re(gamma),
-    ];
-    let pa = [&p[0] - &a[0], &p[1] - &a[1], &p[2] - &a[2]];
-    let pb = [&p[0] - &b[0], &p[1] - &b[1], &p[2] - &b[2]];
-    let sx = overlap_1d_dual(lx_a, lx_b, &pa[0], &pb[0], gamma);
-    let sy = overlap_1d_dual(ly_a, ly_b, &pa[1], &pb[1], gamma);
-    let sz = overlap_1d_dual(lz_a, lz_b, &pa[2], &pb[2], gamma);
-    let na = gaussian_norm(lx_a, ly_a, lz_a, alpha_a);
-    let nb = gaussian_norm(lx_b, ly_b, lz_b, alpha_b);
-    D::from_re(na * nb) * k_ab * sx * sy * sz
+    let mut r2 = 0.0;
+    let mut value = [[0.0; 3]; 3];
+    let mut slope = [[0.0; 3]; 3];
+    for k in 0..3 {
+        let (la, lb) = (usize::from(la[k]), usize::from(lb[k]));
+        let ab = a[k] - b[k];
+        r2 += ab * ab;
+        let (pa, pb) = (-alpha_b / gamma * ab, alpha_a / gamma * ab);
+        let s = overlap_1d_table(la + highest + 1, lb, pa, pb, gamma);
+        for m in 0..=highest {
+            let power = la + m;
+            value[k][m] = s[power][lb];
+            slope[k][m] = 2.0 * alpha_a * s[power + 1][lb];
+            if power > 0 {
+                slope[k][m] -= power as f64 * s[power - 1][lb];
+            }
+        }
+    }
+    let decay = (-alpha_a * alpha_b / gamma * r2).exp();
+    std::array::from_fn(|i| {
+        let [x, y, z] = MOMENTS[i];
+        let (vx, vy, vz) = (value[0][x], value[1][y], value[2][z]);
+        (
+            decay * vx * vy * vz,
+            [
+                decay * slope[0][x] * vy * vz,
+                decay * vx * slope[1][y] * vz,
+                decay * vx * vy * slope[2][z],
+            ],
+        )
+    })
 }
 
+/// Derivatives of [`cart_prim_overlap`] with respect to both centres, as
+/// `(A_x, A_y, A_z, B_x, B_y, B_z)`.
 pub fn cart_prim_overlap_gradient(
     lx_a: u8,
     ly_a: u8,
@@ -743,28 +765,23 @@ pub fn cart_prim_overlap_gradient(
     prims_b: &[(f64, f64)],
     pos_b: &[f64; 3],
 ) -> [f64; 6] {
-    type D = DualDVec64;
-    let dim = 6;
-    let a = [
-        D::from_re(pos_a[0]).derivative(dim, 0),
-        D::from_re(pos_a[1]).derivative(dim, 1),
-        D::from_re(pos_a[2]).derivative(dim, 2),
-    ];
-    let b = [
-        D::from_re(pos_b[0]).derivative(dim, 3),
-        D::from_re(pos_b[1]).derivative(dim, 4),
-        D::from_re(pos_b[2]).derivative(dim, 5),
-    ];
-    let mut total = D::from_re(0.0);
-    for &(ar, ca) in prims_a {
-        for &(br, cb) in prims_b {
-            total = &total
-                + &(&primitive_overlap_dual(lx_a, ly_a, lz_a, ar, &a, lx_b, ly_b, lz_b, br, &b)
-                    * D::from_re(ca * cb));
+    let (la, lb) = ([lx_a, ly_a, lz_a], [lx_b, ly_b, lz_b]);
+    let mut out = [0.0; 6];
+    for &(alpha_a, ca) in prims_a {
+        for &(alpha_b, cb) in prims_b {
+            let c = ca
+                * cb
+                * gaussian_norm(lx_a, ly_a, lz_a, alpha_a)
+                * gaussian_norm(lx_b, ly_b, lz_b, alpha_b);
+            let [(_, gradient)] =
+                primitive_moments_gradient(la, alpha_a, pos_a, lb, alpha_b, pos_b);
+            for k in 0..3 {
+                out[k] += c * gradient[k];
+                out[k + 3] -= c * gradient[k];
+            }
         }
     }
-    let eps = total.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
-    std::array::from_fn(|k| eps[(k, 0)])
+    out
 }
 
 fn primitive_overlap(
@@ -1101,149 +1118,14 @@ pub struct StoMultipoleGradient {
     pub overlap_value: f64,
     /// Dipole values.
     pub dipole_value: [f64; 3],
-    /// Raw quadrupole values.
+    /// Traceless quadrupole values.
     pub quadrupole_value: [f64; 6],
     /// ∂overlap/∂(A_x, A_y, A_z, B_x, B_y, B_z).
     pub overlap: [f64; 6],
     /// ∂dipole[k]/∂(A_x, ..., B_z).
     pub dipole: [[f64; 6]; 3],
-    /// ∂quadrupole[c]/∂(A_x, ..., B_z), raw (not yet traceless).
+    /// ∂quadrupole[c]/∂(A_x, ..., B_z), traceless.
     pub quadrupole: [[f64; 6]; 6],
-}
-
-/// Forward-mode dual primitive multipole used by the analytic STO gradient.
-fn primitive_multipole_dual(
-    lx_a: u8,
-    ly_a: u8,
-    lz_a: u8,
-    alpha_a: f64,
-    a: &[DualDVec64; 3],
-    lx_b: u8,
-    ly_b: u8,
-    lz_b: u8,
-    alpha_b: f64,
-    b: &[DualDVec64; 3],
-) -> [DualDVec64; 10] {
-    type D = DualDVec64;
-    let gamma = alpha_a + alpha_b;
-    let mu = alpha_a * alpha_b / gamma;
-    let dx = a[0].clone() - b[0].clone();
-    let dy = a[1].clone() - b[1].clone();
-    let dz = a[2].clone() - b[2].clone();
-    let r2 = &dx * &dx + &dy * &dy + &dz * &dz;
-    let pre = (r2 * D::from_re(-mu)).exp() * D::from_re((PI / gamma).sqrt().powi(3));
-
-    let p = [
-        (D::from_re(alpha_a) * a[0].clone() + D::from_re(alpha_b) * b[0].clone())
-            / D::from_re(gamma),
-        (D::from_re(alpha_a) * a[1].clone() + D::from_re(alpha_b) * b[1].clone())
-            / D::from_re(gamma),
-        (D::from_re(alpha_a) * a[2].clone() + D::from_re(alpha_b) * b[2].clone())
-            / D::from_re(gamma),
-    ];
-    let rpi = [&p[0] - &a[0], &p[1] - &a[1], &p[2] - &a[2]];
-    let rpj = [&p[0] - &b[0], &p[1] - &b[1], &p[2] - &b[2]];
-
-    let la = [lx_a as usize, ly_a as usize, lz_a as usize];
-    let lb = [lx_b as usize, ly_b as usize, lz_b as usize];
-    let max_l = la[0] + lb[0] + la[1] + lb[1] + la[2] + lb[2] + 4;
-    let sqrt_pi_gamma = (PI / gamma).sqrt();
-    let s1d: Vec<D> = (0..=max_l)
-        .map(|l| D::from_re(s1d_moment(l, gamma) / sqrt_pi_gamma))
-        .collect();
-    let na = gaussian_norm(lx_a, ly_a, lz_a, alpha_a);
-    let nb = gaussian_norm(lx_b, ly_b, lz_b, alpha_b);
-    let cc = D::from_re(na * nb) * pre;
-
-    let mut v1d: [[D; 3]; 3] = std::array::from_fn(|_| std::array::from_fn(|_| D::from_re(0.0)));
-    for k in 0..3 {
-        let mut vi = vec![D::from_re(0.0); la[k] + lb[k] + 5];
-        let mut vj = vec![D::from_re(0.0); la[k] + lb[k] + 5];
-        vi[la[k]] = D::from_re(1.0);
-        vj[lb[k]] = D::from_re(1.0);
-        horizontal_shift_dual(rpi[k].clone(), la[k], &mut vi);
-        horizontal_shift_dual(rpj[k].clone(), lb[k], &mut vj);
-        let mut vv = vec![D::from_re(0.0); la[k] + lb[k] + 5];
-        form_product_dual(&vi, &vj, la[k], lb[k], &mut vv);
-        for l in 0..=la[k] + lb[k] {
-            v1d[k][0] = &v1d[k][0] + &(&s1d[l] * &vv[l]);
-            let dip = &s1d[l + 1] + &rpi[k] * &s1d[l];
-            v1d[k][1] = &v1d[k][1] + &(&dip * &vv[l]);
-            let quad = &s1d[l + 2]
-                + &(&rpi[k] * &s1d[l + 1]) * D::from_re(2.0)
-                + &(&rpi[k] * &rpi[k]) * &s1d[l];
-            v1d[k][2] = &v1d[k][2] + &(&quad * &vv[l]);
-        }
-    }
-
-    let s3d = &v1d[0][0] * &v1d[1][0] * &v1d[2][0];
-    let d3d = [
-        &v1d[0][1] * &v1d[1][0] * &v1d[2][0],
-        &v1d[0][0] * &v1d[1][1] * &v1d[2][0],
-        &v1d[0][0] * &v1d[1][0] * &v1d[2][1],
-    ];
-    let q3d = [
-        &v1d[0][2] * &v1d[1][0] * &v1d[2][0],
-        &v1d[0][1] * &v1d[1][1] * &v1d[2][0],
-        &v1d[0][0] * &v1d[1][2] * &v1d[2][0],
-        &v1d[0][1] * &v1d[1][0] * &v1d[2][1],
-        &v1d[0][0] * &v1d[1][1] * &v1d[2][1],
-        &v1d[0][0] * &v1d[1][0] * &v1d[2][2],
-    ];
-    [
-        &cc * &s3d,
-        &cc * &d3d[0],
-        &cc * &d3d[1],
-        &cc * &d3d[2],
-        &cc * &q3d[0],
-        &cc * &q3d[1],
-        &cc * &q3d[2],
-        &cc * &q3d[3],
-        &cc * &q3d[4],
-        &cc * &q3d[5],
-    ]
-}
-
-fn horizontal_shift_dual(ae: DualDVec64, l: usize, coeffs: &mut [DualDVec64]) {
-    type D = DualDVec64;
-    match l {
-        0 => {}
-        1 => coeffs[0] = &coeffs[0] + &(&ae * &coeffs[1]),
-        2 => {
-            coeffs[0] = &coeffs[0] + &(&ae * &ae * &coeffs[2]);
-            coeffs[1] = &coeffs[1] + &(&ae * &coeffs[2]) * D::from_re(2.0);
-        }
-        3 => {
-            coeffs[0] = &coeffs[0] + &(&ae * &ae * &ae * &coeffs[3]);
-            coeffs[1] = &coeffs[1] + &(&ae * &ae * &coeffs[3]) * D::from_re(3.0);
-            coeffs[2] = &coeffs[2] + &(&ae * &coeffs[3]) * D::from_re(3.0);
-        }
-        4 => {
-            coeffs[0] = &coeffs[0] + &(&ae * &ae * &ae * &ae * &coeffs[4]);
-            coeffs[1] = &coeffs[1] + &(&ae * &ae * &ae * &coeffs[4]) * D::from_re(4.0);
-            coeffs[2] = &coeffs[2] + &(&ae * &ae * &coeffs[4]) * D::from_re(6.0);
-            coeffs[3] = &coeffs[3] + &(&ae * &coeffs[4]) * D::from_re(4.0);
-        }
-        _ => {}
-    }
-}
-
-fn form_product_dual(
-    a: &[DualDVec64],
-    b: &[DualDVec64],
-    la: usize,
-    lb: usize,
-    d: &mut [DualDVec64],
-) {
-    type D = DualDVec64;
-    for value in d.iter_mut().take(la + lb + 1) {
-        *value = D::from_re(0.0);
-    }
-    for i in 0..=la {
-        for j in 0..=lb {
-            d[i + j] = &d[i + j] + &(&a[i] * &b[j]);
-        }
-    }
 }
 
 /// Analytic derivatives of [`sto_multipole_with_ng`] with respect to both
@@ -1263,103 +1145,56 @@ pub fn sto_multipole_gradient(
     pos_b: &[f64; 3],
     ng_b: u8,
 ) -> StoMultipoleGradient {
-    type D = DualDVec64;
-    let dim = 6;
-    let a = [
-        D::from_re(pos_a[0]).derivative(dim, 0),
-        D::from_re(pos_a[1]).derivative(dim, 1),
-        D::from_re(pos_a[2]).derivative(dim, 2),
-    ];
-    let b = [
-        D::from_re(pos_b[0]).derivative(dim, 3),
-        D::from_re(pos_b[1]).derivative(dim, 4),
-        D::from_re(pos_b[2]).derivative(dim, 5),
-    ];
-    let comps_a = spherical_to_cartesian_components(l_a, m_a);
-    let comps_b = spherical_to_cartesian_components(l_b, m_b);
-    let zeta_a_sq = zeta_a * zeta_a;
-    let zeta_b_sq = zeta_b * zeta_b;
-    let prims_a: Vec<(f64, f64)> = match ng_a {
-        2 => sto2g_coefficients(n_a, l_a).to_vec(),
-        4 => sto4g_coefficients(n_a, l_a).to_vec(),
-        6 => sto6g_coefficients(n_a, l_a).to_vec(),
-        _ => sto3g_coefficients(n_a, l_a).to_vec(),
+    // Cartesian components with their normalised primitives.
+    let components = |n: u8, l: u8, m: u8, zeta: f64, ng: u8| {
+        let primitives: Vec<(f64, f64)> = match ng {
+            2 => sto2g_coefficients(n, l).to_vec(),
+            4 => sto4g_coefficients(n, l).to_vec(),
+            6 => sto6g_coefficients(n, l).to_vec(),
+            _ => sto3g_coefficients(n, l).to_vec(),
+        };
+        let mut out = Vec::new();
+        for &((x, y, z), weight) in spherical_to_cartesian_components(l, m).iter() {
+            for &(ratio, c) in &primitives {
+                let alpha = ratio * zeta * zeta;
+                out.push(([x, y, z], alpha, weight * c * gaussian_norm(x, y, z, alpha)));
+            }
+        }
+        out
     };
-    let prims_b: Vec<(f64, f64)> = match ng_b {
-        2 => sto2g_coefficients(n_b, l_b).to_vec(),
-        4 => sto4g_coefficients(n_b, l_b).to_vec(),
-        6 => sto6g_coefficients(n_b, l_b).to_vec(),
-        _ => sto3g_coefficients(n_b, l_b).to_vec(),
-    };
-    let zero = D::from_re(0.0);
-    let mut totals: [D; 10] = std::array::from_fn(|_| zero.clone());
-    for &((lx_a, ly_a, lz_a), coeff_sph_a) in comps_a.iter() {
-        for &((lx_b, ly_b, lz_b), coeff_sph_b) in comps_b.iter() {
-            let cc_sph = coeff_sph_a * coeff_sph_b;
-            for &(ar, ca) in prims_a.iter() {
-                let alpha_a = ar * zeta_a_sq;
-                for &(br, cb) in prims_b.iter() {
-                    let alpha_b = br * zeta_b_sq;
-                    let mp = primitive_multipole_dual(
-                        lx_a, ly_a, lz_a, alpha_a, &a, lx_b, ly_b, lz_b, alpha_b, &b,
-                    );
-                    let c = D::from_re(ca * cb * cc_sph);
-                    for (total, part) in totals.iter_mut().zip(mp.iter()) {
-                        *total = &*total + &(&c * part);
-                    }
+    let side_a = components(n_a, l_a, m_a, zeta_a, ng_a);
+    let side_b = components(n_b, l_b, m_b, zeta_b, ng_b);
+    // Value, and derivatives with respect to A, of every moment.
+    let mut totals = [[0.0; 4]; 10];
+    for &(la, alpha_a, ca) in &side_a {
+        for &(lb, alpha_b, cb) in &side_b {
+            let part: [_; 10] = primitive_moments_gradient(la, alpha_a, pos_a, lb, alpha_b, pos_b);
+            for (total, (value, gradient)) in totals.iter_mut().zip(&part) {
+                total[0] += ca * cb * value;
+                for k in 0..3 {
+                    total[k + 1] += ca * cb * gradient[k];
                 }
             }
         }
     }
     // Traceless quadrupole.
-    let tr = &totals[4] + &totals[6] + &totals[9];
-    let tr = &tr * D::from_re(0.5);
-    let mut out = [[0.0f64; 6]; 10];
-    let mut overlap_value = 0.0f64;
-    let mut dipole_value = [0.0f64; 3];
-    let mut quadrupole_value = [0.0f64; 6];
-    let fields = [
-        (0usize, 0usize),
-        (1, 1),
-        (2, 2),
-        (3, 3),
-        (4, 4),
-        (5, 5),
-        (6, 6),
-        (7, 7),
-        (8, 8),
-        (9, 9),
-    ];
-    for (slot, (_, idx)) in fields.iter().enumerate() {
-        let mut value = totals[*idx].clone();
-        if slot >= 4 {
-            let c = slot - 4;
-            if c == 0 || c == 2 || c == 5 {
-                value = &value * D::from_re(1.5) - &tr;
-            } else {
-                value = &value * D::from_re(1.5);
+    for k in 0..4 {
+        let trace = 0.5 * (totals[4][k] + totals[6][k] + totals[9][k]);
+        for (c, total) in totals[4..].iter_mut().enumerate() {
+            total[k] *= 1.5;
+            if matches!(c, 0 | 2 | 5) {
+                total[k] -= trace;
             }
         }
-        let real = value.re;
-        let eps = value.eps.unwrap_generic(nalgebra::Dyn(dim), nalgebra::U1);
-        for k in 0..6 {
-            out[slot][k] = eps[(k, 0)];
-        }
-        if slot == 0 {
-            overlap_value = real;
-        } else if slot <= 3 {
-            dipole_value[slot - 1] = real;
-        } else {
-            quadrupole_value[slot - 4] = real;
-        }
     }
+    let both = |t: &[f64; 4]| [t[1], t[2], t[3], -t[1], -t[2], -t[3]];
     StoMultipoleGradient {
-        overlap_value,
-        dipole_value,
-        quadrupole_value,
-        overlap: out[0],
-        dipole: [out[1], out[2], out[3]],
-        quadrupole: [out[4], out[5], out[6], out[7], out[8], out[9]],
+        overlap_value: totals[0][0],
+        dipole_value: std::array::from_fn(|k| totals[1 + k][0]),
+        quadrupole_value: std::array::from_fn(|c| totals[4 + c][0]),
+        overlap: both(&totals[0]),
+        dipole: std::array::from_fn(|k| both(&totals[1 + k])),
+        quadrupole: std::array::from_fn(|c| both(&totals[4 + c])),
     }
 }
 

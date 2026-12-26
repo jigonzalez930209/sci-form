@@ -2309,7 +2309,7 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
     positions: &[[f64; 3]],
     charge: i32,
 ) -> Result<super::gradients::XtbGradientResult, String> {
-    let (_reference, state) = solve_gfn2_with_state_charged(elements, positions, charge)?;
+    let (reference, state) = solve_gfn2_with_state_charged(elements, positions, charge)?;
     let fixed = Gfn2FixedState {
         density: state.density.clone(),
         energy_weighted_density: state.energy_weighted_density.clone(),
@@ -2455,8 +2455,10 @@ pub fn compute_gfn2_gradient_fixed_density_charged(
         rows
     };
     super::solver::remove_rigid_body_modes(&mut gradients, positions);
-    let energy = solve_gfn2_charged(elements, positions, charge)?.total_energy;
-    Ok(super::gradients::XtbGradientResult { gradients, energy })
+    Ok(super::gradients::XtbGradientResult {
+        gradients,
+        energy: reference.total_energy,
+    })
 }
 
 /// Pure AES energy from fixed multipoles and interaction matrices.

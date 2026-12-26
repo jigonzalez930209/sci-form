@@ -38,6 +38,7 @@ pub mod gfn2_params;
 pub mod gpu;
 pub mod gradients;
 pub mod params;
+pub mod relax;
 pub mod solver;
 pub mod spin_params;
 pub mod sto_overlap;

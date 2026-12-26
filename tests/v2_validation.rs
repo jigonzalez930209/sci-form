@@ -541,21 +541,49 @@ fn f107_rism_ideal_limit_is_exact() {
 // F108 (V2-08) relative pKa vs experiment
 // ---------------------------------------------------------------------------
 
+/// CRC Handbook of Chemistry and Physics, aqueous pKa at 25 °C. None of these acids is in the fit
+/// of `compute_calibrated_pka`.
+const F108_ACIDS: [(&str, &str, &str, f64); 4] = [
+    ("formic", "OC=O", "[O-]C=O", 3.75),
+    ("propanoic", "CCC(=O)O", "CCC(=O)[O-]", 4.87),
+    ("chloroacetic", "OC(=O)CCl", "[O-]C(=O)CCl", 2.87),
+    ("benzoic", "OC(=O)c1ccccc1", "[O-]C(=O)c1ccccc1", 4.20),
+];
+
+#[test]
+fn f108_calibrated_pka_vs_experiment() {
+    use rayon::prelude::*;
+    let errors: Vec<f64> = F108_ACIDS
+        .par_iter()
+        .map(|&(name, acid, base, experiment)| {
+            let pka = sci_form::compute_calibrated_pka(acid, base).unwrap().pka;
+            eprintln!("F108 {name:<13} calibrated pKa {pka:.2} vs exp {experiment:.2}");
+            (pka - experiment).abs()
+        })
+        .collect();
+    gate(Row {
+        ficha: "F108",
+        observable: "calibrated_pka_carboxylic_acids",
+        metric: "mae_pka_units",
+        value: errors.iter().sum::<f64>() / errors.len() as f64,
+        tolerance: 1.0,
+        pass: None,
+        n_cases: errors.len(),
+        level: "L4",
+        units: "pKa",
+        reference: "CRC Handbook",
+        notes: "GFN2-xTB cycle with a line fitted to 21 other carboxylic acids",
+    });
+}
+
 #[test]
 fn f108_relative_pka_vs_experiment() {
     use sci_form::electrochemistry::{ElectrochemistryConfig, PkaReference};
 
-    // CRC Handbook of Chemistry and Physics, aqueous pKa at 25 °C.
-    let acids = [
-        ("formic", "OC=O", "[O-]C=O", 3.75),
-        ("propanoic", "CCC(=O)O", "CCC(=O)[O-]", 4.87),
-        ("chloroacetic", "OC(=O)CCl", "[O-]C(=O)CCl", 2.87),
-        ("benzoic", "OC(=O)c1ccccc1", "[O-]C(=O)c1ccccc1", 4.20),
-    ];
     let reference = PkaReference::acetic_acid();
     let config = ElectrochemistryConfig::default();
     let mut errors = Vec::new();
-    for (name, acid, base, experiment) in acids {
+    for (name, acid, base, experiment) in F108_ACIDS {
         let result = sci_form::compute_pka(acid, base, Some(&reference), &config).unwrap();
         eprintln!(
             "F108 {name:<13} pKa {:.2} vs exp {experiment:.2}",
@@ -575,7 +603,7 @@ fn f108_relative_pka_vs_experiment() {
         level: "L4",
         units: "pKa",
         reference: "CRC Handbook; relative to acetic acid 4.76",
-        notes: "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; with 8 conformers the pKa moves by up to 8 units",
+        notes: "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; use the calibrated pKa",
     };
     if mae <= 1.0 {
         gate(row);

@@ -1026,6 +1026,24 @@ result = sci_form.compute_pka(
 print(result.pka, result.relative, result.reference.pka)
 ```
 
+### `compute_calibrated_pka`
+
+```python
+def compute_calibrated_pka(acid_smiles: str, base_smiles: str) -> CalibratedPkaResult
+```
+
+pKa in water at 25 °C of a carboxylic acid, phenol, aliphatic ammonium, pyridinium or
+anilinium: the GFN2-xTB cycle with one line per class fitted to measured acids. The result
+has `pka`, `acid_class`, `expected_error` (mean leave-one-out error of the class),
+`training_size` and `cycle` (the `PkaResult` behind it). Another class, or a pair that does not
+differ by one proton, raises `ValueError`. See
+[calibrated pKa](/algorithm/redox-pka#calibrated-pka).
+
+```python
+result = sci_form.compute_calibrated_pka("OC(=O)CCl", "[O-]C(=O)CCl")
+print(result)  # CalibratedPkaResult(pKa=... ± 0.45, carboxylic_acid)
+```
+
 ### `compute_redox_potential`
 
 ```python
@@ -1064,8 +1082,8 @@ print(result.reference.potential_v, result.reference.delta_g_kcal_mol)
 def compute_empirical_pka(smiles: str) -> EmpiricalPkaResult
 ```
 
-Graph-heuristic pKa estimation. The pKa values are coarse screening hints, not
-publication-grade predictions. See [empirical pKa sites](/algorithm/empirical-pka)
+pKa of every acidic and basic site from the Hammett and Taft equations of its class. The mean
+error is 0.05 to 0.43 units for common substituents. See [empirical pKa sites](/algorithm/empirical-pka)
 for the rule table, measured examples and limits.
 
 > **Deprecated alias:** `empirical_pka` → `compute_empirical_pka`.
@@ -2293,7 +2311,7 @@ These functions are exposed by the Python package when the matching Cargo featur
 | Periodic linear algebra | `alpha-periodic-linear` | `compute_kmesh`, `compute_periodic_dos`, `solve_periodic_randnla`, `bloch_phase`, `build_bloch_hamiltonian`, `assemble_periodic_operators`, `bz_integrate_scalar`, `bz_integrate_vector`, `validate_electron_count`, `validate_kmesh_weights` | `kmesh` |
 | Kinetics | `alpha-kinetics` | `compute_htst_rate`, `compute_htst_sweep`, `extract_kinetics_diagnostics`, `solve_microkinetic_network`, `solve_microkinetic_steady_state`, `analyze_gsm_mbh_htst_step` | `htst_rate`, `htst_temperature_sweep` |
 | Chart utilities | `alpha-render-bridge` | `chart_to_json`, `chart_from_json`, `validate_chart_schema`, `pack_chart_payload`, `compute_edl_chart`, `compute_capacitance_chart`, `compute_arrhenius_chart`, `compute_thermal_prop_chart`, `compute_phase_portrait_chart`, `compute_band_structure_chart`, `compute_dos_chart`, `compute_kpoint_path_chart`, `compute_fermi_surface_chart`, `compute_trajectory_chart`, `compute_reaction_coordinate_chart` | `edl_chart`, `capacitance_chart`, `arrhenius_chart`, `thermal_prop_chart`, `phase_portrait_chart`, `band_structure_chart`, `density_of_states_chart`, `kpoint_path_chart`, `fermi_surface_chart`, `trajectory_chart`, `reaction_coordinate_chart` |
-| pKa and redox | `alpha-redox-pka` | `compute_pka`, `compute_redox_potential` | — |
+| pKa and redox | `alpha-redox-pka` | `compute_pka`, `compute_calibrated_pka`, `compute_redox_potential` | — |
 | EPR hyperfine | `alpha-epr` | `compute_epr_hyperfine` | — |
 | MP2 | `alpha-mp2` | `compute_mp2_energy` | — |
 | XPS | `alpha-core-spectroscopy` | `compute_xps_binding_energies` | — |

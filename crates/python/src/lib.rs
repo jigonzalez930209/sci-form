@@ -369,8 +369,10 @@ pub(crate) const __ALL_EXPERIMENTAL__: &[&str] = &[
     "TrajectoryFrame",
     // ── v2.x feature set (JSON-returning entry points) ───────────────────
     "compute_pka",
+    "compute_calibrated_pka",
     "compute_redox_potential",
     "PkaResult",
+    "CalibratedPkaResult",
     "PkaReferenceResult",
     "RedoxResult",
     "RedoxReferenceResult",

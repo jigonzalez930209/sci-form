@@ -145,12 +145,12 @@ non-finite coordinates and a non-finite/non-positive `step_size` with a
 Water, EHT Hessian, default 0.005 Å step:
 
 ```text
-9 modes, 3 real modes, ZPVE 0.5275214882530923 eV
-frequencies: ~0 (×6), 1304.438, 3581.346, 3623.712 cm⁻¹
+9 modes, 3 real modes, ZPVE 0.527535537277996 eV
+frequencies: ~0 (×6), 1304.480, 3581.440, 3623.803 cm⁻¹
 IR: 1000 points, 400–4000 cm⁻¹, γ=15 cm⁻¹
-peaks: 1304.4377 cm⁻¹ (392.4799 km/mol), 3581.3462 cm⁻¹ (147.5109 km/mol),
-       3623.7116 cm⁻¹ (153.2880 km/mol)
-maximum broadened intensity: 8.328788538698412 km/mol
+peaks: 1304.4795 cm⁻¹ (392.4759 km/mol), 3581.4397 cm⁻¹ (147.5162 km/mol),
+       3623.8029 cm⁻¹ (153.2867 km/mol)
+maximum broadened intensity: 8.328845830911437 km/mol
 ```
 
 The EHT Hessian is that of the [geometry surface](/algorithm/extended-huckel-theory#gradients-and-geometry-optimization).

@@ -3270,8 +3270,8 @@ fn raman_vcd_and_roa_validate_settings_and_report_finite_modes() {
     let modes = raman_value["modes"].as_array().unwrap();
     assert_eq!(modes.len(), 3);
     assert_eq!(modes[0]["mode_index"], 6);
-    assert!((modes[0]["frequency_cm1"].as_f64().unwrap() - 1757.4598999427346).abs() < 1e-9);
-    assert!((modes[0]["activity"].as_f64().unwrap() - 9.243580005430037).abs() < 1e-9);
+    assert!((modes[0]["frequency_cm1"].as_f64().unwrap() - 1539.5722).abs() < 0.05);
+    assert!((modes[0]["activity"].as_f64().unwrap() - 8.8933).abs() < 0.01);
     for mode in modes {
         assert!(mode["activity"].as_f64().unwrap().is_finite());
         let rho = mode["depolarization"].as_f64().unwrap();

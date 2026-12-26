@@ -3,7 +3,7 @@
 `compute_empirical_pka` is a fast 2D screen for acidic and basic sites. It does
 not solve the electronic structure and it does not replace the thermodynamic
 cycle in [redox potentials and pKa](/algorithm/redox-pka). The output is a
-ranked list of graph environments with coarse pKa estimates.
+ranked list of graph environments with pKa estimates.
 
 > **Status.** Available on the Rust, Python and WASM surfaces. It has no
 > dedicated CLI command.
@@ -18,56 +18,95 @@ different atoms, as imidazole does.
 
 ## Rules
 
-`q` is the Gasteiger charge of the site atom. Every estimate is clamped to a
-physically plausible window; the confidence is a fixed rule weight, not a
-calibrated error bar.
+Every class of site has a published equation
+
+$$
+\mathrm{p}K_a = \mathrm{p}K_a^0 - \rho \sum_i \sigma_i,
+$$
+
+where $\mathrm{p}K_a^0$ is the unsubstituted parent, $\rho$ the sensitivity of the class and $\sigma_i$
+the constant of each substituent. There are two scales:
+
+- **Hammett** σ, for substituents of the aromatic ring that carries the site (or contains it). It
+  depends on the position: ortho, meta or para. A para acceptor next to a lone pair, as in
+  4-nitrophenol, uses σₚ⁻.
+- **Taft** σ\*, for groups on saturated carbon. The effect is inductive: each carbon passes on 40 %
+  of it, and several acceptors on one carbon are worth less than their sum.
+
+The equations and constants are those of Perrin, Dempsey and Serjeant, *pKa Prediction for Organic
+Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (1991).
 
 ### Acidic sites
 
-| Environment | Structural criterion | Estimate | Clamp | Confidence |
-|---|---|---|---|---|
-| `carboxylic_acid_oxygen` | O-H attached to a carbon with a C=O | `4.5 - 2.0 q` | −1…14 | 0.82 |
-| `phenol_oxygen` | O-H attached to an aromatic carbon | `10.0 - 1.5 q` | 2…16 | 0.68 |
-| `thiol_sulfur` | S-H | `10.5 - 1.2 q` | 2…16 | 0.64 |
-| `ammonium_like` | N+ with at least one N-H | `9.7 - 1.0 q` | 4…14 | 0.62 |
-| `pyridinium_like` | N+ with an N-H and an aromatic bond | `5.2 - 1.0 q` | 4…14 | 0.60 |
-| `pyrrole_like_nitrogen` | neutral aromatic N with an N-H | `16.0 - 1.2 q` | 8…16.5 | 0.55 |
-
-A quaternary ammonium (`C[N+](C)(C)C`) and a nitro nitrogen
-(`O=[N+]([O-])c1ccccc1`) have no N-H; they are **not** reported as acids.
+| Environment | Site | Estimate | Confidence |
+|---|---|---|---|
+| `carboxylic_acid_oxygen` | O-H on a C=O | `4.66 − 1.62 Σσ*`; on a ring `4.20 − Σσ` | 0.82 |
+| `phenol_oxygen` | O-H on an aromatic carbon | `9.99 − 2.23 Σσ` | 0.68 |
+| `thiol_sulfur` | S-H | `10.22 − 3.50 σ*`; on a ring `6.62 − 1.8 Σσ` | 0.64 |
+| `phosphorus_acid_oxygen` | P(=O)O-H, first proton | phosphoric 2.15 and its esters; phosphonic `2.43 − 1.12 σ*`; phosphinic 3.1 | 0.60 |
+| `boron_acid_oxygen` | B-O-H | boric 9.24; aryl `8.83 − 2.1 Σσ`; alkyl 10.4 | 0.60 |
+| `sulfonic_acid_oxygen` | S(=O)₂O-H | −2 | 0.50 |
+| `ammonium_like` | N⁺-H | that of the free amine, aniline or amidine | 0.62 |
+| `pyridinium_like` | N⁺-H in an aromatic ring | that of the free base | 0.60 |
+| `pyrrole_like_nitrogen` | neutral aromatic N-H | 17.0, 14.2, 9.8 or 4.9 for 1 to 4 nitrogens in the ring | 0.55 |
 
 ### Basic sites
 
-| Environment | Structural criterion | Estimate | Clamp | Confidence |
-|---|---|---|---|---|
-| `aliphatic_amine` | neutral sp3 N, no aromatic bond | `10.8/10.4/9.8 - 2.5 q` for 2/1/0 H | 2…14.5 | 0.75 |
-| `aromatic_nitrogen` | neutral aromatic N with no N-H | `5.2 - 1.8 q` | −1…10 | 0.60 |
-| `aniline_like` | primary/secondary N attached to an aromatic carbon, not an amide | `4.6 - 2.0 q` | 0…8 | 0.55 |
+The value is the pKa of the conjugate acid.
 
-Pyrrole/indole N-H is an acid, not a base. Pyridine and the pyridine-like
-nitrogen of imidazole are bases. Amide nitrogen is excluded from the
-`aniline_like` rule, including aryl amides such as acetanilide. Tertiary
-anilines are not covered yet.
+| Environment | Site | Estimate | Confidence |
+|---|---|---|---|
+| `aliphatic_amine` | N with single bonds to saturated groups | primary `13.23 − 3.14 Σσ*`, secondary `12.13 − 3.23 Σσ*`, tertiary `9.61 − 3.30 Σσ*` (hydrogens count) | 0.75 |
+| `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
+| `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms | 0.60 |
+| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6 | 0.60 |
+
+A nitrogen next to C=O, C=S, C=N, C≡N, S=O or P=O (amide, urea, sulfonamide) is not a base, nor is
+one whose lone pair belongs to the aromatic sextet, as in pyrrole. The confidence is a fixed weight
+of the rule, not an error bar.
+
+## Error
+
+Mean absolute error against measured values in water at 25 °C, in pKa units:
+
+| Class | Acids | Mean | Largest |
+|---|---|---|---|
+| Carboxylic acids | 25 | 0.10 | 0.28 (cyanoacetic) |
+| Phenols | 18 | 0.10 | 0.49 (4-methoxyphenol) |
+| Anilines | 13 | 0.05 | 0.22 |
+| Pyridines | 14 | 0.26 | 1.03 (4-acetylpyridine) |
+| Aliphatic amines | 27 | 0.43 | 1.71 (2,2,2-trifluoroethylamine) |
+
+Read these as the error for common substituents. The constants were not fitted to this list, but
+constants of that kind, the ortho ones above all, come from measurements of the same simple
+compounds. Expect more for unusual groups, and up to 2 units for amines close to strong acceptors.
+`scripts/validation/fit_pka_classes.py` holds the list and repeats the measurement.
 
 ## Measured examples
 
-These values were produced by the Python binding from the parsed graph and
-Gasteiger charges; the same payload is returned by Rust and WASM.
+These values were produced by the Python binding; Rust and WASM return the same.
 
 | SMILES | Acidic site | Basic site |
 |---|---|---|
-| `CC(=O)O` | 5.463 `carboxylic_acid_oxygen` | — |
-| `c1ccccc1O` | 10.762 `phenol_oxygen` | — |
-| `CCS` | 10.716 `thiol_sulfur` | — |
-| `CCN` | — | 11.627 `aliphatic_amine` |
-| `c1ccncc1` | — | 5.677 `aromatic_nitrogen` |
-| `c1cc[nH]c1` | 16.441 `pyrrole_like_nitrogen` | — |
-| `c1cnc[nH]1` | 16.421 `pyrrole_like_nitrogen` | 5.642 `aromatic_nitrogen` |
-| `Nc1ccccc1` | — | 5.397 `aniline_like` |
+| `CC(=O)O` | 4.66 `carboxylic_acid_oxygen` | — |
+| `OC(=O)C(F)(F)F` | 0.34 `carboxylic_acid_oxygen` | — |
+| `c1ccccc1O` | 9.99 `phenol_oxygen` | — |
+| `Oc1ccc([N+](=O)[O-])cc1` | 7.20 `phenol_oxygen` | — |
+| `CCS` | 10.57 `thiol_sulfur` | — |
+| `CP(=O)(O)O` | 2.43 `phosphorus_acid_oxygen` | — |
+| `OB(O)c1ccccc1` | 8.83 `boron_acid_oxygen` | — |
+| `CCN` | — | 10.47 `aliphatic_amine` |
+| `c1ccncc1` | — | 5.25 `aromatic_nitrogen` |
+| `CN(C)c1ccncc1` | — | 9.97 `aromatic_nitrogen` |
+| `c1cc[nH]c1` | 17.00 `pyrrole_like_nitrogen` | — |
+| `c1cnc[nH]1` | 14.20 `pyrrole_like_nitrogen` | 7.00 `aromatic_nitrogen` |
+| `Nc1ccccc1` | — | 4.60 `aniline_like` |
+| `CN(C)c1ccccc1` | — | 5.12 `aniline_like` |
+| `NC(=N)N` | — | 13.60 `amidine_nitrogen` |
 | `CC(=O)N` | — | — |
 | `CC(=O)Nc1ccccc1` | — | — |
-| `[NH4+]` | 10.069 `ammonium_like` | — |
-| `c1cc[nH+]cc1` | 5.418 `pyridinium_like` | — |
+| `[NH4+]` | 9.25 `ammonium_like` | — |
+| `c1cc[nH+]cc1` | 5.25 `pyridinium_like` | — |
 | `C[N+](C)(C)C` | — | — |
 | `O=[N+]([O-])c1ccccc1` | — | — |
 | `C` | — | — |
@@ -108,14 +147,12 @@ Python also keeps the deprecated alias `empirical_pka`. The result fields are
 - Invalid or empty SMILES are rejected (`ValueError` in Python, `{"error": ...}`
   in WASM).
 - Acidic sites are sorted by increasing pKa; basic sites by decreasing pKa.
-- The estimate depends on Gasteiger charges, so a different charge model would
-  change the numbers.
-- There is no solvent, pH or temperature dependence. The values are suitable
-  for ranking related molecules, not for absolute prediction.
+- Each site is estimated with the others in the state drawn: a second dissociation needs the SMILES of
+  the anion.
+- The values are for water at 25 °C. Intramolecular hydrogen bonds, steric effects and ring strain are
+  not described.
 - Carboxylate (`CC(=O)[O-]`) has no O-H and therefore no acidic site; pass the
   neutral acid form when screening.
-- The rules cover common C/N/O/S environments only. They do not enumerate
-  tautomers, protonation states, phosphorus/boron acids or tertiary anilines.
-- For quantitative work use the explicit acid/conjugate-base cycle in
-  [redox potentials and pKa](/algorithm/redox-pka), which reports its method,
-  solvation convention and conformer spread.
+- Alcohols, C-H acids, imines and sulfonamide N-H are not covered. Tautomers are not enumerated.
+- For a substituent without tabulated constants use the calibrated quantum cycle in
+  [redox potentials and pKa](/algorithm/redox-pka#calibrated-pka).

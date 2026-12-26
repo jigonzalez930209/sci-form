@@ -1475,6 +1475,9 @@ pub enum Commands {
         acid: String,
         /// Conjugate-base SMILES (A-)
         base: String,
+        /// Calibrated pKa of the acid's class (GFN2-xTB, four conformers)
+        #[arg(long, conflicts_with_all = ["reference_acid", "reference_base", "reference_pka", "method", "n_conformers"])]
+        calibrated: bool,
         /// Reference acid SMILES
         #[arg(long)]
         reference_acid: Option<String>,

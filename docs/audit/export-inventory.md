@@ -163,6 +163,7 @@ compute_ani
 compute_arrhenius_chart
 compute_band_structure_chart
 compute_bond_orders
+compute_calibrated_pka
 compute_capacitance_chart
 compute_charges
 compute_charges_configured
@@ -378,6 +379,7 @@ compute_ani
 compute_arrhenius_chart
 compute_band_structure_chart
 compute_bond_orders
+compute_calibrated_pka
 compute_capacitance_chart
 compute_charges
 compute_charges_configured

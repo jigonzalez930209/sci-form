@@ -3642,7 +3642,7 @@ pub fn compute_uff_energy_with_aromatic_heuristics(
     Ok(reactivity::apply_aromatic_uff_correction(&mol, raw))
 }
 
-/// Estimate acidic/basic pKa sites from graph environments and Gasteiger-charge heuristics.
+/// Estimate acidic/basic pKa sites with the Hammett and Taft equation of each class of site.
 ///
 /// The returned pKa values are in pKa units (dimensionless, the negative log
 /// of the acid dissociation constant) and are heuristic estimates, not
@@ -3666,8 +3666,8 @@ pub fn compute_empirical_pka(smiles: &str) -> Result<reactivity::EmpiricalPkaRes
 #[cfg(feature = "alpha-redox-pka")]
 /// Compute a solution pKa from an explicit acid/conjugate-base pair.
 ///
-/// The workflow embeds both states, evaluates their conformers with GFN2-xTB
-/// and ALPB solvation, and applies the thermodynamic cycle
+/// The workflow embeds both states, evaluates their conformers with the
+/// configured electronic method and ALPB solvation, and applies the cycle
 /// `HA -> A- + H+`. The returned pKa is dimensionless; energies are in
 /// kcal/mol. The caller must supply the conjugate base because automatic
 /// protonation-site enumeration is a separate problem.
@@ -3683,6 +3683,23 @@ pub fn compute_pka(
     config: &electrochemistry::ElectrochemistryConfig,
 ) -> Result<electrochemistry::PkaResult, SciFormError> {
     electrochemistry::compute_pka(acid_smiles, base_smiles, reference, config)
+}
+
+#[cfg(feature = "alpha-redox-pka")]
+/// Compute the pKa of a carboxylic acid, phenol, ammonium, pyridinium or anilinium in water.
+///
+/// The GFN2-xTB and ALPB cycle of [`compute_pka`] plus one line per class of acid fitted to
+/// measured values. See [`electrochemistry::compute_calibrated_pka`].
+///
+/// # Errors
+///
+/// Returns `Err` when the SMILES are not an acid and its conjugate base, when
+/// the group that ionises has no calibration, or when a state cannot be evaluated.
+pub fn compute_calibrated_pka(
+    acid_smiles: &str,
+    base_smiles: &str,
+) -> Result<electrochemistry::CalibratedPkaResult, SciFormError> {
+    electrochemistry::compute_calibrated_pka(acid_smiles, base_smiles)
 }
 
 #[cfg(feature = "alpha-redox-pka")]

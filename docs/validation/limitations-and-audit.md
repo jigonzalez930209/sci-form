@@ -17,7 +17,7 @@ does not repeat their numbers. Paths are relative to the repository root.
 | ALPB solvation | The surface terms are a simpler model than that of `tblite`, with no per-solvent fit. | `crates/ff/src/solvation_alpb/` |
 | QM/MM | Mechanical embedding: the MM charges do not polarise the QM density. | F103 in the validation page |
 | Polarizability, Raman | Uncoupled response. | F105 and F130 |
-| Relative pKa | Absolute gas-phase energies in small basis sets; errors of several pKa units. | F108 and F117 |
+| Relative pKa | The uncalibrated cycle is wrong by several units: small basis sets and a continuum solvent. `compute_calibrated_pka` corrects it for five classes of acid. | F108 and F117 |
 | ReaxFF | Parameters for C, H and O only. | `crates/ff/src/forcefield/reaxff/` |
 | MLFF | No trained weights are shipped, and forces are central differences. ANI-2x does ship trained weights. | `crates/dynamics/src/ml/mlff.rs` |
 | LogP, pKa, BBB and solubility | Hand-made additive models, not trained predictors. | `crates/dynamics/src/ml/` |

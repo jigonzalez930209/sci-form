@@ -48,6 +48,16 @@ removed. The numbers listed below change because the old ones were wrong.
   instead of 36. The frequencies change slightly.
 - Electron repulsion integrals, CIS and the DFT exchange-correlation matrix are faster, with the same
   results. For ethanol, HF-3c takes 0.05 seconds instead of 7 and PBE0 1.2 instead of 7.
+- `compute_empirical_pka` uses the Hammett and Taft equations of each class instead of the Gasteiger
+  charge, which hardly changed: every carboxylic acid was 5.46. The mean error goes from 1.4 to 1.9
+  units, depending on the class, to 0.05 to 0.43. Trifluoroacetic acid: 5.45 to 0.34 (measured 0.52).
+  Tertiary anilines, amidines, guanidines, phosphorus, boron and sulfonic acids are new sites;
+  sulfonamides are no longer bases.
+- The `xtb` method of `compute_pka` and `compute_redox_potential` accepts ions and relaxes every
+  conformer with GFN2-xTB. Ions were an error, so it could not complete a pKa cycle.
+- GFN2-xTB gradients take a quarter of the time, and the BFGS optimiser scales its first Hessian, so
+  it no longer tries steps that are far too long. Relaxing benzoic acid takes 3 seconds instead of 18
+  on one core.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.
@@ -87,6 +97,9 @@ removed. The numbers listed below change because the old ones were wrong.
 
 ### New
 
+- `compute_calibrated_pka` (feature `alpha-redox-pka`; Rust, Python, WASM and `sci-form pka
+  --calibrated`): the GFN2-xTB cycle with one line per class of acid fitted to measured values. The
+  mean error is 0.61 units on four carboxylic acids outside the fit, against 3.7 for the relative cycle.
 - `rings::ecfp::compute_ecfp_with_isotopes`, `Molecule::from_smiles_isotopes`,
   `graph::atoms_in_rings`. `compute_ecfp` of a SMILES distinguishes isotopes.
 - `predict_nmr_shifts_with_conditions` (Rust, WASM) and the `solvent`, `ph`, `pka` and `coords`

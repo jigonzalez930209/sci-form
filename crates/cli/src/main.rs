@@ -266,6 +266,14 @@ fn main() {
         Commands::Pka {
             acid,
             base,
+            calibrated: true,
+            ..
+        } => calc_cmds::cmd_calibrated_pka(&acid, &base),
+        #[cfg(feature = "alpha-redox-pka")]
+        Commands::Pka {
+            acid,
+            base,
+            calibrated: false,
             reference_acid,
             reference_base,
             reference_pka,

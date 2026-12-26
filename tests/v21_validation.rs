@@ -189,7 +189,7 @@ fn f117_pka_pbe0_3_21g() {
         units: "pKa",
         reference: "CRC Handbook, relative to acetic acid 4.76",
         notes:
-            "PBE0/3-21G Medium grid with density mixing; better than UHF but still above the gate",
+            "PBE0/3-21G Medium grid with density mixing; the continuum solvent limits it: PBE0/6-31+G* with SMD keeps 1.3 units on the same acids",
     });
 }
 

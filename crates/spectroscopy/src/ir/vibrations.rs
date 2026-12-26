@@ -888,26 +888,9 @@ fn relaxed_gfn2_analysis(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<(Vec<[f64; 3]>, VibrationalAnalysis), String> {
-    use crate::materials::geometry_opt::{optimize_framework, FrameworkOptConfig};
-
-    let energy_and_forces = |elements: &[u8], positions: &[[f64; 3]]| {
-        let result = crate::xtb::gradients::compute_xtb_gradient(elements, positions)?;
-        let forces = result.gradients.iter().map(|g| g.map(|x| -x)).collect();
-        Ok((result.energy, forces))
-    };
-    let config = FrameworkOptConfig {
-        max_iter: 500,
-        force_tol: 1e-3,
-        energy_tol: 1e-10,
-        ..FrameworkOptConfig::default()
-    };
-    let relaxed = optimize_framework(elements, positions, &energy_and_forces, &config)?;
-    if !relaxed.converged {
-        return Err("the geometry did not relax".to_string());
-    }
-    let analysis =
-        compute_vibrational_analysis(elements, &relaxed.positions, HessianMethod::Xtb, None)?;
-    Ok((relaxed.positions, analysis))
+    let relaxed = crate::xtb::relax::relax_gfn2(elements, positions, 0)?;
+    let analysis = compute_vibrational_analysis(elements, &relaxed, HessianMethod::Xtb, None)?;
+    Ok((relaxed, analysis))
 }
 
 /// Parse `smiles` and check that the geometry has its atoms, in its order.

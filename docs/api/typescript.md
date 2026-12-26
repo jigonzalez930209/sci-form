@@ -2107,7 +2107,7 @@ These exports are exposed when the corresponding Cargo feature is enabled on the
 | `compute_edl_profile`, `compute_edl_capacitance_scan`, `compute_helmholtz_profile`, `compute_gouy_chapman_profile`, `compute_gcs_profile` | `alpha-edl` |
 | `compute_htst_rate`, `compute_htst_sweep`, `extract_kinetics_diagnostics`, `solve_microkinetic_network`, `solve_microkinetic_steady_state`, `analyze_gsm_mbh_htst_step` | `alpha-kinetics` |
 | `chart_to_json`, `chart_from_json`, `validate_chart_schema`, `pack_chart_payload`, `compute_edl_chart`, `compute_capacitance_chart`, `compute_arrhenius_chart`, `compute_thermal_prop_chart`, `compute_phase_portrait_chart`, `compute_band_structure_chart`, `compute_dos_chart`, `compute_kpoint_path_chart`, `compute_fermi_surface_chart`, `compute_trajectory_chart`, `compute_reaction_coordinate_chart` | `alpha-render-bridge` |
-| `compute_pka`, `compute_pka_relative`, `compute_redox_potential`, `compute_redox_potential_relative` | `alpha-redox-pka` |
+| `compute_pka`, `compute_pka_relative`, `compute_calibrated_pka`, `compute_redox_potential`, `compute_redox_potential_relative` | `alpha-redox-pka` |
 | `compute_epr_hyperfine` | `alpha-epr` |
 | `compute_mp2_energy` | `alpha-mp2` |
 | `compute_xps_binding_energies` | `alpha-core-spectroscopy` |
@@ -2174,14 +2174,18 @@ interface WebGpuStatus {
 
 This export is WASM-only; Python and the Rust root API have no equivalent.
 
-### `compute_pka` / `compute_pka_relative`
+### `compute_pka` / `compute_pka_relative` / `compute_calibrated_pka`
 
 ```typescript
 function compute_pka(acid_smiles: string, base_smiles: string, method_name: string): string
 function compute_pka_relative(acid_smiles: string, base_smiles: string,
   reference_acid: string, reference_base: string,
   reference_pka: number, method_name: string): string
+function compute_calibrated_pka(acid_smiles: string, base_smiles: string): string
 ```
+
+`compute_calibrated_pka` returns `{pka, acid_class, expected_error, training_size, cycle}`; see
+[calibrated pKa](/algorithm/redox-pka#calibrated-pka).
 
 `compute_pka_relative` returns the relative cycle with a `reference` summary.
 Empty/whitespace SMILES, a non-finite `reference_pka` and unknown methods

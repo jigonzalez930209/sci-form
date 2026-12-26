@@ -1,0 +1,699 @@
+//! pKa of acidic and basic sites from linear free-energy relationships.
+//!
+//! Every class of site has a published equation `pKa = pKa₀ − ρ Σσ`: the Taft equations for
+//! groups on saturated carbon (inductive constants σ*) and the Hammett equations for groups on
+//! an aromatic ring (σ of the ortho, meta and para positions). The constants are those of
+//! D. D. Perrin, B. Dempsey and E. P. Serjeant, *pKa Prediction for Organic Acids and Bases*
+//! (1981), and C. Hansch, A. Leo and R. W. Taft, *Chem. Rev.* 91, 165 (1991).
+
+use super::{EmpiricalPkaResult, EmpiricalPkaSite};
+use crate::graph::{BondOrder, Hybridization, Molecule};
+use petgraph::graph::NodeIndex;
+use petgraph::visit::EdgeRef;
+
+/// How far an inductive effect is followed, in bonds; each saturated carbon keeps 40 % of it.
+const INDUCTIVE_RANGE: usize = 6;
+const INDUCTIVE_TRANSMISSION: f64 = 0.4;
+/// σ* of hydrogen on the Taft scale, where methyl is zero.
+const SIGMA_STAR_HYDROGEN: f64 = 0.49;
+
+/// The site a ring substituent acts on. The ortho effect, and the direct conjugation of a para
+/// acceptor with the lone pair, depend on it.
+#[derive(Clone, Copy, PartialEq)]
+enum RingSite {
+    Acid,
+    Phenol,
+    Aniline,
+    Pyridine,
+}
+
+/// Hammett constants of a substituent.
+struct Hammett {
+    meta: f64,
+    para: f64,
+    /// Para constant in conjugation with an oxygen or nitrogen lone pair (σp⁻).
+    para_minus: f64,
+    /// Apparent ortho constants for benzoic acids, phenols, anilines and pyridines.
+    ortho: [f64; 4],
+}
+
+struct Graph<'a>(&'a Molecule);
+
+impl Graph<'_> {
+    fn element(&self, atom: usize) -> u8 {
+        self.0.graph[NodeIndex::new(atom)].element
+    }
+
+    fn charge(&self, atom: usize) -> i32 {
+        i32::from(self.0.graph[NodeIndex::new(atom)].formal_charge)
+    }
+
+    fn bonds(&self, atom: usize) -> impl Iterator<Item = (usize, BondOrder)> + '_ {
+        let atom = NodeIndex::new(atom);
+        self.0.graph.edges(atom).map(move |edge| {
+            let other = if edge.source() == atom {
+                edge.target()
+            } else {
+                edge.source()
+            };
+            (other.index(), edge.weight().order)
+        })
+    }
+
+    fn neighbors(&self, atom: usize) -> impl Iterator<Item = usize> + '_ {
+        self.bonds(atom).map(|(other, _)| other)
+    }
+
+    fn hydrogens(&self, atom: usize) -> usize {
+        self.neighbors(atom)
+            .filter(|&n| self.element(n) == 1)
+            .count()
+    }
+
+    fn is_aromatic(&self, atom: usize) -> bool {
+        self.bonds(atom)
+            .any(|(_, order)| order == BondOrder::Aromatic)
+    }
+
+    fn doubly_bonded(&self, atom: usize, element: u8) -> usize {
+        self.bonds(atom)
+            .filter(|&(n, order)| order == BondOrder::Double && self.element(n) == element)
+            .count()
+    }
+
+    /// Oxygens of a nitro, sulfonyl or phosphoryl group, however its charges are drawn.
+    fn terminal_oxygens(&self, atom: usize) -> usize {
+        self.neighbors(atom)
+            .filter(|&n| self.element(n) == 8 && self.neighbors(n).count() == 1)
+            .count()
+    }
+
+    fn has_bond(&self, atom: usize, order: BondOrder) -> bool {
+        self.bonds(atom).any(|(_, o)| o == order)
+    }
+
+    /// Taft constant of the group that starts at `atom`, seen from `path.last()`.
+    fn sigma_star(&self, atom: usize, path: &mut Vec<usize>) -> f64 {
+        let from = path[path.len() - 1];
+        let carbonyl = |atom: usize| self.element(atom) == 6 && self.doubly_bonded(atom, 8) > 0;
+        let others = |element: u8| {
+            self.neighbors(atom)
+                .filter(|&n| n != from && self.element(n) == element)
+                .count()
+        };
+        match self.element(atom) {
+            1 => SIGMA_STAR_HYDROGEN,
+            9 => 3.21,
+            17 => 2.96,
+            35 => 2.84,
+            53 => 2.46,
+            8 if self.charge(atom) < 0 => 0.0,
+            8 if self.hydrogens(atom) > 0 => 1.34,
+            8 if self.neighbors(atom).any(|n| n != from && carbonyl(n)) => 2.56,
+            8 if self
+                .neighbors(atom)
+                .any(|n| n != from && self.is_aromatic(n)) =>
+            {
+                2.43
+            }
+            8 => 1.81,
+            16 => match self.terminal_oxygens(atom) {
+                0 => 1.6,
+                1 => 2.88,
+                _ => 3.68,
+            },
+            7 if self.terminal_oxygens(atom) >= 2 => 4.25,
+            7 if self.charge(atom) > 0 && !self.is_aromatic(atom) => 3.76,
+            7 if self.neighbors(atom).any(|n| n != from && carbonyl(n)) => 1.40,
+            7 => 0.62,
+            6 if self.has_bond(atom, BondOrder::Triple) => {
+                if others(7) > 0 {
+                    3.30
+                } else {
+                    2.18
+                }
+            }
+            6 if carbonyl(atom) => {
+                let ionised = self
+                    .neighbors(atom)
+                    .any(|n| self.element(n) == 8 && self.charge(n) < 0);
+                if ionised {
+                    -0.15 // from CH2CO2⁻, −0.06
+                } else if others(8) > 1 {
+                    2.04
+                } else {
+                    1.65
+                }
+            }
+            6 if self.is_aromatic(atom) => 0.60,
+            6 if self.has_bond(atom, BondOrder::Double) => 0.40,
+            6 => self.sigma_star_saturated(atom, path),
+            _ => 0.0,
+        }
+    }
+
+    fn sigma_star_saturated(&self, atom: usize, path: &mut Vec<usize>) -> f64 {
+        if path.len() >= INDUCTIVE_RANGE {
+            return 0.0;
+        }
+        path.push(atom);
+        let mut alkyl = 0.0;
+        let mut polar = 0.0;
+        for next in self.neighbors(atom) {
+            if self.element(next) == 1 || path.contains(&next) {
+                continue;
+            }
+            let saturated = self.element(next) == 6
+                && !self
+                    .bonds(next)
+                    .any(|(_, order)| order != BondOrder::Single);
+            if saturated {
+                alkyl -= 0.1;
+            }
+            polar += INDUCTIVE_TRANSMISSION * self.sigma_star(next, path);
+        }
+        path.pop();
+        // Several acceptors on one carbon are worth less than their sum: 1.1, 2.0 and 2.6 for
+        // CH2F, CHF2 and CF3.
+        let polar = if polar > 0.0 {
+            polar * (1.0 - 0.08 * polar.min(5.0))
+        } else {
+            polar
+        };
+        // The alkyl term is that of the first carbon only; further ones add nothing measurable.
+        if path.len() == 1 {
+            alkyl + polar
+        } else {
+            polar
+        }
+    }
+
+    /// Σσ* of the groups on `atom` except those in `skip`.
+    fn sum_sigma_star(&self, atom: usize, skip: &[usize]) -> f64 {
+        self.neighbors(atom)
+            .filter(|n| !skip.contains(n))
+            .map(|n| self.sigma_star(n, &mut vec![atom]))
+            .sum()
+    }
+
+    /// Hammett constants of the substituent that starts at `atom` on the ring atom `ring`.
+    fn hammett(&self, atom: usize, ring: usize) -> Hammett {
+        let same = |meta, para, ortho| Hammett {
+            meta,
+            para,
+            para_minus: para,
+            ortho,
+        };
+        let with = |meta, para, para_minus, ortho| Hammett {
+            meta,
+            para,
+            para_minus,
+            ortho,
+        };
+        let acyl = |n: usize| self.element(n) == 6 && self.doubly_bonded(n, 8) > 0;
+        match self.element(atom) {
+            9 => same(0.34, 0.06, [0.93, 0.54, 0.47, 0.79]),
+            17 => same(0.37, 0.23, [1.26, 0.68, 0.67, 0.79]),
+            35 => same(0.39, 0.23, [1.35, 0.70, 0.71, 0.74]),
+            53 => same(0.35, 0.18, [1.34, 0.63, 0.70, 0.58]),
+            8 if self.charge(atom) < 0 => same(-0.47, -0.81, [-0.5, -0.9, -0.9, -0.9]),
+            8 if self.hydrogens(atom) > 0 => same(0.12, -0.37, [1.22, 0.23, -0.04, 0.3]),
+            8 => same(0.12, -0.27, [0.12, 0.0, 0.02, 0.33]),
+            7 if self.terminal_oxygens(atom) >= 2 => {
+                with(0.71, 0.78, 1.25, [2.03, 1.24, 1.68, 1.3])
+            }
+            7 if self.charge(atom) > 0 => same(0.86, 0.70, [2.1, 1.1, 1.3, 1.3]),
+            7 if self.neighbors(atom).any(acyl) => same(0.21, 0.0, [0.6, 0.3, 0.3, 0.2]),
+            7 if self.hydrogens(atom) == 2 => same(-0.16, -0.66, [-0.6, -0.1, 0.0, -0.27]),
+            7 => same(-0.18, -0.80, [-0.6, -0.1, 0.0, -0.3]),
+            16 => match self.terminal_oxygens(atom) {
+                0 => same(0.17, 0.05, [0.5, 0.3, 0.3, 0.3]),
+                1 => with(0.52, 0.49, 0.73, [1.0, 0.8, 0.8, 0.8]),
+                _ => with(0.60, 0.72, 1.05, [1.5, 1.2, 1.4, 1.3]),
+            },
+            6 if self.has_bond(atom, BondOrder::Triple) => {
+                if self.neighbors(atom).any(|n| self.element(n) == 7) {
+                    with(0.56, 0.66, 0.95, [1.06, 1.32, 1.27, 0.93])
+                } else {
+                    with(0.21, 0.23, 0.4, [0.8, 0.5, 0.6, 0.6])
+                }
+            }
+            6 if acyl(atom) => {
+                let oxygens: Vec<usize> = self
+                    .neighbors(atom)
+                    .filter(|&n| self.element(n) == 8)
+                    .collect();
+                let nitrogen = self.neighbors(atom).any(|n| self.element(n) == 7);
+                if oxygens.iter().any(|&n| self.charge(n) < 0) {
+                    with(-0.10, 0.0, 0.3, [0.1, -1.5, -0.2, 0.0])
+                } else if oxygens.len() > 1 {
+                    with(0.37, 0.45, 0.72, [1.25, 0.1, 0.85, 0.5])
+                } else if nitrogen {
+                    with(0.28, 0.36, 0.61, [0.6, 0.5, 0.6, 0.5])
+                } else {
+                    with(0.37, 0.47, 0.86, [0.1, 0.3, 0.9, 0.4])
+                }
+            }
+            6 if self.is_aromatic(atom) => same(0.06, -0.01, [0.74, 0.0, 0.27, 0.13]),
+            6 if self.has_bond(atom, BondOrder::Double) => same(0.06, -0.04, [0.4, 0.0, 0.1, 0.1]),
+            6 => {
+                // An alkyl group carries the inductive effect of its own substituents.
+                let taft = self.sigma_star(atom, &mut vec![ring]).max(0.0);
+                let conjugated = -0.17 + 0.27 * taft;
+                with(
+                    -0.07 + 0.19 * taft,
+                    conjugated,
+                    conjugated + 0.04 * taft,
+                    [
+                        0.29 + 0.25 * taft,
+                        -0.13 + 0.3 * taft,
+                        0.05 + 0.35 * taft,
+                        -0.13 + 0.35 * taft,
+                    ],
+                )
+            }
+            _ => same(0.0, 0.0, [0.0; 4]),
+        }
+    }
+
+    /// Aromatic rings of five or six atoms through `atom`, each in order and starting there.
+    fn aromatic_rings(&self, atom: usize) -> Vec<Vec<usize>> {
+        fn walk(graph: &Graph, path: &mut Vec<usize>, rings: &mut Vec<Vec<usize>>) {
+            for (next, order) in graph.bonds(path[path.len() - 1]) {
+                if order != BondOrder::Aromatic {
+                    continue;
+                }
+                // Each ring is found in both directions; keep one.
+                if next == path[0] && path.len() >= 5 && path[1] < path[path.len() - 1] {
+                    rings.push(path.clone());
+                } else if path.len() < 6 && !path.contains(&next) {
+                    path.push(next);
+                    walk(graph, path, rings);
+                    path.pop();
+                }
+            }
+        }
+        let mut rings = Vec::new();
+        walk(self, &mut vec![atom], &mut rings);
+        rings
+    }
+
+    /// Σσ over the six-membered aromatic rings of `atom`, where the site is or is attached.
+    fn sum_sigma(&self, atom: usize, site: RingSite) -> f64 {
+        let mut sum = 0.0;
+        for ring in self.aromatic_rings(atom).iter().filter(|r| r.len() == 6) {
+            for (place, &member) in ring.iter().enumerate().skip(1) {
+                let distance = place.min(6 - place);
+                if self.element(member) == 7 {
+                    // A ring nitrogen acts as a strong acceptor.
+                    let aza = match site {
+                        RingSite::Pyridine => [0.50, 0.70, 0.78],
+                        RingSite::Acid => [0.7, 0.55, 0.60],
+                        _ => [0.8, 0.55, 0.9],
+                    };
+                    sum += aza[distance - 1];
+                    continue;
+                }
+                for (group, order) in self.bonds(member) {
+                    if order == BondOrder::Aromatic || self.element(group) == 1 {
+                        continue;
+                    }
+                    let sigma = self.hammett(group, member);
+                    let lone_pair = matches!(site, RingSite::Phenol | RingSite::Aniline);
+                    sum += match distance {
+                        1 => sigma.ortho[site as usize],
+                        2 => sigma.meta,
+                        _ if lone_pair => sigma.para_minus,
+                        _ => sigma.para,
+                    };
+                }
+            }
+        }
+        sum
+    }
+
+    fn carboxylic_acid(&self, carbon: usize, oxygens: &[usize]) -> f64 {
+        let ring = self
+            .neighbors(carbon)
+            .find(|n| !oxygens.contains(n) && self.is_aromatic(*n));
+        match ring {
+            Some(ring) => 4.20 - self.sum_sigma(ring, RingSite::Acid),
+            None => 4.66 - 1.62 * self.sum_sigma_star(carbon, oxygens),
+        }
+    }
+
+    /// Conjugate acid of a nitrogen without aromatic bonds, whose protonated form has one
+    /// hydrogen more than `hydrogens`.
+    #[allow(clippy::approx_constant)] // ρ = 3.14 is not π
+    fn amine(&self, nitrogen: usize, hydrogens: usize) -> f64 {
+        let carbons: Vec<usize> = self
+            .neighbors(nitrogen)
+            .filter(|&n| self.element(n) != 1)
+            .collect();
+        if carbons.is_empty() {
+            return 9.25; // ammonia
+        }
+        let rings: Vec<usize> = carbons
+            .iter()
+            .copied()
+            .filter(|&n| self.is_aromatic(n))
+            .collect();
+        if let Some(&ring) = rings.first() {
+            let parent = [5.12, 4.85, 4.60][hydrogens.min(2)];
+            let more_rings = 4.0 * (rings.len() - 1) as f64;
+            return parent - 2.88 * self.sum_sigma(ring, RingSite::Aniline) - more_rings;
+        }
+        let groups: f64 = carbons
+            .iter()
+            .map(|&n| self.sigma_star(n, &mut vec![nitrogen]))
+            .sum();
+        let sigma = groups + SIGMA_STAR_HYDROGEN * hydrogens as f64;
+        let (parent, rho) = match hydrogens {
+            0 => (9.61, 3.30),
+            1 => (12.13, 3.23),
+            _ => (13.23, 3.14),
+        };
+        parent - rho * sigma
+    }
+
+    /// Conjugate acid of a nitrogen of an aromatic ring.
+    fn ring_nitrogen(&self, nitrogen: usize) -> f64 {
+        let rings = self.aromatic_rings(nitrogen);
+        let Some(five) = rings.iter().find(|ring| ring.len() == 5) else {
+            return 5.25 - 5.90 * self.sum_sigma(nitrogen, RingSite::Pyridine);
+        };
+        // Azoles: the parent depends on the other heteroatoms of the ring.
+        let mut pka = 7.0;
+        for (place, &member) in five.iter().enumerate().skip(1) {
+            let adjacent = place == 1 || place == 4;
+            pka -= match (self.element(member), adjacent) {
+                (8, false) => 6.2,
+                (16, false) => 4.5,
+                (8, true) => 9.0,
+                (16, true) => 7.0,
+                (7, true) => 4.5,
+                (7, false) if self.neighbors(member).count() == 2 => 4.5,
+                _ => 0.0,
+            };
+        }
+        let fused = five.iter().any(|&member| {
+            self.bonds(member)
+                .filter(|&(_, order)| order == BondOrder::Aromatic)
+                .count()
+                > 2
+        });
+        if fused {
+            pka -= 1.5;
+        }
+        pka
+    }
+
+    /// Whether the lone pair of a neutral nitrogen is delocalised into an adjacent C=O, C=S,
+    /// C=N, C≡N, S=O, P=O or N=O group, so the nitrogen is not a base.
+    fn lone_pair_is_delocalised(&self, nitrogen: usize) -> bool {
+        self.neighbors(nitrogen).any(|n| {
+            self.terminal_oxygens(n) > 0
+                || self.bonds(n).any(|(other, order)| {
+                    other != nitrogen
+                        && matches!(order, BondOrder::Double | BondOrder::Triple)
+                        && matches!(self.element(other), 7 | 8 | 16)
+                })
+        })
+    }
+
+    fn acidic(&self, atom: usize) -> Option<(&'static str, f64, f64)> {
+        if self.hydrogens(atom) == 0 {
+            return None;
+        }
+        match self.element(atom) {
+            8 if self.charge(atom) == 0 => {
+                let centre = self.neighbors(atom).find(|&n| self.element(n) != 1)?;
+                match self.element(centre) {
+                    6 if self.doubly_bonded(centre, 8) > 0 => {
+                        let oxygens: Vec<usize> = self
+                            .bonds(centre)
+                            .filter(|&(n, order)| {
+                                n == atom || (order == BondOrder::Double && self.element(n) == 8)
+                            })
+                            .map(|(n, _)| n)
+                            .collect();
+                        Some((
+                            "carboxylic_acid_oxygen",
+                            self.carboxylic_acid(centre, &oxygens),
+                            0.82,
+                        ))
+                    }
+                    6 if self.is_aromatic(centre) => Some((
+                        "phenol_oxygen",
+                        9.99 - 2.23 * self.sum_sigma(centre, RingSite::Phenol),
+                        0.68,
+                    )),
+                    15 if self.terminal_oxygens(centre) > 0 => {
+                        Some(("phosphorus_acid_oxygen", self.phosphorus_acid(centre), 0.6))
+                    }
+                    16 if self.terminal_oxygens(centre) >= 2 => {
+                        Some(("sulfonic_acid_oxygen", -2.0, 0.5))
+                    }
+                    5 => Some(("boron_acid_oxygen", self.boron_acid(centre), 0.6)),
+                    _ => None,
+                }
+            }
+            16 => {
+                let centre = self.neighbors(atom).find(|&n| self.element(n) != 1);
+                let pka = match centre {
+                    None => 7.0, // hydrogen sulfide
+                    Some(ring) if self.is_aromatic(ring) => {
+                        6.62 - 1.8 * self.sum_sigma(ring, RingSite::Phenol)
+                    }
+                    Some(centre) => 10.22 - 3.50 * self.sigma_star(centre, &mut vec![atom]),
+                };
+                Some(("thiol_sulfur", pka, 0.64))
+            }
+            7 if self.charge(atom) > 0 => {
+                if self.is_aromatic(atom) {
+                    Some(("pyridinium_like", self.ring_nitrogen(atom), 0.60))
+                } else {
+                    let pka = self
+                        .amidine(atom)
+                        .unwrap_or_else(|| self.amine(atom, self.hydrogens(atom) - 1));
+                    Some(("ammonium_like", pka, 0.62))
+                }
+            }
+            7 if self.is_aromatic(atom) && self.charge(atom) == 0 => {
+                // Pyrrole 17.0; imidazole and pyrazole 14.2; triazoles near 10; tetrazole 4.9.
+                let nitrogens = self
+                    .aromatic_rings(atom)
+                    .iter()
+                    .filter(|ring| ring.len() == 5)
+                    .map(|ring| ring.iter().filter(|&&n| self.element(n) == 7).count())
+                    .max()
+                    .unwrap_or(1);
+                let pka = [17.0, 14.2, 9.8, 4.9][(nitrogens.max(1) - 1).min(3)];
+                Some(("pyrrole_like_nitrogen", pka, 0.55))
+            }
+            _ => None,
+        }
+    }
+
+    /// First dissociation of a P(=O)OH group.
+    fn phosphorus_acid(&self, phosphorus: usize) -> f64 {
+        let carbons: Vec<usize> = self
+            .neighbors(phosphorus)
+            .filter(|&n| self.element(n) == 6)
+            .collect();
+        match carbons[..] {
+            [] => {
+                let esters = self
+                    .neighbors(phosphorus)
+                    .filter(|&n| {
+                        self.element(n) == 8
+                            && self
+                                .neighbors(n)
+                                .any(|m| m != phosphorus && self.element(m) != 1)
+                    })
+                    .count();
+                [2.15, 1.54, 1.29][esters.min(2)]
+            }
+            [carbon] => 2.43 - 1.12 * self.sigma_star(carbon, &mut vec![phosphorus]),
+            _ => 3.1,
+        }
+    }
+
+    fn boron_acid(&self, boron: usize) -> f64 {
+        match self.neighbors(boron).find(|&n| self.element(n) == 6) {
+            None => 9.24,
+            Some(ring) if self.is_aromatic(ring) => {
+                8.83 - 2.1 * self.sum_sigma(ring, RingSite::Acid)
+            }
+            Some(_) => 10.4,
+        }
+    }
+
+    /// Conjugate acid of an amidine or guanidine, from its doubly bonded nitrogen.
+    fn amidine(&self, nitrogen: usize) -> Option<f64> {
+        let carbon = self
+            .bonds(nitrogen)
+            .find(|&(n, order)| order == BondOrder::Double && self.element(n) == 6)?
+            .0;
+        let donors = self
+            .bonds(carbon)
+            .filter(|&(n, order)| order == BondOrder::Single && self.element(n) == 7)
+            .count();
+        match donors {
+            0 => None,
+            1 => Some(12.4),
+            _ => Some(13.6),
+        }
+    }
+
+    fn basic(&self, atom: usize) -> Option<(&'static str, f64, f64)> {
+        if self.element(atom) != 7 || self.charge(atom) != 0 {
+            return None;
+        }
+        if self.is_aromatic(atom) {
+            // Three neighbours: the lone pair belongs to the aromatic sextet.
+            return (self.neighbors(atom).count() == 2)
+                .then(|| ("aromatic_nitrogen", self.ring_nitrogen(atom), 0.6));
+        }
+        if let Some(pka) = self.amidine(atom) {
+            return Some(("amidine_nitrogen", pka, 0.6));
+        }
+        if self
+            .bonds(atom)
+            .any(|(_, order)| order != BondOrder::Single)
+            || self.lone_pair_is_delocalised(atom)
+        {
+            return None;
+        }
+        let pka = self.amine(atom, self.hydrogens(atom));
+        if self.neighbors(atom).any(|n| self.is_aromatic(n)) {
+            return Some(("aniline_like", pka, 0.55));
+        }
+        let hybridization = self.0.graph[NodeIndex::new(atom)].hybridization;
+        matches!(hybridization, Hybridization::SP3).then_some(("aliphatic_amine", pka, 0.75))
+    }
+}
+
+/// Estimate the pKa of the acidic and basic sites of a molecule from its graph.
+///
+/// Every site belongs to a class with a published equation `pKa = pKa₀ − ρ Σσ` over the
+/// constants of its substituents. The partial `charges` only bound the atoms considered: the
+/// estimate does not depend on their values.
+pub fn estimate_empirical_pka(mol: &Molecule, charges: &[f64]) -> EmpiricalPkaResult {
+    let graph = Graph(mol);
+    let mut acidic_sites = Vec::new();
+    let mut basic_sites = Vec::new();
+    for atom_index in 0..mol.graph.node_count().min(charges.len()) {
+        let site =
+            |site_type: &str, (environment, pka, confidence): (&str, f64, f64)| EmpiricalPkaSite {
+                atom_index,
+                site_type: site_type.to_string(),
+                environment: environment.to_string(),
+                estimated_pka: pka.clamp(-12.0, 18.0),
+                confidence,
+            };
+        acidic_sites.extend(graph.acidic(atom_index).map(|s| site("acidic", s)));
+        basic_sites.extend(graph.basic(atom_index).map(|s| site("basic", s)));
+    }
+    acidic_sites.sort_by(|a, b| a.estimated_pka.total_cmp(&b.estimated_pka));
+    basic_sites.sort_by(|a, b| b.estimated_pka.total_cmp(&a.estimated_pka));
+    EmpiricalPkaResult {
+        acidic_sites,
+        basic_sites,
+        notes: vec![
+            "Hammett and Taft equations over tabulated substituent constants, for water at 25 °C; each site is estimated with the others in the state drawn.".to_string(),
+            "Best use is screening and ranking; intramolecular hydrogen bonds, steric effects and tautomers are not described.".to_string(),
+        ],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sites(smiles: &str) -> EmpiricalPkaResult {
+        let molecule = Molecule::from_smiles(smiles).unwrap();
+        let charges = vec![0.0; molecule.graph.node_count()];
+        estimate_empirical_pka(&molecule, &charges)
+    }
+
+    /// Measured values in water at 25 °C, with the largest error allowed.
+    #[test]
+    fn substituents_move_the_pka_as_measured() {
+        for (smiles, measured, tolerance) in [
+            ("CC(=O)O", 4.76, 0.3),
+            ("OC(=O)C(F)(F)F", 0.52, 0.3),
+            ("OC(=O)CCl", 2.87, 0.3),
+            ("OC(=O)C(=O)O", 1.25, 0.3),
+            ("OC(=O)c1ccc([N+](=O)[O-])cc1", 3.44, 0.3),
+            ("OC(=O)c1ccccc1O", 2.97, 0.3),
+            ("Oc1ccccc1", 9.99, 0.3),
+            ("Oc1ccc([N+](=O)[O-])cc1", 7.15, 0.3),
+            ("Oc1ccc([N+](=O)[O-])cc1[N+](=O)[O-]", 4.09, 0.5),
+            ("CCS", 10.61, 0.3),
+            ("Sc1ccccc1", 6.62, 0.3),
+            ("CP(=O)(O)O", 2.38, 0.3),
+            ("OP(=O)(O)c1ccccc1", 1.83, 0.3),
+            ("OB(O)c1ccccc1", 8.83, 0.3),
+            ("CC[NH3+]", 10.65, 0.5),
+            ("[NH4+]", 9.25, 0.1),
+        ] {
+            let pka = sites(smiles).acidic_sites[0].estimated_pka;
+            assert!(
+                (pka - measured).abs() < tolerance,
+                "{smiles}: {pka:.2} {measured}"
+            );
+        }
+        for (smiles, measured, tolerance) in [
+            ("CCN", 10.65, 0.5),
+            ("CN(C)C", 9.80, 0.5),
+            ("NN", 8.07, 0.5),
+            ("Nc1ccccc1", 4.60, 0.2),
+            ("CN(C)c1ccccc1", 5.07, 0.2),
+            ("Nc1ccc([N+](=O)[O-])cc1", 1.02, 0.3),
+            ("c1ccncc1", 5.23, 0.2),
+            ("CN(C)c1ccncc1", 9.70, 0.5),
+            ("c1cncnc1", 1.1, 0.3),
+            ("c1cnc[nH]1", 6.95, 0.3),
+            ("NC(=N)N", 13.6, 0.3),
+        ] {
+            let pka = sites(smiles).basic_sites[0].estimated_pka;
+            assert!(
+                (pka - measured).abs() < tolerance,
+                "{smiles}: {pka:.2} {measured}"
+            );
+        }
+    }
+
+    #[test]
+    fn delocalised_lone_pairs_are_not_bases() {
+        for smiles in [
+            "CC(=O)N",
+            "CC(=O)Nc1ccccc1",
+            "NC(=O)N",
+            "CS(=O)(=O)N",
+            "CC(N)=S",
+            "c1cc[nH]c1",
+            "Cn1cccc1",
+            "CN(C)C=O",
+            "C[N+](C)(C)C",
+            "O=[N+]([O-])c1ccccc1",
+            "CC#N",
+        ] {
+            assert!(sites(smiles).basic_sites.is_empty(), "{smiles}");
+        }
+    }
+
+    #[test]
+    fn a_base_and_its_conjugate_acid_have_the_same_pka() {
+        for (acid, base) in [
+            ("OCC[NH3+]", "OCCN"),
+            ("Clc1ccc[nH+]c1", "Clc1cccnc1"),
+            ("[NH3+]c1ccccc1Cl", "Nc1ccccc1Cl"),
+        ] {
+            let acid = sites(acid).acidic_sites[0].estimated_pka;
+            let base = sites(base).basic_sites[0].estimated_pka;
+            assert!((acid - base).abs() < 1e-9, "{acid} {base}");
+        }
+    }
+}

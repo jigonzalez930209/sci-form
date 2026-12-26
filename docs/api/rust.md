@@ -1545,7 +1545,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_ecfp` | Compute Extended-Connectivity Fingerprint (ECFP/Morgan). |
 | `sci_form::compute_ecfp_batch` | Compute ECFP fingerprints for a batch of SMILES (parallelized with rayon when enabled). |
 | `sci_form::compute_eht_or_uff_fallback` | Compute electronic properties with automatic fallback to UFF energy. |
-| `sci_form::compute_empirical_pka` | Estimate acidic/basic pKa sites from graph environments and Gasteiger-charge heuristics. See [empirical pKa sites](/algorithm/empirical-pka). |
+| `sci_form::compute_empirical_pka` | Estimate acidic/basic pKa sites with the Hammett and Taft equation of each class of site. See [empirical pKa sites](/algorithm/empirical-pka). |
 | `sci_form::compute_ensemble_j_couplings` | Predict J-couplings averaged over a conformer ensemble using Boltzmann weighting. |
 | `sci_form::compute_epr_hyperfine` | Compute isotropic EPR hyperfine coupling from the UHF spin density. |
 | `sci_form::compute_esp` | Compute ESP grid from atomic elements, positions and Mulliken charges. |
@@ -1574,6 +1574,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_nmr_spectrum_with_coords` | Generate a complete NMR spectrum from SMILES and optional 3D coordinates. |
 | `sci_form::compute_nonpolar_solvation` | Compute non-polar solvation energy from SASA and atomic solvation parameters. |
 | `sci_form::compute_orbital_mesh` | Compute orbital isosurface mesh for visualization. |
+| `sci_form::compute_calibrated_pka` | Compute the pKa of a carboxylic acid, phenol, ammonium, pyridinium or anilinium in water. |
 | `sci_form::compute_pka` | Compute a solution pKa from an explicit acid/conjugate-base pair. |
 | `sci_form::compute_pm3` | Compute PM3 semi-empirical energy and orbital information. |
 | `sci_form::compute_pm3_gradient` | Compute PM3 energy gradients. |

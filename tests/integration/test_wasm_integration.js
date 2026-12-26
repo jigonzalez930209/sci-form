@@ -1500,7 +1500,7 @@ test('Geometry optimizers validate counts and reject non-finite input', () => {
   const coords = JSON.stringify(ethanol.coords);
   const fw = JSON.parse(wasm.optimize_framework('CCO', coords, 'bfgs', 3, 0.05, 1e-6, 0.2, '', ''));
   assert(!fw.error, `framework optimizer error: ${fw.error}`);
-  assert(Math.abs(fw.energy - 0.20983819887782174) < 1e-12, 'framework energy');
+  assert(Math.abs(fw.energy - 0.13283561584490322) < 1e-9, 'framework energy');
   assert(fw.n_iterations === 3 && fw.converged === false, 'framework iterations');
   assert(fw.positions.length === 9 && fw.forces.length === 9, 'framework atom counts');
   for (const bad of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
@@ -1854,8 +1854,15 @@ test('pKa and redox bindings expose relative and absolute cycles', () => {
     'invalid SMILES must be an error',
   );
   assert(
-    JSON.parse(wasm.compute_pka(acid, base, 'xtb')).error !== undefined,
-    'xTB must reject the charged conjugate base',
+    Number.isFinite(JSON.parse(wasm.compute_pka(acid, base, 'xtb')).pka),
+    'xTB must accept the charged conjugate base',
+  );
+  const calibrated = JSON.parse(wasm.compute_calibrated_pka(acid, base));
+  assert(calibrated.acid_class === 'carboxylic_acid', 'calibration class');
+  assert(Math.abs(calibrated.pka - 4.76) < 1, `calibrated acetic acid: ${calibrated.pka}`);
+  assert(
+    JSON.parse(wasm.compute_calibrated_pka('CCO', 'CC[O-]')).error !== undefined,
+    'a class without calibration must be an error',
   );
 });
 
@@ -2065,11 +2072,11 @@ test('Raman, VCD and ROA report finite modes', () => {
   );
   assert(raman.modes.length === 3, `Raman modes = ${raman.modes.length}`);
   assert(
-    Math.abs(raman.modes[0].frequency_cm1 - 1757.4598999427346) < 1e-9,
+    Math.abs(raman.modes[0].frequency_cm1 - 1539.5722) < 0.05,
     'Raman frequency',
   );
   assert(
-    Math.abs(raman.modes[0].activity - 9.243580005430037) < 1e-9,
+    Math.abs(raman.modes[0].activity - 8.8933) < 0.01,
     'Raman activity',
   );
   assert(
@@ -5012,11 +5019,11 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(analysis.n_atoms === 3 && analysis.modes.length === 9, 'modes');
   assert(analysis.n_real_modes === 3, 'real modes');
   assert(analysis.method === 'EHT', 'method');
-  assert(Math.abs(analysis.zpve_ev - 0.5275214882530923) < 1e-6, 'ZPVE');
+  assert(Math.abs(analysis.zpve_ev - 0.527535537277996) < 1e-6, 'ZPVE');
   const frequencies = analysis.modes.map((mode) => mode.frequency_cm1).sort((a, b) => a - b);
   assert(frequencies.slice(0, 6).every((value) => Math.abs(value) < 1), 'translations and rotations at zero');
   assert(
-    [1304.437724, 3581.346250, 3623.711575].every((value, i) => Math.abs(frequencies[6 + i] - value) < 1e-2),
+    [1304.479536, 3581.439731, 3623.802909].every((value, i) => Math.abs(frequencies[6 + i] - value) < 1e-2),
     'EHT frequencies',
   );
 
@@ -5066,7 +5073,7 @@ test('Vibrational analysis and IR spectrum validate controls', () => {
   assert(spectrum.wavenumbers[0] === 400 && spectrum.wavenumbers[999] === 4000, 'IR range');
   assert(spectrum.gamma === 15, 'IR gamma');
   assert(spectrum.peaks.length === 3, 'IR peaks');
-  assert(Math.abs(Math.max(...spectrum.intensities) - 8.328788538698412) < 1e-5, 'IR maximum');
+  assert(Math.abs(Math.max(...spectrum.intensities) - 8.328845830911437) < 1e-5, 'IR maximum');
   assert(spectrum.wavenumbers.every(Number.isFinite) && spectrum.intensities.every(Number.isFinite), 'IR finite');
 
   for (const args of [

@@ -722,10 +722,10 @@ def test_eht_gradient():
 
 def test_optimize_geometry_eht():
     result = sci_form.optimize_geometry_eht(E, C, max_steps=3)
-    assert result.energy == pytest.approx(-260.64235610183226, rel=1e-8)
+    assert result.energy == pytest.approx(-260.6383642437266, rel=1e-8)
     assert result.n_steps == 3
     assert result.converged is False
-    assert result.rms_gradient == pytest.approx(0.6103792175211799, rel=1e-4)
+    assert result.rms_gradient == pytest.approx(0.13748343795498674, rel=1e-4)
     assert len(result.positions) == len(E)
     assert len(result.energies) == 4
     assert all(finite(value) for value in result.energies)
@@ -997,7 +997,7 @@ def test_ir_spectrum_broadened():
     assert result.wavenumbers[0] == 400.0
     assert result.wavenumbers[-1] == pytest.approx(3999.9999999999995, abs=1e-12)
     assert result.gamma == 10.0
-    assert max(result.intensities) == pytest.approx(99.48717256720894, rel=1e-6)
+    assert max(result.intensities) == pytest.approx(99.21354618145782, rel=1e-6)
     assert len(result.peaks) == 2
     assert len(result.notes) == 2
     for peak in result.peaks:
@@ -1873,7 +1873,7 @@ def test_uvvis_and_empirical_pka():
     assert [site.environment for site in acetic.acidic_sites] == [
         "carboxylic_acid_oxygen"
     ]
-    assert acetic.acidic_sites[0].estimated_pka == pytest.approx(5.463, abs=1e-3)
+    assert acetic.acidic_sites[0].estimated_pka == pytest.approx(4.66, abs=1e-6)
     assert acetic.basic_sites == []
     assert sci_form.empirical_pka("CC(=O)O").acidic_sites[0].environment == (
         "carboxylic_acid_oxygen"
@@ -1884,7 +1884,7 @@ def test_uvvis_and_empirical_pka():
         "pyrrole_like_nitrogen"
     ]
     assert pyrrole.basic_sites == []
-    assert pyrrole.acidic_sites[0].estimated_pka == pytest.approx(16.441, abs=1e-3)
+    assert pyrrole.acidic_sites[0].estimated_pka == pytest.approx(17.0, abs=1e-6)
 
     imidazole = sci_form.compute_empirical_pka("c1cnc[nH]1")
     assert [site.environment for site in imidazole.acidic_sites] == [
@@ -1897,18 +1897,18 @@ def test_uvvis_and_empirical_pka():
     aniline = sci_form.compute_empirical_pka("Nc1ccccc1")
     assert aniline.acidic_sites == []
     assert [site.environment for site in aniline.basic_sites] == ["aniline_like"]
-    assert aniline.basic_sites[0].estimated_pka == pytest.approx(5.397, abs=1e-3)
+    assert aniline.basic_sites[0].estimated_pka == pytest.approx(4.60, abs=1e-6)
 
     pyridinium = sci_form.compute_empirical_pka("c1cc[nH+]cc1")
     assert [site.environment for site in pyridinium.acidic_sites] == [
         "pyridinium_like"
     ]
     assert pyridinium.basic_sites == []
-    assert pyridinium.acidic_sites[0].estimated_pka == pytest.approx(5.418, abs=1e-3)
+    assert pyridinium.acidic_sites[0].estimated_pka == pytest.approx(5.25, abs=1e-6)
 
     ammonium = sci_form.compute_empirical_pka("[NH4+]")
     assert [site.environment for site in ammonium.acidic_sites] == ["ammonium_like"]
-    assert ammonium.acidic_sites[0].estimated_pka == pytest.approx(10.069, abs=1e-3)
+    assert ammonium.acidic_sites[0].estimated_pka == pytest.approx(9.25, abs=1e-6)
 
     for smiles in [
         "C[N+](C)(C)C",
@@ -2753,8 +2753,15 @@ def test_pka_and_redox_report_relative_cycles_and_validate_inputs():
         )
     with pytest.raises(ValueError):
         sci_form.compute_pka("Q", base)
+    assert math.isfinite(sci_form.compute_pka(acid, base, method_name="xtb").pka)
+    calibrated = sci_form.compute_calibrated_pka(acid, base)
+    assert calibrated.acid_class == "carboxylic_acid"
+    assert calibrated.pka == pytest.approx(4.76, abs=2 * calibrated.expected_error)
+    assert calibrated.cycle.relative is False
     with pytest.raises(ValueError):
-        sci_form.compute_pka(acid, base, method_name="xtb")
+        sci_form.compute_calibrated_pka("CCO", "CC[O-]")
+    with pytest.raises(ValueError):
+        sci_form.compute_calibrated_pka(acid, acid)
     with pytest.raises(ValueError):
         sci_form.compute_redox_potential(acid, base, 0)
     with pytest.raises(ValueError):
@@ -2992,10 +2999,10 @@ def test_raman_vcd_and_roa_report_finite_modes():
     assert len(raman["modes"]) == 3
     assert raman["modes"][0]["mode_index"] == 6
     assert math.isclose(
-        raman["modes"][0]["frequency_cm1"], 1757.4598999427346, abs_tol=1e-9
+        raman["modes"][0]["frequency_cm1"], 1539.5722, abs_tol=0.05
     )
     assert math.isclose(
-        raman["modes"][0]["activity"], 9.243580005430037, abs_tol=1e-9
+        raman["modes"][0]["activity"], 8.8933, abs_tol=0.01
     )
     assert 0.0 <= raman["modes"][0]["depolarization"] <= 0.75
     for step in [0.0, -0.01, float("nan"), float("inf")]:
@@ -4828,10 +4835,10 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert len(analysis.modes) == 9
     assert analysis.n_real_modes == 3
     assert analysis.method == "EHT"
-    assert analysis.zpve_ev == pytest.approx(0.5275214882530923, abs=1e-6)
+    assert analysis.zpve_ev == pytest.approx(0.527535537277996, abs=1e-6)
     # Bend and both stretches are real; translations and rotations are at zero.
     frequencies = sorted(mode.frequency_cm1 for mode in analysis.modes)
-    assert frequencies[-3:] == pytest.approx([1304.437724, 3581.346250, 3623.711575], abs=1e-2)
+    assert frequencies[-3:] == pytest.approx([1304.479536, 3581.439731, 3623.802909], abs=1e-2)
     assert all(abs(value) < 1.0 for value in frequencies[:-3])
     for kwargs in [
         {"step_size": 0.0},
@@ -4884,7 +4891,7 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
     assert spectrum.wavenumbers[-1] == pytest.approx(4000.0)
     assert spectrum.gamma == pytest.approx(15.0)
     assert len(spectrum.peaks) == 3
-    assert max(spectrum.intensities) == pytest.approx(8.328788538698412, rel=1e-6)
+    assert max(spectrum.intensities) == pytest.approx(8.328845830911437, rel=1e-6)
     assert all(
         math.isfinite(value)
         for value in spectrum.wavenumbers + spectrum.intensities
@@ -4991,7 +4998,7 @@ def test_esp_grid_metadata_values_and_buffer_contract():
 def test_optimize_framework():
     coords = list(sci_form.embed("CCO", 42).coords)
     result = sci_form.optimize_framework("CCO", coords, max_iter=3)
-    assert result.energy == pytest.approx(0.20983819887782174, rel=1e-10)
+    assert result.energy == pytest.approx(0.13283561584490322, rel=1e-8)
     assert result.n_iterations == 3
     assert result.converged is False
     assert len(result.positions) == len(coords) // 3

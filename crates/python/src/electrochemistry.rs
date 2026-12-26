@@ -146,6 +146,73 @@ fn core_error(error: sci_form_core::SciFormError) -> PyErr {
     }
 }
 
+fn pka_result(result: sci_form_core::electrochemistry::PkaResult) -> PkaResultPy {
+    PkaResultPy {
+        pka: result.pka,
+        delta_g_kcal_mol: result.delta_g_kcal_mol,
+        relative: result.relative,
+        reference: result.reference.map(|reference| PkaReferenceResultPy {
+            acid_smiles: reference.acid_smiles,
+            base_smiles: reference.base_smiles,
+            pka: reference.pka,
+            delta_g_kcal_mol: reference.delta_g_kcal_mol,
+            acid_energy_kcal_mol: reference.acid.selected_kcal_mol,
+            base_energy_kcal_mol: reference.base.selected_kcal_mol,
+            acid_spread_kcal_mol: reference.acid.spread_kcal_mol,
+            base_spread_kcal_mol: reference.base.spread_kcal_mol,
+        }),
+        acid_smiles: result.acid_smiles,
+        base_smiles: result.base_smiles,
+        temperature_k: result.temperature_k,
+        proton_solvation_kcal_mol: result.proton_solvation_kcal_mol,
+        acid_energy_kcal_mol: result.acid.selected_kcal_mol,
+        base_energy_kcal_mol: result.base.selected_kcal_mol,
+        acid_spread_kcal_mol: result.acid.spread_kcal_mol,
+        base_spread_kcal_mol: result.base.spread_kcal_mol,
+        notes: result.notes,
+    }
+}
+
+#[pyclass(name = "CalibratedPkaResult")]
+#[derive(Clone)]
+pub(crate) struct CalibratedPkaResultPy {
+    #[pyo3(get)]
+    pka: f64,
+    #[pyo3(get)]
+    acid_class: String,
+    #[pyo3(get)]
+    expected_error: f64,
+    #[pyo3(get)]
+    training_size: usize,
+    #[pyo3(get)]
+    cycle: PkaResultPy,
+}
+
+#[pymethods]
+impl CalibratedPkaResultPy {
+    fn __repr__(&self) -> String {
+        format!(
+            "CalibratedPkaResult(pKa={:.2} ± {:.2}, {})",
+            self.pka, self.expected_error, self.acid_class
+        )
+    }
+}
+
+/// pKa in water from the GFN2-xTB cycle, calibrated for the class of the acid.
+#[pyfunction]
+fn compute_calibrated_pka(acid_smiles: &str, base_smiles: &str) -> PyResult<CalibratedPkaResultPy> {
+    crate::errors::warn_dropped_fragments_in(&[acid_smiles, base_smiles])?;
+    let result =
+        sci_form_core::compute_calibrated_pka(acid_smiles, base_smiles).map_err(core_error)?;
+    Ok(CalibratedPkaResultPy {
+        pka: result.pka,
+        acid_class: result.acid_class,
+        expected_error: result.expected_error,
+        training_size: result.training_size,
+        cycle: pka_result(result.cycle),
+    })
+}
+
 /// Relative or absolute pKa from an explicit acid/conjugate-base pair.
 #[pyfunction]
 #[pyo3(signature = (
@@ -194,30 +261,7 @@ fn compute_pka(
     crate::errors::warn_dropped_fragments_in(&inputs)?;
     let result = sci_form_core::compute_pka(acid_smiles, base_smiles, reference.as_ref(), &config)
         .map_err(core_error)?;
-    Ok(PkaResultPy {
-        pka: result.pka,
-        delta_g_kcal_mol: result.delta_g_kcal_mol,
-        relative: result.relative,
-        reference: result.reference.map(|reference| PkaReferenceResultPy {
-            acid_smiles: reference.acid_smiles,
-            base_smiles: reference.base_smiles,
-            pka: reference.pka,
-            delta_g_kcal_mol: reference.delta_g_kcal_mol,
-            acid_energy_kcal_mol: reference.acid.selected_kcal_mol,
-            base_energy_kcal_mol: reference.base.selected_kcal_mol,
-            acid_spread_kcal_mol: reference.acid.spread_kcal_mol,
-            base_spread_kcal_mol: reference.base.spread_kcal_mol,
-        }),
-        acid_smiles: result.acid_smiles,
-        base_smiles: result.base_smiles,
-        temperature_k: result.temperature_k,
-        proton_solvation_kcal_mol: result.proton_solvation_kcal_mol,
-        acid_energy_kcal_mol: result.acid.selected_kcal_mol,
-        base_energy_kcal_mol: result.base.selected_kcal_mol,
-        acid_spread_kcal_mol: result.acid.spread_kcal_mol,
-        base_spread_kcal_mol: result.base.spread_kcal_mol,
-        notes: result.notes,
-    })
+    Ok(pka_result(result))
 }
 
 /// Relative or absolute redox potential from an explicit oxidised/reduced pair.
@@ -311,8 +355,10 @@ fn compute_redox_potential(
 
 pub(crate) fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(compute_pka, m)?)?;
+    m.add_function(wrap_pyfunction!(compute_calibrated_pka, m)?)?;
     m.add_function(wrap_pyfunction!(compute_redox_potential, m)?)?;
     m.add_class::<PkaResultPy>()?;
+    m.add_class::<CalibratedPkaResultPy>()?;
     m.add_class::<PkaReferenceResultPy>()?;
     m.add_class::<RedoxResultPy>()?;
     m.add_class::<RedoxReferenceResultPy>()?;

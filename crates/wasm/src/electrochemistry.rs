@@ -42,6 +42,17 @@ pub fn compute_pka(acid_smiles: &str, base_smiles: &str, method_name: &str) -> S
     }
 }
 
+/// pKa in water from the GFN2-xTB cycle, calibrated for the class of the acid.
+#[wasm_bindgen]
+pub fn compute_calibrated_pka(acid_smiles: &str, base_smiles: &str) -> String {
+    match sci_form::compute_calibrated_pka(acid_smiles, base_smiles) {
+        Ok(result) => {
+            with_fragment_warnings(&[acid_smiles, base_smiles], serialize_or_error(&result))
+        }
+        Err(error) => json_error(&error),
+    }
+}
+
 /// Relative pKa against a reference acid with a known experimental value.
 #[wasm_bindgen]
 pub fn compute_pka_relative(

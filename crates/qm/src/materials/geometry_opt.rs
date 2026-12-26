@@ -398,6 +398,8 @@ where
         }
     }
 
+    // Whether `h_inv` is still the identity, which knows nothing of the stiffness of the system.
+    let mut unscaled = true;
     let mut converged = false;
     let mut n_iter = 0;
 
@@ -417,6 +419,7 @@ where
         let mut dd: f64 = p.iter().zip(grad.iter()).map(|(a, b)| a * b).sum();
         if dd >= 0.0 {
             reset_inverse_hessian(&mut h_inv, ndim, &config.fixed_atoms);
+            unscaled = true;
             p = grad.iter().map(|g| -g).collect();
             dd = p.iter().zip(grad.iter()).map(|(a, b)| a * b).sum();
         }
@@ -446,6 +449,7 @@ where
                 break;
             }
             reset_inverse_hessian(&mut h_inv, ndim, &config.fixed_atoms);
+            unscaled = true;
             p = grad.iter().map(|g| -g).collect();
             dd = p.iter().zip(grad.iter()).map(|(a, b)| a * b).sum();
             limit_step(&mut p, &mut dd, config.max_step);
@@ -468,6 +472,13 @@ where
         let sy: f64 = step.iter().zip(y.iter()).map(|(a, b)| a * b).sum();
 
         if sy > 1e-12 {
+            if unscaled {
+                // Give the identity the size of the inverse Hessian along the step just taken
+                // (Nocedal and Wright, eq. 6.20).
+                let scale = sy / y.iter().map(|v| v * v).sum::<f64>();
+                h_inv.iter_mut().flatten().for_each(|h| *h *= scale);
+                unscaled = false;
+            }
             // H_inv update: Sherman-Morrison-Woodbury
             let mut hy = vec![0.0f64; ndim];
             for i in 0..ndim {
@@ -492,6 +503,7 @@ where
             let has_negative_diag = (0..ndim).any(|i| h_inv[i][i] <= 0.0);
             if has_negative_diag {
                 reset_inverse_hessian(&mut h_inv, ndim, &config.fixed_atoms);
+                unscaled = true;
             }
         }
 

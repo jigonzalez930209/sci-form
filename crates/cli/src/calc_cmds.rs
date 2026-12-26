@@ -1182,6 +1182,14 @@ fn electrochemistry_config(
 }
 
 #[cfg(feature = "alpha-redox-pka")]
+pub fn cmd_calibrated_pka(acid: &str, base: &str) {
+    match sci_form::compute_calibrated_pka(acid, base) {
+        Ok(result) => println!("{}", serde_json::to_string_pretty(&result).unwrap()),
+        Err(error) => fail(format!("pKa error: {error}")),
+    }
+}
+
+#[cfg(feature = "alpha-redox-pka")]
 pub fn cmd_pka(
     acid: &str,
     base: &str,

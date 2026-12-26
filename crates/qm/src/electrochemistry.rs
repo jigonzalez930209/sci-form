@@ -31,13 +31,18 @@
 //! # Accuracy
 //!
 //! The default electronic method is HF/STO-3G because it supports charged
-//! closed-shell states and the existing GFN2-xTB path is neutral-only. This is
+//! closed-shell states at a low cost. This is
 //! a fast first-principles screening model, not a claim of chemical accuracy.
 //! On seven acids relative to acetic acid the mean pKa error is about 3 units
 //! (formic acid: 1.2 against 3.75). It comes from the gas-phase energy of the
 //! minimal basis: relaxing the geometries with GFN2-xTB leaves it unchanged.
 //! The result reports the conformer spread, the method and the exact
 //! conventions used.
+//!
+//! The error of a continuum solvent on an ion depends on its class, not on its
+//! substituents, and a better basis does not remove it (PBE0/6-31+G* with SMD keeps
+//! 1.3 units on four carboxylic acids). [`compute_calibrated_pka`] corrects it with one line
+//! per class, fitted to measured acids.
 
 use serde::{Deserialize, Serialize};
 
@@ -68,7 +73,7 @@ pub const DEFAULT_SHE_ABSOLUTE_POTENTIAL_V: f64 = 4.44;
 pub enum ElectrochemistryMethod {
     /// Closed-shell UHF/STO-3G. Supports charged states; the default.
     Uhf,
-    /// GFN2-xTB. Faster, but only neutral closed-shell states are supported.
+    /// GFN2-xTB at the geometry relaxed with the same method. Closed-shell molecules and ions.
     Xtb,
     /// PBE0/3-21G KS-DFT with a medium Becke grid and density damping.
     ///
@@ -380,11 +385,6 @@ pub fn evaluate_state(
     }
     config.validate()?;
     let charge = total_formal_charge(smiles)?;
-    if config.method == ElectrochemistryMethod::Xtb && charge != 0 {
-        return Err(SciFormError::unsupported(
-            "GFN2-xTB backend currently supports neutral closed-shell states only; use the UHF backend for charged states",
-        ));
-    }
 
     let conformers = crate::embed_diverse(smiles, config.n_conformers, 1.0, config.seed);
     let first = conformers
@@ -401,12 +401,8 @@ pub fn evaluate_state(
         })?;
     let elements = first.elements.clone();
 
-    let mut evaluated = Vec::new();
-    for conformer in &conformers {
-        if conformer.error.is_some() || conformer.coords.len() != elements.len() * 3 {
-            continue;
-        }
-        let positions = flat_to_positions(&conformer.coords);
+    let evaluate = |conformer: &crate::ConformerResult| -> Result<ConformerEnergy, SciFormError> {
+        let mut positions = flat_to_positions(&conformer.coords);
         let (electronic_kcal, mulliken) = match config.method {
             ElectrochemistryMethod::Uhf => {
                 let n_electrons = electron_count(&conformer.elements, charge)?;
@@ -424,7 +420,13 @@ pub fn evaluate_state(
                 (scf.total_energy * HARTREE_TO_KCAL_MOL, scf.mulliken_charges)
             }
             ElectrochemistryMethod::Xtb => {
-                let xtb = crate::compute_xtb(&conformer.elements, &positions)?;
+                if electron_count(&conformer.elements, charge)? % 2 != 0 {
+                    return Err(SciFormError::unsupported(
+                        "the electrochemistry workflow currently requires a closed-shell state with an even electron count",
+                    ));
+                }
+                positions = crate::xtb::relax::relax_gfn2(&elements, &positions, charge)?;
+                let xtb = crate::xtb::gfn2::solve_gfn2_charged(&elements, &positions, charge)?;
                 (xtb.total_energy * EV_TO_KCAL_MOL, xtb.mulliken_charges)
             }
             #[cfg(feature = "alpha-dft-hybrid")]
@@ -461,14 +463,31 @@ pub fn evaluate_state(
             &config.alpb(),
         )
         .map_err(SciFormError::from)?;
-        evaluated.push(ConformerEnergy {
+        Ok(ConformerEnergy {
             electronic_kcal_mol: electronic_kcal,
             solvation_kcal_mol: alpb.total_energy,
             total_kcal_mol: electronic_kcal + alpb.total_energy,
             mulliken_charges: mulliken,
-            coords: conformer.coords.clone(),
-        });
-    }
+            coords: positions.into_iter().flatten().collect(),
+        })
+    };
+    let embedded: Vec<&crate::ConformerResult> = conformers
+        .iter()
+        .filter(|c| c.error.is_none() && c.coords.len() == elements.len() * 3)
+        .collect();
+    #[cfg(feature = "parallel")]
+    let evaluated = {
+        use rayon::prelude::*;
+        embedded
+            .into_par_iter()
+            .map(evaluate)
+            .collect::<Result<Vec<_>, _>>()?
+    };
+    #[cfg(not(feature = "parallel"))]
+    let evaluated = embedded
+        .into_iter()
+        .map(evaluate)
+        .collect::<Result<Vec<_>, _>>()?;
 
     if evaluated.is_empty() {
         return Err(SciFormError::numerical(format!(
@@ -671,6 +690,163 @@ pub fn compute_pka(
         temperature_k: config.temperature_k,
         proton_solvation_kcal_mol: config.proton_solvation_kcal_mol,
         notes,
+    })
+}
+
+/// Class of ionisable group with its own line `pKa = a ΔG + b`.
+struct PkaClass {
+    name: &'static str,
+    /// Environment of the site in [`crate::reactivity::estimate_empirical_pka`].
+    environment: &'static str,
+    slope: f64,
+    intercept: f64,
+    training_size: usize,
+    leave_one_out_error: f64,
+}
+
+/// Lines fitted by least squares to measured pKa values in water at 25 °C, with the ΔG of this
+/// module (GFN2-xTB geometries and energies, ALPB water, lowest of four conformers).
+///
+/// The fit of the carboxylic acids leaves out formic, propionic, chloroacetic and benzoic acid,
+/// which validate it.
+const PKA_CLASSES: [PkaClass; 5] = [
+    PkaClass {
+        name: "carboxylic_acid",
+        environment: "carboxylic_acid_oxygen",
+        slope: 0.1466,
+        intercept: 27.0991,
+        training_size: 21,
+        leave_one_out_error: 0.45,
+    },
+    PkaClass {
+        name: "phenol",
+        environment: "phenol_oxygen",
+        slope: 0.1634,
+        intercept: 32.5136,
+        training_size: 18,
+        leave_one_out_error: 0.25,
+    },
+    PkaClass {
+        name: "aliphatic_ammonium",
+        environment: "aliphatic_amine",
+        slope: 0.3110,
+        intercept: 56.3209,
+        training_size: 27,
+        leave_one_out_error: 0.78,
+    },
+    PkaClass {
+        name: "pyridinium",
+        environment: "aromatic_nitrogen",
+        slope: 0.3754,
+        intercept: 62.0850,
+        training_size: 14,
+        leave_one_out_error: 0.38,
+    },
+    PkaClass {
+        name: "anilinium",
+        environment: "aniline_like",
+        slope: 0.2674,
+        intercept: 47.4859,
+        training_size: 13,
+        leave_one_out_error: 0.48,
+    },
+];
+
+/// pKa in water at 25 °C from the GFN2-xTB cycle and the line of the group that loses the proton.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CalibratedPkaResult {
+    /// Predicted pKa.
+    pub pka: f64,
+    /// Class of the group: `carboxylic_acid`, `phenol`, `aliphatic_ammonium`, `pyridinium` or
+    /// `anilinium`.
+    pub acid_class: String,
+    /// Mean absolute error of the class in leave-one-out cross-validation, in pKa units.
+    pub expected_error: f64,
+    /// Number of measured acids behind the line of the class.
+    pub training_size: usize,
+    /// The absolute cycle that gives ΔG. Its own `pka` carries no calibration.
+    pub cycle: PkaResult,
+}
+
+/// The class of the only group that differs between an acid and its conjugate base.
+fn ionised_class(acid_smiles: &str, base_smiles: &str) -> Result<&'static PkaClass, SciFormError> {
+    let sites = |smiles: &str| -> Result<_, SciFormError> {
+        let molecule = crate::parse(smiles)?;
+        let formula = |hydrogen: bool| {
+            let mut elements: Vec<u8> = molecule
+                .graph
+                .node_weights()
+                .map(|atom| atom.element)
+                .filter(|&z| (z == 1) == hydrogen)
+                .collect();
+            elements.sort_unstable();
+            elements
+        };
+        let charges = vec![0.0; molecule.graph.node_count()];
+        let found = crate::reactivity::estimate_empirical_pka(&molecule, &charges);
+        Ok((formula(false), formula(true).len(), found))
+    };
+    let (acid_atoms, acid_hydrogens, acid) = sites(acid_smiles)?;
+    let (base_atoms, base_hydrogens, base) = sites(base_smiles)?;
+    let charge_change = total_formal_charge(acid_smiles)? - total_formal_charge(base_smiles)?;
+    if acid_atoms != base_atoms || acid_hydrogens != base_hydrogens + 1 || charge_change != 1 {
+        return Err(SciFormError::validation(format!(
+            "{base_smiles} is not {acid_smiles} without one proton"
+        )));
+    }
+    let count = |sites: &[crate::reactivity::EmpiricalPkaSite], environment: &str| {
+        sites
+            .iter()
+            .filter(|s| s.environment == environment)
+            .count()
+    };
+    // An O-H acid disappears from the acid; an N-H⁺ acid leaves a basic nitrogen behind. Ammonia
+    // and hydrazines are basic too, but no line was fitted without a carbon on the nitrogen.
+    let carbon = acid_atoms.contains(&6);
+    PKA_CLASSES
+        .iter()
+        .find(|class| {
+            carbon
+                && (count(&acid.acidic_sites, class.environment)
+                    > count(&base.acidic_sites, class.environment)
+                    || count(&base.basic_sites, class.environment)
+                        > count(&acid.basic_sites, class.environment))
+        })
+        .ok_or_else(|| {
+            SciFormError::unsupported(format!(
+                "no pKa calibration for the group that ionises in {acid_smiles}; the classes are carboxylic acids, phenols, aliphatic amines, pyridines and anilines"
+            ))
+        })
+}
+
+/// pKa in water at 25 °C of an acid, with the systematic error of its class removed.
+///
+/// `ΔG` of `HA → A⁻ + H⁺` comes from [`compute_pka`] with GFN2-xTB, ALPB and four conformers.
+/// The pKa is `a ΔG + b`, with `a` and `b` fitted once per class of acid to measured values.
+/// The slope is far below the ideal `1/(RT ln 10) = 0.73`: a continuum exaggerates how much the
+/// charge of an ion changes its solvation. See [`CalibratedPkaResult::expected_error`].
+///
+/// # Errors
+///
+/// When `base_smiles` is not `acid_smiles` without one proton, when the group that ionises is of
+/// a class without a calibration, or when a state cannot be evaluated.
+pub fn compute_calibrated_pka(
+    acid_smiles: &str,
+    base_smiles: &str,
+) -> Result<CalibratedPkaResult, SciFormError> {
+    let class = ionised_class(acid_smiles, base_smiles)?;
+    let config = ElectrochemistryConfig {
+        method: ElectrochemistryMethod::Xtb,
+        n_conformers: 4,
+        ..ElectrochemistryConfig::default()
+    };
+    let cycle = compute_pka(acid_smiles, base_smiles, None, &config)?;
+    Ok(CalibratedPkaResult {
+        pka: class.slope * cycle.delta_g_kcal_mol + class.intercept,
+        acid_class: class.name.to_string(),
+        expected_error: class.leave_one_out_error,
+        training_size: class.training_size,
+        cycle,
     })
 }
 
@@ -1145,12 +1321,61 @@ mod tests {
     }
 
     #[test]
-    fn xtb_rejects_charged_state() {
+    fn xtb_relaxes_an_ion_and_rejects_a_radical() {
         let config = ElectrochemistryConfig {
             method: ElectrochemistryMethod::Xtb,
             ..fast_config()
         };
-        let error = evaluate_state("CC(=O)[O-]", &config).unwrap_err();
-        assert!(error.is_unsupported());
+        let acetate = evaluate_state("CC(=O)[O-]", &config).unwrap();
+        assert_eq!(acetate.charge, -1);
+        assert!((acetate.selected_charges.iter().sum::<f64>() + 1.0).abs() < 1e-6);
+        assert!(evaluate_state("[CH3]", &config)
+            .unwrap_err()
+            .is_unsupported());
+    }
+
+    #[test]
+    fn the_class_is_that_of_the_group_that_ionises() {
+        for (acid, base, class) in [
+            ("CC(=O)O", "CC(=O)[O-]", "carboxylic_acid"),
+            ("Oc1ccccc1", "[O-]c1ccccc1", "phenol"),
+            ("CC[NH3+]", "CCN", "aliphatic_ammonium"),
+            ("c1cc[nH+]cc1", "c1ccncc1", "pyridinium"),
+            ("[NH3+]c1ccccc1", "Nc1ccccc1", "anilinium"),
+            // Two groups in one molecule: the one that changes decides.
+            (
+                "OC(=O)c1ccc(O)cc1",
+                "[O-]C(=O)c1ccc(O)cc1",
+                "carboxylic_acid",
+            ),
+            ("[O-]C(=O)c1ccc(O)cc1", "[O-]C(=O)c1ccc([O-])cc1", "phenol"),
+            ("[NH3+]CC(=O)[O-]", "NCC(=O)[O-]", "aliphatic_ammonium"),
+        ] {
+            assert_eq!(ionised_class(acid, base).unwrap().name, class, "{acid}");
+        }
+        assert!(ionised_class("CCO", "CC[O-]")
+            .err()
+            .unwrap()
+            .is_unsupported());
+        assert!(ionised_class("[NH4+]", "N").err().unwrap().is_unsupported());
+        for (acid, base) in [("CC(=O)O", "CC(=O)O"), ("CC(=O)O", "C(=O)[O-]")] {
+            assert!(!ionised_class(acid, base).err().unwrap().is_unsupported());
+        }
+    }
+
+    #[test]
+    fn calibrated_pka_of_acids_outside_the_fit() {
+        let mut total = 0.0;
+        let acids = [
+            ("OC=O", "[O-]C=O", 3.75),
+            ("CCC(=O)O", "CCC(=O)[O-]", 4.87),
+            ("OC(=O)CCl", "[O-]C(=O)CCl", 2.87),
+        ];
+        for (acid, base, measured) in acids {
+            let result = compute_calibrated_pka(acid, base).unwrap();
+            assert_eq!(result.acid_class, "carboxylic_acid");
+            total += (result.pka - measured).abs() / acids.len() as f64;
+        }
+        assert!(total < 0.8, "mean error {total:.2}");
     }
 }

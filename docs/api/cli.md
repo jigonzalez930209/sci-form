@@ -2561,6 +2561,7 @@ sci-form redox [OPTIONS] <OXIDIZED> <REDUCED>
 
 | Option | Default | Description |
 |--------|---------|-------------|
+| `--calibrated` | off | pKa from the line of the acid's class; no other option applies (pKa workflow) |
 | `--reference-acid <SMILES>` | *absent* | Reference acid (pKa workflow) |
 | `--reference-base <SMILES>` | *absent* | Reference conjugate base (pKa workflow) |
 | `--reference-pka <F>` | *absent* | Experimental reference pKa (pKa workflow) |

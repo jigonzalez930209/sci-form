@@ -54,9 +54,9 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("ECFP", ["hashed circular environments", "Tanimoto = |A∩B| / |A∪B|"]),
     ], "No 3D geometry needed: every value is a deterministic function of the molecular graph."),
     "empirical-pka": ("Empirical pKa: rule-based screen for acidic and basic sites", [
-        ("Graph", ["SMILES → atoms, bonds", "Gasteiger charge q"]),
+        ("Graph", ["SMILES → atoms, bonds", "substituents of the site"]),
         ("Match rules", ["each atom vs acidic rules", "and vs basic rules", "N⁺R₄ / nitro N: not acids"]),
-        ("Estimate", ["e.g. COOH: 4.5 − 2.0 q", "clamped to a plausible window"]),
+        ("Estimate", ["pKa = pKa₀ − ρ Σσ", "Hammett (ring), Taft (chain)"]),
         ("Rank", ["sites by estimate", "confidence = rule weight", "(not an error bar)"]),
     ], "A fast 2D screen; it does not replace the thermodynamic cycle in redox-pka."),
     "enhanced-sampling": ("Well-tempered metadynamics on a collective variable", [
