@@ -160,7 +160,7 @@ gaps; they are not used to claim parity with a different theory.
 | F38 | UHF/ROHF energy and S² | PySCF | 8 cases | PASS |
 | F39 | AO→MO transform | PySCF `ao2mo.full` | 13058 elements | PASS |
 | F41 | CIS/TDA excitations | PySCF | 8 molecules | PASS |
-| F77 | sTDA UV-Vis | PySCF TDA/TDHF | 7 molecules | PASS with method gap |
+| F77 | sTDA UV-Vis | PySCF TDA/TDHF | 8 molecules | PASS |
 | F77 | Kohn-Sham DFT | PySCF | 6 molecules, SVWN/PBE | PASS with target gap |
 | F79 | ML descriptors and forces | independent NumPy BP oracle | 8 molecules | PASS with weight gap |
 
@@ -171,7 +171,7 @@ gaps; they are not used to claim parity with a different theory.
 | F48 | IR frequencies | xtb GFN2 `vibspectrum` | 39 modes | PASS |
 | F79b | IR intensities | PySCF Hessian/dipoles | 2 molecules | PASS with reference caveat |
 | F54 | NMR J couplings | reference HLA calculator | 7 + 49 cases | PASS |
-| F77 | UV-Vis | PySCF TDA/TDHF | 7 molecules | PASS with method gap |
+| F77 | UV-Vis | PySCF TDA/TDHF | 8 molecules | PASS |
 | F47 | EAS site ranking | textbook/DFT rules | 8 substrates | PASS |
 
 ### Materials and periodic systems

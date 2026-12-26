@@ -41,7 +41,7 @@ pub const R4R2: [f64; 118] = [
     7.6508401507e+00, 7.4692909571e+00, 7.1574642870e+00, 6.8598912693e+00,
 ];
 
-/// Chemical hardness (eV) used by the EEQ charge model.
+/// Chemical hardness, Hartree (Ghosh and Islam, Int. J. Quantum Chem. 110, 1206 (2010)).
 #[rustfmt::skip]
 pub const CHEMICAL_HARDNESS: [f64; 118] = [
     4.7259288000e-01, 9.2203391000e-01, 1.7452888000e-01, 2.5700733000e-01, 3.3949086000e-01, 4.2195412000e-01,

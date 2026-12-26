@@ -58,6 +58,11 @@ removed. The numbers listed below change because the old ones were wrong.
 - GFN2-xTB gradients take a quarter of the time, and the BFGS optimiser scales its first Hessian, so
   it no longer tries steps that are far too long. Relaxing benzoic acid takes 3 seconds instead of 18
   on one core.
+- `spectroscopy::compute_stda` (Rust) follows the published sTDA. The electron-hole attraction was missing
+  and the charge interaction had one hardness for every element, so the energies were up to 16 eV above the TDA of PySCF.
+  The new `compute_stda_with_basis` takes the elements and the basis: 1.15 eV of mean error, 2.5 at
+  most. `compute_stda_with_exchange` uses exact integrals and equals the TDA. `StdaConfig::threshold`
+  has no effect.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.

@@ -13,7 +13,7 @@ does not repeat their numbers. Paths are relative to the repository root.
 | Rotatable bonds, Wiener index | `n_rotatable_bonds` and `wiener_index` count hydrogens as neighbours. `n_rotatable_bonds_heavy` and `wiener_index_heavy` follow the usual definitions and match RDKit. | `crates/dynamics/src/ml/descriptors.rs` |
 | NMR shifts | Mean error on 65 265 ¹H and 240 081 ¹³C signals of compounds kept apart while the rules were written: 0.46 and 4.4 ppm (median 0.22 and 2.7). ¹⁹F 10, ³¹P 20, ¹⁷O 21, ¹⁹⁵Pt 152 ppm. Other metals and ⁷⁷Se have no independent check. Solvent, pH and a conformer are optional inputs; no temperature or concentration ([details](/algorithm/nmr-spectroscopy#error-on-unseen-compounds)) | `crates/spectroscopy/src/nmr/` |
 | GIAO route | An empirical estimator that uses an SCF density. It has no magnetic-field integrals and no coupled response. | `crates/spectroscopy/src/spectroscopy/giao_nmr.rs` |
-| sTDA UV-Vis | Monopole integrals: use it for trends, not for absolute wavelengths. | `crates/spectroscopy/src/` |
+| sTDA UV-Vis | Integrals from atomic charges: 1.15 eV of mean error against the TDA with exact integrals. Use it for trends, not for absolute wavelengths. | `crates/spectroscopy/src/` |
 | ALPB solvation | The surface terms are a simpler model than that of `tblite`, with no per-solvent fit. | `crates/ff/src/solvation_alpb/` |
 | QM/MM | Mechanical embedding: the MM charges do not polarise the QM density. | F103 in the validation page |
 | Polarizability, Raman | Uncoupled response. | F105 and F130 |

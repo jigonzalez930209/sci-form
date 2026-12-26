@@ -155,7 +155,7 @@ energy derivative by `~9e-4 eV/Å`.
 | EHT metal parameters | YAeHMOP table | 0.0 max abs (tolerance 0.02) | 76 parameters | table transcription, not a physics validation |
 | HF / SCF | PySCF 2.14.0 | total energy 1.22e-8 Ha; ERI 2.14e-11; AO→MO 1.83e-14 | 11 molecules, STO-3G, RHF/UHF/ROHF | minimal basis; no correlation; small molecule set |
 | CIS / TDA | PySCF 2.14.0 | excitation energy 1.72e-6 eV; oscillator 0.0041 | 8 molecules | STO-3G, no solvent, no triplets |
-| sTDA UV-Vis | PySCF TDA/TDHF | implementation parity 3.3e-6 eV; vs full TD-SCF 16.0 eV (tolerance 20), oscillator 0.93 | 7 molecules | monopole Coulomb is a method gap, not a bug; systematic blue shift |
+| sTDA UV-Vis (`compute_stda_with_basis`) | PySCF TDA/TDHF | parity with a NumPy implementation 2.9e-6 eV; vs TDA mean 1.15 eV, maximum 2.5 (tolerance 3); strongest band ≤ 0.21 (tolerance 0.25) | 8 molecules, 4 lowest states | integrals from atomic charges. With exact integrals (`compute_stda_with_exchange`) the TDA is reproduced within 2.8e-6 eV |
 | Kohn-Sham DFT | PySCF 2.14.0 | total energy 7.2e-5 Ha; gap 9.7e-3 eV | 6 small molecules, STO-3G, SVWN/PBE | target is 1e-5 Ha; `coulomb_energy` is zero; ECP is not fitted; no exact exchange |
 | Machine-learned force field | independent NumPy Behler-Parrinello oracle | AEV exact; energy 5.1e-14; force 6.4e-6 | 8 molecules, two parameter sets, tiny networks | covers the generic MLIP path; ANI-2x has its own TorchANI gate (see below); no MD17/SPICE |
 
@@ -167,7 +167,7 @@ energy derivative by `~9e-4 eV/Å`.
 | IR intensities | PySCF analytic Hessian + SCF dipoles | 0.58 km/mol vs the Mulliken reference; 37.15 vs the exact-dipole reference | 2 molecules | intensity definition is reference-dependent; small set |
 | NMR J couplings (Karplus/HLA) | reference HLA calculator | baseline 0.004 Hz; substituted 0.42 Hz | 7 baseline + 49 substituted cases | no ensemble averaging against experiment; solvent and temperature are not modeled for couplings |
 | NMR chemical shifts | nmrshiftdb2, half of its compounds kept apart | mean 0.46 ppm ¹H, 4.4 ppm ¹³C | 65 265 and 240 081 signals | O–H and N–H depend on the solvent, which most records do not state; the data is not bundled because of its licence |
-| UV-Vis | sTDA vs PySCF TDA/TDHF | 16.04 eV max abs (tolerance 20); oscillator 0.93 (tolerance 5) | 7 molecules | method gap; use for trends, not absolute λmax |
+| UV-Vis | sTDA vs PySCF TDA/TDHF | mean 1.15 eV, maximum 2.5 (tolerance 3); strongest band ≤ 0.21 (tolerance 0.25) | 8 molecules, 4 lowest states | small molecules in a minimal basis; use for trends, not absolute λmax |
 | EAS site ranking | textbook/DFT-confirmed orientation rules | 87.5% top-1 (7/8) | 8 substrates | qualitative ranking only |
 
 ## Materials and periodic systems

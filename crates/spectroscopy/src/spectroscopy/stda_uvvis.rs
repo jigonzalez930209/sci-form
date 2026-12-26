@@ -1,31 +1,37 @@
-//! Simplified Tamm-Dancoff Approximation (sTDA) for UV-Vis spectra.
+//! Simplified Tamm-Dancoff approximation (sTDA) for UV-Vis spectra.
 //!
-//! Grimme's sTDA method provides electronic excitation energies and
-//! oscillator strengths at dramatically reduced cost vs full TD-DFT.
-//!
-//! Reference: S. Grimme, J. Chem. Phys. 138, 244104 (2013).
-//!
-//! # Model
-//!
-//! The A matrix of this implementation is
+//! Singly excited states of a converged closed-shell SCF, from
 //!
 //! ```text
-//!   A[ia,jb] = delta_ij delta_ab (eps_a - eps_i)
-//!            + 2 sum_AB q_ia(A) gamma_AB q_jb(B)      (damped monopole Coulomb)
-//!            - 2 ax (ij|ab)                           (exchange, optional)
+//!   A[ia,jb] = δ_ij δ_ab (ε_a − ε_i) + 2 (ia|jb) − a_x (ij|ab)
 //! ```
 //!
-//! The Coulomb term uses the damped monopole model (transition charges per
-//! atom), which is what makes the method cheap.  The **exchange** term
-//! requires the real two-electron integrals and is therefore only available
-//! through [`compute_stda_with_exchange`], which needs the AO-basis ERI
-//! tensor of the same basis that produced the SCF.  [`compute_stda`] keeps
-//! the exchange-free (monopole) model and is the entry point used by the
-//! reactivity and fluorescence modules.
+//! sTDA replaces the two-electron integrals by interactions between atomic
+//! charges, `(pq|rs) = Σ_AB q_pq(A) γ_AB q_rs(B)`, where `q_pq` are the Löwdin
+//! charges of the orbital product. The two terms have their own damped kernel:
+//!
+//! ```text
+//!   γ^K = (R^α + η^−α)^(−1/α)            α = 1.42 + 0.48 a_x
+//!   γ^J = (R^β + (a_x η)^−β)^(−1/β)      β = 0.20 + 1.83 a_x
+//! ```
+//!
+//! with `η` the mean chemical hardness of the two atoms and `a_x` the fraction
+//! of Fock exchange, 1 for Hartree-Fock.
+//!
+//! | Function | Integrals | Transition dipoles |
+//! |---|---|---|
+//! | [`compute_stda_with_basis`] | charges, hardness of each element | exact |
+//! | [`compute_stda`] | charges, hardness of carbon for every atom | from charges |
+//! | [`compute_stda_with_exchange`] | exact, so this is the full TDA | from charges |
+//!
+//! Reference: S. Grimme, J. Chem. Phys. 138, 244104 (2013).
 
 use nalgebra::DMatrix;
 
 use super::types::{ScfInput, SpectroscopyResult, TransitionInfo};
+use crate::scf::basis::BasisSet;
+use crate::scf::two_electron::TwoElectronIntegrals;
+use crate::xtb::d4_data::CHEMICAL_HARDNESS;
 
 const HARTREE_TO_EV: f64 = 27.211386245988;
 
@@ -38,15 +44,10 @@ pub struct StdaConfig {
     pub virt_window_ev: f64,
     /// Maximum number of excitations to compute.
     pub n_roots: usize,
-    /// Scaling factor of the exchange integrals in the A matrix.
-    ///
-    /// The exchange contribution is `A_x[ia,jb] = -2 ax (ij|ab)`, so the
-    /// default `ax = 0.5` reproduces the Tamm-Dancoff exchange term
-    /// `-(ij|ab)`.  It is only used by [`compute_stda_with_exchange`];
-    /// [`compute_stda`] uses the exchange-free monopole model and ignores
-    /// this field.
+    /// Half the fraction of Fock exchange of the reference, `a_x = 2 ax`: the
+    /// default 0.5 is Hartree-Fock, 0.1 a hybrid with 20 % of exchange.
     pub ax: f64,
-    /// Screening threshold for integral approximation.
+    /// Kept for compatibility. The integrals are no longer screened.
     pub threshold: f64,
 }
 
@@ -113,101 +114,84 @@ fn select_active_space(scf: &ScfInput, config: &StdaConfig) -> ActiveSpace {
     }
 }
 
-/// Compute transition charges for orbital pair (i, a).
-fn transition_charges(
+/// sTDA excitation energies and oscillator strengths of a Hartree-Fock or
+/// hybrid reference.
+///
+/// `elements` and `positions_bohr` list the atoms in the order of `basis`, which
+/// has to be the basis that produced `scf`.
+pub fn compute_stda_with_basis(
     scf: &ScfInput,
-    basis_to_atom: &[usize],
-    n_atoms: usize,
-) -> Vec<Vec<Vec<f64>>> {
-    let n_occ = scf.n_electrons / 2;
-    let n_basis = scf.n_basis;
-
-    let sc = &scf.overlap_matrix * &scf.mo_coefficients;
-
-    let mut q = vec![vec![vec![0.0; n_atoms]; n_basis - n_occ]; n_occ];
-
-    for i in 0..n_occ {
-        for (a_idx, a) in (n_occ..n_basis).enumerate() {
-            for mu in 0..n_basis {
-                let atom = basis_to_atom[mu];
-                q[i][a_idx][atom] += scf.mo_coefficients[(mu, i)] * sc[(mu, a)];
-            }
-        }
+    basis: &BasisSet,
+    elements: &[u8],
+    positions_bohr: &[[f64; 3]],
+    config: &StdaConfig,
+) -> SpectroscopyResult {
+    if elements.len() != positions_bohr.len() {
+        return failed(format!(
+            "{} elements for {} positions",
+            elements.len(),
+            positions_bohr.len()
+        ));
     }
-
-    q
+    let hardness: Option<Vec<f64>> = elements
+        .iter()
+        .map(|&z| {
+            CHEMICAL_HARDNESS
+                .get(usize::from(z).wrapping_sub(1))
+                .copied()
+        })
+        .collect();
+    let Some(hardness) = hardness else {
+        return failed("an atomic number is outside 1 to 118".to_string());
+    };
+    let dipoles = crate::scf::dipole_matrix::dipole_matrices(basis, [0.0; 3]);
+    solve(
+        scf,
+        &basis.function_to_atom,
+        positions_bohr,
+        config,
+        Integrals::Charges { hardness },
+        Some(&dipoles),
+    )
 }
 
-/// Compute sTDA excitation energies and oscillator strengths.
+/// sTDA without the elements of the atoms or their basis functions.
 ///
-/// Requires converged SCF data, basis-to-atom mapping, and atomic positions (Bohr).
-///
-/// This is the exchange-free (monopole Coulomb) model; see
-/// [`compute_stda_with_exchange`] for the variant that adds the exchange
-/// term `-2 ax (ij|ab)`.
+/// Every atom takes the hardness of carbon, and the transition dipoles come from
+/// the atomic charges, which miss the part inside each atom. Prefer
+/// [`compute_stda_with_basis`].
 pub fn compute_stda(
     scf: &ScfInput,
     basis_to_atom: &[usize],
     positions_bohr: &[[f64; 3]],
     config: &StdaConfig,
 ) -> SpectroscopyResult {
-    match try_compute_stda(scf, basis_to_atom, positions_bohr, config) {
-        Ok(result) => result,
-        Err(error) => failed_spectroscopy_result(error),
-    }
-}
-
-/// Compute sTDA excitation energies, reporting an invalid geometry as an
-/// error.
-pub fn try_compute_stda(
-    scf: &ScfInput,
-    basis_to_atom: &[usize],
-    positions_bohr: &[[f64; 3]],
-    config: &StdaConfig,
-) -> Result<SpectroscopyResult, String> {
-    validate_stda_geometry(positions_bohr)?;
-    Ok(compute_stda_with_dipoles(
+    let hardness = vec![CHEMICAL_HARDNESS[5]; positions_bohr.len()];
+    solve(
         scf,
         basis_to_atom,
         positions_bohr,
         config,
+        Integrals::Charges { hardness },
         None,
-    ))
+    )
 }
 
-/// Validate the atomic positions used by the sTDA monopole model.
-fn validate_stda_geometry(positions_bohr: &[[f64; 3]]) -> Result<(), String> {
-    if positions_bohr.is_empty() {
-        return Err("empty geometry: 0 atoms (at least one atom is required)".to_string());
-    }
-    crate::validation::validate_coords_finite(positions_bohr)
-}
-
-/// The "nothing was computed" result returned for an invalid system.
-fn failed_spectroscopy_result(error: String) -> SpectroscopyResult {
-    SpectroscopyResult {
-        transitions: Vec::new(),
-        method: "sTDA".to_string(),
-        error: Some(error),
-    }
-}
-
-/// sTDA with the Tamm-Dancoff exchange term `-2 ax (ij|ab)`.
+/// The Tamm-Dancoff approximation with the exact integrals `(ia|jb)` and
+/// `(ij|ab)`, in the orbital window of `config`.
 ///
-/// The exchange contribution needs the real two-electron integrals, so the
-/// AO-basis ERI tensor of the *same* basis that produced the SCF has to be
-/// supplied:
+/// `eris` has to come from the basis that produced `scf`:
 ///
 /// ```no_run
 /// use sci_form_spectroscopy::scf::basis::BasisSet;
 /// use sci_form_spectroscopy::scf::two_electron::TwoElectronIntegrals;
 /// # use sci_form_spectroscopy::spectroscopy::{compute_stda_with_exchange, ScfInput, StdaConfig};
-/// # fn run(scf: ScfInput, basis: &BasisSet) {
+/// # fn run(scf: ScfInput, basis: &BasisSet, positions_bohr: &[[f64; 3]]) {
 /// let eris = TwoElectronIntegrals::compute(basis);
 /// let spectrum = compute_stda_with_exchange(
 ///     &scf,
 ///     &basis.function_to_atom,
-///     &basis.functions.iter().map(|f| f.center).collect::<Vec<_>>(),
+///     positions_bohr,
 ///     &StdaConfig::default(),
 ///     &eris,
 /// );
@@ -215,141 +199,142 @@ fn failed_spectroscopy_result(error: String) -> SpectroscopyResult {
 /// # }
 /// ```
 ///
-/// The exchange term lowers the excitation energies (it is the dominant
-/// correction of the monopole model) and is *not* screened by the monopole
-/// Cauchy-Schwarz criterion.
-///
-/// The AO → MO transformation of the ERI tensor costs O(N^5) time and
-/// O(N^4) memory, so this variant is meant for small-to-medium systems;
-/// [`compute_stda`] stays the cheap (exchange-free) option for large
-/// molecules.
+/// The transformation of the integrals takes O(N⁵) time and O(N⁴) memory. The
+/// oscillator strengths use dipoles from atomic charges, as in [`compute_stda`].
 pub fn compute_stda_with_exchange(
     scf: &ScfInput,
     basis_to_atom: &[usize],
     positions_bohr: &[[f64; 3]],
     config: &StdaConfig,
-    eris: &crate::scf::two_electron::TwoElectronIntegrals,
+    eris: &TwoElectronIntegrals,
 ) -> SpectroscopyResult {
-    let n_occ_total = scf.n_electrons / 2;
-    let exchange = build_active_exchange(eris, &scf.mo_coefficients, n_occ_total);
-    compute_stda_inner(
+    solve(
         scf,
         basis_to_atom,
         positions_bohr,
         config,
+        Integrals::Exact(eris),
         None,
-        Some(&exchange),
     )
 }
 
-/// sTDA with AO dipole integrals: exact transition dipoles (instead of the
-/// monopole approximation) for the oscillator strengths.
-///
-/// `ao_dipoles` are the `[D^x, D^y, D^z]` matrices in the AO basis (Bohr),
-/// e.g. from [`crate::scf::dipole_matrix::dipole_matrices`].
-pub fn compute_stda_with_dipoles(
-    scf: &ScfInput,
-    basis_to_atom: &[usize],
-    positions_bohr: &[[f64; 3]],
-    config: &StdaConfig,
-    ao_dipoles: Option<&[DMatrix<f64>; 3]>,
-) -> SpectroscopyResult {
-    compute_stda_inner(scf, basis_to_atom, positions_bohr, config, ao_dipoles, None)
-}
-
-/// Active-space exchange integrals `(ij|ab)` in chemist notation.
-struct ActiveExchange {
-    /// `(ij|ab)` with `i`, `j` the occupied MO indices and `a`, `b` the
-    /// virtual MO indices (both counted from zero).
-    values: Vec<f64>,
-    /// Number of occupied MOs.
-    n_occ: usize,
-    /// Number of virtual MOs.
-    n_virt: usize,
-}
-
-impl ActiveExchange {
-    #[inline]
-    fn get(&self, i: usize, j: usize, a: usize, b: usize) -> f64 {
-        let ai = a - self.n_occ;
-        let bi = b - self.n_occ;
-        let idx = ((i * self.n_occ + j) * self.n_virt + ai) * self.n_virt + bi;
-        self.values[idx]
+/// The "nothing was computed" result returned for an invalid system.
+fn failed(error: String) -> SpectroscopyResult {
+    SpectroscopyResult {
+        transitions: Vec::new(),
+        method: "sTDA".to_string(),
+        error: Some(error),
     }
 }
 
-/// AO -> MO transformation of the two-electron integrals.
-fn mo_integrals(
-    eris: &crate::scf::two_electron::TwoElectronIntegrals,
+/// Source of the two-electron integrals of the A matrix.
+enum Integrals<'a> {
+    /// Interactions between atomic charges; `hardness` per atom, in Hartree.
+    Charges { hardness: Vec<f64> },
+    /// AO integrals.
+    Exact(&'a TwoElectronIntegrals),
+}
+
+/// Löwdin charges `q_pq(A)` of the products of `left` and `right`, orbitals in the
+/// orthogonalised basis. One row per atom; the column of `(p, q)` is
+/// `p * right.ncols() + q`.
+fn product_charges(
+    left: &DMatrix<f64>,
+    right: &DMatrix<f64>,
+    basis_to_atom: &[usize],
+    n_atoms: usize,
+) -> DMatrix<f64> {
+    let n_right = right.ncols();
+    let mut charges = DMatrix::zeros(n_atoms, left.ncols() * n_right);
+    for p in 0..left.ncols() {
+        for q in 0..n_right {
+            for (mu, &atom) in basis_to_atom.iter().enumerate() {
+                charges[(atom, p * n_right + q)] += left[(mu, p)] * right[(mu, q)];
+            }
+        }
+    }
+    charges
+}
+
+/// `S^{1/2}`
+fn overlap_square_root(overlap: &DMatrix<f64>) -> DMatrix<f64> {
+    let eigen = overlap.clone().symmetric_eigen();
+    let mut scaled = eigen.eigenvectors.clone();
+    for (mut column, value) in scaled.column_iter_mut().zip(eigen.eigenvalues.iter()) {
+        column *= value.max(0.0).sqrt();
+    }
+    scaled * eigen.eigenvectors.transpose()
+}
+
+/// `(R^p + (scale η)^−p)^(−1/p)` for every pair of atoms.
+fn damped_kernel(positions: &[[f64; 3]], hardness: &[f64], scale: f64, power: f64) -> DMatrix<f64> {
+    DMatrix::from_fn(positions.len(), positions.len(), |a, b| {
+        let [dx, dy, dz] = std::array::from_fn(|k| positions[a][k] - positions[b][k]);
+        let distance = (dx * dx + dy * dy + dz * dz).sqrt();
+        let eta = scale * (hardness[a] + hardness[b]) / 2.0;
+        (distance.powf(power) + eta.powf(-power)).powf(-1.0 / power)
+    })
+}
+
+/// Coefficients of the active occupied orbitals, then of the virtual ones.
+fn active_coefficients(scf: &ScfInput, active: &ActiveSpace) -> DMatrix<f64> {
+    let columns: Vec<_> = active
+        .occ_indices
+        .iter()
+        .chain(&active.virt_indices)
+        .map(|&p| scf.mo_coefficients.column(p))
+        .collect();
+    DMatrix::from_columns(&columns)
+}
+
+/// `2 (ia|jb) − a_x (ij|ab)` from the exact integrals.
+fn exact_coupling(
+    eris: &TwoElectronIntegrals,
     coefficients: &DMatrix<f64>,
-) -> crate::hf::mo_transform::MoIntegrals {
+    n_occ: usize,
+    n_virt: usize,
+    exchange_fraction: f64,
+) -> DMatrix<f64> {
     use crate::hf::integrals::eri_index;
-    use crate::hf::mo_transform::ao_to_mo_transform;
 
     let n = eris.n_basis();
     let n_pair = n * (n + 1) / 2;
-    let mut flat = vec![0.0f64; n_pair * (n_pair + 1) / 2];
+    let mut packed = vec![0.0f64; n_pair * (n_pair + 1) / 2];
     for i in 0..n {
-        for j in 0..n {
-            for k in 0..n {
-                for l in 0..n {
-                    flat[eri_index(i, j, k, l, n)] = eris.get(i, j, k, l);
+        for j in 0..=i {
+            for k in 0..=i {
+                for l in 0..=k {
+                    packed[eri_index(i, j, k, l, n)] = eris.get(i, j, k, l);
                 }
             }
         }
     }
-    ao_to_mo_transform(coefficients, &flat, n, n)
+    let mo =
+        crate::hf::mo_transform::ao_to_mo_transform(coefficients, &packed, n, coefficients.ncols());
+    DMatrix::from_fn(n_occ * n_virt, n_occ * n_virt, |row, column| {
+        let (i, a) = (row / n_virt, n_occ + row % n_virt);
+        let (j, b) = (column / n_virt, n_occ + column % n_virt);
+        2.0 * mo.get(i, a, j, b) - exchange_fraction * mo.get(i, j, a, b)
+    })
 }
 
-/// Build the exchange block `(ij|ab)` for the occupied/virtual space.
-///
-/// The active-space restriction is applied when the A matrix is assembled,
-/// so that the same integrals serve every active-space choice.
-fn build_active_exchange(
-    eris: &crate::scf::two_electron::TwoElectronIntegrals,
-    coefficients: &DMatrix<f64>,
-    n_occ: usize,
-) -> ActiveExchange {
-    let mo = mo_integrals(eris, coefficients);
-    let n_mo = mo.n_mo();
-    let n_virt = n_mo - n_occ;
-    let mut values = vec![0.0f64; n_occ * n_occ * n_virt * n_virt];
-    for i in 0..n_occ {
-        for j in 0..n_occ {
-            for a in 0..n_virt {
-                for b in 0..n_virt {
-                    let idx = ((i * n_occ + j) * n_virt + a) * n_virt + b;
-                    values[idx] = mo.get(i, j, n_occ + a, n_occ + b);
-                }
-            }
-        }
-    }
-    ActiveExchange {
-        values,
-        n_occ,
-        n_virt,
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn compute_stda_inner(
+fn solve(
     scf: &ScfInput,
     basis_to_atom: &[usize],
     positions_bohr: &[[f64; 3]],
     config: &StdaConfig,
+    integrals: Integrals<'_>,
     ao_dipoles: Option<&[DMatrix<f64>; 3]>,
-    exchange: Option<&ActiveExchange>,
 ) -> SpectroscopyResult {
-    // Every sTDA entry point funnels through here: validate the geometry
-    // once so a NaN coordinate cannot silently poison the monopole model.
-    if let Err(error) = validate_stda_geometry(positions_bohr) {
-        return failed_spectroscopy_result(error);
+    if positions_bohr.is_empty() {
+        return failed("empty geometry: 0 atoms (at least one atom is required)".to_string());
+    }
+    if let Err(error) = crate::validation::validate_coords_finite(positions_bohr) {
+        return failed(error);
     }
     let active = select_active_space(scf, config);
-    let n_active_occ = active.n_occ;
-    let n_active_virt = active.n_virt;
-    let n_singles = n_active_occ * n_active_virt;
-
+    let (n_occ, n_virt) = (active.n_occ, active.n_virt);
+    let n_singles = n_occ * n_virt;
     if n_singles == 0 {
         return SpectroscopyResult {
             transitions: Vec::new(),
@@ -359,294 +344,85 @@ fn compute_stda_inner(
     }
 
     let n_atoms = positions_bohr.len();
+    let exchange_fraction = 2.0 * config.ax;
+    let coefficients = active_coefficients(scf, &active);
+    let orthogonal = overlap_square_root(&scf.overlap_matrix) * &coefficients;
+    let occupied = orthogonal.columns(0, n_occ).into_owned();
+    let virtuals = orthogonal.columns(n_occ, n_virt).into_owned();
+    let transition = product_charges(&occupied, &virtuals, basis_to_atom, n_atoms);
 
-    // Build CIS-like A matrix
-    let mut a_matrix = DMatrix::zeros(n_singles, n_singles);
-
-    // Diagonal: orbital energy differences
-    for (idx, (i_local, a_local)) in iproduct(n_active_occ, n_active_virt).enumerate() {
-        let i = active.occ_indices[i_local];
-        let a = active.virt_indices[a_local];
-        a_matrix[(idx, idx)] = scf.orbital_energies[a] - scf.orbital_energies[i];
+    let mut a_matrix = match integrals {
+        Integrals::Exact(eris) => {
+            exact_coupling(eris, &coefficients, n_occ, n_virt, exchange_fraction)
+        }
+        Integrals::Charges { hardness } => {
+            let alpha = 1.42 + 0.48 * exchange_fraction;
+            let beta = 0.20 + 1.83 * exchange_fraction;
+            let exchange = damped_kernel(positions_bohr, &hardness, 1.0, alpha);
+            let coulomb = damped_kernel(positions_bohr, &hardness, exchange_fraction, beta);
+            let occ_pairs = product_charges(&occupied, &occupied, basis_to_atom, n_atoms);
+            let virt_pairs = product_charges(&virtuals, &virtuals, basis_to_atom, n_atoms);
+            // (ij|ab): row i j, column a b
+            let attraction = occ_pairs.tr_mul(&(coulomb * virt_pairs));
+            let mut coupling = transition.tr_mul(&(exchange * &transition)) * 2.0;
+            for column in 0..n_singles {
+                let (j, b) = (column / n_virt, column % n_virt);
+                for row in 0..n_singles {
+                    let (i, a) = (row / n_virt, row % n_virt);
+                    coupling[(row, column)] -= attraction[(i * n_occ + j, a * n_virt + b)];
+                }
+            }
+            coupling
+        }
+    };
+    for (single, (i, a)) in iproduct(n_occ, n_virt).enumerate() {
+        a_matrix[(single, single)] += scf.orbital_energies[active.virt_indices[a]]
+            - scf.orbital_energies[active.occ_indices[i]];
     }
 
-    // Damped Coulomb monopole interaction
-    let eta: Vec<f64> = (0..n_atoms).map(|_| 0.3).collect();
-    let gamma = compute_gamma(positions_bohr, &eta);
+    // <i|r|a> of every single excitation, one row per axis
+    let dipoles = match ao_dipoles {
+        Some(ao) => {
+            let occ = coefficients.columns(0, n_occ);
+            let virt = coefficients.columns(n_occ, n_virt);
+            let mo: [DMatrix<f64>; 3] = std::array::from_fn(|k| occ.tr_mul(&(&ao[k] * virt)));
+            DMatrix::from_fn(3, n_singles, |k, single| {
+                mo[k][(single / n_virt, single % n_virt)]
+            })
+        }
+        None => DMatrix::from_fn(3, n_atoms, |k, atom| positions_bohr[atom][k]) * &transition,
+    };
 
-    let n_occ_total = scf.n_electrons / 2;
-    let q = transition_charges(scf, basis_to_atom, n_atoms);
-
-    // Off-diagonal: Coulomb-type integrals with screening
-    // Precompute transition charge norms for Cauchy-Schwarz-like prescreening
-    let q_norms: Vec<f64> = iproduct(n_active_occ, n_active_virt)
-        .map(|(i_l, a_l)| {
-            let i = active.occ_indices[i_l];
-            let a_abs = active.virt_indices[a_l] - n_occ_total;
-            q[i][a_abs].iter().map(|x| x * x).sum::<f64>().sqrt()
+    let eigen = a_matrix.symmetric_eigen();
+    let mut order: Vec<usize> = (0..n_singles).collect();
+    order.sort_by(|&a, &b| eigen.eigenvalues[a].total_cmp(&eigen.eigenvalues[b]));
+    let transitions = order
+        .into_iter()
+        .take(config.n_roots)
+        .filter(|&root| eigen.eigenvalues[root] >= 0.0)
+        .map(|root| {
+            let energy = eigen.eigenvalues[root];
+            let energy_ev = energy * HARTREE_TO_EV;
+            // √2 for a singlet
+            let dipole = &dipoles * eigen.eigenvectors.column(root) * std::f64::consts::SQRT_2;
+            TransitionInfo {
+                energy_ev,
+                wavelength_nm: if energy_ev > 0.0 {
+                    1239.84198 / energy_ev
+                } else {
+                    0.0
+                },
+                oscillator_strength: 2.0 / 3.0 * energy * dipole.norm_squared(),
+                transition_dipole: [dipole[0], dipole[1], dipole[2]],
+            }
         })
         .collect();
-
-    #[cfg(feature = "parallel")]
-    {
-        use rayon::prelude::*;
-
-        let pairs_1: Vec<(usize, usize, usize)> = iproduct(n_active_occ, n_active_virt)
-            .enumerate()
-            .map(|(idx, (i_l, a_l))| {
-                (
-                    idx,
-                    active.occ_indices[i_l],
-                    active.virt_indices[a_l] - n_occ_total,
-                )
-            })
-            .collect();
-
-        let pairs_2: Vec<(usize, usize, usize)> = iproduct(n_active_occ, n_active_virt)
-            .enumerate()
-            .map(|(idx, (j_l, b_l))| {
-                (
-                    idx,
-                    active.occ_indices[j_l],
-                    active.virt_indices[b_l] - n_occ_total,
-                )
-            })
-            .collect();
-
-        let row_contribs: Vec<Vec<(usize, f64)>> = pairs_1
-            .par_iter()
-            .map(|&(idx1, i, a_abs)| {
-                let mut row = Vec::with_capacity(n_singles);
-                let norm1 = q_norms[idx1];
-                for &(idx2, j, b_abs) in &pairs_2 {
-                    // Cauchy-Schwarz prescreening: skip if product of norms is below threshold
-                    if norm1 * q_norms[idx2] < config.threshold {
-                        continue;
-                    }
-                    let mut j_integral = 0.0;
-                    for atom_a in 0..n_atoms {
-                        let q_ia = q[i][a_abs][atom_a];
-                        if q_ia.abs() < config.threshold {
-                            continue;
-                        }
-                        for atom_b in 0..n_atoms {
-                            j_integral += q_ia * gamma[(atom_a, atom_b)] * q[j][b_abs][atom_b];
-                        }
-                    }
-                    row.push((idx2, 2.0 * j_integral));
-                }
-                row
-            })
-            .collect();
-
-        for (idx1, row) in row_contribs.into_iter().enumerate() {
-            for (idx2, val) in row {
-                a_matrix[(idx1, idx2)] += val;
-            }
-        }
-    }
-
-    #[cfg(not(feature = "parallel"))]
-    {
-        for (idx1, (i_l, a_l)) in iproduct(n_active_occ, n_active_virt).enumerate() {
-            let i = active.occ_indices[i_l];
-            let a_abs = active.virt_indices[a_l] - n_occ_total;
-            let norm1 = q_norms[idx1];
-
-            for (idx2, (j_l, b_l)) in iproduct(n_active_occ, n_active_virt).enumerate() {
-                let j = active.occ_indices[j_l];
-                let b_abs = active.virt_indices[b_l] - n_occ_total;
-
-                // Cauchy-Schwarz prescreening
-                if norm1 * q_norms[idx2] < config.threshold {
-                    continue;
-                }
-
-                let mut j_integral = 0.0;
-                for atom_a in 0..n_atoms {
-                    let q_ia = q[i][a_abs][atom_a];
-                    if q_ia.abs() < config.threshold {
-                        continue;
-                    }
-                    for atom_b in 0..n_atoms {
-                        j_integral += q_ia * gamma[(atom_a, atom_b)] * q[j][b_abs][atom_b];
-                    }
-                }
-
-                a_matrix[(idx1, idx2)] += 2.0 * j_integral;
-            }
-        }
-    }
-
-    // Exchange contribution: A_x[ia,jb] = -2 ax (ij|ab).
-    //
-    // The exchange integrals are *not* screened by the monopole
-    // Cauchy-Schwarz criterion: they are a different (non-local) quantity.
-    if let Some(exch) = exchange {
-        for (idx1, (i_l, a_l)) in iproduct(n_active_occ, n_active_virt).enumerate() {
-            let i = active.occ_indices[i_l];
-            let a = active.virt_indices[a_l];
-            for (idx2, (j_l, b_l)) in iproduct(n_active_occ, n_active_virt).enumerate() {
-                let j = active.occ_indices[j_l];
-                let b = active.virt_indices[b_l];
-                a_matrix[(idx1, idx2)] -= 2.0 * config.ax * exch.get(i, j, a, b);
-            }
-        }
-    }
-
-    // Diagonalize
-    let eigen = a_matrix.symmetric_eigen();
-
-    let mut idx_sorted: Vec<usize> = (0..n_singles).collect();
-    idx_sorted.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
-
-    let n_roots = config.n_roots.min(n_singles);
-    let mut transitions = Vec::with_capacity(n_roots);
-
-    for root in 0..n_roots {
-        let idx = idx_sorted[root];
-        let energy_hartree = eigen.eigenvalues[idx];
-        let energy_ev = energy_hartree * HARTREE_TO_EV;
-
-        if energy_ev < 0.0 {
-            continue;
-        }
-
-        let ci_vector = eigen.eigenvectors.column(idx);
-        let (tdm, osc_strength) = transition_dipole_from_ci(
-            &ci_vector,
-            &active,
-            &q,
-            positions_bohr,
-            n_occ_total,
-            energy_hartree,
-            scf,
-            ao_dipoles,
-        );
-
-        transitions.push(TransitionInfo {
-            energy_ev,
-            wavelength_nm: if energy_ev > 0.0 {
-                1239.84198 / energy_ev
-            } else {
-                0.0
-            },
-            oscillator_strength: osc_strength,
-            transition_dipole: tdm,
-        });
-    }
 
     SpectroscopyResult {
         transitions,
         method: "sTDA".to_string(),
         error: None,
     }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn transition_dipole_from_ci(
-    ci: &nalgebra::DVectorView<f64>,
-    active: &ActiveSpace,
-    q: &[Vec<Vec<f64>>],
-    positions_bohr: &[[f64; 3]],
-    n_occ_total: usize,
-    energy_hartree: f64,
-    scf: &ScfInput,
-    ao_dipoles: Option<&[DMatrix<f64>; 3]>,
-) -> ([f64; 3], f64) {
-    if let Some(dips) = ao_dipoles {
-        // Exact AO transition dipole: μ_0k = √2 Σ_ia X_ia Σ_μν c_μi c_νa D_μν
-        let mut tdm = [0.0f64; 3];
-        for (idx, (i_l, a_l)) in iproduct(active.n_occ, active.n_virt).enumerate() {
-            let i = active.occ_indices[i_l];
-            let a = active.virt_indices[a_l];
-            let x_ia = ci[idx];
-            if x_ia.abs() < 1e-12 {
-                continue;
-            }
-            for mu in 0..scf.n_basis {
-                let c_mu = scf.mo_coefficients[(mu, i)];
-                if c_mu.abs() < 1e-12 {
-                    continue;
-                }
-                for nu in 0..scf.n_basis {
-                    let c_nu = scf.mo_coefficients[(nu, a)];
-                    if c_nu.abs() < 1e-12 {
-                        continue;
-                    }
-                    let weight = x_ia * c_mu * c_nu;
-                    tdm[0] += weight * dips[0][(mu, nu)];
-                    tdm[1] += weight * dips[1][(mu, nu)];
-                    tdm[2] += weight * dips[2][(mu, nu)];
-                }
-            }
-        }
-        let sqrt2 = std::f64::consts::SQRT_2;
-        let tdm = [tdm[0] * sqrt2, tdm[1] * sqrt2, tdm[2] * sqrt2];
-        let tdm_sq = tdm.iter().map(|v| v * v).sum::<f64>();
-        let osc = (2.0 / 3.0) * energy_hartree * tdm_sq;
-        return (tdm, osc);
-    }
-
-    let n_atoms = positions_bohr.len();
-    let mut tdm = [0.0f64; 3];
-
-    // sTDA monopole approximation:
-    // μ_0k = √2 Σ_ia X_ia^k Σ_A q_ia(A) · R_A
-    for (idx, (i_l, a_l)) in iproduct(active.n_occ, active.n_virt).enumerate() {
-        let i = active.occ_indices[i_l];
-        let a_abs = active.virt_indices[a_l] - n_occ_total;
-        let x_ia = ci[idx];
-
-        if x_ia.abs() < 1e-10 {
-            continue;
-        }
-
-        for atom in 0..n_atoms {
-            let charge = q[i][a_abs][atom];
-            tdm[0] += x_ia * charge * positions_bohr[atom][0];
-            tdm[1] += x_ia * charge * positions_bohr[atom][1];
-            tdm[2] += x_ia * charge * positions_bohr[atom][2];
-        }
-    }
-
-    // Factor √2 for singlet excitations
-    let sqrt2 = std::f64::consts::SQRT_2;
-    tdm[0] *= sqrt2;
-    tdm[1] *= sqrt2;
-    tdm[2] *= sqrt2;
-
-    let tdm_sq = tdm[0] * tdm[0] + tdm[1] * tdm[1] + tdm[2] * tdm[2];
-    let osc = (2.0 / 3.0) * energy_hartree * tdm_sq;
-
-    (tdm, osc)
-}
-
-fn compute_gamma(positions: &[[f64; 3]], eta: &[f64]) -> DMatrix<f64> {
-    let n = positions.len();
-    let mut gamma = DMatrix::zeros(n, n);
-
-    for a in 0..n {
-        for b in 0..n {
-            if a == b {
-                gamma[(a, b)] = eta[a];
-            } else {
-                let dx = positions[a][0] - positions[b][0];
-                let dy = positions[a][1] - positions[b][1];
-                let dz = positions[a][2] - positions[b][2];
-                let r2 = dx * dx + dy * dy + dz * dz;
-
-                let avg_eta_inv = 1.0 / (2.0 * eta[a]) + 1.0 / (2.0 * eta[b]);
-                gamma[(a, b)] = 1.0 / (r2 + avg_eta_inv * avg_eta_inv).sqrt();
-            }
-        }
-    }
-
-    gamma
 }
 
 fn iproduct(n_occ: usize, n_virt: usize) -> impl Iterator<Item = (usize, usize)> + Clone {
@@ -659,20 +435,68 @@ mod tests {
     use nalgebra::DMatrix;
 
     #[test]
-    fn test_gamma_matrix_symmetry() {
-        let pos = vec![[0.0, 0.0, 0.0], [3.0, 0.0, 0.0], [0.0, 3.0, 0.0]];
-        let eta = vec![0.3, 0.3, 0.3];
-        let gamma = compute_gamma(&pos, &eta);
+    fn damped_kernel_limits() {
+        let positions = [[0.0; 3], [3.0, 0.0, 0.0], [0.0, 1e4, 0.0]];
+        let kernel = damped_kernel(&positions, &[0.4, 0.6, 0.5], 1.0, 1.9);
+        assert_eq!(kernel, kernel.transpose());
+        assert!((kernel[(0, 0)] - 0.4).abs() < 1e-12);
+        assert!(kernel[(0, 1)] < 1.0 / 3.0);
+        assert!((kernel[(0, 2)] * 1e4 - 1.0).abs() < 1e-5);
+        // without Fock exchange there is no electron-hole attraction
+        let none = damped_kernel(&positions, &[0.4, 0.6, 0.5], 0.0, 0.2);
+        assert!(none.iter().all(|&value| value == 0.0));
+    }
 
-        for i in 0..3 {
-            for j in 0..3 {
-                assert!(
-                    (gamma[(i, j)] - gamma[(j, i)]).abs() < 1e-14,
-                    "Gamma should be symmetric"
-                );
-            }
+    fn water() -> (ScfInput, BasisSet, [u8; 3], Vec<[f64; 3]>) {
+        use crate::scf::scf_loop::{run_scf, ScfConfig};
+        let elements = [8, 1, 1];
+        let positions = [
+            [0.0, 0.0, 0.1173],
+            [0.0, 0.7572, -0.4692],
+            [0.0, -0.7572, -0.4692],
+        ];
+        let system = crate::scf::types::MolecularSystem::from_angstrom(&elements, &positions, 0, 1);
+        let basis = BasisSet::sto3g(&elements, &system.positions_bohr);
+        let scf = run_scf(&system, &ScfConfig::default());
+        (scf.into(), basis, elements, system.positions_bohr)
+    }
+
+    #[test]
+    fn stda_does_not_depend_on_the_frame() {
+        let (scf, basis, elements, positions) = water();
+        let config = StdaConfig::default();
+        let reference = compute_stda_with_basis(&scf, &basis, &elements, &positions, &config);
+        assert!(!reference.transitions.is_empty());
+
+        let moved: Vec<[f64; 3]> = positions
+            .iter()
+            .map(|&[x, y, z]| [y + 5.0, z - 3.0, x + 1.0])
+            .collect();
+        let moved_basis = BasisSet::sto3g(&elements, &moved);
+        let system = crate::scf::types::MolecularSystem {
+            atomic_numbers: elements.to_vec(),
+            positions_bohr: moved.clone(),
+            charge: 0,
+            multiplicity: 1,
+        };
+        let moved_scf =
+            crate::scf::scf_loop::run_scf(&system, &crate::scf::scf_loop::ScfConfig::default());
+        let result =
+            compute_stda_with_basis(&moved_scf.into(), &moved_basis, &elements, &moved, &config);
+        for (a, b) in reference.transitions.iter().zip(&result.transitions) {
+            assert!((a.energy_ev - b.energy_ev).abs() < 1e-4);
+            assert!((a.oscillator_strength - b.oscillator_strength).abs() < 1e-5);
         }
-        assert!((gamma[(0, 0)] - 0.3).abs() < 1e-14);
+    }
+
+    #[test]
+    fn invalid_elements_are_errors() {
+        let (scf, basis, _, positions) = water();
+        for elements in [&[8u8, 1][..], &[8, 1, 0], &[8, 1, 119]] {
+            let result =
+                compute_stda_with_basis(&scf, &basis, elements, &positions, &StdaConfig::default());
+            assert!(result.error.is_some() && result.transitions.is_empty());
+        }
     }
 
     #[test]
@@ -736,104 +560,6 @@ mod tests {
         for t in &result.transitions {
             assert!(t.energy_ev > 0.0);
             assert!(t.wavelength_nm > 0.0);
-        }
-    }
-
-    #[test]
-    fn test_stda_ao_dipoles_change_oscillator_strength() {
-        let n_basis = 4;
-        let scf = ScfInput {
-            orbital_energies: vec![-0.8, -0.3, -0.25, -0.2],
-            mo_coefficients: DMatrix::identity(n_basis, n_basis),
-            density_matrix: DMatrix::zeros(n_basis, n_basis),
-            overlap_matrix: DMatrix::identity(n_basis, n_basis),
-            n_basis,
-            n_electrons: 2,
-        };
-        let positions = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
-        let basis_to_atom = [0, 0, 1, 1];
-        let config = StdaConfig::default();
-        let monopole = compute_stda(&scf, &basis_to_atom, &positions, &config);
-
-        let mut dips = [
-            DMatrix::zeros(n_basis, n_basis),
-            DMatrix::zeros(n_basis, n_basis),
-            DMatrix::zeros(n_basis, n_basis),
-        ];
-        dips[0][(0, 2)] = 1.0;
-        dips[0][(2, 0)] = 1.0;
-        let exact =
-            compute_stda_with_dipoles(&scf, &basis_to_atom, &positions, &config, Some(&dips));
-        assert_eq!(monopole.transitions.len(), exact.transitions.len());
-        assert!(exact
-            .transitions
-            .iter()
-            .all(|t| t.oscillator_strength.is_finite()));
-        let changed = monopole
-            .transitions
-            .iter()
-            .zip(exact.transitions.iter())
-            .any(|(a, b)| (a.oscillator_strength - b.oscillator_strength).abs() > 1e-6);
-        assert!(
-            changed,
-            "the AO dipole path should change the oscillator strengths"
-        );
-    }
-
-    #[test]
-    fn test_stda_prescreening_removes_off_diagonal_coupling() {
-        let n_basis = 4;
-        let scf = ScfInput {
-            orbital_energies: vec![-0.8, -0.3, 0.1, 0.5],
-            mo_coefficients: DMatrix::identity(n_basis, n_basis),
-            density_matrix: DMatrix::zeros(n_basis, n_basis),
-            overlap_matrix: DMatrix::identity(n_basis, n_basis),
-            n_basis,
-            n_electrons: 4,
-        };
-        let positions = [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]];
-        let basis_to_atom = [0, 0, 1, 1];
-
-        let unscreened = compute_stda(
-            &scf,
-            &basis_to_atom,
-            &positions,
-            &StdaConfig {
-                threshold: 0.0,
-                ..Default::default()
-            },
-        );
-        // With every pair screened the A matrix is diagonal: the transition
-        // energies are exactly the bare active-space orbital differences.
-        let screened = compute_stda(
-            &scf,
-            &basis_to_atom,
-            &positions,
-            &StdaConfig {
-                threshold: f64::MAX,
-                ..Default::default()
-            },
-        );
-        assert!(!unscreened.transitions.is_empty());
-        assert!(!screened.transitions.is_empty());
-
-        let active = select_active_space(&scf, &StdaConfig::default());
-        let mut expected: Vec<f64> = iproduct(active.n_occ, active.n_virt)
-            .map(|(i_l, a_l)| {
-                (scf.orbital_energies[active.virt_indices[a_l]]
-                    - scf.orbital_energies[active.occ_indices[i_l]])
-                    * HARTREE_TO_EV
-            })
-            .filter(|e| *e >= 0.0)
-            .collect();
-        expected.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        for (t, e) in screened.transitions.iter().zip(expected.iter()) {
-            assert!(
-                (t.energy_ev - e).abs() < 1e-9,
-                "screened transition {} != diagonal {}",
-                t.energy_ev,
-                e
-            );
         }
     }
 

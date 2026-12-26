@@ -92,7 +92,6 @@ should prefer the `try_*` form in new code.
 | `spectroscopy::hessian::compute_hessian` | `::try_compute_hessian` |
 | `spectroscopy::hessian::compute_hessian_parallel` | `::try_compute_hessian_parallel` |
 | `spectroscopy::ir_intensities::compute_ir_intensities` | `::try_compute_ir_intensities` |
-| `spectroscopy::stda_uvvis::compute_stda` | `::try_compute_stda` |
 | `ani::neighbor::CellList::new` | `::try_new` |
 | `alignment::compute_rmsd` | `::try_compute_rmsd` |
 | `alignment::align_coordinates` | `::try_align_coordinates` |

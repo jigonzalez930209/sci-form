@@ -28,6 +28,40 @@ For water at the defaults it returns 600 points and 8 peaks, all above the
 window (the lowest is at 14.55 eV), so the curve is zero; with `e_max=20` the
 maximum intensity is 0.475.
 
+## sTDA on a Hartree-Fock reference (Rust) {#stda-hf}
+
+Both functions above work on EHT orbitals and do not mix the excitations. In Rust,
+`spectroscopy::compute_stda_with_basis` solves the sTDA of Grimme
+([J. Chem. Phys. 138, 244104](https://doi.org/10.1063/1.4811331)) on a converged SCF:
+
+$$
+A_{ia,jb} = \delta_{ij}\delta_{ab}(\varepsilon_a - \varepsilon_i) + 2(ia|jb) - a_x(ij|ab)
+$$
+
+The integrals are interactions between the Löwdin charges of the orbital products, damped with the
+chemical hardness of each element. The oscillator strengths use exact dipole integrals.
+
+```rust
+use sci_form::scf::{basis::BasisSet, scf_loop::{run_scf, ScfConfig}, types::MolecularSystem};
+use sci_form::spectroscopy::{compute_stda_with_basis, ScfInput, StdaConfig};
+
+let system = MolecularSystem::from_angstrom(&elements, &positions, 0, 1);
+let basis = BasisSet::sto3g(&elements, &system.positions_bohr);
+let scf = ScfInput::from(run_scf(&system, &ScfConfig::default()));
+let spectrum = compute_stda_with_basis(
+    &scf, &basis, &elements, &system.positions_bohr, &StdaConfig::default(),
+);
+```
+
+| Function | Integrals | Error against the TDA of PySCF, 8 molecules |
+|---|---|---|
+| `compute_stda_with_basis` | atomic charges | mean 1.15 eV, maximum 2.35 |
+| `compute_stda` | the same, without the elements: hardness of carbon | mean 2.10 eV, maximum 5.81 |
+| `compute_stda_with_exchange` | exact, O(N⁵) | 3·10⁻⁶ eV |
+
+These errors are those of the integrals. STO-3G orbitals add their own: absolute energies are several eV
+above experiment.
+
 ## Overview
 
 <SvgDiagram src="/svg/spectroscopy-overview.svg" alt="One embedded geometry feeding UV-Vis, IR and 1H NMR tracks, each with real sci-form output." />
