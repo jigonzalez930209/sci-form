@@ -73,6 +73,7 @@ removed. The numbers listed below change because the old ones were wrong.
   WASM argument; `compute_md_trajectory_with_options` in Rust).
 - A CIF can be read with every atom of its unit cell, generated from the symmetry in the file:
   `parse_cif_expanded` in Rust, `expand_symmetry` in Python and WASM, `--expand-symmetry` in the CLI.
+  Without listed operations it takes them from the space-group symbol, in any of the 564 settings.
 - The CIF reader accepts elements beyond bismuth, deuterium, tabs and double quotes, and ignores
   other files embedded as text fields.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.

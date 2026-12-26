@@ -196,6 +196,93 @@ fn build_space_group(number: u16) -> Option<SpaceGroup> {
     })
 }
 
+/// Every setting that a Hermann-Mauguin symbol or a number can mean, with its symbol and
+/// operations. Several come out if the name leaves the axes or the origin open.
+///
+/// Spaces and underscores do not count. Accepted besides the full symbols: the short ones of
+/// the monoclinic groups (`P 21/n`), the glide `e` of the current tables, `F m 3 m` for
+/// `F m -3 m`, and the rhombohedral `H` or `R` without a colon.
+pub(super) fn settings_named(
+    symbol: Option<&str>,
+    number: Option<u16>,
+) -> Vec<(&'static str, Vec<SymmetryOp>)> {
+    let compact = |text: &str| text.replace([' ', '_'], "");
+    let wanted = symbol.map(|symbol| {
+        let name = compact(symbol);
+        let name = match name.as_str() {
+            "Aem2" => "Abm2".to_string(),
+            "Aea2" => "Aba2".to_string(),
+            "Cmce" => "Cmca".to_string(),
+            "Cmme" => "Cmma".to_string(),
+            "Ccce" => "Ccca".to_string(),
+            _ => name,
+        };
+        match name.strip_suffix(['H', 'R']) {
+            Some(base) if !base.is_empty() && !base.ends_with(':') => {
+                format!("{base}:{}", &name[base.len()..])
+            }
+            _ => name,
+        }
+    });
+    super::space_group_settings::SETTINGS
+        .iter()
+        .filter(|(full, group, ..)| {
+            let Some(wanted) = &wanted else {
+                return number == Some(*group);
+            };
+            let matches = |name: String| {
+                name == *wanted || name.split(':').next().is_some_and(|base| base == wanted)
+            };
+            let parts: Vec<&str> = full.split(' ').collect();
+            matches(compact(full))
+                || matches!(parts[..], [lattice, "1", axis, "1"]
+                    if matches(format!("{lattice}{axis}")))
+                || (*group >= 195 && matches(compact(full).replacen("-3", "3", 1)))
+        })
+        .filter_map(|&(full, group, rotation, shift)| {
+            Some((
+                full,
+                change_basis(&build_space_group(group)?, rotation, shift),
+            ))
+        })
+        .collect()
+}
+
+/// Operations of `group` after `x_group = B x + t`, both given in units of 1/24.
+fn change_basis(group: &SpaceGroup, rotation: [[i8; 3]; 3], shift: [i8; 3]) -> Vec<SymmetryOp> {
+    use nalgebra::{Matrix3, Vector3};
+    let change = Matrix3::from_fn(|i, j| f64::from(rotation[i][j]) / 24.0);
+    let shift = Vector3::from_fn(|i, _| f64::from(shift[i]) / 24.0);
+    let Some(inverse) = change.try_inverse() else {
+        return Vec::new();
+    };
+    let whole = |value: f64| (value - value.round()).abs() < 1e-6;
+    let mut seen = std::collections::BTreeSet::new();
+    for operation in &group.operations {
+        let w = Matrix3::from_fn(|i, j| f64::from(operation.rotation[i][j]));
+        let new = inverse * w * change;
+        if !new.iter().all(|&value| whole(value)) {
+            continue;
+        }
+        // The new cell can be larger than that of the group, and hold several lattice points.
+        for cell in 0..27 {
+            let lattice = Vector3::new(cell % 3, cell / 3 % 3, cell / 9).map(f64::from);
+            let w0 = Vector3::from(operation.translation) + lattice;
+            let translation = inverse * (w * shift + w0 - shift);
+            seen.insert((
+                [0, 1, 2].map(|i| [0, 1, 2].map(|j| new[(i, j)].round() as i8)),
+                [0, 1, 2].map(|i| ((translation[i] * 24.0).round() as i32).rem_euclid(24)),
+            ));
+        }
+    }
+    seen.into_iter()
+        .map(|(rotation, translation)| SymmetryOp {
+            rotation,
+            translation: translation.map(|t| f64::from(t) / 24.0),
+        })
+        .collect()
+}
+
 /// List every space group as `(ITC number, Hermann-Mauguin symbol)`.
 pub fn all_space_groups() -> Vec<(u16, &'static str)> {
     (1..=230u16)

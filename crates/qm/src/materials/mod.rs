@@ -16,6 +16,7 @@ pub mod sbu;
 // `approx_constant` is deny-by-default); they are reference data, not math.
 #[allow(clippy::approx_constant)]
 pub mod scattering_factors;
+mod space_group_settings;
 pub(crate) mod space_group_table;
 pub mod space_groups;
 pub mod topology_data;

@@ -28,9 +28,14 @@ holds every atom of the unit cell:
 
 - The operations are those in the file (`_space_group_symop_operation_xyz` or
   `_symmetry_equiv_pos_as_xyz`), in any setting.
-- If the file lists none, they come from the Hermann-Mauguin symbol. This is an
-  error when the symbol does not fix the setting: a non-standard one such as
-  `P 21/n`, or a group with two origins unless the symbol ends in `:1`.
+- If the file lists none, they come from the Hermann-Mauguin symbol, or else from
+  the number, in any of the 564 settings of the tables: `P 1 21/n 1`, `P 21/n`,
+  `P 1 1 21/b`, `R -3 m:R`, `F d -3 m:2`…
+- A name can leave the origin or the axes open: `F d -3 m`, `R -3 m`, or only the
+  number 14. Settings are then discarded if they do not fit the cell, if they put
+  two atoms closer than 0.6 Å, or if they do not give the atoms of
+  `_chemical_formula_sum` × `_cell_formula_units_Z`. If more than one is left, the
+  error lists them.
 - Images closer than 0.05 Å are one atom on a special position.
 - The first image keeps the label; the others get `_2`, `_3`…
 - A file that already lists the whole cell gives no duplicates. Atoms that share
@@ -38,7 +43,8 @@ holds every atom of the unit cell:
 - An operation that does not keep the lengths and angles of the cell is an error.
 
 Checked against gemmi in its 564 space-group settings, with one general and
-three special sites each: the same atoms in all of them.
+three special sites each: the same atoms in all of them, from the listed
+operations and from the symbol alone.
 
 ```bash
 sci-form parse-cif --expand-symmetry NaCl.cif    # 8 atoms instead of 2
