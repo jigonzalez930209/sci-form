@@ -4,9 +4,9 @@ This appendix is generated from `reports/validation/summary.json`. It is the
 raw record behind the curated [scientific validation report](./scientific-validation.md)
 and the [automated release error report](./error-report.md).
 
-- Total rows: **168** (165 PASS, 3 GAP, 0 FAIL)
-- **Core (`Stable`, F01–F99):** **125/125 PASS** (0 GAP)
-- **Experimental (`alpha-v2`, F100+):** **40/43 PASS** (3 GAP)
+- Total rows: **170** (167 PASS, 3 GAP, 0 FAIL)
+- **Core (`Stable`, F01–F99):** **126/126 PASS** (0 GAP)
+- **Experimental (`alpha-v2`, F100+):** **41/44 PASS** (3 GAP)
 - Reference tools: RDKit 2026.09.1, PySCF 2.14.0, tblite 0.7.0,
   dftd4 4.3.0, xtb 6.7.1, LAMMPS, ASE 3.29.0, pymatgen 2026.9.24,
   pormake 0.2.3, FreeSASA, NumPy/SciPy, and the independent oracles.
@@ -87,20 +87,21 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F77 | <code>stda_<wbr>exchange_<wbr>term_<wbr>effect_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 18.2198 | 20 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 9.73173 | 10 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 1.0161 | 5 | L2 | PASS |
-| F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 9.73173 | 10 | L2 | PASS |
+| F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.820e-06 | 0.001 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 1.0161 | 5 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 9.25628 | 10 | L2 | PASS |
 | F77 | <code>stda_<wbr>exchange_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.806881 | 5 | L2 | PASS |
-| F77 | <code>stda_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 3.277e-06 | 0.001 | L2 | PASS |
-| F77 | <code>stda_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 9.720e-08 | 1.000e-05 | L2 | PASS |
+| F77 | <code>stda_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.885e-06 | 0.001 | L2 | PASS |
+| F77 | <code>stda_<wbr>impl_<wbr>parity_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 1.183e-07 | 1.000e-05 | L2 | PASS |
 | F77 | <code>stda_<wbr>missing_<wbr>exchange_<wbr>gap_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 18.2198 | 20 | L2 | PASS |
 | F77 | <code>stda_<wbr>monopole_<wbr>coulomb_<wbr>gap_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 9.73173 | 20 | L2 | PASS |
-| F77 | <code>stda_<wbr>scf_<wbr>orbital_<wbr>energy_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.188e-07 | 1.000e-06 | L2 | PASS |
-| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 16.0437 | 20 | L2 | PASS |
+| F77 | <code>stda_<wbr>scf_<wbr>orbital_<wbr>energy_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.712e-07 | 1.000e-06 | L2 | PASS |
+| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.5412 | 3 | L2 | PASS |
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>fullspace_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.927451 | 5 | L2 | PASS |
-| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA / tdscf.TDHF | <code>max_<wbr>abs</code> | 16.0437 | 20 | L2 | PASS |
+| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA / tdscf.TDHF | <code>max_<wbr>abs</code> | 2.34886 | 3 | L2 | PASS |
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.927451 | 5 | L2 | PASS |
-| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 16.071 | 20 | L2 | PASS |
+| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tda_<wbr>strongest_<wbr>band_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.212707 | 0.25 | L2 | PASS |
+| F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.54533 | 3 | L2 | PASS |
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.789967 | 5 | L2 | PASS |
 | F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | PySCF 2.14.0 RHF/STO-3G density ESP (cubegen scheme) | <code>max_<wbr>abs</code> | 0.00439039 | 0.006 | L2 | PASS |
 | F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>rel_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0320238 | 0.05 | L2 | PASS |
@@ -161,6 +162,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F105 | <code>uncoupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF RHF/STO-3G sum-over-states (UCHF) | <code>max_<wbr>rel_<wbr>error</code> | 1.656e-07 | 0.001 | L2 | PASS |
 | F106 | <code>koopmans_<wbr>core_<wbr>binding_<wbr>energy</code> | PySCF UHF/STO-3G 1s orbital energies | <code>max_<wbr>abs_<wbr>error_<wbr>ev</code> | 1.840e-05 | 0.01 | L2 | PASS |
 | F107 | <code>ideal_<wbr>limit_<wbr>kh_<wbr>closure</code> | analytic: chi = 1 gives g = KH(-beta u) | <code>max_<wbr>abs_<wbr>error_<wbr>g</code> | 8.882e-16 | 1.000e-08 | L0 | PASS |
+| F108 | <code>calibrated_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook | <code>mae_<wbr>pka_<wbr>units</code> | 0.612247 | 1 | L4 | PASS |
 | F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 3.66723 | 1 | L4 | GAP |
 | F109 | <code>bar_<wbr>vs_<wbr>pymbar</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.993e-15 | 1.000e-06 | L2 | PASS |
 | F109 | <code>fep_<wbr>vs_<wbr>pymbar_<wbr>exp</code> | pymbar 4 on identical samples | <code>max_<wbr>abs_<wbr>error_<wbr>kbt</code> | 8.882e-16 | 1.000e-06 | L2 | PASS |
@@ -185,7 +187,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F127 | <code>curated_<wbr>network_<wbr>kmc_<wbr>vs_<wbr>ode</code> | mean-field ODE with identical HTST rates, 8 seeds | <code>max_<wbr>normalized_<wbr>population_<wbr>error</code> | 0.00110917 | 0.05 | L3 | PASS |
 | F128 | <code>network_<wbr>seed_<wbr>determinism</code> | same-seed replay and max_depth/max_species caps | <code>violations</code> | 0 | 0 | L3 | PASS |
 | F129 | <code>replica_<wbr>exchange_<wbr>acceptance</code> | roadmap acceptance window 20-40 % | <code>distance_<wbr>outside_<wbr>20_<wbr>40_<wbr>window</code> | 0 | 0 | L3 | PASS |
-| F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 68.9671 | 10 | L3 | GAP |
+| F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 68.9692 | 10 | L3 | GAP |
 | F131 | <code>co2_<wbr>irmof1_<wbr>loading</code> | RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar | <code>relative_<wbr>error</code> | 0.0390079 | 0.1 | L2 | PASS |
 | F132 | <code>n2_<wbr>cu_<wbr>btc_<wbr>primitive_<wbr>loading</code> | RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar | <code>relative_<wbr>error</code> | 0.0254801 | 0.1 | L2 | PASS |
 | F133 | <code>literature_<wbr>barrier_<wbr>mae</code> | experimental gas-phase torsional and inversion barriers | <code>mae_<wbr>kcal_<wbr>mol</code> | 0.57504 | 2 | L3 | PASS |

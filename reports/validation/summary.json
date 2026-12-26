@@ -315,7 +315,7 @@
   "ficha": "F41",
   "observable": "cisd_correlation_vs_pyscf",
   "metric": "max_abs",
-  "value": 5.0950624344570095e-08,
+  "value": 5.0950539079441803e-08,
   "tolerance": 1e-06,
   "pass": true,
   "n_cases": 8,
@@ -996,10 +996,10 @@
   "ficha": "F77",
   "observable": "stda_exchange_vs_pyscf_tda_max_abs_ev",
   "metric": "max_abs",
-  "value": 9.73173327510044,
-  "tolerance": 10.0,
+  "value": 2.8200934494293506e-06,
+  "tolerance": 0.001,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1044,10 +1044,10 @@
   "ficha": "F77",
   "observable": "stda_impl_parity_max_abs_ev",
   "metric": "max_abs",
-  "value": 3.276941072272166e-06,
+  "value": 2.8847813240417963e-06,
   "tolerance": 0.001,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1056,10 +1056,10 @@
   "ficha": "F77",
   "observable": "stda_impl_parity_max_abs_oscillator",
   "metric": "max_abs",
-  "value": 9.719897964277636e-08,
+  "value": 1.1833888402534853e-07,
   "tolerance": 1e-05,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1092,10 +1092,10 @@
   "ficha": "F77",
   "observable": "stda_scf_orbital_energy_max_abs",
   "metric": "max_abs",
-  "value": 1.1883838380022382e-07,
+  "value": 1.7124267071011445e-07,
   "tolerance": 1e-06,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1104,10 +1104,10 @@
   "ficha": "F77",
   "observable": "stda_vs_pyscf_tda_fullspace_max_abs_ev",
   "metric": "max_abs",
-  "value": 16.043669333920825,
-  "tolerance": 20.0,
+  "value": 2.541201655728228,
+  "tolerance": 3.0,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1132,10 +1132,10 @@
   },
   "units": "eV / dimensionless (oscillator strength)",
   "level": "L2",
-  "n_cases": 7,
+  "n_cases": 8,
   "metric": "max_abs",
-  "value": 16.04366933392081,
-  "tolerance": 20.0,
+  "value": 2.3488593744080237,
+  "tolerance": 3.0,
   "pass": true,
   "notes": "sTDA (monopole Coulomb) vs PySCF TD-SCF, plus the exchange-enabled variant (A_x = -2 ax (ij|ab), ax = 0.5) that sci-form implements in `compute_stda_with_exchange`. The implementation-parity gate (sci-form sTDA vs the Python port stda_ref / stda_ex_ref) is tight; the cross-library deviation is dominated by the monopole approximation of the Coulomb interaction. Measured by tests/pyscf_parity.rs::f77_stda_uvvis.",
   "timestamp": "2026-11-07T17:28:46",
@@ -1156,12 +1156,24 @@
  },
  {
   "ficha": "F77",
+  "observable": "stda_vs_pyscf_tda_strongest_band_max_abs_oscillator",
+  "metric": "max_abs",
+  "value": 0.212706768521913,
+  "tolerance": 0.25,
+  "pass": true,
+  "n_cases": 8,
+  "source": "tests/pyscf_parity.rs",
+  "reference": {},
+  "level": "L2"
+ },
+ {
+  "ficha": "F77",
   "observable": "stda_vs_pyscf_tdhf_max_abs_ev",
   "metric": "max_abs",
-  "value": 16.070984226411717,
-  "tolerance": 20.0,
+  "value": 2.545327457929769,
+  "tolerance": 3.0,
   "pass": true,
-  "n_cases": 7,
+  "n_cases": 8,
   "source": "tests/pyscf_parity.rs",
   "reference": {},
   "level": "L2"
@@ -1922,9 +1934,25 @@
  },
  {
   "ficha": "F108",
+  "observable": "calibrated_pka_carboxylic_acids",
+  "metric": "mae_pka_units",
+  "value": 0.6122468009870705,
+  "tolerance": 1.0,
+  "pass": true,
+  "n_cases": 4,
+  "source": "tests/v2_validation.rs",
+  "level": "L4",
+  "units": "pKa",
+  "reference": {
+   "tool": "CRC Handbook"
+  },
+  "notes": "GFN2-xTB cycle with a line fitted to 21 other carboxylic acids"
+ },
+ {
+  "ficha": "F108",
   "observable": "relative_pka_carboxylic_acids",
   "metric": "mae_pka_units",
-  "value": 3.6672272621821733,
+  "value": 3.6672272621821738,
   "tolerance": 1.0,
   "pass": null,
   "n_cases": 4,
@@ -1935,7 +1963,7 @@
   "reference": {
    "tool": "CRC Handbook; relative to acetic acid 4.76"
   },
-  "notes": "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; with 8 conformers the pKa moves by up to 8 units"
+  "notes": "UHF/STO-3G gas-phase energies limit it: GFN2-relaxed geometries give the same error; use the calibrated pKa"
  },
  {
   "ficha": "F109",
@@ -2134,7 +2162,7 @@
   "reference": {
    "tool": "CRC Handbook, relative to acetic acid 4.76"
   },
-  "notes": "PBE0/3-21G Medium grid with density mixing; better than UHF but still above the gate"
+  "notes": "PBE0/3-21G Medium grid with density mixing; the continuum solvent limits it: PBE0/6-31+G* with SMD keeps 1.3 units on the same acids"
  },
  {
   "ficha": "F118",
@@ -2300,7 +2328,7 @@
   "ficha": "F130",
   "observable": "raman_positions_vs_experiment",
   "metric": "mae_cm1",
-  "value": 68.96712124726422,
+  "value": 68.9691862731636,
   "tolerance": 10.0,
   "pass": null,
   "n_cases": 16,
