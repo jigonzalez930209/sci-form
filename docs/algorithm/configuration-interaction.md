@@ -44,7 +44,7 @@ the determinant with the largest coefficient in that eigenvector.
 
 | Condition | Path | `approximation` |
 |---|---|---|
-| Determinants ≤ 5000 and basis ≤ 64 | Exact determinant CISD | `full` |
+| Determinants ≤ 40 000 and basis ≤ 64 | Exact determinant CISD | `full` |
 | Larger space | CIS excitations + MP2 correlation energy | `perturbative` |
 
 The perturbative path keeps the CIS excitation energies and uses the MP2
@@ -58,8 +58,18 @@ iteration that finds only the requested states, unless they are more than
 5 % of the space. It starts from the exact states of the 300 determinants of
 lowest energy, converges the residuals to 1e-9 and falls back to the complete
 diagonalisation if it does not converge. The energies of 17 molecules agree
-with the complete diagonalisation within 6e-12 Ha; methanol (2836
-determinants) takes less than 3 seconds instead of 45.
+with the complete diagonalisation within 6e-12 Ha. Above 5000 determinants
+there is no complete diagonalisation: more states than 5 % of the space, or
+an iteration that does not converge, give the perturbative path.
+
+| Molecule | Determinants | Time, five states, 28 threads | Correlation energy − PySCF |
+|---|---|---|---|
+| Methanol | 2 836 | 0.6 s | 2.6e-8 Ha |
+| Formamide | 7 309 | 1.5 s | 2.3e-8 Ha |
+| Ethanol | 15 393 | 4.5 s | 3.0e-8 Ha |
+| Acetone | 36 721 | 13 s, 0.44 GB | 3.2e-8 Ha |
+
+On one thread, as in WebAssembly, ethanol takes 16 seconds.
 
 ## Oscillator strengths
 

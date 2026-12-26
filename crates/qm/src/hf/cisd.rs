@@ -73,8 +73,12 @@ pub struct CisdResult {
 const HARTREE_TO_EV: f64 = 27.21138602;
 
 /// Largest determinant space built explicitly; above this the perturbative
-/// (CIS + MP2) path is used.
-const MAX_DETERMINANTS: usize = 5000;
+/// (CIS + MP2) path is used. The Hamiltonian takes about 1 GB at this size.
+const MAX_DETERMINANTS: usize = 40_000;
+
+/// Largest space for which a complete diagonalisation is affordable, when too
+/// many states are requested for the iterative one.
+const MAX_DENSE_DETERMINANTS: usize = 5000;
 
 /// Spaces up to this size are diagonalised completely.
 const DENSE_DETERMINANTS: usize = 300;
@@ -139,6 +143,15 @@ fn phase_between(from: &Determinant, to: &Determinant) -> f64 {
     } else {
         -1.0
     }
+}
+
+/// Number of determinants of [`build_space`]: the reference, the singles, and the
+/// αα, ββ and αβ doubles.
+fn space_size(n_occupied: usize, n_virtual: usize) -> usize {
+    let pairs = |n: usize| n * n.saturating_sub(1) / 2;
+    1 + 2 * n_occupied * n_virtual
+        + (n_occupied * n_virtual).pow(2)
+        + 2 * pairs(n_occupied) * pairs(n_virtual)
 }
 
 /// Enumerate the CISD determinant space of a closed-shell reference.
@@ -218,14 +231,37 @@ fn build_space(n_basis: usize, n_occupied: usize) -> Vec<Determinant> {
     space
 }
 
+/// `f(0), f(1), …, f(n - 1)`, on every core when the `parallel` feature is on.
+#[cfg(feature = "parallel")]
+fn map_indices<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
+    use rayon::prelude::*;
+    (0..n).into_par_iter().map(f).collect()
+}
+
+#[cfg(not(feature = "parallel"))]
+fn map_indices<T>(n: usize, f: impl Fn(usize) -> T) -> Vec<T> {
+    (0..n).map(f).collect()
+}
+
+/// Non-zero elements of one row, below the diagonal.
+struct SparseRow {
+    columns: Box<[u32]>,
+    values: Box<[f64]>,
+}
+
+impl SparseRow {
+    fn iter(&self) -> impl Iterator<Item = (usize, f64)> + '_ {
+        self.columns
+            .iter()
+            .zip(&self.values)
+            .map(|(&column, &value)| (column as usize, value))
+    }
+}
+
 /// Symmetric matrix that keeps only its non-zero elements.
-#[derive(Default)]
 struct SparseSymmetric {
     diagonal: Vec<f64>,
-    /// Column and value of the elements below the diagonal, row after row.
-    lower: Vec<(u32, f64)>,
-    /// End of each row in `lower`.
-    row_ends: Vec<usize>,
+    lower: Vec<SparseRow>,
 }
 
 impl SparseSymmetric {
@@ -233,44 +269,48 @@ impl SparseSymmetric {
         self.diagonal.len()
     }
 
-    fn row(&self, row: usize) -> &[(u32, f64)] {
-        let start = if row == 0 { 0 } else { self.row_ends[row - 1] };
-        &self.lower[start..self.row_ends[row]]
-    }
-
     fn to_dense(&self) -> DMatrix<f64> {
         let mut dense = DMatrix::from_diagonal(&DVector::from_column_slice(&self.diagonal));
         for row in 0..self.len() {
-            for &(col, value) in self.row(row) {
-                dense[(row, col as usize)] = value;
-                dense[(col as usize, row)] = value;
+            for (col, value) in self.lower[row].iter() {
+                dense[(row, col)] = value;
+                dense[(col, row)] = value;
             }
         }
         dense
     }
 
     fn multiply(&self, x: &DVector<f64>) -> DVector<f64> {
-        let mut out = DVector::from_fn(self.len(), |i, _| self.diagonal[i] * x[i]);
-        for row in 0..self.len() {
-            let mut sum = 0.0;
-            for &(col, value) in self.row(row) {
-                sum += value * x[col as usize];
-                out[col as usize] += value * x[row];
+        // A fixed number of parts, so that the result does not depend on the threads.
+        const PARTS: usize = 32;
+        let partial = map_indices(PARTS, |part| {
+            let mut out = DVector::zeros(self.len());
+            for row in (part..self.len()).step_by(PARTS) {
+                let mut sum = self.diagonal[row] * x[row];
+                for (col, value) in self.lower[row].iter() {
+                    sum += value * x[col];
+                    out[col] += value * x[row];
+                }
+                out[row] += sum;
             }
-            out[row] += sum;
-        }
-        out
+            out
+        });
+        partial.into_iter().sum()
     }
 
     /// The `count` lowest eigenvalues in ascending order, with their eigenvectors as columns.
-    fn lowest_eigenpairs(&self, count: usize) -> (Vec<f64>, DMatrix<f64>) {
+    /// `None` if they need the complete diagonalisation of a matrix too large for it.
+    fn lowest_eigenpairs(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
         if self.len() > DENSE_DETERMINANTS && count <= self.len() / 20 {
             if let Some(pairs) = self.davidson(count) {
-                return pairs;
+                return Some(pairs);
             }
         }
+        if self.len() > MAX_DENSE_DETERMINANTS {
+            return None;
+        }
         let (values, vectors) = sorted_eigen(self.to_dense());
-        (values[..count].to_vec(), vectors.columns(0, count).into())
+        Some((values[..count].to_vec(), vectors.columns(0, count).into()))
     }
 
     /// Block Davidson iteration; `None` if it does not converge.
@@ -295,8 +335,8 @@ impl SparseSymmetric {
         let mut model = DMatrix::zeros(model_size, model_size);
         for (k, &det) in lowest.iter().enumerate() {
             model[(k, k)] = self.diagonal[det];
-            for &(col, value) in self.row(det) {
-                let other = place[col as usize];
+            for (col, value) in self.lower[det].iter() {
+                let other = place[col];
                 if other != usize::MAX {
                     model[(k, other)] = value;
                     model[(other, k)] = value;
@@ -304,68 +344,90 @@ impl SparseSymmetric {
             }
         }
         let (_, start) = sorted_eigen(model);
-        let mut basis: Vec<DVector<f64>> = (0..followed)
-            .map(|state| {
-                let mut vector = DVector::zeros(n);
-                for (k, &det) in lowest.iter().enumerate() {
-                    vector[det] = start[(k, state)];
-                }
-                vector
-            })
-            .collect();
-        let mut images: Vec<DVector<f64>> = basis.iter().map(|v| self.multiply(v)).collect();
+        // The trial vectors and their products with the matrix are the first `size` columns.
+        let capacity = 13 * followed;
+        let mut basis = DMatrix::zeros(n, capacity);
+        let mut images = DMatrix::zeros(n, capacity);
+        let mut projected = DMatrix::zeros(capacity, capacity);
+        for state in 0..followed {
+            for (k, &det) in lowest.iter().enumerate() {
+                basis[(det, state)] = start[(k, state)];
+            }
+        }
+        let mut done = 0;
+        let mut size = followed;
 
         for _ in 0..MAX_ITERATIONS {
-            let size = basis.len();
-            let projected = DMatrix::from_fn(size, size, |i, j| {
-                (basis[i].dot(&images[j]) + basis[j].dot(&images[i])) / 2.0
-            });
-            let (values, rotation) = sorted_eigen(projected);
-            let combine = |vectors: &[DVector<f64>], state: usize| {
-                let mut sum = DVector::zeros(n);
-                for (k, vector) in vectors.iter().enumerate() {
-                    sum.axpy(rotation[(k, state)], vector, 1.0);
+            for column in done..size {
+                let image = self.multiply(&basis.column(column).into_owned());
+                images.set_column(column, &image);
+            }
+            let block = basis
+                .columns(0, size)
+                .tr_mul(&images.columns(done, size - done));
+            for row in 0..size {
+                for column in done..size {
+                    projected[(row, column)] = block[(row, column - done)];
+                    projected[(column, row)] = block[(row, column - done)];
                 }
-                sum
-            };
-            let states: Vec<_> = (0..followed).map(|k| combine(&basis, k)).collect();
-            let state_images: Vec<_> = (0..followed).map(|k| combine(&images, k)).collect();
-            let residuals: Vec<_> = (0..followed)
-                .map(|k| &state_images[k] - &states[k] * values[k])
+            }
+
+            let (values, rotation) = sorted_eigen(projected.view((0, 0), (size, size)).into());
+            let rotation = rotation.columns(0, followed);
+            let states = basis.columns(0, size) * rotation;
+            let state_images = images.columns(0, size) * rotation;
+            let mut residuals = state_images.clone();
+            for (k, mut residual) in residuals.column_iter_mut().enumerate() {
+                residual.axpy(-values[k], &states.column(k), 1.0);
+            }
+            let open: Vec<usize> = (0..followed)
+                .filter(|&k| residuals.column(k).norm() >= TOLERANCE)
                 .collect();
-            if residuals.iter().all(|r| r.norm() < TOLERANCE) {
-                let vectors = DMatrix::from_columns(&states[..count]);
-                return Some((values[..count].to_vec(), vectors));
+            if open.is_empty() {
+                return Some((
+                    values[..count].to_vec(),
+                    states.columns(0, count).into_owned(),
+                ));
             }
             if size + followed > 12 * followed {
-                basis = states;
-                images = state_images;
-            }
-            for (residual, value) in residuals.iter().zip(&values) {
-                if residual.norm() < TOLERANCE {
-                    continue;
+                basis.columns_mut(0, followed).copy_from(&states);
+                images.columns_mut(0, followed).copy_from(&state_images);
+                projected.fill(0.0);
+                for k in 0..followed {
+                    projected[(k, k)] = values[k];
                 }
-                let mut new = DVector::from_fn(n, |i, _| {
-                    let gap = value - self.diagonal[i];
-                    residual[i]
-                        / if gap.abs() < 1e-3 {
-                            1e-3_f64.copysign(gap)
-                        } else {
-                            gap
-                        }
-                });
-                new.normalize_mut();
+                size = followed;
+            }
+            done = size;
+
+            let mut corrections = residuals.select_columns(&open);
+            for (mut correction, &k) in corrections.column_iter_mut().zip(&open) {
+                for (element, &diagonal) in correction.iter_mut().zip(&self.diagonal) {
+                    let gap = values[k] - diagonal;
+                    *element /= if gap.abs() < 1e-3 {
+                        1e-3_f64.copysign(gap)
+                    } else {
+                        gap
+                    };
+                }
+                correction.normalize_mut();
+            }
+            let known = basis.columns(0, size);
+            corrections -= known * known.tr_mul(&corrections);
+            for correction in corrections.column_iter() {
+                let mut new = correction.into_owned();
                 for _ in 0..2 {
-                    for vector in &basis {
-                        new.axpy(-vector.dot(&new), vector, 1.0);
-                    }
+                    let known = basis.columns(0, size);
+                    new -= known * known.tr_mul(&new);
                 }
                 let norm = new.norm();
                 if norm > 1e-8 {
-                    new /= norm;
-                    images.push(self.multiply(&new));
-                    basis.push(new);
+                    basis.set_column(size, &(new / norm));
+                    size += 1;
                 }
+            }
+            if size == done {
+                return None;
             }
         }
         None
@@ -443,12 +505,9 @@ fn apply_dipole(
     mo_dipoles: &[DMatrix<f64>; 3],
     vector: &[f64],
 ) -> [Vec<f64>; 3] {
-    let mut out = [
-        vec![0.0; space.len()],
-        vec![0.0; space.len()],
-        vec![0.0; space.len()],
-    ];
-    for (row, d1) in space.iter().enumerate() {
+    let rows = map_indices(space.len(), |row| {
+        let d1 = &space[row];
+        let mut out = [0.0; 3];
         for (col, d2) in space.iter().enumerate() {
             let c = vector[col];
             if c == 0.0 {
@@ -463,7 +522,7 @@ fn apply_dipole(
                         while bits != 0 {
                             let p = bits.trailing_zeros() as usize;
                             for axis in 0..3 {
-                                out[axis][row] += c * mo_dipoles[axis][(p, p)];
+                                out[axis] += c * mo_dipoles[axis][(p, p)];
                             }
                             bits &= bits - 1;
                         }
@@ -480,14 +539,15 @@ fn apply_dipole(
                     let from = (diff & !to_mask).trailing_zeros() as usize;
                     let phase = phase_between(d2, d1);
                     for axis in 0..3 {
-                        out[axis][row] += c * phase * mo_dipoles[axis][(to, from)];
+                        out[axis] += c * phase * mo_dipoles[axis][(to, from)];
                     }
                 }
                 _ => {}
             }
         }
-    }
-    out
+        out
+    });
+    [0, 1, 2].map(|axis| rows.iter().map(|row| row[axis]).collect())
 }
 
 fn compute_cisd_inner(
@@ -500,8 +560,8 @@ fn compute_cisd_inner(
     ao_dipoles: Option<&[DMatrix<f64>; 3]>,
 ) -> CisdResult {
     let n_virtual = n_basis - n_occupied;
-    if n_occupied == 0 || n_virtual == 0 || n_basis > 64 {
-        return compute_cisd_perturbative(
+    let perturbative = || {
+        compute_cisd_perturbative(
             orbital_energies,
             coefficients,
             eris,
@@ -509,20 +569,14 @@ fn compute_cisd_inner(
             n_occupied,
             n_states,
             ao_dipoles,
-        );
-    }
-
-    let space = build_space(n_basis, n_occupied);
-    if space.len() > MAX_DETERMINANTS {
-        return compute_cisd_perturbative(
-            orbital_energies,
-            coefficients,
-            eris,
-            n_basis,
-            n_occupied,
-            n_states,
-            ao_dipoles,
-        );
+        )
+    };
+    if n_occupied == 0
+        || n_virtual == 0
+        || n_basis > 64
+        || space_size(n_occupied, n_virtual) > MAX_DETERMINANTS
+    {
+        return perturbative();
     }
 
     // Determinant space + Hamiltonian (shared builder).
@@ -530,7 +584,10 @@ fn compute_cisd_inner(
     let n_dets = space.len();
     let e_ref = h.diagonal[0];
 
-    let (energies, vectors) = h.lowest_eigenpairs(n_states.saturating_add(1).min(n_dets));
+    let Some((energies, vectors)) = h.lowest_eigenpairs(n_states.saturating_add(1).min(n_dets))
+    else {
+        return perturbative();
+    };
 
     let e_ground = energies[0];
     let correlation_energy = e_ground - e_ref;
@@ -714,19 +771,10 @@ fn compute_cisd_perturbative(
         })
         .collect();
 
-    // Determinant count of the CISD space (same convention as the full path):
-    // reference + singles + (αα→αα) + (αβ→αβ) + (ββ→ββ) doubles.
-    let n_pairs_occ = n_occupied * (n_occupied - 1) / 2;
-    let n_pairs_virt = n_virtual * (n_virtual - 1) / 2;
-    let n_dets = 1
-        + 2 * n_occupied * n_virtual
-        + n_occupied * n_occupied * n_virtual * n_virtual
-        + 2 * n_pairs_occ * n_pairs_virt;
-
     CisdResult {
         excitations,
         correlation_energy: e_corr,
-        n_csfs: n_dets,
+        n_csfs: space_size(n_occupied, n_virtual),
         approximation: "perturbative".to_string(),
     }
 }
@@ -801,8 +849,10 @@ fn build_hamiltonian(
         }
     }
     occ_offsets.push(occ_lists.len());
-    let mut h = SparseSymmetric::default();
-    for row in 0..n_dets {
+    let rows = map_indices(n_dets, |row| {
+        let mut diagonal = 0.0;
+        let mut columns = Vec::new();
+        let mut values = Vec::new();
         for col in 0..=row {
             let mut val = 0.0;
             if row == col {
@@ -874,14 +924,20 @@ fn build_hamiltonian(
                 }
             }
             if row == col {
-                h.diagonal.push(val);
+                diagonal = val;
             } else if val != 0.0 {
-                h.lower.push((col as u32, val));
+                columns.push(col as u32);
+                values.push(val);
             }
         }
-        h.row_ends.push(h.lower.len());
-    }
-    (space, h)
+        let row = SparseRow {
+            columns: columns.into(),
+            values: values.into(),
+        };
+        (diagonal, row)
+    });
+    let (diagonal, lower) = rows.into_iter().unzip();
+    (space, SparseSymmetric { diagonal, lower })
 }
 
 /// Debug helper: CISD Hamiltonian matrix (same builder as `compute_cisd`).
@@ -921,6 +977,8 @@ mod tests {
         //   doubles: (αα→αα) 1 + (αβ→αβ) 4·4 + (ββ→ββ) 1 = 18
         let space = build_space(4, 2);
         assert_eq!(space.len(), 1 + 8 + 18);
+        assert_eq!(space.len(), space_size(2, 2));
+        assert_eq!(build_space(9, 5).len(), space_size(5, 4));
         // Every determinant keeps N_alpha = N_beta = 2.
         for det in &space {
             assert_eq!(det.alpha.count_ones(), 2);
@@ -959,14 +1017,30 @@ mod tests {
 
     #[test]
     fn test_cisd_perturbative_fallback() {
-        // 20 basis / 4 occupied spatial → 5632 determinants > MAX_DETERMINANTS.
-        let n = 20;
+        let n = 50;
+        assert!(space_size(4, 46) > MAX_DETERMINANTS);
         let orbital_energies: Vec<f64> = (0..n).map(|i| -0.5 + 0.05 * i as f64).collect();
         let c = DMatrix::identity(n, n);
         let n_pair = n * (n + 1) / 2;
         let eris = vec![0.0; n_pair * (n_pair + 1) / 2];
         let result = compute_cisd(&orbital_energies, &c, &eris, n, 4, 3);
         assert_eq!(result.approximation, "perturbative");
+    }
+
+    #[test]
+    fn many_states_of_a_large_space_are_perturbative() {
+        // Too many states for the iteration, too many determinants for the rest.
+        let n = 5001;
+        let h = SparseSymmetric {
+            diagonal: (0..n).map(|i| i as f64).collect(),
+            lower: map_indices(n, |_| SparseRow {
+                columns: Box::default(),
+                values: Box::default(),
+            }),
+        };
+        assert!(h.lowest_eigenpairs(n / 10).is_none());
+        let (values, _) = h.lowest_eigenpairs(3).unwrap();
+        assert_eq!(values, [0.0, 1.0, 2.0]);
     }
 
     #[test]

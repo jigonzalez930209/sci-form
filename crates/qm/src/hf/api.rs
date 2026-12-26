@@ -667,6 +667,30 @@ mod tests {
     }
 
     #[test]
+    fn cisd_of_formamide_matches_pyscf() {
+        // 7309 determinants; PySCF 2.15.1 ci.cisd.CISD, STO-3G
+        let result = compute_cisd_from_geometry(
+            &[6, 8, 7, 1, 1, 1],
+            &[
+                [0.0, 0.0, 0.0],
+                [1.219, 0.0, 0.0],
+                [-0.771, 1.112, 0.0],
+                [-0.493, -0.989, 0.0],
+                [-0.342, 2.017, 0.0],
+                [-1.770, 1.036, 0.0],
+            ],
+            2,
+        )
+        .unwrap()
+        .cisd;
+        assert_eq!(
+            (result.n_csfs, result.approximation.as_str()),
+            (7309, "full")
+        );
+        assert!((result.correlation_energy + 0.1754864574).abs() < 1e-7);
+    }
+
+    #[test]
     fn cisd_rejects_zero_states_open_shells_and_missing_bases() {
         let water = [
             [0.0, 0.0, 0.1173],

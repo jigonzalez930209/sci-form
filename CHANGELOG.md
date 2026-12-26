@@ -36,8 +36,9 @@ removed. The numbers listed below change because the old ones were wrong.
   changed by about 1 % when the molecule was rotated. `num_points` in the result is 0; the Rust
   function `surface::sasa::compute_sasa` still samples when it is given a number of points. The
   non-polar solvation energies change with it, by about 1 %.
-- CISD calculates only the requested states. Methanol takes less than 3 seconds instead of 45,
-  with the same energies.
+- CISD calculates only the requested states. Methanol takes less than a second instead of 45, with
+  the same energies. The limit goes from 5000 to 40 000 determinants, so formamide, ethanol and acetone
+  get CISD (`approximation: "full"`) instead of CIS + MP2.
 - Raman, VCD and ROA use GFN2-xTB normal modes, and evaluate the polarizability and the moments at
   the minimum those modes belong to. They took UFF modes of a relaxed geometry and used them on the
   geometry of the caller. Against measured fundamentals the mean error of the positions goes from 82
