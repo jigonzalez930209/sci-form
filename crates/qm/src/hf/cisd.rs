@@ -31,7 +31,7 @@
 //! `ci.cisd.CISD` (gate F41, `pyscf_tda.json::cisd_correlation_hartree`).
 
 use super::mo_transform::ao_to_mo_transform;
-use nalgebra::{DMatrix, SymmetricEigen};
+use nalgebra::{DMatrix, DVector, SymmetricEigen};
 use serde::{Deserialize, Serialize};
 
 /// CISD excitation.
@@ -75,6 +75,9 @@ const HARTREE_TO_EV: f64 = 27.21138602;
 /// Largest determinant space built explicitly; above this the perturbative
 /// (CIS + MP2) path is used.
 const MAX_DETERMINANTS: usize = 5000;
+
+/// Spaces up to this size are diagonalised completely.
+const DENSE_DETERMINANTS: usize = 300;
 
 /// Occupation of one determinant: alpha and beta spin-orbital bitmasks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -213,6 +216,169 @@ fn build_space(n_basis: usize, n_occupied: usize) -> Vec<Determinant> {
         }
     }
     space
+}
+
+/// Symmetric matrix that keeps only its non-zero elements.
+#[derive(Default)]
+struct SparseSymmetric {
+    diagonal: Vec<f64>,
+    /// Column and value of the elements below the diagonal, row after row.
+    lower: Vec<(u32, f64)>,
+    /// End of each row in `lower`.
+    row_ends: Vec<usize>,
+}
+
+impl SparseSymmetric {
+    fn len(&self) -> usize {
+        self.diagonal.len()
+    }
+
+    fn row(&self, row: usize) -> &[(u32, f64)] {
+        let start = if row == 0 { 0 } else { self.row_ends[row - 1] };
+        &self.lower[start..self.row_ends[row]]
+    }
+
+    fn to_dense(&self) -> DMatrix<f64> {
+        let mut dense = DMatrix::from_diagonal(&DVector::from_column_slice(&self.diagonal));
+        for row in 0..self.len() {
+            for &(col, value) in self.row(row) {
+                dense[(row, col as usize)] = value;
+                dense[(col as usize, row)] = value;
+            }
+        }
+        dense
+    }
+
+    fn multiply(&self, x: &DVector<f64>) -> DVector<f64> {
+        let mut out = DVector::from_fn(self.len(), |i, _| self.diagonal[i] * x[i]);
+        for row in 0..self.len() {
+            let mut sum = 0.0;
+            for &(col, value) in self.row(row) {
+                sum += value * x[col as usize];
+                out[col as usize] += value * x[row];
+            }
+            out[row] += sum;
+        }
+        out
+    }
+
+    /// The `count` lowest eigenvalues in ascending order, with their eigenvectors as columns.
+    fn lowest_eigenpairs(&self, count: usize) -> (Vec<f64>, DMatrix<f64>) {
+        if self.len() > DENSE_DETERMINANTS && count <= self.len() / 20 {
+            if let Some(pairs) = self.davidson(count) {
+                return pairs;
+            }
+        }
+        let (values, vectors) = sorted_eigen(self.to_dense());
+        (values[..count].to_vec(), vectors.columns(0, count).into())
+    }
+
+    /// Block Davidson iteration; `None` if it does not converge.
+    ///
+    /// It starts from the exact eigenvectors in the space of the determinants of lowest
+    /// energy, so that every symmetry and spin with a low state is present, and follows
+    /// some more states than asked so that none is skipped.
+    fn davidson(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
+        const TOLERANCE: f64 = 1e-9;
+        const MAX_ITERATIONS: usize = 100;
+        let n = self.len();
+        let followed = count + 5;
+
+        let mut lowest: Vec<usize> = (0..n).collect();
+        lowest.sort_by(|&a, &b| self.diagonal[a].total_cmp(&self.diagonal[b]));
+        let model_size = DENSE_DETERMINANTS.max(2 * followed).min(n);
+        lowest.truncate(model_size);
+        let mut place = vec![usize::MAX; n];
+        for (k, &det) in lowest.iter().enumerate() {
+            place[det] = k;
+        }
+        let mut model = DMatrix::zeros(model_size, model_size);
+        for (k, &det) in lowest.iter().enumerate() {
+            model[(k, k)] = self.diagonal[det];
+            for &(col, value) in self.row(det) {
+                let other = place[col as usize];
+                if other != usize::MAX {
+                    model[(k, other)] = value;
+                    model[(other, k)] = value;
+                }
+            }
+        }
+        let (_, start) = sorted_eigen(model);
+        let mut basis: Vec<DVector<f64>> = (0..followed)
+            .map(|state| {
+                let mut vector = DVector::zeros(n);
+                for (k, &det) in lowest.iter().enumerate() {
+                    vector[det] = start[(k, state)];
+                }
+                vector
+            })
+            .collect();
+        let mut images: Vec<DVector<f64>> = basis.iter().map(|v| self.multiply(v)).collect();
+
+        for _ in 0..MAX_ITERATIONS {
+            let size = basis.len();
+            let projected = DMatrix::from_fn(size, size, |i, j| {
+                (basis[i].dot(&images[j]) + basis[j].dot(&images[i])) / 2.0
+            });
+            let (values, rotation) = sorted_eigen(projected);
+            let combine = |vectors: &[DVector<f64>], state: usize| {
+                let mut sum = DVector::zeros(n);
+                for (k, vector) in vectors.iter().enumerate() {
+                    sum.axpy(rotation[(k, state)], vector, 1.0);
+                }
+                sum
+            };
+            let states: Vec<_> = (0..followed).map(|k| combine(&basis, k)).collect();
+            let state_images: Vec<_> = (0..followed).map(|k| combine(&images, k)).collect();
+            let residuals: Vec<_> = (0..followed)
+                .map(|k| &state_images[k] - &states[k] * values[k])
+                .collect();
+            if residuals.iter().all(|r| r.norm() < TOLERANCE) {
+                let vectors = DMatrix::from_columns(&states[..count]);
+                return Some((values[..count].to_vec(), vectors));
+            }
+            if size + followed > 12 * followed {
+                basis = states;
+                images = state_images;
+            }
+            for (residual, value) in residuals.iter().zip(&values) {
+                if residual.norm() < TOLERANCE {
+                    continue;
+                }
+                let mut new = DVector::from_fn(n, |i, _| {
+                    let gap = value - self.diagonal[i];
+                    residual[i]
+                        / if gap.abs() < 1e-3 {
+                            1e-3_f64.copysign(gap)
+                        } else {
+                            gap
+                        }
+                });
+                new.normalize_mut();
+                for _ in 0..2 {
+                    for vector in &basis {
+                        new.axpy(-vector.dot(&new), vector, 1.0);
+                    }
+                }
+                let norm = new.norm();
+                if norm > 1e-8 {
+                    new /= norm;
+                    images.push(self.multiply(&new));
+                    basis.push(new);
+                }
+            }
+        }
+        None
+    }
+}
+
+/// All eigenvalues in ascending order, with their eigenvectors as columns.
+fn sorted_eigen(matrix: DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
+    let eigen = SymmetricEigen::new(matrix);
+    let mut order: Vec<usize> = (0..eigen.eigenvalues.len()).collect();
+    order.sort_by(|&a, &b| eigen.eigenvalues[a].total_cmp(&eigen.eigenvalues[b]));
+    let values = order.iter().map(|&k| eigen.eigenvalues[k]).collect();
+    (values, eigen.eigenvectors.select_columns(&order))
 }
 
 /// Compute CISD energies from converged SCF data.
@@ -362,43 +528,30 @@ fn compute_cisd_inner(
     // Determinant space + Hamiltonian (shared builder).
     let (space, h) = build_hamiltonian(orbital_energies, coefficients, eris, n_basis, n_occupied);
     let n_dets = space.len();
-    let e_ref = h[(0, 0)];
+    let e_ref = h.diagonal[0];
 
-    // Diagonalize.
-    let eigen = SymmetricEigen::new(h);
-    let mut indices: Vec<usize> = (0..n_dets).collect();
-    indices.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    let (energies, vectors) = h.lowest_eigenpairs(n_states.saturating_add(1).min(n_dets));
 
-    let e_ground = eigen.eigenvalues[indices[0]];
+    let e_ground = energies[0];
     let correlation_energy = e_ground - e_ref;
 
     let ground_dipole = ao_dipoles.map(|dipoles| {
         let mo = [0, 1, 2].map(|axis| coefficients.transpose() * &dipoles[axis] * coefficients);
-        let ground: Vec<f64> = eigen
-            .eigenvectors
-            .column(indices[0])
-            .iter()
-            .copied()
-            .collect();
-        apply_dipole(&space, &mo, &ground)
+        apply_dipole(&space, &mo, vectors.column(0).as_slice())
     });
 
     // Excited states relative to the CI ground state.
     let n_out = n_states.min(n_dets.saturating_sub(1));
     let mut excitations = Vec::with_capacity(n_out);
-    for &idx in indices.iter().skip(1).take(n_out) {
-        let energy = eigen.eigenvalues[idx] - e_ground;
+    for (idx, &eigenvalue) in energies.iter().enumerate().skip(1).take(n_out) {
+        let energy = eigenvalue - e_ground;
         if energy <= 0.0 {
             continue;
         }
         let energy_ev = energy * HARTREE_TO_EV;
         let wavelength_nm = 1239.84193 / energy_ev;
 
-        let col = eigen.eigenvectors.column(idx);
+        let col = vectors.column(idx);
         // Determinant 0 is the reference, 1..=n_singles the singles.
         let n_singles = 2 * n_occupied * n_virtual;
         let singles_end = (1 + n_singles).min(n_dets);
@@ -598,7 +751,7 @@ fn build_hamiltonian(
     eris: &[f64],
     n_basis: usize,
     n_occupied: usize,
-) -> (Vec<Determinant>, DMatrix<f64>) {
+) -> (Vec<Determinant>, SparseSymmetric) {
     let space = build_space(n_basis, n_occupied);
     let mo = ao_to_mo_transform(coefficients, eris, n_basis, n_basis);
     let spin_of = |idx: usize| idx / n_basis;
@@ -648,7 +801,7 @@ fn build_hamiltonian(
         }
     }
     occ_offsets.push(occ_lists.len());
-    let mut h = DMatrix::zeros(n_dets, n_dets);
+    let mut h = SparseSymmetric::default();
     for row in 0..n_dets {
         for col in 0..=row {
             let mut val = 0.0;
@@ -720,9 +873,13 @@ fn build_hamiltonian(
                     _ => {}
                 }
             }
-            h[(row, col)] = val;
-            h[(col, row)] = val;
+            if row == col {
+                h.diagonal.push(val);
+            } else if val != 0.0 {
+                h.lower.push((col as u32, val));
+            }
         }
+        h.row_ends.push(h.lower.len());
     }
     (space, h)
 }
@@ -736,7 +893,9 @@ pub fn debug_matrix(
     n_basis: usize,
     n_occupied: usize,
 ) -> DMatrix<f64> {
-    build_hamiltonian(orbital_energies, coefficients, eris, n_basis, n_occupied).1
+    build_hamiltonian(orbital_energies, coefficients, eris, n_basis, n_occupied)
+        .1
+        .to_dense()
 }
 
 #[cfg(test)]
@@ -808,5 +967,46 @@ mod tests {
         let eris = vec![0.0; n_pair * (n_pair + 1) / 2];
         let result = compute_cisd(&orbital_energies, &c, &eris, n, 4, 3);
         assert_eq!(result.approximation, "perturbative");
+    }
+
+    #[test]
+    fn davidson_finds_the_states_of_the_full_diagonalisation() {
+        // Ammonia (degenerate states) and hydrogen cyanide (linear).
+        let ammonia: (&[u8], &[[f64; 3]]) = (
+            &[7, 1, 1, 1],
+            &[
+                [0.0, 0.0, 0.0],
+                [0.9377, 0.0, 0.3816],
+                [-0.46885, 0.81207, 0.3816],
+                [-0.46885, -0.81207, 0.3816],
+            ],
+        );
+        let hydrogen_cyanide: (&[u8], &[[f64; 3]]) = (
+            &[1, 6, 7],
+            &[[0.0, 0.0, -1.064], [0.0, 0.0, 0.0], [0.0, 0.0, 1.156]],
+        );
+        for (elements, positions) in [ammonia, hydrogen_cyanide] {
+            let system =
+                crate::scf::types::MolecularSystem::from_angstrom(elements, positions, 0, 1);
+            let scf = crate::scf::scf_loop::run_scf(&system, &Default::default());
+            let basis = crate::hf::basis::build_sto3g_basis(elements, positions);
+            let n = basis.n_basis();
+            let occupied = elements.iter().map(|&z| z as usize).sum::<usize>() / 2;
+            let (_, h) = build_hamiltonian(
+                &scf.orbital_energies,
+                &scf.mo_coefficients,
+                &crate::hf::integrals::compute_eris(&basis),
+                n,
+                occupied,
+            );
+            assert!(h.len() > DENSE_DETERMINANTS);
+            let (values, vectors) = h.davidson(12).expect("converges");
+            let (expected, _) = sorted_eigen(h.to_dense());
+            for (value, exact) in values.iter().zip(&expected) {
+                assert!((value - exact).abs() < 1e-10, "{value} {exact}");
+            }
+            let overlap = vectors.transpose() * &vectors;
+            assert!((overlap - DMatrix::identity(12, 12)).norm() < 1e-9);
+        }
     }
 }
