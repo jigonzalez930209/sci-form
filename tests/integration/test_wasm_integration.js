@@ -3313,8 +3313,8 @@ test('NMR spectrum validates triplets, window and nucleus', () => {
   assert(spectrum.ppm_axis.length === 1000, 'NMR grid');
   assert(spectrum.ppm_axis[0] === 12 && spectrum.ppm_axis[999] === 0, 'NMR window');
   assert(spectrum.peaks.length === 1, 'NMR peaks');
-  assert(Math.abs(spectrum.peaks[0].shift_ppm - 2.5) < 1e-12, 'NMR shift');
-  assert(spectrum.peaks[0].environment === 'alcohol_O-H', 'NMR environment');
+  assert(Math.abs(spectrum.peaks[0].shift_ppm - 1.6) < 1e-12, 'NMR shift'); // measured in CDCl3: 1.56
+  assert(spectrum.peaks[0].environment === 'water_O-H', 'NMR environment');
 
   const graph = JSON.parse(wasm.compute_nmr_spectrum('O', '1H', 0.02, 0, 12, 1000));
   assert(!graph.error && graph.peaks.length === 1, 'graph-only NMR');
@@ -3419,6 +3419,44 @@ test('a SMILES with ignored fragments carries a warning', () => {
     JSON.parse(wasm.compute_nmr_spectrum('CCO.O', '1H', 0.01, 0, 10, 100)).warning !== undefined,
     'spectrum warning',
   );
+  const message = wasm.fragment_warning('CCO.O');
+  assert(message.includes('3 of 12 atoms'), 'fragment_warning text');
+  assert(wasm.fragment_warning('CCO') === undefined, 'no fragment_warning for one fragment');
+  // Arrays have no field for it, so it goes to the console.
+  const original = console.warn;
+  const printed = [];
+  console.warn = (text) => printed.push(text);
+  try {
+    wasm.embed_coords_typed('CCO.O', 42);
+    wasm.embed_typed('CCO.O', 42n);
+    wasm.predict_nmr_shifts_for_nucleus('CCO.O', '1H');
+    wasm.predict_nmr_couplings('CCO.O', '[]');
+    wasm.compute_hose_codes('CCO.O', 2);
+    wasm.predict_nmr_shifts_for_nucleus('CCO', '1H');
+  } finally {
+    console.warn = original;
+  }
+  assert(printed.length === 5 && printed.every((text) => text === message), 'console warnings');
+});
+
+test('NMR shifts follow solvent, pH and geometry', () => {
+  const run = (smiles, conditions) =>
+    JSON.parse(wasm.predict_nmr_shifts_with_conditions(smiles, JSON.stringify(conditions)));
+  const plain = JSON.parse(wasm.predict_nmr_shifts('CCO'));
+  assert(JSON.stringify(run('CCO', {})) === JSON.stringify(plain), 'default conditions');
+  assert(run('CCO', { solvent: 'DMSO-d6' }).h_shifts[5].shift_ppm > 3.5, 'O-H in DMSO');
+  const carboxyl = (ph) => run('CC(=O)O', { ph }).c_shifts[1].shift_ppm;
+  assert(carboxyl(9) > carboxyl(2) + 3, 'carboxylate');
+  assert(run('CC(=O)O', { ph: 4.8, pka: [[3, 1]] }).c_shifts[1].shift_ppm > carboxyl(4.8), 'given pKa');
+  const flat = JSON.parse(wasm.embed('C1CCCCC1', 42)).coords;
+  const positions = [];
+  for (let i = 0; i < flat.length; i += 3) positions.push(flat.slice(i, i + 3));
+  const ring = run('C1CCCCC1', { positions }).h_shifts.map((s) => s.shift_ppm);
+  assert(Math.max(...ring) - Math.min(...ring) > 0.2, 'axial and equatorial protons');
+  for (const bad of [{ solvent: 'mercury' }, { pH: 7 }, { positions: [[0, 0, 0]] }, { pka: [[99, 1]] }]) {
+    assert(run('CCO', bad).error !== undefined, `invalid conditions ${JSON.stringify(bad)}`);
+  }
+  assert(JSON.parse(wasm.predict_nmr_shifts_with_conditions('CCO', '')).error !== undefined, 'empty JSON');
 });
 
 test('descriptors include the hydrogen-suppressed counts', () => {
@@ -4077,6 +4115,17 @@ test('Beta KPM Mulliken aggregates per atom with valence charges', () => {
     ...result.mulliken_charges.map((q, i) => Math.abs(q - exact.mulliken_charges[i])),
   );
   assert(worst < 0.01, `KPM vs exact EHT Mulliken worst = ${worst}`);
+  const sparse = JSON.parse(beta.beta_compute_kpm_mulliken('[8,1,1]', water, '{"threshold":1e-8}'));
+  sparse.mulliken_charges.forEach((q, i) =>
+    assert(Math.abs(q - result.mulliken_charges[i]) < 1e-6, 'sparse charges match'),
+  );
+  assert(
+    JSON.parse(beta.beta_compute_kpm_mulliken('[8,1,1]', water, '{"treshold":1}')).error !== undefined,
+    'unknown KPM option must be an error',
+  );
+  const dos = (config) => JSON.parse(beta.beta_compute_kpm_dos('[8,1,1]', water, config));
+  assert(dos('{"width":0.1}').order > dos('{"width":1}').order, 'narrower DOS needs a higher order');
+  assert(dos('{"width":0}').error !== undefined, 'zero DOS width');
   assert(
     JSON.parse(beta.beta_compute_kpm_mulliken('[8,1,1]', '[0,0]')).error !== undefined,
     'coordinate length mismatch must be an error',

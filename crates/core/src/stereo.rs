@@ -282,6 +282,25 @@ fn compare_substituents(mol: &Molecule, center: usize, x: usize, y: usize) -> Or
     Ordering::Equal
 }
 
+/// Whether `near` (on `a`) and `far` (on `b`) lie on the same side of the
+/// double bond `a`–`b`, or `None` when the bond has no assigned E/Z.
+///
+/// E and Z name the substituents of highest CIP priority; this answers for any
+/// pair of substituents.
+pub fn on_same_side(mol: &Molecule, near: usize, a: usize, b: usize, far: usize) -> Option<bool> {
+    let edge = mol.graph.find_edge(NodeIndex::new(a), NodeIndex::new(b))?;
+    let together = match mol.graph[edge].stereo {
+        crate::graph::BondStereo::Z => true,
+        crate::graph::BondStereo::E => false,
+        _ => return None,
+    };
+    Some(
+        together
+            ^ (highest_priority_substituent(mol, a, b) != Some(near))
+            ^ (highest_priority_substituent(mol, b, a) != Some(far)),
+    )
+}
+
 /// The substituent of `end` with the highest CIP priority, leaving out `other`, the far
 /// end of its double bond. E and Z in [`crate::graph::BondStereo`] refer to it. Of
 /// substituents that tie, the lowest index is returned.

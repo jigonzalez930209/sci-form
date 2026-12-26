@@ -191,8 +191,10 @@ console.log(result.num_atoms, result.coords.length);
 A SMILES with several fragments (`CCO.O`, salts) is reduced to its largest one. The JSON object
 returned by `embed`, `parse_smiles`, the descriptors, charges, NMR shifts, rings and fingerprints then has a
 `warning` string that says how many atoms were ignored. In `embed_batch`,
-`embed_diverse` and `compute_ecfp_batch` each entry has its own. Typed arrays and the array of
-`predict_nmr_shifts_for_nucleus` cannot carry it.
+`embed_diverse` and `compute_ecfp_batch` each entry has its own. Typed arrays (`embed_coords_typed`,
+`embed_typed`) and JSON arrays (`predict_nmr_shifts_for_nucleus`, `predict_nmr_couplings`,
+`compute_hose_codes`) have no place for it: those functions print it with `console.warn`, and
+`fragment_warning(smiles)` returns the same string, or `undefined` when nothing is ignored.
 
 ### `embed_seed64`
 
@@ -1038,6 +1040,27 @@ interface ChemicalShift {
   confidence: number;
 }
 ```
+
+### `predict_nmr_shifts_with_conditions`
+
+```typescript
+function predict_nmr_shifts_with_conditions(smiles: string, conditions_json: string): string
+```
+
+Same result for a stated solvent, pH and geometry. All fields of the conditions are optional:
+
+```typescript
+interface ShiftConditions {
+  solvent?: 'chloroform' | 'dmso' | 'water';
+  ph?: number;                             // averages over protonated forms, in water
+  pka?: [atom: number, pKa: number][];     // replaces the class values used with ph
+  positions?: [number, number, number][];  // Å, every atom, hydrogens included
+}
+
+predict_nmr_shifts_with_conditions('CC(=O)O', JSON.stringify({ ph: 9 }));
+```
+
+An unknown field or solvent returns `{"error": ...}`.
 
 ### `predict_nmr_shifts_for_nucleus`
 

@@ -11,7 +11,7 @@ does not repeat their numbers. Paths are relative to the repository root.
 |---|---|---|
 | Disconnected SMILES | Functions that take one SMILES keep the largest fragment only (`CCO.O` is ethanol). Python raises a `UserWarning`, WASM adds a `warning` field, the CLI writes to stderr (batches too, one per entry) and Rust offers `Molecule::dropped_fragments_warning`. | `crates/core/src/graph.rs` |
 | Rotatable bonds, Wiener index | `n_rotatable_bonds` and `wiener_index` count hydrogens as neighbours. `n_rotatable_bonds_heavy` and `wiener_index_heavy` follow the usual definitions and match RDKit. | `crates/dynamics/src/ml/descriptors.rs` |
-| NMR shifts | Additivity tables: the mean error on common solvents and reagents is 1.3 ppm for ¹³C and 0.07 ppm for ¹H, more in strained, crowded or highly conjugated molecules. No solvent, no conformation. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B and ²⁹Si reproduce their source tables within 1 to 4 ppm on average, with single errors up to 33 ppm; groups outside the tables can be further off. ⁷⁷Se has few reference values and no measured error. Metals and heavier halogens only get a relative value. | `crates/spectroscopy/src/nmr/` |
+| NMR shifts | Mean error on 65 265 ¹H and 240 081 ¹³C signals of compounds kept apart while the rules were written: 0.46 and 4.4 ppm (median 0.22 and 2.7). ¹⁹F 10, ³¹P 20, ¹⁷O 21, ¹⁹⁵Pt 152 ppm. Other metals and ⁷⁷Se have no independent check. Solvent, pH and a conformer are optional inputs; no temperature or concentration ([details](/algorithm/nmr-spectroscopy#error-on-unseen-compounds)) | `crates/spectroscopy/src/nmr/` |
 | GIAO route | An empirical estimator that uses an SCF density. It has no magnetic-field integrals and no coupled response. | `crates/spectroscopy/src/spectroscopy/giao_nmr.rs` |
 | sTDA UV-Vis | Monopole integrals: use it for trends, not for absolute wavelengths. | `crates/spectroscopy/src/` |
 | ALPB solvation | The surface terms are a simpler model than that of `tblite`, with no per-solvent fit. | `crates/ff/src/solvation_alpb/` |
@@ -49,6 +49,6 @@ Earlier versions of this page listed these as open.
 | Variable-cell relaxation hid the errors of the energy model | Fixed after 3.5.0: the error is returned |
 | Microkinetic steady state returned without saying that it had not converged | Fixed after 3.5.0: `reached_steady_state` tells |
 | Reactive-site charges from a made-up SMILES | Fixed after 3.5.0: EEQ, or Gasteiger from the real molecule |
-| KPM populations far from diagonalisation | Fixed after 3.5.0: exact with or without a gap, with an odd electron count and at finite temperature |
+| KPM populations far from diagonalisation | Fixed after 3.5.0: exact with or without a gap, with an odd electron count and at finite temperature; `compute_kpm_mulliken_sparse` does it at linear cost |
 | Isotopes of one element with different shifts in ppm (¹⁴N and ¹⁵N differed by 12 ppm) | Fixed after 3.5.0: they share the shift |
 | Coincident atoms gave a finite energy | Fixed after 3.5.0: they are an error |

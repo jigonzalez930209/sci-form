@@ -27,6 +27,7 @@
 
 mod chebyshev;
 mod density;
+mod purify;
 mod sparse;
 
 pub use chebyshev::{estimate_spectral_bounds, jackson_kernel, rescale_matrix, ChebyshevExpansion};
@@ -35,4 +36,5 @@ pub use density::{
     compute_kpm_dos, compute_kpm_mulliken, compute_kpm_mulliken_atoms, fermi_dirac_coefficients,
     KpmConfig, KpmDosResult, KpmMullikenResult,
 };
+pub use purify::compute_kpm_mulliken_sparse;
 pub use sparse::{compute_kpm_dos_sparse, SparseMatrix};

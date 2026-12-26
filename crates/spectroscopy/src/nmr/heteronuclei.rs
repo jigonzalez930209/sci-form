@@ -33,6 +33,8 @@ enum Group {
     AminoMethyl,
     Trifluoromethyl,
     Perfluoroalkyl,
+    /// CHF₂, CHF and CH₂F groups.
+    Fluoroalkyl,
     Trichloromethyl,
     Vinyl,
     Alkynyl,
@@ -64,6 +66,7 @@ fn fluoromethyl(group: Group) -> [Option<f64>; 3] {
         Group::AminoMethyl => row(-72.0, NONE, NONE),
         Group::Trifluoromethyl => row(-89.0, -141.0, -241.0),
         Group::Perfluoroalkyl => row(-83.0, -138.0, -243.0),
+        Group::Fluoroalkyl => row(-78.0, -138.0, -230.0),
         Group::Trichloromethyl => row(-82.0, -122.0, -198.0),
         Group::Vinyl => row(-67.0, NONE, -216.0),
         Group::Alkynyl => row(-56.0, NONE, -218.0),
@@ -99,6 +102,7 @@ fn fluoroalkyl_share(group: Group, column: usize) -> f64 {
         (Group::Trifluoromethyl, 0) => Some(-66.0),
         (Group::Trifluoromethyl | Group::Perfluoroalkyl, 2) => Some(-63.0),
         (Group::Perfluoroalkyl, 0) => Some(-62.0),
+        (Group::Fluoroalkyl, _) => Some([-62.0, -106.0, -63.0][column]),
         _ => None,
     };
     known.unwrap_or_else(|| {
@@ -122,7 +126,7 @@ fn fluoroalkene(group: Group) -> [f64; 3] {
     match group {
         Group::H => [7.4, 31.3, -49.9],
         Group::Trifluoromethyl => [25.3, 40.7, -54.3],
-        Group::Perfluoroalkyl => [25.3, 40.7, -54.3],
+        Group::Perfluoroalkyl | Group::Fluoroalkyl => [25.3, 40.7, -54.3],
         Group::Vinyl => [23.8, 38.9, -46.2],
         Group::Aryl => [15.7, 35.1, -38.7],
         Group::F => [0.0, 0.0, 0.0],
@@ -265,6 +269,8 @@ impl Additivity<'_> {
                     Group::Trifluoromethyl
                 } else if hetero(9) >= 1 && self.hydrogens(at) == 0 {
                     Group::Perfluoroalkyl
+                } else if hetero(9) >= 1 {
+                    Group::Fluoroalkyl
                 } else if hetero(17) >= 3 {
                     Group::Trichloromethyl
                 } else if hetero(8) >= 1 {
@@ -290,6 +296,8 @@ impl Additivity<'_> {
             Sub::I => Group::I,
             Sub::Hydroxyl | Sub::Alkoxy | Sub::Aryloxy | Sub::Acyloxy => Group::Oxy,
             Sub::Sulfonyl | Sub::Sulfinyl => Group::Sulfonyl,
+            // CF₃–SF₅ is at −62, far from the −39 of CF₃–S–R; this row is the closest.
+            Sub::Thio if self.count_element(at, 9) >= 4 => Group::OxyMethyl,
             Sub::Thio | Sub::Acylthio => Group::Thio,
             _ => Group::Alkyl,
         }
@@ -334,6 +342,14 @@ impl Additivity<'_> {
                 };
                 prediction(shift, "acyl_fluoride", 0.70)
             }
+            6 if !self.bonded(parent, BondOrder::Triple).is_empty() => {
+                // Alkyl–C≡C–F is close to −200, F–C≡C–F and H–C≡C–F near −260.
+                let far = self.bonded(parent, BondOrder::Triple)[0];
+                let carbon = self
+                    .heavy_neighbors(far)
+                    .any(|n| n != parent && self.element(n) == 6);
+                prediction(if carbon { -200.0 } else { -262.0 }, "alkynyl_C-F", 0.45)
+            }
             6 if !self.bonded(parent, BondOrder::Double).is_empty() => {
                 prediction(self.vinyl_fluoride(f, parent), "vinyl_C-F", 0.60)
             }
@@ -346,11 +362,21 @@ impl Additivity<'_> {
                 };
                 prediction(shift, label, 0.75)
             }
-            7 => prediction(
-                if fluorines == 3 { 147.0 } else { 18.0 },
-                "nitrogen_fluoride",
-                0.40,
-            ),
+            7 => {
+                let imino = !self.bonded(parent, BondOrder::Double).is_empty();
+                let near_fluorine = self
+                    .heavy_neighbors(parent)
+                    .any(|n| self.count_element(n, 9) > 0);
+                let shift = match fluorines {
+                    3 => 147.0,
+                    _ if imino => 114.0,
+                    2 => 18.0,
+                    _ if self.mol.graph[parent].formal_charge > 0 => 48.0,
+                    _ if near_fluorine => -112.0,
+                    _ => -40.0,
+                };
+                prediction(shift, "nitrogen_fluoride", 0.45)
+            }
             9 => prediction(422.9, "difluorine", 0.60),
             14 => prediction(-160.0, "fluorosilane", 0.55),
             15 => {
@@ -368,13 +394,35 @@ impl Additivity<'_> {
             16 => {
                 let oxo = self.bonded(parent, BondOrder::Double).len();
                 let shift = match (oxo, fluorines) {
+                    (2, 2) => 33.0,
                     (2, _) => 65.0,
+                    (1, _) => 75.0,
                     (_, 5 | 6) => 57.0,
-                    (_, 4) => 63.0,
+                    // SF₄ itself, against the trans-SF₄ of R–SF₄–R.
+                    (_, 4) if self.heavy_degree(parent) == 4 => 63.0,
+                    (_, 4) => 25.0,
+                    // Sulfenyl fluorides R–S–F.
+                    (_, 1) if self.heavy_degree(parent) == 2 => -350.0,
                     (_, 2) => -167.0,
                     _ => 50.0,
                 };
                 prediction(shift, "sulfur_fluoride", 0.50)
+            }
+            17 | 35 | 53 | 54 => {
+                let shift = match (self.element(parent), fluorines) {
+                    (17, 1) => -448.0,
+                    (17, 3) => 36.0,
+                    (17, _) => 280.0,
+                    (35, 3) => -23.0,
+                    (35, _) => 162.0,
+                    (53, 7) => 170.0,
+                    (53, 5) => 20.0,
+                    (54, 2) => -184.0,
+                    (54, 4) => -16.0,
+                    (54, _) => 118.0,
+                    _ => -160.0,
+                };
+                prediction(shift, "halogen_fluoride", 0.50)
             }
             _ => prediction(-100.0, "other_X-F", 0.25),
         }
@@ -414,23 +462,29 @@ impl Additivity<'_> {
 
     fn vinyl_fluoride(&self, f: NodeIndex, carbon: NodeIndex) -> f64 {
         let far = self.bonded(carbon, BondOrder::Double)[0];
-        let gem = self
+        let own = self
             .mol
             .graph
             .neighbors(carbon)
-            .find(|&n| n != f && n != far)
-            .map_or(Group::H, |n| self.group(carbon, n));
-        let ends: Vec<Group> = self
+            .find(|&n| n != f && n != far);
+        let gem = own.map_or(Group::H, |n| self.group(carbon, n));
+        let ends: Vec<NodeIndex> = self
             .mol
             .graph
             .neighbors(far)
             .filter(|&n| n != carbon)
-            .map(|n| self.group(far, n))
             .collect();
         let [a, b] = ends[..] else {
             return -100.0;
         };
-        // The graph does not tell cis from trans: mean of both.
+        let groups = (self.group(far, a), self.group(far, b));
+        // Perfluorovinyl ethers: −116, −123 (=CF₂) and −134 (=CF–O). The
+        // oxygen increments below come from fluoroalkenes without it.
+        match (gem, groups) {
+            (Group::Oxy, (Group::F, Group::F)) => return -134.0,
+            (Group::F, (Group::Oxy, _) | (_, Group::Oxy)) => return -120.0,
+            _ => {}
+        }
         let one = |cis: Group, trans: Group| {
             -133.9
                 + fluoroalkene(cis)[0]
@@ -438,7 +492,11 @@ impl Additivity<'_> {
                 + fluoroalkene(gem)[2]
                 + fluoroalkene_interaction(cis, trans, gem)
         };
-        0.5 * (one(a, b) + one(b, a))
+        match self.cis(f, carbon, far, a) {
+            Some(true) => one(groups.0, groups.1),
+            Some(false) => one(groups.1, groups.0),
+            None => 0.5 * (one(groups.0, groups.1) + one(groups.1, groups.0)),
+        }
     }
 
     fn aryl_fluoride(&self, f: NodeIndex, carbon: NodeIndex) -> f64 {
@@ -446,6 +504,10 @@ impl Additivity<'_> {
             return -113.9;
         };
         let positions = Self::ring_positions(ring, carbon);
+        if ring.len() == 5 {
+            // 2- and 3-fluorothiophene: −134 and −131.
+            return -133.0;
+        }
         let mut nitrogens: Vec<usize> = positions
             .iter()
             .filter(|(a, _)| self.element(*a) == 7)
@@ -501,10 +563,8 @@ impl Additivity<'_> {
             .map(|&n| self.element(n))
             .filter(|&z| z != 6)
             .collect();
-        let aryls = single
-            .iter()
-            .filter(|&&n| self.sub(p, n) == Sub::Aryl)
-            .count() as f64;
+        let kind = |kind: Sub| single.iter().filter(|&&n| self.sub(p, n) == kind).count() as f64;
+        let aryls = kind(Sub::Aryl);
         let beta = self.beta_carbons(p) as f64;
         let ylidic = self
             .bonded(p, BondOrder::Double)
@@ -513,6 +573,52 @@ impl Additivity<'_> {
 
         match (neighbors.len(), terminal) {
             (0, _) => prediction(0.0, "other_P", 0.20),
+            (1, None) => {
+                // Phosphaalkynes: tBuC≡P −69, aryl ones close to 0.
+                let aryl = self
+                    .bonded(p, BondOrder::Triple)
+                    .into_iter()
+                    .any(|c| self.heavy_neighbors(c).any(|n| self.is_aromatic(n)));
+                prediction(if aryl { 0.0 } else { -65.0 }, "phosphaalkyne_P", 0.40)
+            }
+            (2, None) if self.is_aromatic(p) => {
+                // Phosphinine 211; a nitrogen neighbour adds, as in the azaphospholes.
+                let nitrogens = self.count_element(p, 7) as f64;
+                let five = self.aromatic_ring(p).is_some_and(|r| r.len() == 5);
+                let base = if five { 110.0 } else { 205.0 };
+                prediction(base + 80.0 * nitrogens, "aromatic_P", 0.40)
+            }
+            (2, None) if !self.bonded(p, BondOrder::Double).is_empty() => {
+                let partner = self.bonded(p, BondOrder::Double)[0];
+                let shift = match self.element(partner) {
+                    15 => 500.0,
+                    7 => 280.0,
+                    6 if self.bonded(partner, BondOrder::Double).len() == 2 => -200.0,
+                    // Amino and alkoxy groups on carbon invert the polarity.
+                    6 if self
+                        .heavy_neighbors(partner)
+                        .any(|n| n != p && matches!(self.element(n), 7 | 8)) =>
+                    {
+                        100.0
+                    }
+                    _ => 240.0,
+                };
+                prediction(shift, "phosphaalkene_P", 0.35)
+            }
+            (3, None)
+                if self
+                    .bonded(p, BondOrder::Double)
+                    .iter()
+                    .filter(|&&n| matches!(self.element(n), 6 | 7))
+                    .count()
+                    == 2 =>
+            {
+                prediction(130.0, "metaphosphonate_P", 0.30)
+            }
+            (3, None) if self.is_aromatic(p) => {
+                // 1-Methyl- and 1-phenylphosphole: −9 and +8.
+                prediction(-9.0 + 17.0 * aryls.min(1.0), "phosphole_P", 0.45)
+            }
             (3, None) if self.mol.graph[p].formal_charge == 0 && ylidic.is_none() => {
                 let trivalent = |z| match z {
                     9 => [185.0, 244.0, 97.0, 97.0],
@@ -536,7 +642,26 @@ impl Additivity<'_> {
                         .sum();
                     let base = [-63.0, -99.0, -164.0, -235.0][hydrogens.min(3)];
                     let scale = 1.0 + 0.8 * hydrogens as f64;
-                    let shift = base + scale * (14.0 * beta + 18.0 * aryls) - 4.3 * gamma as f64;
+                    let ortho = single
+                        .iter()
+                        .filter(|&&a| self.is_aromatic(a))
+                        .flat_map(|&a| self.heavy_neighbors(a))
+                        .filter(|&b| b != p && self.heavy_degree(b) > 2)
+                        .count() as f64;
+                    // Trivinylphosphine −21, triethynyl- −91, tricyano- −136 and
+                    // acyldiphenylphosphines near +13. An ortho group shields
+                    // by ~8 and a phosphirane ring by ~180.
+                    let shift = base + scale * (14.0 * beta + 18.0 * aryls) - 4.3 * gamma as f64
+                        + 14.0 * kind(Sub::Vinyl)
+                        - 9.0 * kind(Sub::Alkynyl)
+                        - 24.0 * kind(Sub::Cyano)
+                        + 40.0 * kind(Sub::Acyl)
+                        - 8.0 * ortho
+                        - if self.smallest_ring(p) == Some(3) {
+                            180.0
+                        } else {
+                            0.0
+                        };
                     let label = match (hydrogens, aryls as usize) {
                         (0, 0) => "trialkylphosphine",
                         (0, _) => "arylphosphine",
@@ -544,8 +669,19 @@ impl Additivity<'_> {
                     };
                     return prediction(shift, label, 0.70);
                 }
-                let shift = weighted_row(&hetero, trivalent) + 4.0 * beta + 13.0 * aryls
-                    - 12.0 * hydrogens as f64;
+                // Phenyl for methyl: Ph₂POMe, Ph₂PNMe₂ and PhP(NMe₂)₂ move down
+                // field; PhPCl₂ (160), PhPF₂ (207) and PhP(OMe)₂ (159) up.
+                let electronegative = hetero.iter().all(|z| matches!(z, 8 | 9 | 17 | 35 | 53));
+                let (per_beta, per_aryl) = match (electronegative, hetero.len()) {
+                    (true, 1) if hetero[0] != 8 => (9.0, -6.0),
+                    (true, 1) => (9.0, 12.0),
+                    (true, _) => (3.0, -28.0),
+                    (false, _) => (4.0, 13.0),
+                };
+                // Silyl phosphines with P–H: H₂P–SiH₃ −270 region.
+                let per_hydrogen = if hetero.contains(&14) { 55.0 } else { 12.0 };
+                let shift = weighted_row(&hetero, trivalent) + per_beta * beta + per_aryl * aryls
+                    - per_hydrogen * hydrogens as f64;
                 let label = match (hetero.contains(&8), hetero.contains(&7)) {
                     (true, _) => "phosphite",
                     (false, true) => "phosphoramide",
@@ -555,6 +691,7 @@ impl Additivity<'_> {
             }
             (4, Some(terminal)) => {
                 let sulfide = self.element(terminal) != 8;
+                let selenide = self.element(terminal) == 34;
                 let row = |z| match (sulfide, z) {
                     (false, 9) => [66.0, 27.0, -36.0, -36.0],
                     (false, 17) => [65.0, 44.0, 2.0, 2.0],
@@ -580,8 +717,42 @@ impl Additivity<'_> {
                     weighted_row(&hetero, row)
                 };
                 let few = hetero.len().min(2);
-                let alkyl = [2.4, 6.0, 11.0][few] * beta.min(3.0);
-                let aryl = [-5.0, -10.0, -11.0][few] * aryls;
+                let halide = hetero.iter().any(|z| matches!(z, 9 | 17 | 35 | 53));
+                // Ethyl, isopropyl and tert-butyl phosphonates sit 3, 6 and 9
+                // above methyl; the phosphonic dichlorides move three times more.
+                let per_beta = [2.4, 6.0, if halide { 11.0 } else { 3.0 }][few];
+                let alkyl: f64 = single
+                    .iter()
+                    .filter(|&&a| self.sub(p, a) == Sub::Alkyl)
+                    .map(|&a| {
+                        let (mut carbons, mut polar) = (0usize, 0.0);
+                        for b in self.heavy_neighbors(a).filter(|&b| b != p) {
+                            match (self.element(b), self.sub(a, b)) {
+                                (6, Sub::Alkyl) => carbons += 1,
+                                (6, Sub::Aryl | Sub::Vinyl) => polar -= 4.0,
+                                (6, _) => polar -= 9.0,
+                                (9, _) => polar -= 11.0,
+                                (17 | 35 | 53, _) => polar -= 9.0,
+                                (15, _) => polar -= 10.0,
+                                (7 | 8 | 16, _) => polar -= 6.0,
+                                _ => {}
+                            }
+                        }
+                        per_beta * carbons.min(3) as f64 + polar
+                    })
+                    .sum();
+                // Against methyl: vinyl 17, acyl −3, alkynyl −7 and cyano −23
+                // in the dialkyl phosphonates (methyl 31).
+                let unsaturated = -13.0 * kind(Sub::Vinyl)
+                    - 33.0 * (kind(Sub::Acyl) + kind(Sub::Ester) + kind(Sub::Carbamoyl))
+                    - 37.0 * kind(Sub::Alkynyl)
+                    - 54.0 * kind(Sub::Cyano);
+                let aryl = [-5.0, -10.0, -11.0][few] * aryls + unsaturated
+                    - if selenide && hetero.is_empty() {
+                        12.0
+                    } else {
+                        0.0
+                    };
                 // P–OH on carbon-bound phosphorus, P–O–C branching, P–O–aryl
                 // and P–O–P.
                 let ester: f64 = single
@@ -605,8 +776,40 @@ impl Additivity<'_> {
                 prediction(shift, label, 0.70)
             }
             (4, None) => match ylidic.map(|n| self.element(n)) {
-                Some(6) => prediction(20.0, "phosphorus_ylide", 0.50),
-                Some(_) => prediction(7.0, "iminophosphorane", 0.45),
+                // Means of the substituents: Ph₃P=CR₂ 20, (RO)₃P=C 50, (R₂N)₃P=C 70.
+                Some(6) => {
+                    let share = |z: u8| match z {
+                        6 => 20.0,
+                        7 => 68.0,
+                        8 => 50.0,
+                        17 => 110.0,
+                        _ => 30.0,
+                    };
+                    let sum: f64 = single
+                        .iter()
+                        .filter(|&&a| Some(a) != ylidic)
+                        .map(|&a| share(self.element(a)))
+                        .sum();
+                    prediction(sum / 3.0, "phosphorus_ylide", 0.50)
+                }
+                Some(_) => {
+                    // Cyclotriphosphazenes: Cl₂ 20, (OPh)₂ 9, F₂ 14, Ph₂ 15,
+                    // (NMe₂)₂ 25. Open-chain Ph₃P=NR 3–20, R₃P=NR ~30.
+                    let substituents: Vec<f64> = single
+                        .iter()
+                        .filter(|&&a| Some(a) != ylidic)
+                        .map(|&a| match self.element(a) {
+                            6 if self.is_aromatic(a) => 10.0,
+                            6 => 30.0,
+                            7 => 22.0,
+                            8 => 0.0,
+                            17 => 8.0,
+                            _ => 10.0,
+                        })
+                        .collect();
+                    let mean = substituents.iter().sum::<f64>() / substituents.len().max(1) as f64;
+                    prediction(mean, "iminophosphorane", 0.45)
+                }
                 None => {
                     let chlorines = self.count_element(p, 17);
                     let shift = match (hydrogens, chlorines, hetero.len()) {
@@ -620,11 +823,50 @@ impl Additivity<'_> {
                     prediction(shift, "phosphonium", 0.60)
                 }
             },
-            (5, _) => prediction(-80.0, "phosphorane_P5", 0.50),
+            (5, _) => {
+                // PF₅ and PCl₅ −80, P(OMe)₅ −70, Ph₃P(OR)₂ −55, Ph₅P −89. Each
+                // five-membered ring at phosphorus deshields by ~18.
+                let shift = if hetero.is_empty() && hydrogens == 0 {
+                    -89.0
+                } else {
+                    let share = |z: u8| match z {
+                        6 => -8.0,
+                        7 => -12.0,
+                        8 => -14.0,
+                        9 | 17 => -16.0,
+                        16 => -4.0,
+                        _ => -12.0,
+                    };
+                    let rings = self
+                        .rings
+                        .iter()
+                        .filter(|ring| ring.len() == 5 && ring.contains(&p.index()))
+                        .count() as f64;
+                    neighbors
+                        .iter()
+                        .map(|&a| share(self.element(a)))
+                        .sum::<f64>()
+                        + 18.0 * rings
+                };
+                prediction(shift, "phosphorane_P5", 0.45)
+            }
             (6, _) if self.count_element(p, 17) == 6 => {
                 prediction(-299.0, "hexacoordinate_P", 0.60)
             }
-            (6, _) => prediction(-145.0, "hexacoordinate_P", 0.55),
+            (6, _) => {
+                // PF₆⁻ −145, tris(catecholato)phosphate −82.
+                let mean = neighbors
+                    .iter()
+                    .map(|&a| match self.element(a) {
+                        9 => -145.0,
+                        17 => -299.0,
+                        8 => -84.0,
+                        _ => -100.0,
+                    })
+                    .sum::<f64>()
+                    / 6.0;
+                prediction(mean, "hexacoordinate_P", 0.50)
+            }
             _ => prediction(0.0, "other_P", 0.20),
         }
     }
@@ -913,7 +1155,18 @@ impl Additivity<'_> {
         let heavy: Vec<NodeIndex> = self.heavy_neighbors(o).collect();
         if self.is_aromatic(o) {
             let azole = heavy.iter().any(|&a| self.element(a) == 7);
-            return prediction(if azole { 350.0 } else { 237.0 }, "aromatic_O", 0.60);
+            // Furan 237, benzofuran ~200, dibenzofuran ~160.
+            let fused = self
+                .rings
+                .iter()
+                .filter(|r| r.len() == 6)
+                .filter(|r| heavy.iter().any(|a| r.contains(&a.index())))
+                .count() as f64;
+            return prediction(
+                if azole { 350.0 } else { 237.0 - 39.0 * fused },
+                "aromatic_O",
+                0.60,
+            );
         }
         let Some(&parent) = heavy.first() else {
             return prediction(0.0, "water", 0.70);
@@ -1010,8 +1263,14 @@ impl Additivity<'_> {
             }
             15 => prediction(72.5, "phosphoryl_O=P", 0.60),
             16 => {
-                let oxo = self.bonded(parent, BondOrder::Double).len();
-                if oxo >= 2 {
+                let double = self.bonded(parent, BondOrder::Double);
+                if double.iter().any(|&a| self.element(a) == 7) && self.heavy_degree(parent) == 2 {
+                    prediction(415.0, "sulfinylamine_O=S", 0.50)
+                } else if double.iter().any(|&a| self.element(a) == 6) {
+                    prediction(207.0, "sulfine_O=S", 0.40)
+                } else if self.heavy_degree(parent) == 2 && double.len() == 2 {
+                    prediction(513.0, "sulfur_dioxide_O", 0.60)
+                } else if double.len() >= 2 {
                     prediction(150.0, "sulfonyl_O=S", 0.55)
                 } else {
                     prediction(15.0, "sulfinyl_O=S", 0.65)
@@ -1191,6 +1450,13 @@ impl Additivity<'_> {
         };
         let carbons = count(6);
         let aryls = neighbors.iter().filter(|&&a| self.is_aromatic(a)).count() as f64;
+        let carbon = |kind: Sub| {
+            neighbors
+                .iter()
+                .filter(|&&a| self.sub(b, a) == kind)
+                .count() as f64
+        };
+        let (vinyls, alkynyls) = (carbon(Sub::Vinyl), carbon(Sub::Alkynyl));
         match neighbors.len() {
             4 => {
                 let (shift, label) = match (hydrogens, carbons, halogens.len()) {
@@ -1209,7 +1475,12 @@ impl Additivity<'_> {
                 let (oxygens, nitrogens) = (count(8), count(7));
                 let (shift, label, confidence) = match (carbons, oxygens, nitrogens, halogens.len())
                 {
-                    (3, _, _, _) => (87.0 - 6.0 * aryls, "triorganoborane_BR3", 0.65),
+                    // Trivinylborane 55; an alkynyl group moves R₂B– to ~72.
+                    (3, _, _, _) => (
+                        87.0 - 6.0 * aryls - 10.7 * vinyls - 15.0 * alkynyls,
+                        "triorganoborane_BR3",
+                        0.65,
+                    ),
                     (_, _, _, 3) if count(9) == 3 => (9.4, "BF3", 0.70),
                     (_, _, _, 3) => (halogen_mean([9.4, 41.9, 38.5, -7.1]), "trihaloborane", 0.70),
                     (2, _, _, 1) => (halogen_mean([59.6, 77.0, 80.0, 82.0]), "haloborane", 0.55),
@@ -1218,6 +1489,15 @@ impl Additivity<'_> {
                     (2, _, 1, _) => (45.0, "aminoborane_B-N", 0.60),
                     (2, _, _, _) if hydrogens == 1 => (28.5, "dialkylborane_BH", 0.55),
                     (1, 2, _, _) => (31.0 - 2.0 * aryls, "boronic_acid_B(OH)2", 0.70),
+                    // B(NMe₂)₃ 27, B(SMe)₃ 61, B₂(OR)₄ ~31 and the halides of
+                    // these: (MeO)₂BCl 23, (Me₂N)₂BCl 28, (RS)₂BCl 63.
+                    (_, _, 3, _) => (27.0, "triaminoborane", 0.60),
+                    (_, _, 2, _) => (30.0, "diaminoborane", 0.50),
+                    (_, _, _, _) if count(16) == 3 => (61.0, "thioborate_B(SR)3", 0.60),
+                    (_, _, _, _) if count(16) == 2 => (63.0, "thioborane_B-S", 0.45),
+                    (_, _, 1, 2) => (halogen_mean([17.0, 30.0, 26.0, 5.0]), "haloborane", 0.45),
+                    (_, 2, _, 1) => (halogen_mean([15.0, 23.0, 21.0, 10.0]), "haloborane", 0.45),
+                    (_, 2, _, _) if hydrogens == 1 => (28.0, "dialkoxyborane_BH", 0.60),
                     (_, 3, _, _) => (18.5, "borate_B(OR)3", 0.45),
                     _ => (30.0, "other_B", 0.30),
                 };
@@ -1233,6 +1513,10 @@ impl Additivity<'_> {
     pub(super) fn silicon(&self, si: NodeIndex) -> Prediction {
         let heavy: Vec<NodeIndex> = self.heavy_neighbors(si).collect();
         let hydrogens = self.hydrogens(si);
+        if heavy.len() + hydrogens == 3 && self.mol.graph[si].formal_charge > 0 {
+            // Free trimesitylsilylium cation.
+            return prediction(225.0, "silylium_Si", 0.40);
+        }
         if heavy.len() + hydrogens != 4 {
             return prediction(0.0, "other_Si", 0.20);
         }
@@ -1329,7 +1613,16 @@ impl Additivity<'_> {
         let double = self.bonded(se, BondOrder::Double);
         let oxo = heavy.iter().any(|&a| self.is_oxo(se, a));
         if oxo {
-            return prediction(850.0, "oxidised_Se", 0.20);
+            // Solids: H₂SeO₃ 1288, PhSeO₂H 1127. Selenoxides lie near 850.
+            let acid = heavy
+                .iter()
+                .any(|&a| self.element(a) == 8 && !self.is_oxo(se, a));
+            let carbon = heavy.iter().any(|&a| self.element(a) == 6);
+            return match (acid, carbon) {
+                (true, false) => prediction(1288.0, "selenite_Se", 0.45),
+                (true, true) => prediction(1127.0, "seleninic_acid_Se", 0.45),
+                _ => prediction(850.0, "oxidised_Se", 0.25),
+            };
         }
         if let Some(&partner) = double.first() {
             let others: Vec<u8> = self
@@ -1341,6 +1634,9 @@ impl Additivity<'_> {
             return match others[..] {
                 [8] => prediction(-468.0, "carbonyl_selenide", 0.40),
                 [34] => prediction(281.0, "carbon_diselenide", 0.40),
+                // Imidazole-2-selenones: −5 to 92 with the solvent and ring
+                // substituents.
+                _ if self.count(partner, 7) == 2 => prediction(45.0, "selenourea_Se", 0.40),
                 _ => prediction(300.0, "selenocarbonyl_Se", 0.20),
             };
         }
@@ -1348,6 +1644,10 @@ impl Additivity<'_> {
             return prediction(295.0 + 168.0 * aryls, "diselenide_Se-Se", 0.45);
         }
         match (hydrogens, heavy.len()) {
+            // Alkyl selenolates −240 to −270 (Can. J. Chem. 1988, 66, 54).
+            (0, 1) if self.mol.graph[se].formal_charge < 0 => {
+                prediction(-255.0 + 200.0 * aryls, "selenolate_Se", 0.45)
+            }
             (2, _) => prediction(-335.0, "hydrogen_selenide", 0.40),
             (1, _) => prediction(-80.0 + 200.0 * aryls, "selenol_SeH", 0.40),
             (_, 2) => {

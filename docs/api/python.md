@@ -1402,7 +1402,13 @@ print(assignment.functional_groups)
 ### `predict_nmr_shifts`
 
 ```python
-def predict_nmr_shifts(smiles: str) -> NmrShiftResult
+def predict_nmr_shifts(
+    smiles: str,
+    solvent: str = "chloroform",
+    ph: float | None = None,
+    pka: dict[int, float] | None = None,
+    coords: list[float] | None = None,
+) -> NmrShiftResult
 ```
 
 Representative chemical shifts for the default nucleus of each element. Shifts in **ppm**, no 3D
@@ -1410,6 +1416,15 @@ geometry needed. The legacy per-element fields (`h_shifts`, `c_shifts`, `f_shift
 `n_shifts`, `b_shifts`, `si_shifts`, `se_shifts`, `o_shifts`, `s_shifts`) plus `other_shifts`
 cover the whole registry. Empty/whitespace or malformed SMILES raise `ValueError`; non-finite
 shifts or confidences outside `0..1` are numerical errors.
+
+`solvent` (`"chloroform"`, `"dmso"`, `"water"`) moves O–H, N–H and S–H protons. `ph` averages over the
+protonated forms in water, with class pKa values that `pka` (by atom index) replaces. `coords` (flat, Å,
+hydrogens included) adds ring currents and axial/equatorial positions.
+[What each one does](/algorithm/nmr-spectroscopy#solvent-ph-and-geometry).
+
+```python
+sci_form.predict_nmr_shifts("CC(=O)O", ph=9.0).c_shifts[1].shift_ppm
+```
 
 > **Deprecated alias:** `nmr_shifts` → `predict_nmr_shifts`.
 

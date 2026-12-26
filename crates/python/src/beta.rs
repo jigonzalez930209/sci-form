@@ -19,20 +19,28 @@ use pyo3::prelude::*;
 mod kpm_py {
     use nalgebra::DMatrix;
     use pyo3::prelude::*;
-    use sci_form_core::kpm::{compute_kpm_dos_checked, compute_kpm_mulliken_atoms, KpmConfig};
+    use sci_form_core::kpm::{
+        compute_kpm_dos_checked, compute_kpm_mulliken_atoms, compute_kpm_mulliken_sparse,
+        estimate_spectral_bounds, KpmConfig, SparseMatrix,
+    };
 
-    fn build_eht_matrices(
-        elements: &[u8],
-        positions: &[[f64; 3]],
-    ) -> (
+    /// Basis, Hamiltonian (eV) and overlap.
+    type EhtMatrices = (
         Vec<sci_form_core::eht::basis::AtomicOrbital>,
         DMatrix<f64>,
         DMatrix<f64>,
-    ) {
+    );
+
+    fn build_eht_matrices(elements: &[u8], positions: &[[f64; 3]]) -> Result<EhtMatrices, String> {
+        sci_form_core::validation::validate_molecular_geometry(elements, positions)?;
+        let support = sci_form_core::eht::analyze_eht_support(elements);
+        if !support.unsupported_elements.is_empty() {
+            return Err(support.warnings.join(" "));
+        }
         let basis = sci_form_core::eht::basis::build_basis(elements, positions);
         let overlap = sci_form_core::eht::build_overlap_matrix(&basis);
         let hamiltonian = sci_form_core::eht::build_hamiltonian(&basis, &overlap, None);
-        (basis, hamiltonian, overlap)
+        Ok((basis, hamiltonian, overlap))
     }
 
     #[pyclass(name = "KpmDosResult")]
@@ -72,16 +80,19 @@ mod kpm_py {
     ///     coords (list[float]): Flat coordinates in Å.
     ///     order (int, default 100): Chebyshev expansion order.
     ///     temperature (float, default 0): Electronic temperature in K.
+    ///     width (float, optional): Broadening of each level in eV. Replaces
+    ///         `order` with the one that gives it.
     ///
     /// Returns:
     ///     KpmDosResultPy
     #[pyfunction]
-    #[pyo3(signature = (elements, coords, order = 100, temperature = 0.0))]
+    #[pyo3(signature = (elements, coords, order = 100, temperature = 0.0, width = None))]
     pub fn beta_compute_kpm_dos(
         elements: Vec<u8>,
         coords: Vec<f64>,
         order: usize,
         temperature: f64,
+        width: Option<f64>,
     ) -> PyResult<KpmDosResultPy> {
         if coords.len() != elements.len() * 3 {
             return Err(crate::errors::value_error(format!(
@@ -91,7 +102,16 @@ mod kpm_py {
             )));
         }
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let (_basis, hamiltonian, _overlap) = build_eht_matrices(&elements, &positions);
+        let (_basis, hamiltonian, _overlap) =
+            build_eht_matrices(&elements, &positions).map_err(crate::errors::value_error)?;
+        let order = match width {
+            Some(width) => {
+                let (e_min, e_max) = estimate_spectral_bounds(&hamiltonian);
+                KpmConfig::order_for_width(width, e_min, e_max)
+                    .map_err(crate::errors::value_error)?
+            }
+            None => order,
+        };
         let config = KpmConfig {
             order,
             temperature,
@@ -109,14 +129,25 @@ mod kpm_py {
         })
     }
 
-    /// Compute EHT Mulliken populations using KPM stochastic trace.
+    /// Compute EHT Mulliken populations from the KPM density matrix.
+    ///
+    /// Args:
+    ///     elements (list[int]): Atomic numbers.
+    ///     coords (list[float]): Flat coordinates in Å.
+    ///     temperature (float, default 0): Electronic temperature in K.
+    ///     threshold (float, optional): Work with sparse matrices and drop
+    ///         elements below this value (1e-6 keeps charges to about 1e-4 e).
+    ///         The cost grows linearly with the size of a system with a gap.
     ///
     /// Returns:
     ///     KpmMullikenResultPy
     #[pyfunction]
+    #[pyo3(signature = (elements, coords, temperature = 0.0, threshold = None))]
     pub fn beta_compute_kpm_mulliken(
         elements: Vec<u8>,
         coords: Vec<f64>,
+        temperature: f64,
+        threshold: Option<f64>,
     ) -> PyResult<KpmMullikenResultPy> {
         if coords.len() != elements.len() * 3 {
             return Err(crate::errors::value_error(format!(
@@ -126,24 +157,38 @@ mod kpm_py {
             )));
         }
         let positions: Vec<[f64; 3]> = coords.chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
-        let (basis, hamiltonian, overlap) = build_eht_matrices(&elements, &positions);
-        let eht = sci_form_core::eht::solve_eht(&elements, &positions, None)
-            .map_err(crate::errors::engine_error)?;
-        let config = KpmConfig::default();
+        let (basis, hamiltonian, overlap) =
+            build_eht_matrices(&elements, &positions).map_err(crate::errors::value_error)?;
+        let config = KpmConfig {
+            temperature,
+            ..Default::default()
+        };
         // EHT itself counts valence electrons (O contributes 6, not Z=8).
         let nuclear_charges: Vec<f64> = elements
             .iter()
             .map(|&z| sci_form_core::eht::atom_valence_electrons(z) as f64)
             .collect();
         let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
-        let r = compute_kpm_mulliken_atoms(
-            &hamiltonian,
-            &overlap,
-            eht.n_electrons,
-            &nuclear_charges,
-            &orbital_atom,
-            &config,
-        )
+        let n_electrons = nuclear_charges.iter().sum::<f64>() as usize;
+        let r = match threshold {
+            Some(threshold) => compute_kpm_mulliken_sparse(
+                &SparseMatrix::from_dense(&hamiltonian),
+                &SparseMatrix::from_dense(&overlap),
+                n_electrons,
+                &nuclear_charges,
+                &orbital_atom,
+                &config,
+                threshold,
+            ),
+            None => compute_kpm_mulliken_atoms(
+                &hamiltonian,
+                &overlap,
+                n_electrons,
+                &nuclear_charges,
+                &orbital_atom,
+                &config,
+            ),
+        }
         .map_err(crate::errors::value_error)?;
         Ok(KpmMullikenResultPy {
             mulliken_charges: r.charges,

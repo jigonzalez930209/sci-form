@@ -4,7 +4,7 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (120)
+## Rust root functions (121)
 
 ```text
 analyze_graph_features
@@ -113,6 +113,7 @@ predict_ml_properties
 predict_nmr_couplings
 predict_nmr_shifts
 predict_nmr_shifts_for_nucleus
+predict_nmr_shifts_with_conditions
 predict_nmr_shifts_with_hose_database
 refine_barrier_with_gsm
 run_kinetic_monte_carlo
@@ -312,7 +313,7 @@ version
 write_cif
 ```
 
-## WASM exports (240)
+## WASM exports (242)
 
 ```text
 active_learning_propose
@@ -507,6 +508,7 @@ estimate_workers
 extract_kinetics_diagnostics
 extract_kinetics_diagnostics_wasm
 filter_diverse
+fragment_warning
 list_neb_backends
 neb_energy_and_gradient
 neb_single_point_energy
@@ -522,6 +524,7 @@ predict_ml_properties
 predict_nmr_couplings
 predict_nmr_shifts
 predict_nmr_shifts_for_nucleus
+predict_nmr_shifts_with_conditions
 refine_barrier_with_gsm
 reweight_free_energy
 reweight_free_energy_2d

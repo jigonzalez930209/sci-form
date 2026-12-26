@@ -101,6 +101,15 @@ pub fn embed_coords_seed64(smiles: &str, seed: u64) -> String {
     crate::helpers::with_fragment_warning(smiles, json)
 }
 
+/// Message for a SMILES whose smaller fragments are ignored, or `undefined`.
+///
+/// It is the `warning` of the JSON results. Functions that return a typed array
+/// or a JSON array print it with `console.warn`; call this to test for it.
+#[wasm_bindgen]
+pub fn fragment_warning(smiles: &str) -> Option<String> {
+    sci_form::graph::Molecule::dropped_fragments_warning(smiles)
+}
+
 /// Generate 3D coordinates as a Float64Array (typed-array transfer).
 ///
 /// Returns a Float64Array `[x0,y0,z0, x1,y1,z1,...]` or empty on failure.
@@ -120,6 +129,7 @@ pub fn embed_coords_typed(smiles: &str, seed: f64) -> js_sys::Float64Array {
 /// `seed` is a JavaScript `BigInt` (e.g. `42n`).
 #[wasm_bindgen]
 pub fn embed_coords_typed_seed64(smiles: &str, seed: u64) -> js_sys::Float64Array {
+    crate::helpers::warn_dropped_fragments(smiles);
     let result = sci_form::embed(smiles, seed);
     if result.error.is_some() || result.coords.is_empty() {
         return js_sys::Float64Array::new_with_length(0);
@@ -290,6 +300,7 @@ mod tests {
 /// SMILES and seed.
 #[wasm_bindgen]
 pub fn embed_typed(smiles: &str, seed: u64) -> Result<TypedEmbedding, JsValue> {
+    crate::helpers::warn_dropped_fragments(smiles);
     let result = sci_form::embed(smiles, seed);
     if let Some(error) = result.error {
         return Err(js_error(embed_error(smiles, &error)));

@@ -1101,6 +1101,43 @@ def test_nmr_shifts_for_nucleus_contract():
         sci_form.predict_nmr_shifts_for_nucleus("CCO", "nope")
 
 
+def test_nmr_conditions():
+    plain = sci_form.predict_nmr_shifts("CCO")
+    dmso = sci_form.predict_nmr_shifts("CCO", solvent="DMSO-d6")
+    assert dmso.h_shifts[5].shift_ppm > plain.h_shifts[5].shift_ppm + 1
+    assert dmso.c_shifts[1].shift_ppm == plain.c_shifts[1].shift_ppm
+
+    def carboxyl(**conditions):
+        return sci_form.predict_nmr_shifts("CC(=O)O", **conditions).c_shifts[1].shift_ppm
+
+    assert carboxyl(ph=9.0) > carboxyl(ph=2.0) + 3
+    assert carboxyl(ph=4.8, pka={3: 1.0}) > carboxyl(ph=4.8)
+
+    ring = sci_form.embed("C1CCCCC1", 42)
+    shifts = [s.shift_ppm for s in sci_form.predict_nmr_shifts("C1CCCCC1", coords=ring.coords).h_shifts]
+    assert max(shifts) - min(shifts) > 0.2
+
+    for bad in ({"solvent": "mercury"}, {"ph": float("nan")}, {"coords": [0.0, 0.0]}, {"pka": {99: 1.0}}):
+        with pytest.raises(ValueError):
+            sci_form.predict_nmr_shifts("CCO", **bad)
+
+
+def test_kpm_sparse_and_width():
+    beta = pytest.importorskip("sci_form.beta")
+    elements, coords = [8, 1, 1], [0, 0, 0, 0.9572, 0, 0, -0.239987, 0.927297, 0]
+    dense = beta.beta_compute_kpm_mulliken(elements, coords)
+    sparse = beta.beta_compute_kpm_mulliken(elements, coords, threshold=1e-8)
+    assert sparse.mulliken_charges == pytest.approx(dense.mulliken_charges, abs=1e-6)
+    hot = beta.beta_compute_kpm_mulliken(elements, coords, temperature=20000.0)
+    assert hot.mulliken_charges != pytest.approx(dense.mulliken_charges, abs=1e-6)
+    narrow = beta.beta_compute_kpm_dos(elements, coords, width=0.1)
+    assert narrow.order > beta.beta_compute_kpm_dos(elements, coords, width=1.0).order
+    with pytest.raises(ValueError):
+        beta.beta_compute_kpm_dos(elements, coords, width=0.0)
+    with pytest.raises(ValueError):
+        beta.beta_compute_kpm_mulliken([8, 1, 1], [0.0] * 9)
+
+
 def test_nmr_couplings():
     assert len(sci_form.nmr_couplings("CCO", CCO)) > 0
     topology = sci_form.predict_nmr_couplings("CCO")
@@ -1154,10 +1191,10 @@ def test_nmr_spectrum():
     assert result.ppm_axis[0] == 12.0 and result.ppm_axis[-1] == 0.0
     assert result.nucleus == "H1" and result.gamma == 0.02
     assert len(result.peaks) == 1
-    assert result.peaks[0].shift_ppm == 2.5
+    assert result.peaks[0].shift_ppm == 1.6  # measured in CDCl3: 1.56
     assert result.peaks[0].intensity == 2.0
     assert result.peaks[0].multiplicity == "s"
-    assert result.peaks[0].environment == "alcohol_O-H"
+    assert result.peaks[0].environment == "water_O-H"
     assert len(sci_form.nmr_spectrum("CCO").ppm_axis) > 0
     for coords in [water[:-1], water + [1.0], [0.0, 0.0, 0.0, float("nan"), 0.0, 0.0, -0.24, 0.93, 0.0]]:
         with pytest.raises(ValueError):

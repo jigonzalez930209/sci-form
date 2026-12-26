@@ -7,6 +7,7 @@
 //! - Lorentzian-broadened NMR spectrum generation
 
 mod additivity;
+mod conditions;
 pub mod coupling;
 mod heteronuclei;
 pub mod hose;
@@ -16,10 +17,12 @@ pub mod hose;
 /// frequencies (MHz), the natural line widths (Hz), the empirical chemical
 /// shift windows (ppm) and the reference shielding constants (ppm).
 pub mod nucleus;
+mod parents;
 pub mod second_order;
 pub mod shifts;
 pub mod spectrum;
 
+pub use conditions::{predict_chemical_shifts_with_conditions, NmrSolvent, ShiftConditions};
 #[cfg(feature = "parallel")]
 pub use coupling::ensemble_averaged_j_couplings_parallel;
 pub use coupling::{ensemble_averaged_j_couplings, predict_j_couplings, JCoupling, KarplusParams};

@@ -17,18 +17,23 @@ use crate::helpers::{
 #[allow(unused_imports)]
 use wasm_bindgen::prelude::*;
 
-fn build_eht_matrices(
-    elements: &[u8],
-    positions: &[[f64; 3]],
-) -> (
+/// Basis, Hamiltonian (eV) and overlap.
+type EhtMatrices = (
     Vec<sci_form::eht::basis::AtomicOrbital>,
     nalgebra::DMatrix<f64>,
     nalgebra::DMatrix<f64>,
-) {
+);
+
+fn build_eht_matrices(elements: &[u8], positions: &[[f64; 3]]) -> Result<EhtMatrices, String> {
+    sci_form::validation::validate_molecular_geometry(elements, positions)?;
+    let support = sci_form::eht::analyze_eht_support(elements);
+    if !support.unsupported_elements.is_empty() {
+        return Err(support.warnings.join(" "));
+    }
     let basis = sci_form::eht::basis::build_basis(elements, positions);
     let overlap = sci_form::eht::build_overlap_matrix(&basis);
     let hamiltonian = sci_form::eht::build_hamiltonian(&basis, &overlap, None);
-    (basis, hamiltonian, overlap)
+    Ok((basis, hamiltonian, overlap))
 }
 
 // ─── B1: KPM — Kernel Polynomial Method ─────────────────────────────────────
@@ -39,6 +44,8 @@ fn build_eht_matrices(
 ///
 /// `config_json` fields (all optional):
 /// - `order` (int, default 100): Chebyshev expansion order
+/// - `width` (float): Broadening of each level in eV; replaces `order` with the
+///   one that gives it
 /// - `n_points` (int, default 200): Energy grid points
 /// - `e_min` (float): Override spectral minimum
 /// - `e_max` (float): Override spectral maximum
@@ -55,14 +62,17 @@ pub fn beta_compute_kpm_dos(
     coords_flat_json: &str,
     config_json: &str,
 ) -> String {
-    use sci_form::kpm::{compute_kpm_dos_checked, KpmConfig};
+    use sci_form::kpm::{compute_kpm_dos_checked, estimate_spectral_bounds, KpmConfig};
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
 
-    let (_basis, hamiltonian, _overlap) = build_eht_matrices(&elems, &positions);
+    let (_basis, hamiltonian, _overlap) = match build_eht_matrices(&elems, &positions) {
+        Ok(matrices) => matrices,
+        Err(error) => return json_error(&error),
+    };
     if hamiltonian.nrows() == 0 {
         return json_error("empty Hamiltonian");
     }
@@ -71,6 +81,7 @@ pub fn beta_compute_kpm_dos(
     #[derive(serde::Deserialize, Default)]
     struct KpmConfigInput {
         order: Option<usize>,
+        width: Option<f64>,
         n_points: Option<usize>,
         e_min: Option<f64>,
         e_max: Option<f64>,
@@ -85,8 +96,18 @@ pub fn beta_compute_kpm_dos(
         }
     };
 
+    let order = match user.width {
+        Some(width) => {
+            let (e_min, e_max) = estimate_spectral_bounds(&hamiltonian);
+            match KpmConfig::order_for_width(width, e_min, e_max) {
+                Ok(order) => order,
+                Err(error) => return json_error(&error),
+            }
+        }
+        None => user.order.unwrap_or(100),
+    };
     let config = KpmConfig {
-        order: user.order.unwrap_or(100),
+        order,
         n_vectors: 0, // exact
         seed: 42,
         temperature: user.temperature.unwrap_or(0.0),
@@ -113,38 +134,80 @@ pub fn beta_compute_kpm_dos(
     .to_string()
 }
 
-/// Compute EHT Mulliken populations using KPM (O(N) stochastic trace).
+/// Compute EHT Mulliken populations from the KPM density matrix.
+///
+/// `config_json` (optional) may hold:
+/// - `temperature` (float, default 0): Electronic temperature in K
+/// - `threshold` (float): Work with sparse matrices and drop elements below
+///   this value (1e-6 keeps charges to about 1e-4 e). The cost grows linearly
+///   with the size of a system with a gap.
 ///
 /// Returns JSON: `{ "mulliken_charges": [...], "orbital_populations": [...] }`
 #[wasm_bindgen]
-pub fn beta_compute_kpm_mulliken(elements_json: &str, coords_flat_json: &str) -> String {
-    use sci_form::kpm::{compute_kpm_mulliken_atoms, KpmConfig};
+pub fn beta_compute_kpm_mulliken(
+    elements_json: &str,
+    coords_flat_json: &str,
+    config_json: Option<String>,
+) -> String {
+    use sci_form::kpm::{
+        compute_kpm_mulliken_atoms, compute_kpm_mulliken_sparse, KpmConfig, SparseMatrix,
+    };
+
+    #[derive(serde::Deserialize, Default)]
+    #[serde(default, deny_unknown_fields)]
+    struct Input {
+        temperature: f64,
+        threshold: Option<f64>,
+    }
+    let config_json = config_json.unwrap_or_default();
+    let user: Input = if config_json.trim().is_empty() {
+        Input::default()
+    } else {
+        match serde_json::from_str(&config_json) {
+            Ok(value) => value,
+            Err(error) => return json_error(&bad_json("'config'", &config_json, &error)),
+        }
+    };
 
     let (elems, positions) = match parse_elements_and_positions(elements_json, coords_flat_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    let (basis, hamiltonian, overlap) = build_eht_matrices(&elems, &positions);
-    let eht = match sci_form::eht::solve_eht(&elems, &positions, None) {
-        Ok(r) => r,
-        Err(e) => return json_error(&format!("EHT failed: {}", e)),
+    let (basis, hamiltonian, overlap) = match build_eht_matrices(&elems, &positions) {
+        Ok(matrices) => matrices,
+        Err(error) => return json_error(&error),
     };
-
-    let config = KpmConfig::default();
+    let config = KpmConfig {
+        temperature: user.temperature,
+        ..Default::default()
+    };
     // EHT itself counts valence electrons (O contributes 6, not Z=8).
     let nuclear_charges: Vec<f64> = elems
         .iter()
         .map(|&z| sci_form::eht::atom_valence_electrons(z) as f64)
         .collect();
     let orbital_atom: Vec<usize> = basis.iter().map(|orbital| orbital.atom_index).collect();
-    let result = match compute_kpm_mulliken_atoms(
-        &hamiltonian,
-        &overlap,
-        eht.n_electrons,
-        &nuclear_charges,
-        &orbital_atom,
-        &config,
-    ) {
+    let n_electrons = nuclear_charges.iter().sum::<f64>() as usize;
+    let result = match user.threshold {
+        Some(threshold) => compute_kpm_mulliken_sparse(
+            &SparseMatrix::from_dense(&hamiltonian),
+            &SparseMatrix::from_dense(&overlap),
+            n_electrons,
+            &nuclear_charges,
+            &orbital_atom,
+            &config,
+            threshold,
+        ),
+        None => compute_kpm_mulliken_atoms(
+            &hamiltonian,
+            &overlap,
+            n_electrons,
+            &nuclear_charges,
+            &orbital_atom,
+            &config,
+        ),
+    };
+    let result = match result {
         Ok(result) => result,
         Err(error) => return json_error(&error),
     };

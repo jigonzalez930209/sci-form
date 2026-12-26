@@ -32,6 +32,33 @@ impl Default for KpmConfig {
     }
 }
 
+impl KpmConfig {
+    /// Expansion order that broadens each level of the DOS by `width_ev`.
+    ///
+    /// The Jackson kernel turns a level into a peak of standard deviation
+    /// `π a / order`, with `a` half the spectral width, so the broadening is a
+    /// choice and not a property of the method: a tenth of the width costs ten
+    /// times the order. `e_min` and `e_max` are the bounds that
+    /// [`estimate_spectral_bounds`] gives, in eV.
+    pub fn order_for_width(width_ev: f64, e_min: f64, e_max: f64) -> Result<usize, String> {
+        /// Beyond this the recursion takes minutes on a small matrix.
+        const MAX_ORDER: f64 = 100_000.0;
+        let order = (std::f64::consts::PI * (e_max - e_min) / 2.0 / width_ev).ceil();
+        if !(width_ev > 0.0 && order.is_finite()) {
+            return Err(format!(
+                "DOS width must be finite and > 0 eV, got {width_ev}"
+            ));
+        }
+        if order > MAX_ORDER {
+            return Err(format!(
+                "a DOS width of {width_ev} eV over {:.0} eV needs order {order}; the limit is {MAX_ORDER}",
+                e_max - e_min
+            ));
+        }
+        Ok((order as usize).max(2))
+    }
+}
+
 /// Result of KPM DOS calculation.
 #[derive(Debug, Clone)]
 pub struct KpmDosResult {
@@ -288,6 +315,29 @@ pub fn compute_kpm_mulliken_atoms(
     config: &KpmConfig,
 ) -> Result<KpmMullikenResult, String> {
     let n = h.nrows();
+    validate_atom_map(n, nuclear_charges, orbital_atom)?;
+
+    let (orbital_populations, n_electrons_kpm, fermi_level) =
+        kpm_orbital_populations(h, s, n_electrons, config)?;
+    let mut charges = nuclear_charges.to_vec();
+    for (mu, &atom) in orbital_atom.iter().enumerate() {
+        charges[atom] -= orbital_populations[mu];
+    }
+    Ok(KpmMullikenResult {
+        charges,
+        orbital_populations,
+        n_electrons_kpm,
+        n_electrons_target: n_electrons,
+        fermi_level,
+    })
+}
+
+/// Check the atom that owns each of `n` basis functions and the charges.
+pub(super) fn validate_atom_map(
+    n: usize,
+    nuclear_charges: &[f64],
+    orbital_atom: &[usize],
+) -> Result<(), String> {
     if nuclear_charges.is_empty() {
         return Err("nuclear_charges must not be empty".into());
     }
@@ -312,19 +362,7 @@ pub fn compute_kpm_mulliken_atoms(
             ));
         }
     }
-    let (orbital_populations, n_electrons_kpm, fermi_level) =
-        kpm_orbital_populations(h, s, n_electrons, config)?;
-    let mut charges = nuclear_charges.to_vec();
-    for (mu, &atom) in orbital_atom.iter().enumerate() {
-        charges[atom] -= orbital_populations[mu];
-    }
-    Ok(KpmMullikenResult {
-        charges,
-        orbital_populations,
-        n_electrons_kpm,
-        n_electrons_target: n_electrons,
-        fermi_level,
-    })
+    Ok(())
 }
 
 /// Shared KPM density-matrix evaluation. Returns the diagonal Mulliken
@@ -644,6 +682,27 @@ mod tests {
         let coeffs = fermi_dirac_coefficients(50, 5.0, -5.0, -5.0, 0.0);
         // c_0 should correspond to half-filling
         assert!(coeffs[0].abs() < 2.0, "c_0 = {}", coeffs[0]);
+    }
+
+    #[test]
+    fn order_for_width_gives_the_width_asked_for() {
+        // One level at the centre of the spectrum of a chain.
+        let h = huckel_chain(21, 0.0, -1.0);
+        let (e_min, e_max) = super::super::estimate_spectral_bounds(&h);
+        let width = 0.05;
+        let config = KpmConfig {
+            order: KpmConfig::order_for_width(width, e_min, e_max).unwrap(),
+            n_vectors: 0,
+            ..Default::default()
+        };
+        let reach = 0.13;
+        let dos = compute_kpm_dos(&h, &config, -reach, reach, 401);
+        let peak = dos.total_dos.iter().copied().fold(0.0, f64::max);
+        let inside = dos.total_dos.iter().filter(|&&d| d > 0.5 * peak).count();
+        let fwhm = inside as f64 * 2.0 * reach / 400.0;
+        assert!((fwhm / 2.355 - width).abs() < 0.15 * width, "{fwhm} eV");
+        assert!(KpmConfig::order_for_width(0.0, -1.0, 1.0).is_err());
+        assert!(KpmConfig::order_for_width(1e-7, -1.0, 1.0).is_err());
     }
 
     #[test]

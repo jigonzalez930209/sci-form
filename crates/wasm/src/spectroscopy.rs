@@ -278,9 +278,33 @@ pub fn predict_nmr_shifts(smiles: &str) -> String {
     }
 }
 
+/// Predict NMR chemical shifts for a stated solvent, pH and geometry.
+///
+/// `conditions_json` fields (all optional):
+/// - `solvent`: `"chloroform"` (default), `"dmso"` or `"water"`, or a name such
+///   as `"DMSO-d6"`; moves O-H, N-H and S-H protons
+/// - `ph`: averages over the protonated forms, in water
+/// - `pka`: `[[atom, pKa], ...]`, in place of the class values used with `ph`
+/// - `positions`: `[[x, y, z], ...]` in Å for every atom, hydrogens included;
+///   adds ring currents and axial/equatorial positions
+///
+/// Returns the JSON of [`predict_nmr_shifts`].
+#[wasm_bindgen]
+pub fn predict_nmr_shifts_with_conditions(smiles: &str, conditions_json: &str) -> String {
+    let conditions: sci_form::nmr::ShiftConditions = match serde_json::from_str(conditions_json) {
+        Ok(value) => value,
+        Err(error) => return json_error(&bad_json("'conditions'", conditions_json, &error)),
+    };
+    match sci_form::predict_nmr_shifts_with_conditions(smiles, &conditions) {
+        Ok(result) => serialize_for_smiles(smiles, &result),
+        Err(e) => json_error(&e),
+    }
+}
+
 /// Predict NMR chemical shifts for a specific nucleus.
 #[wasm_bindgen]
 pub fn predict_nmr_shifts_for_nucleus(smiles: &str, nucleus: &str) -> String {
+    crate::helpers::warn_dropped_fragments(smiles);
     match sci_form::predict_nmr_shifts_for_nucleus(smiles, nucleus) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
@@ -330,6 +354,7 @@ pub fn predict_nmr_couplings(smiles: &str, coords_flat_json: &str) -> String {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
+    crate::helpers::warn_dropped_fragments(smiles);
     match sci_form::predict_nmr_couplings(smiles, &positions) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
@@ -387,7 +412,7 @@ pub fn compute_nmr_spectrum_with_coords(
     match sci_form::compute_nmr_spectrum_with_coords(
         smiles, &positions, nucleus, gamma, ppm_min, ppm_max, n_points,
     ) {
-        Ok(result) => serialize_or_error(&result),
+        Ok(result) => serialize_for_smiles(smiles, &result),
         Err(e) => json_error(&e),
     }
 }
@@ -398,6 +423,7 @@ pub fn compute_hose_codes(smiles: &str, max_radius: f64) -> String {
     if !max_radius.is_finite() || max_radius < 1.0 || max_radius.fract() != 0.0 {
         return json_error("max_radius must be an integer >= 1");
     }
+    crate::helpers::warn_dropped_fragments(smiles);
     match sci_form::compute_hose_codes(smiles, max_radius as usize) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),

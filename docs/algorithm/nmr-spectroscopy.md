@@ -1,8 +1,8 @@
 # NMR Spectroscopy — Additivity Rules, HOSE Codes & Karplus Equation
 
-sci-form predicts representative NMR chemical shifts from the molecular graph: ¹H and ¹³C with published substituent additivity rules, eight heteronuclei from measured parent compounds, the rest with a relative estimate. It also estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
+sci-form predicts representative NMR chemical shifts from the molecular graph: ¹H and ¹³C with published substituent additivity rules, eight heteronuclei from measured parent compounds, metals from measured complexes, the rest with a relative estimate. It also estimates vicinal J-coupling constants via the Karplus equation for the ¹H path.
 
-The most accurate nuclei are ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se have their own [substituent tables](#heteronuclei). The other nuclei of the registry (heavier halogens, alkali and alkaline-earth metals, transition metals) only get a relative value for screening.
+The most accurate nuclei are ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se have their own [substituent tables](#heteronuclei). Metals and other elements use [measured parent complexes](#metals-and-other-elements) when the coordination shell matches one, and a relative value for screening when it does not.
 
 > The reference, measured deviation, confidence region and limitations for this
 > method are recorded in [Scientific validation](/validation/scientific-validation).
@@ -50,7 +50,7 @@ frontier symbols per sphere, not branch connectivity counts.
 rejected. Python raises `ValueError` and WASM returns `{"error": ...}` for zero,
 negative, fractional, non-finite or oversized radii.
 
-The built-in tables cover common organic environments. For larger coverage, `nmr::HoseDatabase` loads an external JSON/CSV/TSV export from NMRShiftDB2 or SDBS and `predict_chemical_shifts_with_hose_database` replaces ¹H/¹³C values on a longest-prefix match. The database data is not bundled (CC-BY-SA review is external).
+The built-in tables cover common organic environments. For larger coverage, `nmr::HoseDatabase` loads an external JSON/CSV/TSV export from NMRShiftDB2 or SDBS and `predict_chemical_shifts_with_hose_database` replaces the values of any nucleus on a longest-prefix match. The database data is not bundled; see [Use your own spectra](#use-your-own-spectra).
 
 `HoseDatabase::from_json` accepts an array of `{hose, element, shift_ppm, count}`
 records or an object with an `entries` array. `from_csv` accepts comma- or
@@ -121,8 +121,100 @@ substituents. The table gives the mean and largest deviation over the compounds 
 
 Most of those compounds are also the parents of the rules, so the errors tell how well the rules
 reproduce the tables. Expect larger errors for groups that are not in them; the `confidence` of an
-interpolated class is below 0.5. The model does not see solvent, pH, conformation or cis/trans
-geometry: the two isomers of a fluoroalkene get the mean of both values.
+interpolated class is below 0.5. The next section measures that. Double bonds drawn as cis or trans
+in the SMILES get the shift of that isomer.
+
+Part of the class values are standard textbook figures that were not traced to an open source one by
+one. ⁷⁷Se has no independent check: no open set of assigned ⁷⁷Se spectra was found.
+
+#### Error on unseen compounds
+
+The rules were compared with the measured spectra of nmrshiftdb2 (76 853 spectra). A hash of
+the InChI key splits the compounds in two halves. Half A was used to find wrong or missing classes;
+half B was only read once the rules were final. The figures below are for half B.
+
+| Nucleus | Signals | Mean error (ppm) | Median | 90 % below | Mean with a database from half A |
+|---|---|---|---|---|---|
+| ¹H | 65 265 | 0.46 | 0.22 | 1.10 | 0.31 |
+| ¹³C | 240 081 | 4.43 | 2.74 | 10.2 | 2.88 |
+| ¹⁹F | 2 834 | 9.7 | 4.4 | 15.5 | 7.5 |
+| ³¹P | 6 427 | 19.8 | 8.6 | 42 | 16.2 |
+| ¹¹B | 160 | 6.4 | 2.9 | 17.7 | 6.3 |
+| ²⁹Si | 26 | 6.9 | 4.2 | 18.3 | 5.6 |
+| ¹⁷O | 57 | 20.6 | 13.2 | 51 | 14.2 |
+| ¹⁹⁵Pt | 39 | 152 | 149 | 282 | 79 |
+| ⁷³Ge | 9 | 9.7 | 10.4 | 11.1 | 1.2 |
+
+¹⁵N (10 signals, on mixed reference scales) and ³³S (6 signals) are too few to judge. The set has
+errors of its own, such as swapped assignments, which count as errors of the rules here. O–H and N–H
+protons are 1.4 to 2.8 ppm off on average, because most spectra do not state the solvent. Every ⁷³Ge
+signal is an aryltrimethylgermane, so that figure says little about other germanium compounds.
+
+To repeat it, download the nmrshiftdb2 SD file and run
+`scripts/validation/nmrshiftdb_to_tsv.py` and the `nmr_holdout` example of `sci-form-spectroscopy`.
+
+#### Metals and other elements
+
+A coordination shell with a measured parent (environment `measured_parent`) takes its shift:
+halide, aqua, amine, alkoxide, carbonyl, cyanide, oxo and alkyl complexes of Ti, V, Cr, Mn, Fe, Co,
+Ni, Zn, Zr, Nb, Mo, Ru, Rh, Pd, Cd, Sn, W, Re, Pt and Hg, plus aryl and alkyl chlorides for ³⁵Cl. A
+mixed shell (`mean_of_parents`) takes the mean of its homoleptic parents. The values come from the
+review of [Xue and Cook](https://par.nsf.gov/servlets/purl/10339832) and the other sources listed in
+`crates/spectroscopy/src/nmr/parents.rs`.
+
+Only ¹⁹⁵Pt and ⁷³Ge could be checked on unseen compounds; ¹⁹⁵Pt went from 717 to 130 ppm on half A.
+Everything else, including covalent Br and I (whose lines are too broad to observe in solution),
+keeps a relative value whose environment starts with `relative_`.
+
+#### Solvent, pH and geometry
+
+`predict_nmr_shifts_with_conditions` takes three conditions the graph does not hold:
+
+- **Solvent** (`chloroform`, `dmso`, `water`) moves O–H, N–H and S–H protons. Protons on carbon and
+  ¹³C hardly depend on it: no solvent shift was visible in the spectra above, so none is applied.
+- **pH** averages each shift over the protonated and ionised forms with the Henderson–Hasselbalch
+  equation. The pKa is that of the class (carboxylic acid 4.8, alkylamine 10.6, pyridine 5.2, …), good
+  to about one unit; pass a measured one when the pH is near it.
+- **Positions** add ring currents through space (point dipole, 27.6 ppm·Å³) and ±0.24 ppm for axial
+  and equatorial protons of six-membered rings.
+
+Geometry helps where the shape is known. On half B, in molecules whose embedded conformers agree, the
+error of the protons beside an aromatic ring falls from 0.41 to 0.36 ppm (314 protons) and that of
+axial protons from 0.57 to 0.46 (23). In flexible molecules three embedded conformers that place a
+proton over a ring raise it from 0.35 to 0.44 ppm (125): average over the populated conformers, or
+leave the positions out. The `nmr_geometry` example repeats this.
+
+```rust
+use sci_form::nmr::{NmrSolvent, ShiftConditions};
+use sci_form::predict_nmr_shifts_with_conditions;
+
+let glycine = "NCC(=O)O";
+let conditions = ShiftConditions { ph: Some(7.4), ..Default::default() };
+let shifts = predict_nmr_shifts_with_conditions(glycine, &conditions).unwrap();
+println!("{}", shifts.notes.last().unwrap()); // pKa and share of each form
+
+let dmso = ShiftConditions { solvent: NmrSolvent::Dmso, ..Default::default() };
+predict_nmr_shifts_with_conditions("CCO", &dmso).unwrap();
+```
+
+#### Use your own spectra
+
+`HoseDatabase::from_assigned_shifts` builds a database from molecules with assigned shifts, and
+`to_csv` saves it. Each environment gets the median of its shifts for every number of spheres up to
+five. The last column of the table above is what such a database gives on compounds it has not seen.
+sci-form ships none, because the data keeps its own licence (nmrshiftdb2 states a share-alike one).
+
+```rust
+use sci_form::graph::Molecule;
+use sci_form::nmr::HoseDatabase;
+use sci_form::predict_nmr_shifts_with_hose_database;
+
+let ethanol = Molecule::from_smiles("CCO").unwrap();
+let measured: &[(usize, f64)] = &[(0, 18.41), (1, 58.28)];
+let database = HoseDatabase::from_assigned_shifts([(&ethanol, measured)]);
+let shifts = predict_nmr_shifts_with_hose_database("CCO", &database).unwrap();
+assert_eq!(shifts.c_shifts[1].shift_ppm, 58.28);
+```
 
 The ¹⁹F increments for fluoroalkenes and fluoroazines are printed in the book with the opposite
 sign. With the printed sign vinyl fluoride would be at −146 ppm (measured −114); sci-form uses the
@@ -232,6 +324,9 @@ where $w_k$ are Pascal's triangle weights and $\gamma$ is the half-width (defaul
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `smiles` | `&str` | SMILES string |
+
+In Python the same function takes the optional `solvent`, `ph`, `pka` and `coords`; in Rust and WASM
+they belong to `predict_nmr_shifts_with_conditions`.
 
 Empty/whitespace or malformed SMILES are rejected (`ValueError` in Python,
 `{"error": ...}` in WASM). Every returned shift must have a finite `shift_ppm`
@@ -437,9 +532,9 @@ console.log(`Most intense peak at δ ${ppm.toFixed(2)} ppm`);
 
 ## Limitations and Caveats
 
-- Predictions are empirical; the strongest calibration target remains ¹H/¹³C.
-- Stereochemical effects (axial/equatorial, diastereotopic protons) are partially handled through 3D Karplus.
-- Solvent and temperature effects are not modeled.
-- Nuclei without a substituent table (heavier halogens, metals) only get a relative value for screening. Quadrupolar linewidths and isotope abundances are not modeled quantitatively.
+- Predictions are empirical; see the [error on unseen compounds](#error-on-unseen-compounds).
+- Diastereotopic protons get the same shift unless positions tell them apart.
+- Temperature and concentration are not modeled. A solvent only moves O–H, N–H and S–H protons.
+- An environment that starts with `relative_` is for screening only. Quadrupolar linewidths and isotope abundances are not modeled quantitatively.
 - Metals outside the named isotopes use the NMR catalog (Y, Tc, lanthanides except Ce, Hf, Ta, Re, Os, Ir, and actinides through Am). Cerium emits no shift: every natural isotope has spin 0.
 - For HOSE code matching, the built-in table covers common environments; without an external `HoseDatabase`, rare environments fall back to hybridization-based defaults.

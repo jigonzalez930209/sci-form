@@ -272,6 +272,25 @@ pub(crate) fn with_fragment_warning(smiles: &str, json: String) -> String {
     with_fragment_warnings(&[smiles], json)
 }
 
+/// Say on the console what the `"warning"` of [`serialize_for_smiles`] would
+/// say, for results that have no place for it: typed arrays and JSON arrays.
+pub(crate) fn warn_dropped_fragments(smiles: &str) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::prelude::*;
+        #[wasm_bindgen]
+        extern "C" {
+            #[wasm_bindgen(js_namespace = console)]
+            fn warn(message: &str);
+        }
+        if let Some(message) = sci_form::graph::Molecule::dropped_fragments_warning(smiles) {
+            warn(&message);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = smiles;
+}
+
 /// [`with_fragment_warning`] for a result that depends on several SMILES.
 pub(crate) fn with_fragment_warnings(smiles: &[&str], json: String) -> String {
     let messages: Vec<String> = smiles

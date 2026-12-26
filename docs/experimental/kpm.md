@@ -13,8 +13,8 @@
 |---|---|
 | Compared with | NumPy `eigh` on GOE and gapped spectra |
 | Measured separation | moments 3.5e-15; DOS L2 1.7e-14; Mulliken 3.8e-5 gapped, 2.6e-2 finite-T |
-| Confidence region | gapped spectra, order 100–500, sparse matrices up to 5000 sites |
-| Main limitation | T=0 gapless spectra show Gibbs ringing; stochastic trace noise |
+| Confidence region | populations: any spectrum with the dense function; with a gap or a temperature with the sparse one. DOS: sparse matrices up to 5000 sites |
+| Main limitation | the DOS has the width set by its order; stochastic trace noise |
 
 The raw rows and the exact tolerances are in the
 [full validation matrix](/validation/full-matrix).
@@ -111,6 +111,20 @@ let mulliken = compute_kpm_mulliken_atoms(
 )?;
 // mulliken.charges, mulliken.orbital_populations, mulliken.fermi_level
 
+// The same charges from sparse matrices, for large systems.
+let sparse = compute_kpm_mulliken_sparse(
+    &SparseMatrix::from_dense(&hamiltonian), // or from_triplets, with no dense matrix
+    &SparseMatrix::from_dense(&overlap),
+    n_electrons,
+    &nuclear_charges,
+    &orbital_atom,
+    &config,
+    1e-6, // drop smaller elements
+)?;
+
+// Order that broadens each DOS level by 0.1 eV (standard deviation).
+let order = KpmConfig::order_for_width(0.1, e_min, e_max)?;
+
 // One-orbital-per-atom models (e.g. Hückel chains) can use:
 let simple = compute_kpm_mulliken(&hamiltonian, &overlap, n_electrons, &z_per_site, &config);
 ```
@@ -144,10 +158,11 @@ retained for the shared config but does not change the DOS itself.
 the Python and WASM `beta_compute_kpm_mulliken` bindings. It requires a
 non-empty square finite Hamiltonian, a matching overlap matrix, a non-empty
 basis-to-atom map, finite positive valence charges, `n_electrons > 0`,
-`order >= 1`, and a finite non-negative temperature.
+`order >= 1`, and a finite non-negative temperature. The bindings take a
+`temperature` and a `threshold`; the second one selects the sparse function.
 
-Measured for water (STO-3G EHT basis, order 100, 6 basis functions, 8 valence
-electrons):
+Measured for water before the density matrix was purified (order 100, 6 basis
+functions, 8 valence electrons); the charges now agree to rounding:
 
 | Quantity | KPM | Exact EHT |
 |---|---|---|
@@ -163,11 +178,26 @@ regression tests.
 
 ## Scaling
 
-| System Size | Exact Diag. | KPM |
-|-------------|------------|-----|
-| $N = 100$ | $O(10^6)$ | $O(10^4)$ |
-| $N = 1000$ | $O(10^9)$ | $O(10^5)$ |
-| $N = 10000$ | Infeasible | $O(10^6)$ |
+The dense functions multiply full matrices, so their time grows with the cube of the size.
+`compute_kpm_mulliken_sparse` drops elements below a threshold after every product. The density
+matrix of a system with a gap, or at a finite electronic temperature, decays exponentially with
+distance, so the time grows linearly. All-anti alkanes with the EHT Hamiltonian at 0 K and a
+threshold of 1e-6 (8 threads, `cargo run --profile numeric --example kpm_scaling`):
+
+| Carbons | Orbitals | Sparse (s) | Dense (s) | Largest charge error (e) |
+|---|---|---|---|---|
+| 25 | 152 | 0.02 | 0.10 | 9e-6 |
+| 50 | 302 | 0.05 | 0.59 | 9e-6 |
+| 100 | 602 | 0.09 | 4.4 | 9e-6 |
+| 200 | 1202 | 0.16 | 33 | 9e-6 |
+| 400 | 2402 | 0.28 | – | – |
+
+At 3000 K C₁₀₀H₂₀₂ takes 4.1 s against 24 s. A system without a gap at 0 K has no sparse density
+matrix: the function says so in its error, and either a temperature or the dense function solves it.
+
+The width of a DOS level is a setting, not an error: `KpmConfig::order_for_width`, or `width` in the
+Python and WASM bindings, gives the order for the width you want. A tenth of the width costs ten
+times the order.
 
 ---
 

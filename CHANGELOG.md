@@ -23,9 +23,16 @@ removed. The numbers listed below change because the old ones were wrong.
   also exact without a gap (a degenerate level is filled evenly), with an odd number of electrons
   and at `temperature > 0`. More electrons than the orbitals can hold is now an error.
 - ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se shifts start from measured parent compounds plus
-  substituent increments. The mean error over 275 published signals is 0.7 to 4.4 ppm, depending on
-  the nucleus (⁷⁷Se has no such check). They used to be one constant for each broad class. The ³³S
+  substituent increments. They reproduce 275 published signals within 0.7 to 4.4 ppm on average, depending
+  on the nucleus (⁷⁷Se has no such check). They used to be one constant for each broad class. The ³³S
   scale is now (NH₄)₂SO₄ = 0, the IUPAC reference; it was CS₂ = 0, which is 332 ppm away.
+- NMR rules were checked against nmrshiftdb2 and extended where they failed: cis/trans
+  substituents, alkynes, quinones, polyfluorinated groups, phosphorus and boron classes and others.
+  On the half of its compounds kept apart until the end the mean error is 0.46 ppm for ¹H and
+  4.4 ppm for ¹³C. That is the figure to expect for a new molecule, not the one of the tables.
+- Metals, ³⁵Cl and ⁷³Ge take the shift of measured complexes when the coordination shell matches one.
+  ¹⁹⁵Pt was 717 ppm off on average and is now 130 to 150.
+- An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.
 - Quantum, charge and solvation methods reject two atoms at the same point, unknown atomic
@@ -40,6 +47,16 @@ removed. The numbers listed below change because the old ones were wrong.
 
 ### New
 
+- `predict_nmr_shifts_with_conditions` (Rust, WASM) and the `solvent`, `ph`, `pka` and `coords`
+  arguments of `predict_nmr_shifts` (Python): exchangeable protons by solvent, averaging over
+  protonated forms by pH, and ring currents and axial/equatorial positions of a conformer.
+- `HoseDatabase::from_assigned_shifts` and `to_csv` build a shift database from your own spectra.
+- `compute_kpm_mulliken_sparse`: KPM populations at linear cost, 200 times faster than the dense
+  function for 1200 orbitals, with charges within 1e-5 e. In Python and WASM, the `threshold` of
+  `beta_compute_kpm_mulliken`, which also takes a `temperature`.
+- `KpmConfig::order_for_width`, and `width` in the DOS bindings: choose the broadening in eV.
+- WASM `fragment_warning(smiles)`. Functions that return a typed array or a JSON array, which have
+  no place for the `warning` field, print it with `console.warn`.
 - A SMILES with several fragments, of which only the largest is used, now says so: `UserWarning`
   in Python, a `warning` field in the JSON of WASM, a line on stderr in the CLI, and
   `Molecule::dropped_fragments_warning` in Rust. Batch functions report it for each entry. The

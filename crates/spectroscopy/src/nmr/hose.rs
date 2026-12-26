@@ -9,6 +9,7 @@ use crate::graph::{BondOrder, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// A HOSE code descriptor for a specific atom.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -381,7 +382,12 @@ pub struct HoseDatabaseEntry {
 #[derive(Debug, Clone, Default)]
 pub struct HoseDatabase {
     entries: Vec<HoseDatabaseEntry>,
+    /// First valid entry of each (element, code).
+    index: HashMap<(u8, String), usize>,
 }
+
+/// Spheres kept by [`HoseDatabase::from_assigned_shifts`].
+const DATABASE_RADIUS: usize = 5;
 
 impl HoseDatabase {
     /// Create an empty database.
@@ -407,7 +413,74 @@ impl HoseDatabase {
     /// [`HoseDatabase::from_json`] or [`HoseDatabase::from_csv`] for untrusted
     /// input.
     pub fn push(&mut self, entry: HoseDatabaseEntry) {
+        if entry_is_valid(&entry) {
+            self.index
+                .entry((entry.element, entry.hose.clone()))
+                .or_insert(self.entries.len());
+        }
         self.entries.push(entry);
+    }
+
+    fn from_entries(entries: Vec<HoseDatabaseEntry>) -> Self {
+        let mut database = Self::new();
+        for entry in entries {
+            database.push(entry);
+        }
+        database
+    }
+
+    /// Build a database from assigned spectra.
+    ///
+    /// Each item is a molecule with its `(atom index, shift in ppm)` pairs. An
+    /// environment gets the median of its shifts, for every number of spheres
+    /// up to five, so an atom without an exact match still finds its closest
+    /// known environment. One sphere tells less than the built-in rules, so it
+    /// is only kept for elements that have none. Pairs with an atom outside the
+    /// molecule or a non-finite shift are skipped.
+    pub fn from_assigned_shifts<'a>(
+        spectra: impl IntoIterator<Item = (&'a Molecule, &'a [(usize, f64)])>,
+    ) -> Self {
+        let mut values: std::collections::BTreeMap<(u8, String), Vec<f64>> = Default::default();
+        for (mol, shifts) in spectra {
+            let perceived = crate::rings::perceived_aromaticity(mol);
+            let codes = generate_hose_codes(perceived.as_ref().unwrap_or(mol), DATABASE_RADIUS);
+            for &(atom, shift) in shifts {
+                let Some(code) = codes.get(atom).filter(|_| shift.is_finite()) else {
+                    continue;
+                };
+                let ruled = matches!(code.element, 1 | 5..=9 | 14..=16 | 34);
+                for radius in if ruled { 2 } else { 1 }..=DATABASE_RADIUS {
+                    values
+                        .entry((code.element, prefix(code, radius)))
+                        .or_default()
+                        .push(shift);
+                }
+            }
+        }
+        Self::from_entries(
+            values
+                .into_iter()
+                .map(|((element, hose), mut list)| {
+                    list.sort_by(f64::total_cmp);
+                    let count = list.len();
+                    HoseDatabaseEntry {
+                        hose,
+                        element,
+                        shift_ppm: 0.5 * (list[(count - 1) / 2] + list[count / 2]),
+                        count,
+                    }
+                })
+                .collect(),
+        )
+    }
+
+    /// Write the CSV form that [`HoseDatabase::from_csv`] reads.
+    pub fn to_csv(&self) -> String {
+        let mut text = String::from("hose,element,shift_ppm,count\n");
+        for e in &self.entries {
+            text += &format!("{},{},{},{}\n", e.hose, e.element, e.shift_ppm, e.count);
+        }
+        text
     }
 
     /// Validate every stored record.
@@ -455,7 +528,7 @@ impl HoseDatabase {
             Payload::Wrapped { entries } => entries,
         };
         validate_entries(&entries)?;
-        Ok(Self { entries })
+        Ok(Self::from_entries(entries))
     }
 
     /// Parse a CSV/TSV export (`hose,element,shift_ppm[,count]`).
@@ -531,25 +604,15 @@ impl HoseDatabase {
             validate_entry(&entry)?;
             entries.push(entry);
         }
-        Ok(Self { entries })
+        Ok(Self::from_entries(entries))
     }
 
     /// Look up a HOSE code, trying the full code and then successively shorter
     /// sphere prefixes.  Returns the most specific match.
     pub fn lookup(&self, hose_code: &HoseCode, nucleus: u8) -> Option<HoseShiftLookup> {
         for radius in (1..=hose_code.spheres.len().saturating_sub(1)).rev() {
-            let prefix = if radius == 0 {
-                hose_code.spheres[0].clone()
-            } else {
-                format!(
-                    "{}/{}",
-                    hose_code.spheres[0],
-                    hose_code.spheres[1..=radius].join("/")
-                )
-            };
-            if let Some(entry) = self.entries.iter().find(|entry| {
-                entry_is_valid(entry) && entry.element == nucleus && entry.hose == prefix
-            }) {
+            if let Some(&position) = self.index.get(&(nucleus, prefix(hose_code, radius))) {
+                let entry = &self.entries[position];
                 return Some(HoseShiftLookup {
                     atom_index: hose_code.atom_index,
                     element: nucleus,
@@ -562,6 +625,11 @@ impl HoseDatabase {
         }
         None
     }
+}
+
+/// The code cut after `radius` spheres.
+fn prefix(code: &HoseCode, radius: usize) -> String {
+    format!("{}/{}", code.spheres[0], code.spheres[1..=radius].join("/"))
 }
 
 fn validate_entry(entry: &HoseDatabaseEntry) -> Result<(), String> {
@@ -834,5 +902,38 @@ mod tests {
         assert!((s_methyl - 15.0).abs() < 1e-12, "got {s_methyl}");
         assert!((s_methylene - 25.0).abs() < 1e-12, "got {s_methylene}");
         assert!((s_methine - 35.0).abs() < 1e-12, "got {s_methine}");
+    }
+
+    #[test]
+    fn database_from_spectra_takes_the_median_and_survives_csv() {
+        let read = |smiles: &str| crate::graph::Molecule::from_smiles(smiles).unwrap();
+        let (ethanol, propanol) = (read("CCO"), read("CCCO"));
+        let spectra: [(&crate::graph::Molecule, &[(usize, f64)]); 4] = [
+            (&ethanol, &[(0, 18.0), (1, 58.0), (99, 1.0), (2, f64::NAN)]),
+            (&ethanol, &[(0, 18.4)]),
+            (&ethanol, &[(0, 30.0)]),
+            (&propanol, &[(1, 26.0)]),
+        ];
+        let database = HoseDatabase::from_assigned_shifts(spectra);
+        let codes = generate_hose_codes(&ethanol, 5);
+        let hit = |db: &HoseDatabase, atom: usize| db.lookup(&codes[atom], 6).map(|h| h.shift_ppm);
+        assert_eq!(hit(&database, 0), Some(18.4));
+        assert_eq!(hit(&database, 1), Some(58.0));
+        // Carbon has rules, so one shared sphere is not enough to override them.
+        let methylamine = generate_hose_codes(&read("CN"), 5);
+        assert!(database.lookup(&methylamine[0], 6).is_none());
+
+        let copy = HoseDatabase::from_csv(&database.to_csv()).unwrap();
+        assert_eq!(copy.entries.len(), database.entries.len());
+        assert_eq!(hit(&copy, 0), Some(18.4));
+    }
+
+    #[test]
+    fn database_overrides_every_nucleus() {
+        let mol = crate::graph::Molecule::from_smiles("FC(F)(F)c1ccccc1").unwrap();
+        let measured: &[(usize, f64)] = &[(0, -63.72)];
+        let database = HoseDatabase::from_assigned_shifts([(&mol, measured)]);
+        let result = crate::nmr::predict_chemical_shifts_with_hose_database(&mol, &database);
+        assert_eq!(result.f_shifts[0].shift_ppm, -63.72);
     }
 }

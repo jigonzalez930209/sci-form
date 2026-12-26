@@ -25,6 +25,7 @@ impl LiveSimulation {
     /// `backend`: `"uff"` | `"pm3"` | `"xtb"`.
     #[wasm_bindgen(constructor)]
     pub fn new(smiles: &str, coords_flat: &str, backend: &str) -> Result<LiveSimulation, JsValue> {
+        crate::helpers::warn_dropped_fragments(smiles);
         let flat: Vec<f64> = parse_flat_coords(coords_flat).map_err(|e| JsValue::from_str(&e))?;
 
         let md_backend: sci_form::dynamics::MdBackend = match backend.parse() {

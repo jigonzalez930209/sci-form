@@ -623,6 +623,13 @@
   "code": "return sci.predict_nmr_shifts(\"CCO\");"
  },
  {
+  "id": "predict_nmr_shifts_with_conditions",
+  "group": "Spectra",
+  "title": "NMR shifts at a given pH",
+  "about": "Acetic acid at pH 9: shifts of the carboxylate.",
+  "code": "return sci.predict_nmr_shifts_with_conditions(\"CC(=O)O\", JSON.stringify({ ph: 9 }));"
+ },
+ {
   "id": "predict_nmr_shifts_for_nucleus",
   "group": "Spectra",
   "title": "NMR shifts for a nucleus",

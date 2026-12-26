@@ -3,15 +3,15 @@
 //! ¹³C and C–H ¹H shifts come from published substituent increments (see the
 //! `additivity` module source for the tables and their references). ¹⁹F, ³¹P,
 //! ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se use measured shifts of parent compounds
-//! (`heteronuclei` module). Every other nucleus gets a coarse relative value
-//! meant for screening.
+//! (`heteronuclei` module). Metals and other elements use measured parent
+//! complexes (`parents` module) and, without one, a coarse relative value meant
+//! for screening.
 
 use super::additivity::Additivity;
 use super::hose::{generate_hose_codes, HoseDatabase};
 use super::nucleus::NmrNucleus;
 use crate::graph::{BondOrder, Molecule};
 use petgraph::graph::NodeIndex;
-use petgraph::visit::EdgeRef;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -73,6 +73,25 @@ pub struct NmrShiftResult {
 }
 
 impl NmrShiftResult {
+    /// Every predicted shift, whatever its nucleus.
+    pub(super) fn shifts_mut(&mut self) -> impl Iterator<Item = &mut ChemicalShift> {
+        [
+            &mut self.h_shifts,
+            &mut self.c_shifts,
+            &mut self.f_shifts,
+            &mut self.p_shifts,
+            &mut self.n_shifts,
+            &mut self.b_shifts,
+            &mut self.si_shifts,
+            &mut self.se_shifts,
+            &mut self.o_shifts,
+            &mut self.s_shifts,
+        ]
+        .into_iter()
+        .flatten()
+        .chain(self.other_shifts.iter_mut().flat_map(|s| &mut s.shifts))
+    }
+
     /// The predicted shifts belonging to one nuclide.
     ///
     /// Returns the dedicated field for the ten nuclei that have one
@@ -273,16 +292,16 @@ fn predict_shift_for_nucleus(
         NmrNucleus::Se77 => rules.selenium(idx),
         NmrNucleus::O17 => rules.oxygen(idx),
         NmrNucleus::S33 => rules.sulfur(idx),
-        _ => generic_relative_shift(mol, idx, nucleus),
+        _ => rules
+            .parent_shift(idx)
+            .unwrap_or_else(|| generic_relative_shift(mol, idx, nucleus)),
     }
 }
 
 // ─── ¹H Chemical Shift Prediction ──────────────────────────────────────────
 //
 // C–H protons use the additivity tables. Exchangeable protons depend on
-// concentration and solvent, so they only get a class value:
-//   O-H: 2.5 (alcohol), 5.5 (phenol), 11.0 (carboxylic acid)
-//   N-H: 1.5–2.2 (amine), 5.5–8.0 (amide), 8.5 (aromatic)
+// concentration and solvent, so they only get a class value per solvent.
 
 fn predict_h_shift(mol: &Molecule, rules: &Additivity, h_idx: NodeIndex) -> (f64, String, f64) {
     // Find the heavy atom that H is bonded to
@@ -292,70 +311,10 @@ fn predict_h_shift(mol: &Molecule, rules: &Additivity, h_idx: NodeIndex) -> (f64
     }
 
     let parent = neighbors[0];
-    let parent_elem = mol.graph[parent].element;
-
-    match parent_elem {
-        6 => rules.proton_on_carbon(parent),
-        // H bonded to oxygen
-        8 => {
-            // Check if carboxylic acid O-H
-            let is_carboxylic = mol.graph.neighbors(parent).any(|nb| {
-                if mol.graph[nb].element != 6 {
-                    return false;
-                }
-                mol.graph.edges(nb).any(|e| {
-                    let other = if e.source() == nb {
-                        e.target()
-                    } else {
-                        e.source()
-                    };
-                    mol.graph[other].element == 8 && matches!(e.weight().order, BondOrder::Double)
-                })
-            });
-
-            if is_carboxylic {
-                (11.0, "carboxylic_acid_O-H".to_string(), 0.70)
-            } else {
-                // Check if phenol
-                let is_phenol = mol.graph.neighbors(parent).any(|nb| {
-                    mol.graph[nb].element == 6
-                        && mol
-                            .graph
-                            .edges(nb)
-                            .any(|e| matches!(e.weight().order, BondOrder::Aromatic))
-                });
-                if is_phenol {
-                    (5.5, "phenol_O-H".to_string(), 0.60)
-                } else {
-                    (2.5, "alcohol_O-H".to_string(), 0.55)
-                }
-            }
-        }
-        // H bonded to nitrogen
-        7 => {
-            let is_aromatic_n = mol
-                .graph
-                .edges(parent)
-                .any(|e| matches!(e.weight().order, BondOrder::Aromatic));
-            if is_aromatic_n {
-                (8.5, "aromatic_N-H".to_string(), 0.55)
-            } else if let Some(amide) = rules.amide_proton(parent) {
-                amide
-            } else {
-                let h_on_n = mol
-                    .graph
-                    .neighbors(parent)
-                    .filter(|n| mol.graph[*n].element == 1)
-                    .count();
-                match h_on_n {
-                    1 => (2.2, "secondary_amine_N-H".to_string(), 0.50),
-                    _ => (1.5, "primary_amine_N-H".to_string(), 0.50),
-                }
-            }
-        }
-        // H bonded to sulfur
-        16 => (1.8, "thiol_S-H".to_string(), 0.50),
-        _ => (2.0, "other_X-H".to_string(), 0.30),
+    if mol.graph[parent].element == 6 {
+        rules.proton_on_carbon(h_idx, parent)
+    } else {
+        rules.exchangeable_proton(parent)
     }
 }
 
@@ -421,13 +380,22 @@ pub fn predict_chemical_shifts_for_nucleus(
 }
 
 /// Predict chemical shifts for all representative NMR-active nuclei in a molecule.
+///
+/// The values are for the molecule as drawn in a dilute CDCl₃ solution; see
+/// [`predict_chemical_shifts_with_conditions`](super::predict_chemical_shifts_with_conditions)
+/// for DMSO, water, a pH or a 3D geometry.
 pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
+    predict_with(mol, false)
+}
+
+/// `accepting`: whether the solvent accepts hydrogen bonds.
+pub(super) fn predict_with(mol: &Molecule, accepting: bool) -> NmrShiftResult {
     // Kekulé input: perceive aromaticity so the HOSE codes use the same
     // aromatic bond symbol ('*') as the reference tables.
     let perceived = crate::rings::perceived_aromaticity(mol);
     let mol: &Molecule = perceived.as_ref().unwrap_or(mol);
 
-    let rules = Additivity::new(mol);
+    let rules = Additivity::new(mol).in_acceptor(accepting);
     let n = mol.graph.node_count();
     let mut h_shifts = Vec::new();
     let mut c_shifts = Vec::new();
@@ -500,7 +468,7 @@ pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
         notes: {
             let mut notes = vec![
             "¹H and ¹³C shifts of C-H and C atoms use published substituent increments (Pretsch, Bühlmann, Badertscher 2009); O-H and N-H are class values because they depend on solvent and concentration.".to_string(),
-            "¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se shifts come from measured parent compounds plus substituent increments. Every other nucleus uses a relative model for screening only.".to_string(),
+            "¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se shifts come from measured parent compounds plus substituent increments. Metals and the other p-block elements use measured parent complexes where the coordination shell matches one (environments 'measured_parent' and 'mean_of_parents'); environments that start with 'relative_' are for screening only. Covalent Br and I give lines too broad to observe in solution.".to_string(),
             format!(
                 "Representative nuclei are exported through legacy fields plus other_shifts. Full per-nucleus access is available for {} nuclei.",
                 NmrNucleus::supported_labels().len()
@@ -520,8 +488,8 @@ pub fn predict_chemical_shifts(mol: &Molecule) -> NmrShiftResult {
 /// Predict chemical shifts using an external HOSE database where it has a
 /// matching environment.
 ///
-/// The built-in additivity model fills every atom first; ¹H and ¹³C shifts
-/// with a database hit are then replaced by the longest-prefix HOSE value.
+/// The built-in rules fill every atom first; the shifts of any nucleus with a
+/// database hit are then replaced by the longest-prefix HOSE value.
 /// Notes in the result record how many shifts were overridden.  The external
 /// database is optional because NMRShiftDB2/SDBS data is not bundled.
 pub fn predict_chemical_shifts_with_hose_database(
@@ -541,20 +509,22 @@ pub fn predict_chemical_shifts_with_hose_database(
     let codes = generate_hose_codes(mol, 5);
     let mut replaced = 0usize;
 
-    for shift in result.h_shifts.iter_mut().chain(result.c_shifts.iter_mut()) {
-        if let Some(code) = codes.get(shift.atom_index) {
-            if let Some(hit) = database.lookup(code, shift.element) {
-                shift.shift_ppm = hit.shift_ppm;
-                shift.environment = format!("HOSE:{}", hit.matched_hose);
-                shift.confidence = hit.confidence;
-                replaced += 1;
-            }
+    let mut total = 0usize;
+    for shift in result.shifts_mut() {
+        total += 1;
+        if let Some(hit) = codes
+            .get(shift.atom_index)
+            .and_then(|code| database.lookup(code, shift.element))
+        {
+            shift.shift_ppm = hit.shift_ppm;
+            shift.environment = format!("HOSE:{}", hit.matched_hose);
+            shift.confidence = hit.confidence;
+            replaced += 1;
         }
     }
 
     result.notes.push(format!(
-        "External HOSE database overrode {replaced} of {} ¹H/¹³C shifts.",
-        result.h_shifts.len() + result.c_shifts.len()
+        "External HOSE database overrode {replaced} of {total} shifts."
     ));
     result
 }
@@ -702,7 +672,7 @@ mod tests {
             .iter()
             .find(|note| note.contains("overrode"))
             .expect("override note");
-        assert!(override_note.contains("overrode 3 of 8"), "{override_note}");
+        assert!(override_note.contains("overrode 3 of 9"), "{override_note}");
         assert!(result
             .h_shifts
             .iter()

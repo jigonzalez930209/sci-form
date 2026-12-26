@@ -795,6 +795,27 @@ for h in &shifts.h_shifts {
 
 ---
 
+### `predict_nmr_shifts_with_conditions`
+
+```rust
+pub fn predict_nmr_shifts_with_conditions(
+    smiles: &str,
+    conditions: &nmr::ShiftConditions,
+) -> Result<nmr::NmrShiftResult, SciFormError>
+```
+
+Shifts for a stated solvent, pH and geometry ([what each one does](/algorithm/nmr-spectroscopy#solvent-ph-and-geometry)).
+`ShiftConditions` has `solvent: NmrSolvent`, `ph: Option<f64>`, `pka: Vec<(usize, f64)>` and
+`positions: Option<Vec<[f64; 3]>>`; its default gives the result of `predict_nmr_shifts`.
+
+```rust
+use sci_form::nmr::ShiftConditions;
+let conditions = ShiftConditions { ph: Some(9.0), ..Default::default() };
+let acetate = sci_form::predict_nmr_shifts_with_conditions("CC(=O)O", &conditions).unwrap();
+```
+
+---
+
 ### `predict_nmr_shifts_for_nucleus`
 
 ```rust
@@ -811,7 +832,7 @@ names (`carbon`) and aliases (`proton`). An empty or malformed SMILES and an unk
 return `Err`; a valid nucleus with no matching atom returns an empty vector. Isotope
 abundances are not modeled, so `2H` returns a relative shift for every hydrogen position.
 
-The fast path remains most accurate for ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se come from measured parent compounds ([accuracy](/algorithm/nmr-spectroscopy#heteronuclei)). Other nuclei are relative estimates for screening.
+The fast path is most accurate for ¹H and ¹³C. ¹⁹F, ³¹P, ¹⁵N, ¹⁷O, ³³S, ¹¹B, ²⁹Si and ⁷⁷Se come from measured parent compounds, and metals from measured complexes when the coordination shell matches one ([accuracy](/algorithm/nmr-spectroscopy#error-on-unseen-compounds)). An environment that starts with `relative_` is for screening only.
 
 ```rust
 let cl35 = sci_form::predict_nmr_shifts_for_nucleus("[Cl]", "35Cl").unwrap();
@@ -831,7 +852,7 @@ pub fn predict_nmr_shifts_with_hose_database(
 ) -> Result<nmr::NmrShiftResult, SciFormError>
 ```
 
-Runs the built-in additivity prediction and replaces matching ¹H/¹³C values
+Runs the built-in prediction and replaces matching values of any nucleus
 with the longest-prefix HOSE entry. The result notes how many shifts were
 overridden; an empty database leaves every built-in value and adds a note.
 
@@ -1613,6 +1634,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::predict_nmr_couplings` | Predict J-coupling constants for a molecule. |
 | `sci_form::predict_nmr_shifts` | Predict representative NMR chemical shifts from SMILES. |
 | `sci_form::predict_nmr_shifts_for_nucleus` | Predict chemical shifts for a specific NMR nucleus from SMILES. |
+| `sci_form::predict_nmr_shifts_with_conditions` | Predict NMR chemical shifts for a stated solvent, pH and geometry. |
 | `sci_form::predict_nmr_shifts_with_hose_database` | Predict NMR chemical shifts using an external HOSE database. |
 | `sci_form::refine_barrier_with_gsm` | Refine a reaction barrier with the existing GSM backend. |
 | `sci_form::run_kinetic_monte_carlo` | Run a Gillespie kinetic Monte Carlo simulation on an elementary-step network. |

@@ -12,7 +12,8 @@
 //!
 //! Known limits of any additive scheme: strongly polarised push–pull double
 //! bonds, crowded quaternary centres and conformation-dependent effects. Cis
-//! and trans alkene protons get their mean.
+//! and trans alkene protons get their own value when the SMILES or a ring
+//! fixes the double bond, and their mean otherwise.
 
 use crate::graph::{BondOrder, Hybridization, Molecule};
 use petgraph::graph::NodeIndex;
@@ -31,6 +32,8 @@ pub(super) enum Sub {
     Br,
     I,
     Hydroxyl,
+    /// Phenolates, enolates and alkoxides.
+    Oxide,
     Alkoxy,
     Aryloxy,
     Acyloxy,
@@ -46,6 +49,7 @@ pub(super) enum Sub {
     Formyl,
     Acyl,
     Carboxyl,
+    Carboxylate,
     Ester,
     Carbamoyl,
     ChloroCarbonyl,
@@ -64,7 +68,7 @@ fn alkane_c13(sub: Sub) -> [f64; 4] {
         Sub::Cl => [31.0, 10.0, -5.1, -0.5],
         Sub::Br => [18.9, 11.0, -3.8, -0.7],
         Sub::I => [-7.2, 10.9, -1.5, -0.9],
-        Sub::Hydroxyl | Sub::Alkoxy | Sub::Aryloxy => [49.0, 10.1, -6.2, 0.3],
+        Sub::Hydroxyl | Sub::Oxide | Sub::Alkoxy | Sub::Aryloxy => [49.0, 10.1, -6.2, 0.3],
         Sub::Acyloxy => [56.5, 6.5, -6.0, 0.0],
         // The carbonyl of an amide is a substituent of its own, one bond on.
         Sub::Amino | Sub::Amido => [28.3, 11.3, -5.1, 0.0],
@@ -78,6 +82,7 @@ fn alkane_c13(sub: Sub) -> [f64; 4] {
         Sub::Formyl => [29.9, -0.6, -2.7, 0.0],
         Sub::Acyl => [22.5, 3.0, -3.0, 0.0],
         Sub::Carboxyl => [20.1, 2.0, -2.8, 0.0],
+        Sub::Carboxylate => [24.5, 3.5, -2.5, 0.0],
         Sub::Ester => [22.6, 2.0, -2.8, 0.0],
         Sub::Carbamoyl => [22.0, 2.6, -3.2, -0.4],
         Sub::ChloroCarbonyl => [33.1, 2.3, -3.6, 0.0],
@@ -105,12 +110,26 @@ fn geminal_constant(sub: Sub) -> Option<f64> {
         Sub::Br => Some(-14.5),
         Sub::I => Some(-40.0),
         Sub::Hydroxyl | Sub::Alkoxy | Sub::Aryloxy | Sub::Acyloxy => Some(-12.0),
+        // With oxygen −9: the anomeric carbons of nucleosides and oxazolidines.
+        Sub::Amino | Sub::Amido => Some(-6.0),
         _ => None,
     }
 }
 
 /// ¹³C shift of a cycloalkane minus its acyclic additive estimate (derived).
-fn ring_correction_c13(size: usize) -> f64 {
+///
+/// The steric terms above come from open chains, and a ring holds its own
+/// branches apart: methylcyclopentane (34.8), methylcyclohexane (33.1) and
+/// their 1,1-dimethyl analogues (39.1, 30.1) set the values for the branched
+/// ring carbons.
+fn ring_correction_c13(size: usize, center: usize) -> f64 {
+    match (size, center) {
+        (5, 2) => return -1.6,
+        (5, 3) => return 5.2,
+        (6, 2) => return -0.8,
+        (6, 3) => return 3.8,
+        _ => {}
+    }
     match size {
         3 => -18.7,
         4 => -2.4,
@@ -145,7 +164,7 @@ fn alkane_h1(sub: Sub) -> [[f64; 2]; 3] {
         Sub::Cl => [[2.20, 0.63], [2.05, 0.24], [1.98, 0.31]],
         Sub::Br => [[1.83, 0.83], [1.97, 0.46], [2.44, 0.41]],
         Sub::I => [[1.30, 1.02], [1.80, 0.53], [2.46, 0.15]],
-        Sub::Hydroxyl => [[2.53, 0.25], [2.20, 0.15], [1.73, 0.08]],
+        Sub::Hydroxyl | Sub::Oxide => [[2.53, 0.25], [2.20, 0.15], [1.73, 0.08]],
         Sub::Alkoxy => [[2.38, 0.25], [2.04, 0.13], [1.85, 0.32]],
         Sub::Aryloxy => [[2.87, 0.47], [2.61, 0.38], [2.20, 0.50]],
         Sub::Acyloxy => [[2.81, 0.44], [2.83, 0.24], [2.47, 0.59]],
@@ -161,6 +180,8 @@ fn alkane_h1(sub: Sub) -> [[f64; 2]; 3] {
         Sub::Formyl => [[1.34, 0.21], [1.07, 0.29], [0.86, 0.22]],
         Sub::Acyl => [[1.23, 0.20], [1.12, 0.24], [1.12, 0.24]],
         Sub::Carboxyl => [[1.22, 0.23], [0.90, 0.23], [0.87, 0.32]],
+        // Derived: acetate, propionate and isobutyrate against their acids in D₂O.
+        Sub::Carboxylate => [[1.05, 0.14], [0.71, 0.16], [0.68, 0.23]],
         Sub::Ester => [[1.15, 0.28], [0.92, 0.35], [0.83, 0.63]],
         Sub::Carbamoyl => [[1.16, 0.28], [0.85, 0.24], [0.94, 0.30]],
         Sub::ChloroCarbonyl => [[1.94, 0.22], [1.51, 0.25], [1.51, 0.25]],
@@ -188,6 +209,7 @@ fn benzene_c13(sub: Sub, heavy: usize) -> [f64; 4] {
         Sub::Br => [-5.4, 3.3, 2.2, -1.0],
         Sub::I => [-31.2, 8.9, 1.6, -1.1],
         Sub::Hydroxyl => [28.8, -12.8, 1.4, -7.4],
+        Sub::Oxide => [39.6, -8.2, 1.9, -13.6],
         Sub::Alkoxy => [33.5, -14.4, 1.0, -7.7],
         Sub::Aryloxy => [27.6, -11.2, -0.3, -6.9],
         Sub::Acyloxy => [22.4, -7.1, 0.4, -3.2],
@@ -203,6 +225,7 @@ fn benzene_c13(sub: Sub, heavy: usize) -> [f64; 4] {
         Sub::Formyl => [8.2, 1.2, 0.5, 5.8],
         Sub::Acyl => [8.9, 0.1, -0.1, 4.4],
         Sub::Carboxyl => [2.1, 1.6, -0.1, 5.2],
+        Sub::Carboxylate => [9.7, 4.6, 2.2, 4.6],
         Sub::Ester => [2.0, 1.2, -0.1, 4.3],
         Sub::Carbamoyl => [5.0, -1.2, 0.1, 3.4],
         Sub::ChloroCarbonyl => [4.7, 2.7, 0.3, 6.6],
@@ -229,6 +252,7 @@ fn benzene_h1(sub: Sub) -> [f64; 3] {
         Sub::Br => [0.15, -0.12, -0.06],
         Sub::I => [0.36, -0.24, -0.02],
         Sub::Hydroxyl => [-0.51, -0.10, -0.41],
+        Sub::Oxide => [-0.75, -0.17, -0.75],
         Sub::Alkoxy => [-0.44, -0.05, -0.40],
         Sub::Aryloxy => [-0.33, -0.02, -0.25],
         Sub::Acyloxy => [-0.26, 0.03, -0.12],
@@ -243,6 +267,7 @@ fn benzene_h1(sub: Sub) -> [f64; 3] {
         Sub::Formyl => [0.54, 0.19, 0.29],
         Sub::Acyl => [0.62, 0.12, 0.22],
         Sub::Carboxyl => [0.79, 0.14, 0.28],
+        Sub::Carboxylate => [0.52, 0.12, 0.18],
         Sub::Ester => [0.70, 0.09, 0.21],
         Sub::Carbamoyl => [0.48, 0.11, 0.19],
         Sub::ChloroCarbonyl => [0.77, 0.15, 0.35],
@@ -267,7 +292,7 @@ fn vinyl_c13(sub: Sub, heavy: usize) -> [f64; 2] {
         Sub::Cl => [2.8, -6.1],
         Sub::Br => [-8.6, -0.9],
         Sub::I => [-38.1, 7.0],
-        Sub::Hydroxyl => [25.7, -35.3],
+        Sub::Hydroxyl | Sub::Oxide => [25.7, -35.3],
         Sub::Alkoxy | Sub::Aryloxy => [29.4, -38.9],
         Sub::Acyloxy => [18.4, -26.7],
         Sub::Amino => [28.0, -32.0],
@@ -279,7 +304,7 @@ fn vinyl_c13(sub: Sub, heavy: usize) -> [f64; 2] {
         Sub::Sulfinyl | Sub::Sulfonyl => [14.3, 7.9],
         Sub::Formyl => [15.3, 14.5],
         Sub::Acyl => [13.8, 4.7],
-        Sub::Carboxyl => [5.0, 9.8],
+        Sub::Carboxyl | Sub::Carboxylate => [5.0, 9.8],
         Sub::Ester | Sub::Carbamoyl => [6.3, 7.0],
         Sub::ChloroCarbonyl => [8.1, 14.0],
         Sub::Silyl => [16.9, 6.7],
@@ -298,7 +323,7 @@ fn vinyl_h1(sub: Sub) -> [f64; 3] {
         Sub::Cl => [1.08, 0.18, 0.13],
         Sub::Br => [1.07, 0.45, 0.55],
         Sub::I => [1.14, 0.81, 0.88],
-        Sub::Hydroxyl | Sub::Alkoxy => [1.22, -1.07, -1.21],
+        Sub::Hydroxyl | Sub::Oxide | Sub::Alkoxy => [1.22, -1.07, -1.21],
         Sub::Aryloxy => [1.21, -0.60, -1.00],
         Sub::Acyloxy => [2.11, -0.35, -0.64],
         Sub::Amino | Sub::Ammonium => [0.80, -1.26, -1.21],
@@ -311,7 +336,7 @@ fn vinyl_h1(sub: Sub) -> [f64; 3] {
         Sub::Sulfonyl => [1.55, 1.16, 0.93],
         Sub::Formyl => [1.02, 0.95, 1.17],
         Sub::Acyl => [1.10, 1.12, 0.87],
-        Sub::Carboxyl => [0.97, 1.41, 0.71],
+        Sub::Carboxyl | Sub::Carboxylate => [0.97, 1.41, 0.71],
         Sub::Ester => [0.80, 1.18, 0.55],
         Sub::Carbamoyl => [1.37, 0.98, 0.46],
         Sub::ChloroCarbonyl => [1.11, 1.46, 1.01],
@@ -335,10 +360,55 @@ fn alkynyl_c13(sub: Sub, heavy: usize) -> [f64; 2] {
         Sub::Thio | Sub::Acylthio => [0.7, 9.5],
         Sub::Formyl => [9.9, 11.2],
         Sub::Acyl => [10.0, 6.2],
-        Sub::Carboxyl => [2.1, 6.7],
+        Sub::Carboxyl | Sub::Carboxylate => [2.1, 6.7],
         Sub::Ester | Sub::Carbamoyl => [2.9, 3.7],
+        // Derived from 1-chloro-, 1-bromo-, 1-iodohexyne, trimethylsilyl-
+        // acetylene and N,N-dialkylynamines.
+        Sub::Cl => [-3.0, -11.5],
+        Sub::Br => [-22.7, -1.0],
+        Sub::I => [-68.0, 14.0],
+        Sub::Silyl => [17.7, 21.7],
+        Sub::Amino | Sub::Amido => [12.0, -14.0],
         _ => [0.0; 2],
     }
+}
+
+/// ¹³C shift of a CF₃ carbon by the group that carries it, from measured
+/// parents (1,1,1-trifluoroethane, benzotrifluoride, hexafluoroethane,
+/// trifluoroacetic acid, trifluoromethyl ethers, sulfides and sulfones).
+fn trifluoromethyl_c13(sub: Sub) -> f64 {
+    match sub {
+        Sub::Alkyl => 125.5,
+        Sub::Aryl => 124.0,
+        Sub::Vinyl => 122.5,
+        Sub::Alkynyl | Sub::Cyano => 114.0,
+        Sub::Formyl
+        | Sub::Acyl
+        | Sub::Carboxyl
+        | Sub::Carboxylate
+        | Sub::Ester
+        | Sub::Carbamoyl
+        | Sub::ChloroCarbonyl => 116.0,
+        Sub::Thio | Sub::Acylthio | Sub::Sulfinyl => 129.0,
+        Sub::Cl => 125.5,
+        Sub::Br => 113.0,
+        Sub::I => 78.0,
+        _ => 120.5,
+    }
+}
+
+/// Extra deshielding of a branched sp³ carbon by a heavy α atom, for methine
+/// and quaternary centres. Derived from the isopropyl and tert-butyl
+/// compounds; methyl and methylene follow the plain increments.
+fn branched_alpha(sub: Sub, quaternary: bool) -> f64 {
+    let pair = match sub {
+        Sub::Cl => [7.0, 11.0],
+        Sub::Br => [10.5, 18.0],
+        Sub::I => [12.5, 25.0],
+        Sub::Thio => [6.0, 9.0],
+        _ => [0.0, 0.0],
+    };
+    pair[usize::from(quaternary)]
 }
 
 /// A predicted shift with its environment label and confidence.
@@ -353,6 +423,8 @@ pub(super) struct Additivity<'a> {
     pub(super) mol: &'a Molecule,
     /// Smallest rings, as atom indices in cyclic order.
     pub(super) rings: Vec<Vec<usize>>,
+    /// Whether the solvent accepts hydrogen bonds.
+    accepting: bool,
 }
 
 impl<'a> Additivity<'a> {
@@ -363,7 +435,15 @@ impl<'a> Additivity<'a> {
             .map(|ring| ring.atoms)
             .collect();
         rings.sort_by_key(Vec::len);
-        Self { mol, rings }
+        Self {
+            mol,
+            rings,
+            accepting: false,
+        }
+    }
+
+    pub(super) fn in_acceptor(self, accepting: bool) -> Self {
+        Self { accepting, ..self }
     }
 
     pub(super) fn element(&self, atom: NodeIndex) -> u8 {
@@ -450,6 +530,9 @@ impl<'a> Additivity<'a> {
                     members.push(hetero);
                     match self.element(hetero) {
                         7 => Sub::Carbamoyl,
+                        8 if others.iter().any(|&n| self.mol.graph[n].formal_charge < 0) => {
+                            Sub::Carboxylate
+                        }
                         8 if self.heavy_degree(hetero) == 1 => Sub::Carboxyl,
                         8 | 16 => Sub::Ester,
                         9 | 17 | 35 | 53 => Sub::ChloroCarbonyl,
@@ -491,6 +574,8 @@ impl<'a> Additivity<'a> {
                     members.push(acyl);
                     members.extend(self.doubly_bonded_chalcogen(acyl));
                     Sub::Acyloxy
+                } else if others.is_empty() && self.mol.graph[at].formal_charge < 0 {
+                    Sub::Oxide
                 } else if others.is_empty() {
                     Sub::Hydroxyl
                 } else if others
@@ -527,6 +612,27 @@ impl<'a> Additivity<'a> {
 
     pub(super) fn sub(&self, from: NodeIndex, at: NodeIndex) -> Sub {
         self.classify(from, at, &mut Vec::new())
+    }
+
+    /// Whether `near` and `far` are cis on the double bond `a`–`b`; `None`
+    /// when neither the SMILES nor a ring fixes it.
+    pub(super) fn cis(
+        &self,
+        near: NodeIndex,
+        a: NodeIndex,
+        b: NodeIndex,
+        far: NodeIndex,
+    ) -> Option<bool> {
+        let marked =
+            crate::stereo::on_same_side(self.mol, near.index(), a.index(), b.index(), far.index());
+        marked.or_else(|| {
+            // In a ring of up to seven atoms the ring bonds are cis.
+            let ring = self
+                .rings
+                .iter()
+                .find(|r| r.len() <= 7 && r.contains(&a.index()) && r.contains(&b.index()))?;
+            Some(ring.contains(&near.index()) == ring.contains(&far.index()))
+        })
     }
 
     /// Substituents of `atom`, leaving out the atom `except`.
@@ -572,17 +678,32 @@ impl<'a> Additivity<'a> {
                 let shift = if hetero { 150.0 } else { 160.0 };
                 return prediction(shift, "imine_C", 0.60);
             }
+            let own = self.subs(c, partner);
+            let far = self.subs(partner, c);
+            // Corrections for two substituents on one end: −4.8 on that carbon
+            // and +2.5 on the other for carbon groups. Two donors (ketene
+            // acetals and aminals) saturate; derived from their parents.
+            let donor = |&(s, _): &(Sub, usize)| {
+                matches!(
+                    s,
+                    Sub::Hydroxyl
+                        | Sub::Alkoxy
+                        | Sub::Aryloxy
+                        | Sub::Acyloxy
+                        | Sub::Amino
+                        | Sub::Amido
+                )
+            };
+            let pair = |end: &[(Sub, usize)], carbon: f64, donors: f64| match end.len() {
+                2 if end.iter().all(donor) => donors,
+                2 => carbon,
+                _ => 0.0,
+            };
             let shift = 123.3
-                + self
-                    .subs(c, partner)
-                    .iter()
-                    .map(|&(s, h)| vinyl_c13(s, h)[0])
-                    .sum::<f64>()
-                + self
-                    .subs(partner, c)
-                    .iter()
-                    .map(|&(s, h)| vinyl_c13(s, h)[1])
-                    .sum::<f64>();
+                + own.iter().map(|&(s, h)| vinyl_c13(s, h)[0]).sum::<f64>()
+                + far.iter().map(|&(s, h)| vinyl_c13(s, h)[1]).sum::<f64>()
+                + pair(&own, -4.8, -17.0)
+                + pair(&far, 2.5, 15.0);
             return prediction(shift, "alkene_C", 0.65);
         }
         if self.mol.graph[c].hybridization == Hybridization::SP3 {
@@ -614,8 +735,33 @@ impl<'a> Additivity<'a> {
 
     fn carbonyl_carbon(&self, c: NodeIndex, oxo: NodeIndex) -> Prediction {
         if self.element(oxo) == 16 {
-            // C=S lies 30–45 ppm downfield of the matching C=O; no increments.
-            return prediction(205.0, "thiocarbonyl_C", 0.40);
+            // Parents: thiourea 182, thiocarbamate 189, dithiocarbamate 198,
+            // xanthate 214, trithiocarbonate 224, thioamide 201, thionoester
+            // 213, dithioester 227, thiobenzophenone 238.
+            let mut z: Vec<u8> = self
+                .heavy_neighbors(c)
+                .filter(|&n| n != oxo)
+                .map(|n| self.element(n))
+                .filter(|&z| z != 6)
+                .collect();
+            z.sort_unstable();
+            let ring = self.is_aromatic(c);
+            let shift = match z[..] {
+                [7, 7] if ring => 175.0,
+                [7, 7] => 182.0,
+                [7, 8] => 189.0,
+                [7, 16] if ring => 190.0,
+                [7, 16] => 198.0,
+                [8, 8] => 194.0,
+                [8, 16] => 214.0,
+                [16, 16] => 224.0,
+                [7] if ring => 180.0,
+                [7] => 201.0,
+                [8] => 213.0,
+                [16] => 227.0,
+                _ => 238.0,
+            };
+            return prediction(shift, "thiocarbonyl_C", 0.55);
         }
         let rest: Vec<NodeIndex> = self.heavy_neighbors(c).filter(|&n| n != oxo).collect();
         let (carbons, hetero): (Vec<NodeIndex>, Vec<NodeIndex>) =
@@ -647,11 +793,59 @@ impl<'a> Additivity<'a> {
             return match nitrogens {
                 0 => prediction(156.0, "carbonate_C=O", 0.70),
                 1 => prediction(157.5, "carbamate_C=O", 0.70),
-                _ => prediction(162.0, "urea_C=O", 0.65),
+                // Uracil 151.5; urea 161, phenylurea 156, hydantoin C2 157.
+                _ if self.is_aromatic(c) => prediction(151.0, "urea_C=O", 0.75),
+                _ => {
+                    let withdrawing = hetero
+                        .iter()
+                        .flat_map(|&n| self.heavy_neighbors(n).filter(|&a| a != c))
+                        .filter(|&a| self.is_aromatic(a) || self.is_carbonyl(a))
+                        .count() as f64;
+                    prediction(160.0 - 3.7 * withdrawing, "urea_C=O", 0.65)
+                }
             };
         }
         let Some(&x) = hetero.first() else {
-            let shift = 193.0 + carbon_side(6.5, 2.6, -0.8, -1.2);
+            let mut shift = 193.0 + carbon_side(6.5, 2.6, -0.8, -1.2);
+            if self.is_aromatic(c) {
+                // 4-Pyridone 176, chromone 178, acridone 177, xanthone 177.
+                return prediction(177.0, "ketone_C=O", 0.75);
+            }
+            for &n in &carbons {
+                // Acetyl cyanide, trifluoroacetone, 2-acetylfuran and -pyrrole.
+                shift += match self.sub(c, n) {
+                    Sub::Cyano => -26.0,
+                    Sub::Alkyl if self.count(n, 9) == 3 => -21.0,
+                    Sub::Aryl if self.count(n, 8) > 0 => -11.0,
+                    Sub::Aryl
+                        if self.count(n, 7) > 0
+                            && self.aromatic_ring(n).is_some_and(|r| r.len() == 5) =>
+                    {
+                        -9.0
+                    }
+                    _ => 0.0,
+                };
+            }
+            let conjugated = carbons
+                .iter()
+                .filter(|&&n| matches!(self.sub(c, n), Sub::Aryl | Sub::Vinyl))
+                .count();
+            if let Some(ring) = self
+                .rings
+                .iter()
+                .find(|r| r.len() == 6 && r.contains(&c.index()))
+            {
+                // p-Benzoquinone 187, anthraquinone 183, o-quinones 180.
+                let partner = Self::ring_positions(ring, c)
+                    .into_iter()
+                    .find(|&(a, d)| d > 0 && self.is_carbonyl(a))
+                    .map(|(_, d)| d);
+                match (partner, conjugated) {
+                    (Some(3), 2) => shift -= 6.0,
+                    (Some(1), 1) => shift -= 12.0,
+                    _ => {}
+                }
+            }
             return if self.hydrogens(c) > 0 {
                 prediction(shift, "aldehyde_C=O", 0.75)
             } else {
@@ -660,6 +854,10 @@ impl<'a> Additivity<'a> {
         };
         match self.element(x) {
             7 => {
+                if self.is_aromatic(c) {
+                    // 2-Pyridone 165, quinazolin-4-one 161, guanosine C6 157.
+                    return prediction(161.0, "amide_C=O", 0.72);
+                }
                 let n_side: f64 = self
                     .heavy_neighbors(x)
                     .filter(|&n| n != c)
@@ -671,6 +869,10 @@ impl<'a> Additivity<'a> {
             8 => {
                 let acid = 166.0 + carbon_side(12.0, 3.0, 5.0, 6.0);
                 match self.heavy_neighbors(x).find(|&n| n != c) {
+                    // Acetate 182.0 against acetic acid 177.2 in D₂O.
+                    None if self.mol.graph[x].formal_charge < 0 => {
+                        prediction(acid + 4.8, "carboxylate_C", 0.75)
+                    }
                     None => prediction(acid, "carboxylic_acid_C", 0.75),
                     // Derived from acetic anhydride.
                     Some(r) if self.is_carbonyl(r) => {
@@ -699,8 +901,38 @@ impl<'a> Additivity<'a> {
         }
     }
 
+    /// Number of neighbours of `atom` that are element `z`.
+    pub(super) fn count(&self, atom: NodeIndex, z: u8) -> usize {
+        self.heavy_neighbors(atom)
+            .filter(|&n| self.element(n) == z)
+            .count()
+    }
+
     /// sp³ carbon: −2.3 + Σ α, β, γ, δ increments + steric corrections.
     fn alkane_carbon(&self, c: NodeIndex) -> f64 {
+        if self.count(c, 9) == 3 {
+            if let Some(carrier) = self.heavy_neighbors(c).find(|&n| self.element(n) != 9) {
+                return trifluoromethyl_c13(self.sub(c, carrier));
+            }
+        }
+        if self.count(c, 9) == 2 && self.smallest_ring(c) != Some(3) {
+            // 2,2-Difluoropropane 124, 1,1-difluoroethane 117, difluorotoluene
+            // 115, difluoroacetic acid 107, inner CF₂ of perfluoroalkanes 111.
+            let base = if self.hydrogens(c) > 0 { 117.0 } else { 123.0 };
+            return base
+                + self
+                    .heavy_neighbors(c)
+                    .filter(|&n| self.element(n) != 9)
+                    .map(|n| match self.sub(c, n) {
+                        Sub::Alkyl if self.count(n, 9) >= 2 => -6.0,
+                        Sub::Alkyl => 0.0,
+                        Sub::Aryl | Sub::Vinyl => -2.0,
+                        Sub::Carboxyl | Sub::Carboxylate | Sub::Ester | Sub::Carbamoyl => -10.0,
+                        Sub::Formyl | Sub::Acyl | Sub::Alkynyl | Sub::Cyano => -8.0,
+                        _ => 0.0,
+                    })
+                    .sum::<f64>();
+        }
         let n = self.mol.graph.node_count();
         let mut seen = vec![false; n];
         let mut consumed = vec![false; n];
@@ -708,6 +940,12 @@ impl<'a> Additivity<'a> {
         let mut shift = -2.3;
         let mut geminal: Vec<f64> = Vec::new();
         let center = self.heavy_degree(c).clamp(1, 4) - 1;
+        // Several halogens on one carbon follow the geminal constants instead.
+        let single_heavy = [16, 17, 35, 53]
+            .iter()
+            .map(|&z| self.count(c, z))
+            .sum::<usize>()
+            == 1;
 
         let mut queue: VecDeque<(NodeIndex, NodeIndex, usize)> =
             self.heavy_neighbors(c).map(|a| (c, a, 0)).collect();
@@ -725,6 +963,9 @@ impl<'a> Additivity<'a> {
                 shift += alkane_c13(sub)[sphere];
                 terminal = matches!(sub, Sub::Aryl | Sub::Silyl | Sub::Other);
                 if sphere == 0 {
+                    if center >= 2 && single_heavy {
+                        shift += branched_alpha(sub, center == 3);
+                    }
                     geminal.extend(geminal_constant(sub));
                     let branched = matches!(
                         sub,
@@ -754,7 +995,10 @@ impl<'a> Additivity<'a> {
         for (i, a) in geminal.iter().enumerate() {
             shift += geminal[i + 1..].iter().map(|b| 0.5 * (a + b)).sum::<f64>();
         }
-        shift + self.smallest_ring(c).map_or(0.0, ring_correction_c13)
+        shift
+            + self
+                .smallest_ring(c)
+                .map_or(0.0, |size| ring_correction_c13(size, center))
     }
 
     /// The aromatic ring used for an atom: six-membered when it has one.
@@ -819,6 +1063,7 @@ impl<'a> Additivity<'a> {
         parents: [[f64; 2]; 3],
         azole: [f64; 3],
         azine: [f64; 3],
+        protonated: [f64; 3],
     ) -> f64 {
         let positions = Self::ring_positions(ring, atom);
         let donor = if ring.len() == 5 {
@@ -854,6 +1099,10 @@ impl<'a> Additivity<'a> {
             } else {
                 azine[distance - 1]
             };
+            // Pyridinium against pyridine, imidazolium against imidazole.
+            if self.mol.graph[a].formal_charge > 0 && self.count(a, 8) == 0 {
+                value += protonated[distance - 1] * if donor.is_some() { 0.6 } else { 1.0 };
+            }
         }
         value
     }
@@ -871,6 +1120,7 @@ impl<'a> Additivity<'a> {
             [[118.0, 107.7], [143.0, 109.9], [124.9, 126.4]],
             [18.0, 16.0, -2.0],
             [21.3, -4.8, 7.4],
+            [-7.8, 5.0, 12.4],
         );
         base + Self::ring_positions(ring, c)
             .into_iter()
@@ -890,8 +1140,8 @@ impl<'a> Additivity<'a> {
 
     // ─── ¹H ─────────────────────────────────────────────────────────────────
 
-    /// ¹H shift of the hydrogens on carbon `c`.
-    pub(super) fn proton_on_carbon(&self, c: NodeIndex) -> Prediction {
+    /// ¹H shift of the hydrogen `h` on carbon `c`.
+    pub(super) fn proton_on_carbon(&self, h: NodeIndex, c: NodeIndex) -> Prediction {
         if self.is_aromatic(c) {
             return prediction(self.aromatic_proton(c), "aromatic_C-H", 0.80);
         }
@@ -907,7 +1157,11 @@ impl<'a> Additivity<'a> {
         }
         if let Some(&partner) = self.bonded(c, BondOrder::Double).first() {
             if self.element(partner) == 7 {
-                return prediction(8.40, "imine_C-H", 0.60);
+                // Imines 8.4; aldoximes and aldehyde hydrazones 7.4–8.1.
+                let hetero = self
+                    .heavy_neighbors(partner)
+                    .any(|n| matches!(self.element(n), 7 | 8));
+                return prediction(if hetero { 7.7 } else { 8.40 }, "imine_C-H", 0.60);
             }
             let gem: f64 = self
                 .subs(c, partner)
@@ -915,11 +1169,15 @@ impl<'a> Additivity<'a> {
                 .map(|&(s, _)| vinyl_h1(s)[0])
                 .sum();
             let vicinal: f64 = self
-                .subs(partner, c)
-                .iter()
-                .map(|&(s, _)| {
-                    let [_, cis, trans] = vinyl_h1(s);
-                    0.5 * (cis + trans)
+                .heavy_neighbors(partner)
+                .filter(|&n| n != c)
+                .map(|n| {
+                    let [_, cis, trans] = vinyl_h1(self.sub(partner, n));
+                    match self.cis(h, c, partner, n) {
+                        Some(true) => cis,
+                        Some(false) => trans,
+                        None => 0.5 * (cis + trans),
+                    }
                 })
                 .sum();
             return prediction(5.25 + gem + vicinal, "alkene_C-H", 0.70);
@@ -960,6 +1218,7 @@ impl<'a> Additivity<'a> {
             [[6.71, 6.23], [7.42, 6.38], [7.31, 7.09]],
             [1.0, 0.85, 0.25],
             [1.25, -0.09, 0.28],
+            [0.35, 0.95, 1.05],
         );
         base + Self::ring_positions(ring, c)
             .into_iter()
@@ -978,18 +1237,183 @@ impl<'a> Additivity<'a> {
             .sum::<f64>()
     }
 
-    /// ¹H shift of an N–H next to a carbonyl, or `None` for other nitrogens.
-    pub(super) fn amide_proton(&self, n: NodeIndex) -> Option<Prediction> {
-        if !self.heavy_neighbors(n).any(|c| self.is_carbonyl(c)) {
-            return None;
-        }
-        let shift = if self.heavy_neighbors(n).any(|c| self.is_aromatic(c)) {
-            8.0
-        } else if self.hydrogens(n) > 1 {
-            5.5
-        } else {
-            6.0
+    /// ¹H shift of a hydrogen on O, N, S or another heteroatom.
+    ///
+    /// Each class has a value for a dilute solution in a solvent that accepts
+    /// no hydrogen bond (CDCl₃) and one for DMSO, where the proton is bound to
+    /// the solvent. Both are the usual textbook positions of the class.
+    pub(super) fn exchangeable_proton(&self, x: NodeIndex) -> Prediction {
+        let pick = |[free, bound]: [f64; 2], label: &str, confidence: f64| {
+            prediction(if self.accepting { bound } else { free }, label, confidence)
         };
-        Some(prediction(shift, "amide_N-H", 0.45))
+        match self.element(x) {
+            8 => self.hydroxyl_proton(x, pick),
+            7 => self.nitrogen_proton(x, pick),
+            16 => {
+                let aryl = self.heavy_neighbors(x).any(|a| self.is_aromatic(a));
+                pick(
+                    if aryl { [3.4, 5.3] } else { [1.6, 2.4] },
+                    "thiol_S-H",
+                    0.50,
+                )
+            }
+            // Hydrides: B–H and Si–H near 3.6, P–H near 4 (phosphite 6.8),
+            // Ge–H 3.7, Sn–H 4.7.
+            5 => prediction(3.0, "other_X-H", 0.30),
+            14 | 32 => prediction(3.9, "other_X-H", 0.40),
+            15 => {
+                let oxide = !self.bonded(x, BondOrder::Double).is_empty();
+                prediction(if oxide { 6.8 } else { 3.6 }, "other_X-H", 0.40)
+            }
+            50 => prediction(4.8, "other_X-H", 0.40),
+            _ => prediction(2.0, "other_X-H", 0.30),
+        }
+    }
+
+    /// Whether a neighbour of the unsaturated carbon `c` other than `from`
+    /// carries a C=O that can close a six-membered hydrogen-bond ring.
+    fn chelated(&self, c: NodeIndex, from: NodeIndex) -> bool {
+        let unsaturated =
+            |a: NodeIndex| self.is_aromatic(a) || !self.bonded(a, BondOrder::Double).is_empty();
+        self.heavy_neighbors(c)
+            .filter(|&a| a != from && self.element(a) == 6 && unsaturated(a))
+            .flat_map(|a| self.heavy_neighbors(a).filter(move |&b| b != c))
+            .any(|b| {
+                self.element(b) == 6
+                    && self
+                        .bonded(b, BondOrder::Double)
+                        .iter()
+                        .any(|&o| self.element(o) == 8)
+            })
+    }
+
+    fn hydroxyl_proton(
+        &self,
+        o: NodeIndex,
+        pick: impl Fn([f64; 2], &str, f64) -> Prediction,
+    ) -> Prediction {
+        let Some(carrier) = self.heavy_neighbors(o).next() else {
+            return pick([1.6, 3.3], "water_O-H", 0.70);
+        };
+        match self.element(carrier) {
+            6 if self.is_carbonyl(carrier) => pick([11.0, 12.5], "carboxylic_acid_O-H", 0.70),
+            6 if self.is_aromatic(carrier) => {
+                if self.chelated(carrier, o) {
+                    pick([11.8, 12.0], "phenol_O-H", 0.65)
+                } else {
+                    pick([5.5, 9.4], "phenol_O-H", 0.60)
+                }
+            }
+            6 if !self.bonded(carrier, BondOrder::Double).is_empty() => {
+                if self.chelated(carrier, o) {
+                    pick([14.0, 14.0], "enol_O-H", 0.45)
+                } else {
+                    pick([6.0, 9.0], "enol_O-H", 0.40)
+                }
+            }
+            7 => pick([8.5, 11.0], "hydroxylamine_O-H", 0.50),
+            8 => pick([8.0, 11.3], "hydroperoxide_O-H", 0.50),
+            5 => pick([5.5, 8.0], "boronic_acid_O-H", 0.50),
+            14 => pick([2.0, 6.0], "silanol_O-H", 0.45),
+            15 | 16 => pick([11.0, 11.5], "oxoacid_O-H", 0.45),
+            _ => pick([2.5, 4.6], "alcohol_O-H", 0.55),
+        }
+    }
+
+    fn nitrogen_proton(
+        &self,
+        n: NodeIndex,
+        pick: impl Fn([f64; 2], &str, f64) -> Prediction,
+    ) -> Prediction {
+        let neighbors: Vec<NodeIndex> = self.heavy_neighbors(n).collect();
+        let primary = self.hydrogens(n) > 1;
+        let count =
+            |test: &dyn Fn(NodeIndex) -> bool| neighbors.iter().filter(|&&a| test(a)).count();
+        let carbonyls = count(&|a| self.is_carbonyl(a));
+        let aryls = count(&|a| self.is_aromatic(a));
+        if self.is_aromatic(n) {
+            // Pyrrole and indole 8.1; azoles and lactam N–H 11–12.
+            let lactam = carbonyls > 0;
+            let azole = self.aromatic_ring(n).is_some_and(|r| {
+                r.iter()
+                    .filter(|&&a| self.element(NodeIndex::new(a)) == 7)
+                    .count()
+                    > 1
+            });
+            return if lactam {
+                pick([10.5, 11.5], "aromatic_N-H", 0.55)
+            } else if azole {
+                pick([10.5, 12.5], "aromatic_N-H", 0.55)
+            } else {
+                pick([8.2, 11.1], "aromatic_N-H", 0.60)
+            };
+        }
+        if carbonyls > 0 {
+            let hydrazide = neighbors.iter().any(|&a| self.element(a) == 7);
+            let carbamate = neighbors
+                .iter()
+                .any(|&a| self.is_carbonyl(a) && self.count(a, 8) == 2);
+            let values = if carbonyls > 1 {
+                [8.8, 11.0]
+            } else if hydrazide {
+                [8.5, 10.3]
+            } else if aryls > 0 {
+                [if carbamate { 6.7 } else { 7.8 }, 9.9]
+            } else if carbamate {
+                [4.9, 7.0]
+            } else if primary {
+                [5.8, 7.2]
+            } else {
+                [6.2, 8.1]
+            };
+            return pick(values, "amide_N-H", 0.50);
+        }
+        if self.mol.graph[n].formal_charge > 0 {
+            return pick([8.0, 8.2], "ammonium_N-H", 0.45);
+        }
+        if neighbors
+            .iter()
+            .any(|&a| self.element(a) == 16 && !self.bonded(a, BondOrder::Double).is_empty())
+        {
+            let values = match (primary, aryls > 0) {
+                (true, _) => [4.9, 7.3],
+                (_, true) => [6.9, 10.2],
+                _ => [5.0, 7.7],
+            };
+            return pick(values, "sulfonamide_N-H", 0.50);
+        }
+        if !self.bonded(n, BondOrder::Double).is_empty() {
+            return pick([9.0, 10.0], "imine_N-H", 0.35);
+        }
+        // N–H conjugated through C=C or C=N: enaminones, amidines, hydrazones.
+        let chelated = neighbors
+            .iter()
+            .any(|&a| self.element(a) == 6 && self.chelated(a, n));
+        let imidoyl = neighbors.iter().any(|&a| {
+            matches!(self.element(a), 6 | 7)
+                && !self.is_aromatic(a)
+                && self
+                    .bonded(a, BondOrder::Double)
+                    .iter()
+                    .any(|&b| matches!(self.element(b), 6 | 7))
+        });
+        let label = if primary {
+            "primary_amine_N-H"
+        } else {
+            "secondary_amine_N-H"
+        };
+        let values = match (primary, aryls) {
+            (true, _) if chelated => [6.2, 7.0],
+            (false, _) if chelated => [9.3, 9.5],
+            (true, _) if imidoyl => [4.8, 6.3],
+            (false, 0) if imidoyl => [5.5, 7.5],
+            (false, _) if imidoyl => [7.8, 9.9],
+            (true, 1..) => [3.7, 5.3],
+            (false, 2..) => [5.8, 8.3],
+            (false, 1) => [4.0, 5.8],
+            (true, _) => [1.5, 1.8],
+            _ => [2.0, 2.2],
+        };
+        pick(values, label, 0.45)
     }
 }

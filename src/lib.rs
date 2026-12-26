@@ -2627,11 +2627,36 @@ pub fn predict_nmr_shifts(smiles: &str) -> Result<nmr::NmrShiftResult, SciFormEr
     Ok(result)
 }
 
+/// Predict NMR chemical shifts for a stated solvent, pH and geometry.
+///
+/// See [`nmr::ShiftConditions`]. Its default gives the shifts of
+/// [`predict_nmr_shifts`].
+///
+/// # Errors
+///
+/// Returns `Err` if the SMILES string cannot be parsed, or for a non-finite pH
+/// or pKa, an atom index out of range, or positions that do not match the
+/// atoms.
+pub fn predict_nmr_shifts_with_conditions(
+    smiles: &str,
+    conditions: &nmr::ShiftConditions,
+) -> Result<nmr::NmrShiftResult, SciFormError> {
+    if smiles.trim().is_empty() {
+        return Err(SciFormError::parse(
+            "empty SMILES: at least one atom is required",
+        ));
+    }
+    let mol = graph::Molecule::from_smiles(smiles)?;
+    let result = nmr::predict_chemical_shifts_with_conditions(&mol, conditions)?;
+    validate_nmr_shift_result(&result, mol.graph.node_count())?;
+    Ok(result)
+}
+
 /// Predict NMR chemical shifts using an external HOSE database.
 ///
 /// The caller supplies a [`nmr::HoseDatabase`] loaded from an NMRShiftDB2,
-/// SDBS or equivalent export; matching ¹H/¹³C environments override the
-/// built-in additivity values.  The database data is not bundled.
+/// SDBS or equivalent export; matching environments of any nucleus override
+/// the built-in additivity values.  The database data is not bundled.
 ///
 /// # Errors
 ///

@@ -211,10 +211,45 @@ fn map_giao_result(result: sci_form_core::GiaoNmrResult) -> GiaoNmrResultPy {
     }
 }
 
+/// Predict the shifts of every NMR-active nucleus in the molecule.
+///
+/// Args:
+///     smiles: Molecule. Atom indices in the result follow it.
+///     solvent: "chloroform", "dmso" or "water" (or a name such as "DMSO-d6").
+///         Moves O-H, N-H and S-H protons.
+///     ph: pH of an aqueous sample; averages over the protonated forms and
+///         sets the solvent to water.
+///     pka: pKa by atom index, in place of the class values used with `ph`.
+///     coords: Flat coordinates in Å of every atom, hydrogens included. Adds
+///         ring currents and axial/equatorial positions of that conformer.
 #[pyfunction]
-fn predict_nmr_shifts(smiles: &str) -> PyResult<NmrShiftResultPy> {
+#[pyo3(signature = (smiles, solvent="chloroform", ph=None, pka=None, coords=None))]
+fn predict_nmr_shifts(
+    smiles: &str,
+    solvent: &str,
+    ph: Option<f64>,
+    pka: Option<std::collections::BTreeMap<usize, f64>>,
+    coords: Option<Vec<f64>>,
+) -> PyResult<NmrShiftResultPy> {
     crate::errors::warn_dropped_fragments(smiles)?;
-    sci_form_core::predict_nmr_shifts(smiles)
+    let positions = match coords {
+        Some(coords) if !coords.len().is_multiple_of(3) => {
+            return Err(crate::errors::value_error(format!(
+                "Invalid 'coords' length {}. Expected a multiple of 3 (x, y, z triplets).",
+                coords.len()
+            )))
+        }
+        Some(coords) => Some(coords.as_chunks::<3>().0.to_vec()),
+        None => None,
+    };
+    let conditions = sci_form_core::nmr::ShiftConditions {
+        solvent: sci_form_core::nmr::NmrSolvent::parse(solvent)
+            .map_err(crate::errors::core_error)?,
+        ph,
+        pka: pka.unwrap_or_default().into_iter().collect(),
+        positions,
+    };
+    sci_form_core::predict_nmr_shifts_with_conditions(smiles, &conditions)
         .map(|r| NmrShiftResultPy {
             h_shifts: map_shifts(&r.h_shifts),
             c_shifts: map_shifts(&r.c_shifts),
@@ -229,7 +264,13 @@ fn predict_nmr_shifts(smiles: &str) -> PyResult<NmrShiftResultPy> {
             other_shifts: map_shift_series(&r.other_shifts),
             notes: r.notes,
         })
-        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
+        .map_err(|e| {
+            if e.is_validation() {
+                crate::errors::core_error(e)
+            } else {
+                crate::errors::smiles_or_engine_error(e, smiles)
+            }
+        })
 }
 
 #[pyfunction]
