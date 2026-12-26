@@ -58,6 +58,12 @@ let spectrum = compute_stda_with_basis(
 | `compute_stda_with_basis` | atomic charges | mean 1.15 eV, maximum 2.35 |
 | `compute_stda` | the same, without the elements: hardness of carbon | mean 2.10 eV, maximum 5.81 |
 | `compute_stda_with_exchange` | exact, O(N⁵) | 3·10⁻⁶ eV |
+| CIS of `compute_hf3c` | exact, every orbital, exact dipoles | 3·10⁻⁶ eV |
+
+**For accurate energies use CIS**, which is the Tamm-Dancoff approximation on a Hartree-Fock
+reference without the charge model. It is available everywhere: `n_cis_states` of `compute_hf3c`
+in Python and WASM, `hf::cis::compute_cis_with_ao_dipoles` in Rust. sTDA is only worth its error
+when the SCF does not provide the two-electron integrals.
 
 These errors are those of the integrals. STO-3G orbitals add their own: absolute energies are several eV
 above experiment.

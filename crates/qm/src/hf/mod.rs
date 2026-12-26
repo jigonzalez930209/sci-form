@@ -17,6 +17,7 @@ pub mod basis;
 pub mod cis;
 pub mod cisd;
 pub mod d3;
+mod davidson;
 pub mod fock;
 pub mod gcp;
 pub mod integrals;
@@ -37,3 +38,15 @@ pub use cisd::{compute_cisd, CisdExcitation, CisdResult};
 pub use scf_trait::{
     HfScfSolver, Pm3ScfSolver, ScfConvergenceConfig, ScfOutput, ScfSolver, XtbScfSolver,
 };
+
+/// `f` of every index below `n`, in order, on every core when possible.
+#[cfg(feature = "parallel")]
+fn map_indices<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
+    use rayon::prelude::*;
+    (0..n).into_par_iter().map(f).collect()
+}
+
+#[cfg(not(feature = "parallel"))]
+fn map_indices<T>(n: usize, f: impl Fn(usize) -> T) -> Vec<T> {
+    (0..n).map(f).collect()
+}

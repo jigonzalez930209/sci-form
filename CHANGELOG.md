@@ -39,6 +39,9 @@ removed. The numbers listed below change because the old ones were wrong.
 - CISD calculates only the requested states and never stores its matrix. Methanol takes less than a
   second instead of 45, with the same energies. The limit goes from 5000 to 200 000 determinants, so
   formamide, acetone and benzene get CISD (`approximation: "full"`) instead of CIS + MP2.
+- Hartree-Fock (HF-3c) and its CIS states are several times faster, with the same results: the Fock
+  matrix and the integral transformation use the symmetry of the integrals and every core, and CIS finds
+  only the requested states.
 - Raman, VCD and ROA use GFN2-xTB normal modes, and evaluate the polarizability and the moments at
   the minimum those modes belong to. They took UFF modes of a relaxed geometry and used them on the
   geometry of the caller. Against measured fundamentals the mean error of the positions goes from 82
@@ -51,7 +54,7 @@ removed. The numbers listed below change because the old ones were wrong.
   results. For ethanol, HF-3c takes 0.05 seconds instead of 7 and PBE0 1.2 instead of 7.
 - `compute_empirical_pka` uses the Hammett and Taft equations of each class instead of the Gasteiger
   charge, which hardly changed: every carboxylic acid was 5.46. The mean error goes from 1.4 to 1.9
-  units, depending on the class, to 0.05 to 0.43. Trifluoroacetic acid: 5.45 to 0.34 (measured 0.52).
+  units, depending on the class, to 0.05 to 0.26. Trifluoroacetic acid: 5.45 to 0.34 (measured 0.52).
   Tertiary anilines, amidines, guanidines, phosphorus, boron and sulfonic acids are new sites;
   sulfonamides are no longer bases.
 - The `xtb` method of `compute_pka` and `compute_redox_potential` accepts ions and relaxes every

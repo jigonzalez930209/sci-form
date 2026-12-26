@@ -581,6 +581,7 @@ mod f77_stda {
         mo_energy: Vec<f64>,
         /// PySCF TDA and TDHF with every orbital.
         tda_ev: Vec<f64>,
+        tda_oscillator: Vec<f64>,
         tdhf_ev: Vec<f64>,
         /// TDA in the orbital window of `StdaConfig`, exact integrals.
         tda_active_ev: Vec<f64>,
@@ -651,8 +652,10 @@ mod f77_stda {
             ("stda_vs_pyscf_tda_fullspace_max_abs_ev", CROSS_EV),
             ("stda_vs_pyscf_tdhf_max_abs_ev", CROSS_EV),
             ("stda_exchange_vs_pyscf_tda_max_abs_ev", PARITY_EV),
+            ("cis_vs_pyscf_tda_fullspace_max_abs_ev", PARITY_EV),
+            ("cis_vs_pyscf_tda_total_oscillator_max_abs", PARITY_OSC),
         ];
-        let mut worst = [0.0f64; 8];
+        let mut worst = [0.0f64; 10];
 
         for case in &fixture.cases {
             let positions: Vec<[f64; 3]> = case.coords.as_chunks::<3>().0.to_vec();
@@ -676,6 +679,31 @@ mod f77_stda {
             let tda =
                 compute_stda_with_exchange(&scf, &basis.function_to_atom, bohr, &config, &eris);
 
+            let cis = sci_form::hf::cis::compute_cis_with_ao_dipoles(
+                &result.orbital_energies,
+                &result.mo_coefficients,
+                &sci_form::hf::integrals::compute_eris(&sci_form::hf::basis::build_sto3g_basis(
+                    &case.elements,
+                    &positions,
+                )),
+                basis.n_basis,
+                scf.n_electrons / 2,
+                fixture.config.n_roots,
+                &sci_form::scf::dipole_matrix::dipole_matrices(&basis, [0.0; 3]),
+            );
+            let cis_ev: Vec<f64> = cis.excitations.iter().map(|e| e.energy_ev).collect();
+            // The last root can be one of a degenerate pair whose other half is not there.
+            let cis_total: f64 = (0..cis_ev.len())
+                .filter(|&k| (cis_ev[k] - cis_ev[cis_ev.len() - 1]).abs() > 1e-3)
+                .map(|k| {
+                    (
+                        cis.excitations[k].oscillator_strength,
+                        case.tda_oscillator[k],
+                    )
+                })
+                .map(|(ours, reference)| ours - reference)
+                .sum();
+
             // Degenerate roots share their strength arbitrarily, their sum is fixed.
             let total = |values: &[f64]| values.iter().sum::<f64>();
             let errors = [
@@ -687,6 +715,8 @@ mod f77_stda {
                 deviation(&ev, &case.tda_ev),
                 deviation(&ev, &case.tdhf_ev),
                 max_abs_diff(&energies(&tda), &case.tda_active_ev),
+                max_abs_diff(&cis_ev, &case.tda_ev),
+                cis_total.abs(),
             ];
             println!("F77 {}: {errors:.3?}", case.name);
             for (worst, error) in worst.iter_mut().zip(errors) {

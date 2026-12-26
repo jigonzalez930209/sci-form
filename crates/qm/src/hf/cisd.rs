@@ -30,8 +30,10 @@
 //! CIS eigenvalue of the previous version. Validated against PySCF
 //! `ci.cisd.CISD` (gate F41, `pyscf_tda.json::cisd_correlation_hartree`).
 
+use super::davidson::{davidson, sorted_eigen, DENSE_SIZE};
+use super::map_indices;
 use super::mo_transform::{ao_to_mo_transform, MoIntegrals};
-use nalgebra::{DMatrix, DMatrixView, DVector, SymmetricEigen};
+use nalgebra::{DMatrix, DVector};
 use serde::{Deserialize, Serialize};
 
 /// CISD excitation.
@@ -82,9 +84,6 @@ const MAX_ITERATIVE_SIZE: usize = 5_000_000;
 /// Largest space for which a complete diagonalisation is affordable, when too
 /// many states are requested for the iterative one.
 const MAX_DENSE_DETERMINANTS: usize = 5000;
-
-/// Spaces up to this size are diagonalised completely.
-const DENSE_DETERMINANTS: usize = 300;
 
 /// Occupation of one determinant: alpha and beta spin-orbital bitmasks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -232,45 +231,6 @@ fn build_space(n_basis: usize, n_occupied: usize) -> Vec<Determinant> {
         }
     }
     space
-}
-
-/// `f(0), f(1), …, f(n - 1)`, on every core when the `parallel` feature is on.
-#[cfg(feature = "parallel")]
-fn map_indices<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
-    use rayon::prelude::*;
-    (0..n).into_par_iter().map(f).collect()
-}
-
-#[cfg(not(feature = "parallel"))]
-fn map_indices<T>(n: usize, f: impl Fn(usize) -> T) -> Vec<T> {
-    (0..n).map(f).collect()
-}
-
-/// Rows of each part of a product of tall matrices, on every core when possible.
-const PART: usize = 4096;
-
-/// `aᵀ b` for matrices with many rows.
-fn tall_tr_mul(a: DMatrixView<f64>, b: DMatrixView<f64>) -> DMatrix<f64> {
-    map_indices(a.nrows().div_ceil(PART), |part| {
-        let start = part * PART;
-        let rows = PART.min(a.nrows() - start);
-        a.rows(start, rows).tr_mul(&b.rows(start, rows))
-    })
-    .into_iter()
-    .sum()
-}
-
-/// `a b` for `a` with many rows.
-fn tall_mul(a: DMatrixView<f64>, b: &DMatrix<f64>) -> DMatrix<f64> {
-    let parts = map_indices(a.nrows().div_ceil(PART), |part| {
-        let start = part * PART;
-        a.rows(start, PART.min(a.nrows() - start)) * b
-    });
-    let mut out = DMatrix::zeros(a.nrows(), b.ncols());
-    for (part, block) in parts.iter().enumerate() {
-        out.rows_mut(part * PART, block.nrows()).copy_from(block);
-    }
-    out
 }
 
 /// CI coefficients by excitation: `ia` stands for `i * n_virtual + a`.
@@ -658,11 +618,16 @@ impl Hamiltonian {
     /// The `count` lowest eigenvalues in ascending order, with their eigenvectors as columns.
     /// `None` if they need the complete diagonalisation of a matrix too large for it.
     fn lowest_eigenpairs(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
-        if self.len() > DENSE_DETERMINANTS
+        if self.len() > DENSE_SIZE
             && count <= self.len() / 20
             && self.len() * (count + 5) <= MAX_ITERATIVE_SIZE
         {
-            if let Some(pairs) = self.davidson(count) {
+            if let Some(pairs) = davidson(
+                &self.diagonal,
+                |some| self.submatrix(some),
+                |x| self.multiply(x),
+                count,
+            ) {
                 return Some(pairs);
             }
         }
@@ -673,133 +638,6 @@ impl Hamiltonian {
         let (values, vectors) = sorted_eigen(self.submatrix(&everything));
         Some((values[..count].to_vec(), vectors.columns(0, count).into()))
     }
-
-    /// Block Davidson iteration; `None` if it does not converge.
-    ///
-    /// It starts from the exact eigenvectors in the space of the determinants of lowest
-    /// energy, so that every symmetry and spin with a low state is present, and follows
-    /// some more states than asked so that none is skipped.
-    fn davidson(&self, count: usize) -> Option<(Vec<f64>, DMatrix<f64>)> {
-        // The error of an eigenvalue is about the square of its residual.
-        const TOLERANCE: f64 = 1e-7;
-        const TOLERANCE_OF_THE_REST: f64 = 1e-4;
-        const MAX_ITERATIONS: usize = 100;
-        let n = self.len();
-        let followed = count + 5;
-
-        let mut lowest: Vec<usize> = (0..n).collect();
-        lowest.sort_by(|&a, &b| self.diagonal[a].total_cmp(&self.diagonal[b]));
-        let model_size = DENSE_DETERMINANTS.max(2 * followed).min(n);
-        lowest.truncate(model_size);
-        let (_, start) = sorted_eigen(self.submatrix(&lowest));
-        // The trial vectors and their products with the matrix are the first `size` columns.
-        let capacity = 13 * followed;
-        let mut basis = DMatrix::zeros(n, capacity);
-        let mut images = DMatrix::zeros(n, capacity);
-        let mut projected = DMatrix::zeros(capacity, capacity);
-        for state in 0..followed {
-            for (k, &det) in lowest.iter().enumerate() {
-                basis[(det, state)] = start[(k, state)];
-            }
-        }
-        let mut done = 0;
-        let mut size = followed;
-
-        for _ in 0..MAX_ITERATIONS {
-            let new = map_indices(size - done, |k| {
-                self.multiply(basis.column(done + k).as_slice())
-            });
-            for (k, image) in new.iter().enumerate() {
-                images.set_column(done + k, image);
-            }
-            let block = tall_tr_mul(basis.columns(0, size), images.columns(done, size - done));
-            for row in 0..size {
-                for column in done..size {
-                    projected[(row, column)] = block[(row, column - done)];
-                    projected[(column, row)] = block[(row, column - done)];
-                }
-            }
-
-            let (values, rotation) = sorted_eigen(projected.view((0, 0), (size, size)).into());
-            let rotation = rotation.columns(0, followed).into_owned();
-            let states = tall_mul(basis.columns(0, size), &rotation);
-            let state_images = tall_mul(images.columns(0, size), &rotation);
-            let mut residuals = state_images.clone();
-            for (k, mut residual) in residuals.column_iter_mut().enumerate() {
-                residual.axpy(-values[k], &states.column(k), 1.0);
-            }
-            let open: Vec<usize> = (0..followed)
-                .filter(|&k| {
-                    let tolerance = if k < count {
-                        TOLERANCE
-                    } else {
-                        TOLERANCE_OF_THE_REST
-                    };
-                    residuals.column(k).norm() >= tolerance
-                })
-                .collect();
-            if open.is_empty() {
-                return Some((
-                    values[..count].to_vec(),
-                    states.columns(0, count).into_owned(),
-                ));
-            }
-            if size + followed > 12 * followed {
-                basis.columns_mut(0, followed).copy_from(&states);
-                images.columns_mut(0, followed).copy_from(&state_images);
-                projected.fill(0.0);
-                for k in 0..followed {
-                    projected[(k, k)] = values[k];
-                }
-                size = followed;
-            }
-            done = size;
-
-            let mut corrections = residuals.select_columns(&open);
-            for (mut correction, &k) in corrections.column_iter_mut().zip(&open) {
-                for (element, &diagonal) in correction.iter_mut().zip(&self.diagonal) {
-                    let gap = values[k] - diagonal;
-                    *element /= if gap.abs() < 1e-3 {
-                        1e-3_f64.copysign(gap)
-                    } else {
-                        gap
-                    };
-                }
-                correction.normalize_mut();
-            }
-            for _ in 0..2 {
-                let known = basis.columns(0, size);
-                let overlap = tall_tr_mul(known, corrections.columns(0, open.len()));
-                corrections -= tall_mul(known, &overlap);
-            }
-            for correction in corrections.column_iter() {
-                let mut new = correction.into_owned();
-                for _ in 0..2 {
-                    // Only the vectors added in this iteration are not orthogonal yet.
-                    let added = basis.columns(done, size - done);
-                    new -= added * added.tr_mul(&new);
-                }
-                let norm = new.norm();
-                if norm > 1e-8 {
-                    basis.set_column(size, &(new / norm));
-                    size += 1;
-                }
-            }
-            if size == done {
-                return None;
-            }
-        }
-        None
-    }
-}
-
-/// All eigenvalues in ascending order, with their eigenvectors as columns.
-fn sorted_eigen(matrix: DMatrix<f64>) -> (Vec<f64>, DMatrix<f64>) {
-    let eigen = SymmetricEigen::new(matrix);
-    let mut order: Vec<usize> = (0..eigen.eigenvalues.len()).collect();
-    order.sort_by(|&a, &b| eigen.eigenvalues[a].total_cmp(&eigen.eigenvalues[b]));
-    let values = order.iter().map(|&k| eigen.eigenvalues[k]).collect();
-    (values, eigen.eigenvectors.select_columns(&order))
 }
 
 /// Compute CISD energies from converged SCF data.
@@ -1318,8 +1156,10 @@ mod tests {
                 n,
                 occupied,
             );
-            assert!(h.len() > DENSE_DETERMINANTS);
-            let (values, vectors) = h.davidson(12).expect("converges");
+            assert!(h.len() > DENSE_SIZE);
+            let (values, vectors) =
+                davidson(&h.diagonal, |some| h.submatrix(some), |x| h.multiply(x), 12)
+                    .expect("converges");
             // The Slater-Condon elements and the contractions are the same matrix.
             let everything: Vec<usize> = (0..h.len()).collect();
             let matrix = h.submatrix(&everything);

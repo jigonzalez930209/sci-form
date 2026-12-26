@@ -312,23 +312,32 @@ def run() -> Report:
         overlap = np.asarray(mf.get_ovlp())
         nao = mol.nao_nr()
 
-        # --- PySCF references (full active space) -------------------------
+        # --- PySCF references (every orbital) -----------------------------
+        # The Davidson iteration of PySCF misses roots if it follows only the
+        # requested ones (the third state of benzene, for example).
+        n_followed = N_ROOTS + 8
         td = tdscf.TDA(mf)
-        td.nstates = N_ROOTS
+        td.nstates = n_followed
         td.kernel()
-        tda_ev = [float(e) * HARTREE2EV for e in td.e]
-        tda_osc = [float(x) for x in td.oscillator_strength()]
+        tda_ev = [float(e) * HARTREE2EV for e in td.e[:N_ROOTS]]
+        tda_osc = [float(x) for x in td.oscillator_strength()[:N_ROOTS]]
 
         tdhf = tdscf.TDHF(mf)
-        tdhf.nstates = N_ROOTS
+        tdhf.nstates = n_followed
         tdhf.kernel()
-        tdhf_ev = [float(e) * HARTREE2EV for e in tdhf.e]
-        tdhf_osc = [float(x) for x in tdhf.oscillator_strength()]
+        tdhf_ev = [float(e) * HARTREE2EV for e in tdhf.e[:N_ROOTS]]
+        tdhf_osc = [float(x) for x in tdhf.oscillator_strength()[:N_ROOTS]]
 
         # --- active space (sci-form's window selection) -------------------
         occ_idx, virt_idx = select_active_space(mol, mo_energy)
         mo_eri = ao2mo.full(mol, coeff, compact=False).reshape(nao, nao, nao, nao)
         dipoles = np.einsum("xij,ip,jq->pqx", mol.intor("int1e_r"), coeff, coeff)
+        occupied, virtual = list(range(mol.nelectron // 2)), list(range(mol.nelectron // 2, nao))
+        complete, _ = solve(
+            tda_matrix(mo_eri, mo_energy, occupied, virtual),
+            dipoles[occupied][:, virtual].reshape(-1, 3),
+        )
+        assert np.allclose(complete, tda_ev, atol=1e-4, rtol=0), case["name"]
         dipoles = dipoles[occ_idx][:, virt_idx].reshape(-1, 3)
         tda_act_ev, tda_act_osc = solve(
             tda_matrix(mo_eri, mo_energy, occ_idx, virt_idx),

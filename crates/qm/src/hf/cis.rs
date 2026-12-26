@@ -7,8 +7,9 @@
 //! $$H^{CIS}_{ia,jb} = \delta_{ij}\delta_{ab}(\varepsilon_a - \varepsilon_i)
 //!   + (ia|jb) - (ij|ab)$$
 
+use super::davidson::{davidson, sorted_eigen, DENSE_SIZE};
 use super::mo_transform::ao_to_mo_transform;
-use nalgebra::{DMatrix, SymmetricEigen};
+use nalgebra::{DMatrix, DVectorView};
 use serde::{Deserialize, Serialize};
 
 /// A single electronic excitation.
@@ -181,16 +182,19 @@ fn compute_cis_inner(
         }
     }
 
-    // Diagonalize CIS Hamiltonian
-    let eigen = SymmetricEigen::new(h_cis);
-
-    // Sort and collect excitations
-    let mut indices: Vec<usize> = (0..n_singles).collect();
-    indices.sort_by(|&a, &b| {
-        eigen.eigenvalues[a]
-            .partial_cmp(&eigen.eigenvalues[b])
-            .unwrap_or(std::cmp::Ordering::Equal)
-    });
+    // Only the requested states, unless they are many or the matrix is small.
+    let n_out = n_states.min(n_singles);
+    let iterative = (n_singles > DENSE_SIZE && n_out <= n_singles / 20)
+        .then(|| {
+            davidson(
+                h_cis.diagonal().as_slice(),
+                |some| h_cis.select_rows(some).select_columns(some),
+                |x| &h_cis * DVectorView::from_slice(x, x.len()),
+                n_out,
+            )
+        })
+        .flatten();
+    let (eigenvalues, eigenvectors) = iterative.unwrap_or_else(|| sorted_eigen(h_cis));
 
     // C^T S C = 1 gives S C = C^-T, so the overlap needs no extra argument.
     let sc = positions_bohr
@@ -198,11 +202,9 @@ fn compute_cis_inner(
         .and_then(|_| coefficients.clone().try_inverse())
         .map(|inverse| inverse.transpose());
 
-    let n_out = n_states.min(n_singles);
     let mut excitations = Vec::with_capacity(n_out);
 
-    for &idx in indices.iter().take(n_out) {
-        let energy = eigen.eigenvalues[idx];
+    for (idx, &energy) in eigenvalues.iter().take(n_out).enumerate() {
         if energy <= 0.0 {
             continue;
         }
@@ -211,7 +213,7 @@ fn compute_cis_inner(
         let wavelength_nm = 1239.84193 / energy_ev;
 
         // Find dominant transition
-        let col = eigen.eigenvectors.column(idx);
+        let col = eigenvectors.column(idx);
         let (dom_idx, _) = col
             .iter()
             .enumerate()
