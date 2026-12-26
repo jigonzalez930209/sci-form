@@ -69,6 +69,10 @@ removed. The numbers listed below change because the old ones were wrong.
   small molecule now varies by about 100 K between frames, as it should. The parameters are the same.
 - `constrain_hydrogens` keeps the bonds to hydrogen rigid and allows time steps of 2 fs (Python and
   WASM argument; `compute_md_trajectory_with_options` in Rust).
+- A CIF can be read with every atom of its unit cell, generated from the symmetry in the file:
+  `parse_cif_expanded` in Rust, `expand_symmetry` in Python and WASM, `--expand-symmetry` in the CLI.
+- The CIF reader accepts elements beyond bismuth, deuterium, tabs and double quotes, and ignores
+  other files embedded as text fields.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.

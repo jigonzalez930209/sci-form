@@ -1248,6 +1248,9 @@ pub enum Commands {
     ParseCif {
         /// Path to the CIF file ("-" reads standard input)
         path: String,
+        /// Generate every atom of the unit cell from the symmetry in the file
+        #[arg(long)]
+        expand_symmetry: bool,
     },
     /// Write a JSON crystal structure as a CIF file
     WriteCif {

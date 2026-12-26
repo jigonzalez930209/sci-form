@@ -4,7 +4,7 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (128)
+## Rust root functions (129)
 
 ```text
 analyze_graph_features
@@ -114,6 +114,7 @@ neb_backend_energy_and_gradient
 neb_backend_energy_kcal
 parse
 parse_cif
+parse_cif_expanded
 predict_ensemble
 predict_ensemble_from_smiles
 predict_ml_properties

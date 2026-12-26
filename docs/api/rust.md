@@ -1630,6 +1630,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::neb_backend_energy_kcal` | Compute single-point energy (kcal/mol) with any NEB-capable backend. |
 | `sci_form::parse` | Parse a SMILES string and return molecular structure (no 3D generation). |
 | `sci_form::parse_cif` | Parse a CIF (Crystallographic Information File) string into a crystal structure. |
+| `sci_form::parse_cif_expanded` | The same with every atom of the unit cell, generated from the symmetry of the file. |
 | `sci_form::predict_ensemble` | Predict molecular properties using ensemble ML models. |
 | `sci_form::predict_ensemble_from_smiles` | Predict molecular properties using ensemble ML models, from a SMILES. |
 | `sci_form::predict_ml_properties` | Predict molecular properties using ML proxy models. |

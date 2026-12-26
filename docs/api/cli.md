@@ -1480,6 +1480,7 @@ reads standard input.
 
 ```
 sci-form parse-cif structure.cif      # CIF  -> JSON
+sci-form parse-cif --expand-symmetry structure.cif   # every atom of the unit cell
 sci-form write-cif structure.json     # JSON -> CIF
 ```
 

@@ -4,10 +4,15 @@
 //! - Cell parameters (`_cell_length_a`, `_cell_angle_alpha`, etc.)
 //! - Space group (`_symmetry_space_group_name_H-M`, `_symmetry_Int_Tables_number`)
 //! - Atom sites (`_atom_site_label`, `_atom_site_fract_x/y/z`, `_atom_site_type_symbol`)
+//! - Symmetry operations (`_space_group_symop_operation_xyz`, `_symmetry_equiv_pos_as_xyz`),
+//!   applied by [`parse_cif_expanded`]
 
 use serde::{Deserialize, Serialize};
 
+use sci_form_core::io::element_from_symbol;
+
 use super::cell::{CellParameters, UnitCell};
+use super::space_groups::{all_space_groups, space_group_by_number, SymmetryOp};
 
 /// A parsed CIF crystal structure.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,6 +55,9 @@ pub struct CifAtomSite {
 /// Handles standard CIF 1.1 tags for cell parameters, space group, and atom sites.
 /// Numbers with uncertainty notation (e.g., "5.640(1)") are stripped of the parenthetical.
 ///
+/// The atom sites are those listed in the file, usually only the symmetry-independent
+/// ones; [`parse_cif_expanded`] gives the content of the whole cell.
+///
 /// The cell lengths are in Å and the cell angles in degrees; the atom sites
 /// carry fractional (dimensionless) coordinates.
 ///
@@ -58,6 +66,222 @@ pub struct CifAtomSite {
 /// Returns `Err` when the CIF text cannot be parsed, when the cell parameters
 /// are missing or inconsistent, or when the atom-site loop is malformed.
 pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
+    parse(input).map(|(structure, _)| structure)
+}
+
+/// Images of a site closer than this (Å) are the same atom on a special position.
+const SAME_SITE_ANGSTROM: f64 = 0.05;
+
+/// Parse a CIF and generate every atom of the unit cell from its symmetry.
+///
+/// The operations are those listed in the file. If it lists none, they come from the
+/// Hermann-Mauguin symbol, provided that it names one setting without ambiguity.
+///
+/// The first image of a site keeps its label; the others get `_2`, `_3`…
+/// A file that already lists the whole cell is returned without duplicates.
+///
+/// # Errors
+///
+/// Those of [`parse_cif`], and also when the symmetry is missing, ambiguous, malformed
+/// or incompatible with the cell.
+pub fn parse_cif_expanded(input: &str) -> Result<CifStructure, String> {
+    let (mut structure, listed) = parse(input)?;
+    let operations = if listed.is_empty() {
+        operations_from_symbol(&structure)?
+    } else {
+        listed
+            .iter()
+            .map(|text| parse_symmetry_operation(text))
+            .collect::<Result<_, _>>()?
+    };
+    check_operations_fit_cell(&operations, &structure.cell)?;
+
+    let cell = &structure.cell;
+    let coincide = |p: [f64; 3], q: [f64; 3]| {
+        let delta = [0, 1, 2].map(|k| p[k] - q[k] - (p[k] - q[k]).round());
+        let d = cell.frac_to_cart(delta);
+        d.iter().map(|x| x * x).sum::<f64>().sqrt() < SAME_SITE_ANGSTROM
+    };
+    let position = |site: &CifAtomSite| [site.frac_x, site.frac_y, site.frac_z];
+
+    let mut labels: std::collections::HashSet<String> = structure
+        .atom_sites
+        .iter()
+        .map(|site| site.label.clone())
+        .collect();
+    let mut atoms: Vec<CifAtomSite> = Vec::new();
+    for site in &structure.atom_sites {
+        let origin = position(site);
+        // An equivalent atom listed before already generated this one. Two sites that
+        // share a position with occupancies of up to 1 in total are both real.
+        if atoms.iter().any(|other| {
+            other.atomic_number == site.atomic_number
+                && other.occupancy + site.occupancy > 1.0 + 1e-3
+                && coincide(position(other), origin)
+        }) {
+            continue;
+        }
+        let mut images = vec![origin];
+        for operation in &operations {
+            let image = UnitCell::wrap_frac(operation.apply(&origin));
+            if !images.iter().any(|&other| coincide(image, other)) {
+                images.push(image);
+            }
+        }
+        let mut suffix = 1;
+        for (index, [x, y, z]) in images.into_iter().enumerate() {
+            let mut label = site.label.clone();
+            while index > 0 && !labels.insert(label.clone()) {
+                suffix += 1;
+                label = format!("{}_{suffix}", site.label);
+            }
+            atoms.push(CifAtomSite {
+                label,
+                frac_x: x,
+                frac_y: y,
+                frac_z: z,
+                ..site.clone()
+            });
+        }
+    }
+    structure.atom_sites = atoms;
+    structure.validate()?;
+    Ok(structure)
+}
+
+/// Read one operation such as `-x+1/2, y, x-z`.
+fn parse_symmetry_operation(text: &str) -> Result<SymmetryOp, String> {
+    let invalid = || format!("invalid symmetry operation '{text}'");
+    let clean: String = text
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .map(|c| c.to_ascii_lowercase())
+        .collect();
+    let rows: Vec<&str> = clean.split(',').collect();
+    if rows.len() != 3 {
+        return Err(invalid());
+    }
+    let mut operation = SymmetryOp {
+        rotation: [[0; 3]; 3],
+        translation: [0.0; 3],
+    };
+    for (k, row) in rows.iter().enumerate() {
+        // Put a separator before each sign, so that every term carries its own.
+        let terms = row.replace('+', " +").replace('-', " -");
+        if terms.trim().is_empty() {
+            return Err(invalid());
+        }
+        for term in terms.split_whitespace() {
+            let (sign, body) = match term.strip_prefix('-') {
+                Some(body) => (-1, body),
+                None => (1, term.strip_prefix('+').unwrap_or(term)),
+            };
+            if let Some(axis) = ["x", "y", "z"].iter().position(|name| *name == body) {
+                operation.rotation[k][axis] += sign;
+                continue;
+            }
+            let number = |s: &str| s.parse::<f64>().ok().filter(|v| v.is_finite());
+            let value = match body.split_once('/') {
+                Some((top, bottom)) => number(top)
+                    .zip(number(bottom).filter(|v| *v != 0.0))
+                    .map(|(t, b)| t / b),
+                None => number(body),
+            }
+            .ok_or_else(invalid)?;
+            operation.translation[k] += sign as f64 * value;
+        }
+    }
+    Ok(operation)
+}
+
+/// Groups whose tables have two origins; the built-in operations use the first.
+const TWO_ORIGINS: [u16; 24] = [
+    48, 50, 59, 68, 70, 85, 86, 88, 125, 126, 129, 130, 133, 134, 137, 138, 141, 142, 201, 203,
+    222, 224, 227, 228,
+];
+
+/// Operations of the space group named in the CIF, only if the name fixes the setting.
+fn operations_from_symbol(structure: &CifStructure) -> Result<Vec<SymmetryOp>, String> {
+    let listed = "the CIF lists no symmetry operations";
+    let Some(symbol) = structure.space_group_hm.as_deref() else {
+        return match structure.space_group_number {
+            Some(1) => Ok(vec![SymmetryOp::identity()]),
+            Some(number) => Err(format!(
+                "{listed}, and the number {number} alone does not say which setting it uses"
+            )),
+            None => Err(format!("{listed} and no space group")),
+        };
+    };
+    let compact = |text: &str| text.replace([' ', '_'], "");
+    let mut name = compact(symbol);
+    let mut setting = None;
+    if let Some((base, suffix)) = name.clone().split_once(':') {
+        name = base.to_string();
+        setting = Some(suffix.to_ascii_uppercase());
+    } else if name.starts_with('R') && name.ends_with(['H', 'R']) && name.len() > 1 {
+        setting = name.pop().map(String::from);
+    }
+    let number = all_space_groups()
+        .into_iter()
+        .find(|(number, standard)| {
+            // Monoclinic groups also have a full symbol: `P 1 21/c 1`.
+            let full = standard
+                .split_once(' ')
+                .filter(|_| (3..=15).contains(number))
+                .map(|(lattice, axis)| compact(&format!("{lattice} 1 {axis} 1")));
+            compact(standard) == name || full.as_deref() == Some(name.as_str())
+        })
+        .map(|(number, _)| number)
+        .ok_or_else(|| {
+            format!("{listed}, and '{symbol}' is not the standard symbol of a space group")
+        })?;
+    if structure.space_group_number.is_some_and(|n| n != number) {
+        return Err(format!(
+            "{listed}, and '{symbol}' is group {number}, not the number given in the file"
+        ));
+    }
+    let supported = match setting.as_deref() {
+        None => !TWO_ORIGINS.contains(&number),
+        Some("1") => TWO_ORIGINS.contains(&number),
+        Some("H") => name.starts_with('R'),
+        Some(_) => false,
+    };
+    if !supported {
+        return Err(format!(
+            "{listed}, and '{symbol}' does not name a setting that can be generated"
+        ));
+    }
+    space_group_by_number(number)
+        .map(|group| group.operations)
+        .ok_or_else(|| format!("unknown space group {number}"))
+}
+
+/// Every operation must keep the lengths and angles of the cell (within 2 %).
+fn check_operations_fit_cell(operations: &[SymmetryOp], cell: &UnitCell) -> Result<(), String> {
+    let axes = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|e| cell.frac_to_cart(e));
+    let dot = |p: [f64; 3], q: [f64; 3]| p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+    let length = axes.map(|a| dot(a, a).sqrt());
+    for operation in operations {
+        // Images of the three axes.
+        let images = [0, 1, 2]
+            .map(|j| cell.frac_to_cart([0, 1, 2].map(|i| f64::from(operation.rotation[i][j]))));
+        for i in 0..3 {
+            for j in 0..3 {
+                let change = dot(images[i], images[j]) - dot(axes[i], axes[j]);
+                if change.abs() > 0.02 * length[i] * length[j] {
+                    return Err(format!(
+                        "the symmetry operation {:?} does not fit the cell",
+                        operation.rotation
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// The structure as listed, and the text of its symmetry operations.
+fn parse(input: &str) -> Result<(CifStructure, Vec<String>), String> {
     let mut data_block = String::new();
     let mut a = None;
     let mut b = None;
@@ -68,8 +292,9 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
     let mut sg_hm: Option<String> = None;
     let mut sg_number: Option<u16> = None;
     let mut atom_sites = Vec::new();
+    let mut operations = Vec::new();
 
-    let lines: Vec<&str> = input.lines().collect();
+    let lines = lines_without_text_fields(input);
     let mut i = 0;
 
     while i < lines.len() {
@@ -140,6 +365,16 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
             continue;
         }
 
+        // A single operation may be given without a loop
+        if SYMMETRY_TAGS.iter().any(|tag| line.starts_with(tag)) {
+            let value = extract_value_quoted(line);
+            if !value.is_empty() {
+                operations.push(value);
+            }
+            i += 1;
+            continue;
+        }
+
         // Atom site loop
         if line == "loop_" {
             // Collect every tag column: real-world loops mix `_atom_site_*`
@@ -174,9 +409,30 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
                 let has_frac = fx_col.is_some() && fy_col.is_some() && fz_col.is_some();
                 let has_cart = cx_col.is_some() && cy_col.is_some() && cz_col.is_some();
 
+                if let Some(column) = col_names
+                    .iter()
+                    .position(|c| SYMMETRY_TAGS.contains(&c.as_str()))
+                {
+                    while j < lines.len() && !ends_loop(lines[j].trim()) {
+                        let row = lines[j].trim();
+                        let fields = split_cif_fields(row);
+                        // `x, y, z` without quotes is split at its spaces.
+                        let value = if col_names.len() == 1 {
+                            row.trim_matches(['\'', '"']).to_string()
+                        } else if column + 1 == col_names.len() {
+                            fields.get(column..).unwrap_or_default().join(" ")
+                        } else {
+                            fields.get(column).copied().unwrap_or_default().to_string()
+                        };
+                        operations.push(value);
+                        j += 1;
+                    }
+                    i = j;
+                    continue;
+                }
+
                 if !has_frac && !has_cart {
-                    // Tag loop without coordinates (e.g. symmetry
-                    // equivalents): not atom sites.
+                    // Tag loop without coordinates: not atom sites.
                     i = j;
                     continue;
                 }
@@ -184,11 +440,7 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
                 // Read data rows
                 while j < lines.len() {
                     let data_line = lines[j].trim();
-                    if data_line.is_empty()
-                        || data_line.starts_with('#')
-                        || data_line.starts_with('_')
-                        || data_line == "loop_"
-                    {
+                    if ends_loop(data_line) {
                         break;
                     }
 
@@ -337,7 +589,7 @@ pub fn parse_cif(input: &str) -> Result<CifStructure, String> {
         atom_sites,
     };
     structure.validate()?;
-    Ok(structure)
+    Ok((structure, operations))
 }
 
 impl CifStructure {
@@ -453,6 +705,31 @@ pub fn write_cif(structure: &CifStructure) -> String {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+const SYMMETRY_TAGS: [&str; 2] = [
+    "_space_group_symop_operation_xyz",
+    "_symmetry_equiv_pos_as_xyz",
+];
+
+/// The lines of a CIF without the multi-line text fields (between lines that start
+/// with `;`), which often hold other files with tags and atoms of their own.
+fn lines_without_text_fields(input: &str) -> Vec<&str> {
+    let mut inside = false;
+    input
+        .lines()
+        .filter(|line| {
+            let delimiter = line.starts_with(';');
+            let keep = !inside && !delimiter;
+            inside ^= delimiter;
+            keep
+        })
+        .collect()
+}
+
+/// Whether a trimmed line ends the rows of a loop.
+fn ends_loop(line: &str) -> bool {
+    line.is_empty() || line.starts_with(['#', '_']) || line == "loop_" || line.starts_with("data_")
+}
+
 /// Extract value part from a CIF tag line: `_tag  value` → `value`.
 fn extract_value<'a>(line: &'a str, tag: &str) -> &'a str {
     line[tag.len()..].trim()
@@ -489,43 +766,28 @@ fn parse_cif_float(s: &str) -> Option<f64> {
     clean.parse::<f64>().ok()
 }
 
-/// Split a CIF data line into fields, respecting single-quoted strings.
+/// Split a CIF data line into fields, respecting quoted strings.
+///
+/// A quote closes the string only before a blank: `'5'-end'` is one field.
 fn split_cif_fields(line: &str) -> Vec<&str> {
     let mut fields = Vec::new();
-    let bytes = line.as_bytes();
-    let mut i = 0;
-    let len = bytes.len();
-
-    while i < len {
-        // Skip whitespace
-        while i < len && bytes[i] == b' ' {
-            i += 1;
-        }
-        if i >= len {
-            break;
-        }
-
-        if bytes[i] == b'\'' {
-            // Quoted field
-            let start = i + 1;
-            i = start;
-            while i < len && bytes[i] != b'\'' {
-                i += 1;
-            }
-            fields.push(&line[start..i]);
-            if i < len {
-                i += 1; // skip closing quote
-            }
+    let mut rest = line.trim_start();
+    while let Some(first) = rest.chars().next() {
+        let end = if first == '\'' || first == '"' {
+            rest = &rest[1..];
+            rest.char_indices()
+                .find(|&(k, c)| {
+                    c == first && rest[k + 1..].chars().next().is_none_or(char::is_whitespace)
+                })
+                .map_or(rest.len(), |(k, _)| k)
         } else {
-            // Unquoted field
-            let start = i;
-            while i < len && bytes[i] != b' ' {
-                i += 1;
-            }
-            fields.push(&line[start..i]);
-        }
+            rest.find(char::is_whitespace).unwrap_or(rest.len())
+        };
+        fields.push(&rest[..end]);
+        // Only a quoted field is followed by its first character again.
+        let after = &rest[end..];
+        rest = after.strip_prefix(first).unwrap_or(after).trim_start();
     }
-
     fields
 }
 
@@ -550,103 +812,17 @@ fn extract_element_from_label(label: &str) -> String {
     }
 }
 
-/// Convert element symbol to atomic number.
-fn symbol_to_atomic_number(sym: &str) -> u8 {
-    let trimmed = sym.trim();
-    let lookup = |s: &str| -> u8 {
-        match s {
-            "H" => 1,
-            "He" => 2,
-            "Li" => 3,
-            "Be" => 4,
-            "B" => 5,
-            "C" => 6,
-            "N" => 7,
-            "O" => 8,
-            "F" => 9,
-            "Ne" => 10,
-            "Na" => 11,
-            "Mg" => 12,
-            "Al" => 13,
-            "Si" => 14,
-            "P" => 15,
-            "S" => 16,
-            "Cl" => 17,
-            "Ar" => 18,
-            "K" => 19,
-            "Ca" => 20,
-            "Sc" => 21,
-            "Ti" => 22,
-            "V" => 23,
-            "Cr" => 24,
-            "Mn" => 25,
-            "Fe" => 26,
-            "Co" => 27,
-            "Ni" => 28,
-            "Cu" => 29,
-            "Zn" => 30,
-            "Ga" => 31,
-            "Ge" => 32,
-            "As" => 33,
-            "Se" => 34,
-            "Br" => 35,
-            "Kr" => 36,
-            "Rb" => 37,
-            "Sr" => 38,
-            "Y" => 39,
-            "Zr" => 40,
-            "Nb" => 41,
-            "Mo" => 42,
-            "Tc" => 43,
-            "Ru" => 44,
-            "Rh" => 45,
-            "Pd" => 46,
-            "Ag" => 47,
-            "Cd" => 48,
-            "In" => 49,
-            "Sn" => 50,
-            "Sb" => 51,
-            "Te" => 52,
-            "I" => 53,
-            "Xe" => 54,
-            "Cs" => 55,
-            "Ba" => 56,
-            "La" => 57,
-            "Ce" => 58,
-            "Pr" => 59,
-            "Nd" => 60,
-            "Pm" => 61,
-            "Sm" => 62,
-            "Eu" => 63,
-            "Gd" => 64,
-            "Tb" => 65,
-            "Dy" => 66,
-            "Ho" => 67,
-            "Er" => 68,
-            "Tm" => 69,
-            "Yb" => 70,
-            "Lu" => 71,
-            "Hf" => 72,
-            "Ta" => 73,
-            "W" => 74,
-            "Re" => 75,
-            "Os" => 76,
-            "Ir" => 77,
-            "Pt" => 78,
-            "Au" => 79,
-            "Hg" => 80,
-            "Tl" => 81,
-            "Pb" => 82,
-            "Bi" => 83,
-            _ => 0,
-        }
+/// Atomic number of an element symbol, with or without a charge or number after it.
+///
+/// Returns 0 for an unknown symbol. `D` is hydrogen.
+fn symbol_to_atomic_number(symbol: &str) -> u8 {
+    let lookup = |s: &str| match s {
+        "D" => Some(1),
+        _ => element_from_symbol(s),
     };
-    let direct = lookup(trimmed);
-    if direct != 0 {
-        return direct;
-    }
-    let stripped = extract_element_from_label(trimmed);
-    lookup(&stripped)
+    lookup(symbol)
+        .or_else(|| lookup(&extract_element_from_label(symbol.trim())))
+        .unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -828,5 +1004,111 @@ O1 O2- 0.5 0.5 0.5
         assert_eq!(parsed.atom_sites.len(), 2);
         assert_eq!(parsed.atom_sites[0].atomic_number, 26);
         assert_eq!(parsed.atom_sites[1].atomic_number, 8);
+    }
+
+    fn cif(symmetry: &str, sites: &str) -> String {
+        format!(
+            "data_x\n_cell_length_a 5.64\n_cell_length_b 5.64\n_cell_length_c 5.64\n{symmetry}\n\
+             loop_\n_atom_site_label\n_atom_site_type_symbol\n_atom_site_fract_x\n\
+             _atom_site_fract_y\n_atom_site_fract_z\n_atom_site_occupancy\n{sites}\n"
+        )
+    }
+
+    const SALT: &str = "Na1 Na 0 0 0 1\nCl1 Cl 0.5 0.5 0.5 1";
+
+    #[test]
+    fn rock_salt_expands_to_eight_atoms_and_stays_so() {
+        let text = cif("_symmetry_space_group_name_H-M 'F m -3 m'", SALT);
+        assert_eq!(parse_cif(&text).unwrap().atom_sites.len(), 2);
+        let full = parse_cif_expanded(&text).unwrap();
+        let labels: Vec<&str> = full.atom_sites.iter().map(|s| s.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            ["Na1", "Na1_2", "Na1_3", "Na1_4", "Cl1", "Cl1_2", "Cl1_3", "Cl1_4"]
+        );
+        // The written cell keeps the symbol: expanding again adds nothing.
+        let again = parse_cif_expanded(&write_cif(&full)).unwrap();
+        assert_eq!(again.atom_sites.len(), 8);
+    }
+
+    #[test]
+    fn symmetry_operations_are_read_in_every_usual_form() {
+        for text in ["x+1/2, -y, x-z", "1/2+X,-Y,X-Z", "+x+0.5 , - y , -z+x"] {
+            let operation = parse_symmetry_operation(text).unwrap();
+            assert_eq!(operation.rotation, [[1, 0, 0], [0, -1, 0], [1, 0, -1]]);
+            assert_eq!(operation.translation, [0.5, 0.0, 0.0]);
+        }
+        for text in ["x,y", "x,y,", "x,y,w", "x,y,z+1/0", "x,y,z,x"] {
+            assert!(parse_symmetry_operation(text).is_err(), "{text}");
+        }
+        // Loop with a number column, without quotes, and a single value without a loop.
+        for symmetry in [
+            "loop_\n_symmetry_equiv_pos_site_id\n_symmetry_equiv_pos_as_xyz\n1 x,y,z\n2 '-x, -y, -z'",
+            "loop_\n_space_group_symop_operation_xyz\nx, y, z\n-x, -y, -z",
+            "_symmetry_equiv_pos_as_xyz '-x, -y, -z'",
+        ] {
+            let text = cif(symmetry, "C1 C 0.1 0.2 0.3 1");
+            assert_eq!(parse_cif_expanded(&text).unwrap().atom_sites.len(), 2);
+        }
+    }
+
+    #[test]
+    fn symmetry_that_is_not_certain_is_an_error() {
+        for (symmetry, message) in [
+            ("", "no space group"),
+            ("_space_group_IT_number 14", "alone"),
+            (
+                "_space_group_name_H-M_alt 'P 1 21/n 1'",
+                "not the standard symbol",
+            ),
+            (
+                "_space_group_name_H-M_alt 'F d -3 m'",
+                "does not name a setting",
+            ),
+            (
+                "_space_group_name_H-M_alt 'F d -3 m :2'",
+                "does not name a setting",
+            ),
+            ("_space_group_name_H-M_alt 'P 6'", "does not fit the cell"),
+            (
+                "_space_group_name_H-M_alt 'P 1'\n_space_group_IT_number 2",
+                "not the number",
+            ),
+        ] {
+            let error = parse_cif_expanded(&cif(symmetry, SALT)).unwrap_err();
+            assert!(error.contains(message), "{symmetry}: {error}");
+        }
+        let origin_1 = cif("_space_group_name_H-M_alt 'F d -3 m :1'", "Si1 Si 0 0 0 1");
+        assert_eq!(parse_cif_expanded(&origin_1).unwrap().atom_sites.len(), 8);
+    }
+
+    #[test]
+    fn sites_that_share_a_position_are_kept() {
+        let symmetry = "_symmetry_equiv_pos_as_xyz '-x, -y, -z'";
+        let mixed = cif(symmetry, "Fe1 Fe2+ 0 0 0 0.4\nFe2 Fe3+ 0 0 0 0.6");
+        assert_eq!(parse_cif_expanded(&mixed).unwrap().atom_sites.len(), 2);
+        let whole = cif(symmetry, "C1 C .1 .2 .3 1\nC2 C .9 .8 .7 1");
+        assert_eq!(parse_cif_expanded(&whole).unwrap().atom_sites.len(), 2);
+    }
+
+    #[test]
+    fn fields_quotes_and_text_fields() {
+        assert_eq!(
+            split_cif_fields("a\t'b c'  \"d e\" O5' 'x'-y'"),
+            ["a", "b c", "d e", "O5'", "x'-y"]
+        );
+        // A refinement file kept inside the CIF is not part of the structure.
+        let text = cif(
+            ";\nloop_\n_cell_length_a 1.0\n;",
+            "U1 U 0 0 0 1\nD1 D .5 .5 .5 1",
+        );
+        let structure = parse_cif(&text).unwrap();
+        assert_eq!(structure.cell_params.a, 5.64);
+        let z: Vec<u8> = structure
+            .atom_sites
+            .iter()
+            .map(|s| s.atomic_number)
+            .collect();
+        assert_eq!(z, [92, 1]);
     }
 }

@@ -927,7 +927,10 @@ fn main() {
         }
         Commands::Tpsa { smiles } => calc_cmds::cmd_tpsa(&smiles),
         Commands::Ensemble { smiles } => calc_cmds::cmd_ensemble(&smiles),
-        Commands::ParseCif { path } => calc_cmds::cmd_parse_cif(&path),
+        Commands::ParseCif {
+            path,
+            expand_symmetry,
+        } => calc_cmds::cmd_parse_cif(&path, expand_symmetry),
         Commands::WriteCif { path } => calc_cmds::cmd_write_cif(&path),
     }
 }

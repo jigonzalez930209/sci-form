@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use serde::Deserialize;
 
 use sci_form::materials::cell::CellParameters;
-use sci_form::materials::cif::{parse_cif, write_cif};
+use sci_form::materials::cif::{parse_cif, parse_cif_expanded, write_cif};
 use sci_form::materials::space_groups::{
     crystal_system_for_number, space_group_by_number, space_group_by_symbol, CrystalSystem,
     LatticeType,
@@ -604,6 +604,44 @@ fn f65_cif_matches_pymatgen() {
         max_param_dev <= 1e-6 && max_roundtrip_dev <= 1e-6,
         fixture.cases.len(),
     );
+}
+
+/// F65 — the expanded cell has the atoms that gemmi finds, in 16 settings that include
+/// non-standard axes, both origins of a group and special positions.
+#[test]
+fn f65_symmetry_expansion_matches_gemmi() {
+    #[derive(serde::Deserialize)]
+    struct Fixture {
+        cases: Vec<Case>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Case {
+        name: String,
+        cif: String,
+        atoms: Vec<(String, f64, f64, f64)>,
+    }
+    let fixture: Fixture = load("gemmi_cif_symmetry.json");
+    assert_eq!(fixture.cases.len(), 16);
+    for case in &fixture.cases {
+        let ours = parse_cif_expanded(&case.cif)
+            .unwrap_or_else(|err| panic!("{}: {err}", case.name))
+            .atom_sites;
+        assert_eq!(ours.len(), case.atoms.len(), "{}: atom count", case.name);
+        for (symbol, x, y, z) in &case.atoms {
+            // Images of one atom on a special position differ by the rounding of the file.
+            let near = |p: f64, q: f64| (p - q - (p - q).round()).abs() < 1e-3;
+            let matches = ours
+                .iter()
+                .filter(|s| {
+                    s.type_symbol == *symbol
+                        && near(s.frac_x, *x)
+                        && near(s.frac_y, *y)
+                        && near(s.frac_z, *z)
+                })
+                .count();
+            assert_eq!(matches, 1, "{}: {symbol} at {x} {y} {z}", case.name);
+        }
+    }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

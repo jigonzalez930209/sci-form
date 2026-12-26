@@ -2029,6 +2029,27 @@ fn hapticity_detects_a_metallocene_and_validates_bonds() {
 }
 
 #[test]
+fn cif_expand_symmetry_lists_the_whole_cell() {
+    let path = std::env::temp_dir().join(format!("sci_form_symmetry_{}.cif", std::process::id()));
+    std::fs::write(
+        &path,
+        "data_NaCl\n_cell_length_a 5.64\n_cell_length_b 5.64\n_cell_length_c 5.64\n_symmetry_space_group_name_H-M 'F m -3 m'\nloop_\n_atom_site_label\n_atom_site_fract_x\n_atom_site_fract_y\n_atom_site_fract_z\nNa1 0 0 0\nCl1 0.5 0.5 0.5\n",
+    )
+    .unwrap();
+    for (extra, atoms) in [(None, 2), (Some("--expand-symmetry"), 8)] {
+        let out = Command::new(bin())
+            .arg("parse-cif")
+            .args(extra)
+            .arg(&path)
+            .output()
+            .unwrap();
+        let value: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        assert_eq!(value["atom_sites"].as_array().unwrap().len(), atoms);
+    }
+    std::fs::remove_file(&path).unwrap();
+}
+
+#[test]
 fn cif_parse_write_roundtrip_and_validation() {
     use std::io::Write;
     use std::process::Stdio;

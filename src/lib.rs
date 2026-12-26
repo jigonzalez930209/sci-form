@@ -3875,6 +3875,20 @@ pub fn parse_cif(input: &str) -> Result<materials::CifStructure, SciFormError> {
     materials::cif::parse_cif(input).map_err(SciFormError::from)
 }
 
+/// Parse a CIF string and generate every atom of the unit cell from its symmetry.
+///
+/// [`parse_cif`] returns the sites as listed, usually only the symmetry-independent ones.
+/// The operations are those listed in the file; without them, those of the space group
+/// if its symbol names one setting without ambiguity.
+///
+/// # Errors
+///
+/// Those of [`parse_cif`], and also when the symmetry is missing, ambiguous, malformed
+/// or incompatible with the cell.
+pub fn parse_cif_expanded(input: &str) -> Result<materials::CifStructure, SciFormError> {
+    materials::cif::parse_cif_expanded(input).map_err(SciFormError::from)
+}
+
 /// Write a crystal structure to CIF format string.
 ///
 /// # Unchecked contract

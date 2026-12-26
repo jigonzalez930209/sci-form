@@ -359,9 +359,17 @@ pub fn optimize_framework(
 /// Returns the structure as JSON: `data_block`, `cell`, `cell_params`,
 /// `space_group_hm`, `space_group_number` and `atom_sites`. The cell
 /// lengths are in Å and the cell angles in degrees.
+///
+/// The sites are those listed in the file, usually only the symmetry-independent ones.
+/// With `expand_symmetry` (optional) they are all the atoms of the unit cell.
 #[wasm_bindgen]
-pub fn parse_cif(cif_text: &str) -> String {
-    match sci_form::parse_cif(cif_text) {
+pub fn parse_cif(cif_text: &str, expand_symmetry: Option<bool>) -> String {
+    let parse = if expand_symmetry.unwrap_or(false) {
+        sci_form::parse_cif_expanded
+    } else {
+        sci_form::parse_cif
+    };
+    match parse(cif_text) {
         Ok(structure) => crate::helpers::serialize_or_error(&structure),
         Err(e) => crate::helpers::json_error(&e),
     }

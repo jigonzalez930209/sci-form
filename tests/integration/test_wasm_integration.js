@@ -517,6 +517,9 @@ test('CIF import and export', () => {
   assert(!structure.error, `parse_cif failed: ${structure.error}`);
   assert(structure.data_block === 'test', `data block = ${structure.data_block}`);
   assert(structure.atom_sites.length === 1, 'one atom site');
+  const symmetry = "loop_\n_symmetry_equiv_pos_as_xyz\n'x,y,z'\n'x+1/2,y+1/2,z+1/2'\n\nloop_";
+  const full = JSON.parse(wasm.parse_cif(cif.replace('loop_', symmetry), true));
+  assert(full.atom_sites.length === 2, 'the body-centred cell has two atoms');
   const back = wasm.write_cif(JSON.stringify(structure));
   assert(back.includes('data_test'), 'the written CIF must carry the data block');
   console.log(`    CIF roundtrip: ${structure.atom_sites[0].label}`);

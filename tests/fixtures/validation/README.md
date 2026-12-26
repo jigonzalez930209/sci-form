@@ -43,6 +43,7 @@ per-ficha gates `tests/{alpha,beta}_*_validation.rs`, see Ficha column).
 | `space_groups_230.json` | F64 | generado desde pymatgen/spglib | 230 grupos ITC: símbolo, sistema, red, grupo puntual, operaciones |
 | `pymatgen_xrd.json` | F69 | `oracle_pymatgen.py xrd` | patrones XRD CuKα 2θ/intensidad (NaCl, Si, TiO₂-rutilo, Cu) |
 | `pymatgen_cif.json` | F65 | `oracle_pymatgen.py cif` | CIFs de referencia + parámetros de red (4 estructuras) |
+| `gemmi_cif_symmetry.json` | F65 | `oracle_cif_symmetry.py` (gemmi) | celda completa a partir de las operaciones de simetría en 16 ajustes de grupos espaciales |
 | `pormake_mof.json` | F67/F68 | `oracle_pormake.py` (pormake+pyzeo) | RCSR .cgd coordinations (7 nets), MOF-5 pcu/N16/E14 build (cell, CIF, BBs) + pyzeo Di/Df/VF |
 | `pymatgen_pbc.json` | F66 | `oracle_pymatgen.py pbc` | distancias de mínima imagen ASE `find_mic` (44 pares) |
 | `ecfp_rdkit.json` | F59 | `oracle_rdkit.py ecfp` | Morgan/ECFP4 bit vectors + pairwise Tanimoto |

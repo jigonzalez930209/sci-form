@@ -1991,7 +1991,7 @@ the atom count, so a `NaN` surface cannot be reported as converged.
 ### `parse_cif` and `write_cif`
 
 ```python
-def parse_cif(cif_text: str) -> CifStructure
+def parse_cif(cif_text: str, expand_symmetry: bool = False) -> CifStructure
 def write_cif(structure: CifStructure) -> str
 ```
 

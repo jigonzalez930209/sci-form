@@ -257,6 +257,7 @@ Practical note:
 | `periodic::detect_hapticity` | `detect_hapticity` | – | `detect_hapticity` | `hapticity` | Detect haptic metal-ring interactions | Ring-membership eta counting |
 | `materials::geometry_opt::optimize_framework` | `optimize_framework` | – | `optimize_framework` | `optimize-framework` | Optimize a geometry with the shared BFGS engine | BFGS on the UFF surface |
 | `parse_cif` | `parse_cif` | – | `parse_cif` | `parse-cif` | Read a CIF file into a crystal structure | CIF 1.1 tag parser |
+| `parse_cif_expanded` | `parse_cif(…, expand_symmetry=True)` | – | `parse_cif` with `expand_symmetry` | `parse-cif --expand-symmetry` | Read a CIF file with every atom of the unit cell | Space-group operations |
 | `write_cif` | `write_cif` | – | `write_cif` | `write-cif` | Write a crystal structure as a CIF file | CIF 1.1 writer |
 | `write_cif_checked` | – | – | – | – | Validated CIF writer | CIF 1.1 writer + `CifStructure::validate` |
 

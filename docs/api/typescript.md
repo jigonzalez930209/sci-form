@@ -1652,7 +1652,7 @@ function eht_volumetric_grid_info(elements: string, coords_flat: string, spacing
 ### `parse_cif` / `write_cif`
 
 ```typescript
-function parse_cif(cif_text: string): string
+function parse_cif(cif_text: string, expand_symmetry?: boolean): string
 function write_cif(cif_json: string): string
 ```
 

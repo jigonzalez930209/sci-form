@@ -1125,9 +1125,14 @@ pub fn cmd_ensemble(smiles: &str) {
     println!("{}", serde_json::to_string_pretty(&r).unwrap());
 }
 
-pub fn cmd_parse_cif(path: &str) {
+pub fn cmd_parse_cif(path: &str, expand_symmetry: bool) {
     let text = read_input(path);
-    let structure = sci_form::parse_cif(&text).unwrap_or_else(|e| fail(format!("CIF error: {e}")));
+    let parse = if expand_symmetry {
+        sci_form::parse_cif_expanded
+    } else {
+        sci_form::parse_cif
+    };
+    let structure = parse(&text).unwrap_or_else(|e| fail(format!("CIF error: {e}")));
     println!("{}", serde_json::to_string_pretty(&structure).unwrap());
 }
 

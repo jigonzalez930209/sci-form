@@ -236,9 +236,18 @@ impl CifStructurePy {
 ///
 /// The cell lengths are in Å and the cell angles in degrees; the atom sites
 /// carry fractional (dimensionless) coordinates.
+///
+/// The sites are those listed in the file, usually only the symmetry-independent ones.
+/// With `expand_symmetry=True` they are all the atoms of the unit cell.
 #[pyfunction]
-fn parse_cif(cif_text: &str) -> PyResult<CifStructurePy> {
-    sci_form_core::parse_cif(cif_text)
+#[pyo3(signature = (cif_text, expand_symmetry=false))]
+fn parse_cif(cif_text: &str, expand_symmetry: bool) -> PyResult<CifStructurePy> {
+    let parse = if expand_symmetry {
+        sci_form_core::parse_cif_expanded
+    } else {
+        sci_form_core::parse_cif
+    };
+    parse(cif_text)
         .map(|s| CifStructurePy::from_core(&s))
         .map_err(crate::errors::value_error)
 }

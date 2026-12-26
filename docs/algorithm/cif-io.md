@@ -20,6 +20,30 @@ Fractional coordinates are wrapped into `[0, 1)`. Cartesian
 (`_atom_site_Cartn_*`) sites are converted to fractional coordinates. Values
 such as `5.640(1)` are accepted, with the parenthetical uncertainty stripped.
 
+## The whole cell
+
+A CIF usually lists only the symmetry-independent atoms, and `atom_sites` holds
+them as listed. With `--expand-symmetry` (`expand_symmetry=True` in Python) it
+holds every atom of the unit cell:
+
+- The operations are those in the file (`_space_group_symop_operation_xyz` or
+  `_symmetry_equiv_pos_as_xyz`), in any setting.
+- If the file lists none, they come from the Hermann-Mauguin symbol. This is an
+  error when the symbol does not fix the setting: a non-standard one such as
+  `P 21/n`, or a group with two origins unless the symbol ends in `:1`.
+- Images closer than 0.05 Å are one atom on a special position.
+- The first image keeps the label; the others get `_2`, `_3`…
+- A file that already lists the whole cell gives no duplicates. Atoms that share
+  a position with partial occupancies are kept.
+- An operation that does not keep the lengths and angles of the cell is an error.
+
+Checked against gemmi in its 564 space-group settings, with one general and
+three special sites each: the same atoms in all of them.
+
+```bash
+sci-form parse-cif --expand-symmetry NaCl.cif    # 8 atoms instead of 2
+```
+
 ## Example
 
 ```bash
@@ -70,8 +94,7 @@ Na1 Na 0.0 0.0 0.0 1.0
 - Atom rows with fewer fields than the loop declares are rejected instead of
   being skipped.
 - The parser handles a single data block and the common atom-site loop; it is
-  not a full CIF dictionary implementation (no symmetry expansion, disorder
-  groups, anisotropic displacement parameters or multi-block structures).
+  not a full CIF dictionary implementation (no disorder groups, anisotropic displacement parameters or multi-block structures).
 - `write-cif` validates the JSON structure before writing. The Rust
   `write_cif` helper is the historical unchecked writer; use
   `write_cif_checked` (or `CifStructure::validate`) for untrusted input.
@@ -80,7 +103,7 @@ Na1 Na 0.0 0.0 0.0 1.0
 
 | Surface | Entry point |
 |---|---|
-| CLI | `parse-cif <path|->`, `write-cif <path|->` |
-| Rust | `parse_cif`, `CifStructure::validate`, `write_cif`, `write_cif_checked` |
-| Python | `parse_cif(text)`, `write_cif(structure)` |
-| WASM | `parse_cif(cif_text)`, `write_cif(cif_json)` |
+| CLI | `parse-cif [--expand-symmetry] <path|->`, `write-cif <path|->` |
+| Rust | `parse_cif`, `parse_cif_expanded`, `CifStructure::validate`, `write_cif`, `write_cif_checked` |
+| Python | `parse_cif(text, expand_symmetry=False)`, `write_cif(structure)` |
+| WASM | `parse_cif(cif_text, expand_symmetry?)`, `write_cif(cif_json)` |

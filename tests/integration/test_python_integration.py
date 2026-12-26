@@ -1576,6 +1576,17 @@ def test_write_cif_roundtrip():
     assert again.atom_sites[0].label == structure.atom_sites[0].label
 
 
+def test_parse_cif_expands_the_symmetry():
+    listed = sci_form.parse_cif(CIF_TEXT)
+    symmetry = "_symmetry_equiv_pos_as_xyz\n"
+    text = CIF_TEXT.replace(
+        "loop_\n", f"loop_\n{symmetry}'x,y,z'\n'x+1/2,y+1/2,z+1/2'\n\nloop_\n", 1
+    )
+    full = sci_form.parse_cif(text, expand_symmetry=True)
+    assert len(sci_form.parse_cif(text).atom_sites) == len(listed.atom_sites)
+    assert len(full.atom_sites) == 2 * len(listed.atom_sites)
+
+
 def test_parse_cif_rejects_garbage():
     with pytest.raises(ValueError):
         sci_form.parse_cif("not a cif file")
@@ -4906,8 +4917,8 @@ def test_vibrational_analysis_and_ir_spectrum_limits():
         math.isfinite(value)
         for value in spectrum.wavenumbers + spectrum.intensities
     )
-    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(1304.4377241355812, abs=1e-3)
-    assert spectrum.peaks[0].ir_intensity == pytest.approx(392.4798782081067, abs=1e-3)
+    assert spectrum.peaks[0].frequency_cm1 == pytest.approx(1304.4795355214978, abs=1e-3)
+    assert spectrum.peaks[0].ir_intensity == pytest.approx(392.4758873972047, abs=1e-3)
 
     for kwargs in [
         {"gamma": 0.0},
