@@ -57,6 +57,8 @@ removed. The numbers listed below change because the old ones were wrong.
   units, depending on the class, to 0.05 to 0.26. Trifluoroacetic acid: 5.45 to 0.34 (measured 0.52).
   Tertiary anilines, amidines, guanidines, phosphorus, boron and sulfonic acids are new sites;
   sulfonamides are no longer bases.
+  On about 3000 molecules of the IUPAC dataset the median error is 0.26 to 0.39 for acids, phenols,
+  anilines and amines, 0.75 for aromatic nitrogens and 1.7 for amidines.
 - The `xtb` method of `compute_pka` and `compute_redox_potential` accepts ions and relaxes every
   conformer with GFN2-xTB. Ions were an error, so it could not complete a pKa cycle.
 - GFN2-xTB gradients take a quarter of the time, and the BFGS optimiser scales its first Hessian, so

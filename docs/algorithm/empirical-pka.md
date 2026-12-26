@@ -45,6 +45,7 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `thiol_sulfur` | S-H | `10.22 − 3.50 σ*`; on a ring `6.62 − 1.8 Σσ` | 0.64 |
 | `phosphorus_acid_oxygen` | P(=O)O-H, first proton | phosphoric 2.15 and its esters; phosphonic `2.43 − 1.12 σ*`; phosphinic 3.1 | 0.60 |
 | `boron_acid_oxygen` | B-O-H | boric 9.24; aryl `8.83 − 2.1 Σσ`; alkyl 10.4 | 0.60 |
+| `arsenic_acid_oxygen` | As(=O)O-H | arsonic 3.5, arsinic 6.2 | 0.50 |
 | `sulfonic_acid_oxygen` | S(=O)₂O-H | −2 | 0.50 |
 | `ammonium_like` | N⁺-H | that of the free amine, aniline or amidine | 0.62 |
 | `pyridinium_like` | N⁺-H in an aromatic ring | that of the free base | 0.60 |
@@ -58,8 +59,8 @@ The value is the pKa of the conjugate acid.
 |---|---|---|---|
 | `aliphatic_amine` | N with single bonds to saturated groups | primary 10.64, secondary 11.0, tertiary 10.75 − 0.32 per N-methyl, minus the losses below | 0.75 |
 | `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
-| `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms | 0.60 |
-| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6 | 0.60 |
+| `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; next to an exocyclic C=N 10.8 | 0.60 |
+| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; less 5.3 for each acyl and 2.8 for each aryl on the nitrogens; amidoximes 4.9 | 0.60 |
 
 The acceptors of an amine do not saturate as σ\* does, so each one lowers the pKa by its own amount and
 the amounts add up. These are the losses when the acceptor is on the carbon next to the nitrogen; each
@@ -69,8 +70,12 @@ further carbon halves them:
 |---|---|---|---|---|---|---|---|---|---|---|
 | 5.3 | 3.3 | 3.7 | 2.9 | 2.6 | 2.5 | 2.5 | 2.3 | 1.5 | 1.3 | 1.15 |
 
-Other groups lose 1.5 σ\*. Hydrazines and hydroxylamines keep the Taft equations
-(`13.23 − 3.14 Σσ*` for a primary one).
+Other groups lose 1.5 σ\*. The same losses apply to the chains of N-alkylanilines. Hydrazines start
+from 8.0; the free end of an arylhydrazine is 5.2 and that of a hydrazide 3.2. Hydroxylamines keep the
+Taft equation (`13.23 − 3.14 Σσ*` for a primary one).
+
+A nitrogen in a ring fused to that of the site also counts: σ = 0.3 in a pyridine, 1.6 pKa units each in
+a benzimidazole, which gives purine.
 
 A nitrogen next to C=O, C=S, C=N, C≡N, S=O or P=O (amide, urea, sulfonamide) is not a base, nor is
 one whose lone pair belongs to the aromatic sextet, as in pyrrole. The confidence is a fixed weight
@@ -95,6 +100,36 @@ amines and most losses from its primary amines. Only four of its amines with acc
 that (morpholine, N-methylmorpholine, DABCO and diethanolamine), with a mean error of 0.28. Expect more
 for unusual groups.
 `scripts/validation/fit_pka_classes.py` holds the list and repeats the measurement.
+
+### Against the IUPAC dataset
+
+A wider test: the IUPAC Digitized pKa Dataset v2.4a. One value per molecule, the median of its first
+pKa in water at 15 to 30 °C, without the entries marked uncertain, molecules with acidic and basic sites
+at the same time, or those of the list above. Errors in pKa units:
+
+| Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
+|---|---|---|---|---|---|
+| `aromatic_nitrogen` | 1077 | 1.07 | 0.75 | 1.00 | 2.18 |
+| `aliphatic_amine` | 764 | 0.35 | 0.31 | 0.51 | 1.28 |
+| `carboxylic_acid_oxygen` | 573 | 0.27 | 0.26 | 0.46 | 0.99 |
+| `aniline_like` | 245 | 0.38 | 0.27 | 0.58 | 1.52 |
+| `phenol_oxygen` | 232 | 0.40 | 0.39 | 0.75 | 1.76 |
+| `amidine_nitrogen` | 108 | 5.10 | 1.71 | 2.11 | 4.02 |
+
+Only the first run is independent. It showed rules that were wrong (azo groups taken as amino groups,
+azoles without their substituents, amidoximes as amidines), which were then corrected with the values of
+simple reference compounds. No constant was fitted to the dataset, but the second column was measured
+after looking at its largest errors. Amidines, and quinazolines and other fused diazines, are still
+screening values only.
+
+Another 590 molecules, most of them purine and pteridine N-H acids, oximes, sulfonamides and amides, have
+no site here.
+
+> Zheng, J. W. and Lafontant-Joseph, O. (2026) IUPAC Digitized pKa Dataset, v2.4a. © 2026 International
+> Union of Pure and Applied Chemistry, CC BY-NC 4.0. <https://doi.org/10.5281/zenodo.7236452>
+
+The dataset is not part of sci-form. `scripts/validation/measure_pka_iupac.py` repeats the measurement
+on a downloaded copy.
 
 ## Measured examples
 
