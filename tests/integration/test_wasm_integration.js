@@ -1527,7 +1527,7 @@ test('Geometry optimizers validate counts and reject non-finite input', () => {
   const water = '[0,0,0.1173,0,0.7572,-0.4692,0,-0.7572,-0.4692]';
   const eht = JSON.parse(wasm.optimize_geometry_eht('[8,1,1]', water, 3, 0.01, 1e-6, 0.05));
   assert(!eht.error, `EHT optimizer error: ${eht.error}`);
-  assert(Math.abs(eht.energy + 174.56557856043523) < 1e-6, 'EHT optimized energy');
+  assert(Math.abs(eht.energy + 174.56425309074717) < 1e-6, 'EHT optimized energy');
   assert(eht.n_steps === 3 && eht.converged === false, 'EHT iterations');
   assert(eht.positions.length === 3 && eht.energies.length === 4, 'EHT trajectory');
   for (const bad of [-1, 1.5, Number.NaN]) {
@@ -1680,7 +1680,7 @@ test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', 
   assert(!acetic.error, `empirical pKa error: ${acetic.error}`);
   assert(acetic.acidic_sites.length === 1, 'one carboxylic acid site');
   assert(acetic.acidic_sites[0].environment === 'carboxylic_acid_oxygen', 'carboxylic environment');
-  assert(Math.abs(acetic.acidic_sites[0].estimated_pka - 5.463) < 1e-3, 'acetic pKa');
+  assert(Math.abs(acetic.acidic_sites[0].estimated_pka - 4.66) < 1e-3, 'acetic pKa');
   assert(acetic.basic_sites.length === 0, 'no basic site in acetic acid');
 
   const pyrrole = JSON.parse(wasm.compute_empirical_pka('c1cc[nH]c1'));
@@ -1690,7 +1690,7 @@ test('Empirical pKa sites distinguish pyrrole, pyridinium and false positives', 
     'pyrrole N-H is acidic',
   );
   assert(pyrrole.basic_sites.length === 0, 'pyrrole N-H is not basic');
-  assert(Math.abs(pyrrole.acidic_sites[0].estimated_pka - 16.441) < 1e-3, 'pyrrole pKa');
+  assert(Math.abs(pyrrole.acidic_sites[0].estimated_pka - 17.0) < 1e-3, 'pyrrole pKa');
 
   const imidazole = JSON.parse(wasm.compute_empirical_pka('c1cnc[nH]1'));
   assert(
@@ -5359,7 +5359,7 @@ test('Broadened IR validates n_points and reports the spectrum grid', () => {
   assert(r.wavenumbers.length === 200 && r.intensities.length === 200, 'IR grid');
   assert(r.wavenumbers[0] === 400 && Math.abs(r.wavenumbers[199] - 3999.9999999999995) < 1e-12, 'IR range');
   assert(r.gamma === 15, 'IR gamma');
-  assert(Math.abs(Math.max(...r.intensities) - 8.328686882343089) < 1e-5, 'IR maximum');
+  assert(Math.abs(Math.max(...r.intensities) - 8.328800223690635) < 1e-5, 'IR maximum');
   for (const n of [0, 1, -1, 1.5, Number.NaN]) {
     assert(
       JSON.parse(

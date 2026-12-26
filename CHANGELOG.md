@@ -64,6 +64,8 @@ removed. The numbers listed below change because the old ones were wrong.
   The new `compute_stda_with_basis` takes the elements and the basis: 1.15 eV of mean error, 2.5 at
   most. `compute_stda_with_exchange` uses exact integrals and equals the TDA. `StdaConfig::threshold`
   has no effect.
+- Unrestricted DFT converges for radicals with a degenerate hole, such as OH, in any orientation: it
+  could jump between equivalent densities until the iterations ran out.
 - Molecular dynamics at constant temperature samples the canonical ensemble (stochastic velocity
   rescaling). The Berendsen thermostat it replaces suppressed the fluctuations: the temperature of a
   small molecule now varies by about 100 K between frames, as it should. The parameters are the same.

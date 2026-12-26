@@ -697,9 +697,18 @@ fn solve_uks(
         j_energy = 0.5 * (&p_tot * &j_matrix).trace();
         let e1 = (&p_tot * &core.core_hamiltonian).trace();
         let new_total = e1 + j_energy + xc_energy + v_nuc;
+        // Degenerate open shells (the hole of OH) are stationary in any orientation, so
+        // the density can jump between them for ever: a density that commutes with its
+        // own Fock matrix is converged, whichever orientation comes next.
+        diis.add_iteration(
+            &spin_blocks(&fa, &fb),
+            &spin_blocks(&p_a, &p_b),
+            &overlap_blocks,
+        );
+        let stationary = diis.max_error() < config.density_threshold;
         if iter > 0
             && (new_total - total_energy).abs() < config.energy_threshold
-            && density_change < config.density_threshold
+            && (density_change < config.density_threshold || stationary)
         {
             // As in the restricted path: not the DIIS-extrapolated spectrum.
             (e_a, c_a) = diagonalize_fock(&fa, &x);
@@ -719,11 +728,6 @@ fn solve_uks(
             continue;
         }
         total_energy = new_total;
-        diis.add_iteration(
-            &spin_blocks(&fa, &fb),
-            &spin_blocks(&p_a, &p_b),
-            &overlap_blocks,
-        );
         let (fa, fb) = match diis.extrapolate() {
             Some(f) => (
                 f.view((0, 0), (n_basis, n_basis)).into_owned(),
