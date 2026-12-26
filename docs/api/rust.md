@@ -662,7 +662,7 @@ pub fn compute_vibrational_analysis(
 ) -> Result<ir::VibrationalAnalysis, SciFormError>
 ```
 
-Compute a numerical Hessian ($6N$ energy evaluations with mass-aware step size) and diagonalize to obtain vibrational frequencies, normal modes, IR intensities, ZPVE, and thermochemistry. Translation/rotation modes are projected out automatically.
+Compute a numerical Hessian ($6N$ gradients with a mass-aware step size) and diagonalize to obtain vibrational frequencies, normal modes, IR intensities, ZPVE, and thermochemistry. Translation/rotation modes are projected out automatically.
 
 **`method`** is `"eht"`, `"pm3"` or `"xtb"`; `step_size` is the finite-difference step in Å (`None` selects the engine default).
 
@@ -1579,7 +1579,7 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_pm3_gradient` | Compute PM3 energy gradients. |
 | `sci_form::compute_population` | Compute Mulliken & Löwdin population analysis from atomic elements and positions. |
 | `sci_form::compute_qmmm_energy` | Compute a mechanical-embedding QM/MM energy. |
-| `sci_form::compute_raman_spectrum` | Compute a Raman stick spectrum from the UFF normal modes. |
+| `sci_form::compute_raman_spectrum` | Compute a Raman stick spectrum from the GFN2-xTB normal modes. |
 | `sci_form::compute_reaction_dynamics` | Compute a full reaction dynamics path: embed one reactant/product molecule, map atoms by element/bond-order graph isomorphism, run simplified NEB and add approach/departure frames. |
 | `sci_form::compute_reactivity_ranking` | Build empirical reactivity rankings using condensed Fukui descriptors and Mulliken charges. |
 | `sci_form::compute_redox_potential` | Compute a redox potential from an explicit oxidised/reduced pair. |

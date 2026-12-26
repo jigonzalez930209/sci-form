@@ -259,7 +259,7 @@ These rows are on `feat/wave-c` and are not part of the 2.0.0 audit above.
 | F127 | kMC vs ODE (V2-12) | mean-field ODE with identical rates | 0.11 % | five networks, 8 seeds | 3k events per seed; RK4 reference |
 | F128 | kMC determinism (V2-12) | same-seed replay + caps | 0 violations | depth/species limits | single network for replay |
 | F129 | Replica exchange (V2-10) | roadmap 20–40 % acceptance | 28.7 % | UFF ethanol, 300/600/1300/2600 K | four replicas; PASS |
-| F130 | Raman positions (V2-05) | NIST CCCBDB fundamentals | MAE 82 cm⁻¹ (worst 260) | H2O, NH3, CH4, CH3OH | UFF modes + uncoupled response; gate is <10 cm⁻¹ |
+| F130 | Raman positions (V2-05) | NIST CCCBDB fundamentals | MAE 69 cm⁻¹ (worst 211) | H2O, NH3, CH4, CH3OH | GFN2-xTB harmonic modes; target is <10 cm⁻¹ |
 | F131 | GCMC (V2-11) | RASPA2 CO2/IRMOF-1 (MOF-5), 298 K, 1 bar | 3.9 % | Ewald k8 + shifted LJ, 2 seeds | rigid framework |
 | F132 | GCMC (V2-11) | RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar | 2.5 % | Ewald k4 + shifted LJ, 2 seeds | primitive P1 cell; TraPPE N2 |
 | F133 | Barrier MAE (V2-12) | experimental torsional/inversion barriers | 0.575 kcal/mol | ethane, methanol, ammonia; UFF/GFN2 | rigid scans; worst 1.69 |

@@ -1,7 +1,7 @@
 # VCD and ROA screening models
 
 The v2.1 spectroscopy prototype adds vibrational circular dichroism (VCD) and
-Raman optical activity (ROA) outputs for the existing UFF normal modes. The
+Raman optical activity (ROA) outputs for the GFN2-xTB normal modes. The
 magnetic response is a **nuclear charge-current approximation**: the electronic
 magnetic-dipole response is not solved self-consistently. Relative signs and
 trends are the useful output.
@@ -12,7 +12,7 @@ trends are the useful output.
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 
-<SvgDiagram src="/svg/vcd-roa-flow.svg" alt="VCD and ROA from UFF normal modes" />
+<SvgDiagram src="/svg/vcd-roa-flow.svg" alt="VCD and ROA from GFN2-xTB normal modes" />
 
 ## VCD
 
@@ -79,7 +79,7 @@ raise `ValueError` in Python and return `{"error": "..."}` in WASM.
 | Gate | Observable | Result |
 |---|---|---|
 | Chiral molecule | Nonzero rotational strengths | 1-chloroethanol passes |
-| ROA smoke | Finite circular intensities | passes (ignored by default: heavy) |
+| ROA smoke | Finite circular intensities | passes |
 | Invalid geometry | Length mismatch | rejected |
 
 The chiral test checks that the model produces a nonzero pseudoscalar. It does
@@ -94,16 +94,15 @@ not establish quantitative VCD accuracy.
 | Python | `compute_vcd_spectrum(...)`, `compute_roa_spectrum(...)` |
 
 Python returns the JSON encoding of `VcdSpectrum` or `RoaSpectrum`.
+
 ## Limitations
 
 - Nuclear charge-current model only; no electronic magnetic response.
 - Gasteiger charges, not a QM charge density.
-- UFF normal modes, not a QM Hessian.
+- GFN2-xTB normal modes at the GFN2-xTB minimum (UFF for charged molecules and unsupported elements).
 - ROA is a qualitative product of Raman activity and the VCD term.
 - No gauge correction, no magnetic-field perturbation, no coupled-perturbed HF.
 - Absolute intensities are not calibrated; only relative signs/trends.
-- The ROA test is `#[ignore]` because it runs two polarizability finite
-  differences per mode.
 
 ## Next steps
 

@@ -143,7 +143,7 @@ fn compute_xps_binding_energies(
 }
 
 #[cfg(feature = "alpha-raman")]
-/// Raman activities from the response polarizability and UFF normal modes.
+/// Raman activities from the response polarizability and the GFN2-xTB normal modes.
 ///
 /// Returns the JSON encoding of `sci_form_core::raman::RamanSpectrum`.
 /// Frequencies are cm⁻¹ and the tensor is in Å³.

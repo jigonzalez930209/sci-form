@@ -27,7 +27,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F21 | <code>gasteiger_<wbr>charges_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 | <code>max_<wbr>abs</code> | 0.00329986 | 0.02 | L2 | PASS |
 | F22 | <code>eeqbc_<wbr>charges_<wbr>vs_<wbr>multicharge</code> | — | <code>max_<wbr>abs</code> | 6.902e-12 | 1.000e-10 | L2 | PASS |
 | F22 | <code>eeqbc_<wbr>cn_<wbr>vs_<wbr>multicharge</code> | — | <code>max_<wbr>abs</code> | 1.908e-11 | 1.000e-10 | L2 | PASS |
-| F23 | <code>mulliken_<wbr>charges_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.339e-07 | 0.005 | L2 | PASS |
+| F23 | <code>mulliken_<wbr>charges_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.765e-07 | 0.005 | L2 | PASS |
 | F26 | <code>scf_<wbr>mulliken_<wbr>dipole_<wbr>parity_<wbr>debye</code> | — | <code>max_<wbr>abs</code> | 9.456e-07 | 1.000e-06 | L2 | PASS |
 | F28 | <code>sasa_<wbr>max_<wbr>rel_<wbr>error</code> | FreeSASA in RDKit 2026.09.3 (Lee-Richards, 100000 slices, same radii) | <code>max_<wbr>rel</code> | 7.335e-07 | 1.000e-05 | L2 | PASS |
 | F31 | <code>eht_<wbr>metal_<wbr>params_<wbr>vs_<wbr>yaehmop</code> | — | <code>max_<wbr>abs</code> | 0 | 0.02 | L2 | PASS |
@@ -37,9 +37,9 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F39 | <code>ao_<wbr>to_<wbr>mo_<wbr>transform_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 ao2mo.full | <code>max_<wbr>abs</code> | 1.834e-14 | 1.000e-10 | L2 | PASS |
 | F41 | <code>ao_<wbr>dipole_<wbr>integrals_<wbr>max_<wbr>abs_<wbr>au</code> | — | <code>max_<wbr>abs</code> | 1.100e-09 | 1.000e-08 | L2 | PASS |
 | F41 | <code>cis_<wbr>oscillator_<wbr>strength_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 9.217e-07 | 0.005 | L2 | PASS |
-| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA (singlets) | <code>mean_<wbr>abs</code> | 1.645e-06 | 0.01 | L2 | PASS |
-| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.633e-06 | 0.01 | L2 | PASS |
-| F41 | <code>cisd_<wbr>correlation_<wbr>vs_<wbr>pyscf</code> | — | <code>max_<wbr>abs</code> | 2.466e-08 | 1.000e-06 | L2 | PASS |
+| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>ev</code> | PySCF 2.14.0 tdscf.TDA (singlets) | <code>mean_<wbr>abs</code> | 4.183e-06 | 0.01 | L2 | PASS |
+| F41 | <code>cis_<wbr>singlet_<wbr>excitations_<wbr>max_<wbr>abs_<wbr>ev</code> | — | <code>max_<wbr>abs</code> | 2.059e-05 | 0.01 | L2 | PASS |
+| F41 | <code>cisd_<wbr>correlation_<wbr>vs_<wbr>pyscf</code> | — | <code>max_<wbr>abs</code> | 5.095e-08 | 1.000e-06 | L2 | PASS |
 | F42 | <code>mopac_<wbr>pm3_<wbr>max_<wbr>abs</code> | MOPAC 23.2.5 PM3 1SCF | <code>max_<wbr>abs</code> | 0.00834273 | 0.02 | L2 | PASS |
 | F42 | <code>pm3_<wbr>heat_<wbr>of_<wbr>formation_<wbr>guard</code> | NIST WebBook gas-phase ΔHf°(298 K) | <code>max_<wbr>abs_<wbr>vs_<wbr>experiment</code> | 8.60829 | 12 | L4 | PASS |
 | F43 | <code>gfn0_<wbr>single_<wbr>point_<wbr>ev</code> | xtb GFN0-xTB | <code>max_<wbr>abs</code> | 3.560e-05 | 0.01 | L4 | PASS |
@@ -104,10 +104,10 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F77 | <code>stda_<wbr>vs_<wbr>pyscf_<wbr>tdhf_<wbr>max_<wbr>abs_<wbr>oscillator</code> | — | <code>max_<wbr>abs</code> | 0.789967 | 5 | L2 | PASS |
 | F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | PySCF 2.14.0 RHF/STO-3G density ESP (cubegen scheme) | <code>max_<wbr>abs</code> | 0.00439039 | 0.006 | L2 | PASS |
 | F78 | <code>esp_<wbr>far_<wbr>field_<wbr>max_<wbr>rel_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0320238 | 0.05 | L2 | PASS |
-| F78 | <code>esp_<wbr>grid_<wbr>formula_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.882e-16 | 1.000e-12 | L2 | PASS |
+| F78 | <code>esp_<wbr>grid_<wbr>formula_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.220e-16 | 1.000e-12 | L2 | PASS |
 | F78 | <code>esp_<wbr>monopole_<wbr>residual_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 0.00923947 | 0.02 | L2 | PASS |
 | F78 | <code>esp_<wbr>near_<wbr>field_<wbr>max_<wbr>abs_<wbr>dev</code> | — | <code>max_<wbr>abs</code> | 0.0497807 | 1 | L2 | PASS |
-| F79b | <code>ir_<wbr>frequencies_<wbr>max_<wbr>abs_<wbr>cm1</code> | — | <code>max_<wbr>abs</code> | 0.284003 | 5 | L2 | PASS |
+| F79b | <code>ir_<wbr>frequencies_<wbr>max_<wbr>abs_<wbr>cm1</code> | — | <code>max_<wbr>abs</code> | 0.284059 | 5 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>exact_<wbr>dipole_<wbr>reference_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 37.1477 | 60 | L2 | PASS |
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
 | F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.731e-09 | 1.000e-06 | L2 | PASS |
@@ -152,13 +152,13 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F100 | <code>mmff94_<wbr>partial_<wbr>charge_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 MMFF94 (MMFFGetMoleculeForceField) | <code>max_<wbr>abs</code> | 0 | 1.000e-09 | L2 | PASS |
 | F101 | <code>pbe0_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 1.458e-05 | 0.001 | L2 | PASS |
 | F101 | <code>pbe_<wbr>total_<wbr>energy</code> | PySCF RKS/STO-3G, grids.level 4 | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 2.050e-05 | 0.001 | L2 | PASS |
-| F102 | <code>hf_<wbr>reference_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 9.962e-09 | 1.000e-06 | L2 | PASS |
-| F102 | <code>mp2_<wbr>correlation_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 4.371e-08 | 1.000e-06 | L2 | PASS |
+| F102 | <code>hf_<wbr>reference_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 9.961e-09 | 1.000e-06 | L2 | PASS |
+| F102 | <code>mp2_<wbr>correlation_<wbr>energy</code> | PySCF RHF+MP2/STO-3G, all electrons | <code>max_<wbr>abs_<wbr>error_<wbr>hartree</code> | 1.312e-08 | 1.000e-06 | L2 | PASS |
 | F103 | <code>electrostatic_<wbr>embedding_<wbr>total_<wbr>energy</code> | PySCF qmmm.mm_charge RHF/STO-3G | <code>abs_<wbr>error_<wbr>kcal_<wbr>mol</code> | 4.380e-06 | 0.1 | L3 | PASS |
 | F103 | <code>mechanical_<wbr>total_<wbr>energy</code> | PySCF RHF/STO-3G + Mulliken point charges | <code>abs_<wbr>error_<wbr>kcal_<wbr>mol</code> | 5.285e-06 | 0.01 | L2 | PASS |
 | F104 | <code>spin_<wbr>density_<wbr>at_<wbr>nucleus</code> | PySCF UHF/STO-3G spin density at the nucleus | <code>max_<wbr>rel_<wbr>error</code> | 6.192e-06 | 0.001 | L2 | PASS |
 | F105 | <code>coupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF finite-field RHF/STO-3G (CPHF) | <code>max_<wbr>rel_<wbr>error</code> | 5.395e-06 | 0.02 | L3 | PASS |
-| F105 | <code>uncoupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF RHF/STO-3G sum-over-states (UCHF) | <code>max_<wbr>rel_<wbr>error</code> | 1.041e-06 | 0.001 | L2 | PASS |
+| F105 | <code>uncoupled_<wbr>isotropic_<wbr>polarizability</code> | PySCF RHF/STO-3G sum-over-states (UCHF) | <code>max_<wbr>rel_<wbr>error</code> | 1.656e-07 | 0.001 | L2 | PASS |
 | F106 | <code>koopmans_<wbr>core_<wbr>binding_<wbr>energy</code> | PySCF UHF/STO-3G 1s orbital energies | <code>max_<wbr>abs_<wbr>error_<wbr>ev</code> | 1.840e-05 | 0.01 | L2 | PASS |
 | F107 | <code>ideal_<wbr>limit_<wbr>kh_<wbr>closure</code> | analytic: chi = 1 gives g = KH(-beta u) | <code>max_<wbr>abs_<wbr>error_<wbr>g</code> | 8.882e-16 | 1.000e-08 | L0 | PASS |
 | F108 | <code>relative_<wbr>pka_<wbr>carboxylic_<wbr>acids</code> | CRC Handbook; relative to acetic acid 4.76 | <code>mae_<wbr>pka_<wbr>units</code> | 3.66723 | 1 | L4 | GAP |
@@ -185,7 +185,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F127 | <code>curated_<wbr>network_<wbr>kmc_<wbr>vs_<wbr>ode</code> | mean-field ODE with identical HTST rates, 8 seeds | <code>max_<wbr>normalized_<wbr>population_<wbr>error</code> | 0.00110917 | 0.05 | L3 | PASS |
 | F128 | <code>network_<wbr>seed_<wbr>determinism</code> | same-seed replay and max_depth/max_species caps | <code>violations</code> | 0 | 0 | L3 | PASS |
 | F129 | <code>replica_<wbr>exchange_<wbr>acceptance</code> | roadmap acceptance window 20-40 % | <code>distance_<wbr>outside_<wbr>20_<wbr>40_<wbr>window</code> | 0 | 0 | L3 | PASS |
-| F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 82.3485 | 10 | L3 | GAP |
+| F130 | <code>raman_<wbr>positions_<wbr>vs_<wbr>experiment</code> | NIST CCCBDB gas-phase fundamentals | <code>mae_<wbr>cm1</code> | 68.9671 | 10 | L3 | GAP |
 | F131 | <code>co2_<wbr>irmof1_<wbr>loading</code> | RASPA2 IRMOF-1 (MOF-5), 298 K, 1 bar | <code>relative_<wbr>error</code> | 0.0390079 | 0.1 | L2 | PASS |
 | F132 | <code>n2_<wbr>cu_<wbr>btc_<wbr>primitive_<wbr>loading</code> | RASPA2 N2/Cu-BTC (HKUST-1), 298 K, 10 bar | <code>relative_<wbr>error</code> | 0.0254801 | 0.1 | L2 | PASS |
 | F133 | <code>literature_<wbr>barrier_<wbr>mae</code> | experimental gas-phase torsional and inversion barriers | <code>mae_<wbr>kcal_<wbr>mol</code> | 0.57504 | 2 | L3 | PASS |

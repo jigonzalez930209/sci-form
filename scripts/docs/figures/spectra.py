@@ -191,7 +191,7 @@ def raman(c: Canvas):
     c.note(74, 262, "−δ", size=12)
     c.note(181, 262, "equilibrium", size=12)
     c.note(288, 262, "+δ", size=12)
-    c.panel(358, 6, 346, 264, "CO₂, UFF modes", 4)
+    c.panel(358, 6, 346, 264, "CO₂, GFN2-xTB modes", 4)
     m = d["modes"]
     top = max(x["activity"] for x in m)
     fm = max(x["frequency_cm1"] for x in m) * 1.15
@@ -203,7 +203,7 @@ def raman(c: Canvas):
     c.text(sx(b["frequency_cm1"]) + 12, sy(top) + 32, f"ρ = {b['depolarization']:.2f}", size=12.5, fill=BLUE, anchor="start")
     for x in m:
         c.line([(sx(x["frequency_cm1"]), 210), (sx(x["frequency_cm1"]), 202)], stroke=WARM, sw=1.8)
-    c.note(539, 258, "orange: the UFF modes; bends and asymmetric are silent", size=11.5)
+    c.note(539, 258, "orange: the modes; bends and asymmetric are silent", size=11.5)
 
 
 @figure("vcd-roa", 280)
@@ -224,7 +224,7 @@ def vcd(c: Canvas):
     G = lambda S, v: sum(r * math.exp(-((v - f) / 22) ** 2) for f, r in S)
     sp = [lo + (hi - lo) * i / 320 for i in range(321)]
     top = max(abs(G(d["a"], v)) for v in sp) * 1.1
-    sx, sy = c.plot(286, 60, 400, 150, (lo, hi), (-top, top), "wavenumber (cm⁻¹), UFF modes", "", (400, 800, 1200, 1600))
+    sx, sy = c.plot(286, 60, 400, 150, (lo, hi), (-top, top), "wavenumber (cm⁻¹), GFN2-xTB modes", "", (400, 800, 1200, 1600))
     c.line([(286, sy(0)), (686, sy(0))], sw=1, dash="4 4")
     for k, col in (("a", BLUE), ("b", ROSE)):
         c.draw([(sx(v), sy(G(d[k], v))) for v in sp], col, 1.9)

@@ -213,7 +213,7 @@ use sci_form::{embed, compute_vibrational_analysis, compute_ir_spectrum};
 let conf = embed("CCO", 42);
 let pos: Vec<[f64;3]> = conf.coords.chunks(3).map(|c| [c[0],c[1],c[2]]).collect();
 
-// Numerical Hessian: O(N^2) energy evaluations (see performance notes).
+// Numerical Hessian: 6N gradients (see performance notes).
 let vib = compute_vibrational_analysis(&conf.elements, &pos, HessianMethod::Xtb, None).unwrap();
 println!("ZPVE: {:.4} eV, {} real modes", vib.zpve_ev, vib.n_real_modes);
 
@@ -278,12 +278,9 @@ console.log(`Dominant band at ${wn.toFixed(1)} cm⁻¹`);
 
 ## Performance Notes
 
-- The numerical Hessian requires $1 + 6N + 4\binom{3N}{2}$ energy
-  evaluations (O(N²)), where $N$ is the number of atoms.
-- The UFF analytical-Hessian path instead uses O(N) gradient evaluations
-  (about $6N$).
-- For EHT: ~0.3 ms/eval → ~1 s for 50 atoms.
-- For PM3: ~5 ms/eval → ~15 s for 50 atoms.
-- For GFN-xTB: ~20 ms/eval → ~60 s for 50 atoms.
+- The Hessian takes $6N$ gradients, where $N$ is the number of atoms, with every method.
+- Hexane (20 atoms) takes 2 s with EHT, 4 s with PM3 and 13 s with GFN2-xTB on one desktop core.
+- Coordinates bent by less than about 1 % of the length of the molecule count as linear, so a
+  linear molecule has $3N-5$ vibrations also when its geometry is not perfectly straight.
 - Use `method = "eht"` for rapid screening; `"xtb"` for higher fidelity.
 - Mass weighting uses standard atomic weights for Z = 1–103, so metal-ligand stretches are not scaled by the old `Z × 2.1` placeholder. The electronic method still has to accept those elements.

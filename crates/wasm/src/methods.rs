@@ -135,7 +135,7 @@ pub fn discover_template_network(config_json: &str) -> String {
     discover_reaction_network(config_json)
 }
 #[cfg(feature = "alpha-raman")]
-/// Raman activities from the response polarizability and UFF modes.
+/// Raman activities from the response polarizability and the GFN2-xTB modes.
 #[wasm_bindgen]
 pub fn compute_raman_spectrum(
     smiles: &str,

@@ -3,7 +3,7 @@
 //! This is the first response-property prototype for the v2.x line. The
 //! polarizability uses the uncoupled HF sum-over-states expression in the
 //! existing STO-3G basis; Raman activities are finite differences of that
-//! tensor along the UFF normal modes. VCD and ROA need magnetic-dipole
+//! tensor along the GFN2-xTB normal modes. VCD and ROA need magnetic-dipole
 //! response and are documented follow-ups.
 //!
 //! # Units
@@ -51,7 +51,7 @@ pub struct RamanMode {
 pub struct RamanSpectrum {
     /// Modes sorted by the vibrational analysis.
     pub modes: Vec<RamanMode>,
-    /// Isotropic polarizability at the input geometry.
+    /// Polarizability at the relaxed geometry.
     pub polarizability: Polarizability,
     /// Finite-difference step in Å.
     pub step_angstrom: f64,
@@ -90,8 +90,20 @@ pub fn compute_polarizability(
     elements: &[u8],
     positions_angstrom: &[[f64; 3]],
 ) -> Result<Polarizability, SciFormError> {
+    polarizability_with_charge(elements, positions_angstrom, 0)
+}
+
+/// [`compute_polarizability`] of an ion or a radical: the lowest multiplicity that the number
+/// of electrons allows.
+fn polarizability_with_charge(
+    elements: &[u8],
+    positions_angstrom: &[[f64; 3]],
+    charge: i32,
+) -> Result<Polarizability, SciFormError> {
     crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
-    let scf = crate::compute_uhf(elements, positions_angstrom, 0, 1)?;
+    let electrons = elements.iter().map(|&z| i32::from(z)).sum::<i32>() - charge;
+    let multiplicity = if electrons % 2 == 0 { 1 } else { 2 };
+    let scf = crate::compute_uhf(elements, positions_angstrom, charge, multiplicity)?;
     if !scf.converged {
         return Err(SciFormError::numerical(
             "UHF did not converge while computing the polarizability",
@@ -233,7 +245,10 @@ pub fn compute_polarizability_coupled(
     })
 }
 
-/// Compute Raman activities for the UFF normal modes of a molecule.
+/// Compute Raman activities for the normal modes of a molecule.
+///
+/// The geometry is relaxed first. The modes are GFN2-xTB, or UFF for charged molecules and
+/// for those that GFN2-xTB cannot treat; `notes` says which.
 pub fn compute_raman_spectrum(
     smiles: &str,
     elements: &[u8],
@@ -246,8 +261,8 @@ pub fn compute_raman_spectrum(
         ));
     }
     crate::validation::validate_molecular_geometry(elements, positions_angstrom)?;
-    let analysis =
-        crate::compute_vibrational_analysis_uff(smiles, elements, positions_angstrom, None)?;
+    let (geometry, analysis) =
+        crate::ir::vibrations::relaxed_normal_modes(smiles, elements, positions_angstrom)?;
     let masses: Vec<f64> = elements
         .iter()
         .map(|&z| crate::dynamics::atomic_mass_amu(z))
@@ -257,7 +272,12 @@ pub fn compute_raman_spectrum(
             "Raman requires an atomic mass for every element",
         ));
     }
-    let polarizability = compute_polarizability(elements, positions_angstrom)?;
+    let charge = crate::graph::Molecule::from_smiles(smiles)?
+        .graph
+        .node_weights()
+        .map(|atom| i32::from(atom.formal_charge))
+        .sum();
+    let polarizability = polarizability_with_charge(elements, &geometry, charge)?;
     let n_atoms = elements.len();
     let mut modes = Vec::new();
 
@@ -279,10 +299,10 @@ pub fn compute_raman_spectrum(
         for value in &mut q {
             *value /= norm;
         }
-        let plus = displaced(elements, positions_angstrom, &q, config.step_angstrom)?;
-        let minus = displaced(elements, positions_angstrom, &q, -config.step_angstrom)?;
-        let alpha_plus = compute_polarizability(elements, &plus)?;
-        let alpha_minus = compute_polarizability(elements, &minus)?;
+        let plus = displaced(elements, &geometry, &q, config.step_angstrom)?;
+        let minus = displaced(elements, &geometry, &q, -config.step_angstrom)?;
+        let alpha_plus = polarizability_with_charge(elements, &plus, charge)?;
+        let alpha_minus = polarizability_with_charge(elements, &minus, charge)?;
         // `q` was normalized in Cartesian space by `norm = 1/sqrt(mu_k)`, so
         // displacing by `±step_angstrom` along `q_hat` corresponds to `±dq`
         // in mass-weighted normal-mode coordinates Q_k.
@@ -316,7 +336,8 @@ pub fn compute_raman_spectrum(
         step_angstrom: config.step_angstrom,
         notes: vec![
             "Polarizability uses the uncoupled HF/STO-3G sum-over-states expression.".to_string(),
-            "Raman activities are finite differences along UFF normal modes.".to_string(),
+            analysis.notes[0].clone(),
+            "Raman activities are finite differences along the normal modes.".to_string(),
             "VCD/ROA use separate screening models; this Raman path does not include magnetic response."
                 .to_string(),
             "Relative activities are meaningful; absolute cross-sections are not calibrated."

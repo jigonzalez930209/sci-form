@@ -997,7 +997,7 @@ fn f129_replica_exchange_acceptance_window() {
     });
 }
 
-/// L3 Raman gate: UFF harmonic positions against NIST/CCBDB experimental
+/// L3 Raman gate: GFN2-xTB harmonic positions against NIST/CCBDB experimental
 /// fundamentals. The uncoupled polarizability is used for the activities.
 #[test]
 fn f130_raman_positions_vs_experimental_fundamentals() {
@@ -1050,7 +1050,7 @@ fn f130_raman_positions_vs_experimental_fundamentals() {
         level: "L3",
         units: "cm^-1",
         reference: "NIST CCCBDB gas-phase fundamentals",
-        notes: "UFF harmonic modes and uncoupled polarizability; no coupled response",
+        notes: "GFN2-xTB harmonic modes: no anharmonicity; uncoupled polarizability",
     });
 }
 

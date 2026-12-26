@@ -1,7 +1,6 @@
 # Raman spectroscopy from response polarizability
 
-The first v2.x response-property prototype adds Raman activities for the
-existing UFF normal modes. It is deliberately scoped: the polarizability is an
+Raman activities for the GFN2-xTB normal modes. The scope is limited: the polarizability is an
 uncoupled HF/STO-3G sum-over-states tensor and the Raman intensity is a finite
 difference along each normal mode. VCD and ROA are separate screening models
 documented in [VCD and ROA](/algorithm/vcd-roa).
@@ -12,7 +11,7 @@ documented in [VCD and ROA](/algorithm/vcd-roa).
 >
 > **Feature.** `alpha-raman` (included in `alpha-v2`).
 
-<SvgDiagram src="/svg/raman-flow.svg" alt="Raman activities for UFF normal modes" />
+<SvgDiagram src="/svg/raman-flow.svg" alt="Raman activities for GFN2-xTB normal modes" />
 
 ## Why a response polarizability
 
@@ -43,6 +42,16 @@ evaluated in the existing STO-3G basis and transformed to the UHF molecular
 orbitals. The result is in Å³ after the Bohr³ conversion.
 This is the uncoupled HF approximation; electron correlation and coupled
 response are not included.
+
+## Geometry and normal modes
+
+The geometry you pass is relaxed first, because harmonic modes only exist at a minimum. The modes
+and the polarizability are both evaluated at that minimum. GFN2-xTB gives the minimum and the
+modes. Charged molecules, and those with an element that GFN2-xTB lacks, use UFF instead. The
+second entry of `notes` says which one was used.
+
+The charge of the molecule comes from its SMILES. A molecule with an odd number of electrons is
+treated as a doublet.
 
 ## Raman activity
 
@@ -111,6 +120,10 @@ for mode in spectrum.modes {
 | Water polarizability | Isotropic value | positive and finite |
 | Water Raman smoke | Real modes and finite activities | passes |
 | Invalid step | `δ = 0` | rejected |
+| Band positions (F130) | Mean error against measured fundamentals of H₂O, NH₃, CH₄ and CH₃OH | 69 cm⁻¹; the target is 10 |
+
+Two errors make up most of the 69 cm⁻¹: a harmonic frequency is higher than the measured one,
+which is anharmonic, and GFN2-xTB is off by 211 cm⁻¹ for the umbrella mode of ammonia.
 
 The water test checks that the response path runs and produces a symmetric
 tensor. A quantitative benchmark against ORCA/Gaussian Raman intensities is
@@ -127,12 +140,12 @@ still required before promotion.
 All three return the same spectrum; Python returns the JSON encoding of
 `RamanSpectrum`. `step_angstrom` must be finite and > 0; malformed coordinates
 or SMILES raise `ValueError` in Python and return `{"error": "..."}` in WASM.
+
 ## Limitations
 
 - The polarizability is uncoupled HF/STO-3G, not a coupled-perturbed or
   correlated response.
-- The normal modes come from the UFF Hessian, not the same electronic method as
-  the polarizability.
+- The normal modes come from GFN2-xTB, not from the electronic method of the polarizability.
 - VCD and ROA use separate screening models documented in
   [VCD and ROA](/algorithm/vcd-roa); they do not feed back into this Raman
   tensor.
@@ -140,9 +153,8 @@ or SMILES raise `ValueError` in Python and return `{"error": "..."}` in WASM.
   convergence study is required for production.
 - Absolute Raman cross-sections are not calibrated; only relative activities
   are meaningful.
-- The tensor origin is the coordinate origin. For neutral molecules the
-  polarizability is origin-independent; charged systems need a documented
-  origin convention.
+- The polarizability does not depend on the origin, also for ions: it only has transitions between
+  orthogonal orbitals.
 
 ## Next steps
 
@@ -152,4 +164,3 @@ or SMILES raise `ValueError` in Python and return `{"error": "..."}` in WASM.
 3. Add VCD and ROA magnetic-dipole response.
 4. Add a step-size convergence study.
 5. Benchmark against ORCA/Gaussian for a small molecule set.
-6. Add a step-size convergence study and a coupled-response benchmark.

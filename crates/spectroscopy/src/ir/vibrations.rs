@@ -4,10 +4,10 @@
 //! vibrational frequencies (cm⁻¹), IR intensities from dipole derivatives,
 //! and generates a Lorentzian-broadened IR spectrum.
 
-use nalgebra::DMatrix;
+use nalgebra::{DMatrix, Matrix3, Vector3};
 use serde::{Deserialize, Serialize};
 
-use super::hessian::{compute_numerical_hessian, HessianMethod};
+use super::hessian::{compute_semianalytical_hessian, HessianMethod};
 
 /// Atomic masses in amu for elements 1–86 (H through Rn).
 ///
@@ -279,32 +279,42 @@ fn push_orthonormal_basis_vector(basis: &mut Vec<Vec<f64>>, mut candidate: Vec<f
     basis.push(candidate);
 }
 
-fn build_rigid_body_basis(masses: &[f64], positions: &[[f64; 3]]) -> DMatrix<f64> {
-    let n_atoms = positions.len();
-    let n3 = 3 * n_atoms;
-
-    let total_mass = masses.iter().sum::<f64>().max(1e-12);
-    let mut center_of_mass = [0.0; 3];
-    for (mass, position) in masses.iter().zip(positions.iter()) {
-        for axis in 0..3 {
-            center_of_mass[axis] += mass * position[axis];
-        }
+/// Centre of mass, and the principal axes the molecule rotates about with their moments of
+/// inertia in amu Å².
+///
+/// A linear molecule has two: the moment about its own axis vanishes. Coordinates bent by less
+/// than about 1 % of the length of the molecule count as linear, because a bend that small is
+/// noise of the geometry and not a shape.
+fn principal_rotations(
+    masses: &[f64],
+    positions: &[[f64; 3]],
+) -> (Vector3<f64>, Vec<(f64, Vector3<f64>)>) {
+    let total = masses.iter().sum::<f64>().max(1e-12);
+    let mut center = Vector3::zeros();
+    for (&m, p) in masses.iter().zip(positions) {
+        center += Vector3::from(*p) * (m / total);
     }
-    for axis in 0..3 {
-        center_of_mass[axis] /= total_mass;
+    let mut inertia = Matrix3::zeros();
+    for (&m, p) in masses.iter().zip(positions) {
+        let r = Vector3::from(*p) - center;
+        inertia += (Matrix3::identity() * r.norm_squared() - r * r.transpose()) * m;
     }
-
-    let centered_positions: Vec<[f64; 3]> = positions
-        .iter()
-        .map(|position| {
-            [
-                position[0] - center_of_mass[0],
-                position[1] - center_of_mass[1],
-                position[2] - center_of_mass[2],
-            ]
+    let eigen = inertia.symmetric_eigen();
+    let threshold = (1e-4 * eigen.eigenvalues.max()).max(1e-12);
+    let rotations = (0..3)
+        .filter(|&k| eigen.eigenvalues[k] > threshold)
+        .map(|k| {
+            (
+                eigen.eigenvalues[k],
+                eigen.eigenvectors.column(k).into_owned(),
+            )
         })
         .collect();
+    (center, rotations)
+}
 
+fn build_rigid_body_basis(masses: &[f64], positions: &[[f64; 3]]) -> DMatrix<f64> {
+    let n3 = 3 * positions.len();
     let mut basis_vectors = Vec::with_capacity(6);
 
     for axis in 0..3 {
@@ -315,22 +325,16 @@ fn build_rigid_body_basis(masses: &[f64], positions: &[[f64; 3]]) -> DMatrix<f64
         push_orthonormal_basis_vector(&mut basis_vectors, translation);
     }
 
-    for axis in 0..3 {
-        let mut rotation = vec![0.0; n3];
-        for (atom_index, (mass, position)) in
-            masses.iter().zip(centered_positions.iter()).enumerate()
-        {
-            let scaled = mass.sqrt();
-            let components = match axis {
-                0 => [0.0, -position[2], position[1]],
-                1 => [position[2], 0.0, -position[0]],
-                _ => [-position[1], position[0], 0.0],
-            };
-
-            for component in 0..3 {
-                rotation[3 * atom_index + component] = scaled * components[component];
-            }
-        }
+    let (center, rotations) = principal_rotations(masses, positions);
+    for (_, axis) in rotations {
+        let rotation = masses
+            .iter()
+            .zip(positions)
+            .flat_map(|(mass, p)| {
+                let velocity = axis.cross(&(Vector3::from(*p) - center)) * mass.sqrt();
+                [velocity.x, velocity.y, velocity.z]
+            })
+            .collect();
         push_orthonormal_basis_vector(&mut basis_vectors, rotation);
     }
 
@@ -759,23 +763,11 @@ fn compute_thermochemistry(
     let mut entropy_trans_rot_cal = R_CAL * (q_trans.ln() + 2.5);
     let mut e_rigid = 1.5 * rt;
 
-    // Principal moments of inertia; a linear molecule has a vanishing one.
-    let mut com = nalgebra::Vector3::zeros();
-    for (&m, p) in masses_amu.iter().zip(positions) {
-        com += nalgebra::Vector3::from(*p) * (m / mass);
-    }
-    let mut inertia = nalgebra::Matrix3::zeros();
-    for (&m, p) in masses_amu.iter().zip(positions) {
-        let r = nalgebra::Vector3::from(*p) - com;
-        inertia += (nalgebra::Matrix3::identity() * r.norm_squared() - r * r.transpose()) * m;
-    }
-    let moments = inertia.symmetric_eigenvalues();
-    let threshold = 1e-6 * moments.max();
     // T/θ of every rotating axis.
-    let reduced: Vec<f64> = moments
+    let reduced: Vec<f64> = principal_rotations(masses_amu, positions)
+        .1
         .iter()
-        .filter(|&&moment| moment > threshold)
-        .map(|moment| temperature_k * moment / ROTATIONAL_K)
+        .map(|(moment, _)| temperature_k * moment / ROTATIONAL_K)
         .collect();
     if reduced.len() == 3 {
         let q = std::f64::consts::PI.sqrt() * reduced.iter().product::<f64>().sqrt();
@@ -835,7 +827,7 @@ pub fn compute_vibrational_analysis(
         return Err("Need at least 2 atoms for vibrational analysis".to_string());
     }
 
-    let hessian = compute_numerical_hessian(elements, positions, method, Some(delta))?;
+    let hessian = compute_semianalytical_hessian(elements, positions, method, Some(delta))?;
     build_vibrational_analysis_from_hessian(elements, positions, &hessian, method, delta, None)
 }
 
@@ -855,11 +847,75 @@ pub fn compute_vibrational_analysis_uff(
     positions: &[[f64; 3]],
     step_size: Option<f64>,
 ) -> Result<VibrationalAnalysis, String> {
-    let delta = step_size.unwrap_or(0.005);
-    if !delta.is_finite() || delta <= 0.0 {
-        return Err(format!("step_size must be finite and > 0 Å (got {delta})"));
-    }
+    relaxed_uff_analysis(smiles, elements, positions, step_size).map(|(_, analysis)| analysis)
+}
 
+/// Normal modes at a minimum, with the geometry of that minimum: GFN2-xTB where it applies,
+/// UFF otherwise. The first note of the analysis says which.
+pub(crate) fn relaxed_normal_modes(
+    smiles: &str,
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<(Vec<[f64; 3]>, VibrationalAnalysis), String> {
+    let molecule = check_smiles_geometry(smiles, elements, positions)?;
+    let charge: i32 = molecule
+        .graph
+        .node_weights()
+        .map(|atom| i32::from(atom.formal_charge))
+        .sum();
+    let gfn2 = if charge == 0 {
+        relaxed_gfn2_analysis(elements, positions)
+    } else {
+        Err("the molecule is charged".to_string())
+    };
+    let (note, (geometry, mut analysis)) = match gfn2 {
+        Ok(result) => (
+            "Normal modes are GFN2-xTB, at the GFN2-xTB minimum.".to_string(),
+            result,
+        ),
+        Err(reason) => (
+            format!(
+                "Normal modes are UFF, at the UFF minimum: GFN2-xTB does not apply ({reason})."
+            ),
+            relaxed_uff_analysis(smiles, elements, positions, None)?,
+        ),
+    };
+    analysis.notes.insert(0, note);
+    Ok((geometry, analysis))
+}
+
+fn relaxed_gfn2_analysis(
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<(Vec<[f64; 3]>, VibrationalAnalysis), String> {
+    use crate::materials::geometry_opt::{optimize_framework, FrameworkOptConfig};
+
+    let energy_and_forces = |elements: &[u8], positions: &[[f64; 3]]| {
+        let result = crate::xtb::gradients::compute_xtb_gradient(elements, positions)?;
+        let forces = result.gradients.iter().map(|g| g.map(|x| -x)).collect();
+        Ok((result.energy, forces))
+    };
+    let config = FrameworkOptConfig {
+        max_iter: 500,
+        force_tol: 1e-3,
+        energy_tol: 1e-10,
+        ..FrameworkOptConfig::default()
+    };
+    let relaxed = optimize_framework(elements, positions, &energy_and_forces, &config)?;
+    if !relaxed.converged {
+        return Err("the geometry did not relax".to_string());
+    }
+    let analysis =
+        compute_vibrational_analysis(elements, &relaxed.positions, HessianMethod::Xtb, None)?;
+    Ok((relaxed.positions, analysis))
+}
+
+/// Parse `smiles` and check that the geometry has its atoms, in its order.
+fn check_smiles_geometry(
+    smiles: &str,
+    elements: &[u8],
+    positions: &[[f64; 3]],
+) -> Result<crate::graph::Molecule, String> {
     let molecule = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = molecule.graph.node_count();
     if n_atoms < 2 {
@@ -888,6 +944,20 @@ pub fn compute_vibrational_analysis_uff(
     if positions.iter().flatten().any(|value| !value.is_finite()) {
         return Err("positions must be finite".to_string());
     }
+    Ok(molecule)
+}
+
+fn relaxed_uff_analysis(
+    smiles: &str,
+    elements: &[u8],
+    positions: &[[f64; 3]],
+    step_size: Option<f64>,
+) -> Result<(Vec<[f64; 3]>, VibrationalAnalysis), String> {
+    let delta = step_size.unwrap_or(0.005);
+    if !delta.is_finite() || delta <= 0.0 {
+        return Err(format!("step_size must be finite and > 0 Å (got {delta})"));
+    }
+    check_smiles_geometry(smiles, elements, positions)?;
 
     let relaxed_positions = relax_uff_geometry(smiles, positions)?;
     let coords_flat: Vec<f64> = relaxed_positions
@@ -926,7 +996,7 @@ pub fn compute_vibrational_analysis_uff(
     analysis
         .notes
         .push("UFF coordinates were pre-relaxed with an internal gradient descent before the Hessian was built.".to_string());
-    Ok(analysis)
+    Ok((relaxed_positions, analysis))
 }
 
 /// Build vibrational analysis from a pre-computed Hessian matrix.
@@ -1539,6 +1609,22 @@ mod tests {
         // Check that ZPVE is positive for real modes
         if analysis.n_real_modes > 0 {
             assert!(analysis.zpve_ev > 0.0, "ZPVE should be positive");
+        }
+    }
+
+    #[test]
+    fn a_slightly_bent_linear_molecule_keeps_all_its_vibrations() {
+        // HCN with the carbon 0.003 Å off the axis, as a generated geometry leaves it.
+        let elements = [1u8, 6, 7];
+        for bend in [0.0, 0.003] {
+            let positions = [[-1.066, 0.0, 0.0], [0.0, bend, 0.0], [1.153, 0.0, 0.0]];
+            let analysis =
+                compute_vibrational_analysis(&elements, &positions, HessianMethod::Xtb, None)
+                    .unwrap();
+            assert_eq!(analysis.n_real_modes, 4, "bend {bend}");
+            // Rotation of a linear molecule: RT, not 3/2 RT.
+            let thermo = compute_thermochemistry(&[], &[1.008, 12.011, 14.007], &positions, 298.15);
+            assert!((thermo.thermal_energy_kcal - 2.5 * 0.001_987_204_26 * 298.15).abs() < 1e-9);
         }
     }
 

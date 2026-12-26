@@ -38,6 +38,16 @@ removed. The numbers listed below change because the old ones were wrong.
   non-polar solvation energies change with it, by about 1 %.
 - CISD calculates only the requested states. Methanol takes less than 3 seconds instead of 45,
   with the same energies.
+- Raman, VCD and ROA use GFN2-xTB normal modes, and evaluate the polarizability and the moments at
+  the minimum those modes belong to. They took UFF modes of a relaxed geometry and used them on the
+  geometry of the caller. Against measured fundamentals the mean error of the positions goes from 82
+  to 69 cm⁻¹. Charged molecules use the charge of the SMILES; they were an error.
+- A linear molecule keeps its 3N − 5 vibrations when the geometry is not perfectly straight, as
+  `embed` leaves it: HCN had one bend instead of two. The thermochemistry uses the same criterion.
+- Vibrational analysis differentiates gradients instead of energies. Hexane with EHT takes 2 seconds
+  instead of 36. The frequencies change slightly.
+- Electron repulsion integrals, CIS and the DFT exchange-correlation matrix are faster, with the same
+  results. For ethanol, HF-3c takes 0.05 seconds instead of 7 and PBE0 1.2 instead of 7.
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.

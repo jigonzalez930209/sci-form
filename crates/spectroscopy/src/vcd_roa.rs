@@ -2,7 +2,7 @@
 //! screening models.
 //!
 //! The first implementation uses a **nuclear charge-current** approximation for
-//! the magnetic dipole derivative and the existing UFF normal modes. VCD
+//! the magnetic dipole derivative and the GFN2-xTB normal modes. VCD
 //! rotational strengths are `μ'·m`; ROA circular intensities weight the Raman
 //! activity by the same magnetic term. This is a qualitative screening model,
 //! not a coupled-perturbed magnetic response.
@@ -84,7 +84,9 @@ impl Default for VcdRoaConfig {
     }
 }
 
-/// Compute VCD rotational strengths for the UFF normal modes.
+/// Compute VCD rotational strengths for the normal modes at the relaxed geometry.
+///
+/// The modes are the same as those of [`crate::compute_raman_spectrum`].
 pub fn compute_vcd_spectrum(
     smiles: &str,
     elements: &[u8],
@@ -97,8 +99,8 @@ pub fn compute_vcd_spectrum(
             "min_frequency_cm1 must be finite and >= 0",
         ));
     }
-    let analysis =
-        crate::compute_vibrational_analysis_uff(smiles, elements, positions_angstrom, None)?;
+    let (geometry, analysis) =
+        crate::ir::vibrations::relaxed_normal_modes(smiles, elements, positions_angstrom)?;
     let charges = crate::compute_charges(smiles)?.charges;
     if charges.len() != elements.len() {
         return Err(SciFormError::numerical(
@@ -127,7 +129,7 @@ pub fn compute_vcd_spectrum(
                 displacement[3 * atom + 1],
                 displacement[3 * atom + 2],
             ];
-            let position = positions_angstrom[atom];
+            let position = geometry[atom];
             let charge = charges[atom];
             for axis in 0..3 {
                 electric[axis] += charge * e[axis];
@@ -154,6 +156,7 @@ pub fn compute_vcd_spectrum(
     Ok(VcdSpectrum {
         modes,
         notes: vec![
+            analysis.notes[0].clone(),
             "Nuclear charge-current approximation for the magnetic dipole derivative.".to_string(),
             "No coupled-perturbed electronic magnetic response is included.".to_string(),
             "Relative signs and magnitudes are qualitative screening values.".to_string(),
@@ -253,7 +256,6 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "heavy: polarizability finite differences per mode"]
     fn roa_smoke_is_finite() {
         let conformer = crate::embed("CCO", 42);
         let positions: Vec<[f64; 3]> = conformer

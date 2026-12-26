@@ -1558,7 +1558,7 @@ low for multiple bonds. PM3 (12 %) and `xtb` (4 %) are better.
 
 ### `raman`, `vcd`, `roa` *(feature `alpha-raman`)*
 
-Response-property screening spectra on UFF normal modes.
+Response-property screening spectra on GFN2-xTB normal modes.
 
 ```
 sci-form raman [OPTIONS] <SMILES> <ELEMENTS_JSON> <COORDS_JSON>

@@ -208,8 +208,8 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Compare", ["energies, gradients", "heats of formation"]),
         ("Gate", ["tolerances in tests", "regressions block release"]),
     ], "GFN1 and GFN2 have their own parameters and match tblite to 10⁻⁴ eV on 18 closed-shell cases."),
-    "raman": ("Raman activities for UFF normal modes", [
-        ("Modes", ["UFF Hessian", "normal modes Q_k"]),
+    "raman": ("Raman activities for GFN2-xTB normal modes", [
+        ("Modes", ["GFN2-xTB minimum", "normal modes Q_k"]),
         ("Polarisability", ["HF/STO-3G uncoupled", "sum-over-states α"]),
         ("Differentiate", ["∂α/∂Q_k by finite", "difference along each mode"]),
         ("Activity", ["A_k = 45 α′² + 7 β′²", "per mode, broadened"]),
@@ -264,8 +264,8 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Forest", ["mean of n_trees", "OOB error"]),
         ("Boosting", ["F_t = F_(t−1) + η h_t", "fit to residuals"]),
     ], "For small tabular property models; deterministic for a given seed."),
-    "vcd-roa": ("VCD and ROA from UFF normal modes", [
-        ("Modes", ["UFF normal modes", "displacements e_ik"]),
+    "vcd-roa": ("VCD and ROA from GFN2-xTB normal modes", [
+        ("Modes", ["GFN2-xTB normal modes", "displacements e_ik"]),
         ("Electric", ["μ′_k = Σ q_i e_ik"]),
         ("Magnetic", ["m_k = ½ Σ q_i R_i × e_ik", "nuclear charge current"]),
         ("Signals", ["rotational strength", "R_k = Im(μ′ · m)", "VCD / ROA signs"]),

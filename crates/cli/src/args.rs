@@ -1387,7 +1387,7 @@ pub enum Commands {
     #[cfg(feature = "alpha-raman")]
     /// Raman stick spectrum from the response polarizability
     Raman {
-        /// SMILES used for the UFF normal modes and charges
+        /// SMILES of the molecule, for its charges and its formal charge
         smiles: String,
         /// JSON array of atomic numbers
         elements: String,
@@ -1400,7 +1400,7 @@ pub enum Commands {
     #[cfg(feature = "alpha-raman")]
     /// VCD rotational strengths from the nuclear charge-current model
     Vcd {
-        /// SMILES used for the UFF normal modes and charges
+        /// SMILES of the molecule, for its charges and its formal charge
         smiles: String,
         /// JSON array of atomic numbers
         elements: String,
@@ -1413,7 +1413,7 @@ pub enum Commands {
     #[cfg(feature = "alpha-raman")]
     /// ROA screening intensities from Raman activities and the VCD term
     Roa {
-        /// SMILES used for the UFF normal modes and charges
+        /// SMILES of the molecule, for its charges and its formal charge
         smiles: String,
         /// JSON array of atomic numbers
         elements: String,

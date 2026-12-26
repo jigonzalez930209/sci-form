@@ -471,51 +471,37 @@ fn evaluate_gradient(
     elements: &[u8],
     positions: &[[f64; 3]],
 ) -> Result<Vec<f64>, String> {
-    match method {
+    let gradients = match method {
+        HessianMethod::Eht => {
+            crate::eht::gradients::compute_eht_gradient(elements, positions)?.gradients
+        }
         HessianMethod::Pm3 => {
-            let grad_result = crate::pm3::gradients::compute_pm3_gradient(elements, positions)?;
-            let mut flat = Vec::with_capacity(positions.len() * 3);
-            for g in &grad_result.gradients {
-                flat.push(g[0]);
-                flat.push(g[1]);
-                flat.push(g[2]);
-            }
-            Ok(flat)
+            crate::pm3::gradients::compute_pm3_gradient(elements, positions)?.gradients
         }
         HessianMethod::Xtb => {
-            let grad_result = crate::xtb::gradients::compute_xtb_gradient(elements, positions)?;
-            let mut flat = Vec::with_capacity(positions.len() * 3);
-            for g in &grad_result.gradients {
-                flat.push(g[0]);
-                flat.push(g[1]);
-                flat.push(g[2]);
-            }
-            Ok(flat)
+            crate::xtb::gradients::compute_xtb_gradient(elements, positions)?.gradients
         }
-        _ => Err(format!(
-            "Semi-analytical Hessian requires PM3 or xTB, got {:?}",
-            method
-        )),
-    }
+        HessianMethod::Uff => {
+            return Err(
+                "the UFF Hessian needs a SMILES: use compute_uff_analytical_hessian".to_string(),
+            )
+        }
+    };
+    Ok(gradients.into_iter().flatten().collect())
 }
 
-/// Compute the Hessian using semi-analytical gradient differences (PM3/xTB).
+/// Compute the Hessian using semi-analytical gradient differences (EHT, PM3 and xTB).
 ///
 /// Uses the formula: H_{ij} = [g_i(x + δe_j) - g_i(x - δe_j)] / (2δ)
 ///
-/// PM3 uses the stationary-density gradient and GFN1/GFN2 use analytic
-/// fixed-density gradients, but this routine still differentiates the
-/// gradients by central differences. It therefore costs 6N gradient
-/// evaluations and has no accuracy advantage over
-/// [`compute_numerical_hessian`], which should be preferred. The function is
-/// kept for API compatibility with the semi-analytical entry point.
+/// It costs 6N gradients, where [`compute_numerical_hessian`] needs about 18N² energies.
 ///
-/// The returned Hessian is in eV/Å² for the PM3 and xTB methods.
+/// The returned Hessian is in eV/Å².
 ///
 /// # Errors
 ///
 /// Returns `Err` if `elements` and `positions` have different lengths, if
-/// the method has no analytical gradients (only PM3 and xTB do), or if any
+/// the method is UFF, which needs a SMILES, or if any
 /// of the displaced gradient evaluations fails.
 pub fn compute_semianalytical_hessian(
     elements: &[u8],
