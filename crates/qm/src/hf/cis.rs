@@ -7,7 +7,7 @@
 //! $$H^{CIS}_{ia,jb} = \delta_{ij}\delta_{ab}(\varepsilon_a - \varepsilon_i)
 //!   + (ia|jb) - (ij|ab)$$
 
-use super::integrals::get_eri;
+use super::mo_transform::ao_to_mo_transform;
 use nalgebra::{DMatrix, SymmetricEigen};
 use serde::{Deserialize, Serialize};
 
@@ -149,6 +149,8 @@ fn compute_cis_inner(
         };
     }
 
+    let mo = ao_to_mo_transform(coefficients, eris, n_basis, n_basis);
+
     // Build CIS Hamiltonian
     let mut h_cis = DMatrix::zeros(n_singles, n_singles);
 
@@ -169,8 +171,8 @@ fn compute_cis_inner(
 
             // Two-electron integrals in MO basis (using AO ERIs + MO coeffs).
             // Spin-adapted singlet CIS: H_ia,jb = δ(εa-εi) + 2(ia|jb) - (ij|ab)
-            let coulomb = mo_eri(coefficients, eris, n_basis, i, a, j, b);
-            let exchange = mo_eri(coefficients, eris, n_basis, i, j, a, b);
+            let coulomb = mo.get(i, a, j, b);
+            let exchange = mo.get(i, j, a, b);
 
             val += 2.0 * coulomb - exchange;
 
@@ -307,61 +309,6 @@ fn compute_cis_inner(
         excitations,
         error: None,
     }
-}
-
-/// Compute MO-basis ERI from AO-basis ERIs using half-transformed intermediates.
-///
-/// Standard 4-index transformation: (pq|rs) = Σ C_μp C_νq C_λr C_σs (μν|λσ).
-/// Uses intermediate contraction to reduce O(N⁵) per integral to O(N⁴) total via
-/// sequential index transformation, with coefficient screening for sparsity.
-fn mo_eri(c: &DMatrix<f64>, eris: &[f64], n: usize, p: usize, q: usize, r: usize, s: usize) -> f64 {
-    // First half-transform: contract σ → s to get (μν|λs)
-    let mut half1 = vec![0.0f64; n * n * n]; // [mu][nu][lam]
-    for lam in 0..n {
-        for sig in 0..n {
-            let c_sig_s = c[(sig, s)];
-            if c_sig_s.abs() < 1e-12 {
-                continue;
-            }
-            for mu in 0..n {
-                for nu in 0..n {
-                    half1[mu * n * n + nu * n + lam] +=
-                        c_sig_s * get_eri(eris, mu, nu, lam, sig, n);
-                }
-            }
-        }
-    }
-
-    // Second half-transform: contract λ → r to get (μν|rs)
-    let mut half2 = vec![0.0f64; n * n]; // [mu][nu]
-    for lam in 0..n {
-        let c_lam_r = c[(lam, r)];
-        if c_lam_r.abs() < 1e-12 {
-            continue;
-        }
-        for mu in 0..n {
-            for nu in 0..n {
-                half2[mu * n + nu] += c_lam_r * half1[mu * n * n + nu * n + lam];
-            }
-        }
-    }
-
-    // Third quarter-transform: contract ν → q, then μ → p
-    let mut val = 0.0;
-    for mu in 0..n {
-        let c_mu_p = c[(mu, p)];
-        if c_mu_p.abs() < 1e-12 {
-            continue;
-        }
-        for nu in 0..n {
-            let c_nu_q = c[(nu, q)];
-            if c_nu_q.abs() < 1e-12 {
-                continue;
-            }
-            val += c_mu_p * c_nu_q * half2[mu * n + nu];
-        }
-    }
-    val
 }
 
 #[cfg(test)]

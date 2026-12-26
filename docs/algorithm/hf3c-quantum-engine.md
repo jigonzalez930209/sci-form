@@ -18,7 +18,7 @@ a non-finite engine result; WASM returns `{"error": ...}`.
 
 ### 1. Minimal Basis Integral Engine
 The HF-3c pipeline mandates computing exact analytical overlap, kinetic, nuclear attraction, and multi-center electron repulsion integrals (ERIs).
-- **Evaluating Integrals**: Uses the renowned Obara-Saika recurrence formulas recursively mapped up to Angular Momentum $L = 1$ (supporting $s$, $p$ orbital shells).
+- **Evaluating Integrals**: The McMurchie-Davidson scheme, for $s$, $p$ and $d$ shells. Shells with the same centre and exponents are evaluated together.
 - **ERI Symmetric Exploitation**: For $O(N^4)$ interactions, a full loop directly populates an 8-fold index symmetry filter natively, preserving unyielding stability for cross-shell terms.
 
 ### 2. Self-Consistent Field (SCF) Cycle

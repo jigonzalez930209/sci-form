@@ -24,6 +24,9 @@ pub mod density_matrix;
 pub mod diis;
 pub mod dipole_matrix;
 pub mod energy;
+mod eri_engine;
+#[cfg(test)]
+mod eri_reference;
 pub mod extended_basis;
 pub mod fock_matrix;
 pub mod gaussian_integrals;

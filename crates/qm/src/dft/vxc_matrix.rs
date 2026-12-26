@@ -4,92 +4,164 @@ use nalgebra::DMatrix;
 
 use super::functionals::spin::{pbe_spin, svwn_spin};
 use super::functionals::{pbe, svwn};
-use super::grid::MolecularGrid;
+use super::grid::{GridPoint, MolecularGrid};
 use super::ks_fock::DftMethod;
 use crate::scf::basis::{BasisFunction, BasisSet};
 
-/// Evaluate all basis functions at a single point.
-///
-/// Returns a vector of φ_μ(r) for each basis function μ.
-fn evaluate_basis_at_point(basis: &BasisSet, point: &[f64; 3]) -> Vec<f64> {
-    basis
-        .functions
-        .iter()
-        .map(|bf| bf.evaluate(point[0], point[1], point[2]))
-        .collect()
+/// Grid points handled together.
+const BATCH: usize = 128;
+
+/// Basis functions and their gradients at a batch of points, one column per point.
+struct BasisValues<'a> {
+    basis: &'a BasisSet,
+    /// Normalised coefficients of the primitives of each function.
+    amplitudes: Vec<Vec<f64>>,
+    /// Whether each function has the centre and the exponents of the one before it.
+    same_radial: Vec<bool>,
+    phi: DMatrix<f64>,
+    gradient: [DMatrix<f64>; 3],
 }
 
-/// Evaluate basis function gradients at a single point (for GGA).
-fn evaluate_basis_gradient_at_point(basis: &BasisSet, point: &[f64; 3]) -> Vec<[f64; 3]> {
-    let n = basis.functions.len();
-    let mut gradients = vec![[0.0; 3]; n];
-
-    for (mu, bf) in basis.functions.iter().enumerate() {
-        let dx = point[0] - bf.center[0];
-        let dy = point[1] - bf.center[1];
-        let dz = point[2] - bf.center[2];
-        let r2 = dx * dx + dy * dy + dz * dz;
-
-        let [lx, ly, lz] = bf.angular;
-        for prim in &bf.primitives {
-            let exp_val = (-prim.alpha * r2).exp();
-            let a = prim.alpha;
-            let amp = BasisFunction::normalization(a, lx, ly, lz) * prim.coefficient * exp_val;
-            let ax = if lx == 0 {
-                0.0
-            } else {
-                lx as f64 * dx.powi(lx as i32 - 1)
-            };
-            let ay = if ly == 0 {
-                0.0
-            } else {
-                ly as f64 * dy.powi(ly as i32 - 1)
-            };
-            let az = if lz == 0 {
-                0.0
-            } else {
-                lz as f64 * dz.powi(lz as i32 - 1)
-            };
-            let px = dx.powi(lx as i32);
-            let py = dy.powi(ly as i32);
-            let pz = dz.powi(lz as i32);
-            // ∂/∂x of x^lx exp(-a r²) = (lx x^{lx-1} - 2 a x^{lx+1}) exp, times the other powers.
-            gradients[mu][0] += amp * (ax * py * pz - 2.0 * a * dx * px * py * pz);
-            gradients[mu][1] += amp * (px * ay * pz - 2.0 * a * dy * px * py * pz);
-            gradients[mu][2] += amp * (px * py * az - 2.0 * a * dz * px * py * pz);
+impl<'a> BasisValues<'a> {
+    fn new(basis: &'a BasisSet) -> Self {
+        let functions = &basis.functions;
+        let amplitudes = functions
+            .iter()
+            .map(|f| {
+                let [x, y, z] = f.angular;
+                f.primitives
+                    .iter()
+                    .map(|p| BasisFunction::normalization(p.alpha, x, y, z) * p.coefficient)
+                    .collect()
+            })
+            .collect();
+        let same = |a: &BasisFunction, b: &BasisFunction| {
+            a.center == b.center
+                && a.primitives.len() == b.primitives.len()
+                && a.primitives
+                    .iter()
+                    .zip(&b.primitives)
+                    .all(|(p, q)| p.alpha == q.alpha)
+        };
+        let same_radial = (0..functions.len())
+            .map(|i| i > 0 && same(&functions[i - 1], &functions[i]))
+            .collect();
+        let empty = || DMatrix::zeros(functions.len(), BATCH);
+        Self {
+            basis,
+            amplitudes,
+            same_radial,
+            phi: empty(),
+            gradient: [empty(), empty(), empty()],
         }
     }
 
-    gradients
-}
-
-/// Compute electron density at a grid point from the density matrix.
-fn compute_density_at_point(phi: &[f64], density: &DMatrix<f64>) -> f64 {
-    let n = phi.len();
-    let mut rho = 0.0;
-    for mu in 0..n {
-        for nu in 0..n {
-            rho += density[(mu, nu)] * phi[mu] * phi[nu];
-        }
-    }
-    rho.max(0.0)
-}
-
-/// Density gradient ∇ρ. σ = |∇ρ|² is the GGA ingredient.
-fn compute_density_gradient(phi: &[f64], dphi: &[[f64; 3]], density: &DMatrix<f64>) -> [f64; 3] {
-    let n = phi.len();
-    let mut grad = [0.0f64; 3];
-
-    for mu in 0..n {
-        for nu in 0..n {
-            let d = density[(mu, nu)];
-            for dim in 0..3 {
-                grad[dim] += d * (dphi[mu][dim] * phi[nu] + phi[mu] * dphi[nu][dim]);
+    fn evaluate(&mut self, points: &[GridPoint], with_gradient: bool) {
+        let mut exponentials: Vec<f64> = Vec::new();
+        for (g, point) in points.iter().enumerate() {
+            for (mu, f) in self.basis.functions.iter().enumerate() {
+                let d: [f64; 3] = std::array::from_fn(|k| point.xyz[k] - f.center[k]);
+                if !self.same_radial[mu] {
+                    let r2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                    exponentials.clear();
+                    exponentials.extend(f.primitives.iter().map(|p| (-p.alpha * r2).exp()));
+                }
+                // Radial part and its derivative with respect to r²/2.
+                let (mut radial, mut slope) = (0.0, 0.0);
+                for ((p, amplitude), e) in f
+                    .primitives
+                    .iter()
+                    .zip(&self.amplitudes[mu])
+                    .zip(&exponentials)
+                {
+                    radial += amplitude * e;
+                    slope -= 2.0 * p.alpha * amplitude * e;
+                }
+                let powers: [f64; 3] = std::array::from_fn(|k| d[k].powi(f.angular[k] as i32));
+                let angular = powers[0] * powers[1] * powers[2];
+                self.phi[(mu, g)] = angular * radial;
+                if with_gradient {
+                    for k in 0..3 {
+                        let l = f.angular[k];
+                        let mut value = d[k] * angular * slope;
+                        if l > 0 {
+                            value += l as f64
+                                * d[k].powi(l as i32 - 1)
+                                * powers[(k + 1) % 3]
+                                * powers[(k + 2) % 3]
+                                * radial;
+                        }
+                        self.gradient[k][(mu, g)] = value;
+                    }
+                }
             }
         }
     }
+}
 
-    grad
+/// Exchange-correlation at one point, for `N` densities.
+struct XcPoint<const N: usize> {
+    /// Energy per electron.
+    energy: f64,
+    /// Derivative of the energy density with respect to each density.
+    potential: [f64; N],
+    /// Derivative with respect to the gradient of each density. Zero for the LDA.
+    field: [[f64; 3]; N],
+}
+
+/// Integrate the potential matrices of `N` densities and the energy.
+fn integrate<const N: usize>(
+    basis: &BasisSet,
+    densities: [&DMatrix<f64>; N],
+    grid: &MolecularGrid,
+    with_gradient: bool,
+    kernel: impl Fn([f64; N], [[f64; 3]; N]) -> XcPoint<N>,
+) -> ([DMatrix<f64>; N], f64) {
+    let n = basis.functions.len();
+    let symmetric = densities.map(|d| (d + d.transpose()) * 0.5);
+    let mut values = BasisValues::new(basis);
+    // Half of each matrix: the other half is its transpose.
+    let mut halves: [DMatrix<f64>; N] = std::array::from_fn(|_| DMatrix::zeros(n, n));
+    let mut weighted: [DMatrix<f64>; N] = std::array::from_fn(|_| DMatrix::zeros(n, BATCH));
+    let mut energy = 0.0;
+    for points in grid.points.chunks(BATCH) {
+        let size = points.len();
+        values.evaluate(points, with_gradient);
+        let phi = values.phi.columns(0, size);
+        let contracted = symmetric.each_ref().map(|d| d * phi);
+        for (g, point) in points.iter().enumerate() {
+            let rho: [f64; N] =
+                std::array::from_fn(|s| phi.column(g).dot(&contracted[s].column(g)).max(0.0));
+            let total: f64 = rho.iter().sum();
+            if total < 1e-20 {
+                weighted.iter_mut().for_each(|w| w.column_mut(g).fill(0.0));
+                continue;
+            }
+            let mut slope = [[0.0; 3]; N];
+            if with_gradient {
+                for (slope, contracted) in slope.iter_mut().zip(&contracted) {
+                    for (value, gradient) in slope.iter_mut().zip(&values.gradient) {
+                        *value = 2.0 * gradient.column(g).dot(&contracted.column(g));
+                    }
+                }
+            }
+            let xc = kernel(rho, slope);
+            energy += point.weight * total * xc.energy;
+            for (s, weighted) in weighted.iter_mut().enumerate() {
+                let mut column = weighted.column_mut(g);
+                column.axpy(0.5 * point.weight * xc.potential[s], &phi.column(g), 0.0);
+                if with_gradient {
+                    for (field, gradient) in xc.field[s].iter().zip(&values.gradient) {
+                        column.axpy(point.weight * field, &gradient.column(g), 1.0);
+                    }
+                }
+            }
+        }
+        for (half, weighted) in halves.iter_mut().zip(&weighted) {
+            half.gemm(1.0, &phi, &weighted.columns(0, size).transpose(), 1.0);
+        }
+    }
+    (halves.map(|half| &half + half.transpose()), energy)
 }
 
 /// Build the V_XC matrix from the density matrix on the molecular grid.
@@ -102,72 +174,27 @@ pub fn build_vxc_matrix(
     grid: &MolecularGrid,
     method: DftMethod,
 ) -> (DMatrix<f64>, f64) {
-    let n = basis.functions.len();
-    let mut vxc = DMatrix::zeros(n, n);
-    let mut exc_total = 0.0;
-
-    for gp in &grid.points {
-        let phi = evaluate_basis_at_point(basis, &gp.xyz);
-        let rho = compute_density_at_point(&phi, density);
-
-        if rho < 1e-20 {
-            continue;
+    // A hybrid keeps `1 - a` of the PBE exchange.
+    let exchange_scale = 1.0 - method.exact_exchange_fraction();
+    let lda = method == DftMethod::Svwn;
+    let ([vxc], energy) = integrate(basis, [density], grid, !lda, |[rho], [slope]| {
+        if lda {
+            let (energy, potential) = svwn::svwn(rho);
+            return XcPoint {
+                energy,
+                potential: [potential],
+                field: [[0.0; 3]],
+            };
         }
-
-        match method {
-            DftMethod::Svwn => {
-                let (exc, vxc_val) = svwn::svwn(rho);
-                exc_total += gp.weight * rho * exc;
-
-                for mu in 0..n {
-                    for nu in mu..n {
-                        let contrib = gp.weight * vxc_val * phi[mu] * phi[nu];
-                        vxc[(mu, nu)] += contrib;
-                        if mu != nu {
-                            vxc[(nu, mu)] += contrib;
-                        }
-                    }
-                }
-            }
-            // `DftMethod` is `#[non_exhaustive]` and PBE0 is feature-gated, so
-            // every GGA variant shares this arm and only the exchange scale
-            // differs: a hybrid keeps `1 - a` of the PBE exchange.
-            gga => {
-                let exchange_scale = 1.0 - gga.exact_exchange_fraction();
-                let dphi = evaluate_basis_gradient_at_point(basis, &gp.xyz);
-                let grad_rho = compute_density_gradient(&phi, &dphi, density);
-                let sigma = grad_rho[0] * grad_rho[0]
-                    + grad_rho[1] * grad_rho[1]
-                    + grad_rho[2] * grad_rho[2];
-
-                let (exc, vxc_rho, vxc_sigma) =
-                    pbe::pbe_with_exchange_scale(rho, sigma, exchange_scale);
-                exc_total += gp.weight * rho * exc;
-
-                for mu in 0..n {
-                    for nu in mu..n {
-                        let mut contrib = gp.weight * vxc_rho * phi[mu] * phi[nu];
-
-                        // ∫ 2 v_σ ∇ρ · (φ_ν ∇φ_μ + φ_μ ∇φ_ν)
-                        for d in 0..3 {
-                            contrib += gp.weight
-                                * 2.0
-                                * vxc_sigma
-                                * grad_rho[d]
-                                * (dphi[mu][d] * phi[nu] + phi[mu] * dphi[nu][d]);
-                        }
-
-                        vxc[(mu, nu)] += contrib;
-                        if mu != nu {
-                            vxc[(nu, mu)] += contrib;
-                        }
-                    }
-                }
-            }
+        let (energy, potential, v_sigma) =
+            pbe::pbe_with_exchange_scale(rho, norm2(&slope), exchange_scale);
+        XcPoint {
+            energy,
+            potential: [potential],
+            field: [slope.map(|g| 2.0 * v_sigma * g)],
         }
-    }
-
-    (vxc, exc_total)
+    });
+    (vxc, energy)
 }
 
 /// Spin-polarised V_XC for SVWN-5 and PBE.
@@ -182,55 +209,32 @@ pub fn build_vxc_uks(
     grid: &MolecularGrid,
     method: DftMethod,
 ) -> (DMatrix<f64>, DMatrix<f64>, f64) {
-    let n = basis.functions.len();
-    let mut vxc = [DMatrix::zeros(n, n), DMatrix::zeros(n, n)];
-    let mut exc_total = 0.0;
-    for gp in &grid.points {
-        let phi = evaluate_basis_at_point(basis, &gp.xyz);
-        let rho_a = compute_density_at_point(&phi, density_a);
-        let rho_b = compute_density_at_point(&phi, density_b);
-        let rho = rho_a + rho_b;
-        if rho < 1e-20 {
-            continue;
+    let lda = method == DftMethod::Svwn;
+    let densities = [density_a, density_b];
+    let ([alpha, beta], energy) = integrate(basis, densities, grid, !lda, |[a, b], [ga, gb]| {
+        if lda {
+            let xc = svwn_spin(a, b);
+            return XcPoint {
+                energy: xc.exc,
+                potential: xc.v_rho,
+                field: [[0.0; 3]; 2],
+            };
         }
-
-        // `field[σ]` is ∂(ρε)/∂∇ρ_σ; it vanishes for the LDA.
-        let (xc, dphi, field) = if method == DftMethod::Svwn {
-            (svwn_spin(rho_a, rho_b), None, [[0.0; 3]; 2])
-        } else {
-            let dphi = evaluate_basis_gradient_at_point(basis, &gp.xyz);
-            let ga = compute_density_gradient(&phi, &dphi, density_a);
-            let gb = compute_density_gradient(&phi, &dphi, density_b);
-            let total = [ga[0] + gb[0], ga[1] + gb[1], ga[2] + gb[2]];
-            let norm2 = |g: &[f64; 3]| g.iter().map(|x| x * x).sum::<f64>();
-            let xc = pbe_spin(rho_a, rho_b, norm2(&ga), norm2(&gb), norm2(&total));
-            let field = [(ga, xc.v_sigma_same[0]), (gb, xc.v_sigma_same[1])].map(|(g, v)| {
-                std::array::from_fn(|d| 2.0 * (v * g[d] + xc.v_sigma_total * total[d]))
-            });
-            (xc, Some(dphi), field)
-        };
-        exc_total += gp.weight * rho * xc.exc;
-
-        for (spin, matrix) in vxc.iter_mut().enumerate() {
-            for mu in 0..n {
-                for nu in mu..n {
-                    let mut value = xc.v_rho[spin] * phi[mu] * phi[nu];
-                    if let Some(dphi) = &dphi {
-                        for d in 0..3 {
-                            value +=
-                                field[spin][d] * (dphi[mu][d] * phi[nu] + phi[mu] * dphi[nu][d]);
-                        }
-                    }
-                    matrix[(mu, nu)] += gp.weight * value;
-                    if mu != nu {
-                        matrix[(nu, mu)] += gp.weight * value;
-                    }
-                }
-            }
+        let total: [f64; 3] = std::array::from_fn(|k| ga[k] + gb[k]);
+        let xc = pbe_spin(a, b, norm2(&ga), norm2(&gb), norm2(&total));
+        let field = [(ga, xc.v_sigma_same[0]), (gb, xc.v_sigma_same[1])]
+            .map(|(g, v)| std::array::from_fn(|k| 2.0 * (v * g[k] + xc.v_sigma_total * total[k])));
+        XcPoint {
+            energy: xc.exc,
+            potential: xc.v_rho,
+            field,
         }
-    }
-    let [alpha, beta] = vxc;
-    (alpha, beta, exc_total)
+    });
+    (alpha, beta, energy)
+}
+
+fn norm2(v: &[f64; 3]) -> f64 {
+    v.iter().map(|x| x * x).sum()
 }
 
 #[cfg(test)]
