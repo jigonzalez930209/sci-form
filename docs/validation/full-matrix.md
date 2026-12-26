@@ -65,7 +65,7 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F68 | <code>mof5_<wbr>porosity_<wbr>pld_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 0.494962 | 0.5 | L2 | PASS |
 | F68 | <code>mof5_<wbr>porosity_<wbr>vf_<wbr>vs_<wbr>pyzeo</code> | — | <code>max_<wbr>abs</code> | 7.769e-04 | 0.01 | L2 | PASS |
 | F69 | <code>powder_<wbr>xrd_<wbr>vs_<wbr>pymatgen</code> | pymatgen 2026.9.24 | <code>max_<wbr>abs_<wbr>two_<wbr>theta</code> | 4.263e-14 | 0.01 | L2 | PASS |
-| F70 | <code>uff_<wbr>opt_<wbr>energy_<wbr>vs_<wbr>rdkit</code> | RDKit 2025.09 UFFOptimizeMolecule | <code>max_<wbr>abs</code> | 7.844e-10 | 1.000e-06 | L2 | PASS |
+| F70 | <code>uff_<wbr>opt_<wbr>energy_<wbr>vs_<wbr>rdkit</code> | RDKit 2025.09 UFFOptimizeMolecule | <code>max_<wbr>abs</code> | 7.803e-10 | 1.000e-06 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>1_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.0258985 | 0.03 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>2_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.33652 | 0.35 | L2 | PASS |
 | F71 | <code>bounds_<wbr>topo_<wbr>3_<wbr>max_<wbr>abs</code> | RDKit 2026.09.1 GetMoleculeBoundsMatrix | <code>max_<wbr>abs</code> | 0.373165 | 0.4 | L2 | PASS |
@@ -113,13 +113,13 @@ silent failure. All Core (`Stable`) gates pass with zero gaps.
 | F79b | <code>ir_<wbr>intensity_<wbr>vs_<wbr>mulliken_<wbr>reference_<wbr>max_<wbr>abs</code> | PySCF 2.14.0 analytic Hessian + SCF dipole derivatives | <code>max_<wbr>abs</code> | 0.575423 | 5 | L2 | PASS |
 | F80 | <code>ani_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.731e-09 | 1.000e-06 | L2 | PASS |
 | F80 | <code>eht_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.478e-07 | 1.000e-06 | L2 | PASS |
-| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.895e-07 | 1.085e-06 | L2 | PASS |
+| F80 | <code>ks_<wbr>dft_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.890e-07 | 1.085e-06 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.432e-08 | 3.698e-05 | L2 | PASS |
 | F80 | <code>mmff94_<wbr>term_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 8.328e-08 | 1.000e-04 | L2 | PASS |
 | F80 | <code>pm3_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.197e-05 | 1.000e-04 | L2 | PASS |
 | F80 | <code>scf_<wbr>nuclear_<wbr>repulsion_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 3.885e-10 | 9.485e-07 | L2 | PASS |
 | F80 | <code>uff_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 4.008e-08 | 5.414e-05 | L2 | PASS |
-| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.093e-07 | 1.000e-06 | L2 | PASS |
+| F80 | <code>uks_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 2.502e-07 | 1.000e-06 | L2 | PASS |
 | F80 | <code>xtb_<wbr>gradient_<wbr>max_<wbr>abs</code> | — | <code>max_<wbr>abs</code> | 1.616e-06 | 1.000e-04 | L2 | PASS |
 | F81 | <code>cip_<wbr>stereo_<wbr>labels_<wbr>vs_<wbr>rdkit</code> | RDKit 2026.09.1 CIP labeller | <code>mismatched_<wbr>labels</code> | 0 | 0 | L2 | PASS |
 | F81 | <code>smiles_<wbr>chiral_<wbr>tag_<wbr>handling</code> | — | <code>mismatched_<wbr>cases</code> | 0 | 0 | L2 | PASS |
