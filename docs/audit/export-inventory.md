@@ -4,7 +4,7 @@ Machine-generated list of public entry points on each surface. Every name is
 present in a build with the audited feature set; the integration suites exercise
 the command-backed paths and the v2 alpha additions.
 
-## Rust root functions (121)
+## Rust root functions (128)
 
 ```text
 analyze_graph_features
@@ -18,6 +18,7 @@ compute_alpb_solvation
 compute_ani
 compute_ani_with_models
 compute_bond_orders
+compute_calibrated_pka
 compute_charges
 compute_charges_configured
 compute_dipole
@@ -37,7 +38,11 @@ compute_fukui_descriptors
 compute_gb_solvation
 compute_gcmc_isotherm
 compute_gfn1
+compute_gfn1_charged
+compute_gfn1_gradient
+compute_gfn1_gradient_charged
 compute_gfn2
+compute_gfn2_charged
 compute_giao_nmr
 compute_giao_nmr_configured
 compute_hf3c
@@ -46,6 +51,7 @@ compute_ir_spectrum
 compute_ir_spectrum_broadened
 compute_md_trajectory
 compute_md_trajectory_nvt
+compute_md_trajectory_with_options
 compute_ml_descriptors
 compute_mmff94_energy
 compute_mmff94_energy_breakdown
@@ -90,6 +96,7 @@ compute_vibrational_analysis_uff
 compute_xps_binding_energies
 compute_xtb
 compute_xtb_gradient
+compute_xtb_gradient_charged
 create_unit_cell
 create_unit_cell_checked
 discover_reaction_network
@@ -130,7 +137,7 @@ write_cif
 write_cif_checked
 ```
 
-## Python `__all__` (178)
+## Python `__all__` (179)
 
 ```text
 active_learning_propose
@@ -314,7 +321,7 @@ version
 write_cif
 ```
 
-## WASM exports (242)
+## WASM exports (243)
 
 ```text
 active_learning_propose

@@ -69,7 +69,7 @@ SECTION_FLOWS: dict[str, tuple[str, list, str]] = {
         ("Validate", ["SMILES + 3N finite coordinates"]),
         ("Force field", ["UFF energy and gradient"]),
         ("Velocities", ["NVE: zero", "NVT: Maxwell–Boltzmann at T"]),
-        ("Step", ["velocity Verlet", "NVT only: Berendsen velocity rescale"]),
+        ("Step", ["velocity Verlet", "NVT only: stochastic velocity rescaling"]),
         ("Record", ["frame: x, U, K, T", "repeat step 4 until n_steps"]),
         ("Result", ["MdTrajectory", "frames, dt, notes, energy drift"]),
     ], ""),

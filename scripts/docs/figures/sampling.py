@@ -221,7 +221,7 @@ def verlet(c: Canvas):
 @figure("md-nve-propagation", 246)
 def ensembles(c: Canvas):
     d = DATA["molecular-dynamics"]
-    for x, key, t, col, n in ((16, "nve", "NVE: starts at rest", BLUE, 3), (366, "nvt", "NVT: Berendsen, 300 K, τ = 50 fs", ROSE, 4)):
+    for x, key, t, col, n in ((16, "nve", "NVE: starts at rest", BLUE, 3), (366, "nvt", "NVT: thermostat at 300 K, τ = 50 fs", ROSE, 4)):
         c.panel(x, 6, 338, 234, t, n)
         f = d[key]["f"]
         sx, sy = c.plot(x + 44, 56, 278, 112, (0, 200), (0, 600), "time (fs)", "T (K)", (0, 100, 200), (0, 300, 600))
@@ -231,4 +231,4 @@ def ensembles(c: Canvas):
         c.line([(sx(100), sy(mean)), (sx(200), sy(mean))], stroke=INK, sw=2, dash="6 4")
         c.text(sx(198), sy(mean) - 8 if key == "nve" else sy(600) + 6, f"mean of the last 100 fs: {mean:.0f} K", size=12, anchor="end")
     c.note(185, 226, "energy moves between U and K; the total is fixed", size=12)
-    c.note(535, 226, "λ = √(1 + Δt/τ·(T₀/T − 1)) rescales v each step", size=12)
+    c.note(535, 226, "each step rescales v towards a random canonical energy", size=12)

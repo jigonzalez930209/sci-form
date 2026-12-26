@@ -153,13 +153,13 @@ FLOWS: dict[str, tuple[str, list[tuple[str, list[str]]], str]] = {
         ("Backend", ["callback or mlip-onnx", "user's own checkpoint"]),
         ("Validate output", ["finite energy", "N finite forces", "else error"]),
     ], "No weights are bundled; ANI-2x is the separate trained engine (see ML potentials)."),
-    "molecular-dynamics": ("Exploratory MD: velocity Verlet on UFF", [
+    "molecular-dynamics": ("MD: velocity Verlet on UFF", [
         ("Start", ["frame 0 = input geometry", "initial kinetic energy"]),
         ("Forces", ["a = −∇U_UFF / m"]),
         ("Verlet", ["x += v Δt + ½ a Δt²", "v += ½ (a + a′) Δt"]),
-        ("Ensemble", ["NVE or Berendsen NVT"]),
+        ("Ensemble", ["NVE, or canonical NVT", "optional rigid X–H"]),
         ("Trajectory", ["n_steps + 1 frames", "t = 0 … n_steps·Δt"]),
-    ], "For short sanity trajectories and demos, not production thermodynamic sampling."),
+    ], "The sampling is canonical; UFF is the limit of any average taken from it."),
     "mp2": ("Closed-shell MP2 on RHF/STO-3G orbitals", [
         ("RHF", ["C, ε from STO-3G"]),
         ("Quarter transforms", ["(μν|λσ) → (ia|jb)", "one index at a time", "memory O(N² N_occ N_vir)"]),

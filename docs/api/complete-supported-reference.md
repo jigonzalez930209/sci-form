@@ -230,7 +230,8 @@ Practical note:
 | Rust | Python | Deprecated Python alias | WASM | CLI | Purpose | Algorithmic basis |
 |------|--------|--------------------------|------|-----|---------|-------------------|
 | `compute_md_trajectory` | `compute_md_trajectory` | `md_trajectory` | `compute_md_trajectory` / `compute_md_trajectory_seed64` | – | Short exploratory MD | Velocity Verlet |
-| `compute_md_trajectory_nvt` | `compute_md_trajectory_nvt` | `md_trajectory_nvt` | `compute_md_trajectory_nvt` / `compute_md_trajectory_nvt_seed64` | – | MD with thermostat | Velocity Verlet + Berendsen NVT |
+| `compute_md_trajectory_nvt` | `compute_md_trajectory_nvt` | `md_trajectory_nvt` | `compute_md_trajectory_nvt` / `compute_md_trajectory_nvt_seed64` | – | MD with thermostat | Velocity Verlet + stochastic velocity rescaling |
+| `compute_md_trajectory_with_options` | `constrain_hydrogens=True` | – | `constrain_hydrogens` argument | – | MD with rigid bonds to hydrogen | RATTLE |
 | `compute_simplified_neb_path` | `compute_simplified_neb_path` | `simplified_neb_path` | `compute_simplified_neb_path` / `compute_neb_path_with_method` | `simplified-neb-path` | Approximate reaction path between geometries | Simplified NEB |
 | `neb_backend_energy_kcal` / `neb_backend_energy_and_gradient` | – | – | `neb_single_point_energy` / `neb_energy_and_gradient` | `neb-energy` / `neb-gradient` | Single-point energy and gradient for any NEB backend | Backend dispatch over UFF/PM3/xTB/HF-3c |
 | `search_conformers_with_uff` | `search_conformers_with_uff` | `search_conformers` | `search_conformers_with_uff` / `search_conformers_with_uff_seed64` | – | UFF-ranked conformer exploration | Multi-seed embedding + UFF scoring + clustering |

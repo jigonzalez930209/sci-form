@@ -29,6 +29,7 @@ pub mod gsm;
 pub mod imd;
 pub mod kinetics;
 pub mod kmc;
+mod md;
 pub mod ml;
 pub mod mlip;
 pub mod networks;

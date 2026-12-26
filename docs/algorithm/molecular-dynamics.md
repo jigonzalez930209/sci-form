@@ -1,16 +1,16 @@
 # Molecular dynamics with UFF
 
-The exploratory MD entry points integrate the UFF potential with velocity
-Verlet. They are intended for short sanity trajectories (vibrations, local
-relaxation, viewer demos), not for production thermodynamic sampling.
+The MD entry points integrate the UFF potential of one molecule with velocity
+Verlet, at constant energy or in the canonical ensemble. The sampling is right
+for the potential; UFF itself is the limit of any average taken from it.
 
 > **Status.** Implemented on the Rust, Python and WASM surfaces. There is no
-> CLI command. UFF is the only force field; NVE and Berendsen NVT are the only
+> CLI command. UFF is the only force field; NVE and NVT are the only
 > ensembles.
 >
 > **Feature.** Core.
 
-<SvgDiagram src="/svg/molecular-dynamics-flow.svg" alt="Exploratory MD: velocity Verlet on UFF" />
+<SvgDiagram src="/svg/molecular-dynamics-flow.svg" alt="MD: velocity Verlet on UFF" />
 
 ## NVE propagation
 
@@ -33,23 +33,42 @@ NVE energy of the first and last frames; it is `null` for thermostatted runs.
 
 <SvgDiagram src="/svg/md-nve-propagation.svg" alt="Velocity-Verlet MD on UFF" />
 
-## Berendsen NVT
+## Constant temperature
 
-NVT initializes velocities from a Maxwell-Boltzmann distribution at
-`target_temp_k` and rescales them after each step:
+NVT starts from Maxwell-Boltzmann velocities at `target_temp_k`, without
+translation or rotation of the molecule. After each step the velocities are
+rescaled so that the kinetic energy $K$ follows a random dynamics whose
+stationary distribution is the canonical one
+([Bussi, Donadio and Parrinello, 2007](https://doi.org/10.1063/1.2408420)):
 
 $$
-\lambda =
-\sqrt{1 + \frac{\Delta t}{\tau}
-\left(\frac{T_0}{T}-1\right)},
-\qquad
-v_i \leftarrow \lambda v_i,
+K' = \left(\sqrt{cK} + R_1\sqrt{(1-c)\tfrac{k_BT_0}{2}}\right)^2
++ (1-c)\,\tfrac{k_BT_0}{2}\sum_{i=2}^{f} R_i^2,
+\qquad c = e^{-\Delta t/\tau},
 $$
 
-with $\lambda$ clamped to `[0.5, 2]`. The Berendsen thermostat suppresses
-temperature fluctuations too strongly and does **not** generate a canonical
-ensemble; use it to keep a short trajectory near a set point, not to compute
-thermodynamic averages.
+with $f$ degrees of freedom and $R_i$ normal random numbers. The coupling time
+`thermostat_tau_fs` sets how fast the temperature is reached, not the averages.
+
+The instantaneous temperature of a molecule fluctuates a lot: its standard
+deviation is $T_0\sqrt{2/f}$, 93 K for ethanol at 300 K. Average over many frames.
+
+Up to 3.5 the thermostat was Berendsen's, which suppresses these fluctuations.
+
+## Rigid bonds to hydrogen
+
+`constrain_hydrogens` keeps every bond to hydrogen at its length in the input
+geometry with RATTLE. These bonds have the fastest vibrations, which limit
+the time step. Noise of the total energy of ethanol at 300 K over 4 ps:
+
+| Δt | Every bond free | Rigid X–H |
+|---|---|---|
+| 0.5 fs | 0.010 kcal/mol | 0.007 kcal/mol |
+| 1 fs | 0.050 kcal/mol | 0.027 kcal/mol |
+| 2 fs | 0.38 kcal/mol | 0.088 kcal/mol |
+
+Each rigid bond removes one degree of freedom. If the bonds cannot be
+satisfied, the run ends with an error that asks for a smaller `dt_fs`.
 
 ## Units and controls
 
@@ -74,6 +93,14 @@ use sci_form::{compute_md_trajectory, compute_md_trajectory_nvt};
 let conf = sci_form::embed("CCO", 42);
 let nve = compute_md_trajectory("CCO", &conf.coords, 100, 0.25, 7)?;
 let nvt = compute_md_trajectory_nvt("CCO", &conf.coords, 500, 0.25, 17, 300.0, 10.0)?;
+let rigid = sci_form::compute_md_trajectory_with_options("CCO", &conf.coords,
+    &sci_form::dynamics::MdOptions {
+        n_steps: 5000,
+        dt_fs: 2.0,
+        target_temp_and_tau: Some((300.0, 100.0)),
+        constrain_hydrogens: true,
+        ..Default::default()
+    })?;
 for frame in &nvt.frames {
     println!("{} fs  T={:.1} K  U={:.3} kcal/mol",
         frame.time_fs, frame.temperature_k, frame.potential_energy_kcal_mol);
@@ -82,7 +109,7 @@ for frame in &nvt.frames {
 
 | Surface | Entry point |
 |---|---|
-| Rust | `compute_md_trajectory`, `compute_md_trajectory_nvt` |
+| Rust | `compute_md_trajectory`, `compute_md_trajectory_nvt`, `compute_md_trajectory_with_options` |
 | Python | `compute_md_trajectory`, `compute_md_trajectory_nvt` (deprecated `md_trajectory*`) |
 | WASM | `compute_md_trajectory[_seed64]`, `compute_md_trajectory_nvt[_seed64]` |
 | CLI | not exposed |
@@ -101,7 +128,7 @@ explicit `elements` array and a backend:
 | `pm3` | PM3 gradient, converted eV → kcal/mol |
 | `xtb` | GFN2-xTB gradient, converted eV → kcal/mol |
 
-`target_temp_k > 0` enables the Berendsen thermostat with a fixed 100 fs
+`target_temp_k > 0` enables the same thermostat with a fixed 100 fs
 coupling; `0` disables it. Negative/NaN targets are errors. The explicit
 elements must match the SMILES atom count and element sequence, coordinates
 must be exactly `3N` and finite, `dt_fs` finite and positive, and
@@ -152,19 +179,20 @@ error object rather than zero-energy frames.
 |---|---|---|
 | Frame count | `n_steps=100` | 101 frames, last time 25 fs at `dt=0.25` |
 | Velocity Verlet | CC NVE, 100 steps | finite coordinates and finite drift |
-| NVT thermostat | CCO, 500 steps at 300 K, τ=10 fs | last-50-frame mean 323.8 K |
+| Canonical ensemble | three coupled springs, 400 000 steps | mean and variance of the kinetic and potential energies: 1.5 kT and 1.5 (kT)² |
+| NVT, bonds free | CCO, 300 K, 200 ps, Δt = 0.5 fs | mean 302.4 K; σ(T) 90.2 K (exact 92.6) |
+| NVT, rigid X–H | CCO, 300 K, 200 ps, Δt = 2 fs | mean 305.0 K; σ(T) 110.0 K (exact 109.5) |
+| Rigid bonds | CCO, 1000 steps of 2 fs | length kept within 1e-8 Å |
 | Invalid controls | dt ≤ 0/NaN/Inf, temp ≤ 0/NaN, τ ≤ 0/NaN | rejected |
 | Invalid geometry | non-finite coordinate or wrong length | rejected |
 | Divergence | non-finite step | aborts with step index |
 
-The NVT mean is a thermostat smoke check, not a temperature-calibration claim.
-
 ## Limitations
 
 - UFF only; no polarizable, reactive or ML potential.
-- No SHAKE/RATTLE constraints, no rigid water, no PBC.
+- One molecule in vacuum: no periodic box.
+- Only bonds to hydrogen can be rigid.
 - No barostat or NPT ensemble.
-- Berendsen is not canonical; no Nosé–Hoover/Langevin thermostat here.
 - No trajectory file writer (XYZ/DCD); callers serialize the JSON frames.
 - Fixed `dt`; no adaptive or multiple-time-step integration.
 - Energies are UFF kcal/mol, not a quantum potential energy surface.

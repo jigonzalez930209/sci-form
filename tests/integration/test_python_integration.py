@@ -3869,6 +3869,16 @@ def test_md_trajectory_and_uff_conformer_search():
     assert nvt.energy_drift_percent is None
     assert all(math.isfinite(frame.temperature_k) for frame in nvt.frames)
 
+    rigid = sci_form.compute_md_trajectory_nvt(
+        "CCO", coords, 200, 2.0, 17, constrain_hydrogens=True
+    )
+    for h, heavy in ((3, 0), (6, 1), (8, 2)):
+        lengths = [
+            math.dist(x[3 * h : 3 * h + 3], x[3 * heavy : 3 * heavy + 3])
+            for x in (coords, rigid.frames[-1].coords)
+        ]
+        assert lengths[1] == pytest.approx(lengths[0], abs=1e-8)
+
     for kwargs in (
         {"n_steps": 0},
         {"dt_fs": 0.0},

@@ -2,8 +2,9 @@
 //!
 //! Core module (no feature flag required) that provides:
 //!
-//! - **Integrators** — Velocity Verlet (NVE and Berendsen-NVT) and a
-//!   Nosé–Hoover chain thermostat for canonical sampling.
+//! - **Integrators** — velocity Verlet at constant energy or with a canonical
+//!   thermostat (stochastic velocity rescaling), rigid bonds to hydrogen, and a
+//!   Nosé–Hoover chain.
 //! - **Force backends** — UFF and the xTB family (`xtb`/GFN1/GFN2) with
 //!   analytic gradients, PM3 with the stationary-density gradient, and HF-3c
 //!   with numerical central differences.
@@ -28,6 +29,9 @@
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use serde::{Deserialize, Serialize};
+
+pub use crate::md::MdOptions;
+use crate::md::RigidBonds;
 
 const AMU_ANGFS2_TO_KCAL_MOL: f64 = 2_390.057_361_533_49;
 const R_GAS_KCAL_MOLK: f64 = 0.001_987_204_258_640_83;
@@ -218,7 +222,7 @@ pub fn atomic_mass_amu(z: u8) -> f64 {
     MASSES.get(z as usize).copied().unwrap_or(0.0)
 }
 
-fn sample_standard_normal(rng: &mut StdRng) -> f64 {
+pub(crate) fn sample_standard_normal(rng: &mut StdRng) -> f64 {
     let u1 = (1.0 - rng.gen::<f64>()).max(1e-12);
     let u2 = rng.gen::<f64>();
     (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
@@ -275,7 +279,7 @@ pub(crate) fn remove_rigid_body_motion(v: &mut [f64], x: &[f64], masses_amu: &[f
 /// Draw Maxwell-Boltzmann velocities (Å/fs) without rigid-body motion.
 ///
 /// Returns the velocities and the number of degrees of freedom they carry.
-fn thermal_velocities(
+pub(crate) fn thermal_velocities(
     rng: &mut StdRng,
     x: &[f64],
     masses_amu: &[f64],
@@ -292,7 +296,7 @@ fn thermal_velocities(
     (v, dof)
 }
 
-fn kinetic_energy_and_temperature(
+pub(crate) fn kinetic_energy_and_temperature(
     velocities: &[f64],
     masses_amu: &[f64],
     dof: usize,
@@ -349,22 +353,15 @@ fn nose_hoover_half_step(
     scale
 }
 
-/// Run short exploratory molecular dynamics using Velocity Verlet and optional Berendsen NVT.
+/// Run molecular dynamics with UFF, at constant energy or with a thermostat.
 ///
-/// `coords` is a flat `3N` array in **Å**, `dt_fs` the time step in **fs**
-/// and `target_temp_and_tau` an optional `(temperature_k, tau_fs)` pair that
-/// switches on the Berendsen thermostat. The returned frames carry the
-/// potential and kinetic energies in **kcal/mol** and the temperature in **K**.
+/// [`simulate_uff`] with every bond free. `coords` is a flat `3N` array in **Å**,
+/// `dt_fs` the time step in **fs** and `target_temp_and_tau` the temperature (**K**)
+/// and coupling time (**fs**) of the thermostat.
 ///
 /// # Errors
 ///
-/// - `"n_steps must be > 0"` when no integration step is requested.
-/// - `"dt_fs must be > 0"` when the time step is not positive.
-/// - The SMILES parser's error message when `smiles` cannot be parsed.
-/// - `"coords length {n} != 3 * atoms {m}"` when the coordinate array does not
-///   hold exactly three coordinates per atom.
-/// - `"MD diverged at step {n} (non-finite coordinates/energy)"` when the
-///   integration produced non-finite values.
+/// Those of [`simulate_uff`].
 pub fn simulate_velocity_verlet_uff(
     smiles: &str,
     coords: &[f64],
@@ -373,27 +370,78 @@ pub fn simulate_velocity_verlet_uff(
     seed: u64,
     target_temp_and_tau: Option<(f64, f64)>,
 ) -> Result<MdTrajectory, String> {
-    if n_steps == 0 {
-        return Err("n_steps must be > 0".to_string());
-    }
-    if !dt_fs.is_finite() || dt_fs <= 0.0 {
-        return Err(format!("dt_fs must be finite and > 0 (got {dt_fs})"));
-    }
-    if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
-        if !target_temp_k.is_finite() || target_temp_k <= 0.0 {
-            return Err(format!(
-                "target_temp_k must be finite and > 0 (got {target_temp_k})"
-            ));
-        }
-        if !tau_fs.is_finite() || tau_fs <= 0.0 {
-            return Err(format!(
-                "thermostat_tau_fs must be finite and > 0 (got {tau_fs})"
-            ));
-        }
-    }
+    simulate_uff(
+        smiles,
+        coords,
+        &MdOptions {
+            n_steps,
+            dt_fs,
+            seed,
+            target_temp_and_tau,
+            constrain_hydrogens: false,
+        },
+    )
+}
 
+/// Run molecular dynamics with UFF.
+///
+/// `coords` is a flat `3N` array in **Å**. The frames carry the energies in
+/// **kcal/mol** and the temperature in **K**.
+///
+/// # Errors
+///
+/// - `n_steps` is 0, or the time step, the temperature or the coupling time is not
+///   finite and positive.
+/// - `smiles` cannot be parsed, or `coords` does not hold three finite numbers per atom.
+/// - The rigid bonds cannot be satisfied, or the integration diverges: `dt_fs` is too
+///   large.
+pub fn simulate_uff(
+    smiles: &str,
+    coords: &[f64],
+    options: &MdOptions,
+) -> Result<MdTrajectory, String> {
+    crate::md::validate(options.n_steps, options.dt_fs, options.target_temp_and_tau)?;
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
-    let n_atoms = mol.graph.node_count();
+    let elements: Vec<u8> = mol.graph.node_weights().map(|atom| atom.element).collect();
+    validate_md_coords(coords, elements.len())?;
+    let masses: Vec<f64> = elements.iter().map(|&z| atomic_mass_amu(z)).collect();
+
+    let rigid = if options.constrain_hydrogens {
+        let bonds = mol
+            .graph
+            .edge_indices()
+            .filter_map(|edge| mol.graph.edge_endpoints(edge))
+            .map(|(a, b)| [a.index(), b.index()])
+            .filter(|pair| pair.iter().any(|&atom| elements[atom] == 1));
+        RigidBonds::new(bonds, coords)?
+    } else {
+        RigidBonds::default()
+    };
+    let ff = crate::forcefield::builder::build_uff_force_field(&mol);
+    let frames = crate::md::integrate(coords.to_vec(), &masses, options, &rigid, |x, gradient| {
+        Ok(ff.compute_system_energy_and_gradients(x, gradient))
+    })?;
+
+    let mut notes = vec!["Velocity Verlet integration over UFF force-field gradients.".to_string()];
+    notes.push(match options.target_temp_and_tau {
+        Some(_) => "Stochastic velocity rescaling thermostat (canonical ensemble).".to_string(),
+        None => "No thermostat: constant energy, starting at rest.".to_string(),
+    });
+    if options.constrain_hydrogens {
+        notes.push("Bonds to hydrogen are rigid (RATTLE).".to_string());
+    }
+    Ok(MdTrajectory {
+        energy_drift_percent: match options.target_temp_and_tau {
+            Some(_) => None,
+            None => crate::md::energy_drift_percent(&frames),
+        },
+        frames,
+        dt_fs: options.dt_fs,
+        notes,
+    })
+}
+
+fn validate_md_coords(coords: &[f64], n_atoms: usize) -> Result<(), String> {
     if coords.len() != n_atoms * 3 {
         return Err(format!(
             "coords length {} != 3 * atoms {}",
@@ -401,136 +449,13 @@ pub fn simulate_velocity_verlet_uff(
             n_atoms
         ));
     }
-    if let Some((index, value)) = coords
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite())
-    {
-        return Err(format!(
-            "coordinate {index} is not finite ({value}); NaN and Inf are not valid MD coordinates"
-        ));
+    match coords.iter().position(|value| !value.is_finite()) {
+        Some(index) => Err(format!(
+            "coordinate {index} is not finite ({}); NaN and Inf are not valid MD coordinates",
+            coords[index]
+        )),
+        None => Ok(()),
     }
-
-    let masses_amu: Vec<f64> = (0..n_atoms)
-        .map(petgraph::graph::NodeIndex::new)
-        .map(|idx| atomic_mass_amu(mol.graph[idx].element))
-        .collect();
-
-    let ff = crate::forcefield::builder::build_uff_force_field(&mol);
-    let mut x = coords.to_vec();
-    let mut grad = vec![0.0f64; n_atoms * 3];
-    let mut potential = ff.compute_system_energy_and_gradients(&x, &mut grad);
-
-    let mut rng = StdRng::seed_from_u64(seed);
-    let mut v = vec![0.0f64; n_atoms * 3];
-    let mut dof = (3 * n_atoms).saturating_sub(6).max(1);
-
-    if let Some((target_temp_k, _tau_fs)) = target_temp_and_tau {
-        (v, dof) = thermal_velocities(&mut rng, &x, &masses_amu, target_temp_k);
-    }
-
-    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-    let mut frames = vec![MdFrame {
-        step: 0,
-        time_fs: 0.0,
-        coords: x.clone(),
-        potential_energy_kcal_mol: potential,
-        kinetic_energy_kcal_mol: ke0,
-        temperature_k: t0,
-    }];
-
-    for step in 1..=n_steps {
-        let mut a = vec![0.0f64; n_atoms * 3];
-        for i in 0..n_atoms {
-            let m = masses_amu[i];
-            a[3 * i] = -grad[3 * i] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            a[3 * i + 1] = -grad[3 * i + 1] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            a[3 * i + 2] = -grad[3 * i + 2] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-        }
-
-        for i in 0..(n_atoms * 3) {
-            x[i] += v[i] * dt_fs + 0.5 * a[i] * dt_fs * dt_fs;
-        }
-
-        potential = ff.compute_system_energy_and_gradients(&x, &mut grad);
-
-        let mut a_new = vec![0.0f64; n_atoms * 3];
-        for i in 0..n_atoms {
-            let m = masses_amu[i];
-            a_new[3 * i] = -grad[3 * i] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            a_new[3 * i + 1] = -grad[3 * i + 1] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            a_new[3 * i + 2] = -grad[3 * i + 2] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-        }
-
-        for i in 0..(n_atoms * 3) {
-            v[i] += 0.5 * (a[i] + a_new[i]) * dt_fs;
-        }
-
-        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-        if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
-            let tau = tau_fs.max(1e-6);
-            let lambda = (1.0 + (dt_fs / tau) * (target_temp_k / temp_k.max(1e-6) - 1.0)).sqrt();
-            let lambda = lambda.clamp(0.5, 2.0);
-            for vi in &mut v {
-                *vi *= lambda;
-            }
-            let kt = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-            ke = kt.0;
-            temp_k = kt.1;
-        }
-
-        if !x.iter().all(|v| v.is_finite()) || !potential.is_finite() || !ke.is_finite() {
-            return Err(format!(
-                "MD diverged at step {} (non-finite coordinates/energy)",
-                step
-            ));
-        }
-
-        frames.push(MdFrame {
-            step,
-            time_fs: step as f64 * dt_fs,
-            coords: x.clone(),
-            potential_energy_kcal_mol: potential,
-            kinetic_energy_kcal_mol: ke,
-            temperature_k: temp_k,
-        });
-    }
-
-    let mut notes = vec![
-        "Velocity Verlet integration over UFF force-field gradients for short exploratory trajectories."
-            .to_string(),
-    ];
-    if target_temp_and_tau.is_some() {
-        notes.push(
-            "Berendsen thermostat rescaling applied for approximate constant-temperature sampling."
-                .to_string(),
-        );
-    } else {
-        notes.push(
-            "No thermostat applied (NVE-like propagation with current numerical approximations)."
-                .to_string(),
-        );
-    }
-
-    Ok(MdTrajectory {
-        energy_drift_percent: if target_temp_and_tau.is_none() {
-            let e0 = frames[0].potential_energy_kcal_mol + frames[0].kinetic_energy_kcal_mol;
-            let ef = frames
-                .last()
-                .map(|f| f.potential_energy_kcal_mol + f.kinetic_energy_kcal_mol)
-                .unwrap_or(e0);
-            if e0.abs() > 1e-10 {
-                Some((ef - e0) / e0.abs() * 100.0)
-            } else {
-                None
-            }
-        } else {
-            None
-        },
-        frames,
-        dt_fs,
-        notes,
-    })
 }
 
 /// Maximum number of NEB images accepted by the simplified path drivers.
@@ -1212,24 +1137,7 @@ pub fn simulate_velocity_verlet(
     target_temp_and_tau: Option<(f64, f64)>,
     backend: MdBackend,
 ) -> Result<MdTrajectory, String> {
-    if n_steps == 0 {
-        return Err("n_steps must be > 0".to_string());
-    }
-    if !dt_fs.is_finite() || dt_fs <= 0.0 {
-        return Err(format!("dt_fs must be finite and > 0 (got {dt_fs})"));
-    }
-    if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
-        if !target_temp_k.is_finite() || target_temp_k <= 0.0 {
-            return Err(format!(
-                "target_temp_k must be finite and > 0 (got {target_temp_k})"
-            ));
-        }
-        if !tau_fs.is_finite() || tau_fs <= 0.0 {
-            return Err(format!(
-                "thermostat_tau_fs must be finite and > 0 (got {tau_fs})"
-            ));
-        }
-    }
+    crate::md::validate(n_steps, dt_fs, target_temp_and_tau)?;
     let mol = crate::graph::Molecule::from_smiles(smiles)?;
     let n_atoms = elements.len();
     if mol.graph.node_count() != n_atoms {
@@ -1246,127 +1154,34 @@ pub fn simulate_velocity_verlet(
             ));
         }
     }
-    if coords.len() != n_atoms * 3 {
-        return Err(format!(
-            "coords length {} != 3*atoms {}",
-            coords.len(),
-            n_atoms
-        ));
-    }
-    if let Some((index, value)) = coords
-        .iter()
-        .enumerate()
-        .find(|(_, value)| !value.is_finite())
-    {
-        return Err(format!(
-            "coordinate {index} is not finite ({value}); NaN and Inf are not valid MD coordinates"
-        ));
-    }
+    validate_md_coords(coords, n_atoms)?;
     let masses_amu: Vec<f64> = elements.iter().map(|&z| atomic_mass_amu(z)).collect();
     if masses_amu.iter().any(|mass| *mass <= 0.0) {
         return Err("every MD element must have a positive atomic mass".to_string());
     }
 
-    let mut x = coords.to_vec();
-    let mut grad = vec![0.0f64; n_atoms * 3];
-    let mut potential =
-        compute_backend_energy_and_gradients(backend, smiles, elements, &x, &mut grad)?;
-    if !potential.is_finite() {
-        return Err("initial MD energy is not finite".to_string());
-    }
-
-    let mut rng = StdRng::seed_from_u64(seed);
-    let mut v = vec![0.0f64; n_atoms * 3];
-    let mut dof = (3 * n_atoms).saturating_sub(6).max(1);
-
-    if let Some((target_temp_k, _)) = target_temp_and_tau {
-        (v, dof) = thermal_velocities(&mut rng, &x, &masses_amu, target_temp_k);
-    }
-
-    let (ke0, t0) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-    let mut frames = vec![MdFrame {
-        step: 0,
-        time_fs: 0.0,
-        coords: x.clone(),
-        potential_energy_kcal_mol: potential,
-        kinetic_energy_kcal_mol: ke0,
-        temperature_k: t0,
-    }];
-
-    for step in 1..=n_steps {
-        let mut a = vec![0.0f64; n_atoms * 3];
-        for i in 0..n_atoms {
-            let m = masses_amu[i];
-            for k in 0..3 {
-                a[3 * i + k] = -grad[3 * i + k] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            }
-        }
-
-        for i in 0..(n_atoms * 3) {
-            x[i] += v[i] * dt_fs + 0.5 * a[i] * dt_fs * dt_fs;
-        }
-
-        potential = compute_backend_energy_and_gradients(backend, smiles, elements, &x, &mut grad)?;
-
-        let mut a_new = vec![0.0f64; n_atoms * 3];
-        for i in 0..n_atoms {
-            let m = masses_amu[i];
-            for k in 0..3 {
-                a_new[3 * i + k] = -grad[3 * i + k] / (m * AMU_ANGFS2_TO_KCAL_MOL);
-            }
-        }
-
-        for i in 0..(n_atoms * 3) {
-            v[i] += 0.5 * (a[i] + a_new[i]) * dt_fs;
-        }
-
-        let (mut ke, mut temp_k) = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-        if let Some((target_temp_k, tau_fs)) = target_temp_and_tau {
-            let tau = tau_fs.max(1e-6);
-            let lambda = (1.0 + (dt_fs / tau) * (target_temp_k / temp_k.max(1e-6) - 1.0)).sqrt();
-            let lambda = lambda.clamp(0.5, 2.0);
-            for vi in &mut v {
-                *vi *= lambda;
-            }
-            let kt = kinetic_energy_and_temperature(&v, &masses_amu, dof);
-            ke = kt.0;
-            temp_k = kt.1;
-        }
-
-        if !x.iter().all(|v| v.is_finite()) || !potential.is_finite() {
-            return Err(format!("MD diverged at step {}", step));
-        }
-
-        frames.push(MdFrame {
-            step,
-            time_fs: step as f64 * dt_fs,
-            coords: x.clone(),
-            potential_energy_kcal_mol: potential,
-            kinetic_energy_kcal_mol: ke,
-            temperature_k: temp_k,
-        });
-    }
-
-    let energy_drift_percent = if target_temp_and_tau.is_none() {
-        let e0 = frames[0].potential_energy_kcal_mol + frames[0].kinetic_energy_kcal_mol;
-        let ef = frames
-            .last()
-            .map(|f| f.potential_energy_kcal_mol + f.kinetic_energy_kcal_mol)
-            .unwrap_or(e0);
-        if e0.abs() > 1e-10 {
-            Some((ef - e0) / e0.abs() * 100.0)
-        } else {
-            None
-        }
-    } else {
-        None
+    let options = MdOptions {
+        n_steps,
+        dt_fs,
+        seed,
+        target_temp_and_tau,
+        constrain_hydrogens: false,
     };
-
+    let frames = crate::md::integrate(
+        coords.to_vec(),
+        &masses_amu,
+        &options,
+        &RigidBonds::default(),
+        |x, gradient| compute_backend_energy_and_gradients(backend, smiles, elements, x, gradient),
+    )?;
     Ok(MdTrajectory {
+        energy_drift_percent: match target_temp_and_tau {
+            Some(_) => None,
+            None => crate::md::energy_drift_percent(&frames),
+        },
         frames,
         dt_fs,
         notes: vec![format!("Velocity Verlet with {:?} backend.", backend)],
-        energy_drift_percent,
     })
 }
 

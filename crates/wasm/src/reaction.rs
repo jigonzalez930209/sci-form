@@ -138,7 +138,7 @@ pub fn neb_energy_and_gradient(method: &str, smiles: &str, coords_json: &str) ->
 /// Run velocity-Verlet MD with a configurable energy backend.
 ///
 /// `backend`: `"uff"`, `"pm3"`, `"xtb"`.
-/// `target_temp_k`: if > 0, enables Berendsen thermostat with 100 fs coupling.
+/// `target_temp_k`: if > 0, enables the canonical thermostat with 100 fs coupling.
 /// `seed`: 32-bit random seed (use [`compute_md_trajectory_with_method_seed64`]
 /// for the full 64-bit range).
 ///

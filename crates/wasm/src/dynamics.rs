@@ -3,14 +3,32 @@
 use crate::helpers::*;
 use wasm_bindgen::prelude::*;
 
+fn md_options(
+    n_steps: usize,
+    dt_fs: f64,
+    seed: u64,
+    target_temp_and_tau: Option<(f64, f64)>,
+    constrain_hydrogens: Option<bool>,
+) -> sci_form::dynamics::MdOptions {
+    sci_form::dynamics::MdOptions {
+        n_steps,
+        dt_fs,
+        seed,
+        target_temp_and_tau,
+        constrain_hydrogens: constrain_hydrogens.unwrap_or(false),
+    }
+}
+
 /// Run short NVE molecular dynamics with UFF force field.
 ///
 /// `smiles`: SMILES string for topology.
 /// `coords_json`: JSON array of flat xyz coords.
 /// `n_steps`: number of MD steps.
 /// `dt_fs`: time step in femtoseconds.
-/// `seed`: random seed for initial velocities (32-bit; use
-/// [`compute_md_trajectory_seed64`] for the full 64-bit range).
+/// `seed`: 32-bit integer, without effect: the molecule starts at rest.
+///
+/// `constrain_hydrogens`: optional; `true` keeps the bonds to hydrogen at their input
+/// length, which allows a `dt_fs` of up to 2.
 ///
 /// Returns JSON MdTrajectory with frames, energies, temperatures.
 #[wasm_bindgen]
@@ -20,9 +38,17 @@ pub fn compute_md_trajectory(
     n_steps: usize,
     dt_fs: f64,
     seed: f64,
+    constrain_hydrogens: Option<bool>,
 ) -> String {
     match crate::helpers::seed32(seed) {
-        Ok(seed) => compute_md_trajectory_seed64(smiles, coords_json, n_steps, dt_fs, seed as u64),
+        Ok(seed) => compute_md_trajectory_seed64(
+            smiles,
+            coords_json,
+            n_steps,
+            dt_fs,
+            seed as u64,
+            constrain_hydrogens,
+        ),
         Err(error) => json_error(&error),
     }
 }
@@ -37,23 +63,29 @@ pub fn compute_md_trajectory_seed64(
     n_steps: usize,
     dt_fs: f64,
     seed: u64,
+    constrain_hydrogens: Option<bool>,
 ) -> String {
     let flat = match parse_flat_coords(coords_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    match sci_form::compute_md_trajectory(smiles, &flat, n_steps, dt_fs, seed) {
+    let options = md_options(n_steps, dt_fs, seed, None, constrain_hydrogens);
+    match sci_form::compute_md_trajectory_with_options(smiles, &flat, &options) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
     }
 }
 
-/// Run short NVT molecular dynamics with Berendsen thermostat.
+/// Run short NVT molecular dynamics at constant temperature.
+///
+/// The thermostat is stochastic velocity rescaling, which samples the canonical ensemble.
 ///
 /// `target_temp_k`: target temperature in Kelvin.
 /// `thermostat_tau_fs`: thermostat coupling time in fs.
 /// `seed`: 32-bit random seed (use [`compute_md_trajectory_nvt_seed64`] for the
 /// full 64-bit range).
+/// `constrain_hydrogens`: optional; `true` keeps the bonds to hydrogen at their input
+/// length, which allows a `dt_fs` of up to 2.
 #[wasm_bindgen]
 pub fn compute_md_trajectory_nvt(
     smiles: &str,
@@ -63,6 +95,7 @@ pub fn compute_md_trajectory_nvt(
     seed: f64,
     target_temp_k: f64,
     thermostat_tau_fs: f64,
+    constrain_hydrogens: Option<bool>,
 ) -> String {
     match crate::helpers::seed32(seed) {
         Ok(seed) => compute_md_trajectory_nvt_seed64(
@@ -73,12 +106,13 @@ pub fn compute_md_trajectory_nvt(
             seed as u64,
             target_temp_k,
             thermostat_tau_fs,
+            constrain_hydrogens,
         ),
         Err(error) => json_error(&error),
     }
 }
 
-/// Run short NVT molecular dynamics with Berendsen thermostat, 64-bit seed.
+/// Run short NVT molecular dynamics at constant temperature, 64-bit seed.
 ///
 /// `seed` is a JavaScript `BigInt` (e.g. `42n`).
 #[wasm_bindgen]
@@ -90,20 +124,20 @@ pub fn compute_md_trajectory_nvt_seed64(
     seed: u64,
     target_temp_k: f64,
     thermostat_tau_fs: f64,
+    constrain_hydrogens: Option<bool>,
 ) -> String {
     let flat = match parse_flat_coords(coords_json) {
         Ok(v) => v,
         Err(e) => return json_error(&e),
     };
-    match sci_form::compute_md_trajectory_nvt(
-        smiles,
-        &flat,
+    let options = md_options(
         n_steps,
         dt_fs,
         seed,
-        target_temp_k,
-        thermostat_tau_fs,
-    ) {
+        Some((target_temp_k, thermostat_tau_fs)),
+        constrain_hydrogens,
+    );
+    match sci_form::compute_md_trajectory_with_options(smiles, &flat, &options) {
         Ok(result) => serialize_or_error(&result),
         Err(e) => json_error(&e),
     }
@@ -195,8 +229,10 @@ pub fn compute_md_trajectory_typed(
     n_steps: usize,
     dt_fs: f64,
     seed: u64,
+    constrain_hydrogens: Option<bool>,
 ) -> Result<crate::typed::TypedTrajectory, JsValue> {
-    let result = sci_form::compute_md_trajectory(smiles, coords, n_steps, dt_fs, seed)
+    let options = md_options(n_steps, dt_fs, seed, None, constrain_hydrogens);
+    let result = sci_form::compute_md_trajectory_with_options(smiles, coords, &options)
         .map_err(crate::typed::js_error)?;
     crate::typed::TypedTrajectory::from_md(&result)
 }
@@ -211,16 +247,16 @@ pub fn compute_md_trajectory_nvt_typed(
     seed: u64,
     target_temp_k: f64,
     thermostat_tau_fs: f64,
+    constrain_hydrogens: Option<bool>,
 ) -> Result<crate::typed::TypedTrajectory, JsValue> {
-    let result = sci_form::compute_md_trajectory_nvt(
-        smiles,
-        coords,
+    let options = md_options(
         n_steps,
         dt_fs,
         seed,
-        target_temp_k,
-        thermostat_tau_fs,
-    )
-    .map_err(crate::typed::js_error)?;
+        Some((target_temp_k, thermostat_tau_fs)),
+        constrain_hydrogens,
+    );
+    let result = sci_form::compute_md_trajectory_with_options(smiles, coords, &options)
+        .map_err(crate::typed::js_error)?;
     crate::typed::TypedTrajectory::from_md(&result)
 }

@@ -1773,10 +1773,12 @@ interface FrameworkOptResult {
 ### `compute_md_trajectory`
 
 ```typescript
-function compute_md_trajectory(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: number): string
+function compute_md_trajectory(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: number, constrain_hydrogens?: boolean): string
 ```
 
 Short NVE molecular dynamics with the UFF force field. `dt_fs` in fs; energies in **kcal/mol**.
+`constrain_hydrogens` keeps the bonds to hydrogen at their input length, which allows a `dt_fs` of up
+to 2; the functions below take it too.
 
 ```typescript
 interface MdTrajectory {
@@ -1790,22 +1792,22 @@ interface MdTrajectory {
 ### `compute_md_trajectory_seed64`
 
 ```typescript
-function compute_md_trajectory_seed64(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: bigint): string
+function compute_md_trajectory_seed64(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: bigint, constrain_hydrogens?: boolean): string
 ```
 
 ### `compute_md_trajectory_nvt`
 
 ```typescript
-function compute_md_trajectory_nvt(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: number, target_temp_k: number, thermostat_tau_fs: number): string
+function compute_md_trajectory_nvt(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: number, target_temp_k: number, thermostat_tau_fs: number, constrain_hydrogens?: boolean): string
 ```
 
-NVT with the Berendsen thermostat; `target_temp_k` in K, `thermostat_tau_fs` in fs.
+Constant temperature with a canonical thermostat (stochastic velocity rescaling); `target_temp_k` in K, `thermostat_tau_fs` in fs.
 See [molecular dynamics](/algorithm/molecular-dynamics).
 
 ### `compute_md_trajectory_nvt_seed64`
 
 ```typescript
-function compute_md_trajectory_nvt_seed64(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: bigint, target_temp_k: number, thermostat_tau_fs: number): string
+function compute_md_trajectory_nvt_seed64(smiles: string, coords_json: string, n_steps: number, dt_fs: number, seed: bigint, target_temp_k: number, thermostat_tau_fs: number, constrain_hydrogens?: boolean): string
 ```
 
 ### `compute_md_trajectory_with_method`
@@ -1815,10 +1817,10 @@ function compute_md_trajectory_with_method(smiles: string, coords_json: string, 
 ```
 
 `backend` is `uff`, `pm3` or `xtb`; `target_temp_k > 0` enables the 100 fs
-Berendsen thermostat and `0` disables it. The elements must match the SMILES.
+thermostat and `0` disables it. The elements must match the SMILES.
 See [multi-backend MD](/algorithm/molecular-dynamics#multi-backend-md-wasm).
 
-`backend` is `uff`, `pm3` or `xtb`; `target_temp_k > 0` enables the Berendsen thermostat with a
+`backend` is `uff`, `pm3` or `xtb`; `target_temp_k > 0` enables the thermostat with a
 100 fs coupling.
 
 ### `compute_md_trajectory_with_method_seed64`

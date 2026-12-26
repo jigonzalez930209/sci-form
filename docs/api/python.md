@@ -2076,11 +2076,12 @@ same shape.
 ### `compute_md_trajectory`
 
 ```python
-def compute_md_trajectory(smiles: str, coords: list[float], n_steps: int = 100, dt_fs: float = 1.0, seed: int = 42) -> MdTrajectory
+def compute_md_trajectory(smiles: str, coords: list[float], n_steps: int = 100, dt_fs: float = 1.0, seed: int = 42, constrain_hydrogens: bool = False) -> MdTrajectory
 ```
 
 Short exploratory NVE molecular dynamics (velocity Verlet + UFF). Times in **fs**, energies in
-**kcal/mol**, temperatures in **K**.
+**kcal/mol**, temperatures in **K**. `constrain_hydrogens` keeps the bonds to hydrogen at their input
+length, which allows a `dt_fs` of up to 2.
 
 > **Deprecated alias:** `md_trajectory` → `compute_md_trajectory`.
 
@@ -2095,10 +2096,12 @@ def compute_md_trajectory_nvt(
     seed: int = 42,
     target_temp_k: float = 300.0,
     thermostat_tau_fs: float = 100.0,
+    constrain_hydrogens: bool = False,
 ) -> MdTrajectory
 ```
 
-NVT molecular dynamics with the Berendsen thermostat. `target_temp_k` in **K**,
+Molecular dynamics at constant temperature with a canonical thermostat (stochastic velocity
+rescaling). `target_temp_k` in **K**,
 `thermostat_tau_fs` in **fs**. See [molecular dynamics](/algorithm/molecular-dynamics)
 for the equations and limits.
 

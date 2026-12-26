@@ -2685,6 +2685,14 @@ test('MD trajectory and UFF conformer search', () => {
   assert(nvt.frames.length === 101, `NVT frames = ${nvt.frames.length}`);
   assert(nvt.energy_drift_percent === null, 'NVT drift is null');
   assert(nvt.frames.every((f) => Number.isFinite(f.temperature_k)), 'NVT temperatures');
+  const rigid = JSON.parse(
+    wasm.compute_md_trajectory_nvt('CCO', coords, 200, 2, 17, 300, 100, true),
+  );
+  const oh = (x) => Math.hypot(...[0, 1, 2].map((k) => x[24 + k] - x[6 + k]));
+  assert(
+    Math.abs(oh(rigid.frames[200].coords) - oh(embedded.coords)) < 1e-8,
+    'rigid O-H bond',
+  );
   assert(
     JSON.parse(wasm.compute_md_trajectory('CCO', coords, 5, 0, 7)).error !== undefined,
     'zero dt must be an error',

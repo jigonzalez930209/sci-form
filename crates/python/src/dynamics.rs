@@ -115,24 +115,39 @@ fn map_trajectory(r: sci_form_core::dynamics::MdTrajectory) -> MdTrajectoryPy {
     }
 }
 
-/// Run NVE molecular dynamics with Velocity Verlet + UFF.
+/// Run molecular dynamics at constant energy with velocity Verlet and UFF.
+///
+/// `constrain_hydrogens` keeps the bonds to hydrogen at their input length, which allows
+/// a `dt_fs` of up to 2.
 #[pyfunction]
-#[pyo3(signature = (smiles, coords, n_steps=100, dt_fs=1.0, seed=42))]
+#[pyo3(signature = (smiles, coords, n_steps=100, dt_fs=1.0, seed=42, constrain_hydrogens=false))]
 fn compute_md_trajectory(
     smiles: &str,
     coords: Vec<f64>,
     n_steps: usize,
     dt_fs: f64,
     seed: u64,
+    constrain_hydrogens: bool,
 ) -> PyResult<MdTrajectoryPy> {
-    sci_form_core::compute_md_trajectory(smiles, &coords, n_steps, dt_fs, seed)
+    let options = sci_form_core::dynamics::MdOptions {
+        n_steps,
+        dt_fs,
+        seed,
+        target_temp_and_tau: None,
+        constrain_hydrogens,
+    };
+    sci_form_core::compute_md_trajectory_with_options(smiles, &coords, &options)
         .map(map_trajectory)
         .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
 
-/// Run NVT molecular dynamics with Velocity Verlet + Berendsen thermostat + UFF.
+/// Run molecular dynamics at constant temperature with velocity Verlet and UFF.
+///
+/// The thermostat is stochastic velocity rescaling, which samples the canonical ensemble.
+/// `constrain_hydrogens` keeps the bonds to hydrogen at their input length, which allows
+/// a `dt_fs` of up to 2.
 #[pyfunction]
-#[pyo3(signature = (smiles, coords, n_steps=100, dt_fs=1.0, seed=42, target_temp_k=300.0, thermostat_tau_fs=100.0))]
+#[pyo3(signature = (smiles, coords, n_steps=100, dt_fs=1.0, seed=42, target_temp_k=300.0, thermostat_tau_fs=100.0, constrain_hydrogens=false))]
 fn compute_md_trajectory_nvt(
     smiles: &str,
     coords: Vec<f64>,
@@ -141,18 +156,18 @@ fn compute_md_trajectory_nvt(
     seed: u64,
     target_temp_k: f64,
     thermostat_tau_fs: f64,
+    constrain_hydrogens: bool,
 ) -> PyResult<MdTrajectoryPy> {
-    sci_form_core::compute_md_trajectory_nvt(
-        smiles,
-        &coords,
+    let options = sci_form_core::dynamics::MdOptions {
         n_steps,
         dt_fs,
         seed,
-        target_temp_k,
-        thermostat_tau_fs,
-    )
-    .map(map_trajectory)
-    .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
+        target_temp_and_tau: Some((target_temp_k, thermostat_tau_fs)),
+        constrain_hydrogens,
+    };
+    sci_form_core::compute_md_trajectory_with_options(smiles, &coords, &options)
+        .map(map_trajectory)
+        .map_err(|e| crate::errors::smiles_or_engine_error(e, smiles))
 }
 
 /// Compute simplified NEB path between two geometries.

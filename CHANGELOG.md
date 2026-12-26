@@ -64,6 +64,11 @@ removed. The numbers listed below change because the old ones were wrong.
   The new `compute_stda_with_basis` takes the elements and the basis: 1.15 eV of mean error, 2.5 at
   most. `compute_stda_with_exchange` uses exact integrals and equals the TDA. `StdaConfig::threshold`
   has no effect.
+- Molecular dynamics at constant temperature samples the canonical ensemble (stochastic velocity
+  rescaling). The Berendsen thermostat it replaces suppressed the fluctuations: the temperature of a
+  small molecule now varies by about 100 K between frames, as it should. The parameters are the same.
+- `constrain_hydrogens` keeps the bonds to hydrogen rigid and allows time steps of 2 fs (Python and
+  WASM argument; `compute_md_trajectory_with_options` in Rust).
 - An external HOSE database overrides every nucleus, not only ¹H and ¹³C.
 - Isotopes of one element get the same shift in ppm. ¹⁴N differed from ¹⁵N by 12 ppm and ²H from
   ¹H by 0.05 ppm.

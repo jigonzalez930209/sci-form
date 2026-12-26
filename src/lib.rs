@@ -3236,11 +3236,11 @@ pub fn predict_ensemble_from_smiles(smiles: &str) -> Result<ml::EnsembleResult, 
     ml::predict_ensemble_checked(&elements, &bonds, &[], &aromatic_atoms)
 }
 
-/// Run short exploratory molecular dynamics with Velocity Verlet (NVE-like).
+/// Run molecular dynamics at constant energy with velocity Verlet and UFF.
 ///
 /// `coords` is a flat `[x0,y0,z0, x1,y1,z1, ...]` array in Å, `n_steps` is
-/// the number of integration steps, `dt_fs` the timestep in femtoseconds and
-/// `seed` the RNG seed for the initial Maxwell-Boltzmann velocities.
+/// the number of integration steps and `dt_fs` the timestep in femtoseconds.
+/// The molecule starts at rest, so `seed` has no effect.
 ///
 /// The trajectory stores positions in Å, times in fs, velocities in Å/fs,
 /// kinetic and potential energies in kcal/mol and temperatures in K.
@@ -3261,13 +3261,15 @@ pub fn compute_md_trajectory(
         .map_err(SciFormError::from)
 }
 
-/// Run short exploratory molecular dynamics with Velocity Verlet + Berendsen NVT thermostat.
+/// Run molecular dynamics at constant temperature with velocity Verlet and UFF.
 ///
 /// In addition to the arguments of [`compute_md_trajectory`], `target_temp_k`
-/// is the thermostat set point in K and `thermostat_tau_fs` the coupling
-/// time in fs. The Berendsen thermostat does not produce a canonical
-/// ensemble, so the reported temperature fluctuates around the set point
-/// rather than sampling it exactly.
+/// is the temperature in K and `thermostat_tau_fs` the coupling time in fs.
+/// `seed` sets the initial Maxwell-Boltzmann velocities and the thermostat.
+///
+/// The thermostat is stochastic velocity rescaling, which samples the canonical
+/// ensemble. The instantaneous temperature of a molecule with `f` degrees of
+/// freedom has a standard deviation of `T·√(2/f)`.
 pub fn compute_md_trajectory_nvt(
     smiles: &str,
     coords: &[f64],
@@ -3286,6 +3288,24 @@ pub fn compute_md_trajectory_nvt(
         Some((target_temp_k, thermostat_tau_fs)),
     )
     .map_err(SciFormError::from)
+}
+
+/// Run molecular dynamics with UFF and the settings of [`dynamics::MdOptions`].
+///
+/// Besides those of [`compute_md_trajectory`] and [`compute_md_trajectory_nvt`],
+/// `constrain_hydrogens` keeps the bonds to hydrogen at their length in `coords`.
+/// Without their vibration the time step can go from 0.5 to 2 fs.
+///
+/// # Errors
+///
+/// Those of [`compute_md_trajectory`], and rigid bonds that cannot be satisfied
+/// because `dt_fs` is too large.
+pub fn compute_md_trajectory_with_options(
+    smiles: &str,
+    coords: &[f64],
+    options: &dynamics::MdOptions,
+) -> Result<dynamics::MdTrajectory, SciFormError> {
+    dynamics::simulate_uff(smiles, coords, options).map_err(SciFormError::from)
 }
 
 /// Run well-tempered metadynamics on a UFF molecule.

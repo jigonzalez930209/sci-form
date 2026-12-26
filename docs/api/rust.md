@@ -1564,8 +1564,9 @@ Every public root function in `sci_form`, with the first line of its Rust docume
 | `sci_form::compute_hose_codes` | Generate HOSE codes for all atoms in a molecule. |
 | `sci_form::compute_ir_spectrum` | Generate a Lorentzian-broadened IR spectrum from vibrational analysis. |
 | `sci_form::compute_ir_spectrum_broadened` | Compute IR spectrum with configurable broadening type. |
-| `sci_form::compute_md_trajectory` | Run short exploratory molecular dynamics with Velocity Verlet (NVE-like). |
-| `sci_form::compute_md_trajectory_nvt` | Run short exploratory molecular dynamics with Velocity Verlet + Berendsen NVT thermostat. |
+| `sci_form::compute_md_trajectory` | Molecular dynamics at constant energy with velocity Verlet and UFF, starting at rest. |
+| `sci_form::compute_md_trajectory_nvt` | Molecular dynamics at constant temperature, with a canonical thermostat. |
+| `sci_form::compute_md_trajectory_with_options` | Both, with the settings of `dynamics::MdOptions`: also rigid bonds to hydrogen. |
 | `sci_form::compute_ml_descriptors` | Compute molecular descriptors for ML property prediction. |
 | `sci_form::compute_mmff94_energy` | Compute MMFF94 force field energy for a molecule. See [MMFF94](/algorithm/force-fields#3-mmff94-force-field). |
 | `sci_form::compute_mmff94_energy_breakdown` | Per-term-type MMFF94 energy breakdown (kcal/mol) for a molecule. See [MMFF94](/algorithm/force-fields#3-mmff94-force-field). |
