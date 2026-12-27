@@ -145,7 +145,7 @@ aliases of `predict_ml_properties` and `compute_ml_descriptors`). The historical
 function version(): string
 ```
 
-Returns `"sci-form 3.5.0"`.
+Returns `"sci-form 3.6.0"`.
 
 ### `alpha_modules_info` / `beta_modules_info`
 

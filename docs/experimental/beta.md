@@ -371,10 +371,10 @@ the LAMMPS comparison.
 ```toml
 [dependencies]
 # The only still-gated beta module:
-sci-form = { version = "3.5", features = ["beta-mbh"] }
+sci-form = { version = "3.6", features = ["beta-mbh"] }
 
 # Beta + parallelization:
-sci-form = { version = "3.5", features = ["beta-mbh", "parallel"] }
+sci-form = { version = "3.6", features = ["beta-mbh", "parallel"] }
 ```
 
 KPM, CPM, RandNLA and Riemannian are core and need no flag. The historical

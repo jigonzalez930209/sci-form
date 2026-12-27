@@ -42,13 +42,13 @@ Earlier versions of this page listed these as open.
 | Bloch Hamiltonian without the imaginary part | `build_bloch_hamiltonian_complex` keeps it |
 | ANI-2x with synthetic weights | Trained weights since 3.1.0 |
 | Unreachable nitro nitrogen, HLA coupling not used | Fixed |
-| HOSE codes that merged repeated neighbours in the fuzzy match | Fixed after 3.5.0 |
+| HOSE codes that merged repeated neighbours in the fuzzy match | Fixed in 3.6.0 |
 | Simplified ReaxFF energy | Full expression since 3.5.0, checked term by term against LAMMPS |
 | GPU kernels without tests (Born radii, ANI AEV, MMFF94, one-electron, sTDA) | Corrected, with CPU/GPU comparisons in `tests/gpu_parity.rs` |
 | CIF oxidation states rejected; ring bonds counted as rotatable; MBAR solved three times | Fixed |
-| Variable-cell relaxation hid the errors of the energy model | Fixed after 3.5.0: the error is returned |
-| Microkinetic steady state returned without saying that it had not converged | Fixed after 3.5.0: `reached_steady_state` tells |
-| Reactive-site charges from a made-up SMILES | Fixed after 3.5.0: EEQ, or Gasteiger from the real molecule |
-| KPM populations far from diagonalisation | Fixed after 3.5.0: exact with or without a gap, with an odd electron count and at finite temperature; `compute_kpm_mulliken_sparse` does it at linear cost |
-| Isotopes of one element with different shifts in ppm (¹⁴N and ¹⁵N differed by 12 ppm) | Fixed after 3.5.0: they share the shift |
-| Coincident atoms gave a finite energy | Fixed after 3.5.0: they are an error |
+| Variable-cell relaxation hid the errors of the energy model | Fixed in 3.6.0: the error is returned |
+| Microkinetic steady state returned without saying that it had not converged | Fixed in 3.6.0: `reached_steady_state` tells |
+| Reactive-site charges from a made-up SMILES | Fixed in 3.6.0: EEQ, or Gasteiger from the real molecule |
+| KPM populations far from diagonalisation | Fixed in 3.6.0: exact with or without a gap, with an odd electron count and at finite temperature; `compute_kpm_mulliken_sparse` does it at linear cost |
+| Isotopes of one element with different shifts in ppm (¹⁴N and ¹⁵N differed by 12 ppm) | Fixed in 3.6.0: they share the shift |
+| Coincident atoms gave a finite energy | Fixed in 3.6.0: they are an error |

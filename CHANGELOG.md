@@ -6,7 +6,7 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
-## Unreleased
+## v3.6.0 - 2026-12-26 - results measured against references
 
 Code written for 3.4 and 3.5 still compiles and runs: no public Rust function, type or field was
 removed. The numbers listed below change because the old ones were wrong.

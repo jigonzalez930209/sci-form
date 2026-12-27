@@ -6,21 +6,21 @@ Add sci-form to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-sci-form = "3.5"
+sci-form = "3.6"
 ```
 
 For parallel batch processing, enable the `parallel` feature:
 
 ```toml
 [dependencies]
-sci-form = { version = "3.5", features = ["parallel"] }
+sci-form = { version = "3.6", features = ["parallel"] }
 ```
 
 For GPU acceleration (experimental):
 
 ```toml
 [dependencies]
-sci-form = { version = "3.5", features = ["experimental-gpu"] }
+sci-form = { version = "3.6", features = ["experimental-gpu"] }
 ```
 
 ## Core Types
@@ -105,7 +105,7 @@ println!("Atoms: {}, Bonds: {}", mol.graph.node_count(), mol.graph.edge_count())
 ### `version() → String`
 
 ```rust
-println!("{}", sci_form::version()); // "sci-form 3.5.0"
+println!("{}", sci_form::version()); // "sci-form 3.6.0"
 ```
 
 ## Working with Coordinates & Typed Units

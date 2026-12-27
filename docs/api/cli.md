@@ -314,7 +314,7 @@ sci-form info
 
 ```bash
 $ sci-form info
-sci-form 3.5.0
+sci-form 3.6.0
 Features: ETKDG distance geometry, CSD torsion patterns, SMARTS matching
   EHT, PM3, xTB, GFN1, GFN2, HF-3c, ANI, PBE0 DFT, MP2, QM/MM,
    charges, SASA, ESP, DOS, MMFF94, UFF, stereochemistry, solvation, SSSR,

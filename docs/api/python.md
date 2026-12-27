@@ -11,8 +11,8 @@ Primary compute functions (`compute_uff_energy`, `compute_uff_gradient`, `comput
 ```python
 import sci_form
 
-print(sci_form.__version__)   # "3.5.0"
-print(sci_form.version())      # "sci-form 3.5.0"
+print(sci_form.__version__)   # "3.6.0"
+print(sci_form.version())      # "sci-form 3.6.0"
 ```
 
 ---
@@ -128,8 +128,8 @@ message, and a NaN is never returned.
 
 | Name | Type | Description |
 |---|---|---|
-| `sci_form.__version__` | `str` | Crate version, e.g. `"3.5.0"` |
-| `version` | `str` | `"sci-form 3.5.0"` (also available as `sci_form.version()`) |
+| `sci_form.__version__` | `str` | Crate version, e.g. `"3.6.0"` |
+| `version` | `str` | `"sci-form 3.6.0"` (also available as `sci_form.version()`) |
 | `sci_form.NotConvergedError` | exception | Subclass of `RuntimeError` |
 
 ---
