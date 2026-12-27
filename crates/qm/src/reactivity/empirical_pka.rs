@@ -848,17 +848,24 @@ impl Graph<'_> {
         let nitrogen = ring[0];
         // 2-Pyridone 11.7 and benzimidazolone 11.9.
         let mut pka = if ring.len() == 6 { 11.7 } else { 11.9 };
-        let mut carbonyls = 0;
+        let six = ring.len() == 6;
+        let carbonyls = ring.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
+        let mut thiones = 0;
         for (place, &member) in ring.iter().enumerate().skip(1) {
             if self.is_ring_carbonyl(member) {
-                carbonyls += 1;
                 if self.doubly_bonded(member, 16) > 0 {
-                    pka -= 1.7; // 2-thiopyridone 10.0, 2-thiouracil 7.75
+                    // 2-Thiopyridone 10.0, 2-thiouracil 7.75; a second one adds little.
+                    thiones += 1;
+                    pka -= if thiones == 1 { 1.7 } else { 0.4 };
                 }
             } else if self.is_aza(member) {
-                // 4-Pyrimidone 8.6 and 6-azauracil 7.0, but 3-pyridazinone 10.5
+                // 4-Pyrimidone 8.6 and 6-azauracil 7.0, but 3-pyridazinone 10.5.
                 let bonded = place == 1 || place == ring.len() - 1;
-                pka -= if bonded { 1.2 } else { 2.8 };
+                pka -= match (bonded && six, carbonyls) {
+                    (false, _) => 2.8,
+                    (true, 1) => 1.2,
+                    (true, _) => 0.2, // 3-methyl-6-azauracil 9.5
+                };
             } else if matches!(self.element(member), 8 | 16) {
                 pka -= 2.4; // benzoxazolone 8.9
             } else if self.element(member) == 6 {
@@ -868,23 +875,54 @@ impl Graph<'_> {
                     }
                     // 5-Fluorouracil 8.0. A donor conjugates from the para position: cytosine 12.2.
                     let sigma = self.hammett(group, member);
-                    let para = ring.len() == 6 && place == 3 && sigma.para < 0.0;
-                    pka -= 4.0 * if para { sigma.para } else { sigma.meta };
+                    // Next to the N-H an acceptor counts as in the pyridines.
+                    pka -= 4.0
+                        * if six && place == 3 && sigma.para < 0.0 {
+                            sigma.para
+                        } else if six && (place == 1 || place == 5) {
+                            sigma.ortho[RingSite::Pyridine as usize].max(sigma.meta)
+                        } else {
+                            sigma.meta
+                        };
                 }
             }
         }
         // Each further C=O: uracil 9.5, cyanuric acid 6.9.
-        pka -= 2.2 * f64::from(carbonyls - 1);
-        if ring.len() == 6 {
-            pka -= 0.75 * self.fused_nitrogens(ring) as f64; // lumazine 7.95
-            let fused = self.fused_six_rings(ring);
-            let fused_carbonyls = fused.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
-            pka -= 2.0 * fused_carbonyls as f64; // as in theophylline
-            if carbonyls > 1 {
-                pka -= self.xanthine(nitrogen, ring);
+        pka -= 2.2 * (carbonyls - 1) as f64;
+        // Cyclic hydrazides: maleic hydrazide 5.7, urazole 5.8
+        let hydrazide = [ring[1], ring[ring.len() - 1]]
+            .iter()
+            .any(|&n| self.element(n) == 7 && !self.is_aza(n));
+        if hydrazide && carbonyls > 1 {
+            pka -= 3.8;
+        }
+        let fused = self.fused_six_rings(ring);
+        let fused_carbonyls = fused.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
+        pka -= 2.0 * fused_carbonyls as f64; // as in theophylline
+                                             // Lumazine 7.95, 8-hydroxypurine 8.2
+        pka -= if six { 0.75 } else { 1.8 } * self.fused_nitrogens(ring) as f64;
+        if six && carbonyls > 1 {
+            pka -= self.xanthine(nitrogen, ring);
+            if fused_carbonyls > 0 && self.faces_a_substituted_nitrogen(nitrogen, ring) {
+                pka -= 1.7; // 8-alkyl-7-oxolumazines, as xanthosine against xanthine
             }
         }
         pka
+    }
+
+    /// Whether the carbon shared with a fused six-membered ring next to `nitrogen` holds an
+    /// N-alkyl or N-aryl nitrogen of that ring.
+    fn faces_a_substituted_nitrogen(&self, nitrogen: usize, ring: &[usize]) -> bool {
+        let fused = self.fused_six_rings(ring);
+        self.neighbors(nitrogen)
+            .filter(|n| ring.contains(n))
+            .flat_map(|shared| self.neighbors(shared))
+            .any(|n| {
+                fused.contains(&n)
+                    && self.element(n) == 7
+                    && self.neighbors(n).count() == 3
+                    && self.hydrogens(n) == 0
+            })
     }
 
     /// How much the imidazole ring of a xanthine lowers the pKa of the N-H next to it (N3):
@@ -1074,10 +1112,28 @@ impl Graph<'_> {
                         .flatten()
                         .filter(|&&n| self.is_aza(n))
                         .count();
-                    pka -= 2.8 + 2.0 * self.sum_sigma(group, RingSite::Acid) + 1.5 * azole as f64;
+                    // Less if it closes a ring: 3,4-dihydroquinazoline 9.2.
+                    let closed = self
+                        .rings(carbon, false)
+                        .iter()
+                        .any(|ring| ring.contains(&group));
+                    pka -= if closed { 2.0 } else { 2.8 }
+                        + 2.0 * self.sum_sigma(group, RingSite::Aniline)
+                        + 1.5 * azole as f64;
                 } else if self.element(group) == 6 {
                     // The charge is shared by two nitrogens, so half the loss of an amine.
-                    pka -= 0.5 * self.amine_loss(group, &mut vec![n]);
+                    // An aryl group that closes a ring with the amidine is already on the other
+                    // nitrogen.
+                    let ring = self
+                        .rings(carbon, false)
+                        .into_iter()
+                        .find(|ring| ring.contains(&group));
+                    let closing = self
+                        .neighbors(group)
+                        .filter(|&g| self.is_aromatic(g))
+                        .filter(|g| ring.as_ref().is_some_and(|ring| ring.contains(g)))
+                        .count();
+                    pka -= 0.5 * (self.amine_loss(group, &mut vec![n]) - 1.3 * closing as f64);
                 }
             }
         }
@@ -1086,7 +1142,12 @@ impl Graph<'_> {
             match self.element(group) {
                 1 => pka -= 0.9, // formamidine 11.5
                 8 | 16 => pka -= 2.6,
-                6 if self.is_aromatic(group) => pka -= 0.8,
+                // Benzamidine 11.6; a nitrogen of the ring counts as in the acids.
+                6 if self.is_aromatic(group) => {
+                    pka -= 0.8 + 1.4 * self.sum_sigma(group, RingSite::Acid);
+                }
+                // Phenylacetamidine 11.6
+                6 => pka -= 0.5 * self.amine_loss(group, &mut vec![carbon]),
                 _ => {}
             }
         }
@@ -1266,6 +1327,9 @@ mod tests {
             ("c1cnc[nH]1", 6.95, 0.3),
             ("NC(=N)N", 13.6, 0.3),
             ("NC=N", 11.5, 0.2),
+            ("NC(=N)c1ccccc1", 11.6, 0.2),
+            ("NC(=N)Cc1ccccc1", 11.6, 0.3),
+            ("C1=Nc2ccccc2CN1", 9.2, 0.6),
             ("CC(=N)N", 12.4, 0.2),
             ("CC(=O)NC(=N)N", 8.3, 0.3),
             ("NC(=NO)c1ccccc1", 4.99, 0.3),
@@ -1363,6 +1427,10 @@ mod tests {
             ),
             ("O=c1cccc[nH]1", "lactam_nitrogen", 11.7, 0.2),
             ("O=c1ccc[nH]n1", "lactam_nitrogen", 10.5, 0.2),
+            ("O=c1ccc(=O)[nH][nH]1", "lactam_nitrogen", 5.7, 0.2),
+            ("O=c1[nH][nH]c(=O)[nH]1", "lactam_nitrogen", 5.8, 0.2),
+            ("Cn1c(=O)cn[nH]c1=O", "lactam_nitrogen", 9.5, 0.3),
+            ("O=c1[nH]c2cncnc2[nH]1", "lactam_nitrogen", 8.2, 0.3),
             ("O=c1cc[nH]c(=O)[nH]1", "lactam_nitrogen", 9.45, 0.2),
             ("Cc1c[nH]c(=O)[nH]c1=O", "lactam_nitrogen", 9.9, 0.2),
             ("O=c1[nH]cc(F)c(=O)[nH]1", "lactam_nitrogen", 8.0, 0.3),

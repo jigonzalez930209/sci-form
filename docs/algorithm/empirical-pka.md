@@ -70,10 +70,14 @@ A six-membered ring fused to an azole with two or more nitrogens lowers the pKa 
 nitrogen in that ring by 1.95 more and each C=O by 2.0; its substituents count as 2.9 times the mean of
 σₘ and σₚ. This gives benzimidazole 12.8, purine 8.9 and theophylline 8.8.
 
-In a lactam ring, each further C=O lowers the pKa by 2.2, C=S in place of C=O by 1.7, a ring nitrogen by
-2.8 (1.2 when it is bonded to the N-H), a ring O or S by 2.4, and substituents by 4 σ. In a fused
-six-membered ring each nitrogen lowers it by 0.75 and each C=O by 2.0. N3-H of a xanthine is 1.8 lower,
-and 3.5 lower in xanthosine and uric acid.
+In a lactam ring, each further C=O lowers the pKa by 2.2, C=S in place of C=O by 1.7 (0.4 for a second
+one), a ring O or S by 2.4, and a ring nitrogen by 2.8. In a six-membered ring a nitrogen bonded to the N-H
+counts less: 1.2, or 0.2 with two C=O. A cyclic hydrazide, NH-N between two C=O, is 3.8 lower (maleic
+hydrazide 5.7, urazole 5.8). Substituents count as 4 σₘ; a para donor as 4 σₚ, and an acceptor next to the
+N-H of a six-membered ring as 4 times its ortho constant for pyridines. In a fused six-membered ring each C=O lowers it by
+2.0 and each nitrogen by 0.75 (1.8 if the lactam ring has five atoms, as in 8-hydroxypurine 8.2). N3-H of a
+xanthine is 1.8 lower, and 3.5 lower in xanthosine and uric acid; N1-H of an 8-alkyl-7-oxolumazine is 1.7
+lower.
 
 In an imide ring, each C=O beyond two lowers the pKa by 3.4 (the barbiturates), a ring O by 3.5, S by 2.9,
 C=S by 0.7, and each aryl group on a ring carbon by 0.5. A C-H acid with two acceptors starts from 27 and
@@ -89,7 +93,7 @@ The value is the pKa of the conjugate acid.
 | `aliphatic_amine` | N with single bonds to saturated groups | primary 10.64, secondary 11.0, tertiary 10.75 − 0.32 per N-methyl, minus the losses below | 0.75 |
 | `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
 | `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; next to an exocyclic C=N 10.8 | 0.60 |
-| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; less 5.3 for each acyl, `2.8 + 2 Σσ` for each aryl on the nitrogens and half the losses below for their chains; amidoximes 4.9; imines of aromatic rings 12.2 | 0.60 |
+| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; H on the carbon 0.9 less; less 5.3 for each acyl and `2.8 + 2 Σσ` for each aryl on the nitrogens (2.0 if it closes a ring), `0.8 + 1.4 Σσ` for an aryl on the carbon, and half the losses below for the chains; amidoximes 4.9; imines of aromatic rings 12.2 | 0.60 |
 | `imine_nitrogen` | C=N without nitrogen on the carbon | 7.1; 5.3 with O or S on the carbon; less 1.8 for N-N, 3.0 for N-aryl and 1.0 for C-aryl | 0.50 |
 
 The acceptors of an amine do not saturate as σ\* does, so each one lowers the pKa by its own amount and
@@ -142,13 +146,13 @@ purines and oximes always do. Errors in pKa units:
 
 | Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
 |---|---|---|---|---|---|
-| `aromatic_nitrogen` | 1004 | 1.07 | 0.73 | 0.97 | 2.14 |
+| `aromatic_nitrogen` | 1001 | 1.07 | 0.73 | 0.97 | 2.14 |
 | `aliphatic_amine` | 747 | 0.35 | 0.29 | 0.46 | 1.17 |
 | `carboxylic_acid_oxygen` | 573 | 0.27 | 0.24 | 0.43 | 0.95 |
 | `aniline_like` | 247 | 0.38 | 0.23 | 0.50 | 1.26 |
 | `phenol_oxygen` | 228 | 0.40 | 0.32 | 0.51 | 1.09 |
-| `lactam_nitrogen` | 159 | — | 0.90 | 1.04 | 2.42 |
-| `amidine_nitrogen` | 109 | 5.10 | 1.40 | 1.45 | 2.27 |
+| `lactam_nitrogen` | 159 | — | 0.66 | 0.82 | 1.69 |
+| `amidine_nitrogen` | 111 | 5.10 | 0.29 | 0.75 | 1.83 |
 | `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
 | `imide_nitrogen` | 36 | — | 0.10 | 0.17 | 0.37 |
 | `carbon_acid` | 35 | — | 0.47 | 1.19 | 3.10 |
@@ -168,9 +172,9 @@ molecules, the sulfonamides and barbiturates above all, are also close relatives
 define the constants. The values of those reference compounds are the usual textbook ones; they have not
 been traced one by one to their original source.
 
-Lactams with several fused C=O or a halogen next to the N-H can be off by 2 to 4 units, and so can C-H
-acids with bulky groups or a ring on one side. Amidines, and quinazolines and other fused diazines, are
-still screening values only.
+Lactams of pteridines and of other rings with several heteroatoms can be off by 2 to 3 units, and so can C-H
+acids with bulky groups or a ring on one side. Quinazolines and other fused diazines are still
+screening values only, and an amidine inside a larger conjugated system can be off by several units.
 
 Another 144 molecules, most of them amides, enamines, indolizines and dihydropteridines, have no site here.
 
