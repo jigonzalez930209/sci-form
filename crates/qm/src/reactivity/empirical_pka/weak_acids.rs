@@ -7,7 +7,7 @@ use super::{Graph, RingSite};
 use crate::graph::BondOrder;
 
 /// Environment label, pKa and confidence of a site.
-type Site = (&'static str, f64, f64);
+pub(super) type Site = (&'static str, f64, f64);
 
 impl Graph<'_> {
     /// Whether `atom` is a carbon of a C=O or C=S group, or of the lactim form N=C-OH of one.
@@ -24,7 +24,7 @@ impl Graph<'_> {
     }
 
     /// Non-hydrogen neighbours of `atom` other than `from`.
-    fn groups(&self, atom: usize, from: usize) -> impl Iterator<Item = usize> + '_ {
+    pub(super) fn groups(&self, atom: usize, from: usize) -> impl Iterator<Item = usize> + '_ {
         self.neighbors(atom)
             .filter(move |&n| n != from && self.element(n) != 1)
     }
@@ -185,7 +185,18 @@ impl Graph<'_> {
             .groups(carbon, oxygen)
             .map(|n| self.sigma_star(n, &mut vec![carbon]))
             .sum();
-        Some(("alcohol_oxygen", 15.9 - 1.42 * sigma, 0.5))
+        // The 2',3'-diol of a riboside: the neighbour O-H holds the anion, adenosine 12.35.
+        let riboside = self.rings(carbon, false).iter().any(|ring| {
+            let hydroxyl = |n: usize| {
+                self.neighbors(n)
+                    .any(|o| self.element(o) == 8 && self.hydrogens(o) > 0)
+            };
+            ring.len() == 5
+                && ring.iter().any(|&n| self.element(n) == 8)
+                && (hydroxyl(ring[1]) || hydroxyl(ring[4]))
+        });
+        let diol = if riboside { 1.2 } else { 0.0 };
+        Some(("alcohol_oxygen", 15.9 - 1.42 * sigma - diol, 0.5))
     }
 
     /// Enol of a dicarbonyl compound, HO-C=C with a C=O on either carbon.

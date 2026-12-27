@@ -43,7 +43,7 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `carboxylic_acid_oxygen` | O-H on a C=O | `4.66 − 1.62 Σσ*`; on a ring `4.20 − Σσ` | 0.82 |
 | `phenol_oxygen` | O-H on an aromatic carbon | `9.99 − 2.23 Σσ` | 0.68 |
 | `thiol_sulfur` | S-H | `10.22 − 3.50 σ*`; on a ring `6.62 − 1.8 Σσ` | 0.64 |
-| `phosphorus_acid_oxygen` | P(=O)O-H, first proton | phosphoric 2.15 and its esters; phosphonic `2.43 − 1.12 σ*`; phosphinic 3.1 | 0.60 |
+| `phosphorus_acid_oxygen` | P(=O)O-H or P(=S)O-H, first proton | phosphoric 2.15 and its esters; phosphonic `2.43 − 1.12 σ*`; phosphinic 3.1 | 0.60 |
 | `boron_acid_oxygen` | B-O-H | boric 9.24; aryl `8.83 − 2.1 Σσ`; alkyl 10.4 | 0.60 |
 | `arsenic_acid_oxygen` | As(=O)O-H | arsonic 3.5, arsinic 6.2 | 0.50 |
 | `sulfonic_acid_oxygen` | S(=O)₂O-H | −2 | 0.50 |
@@ -58,8 +58,11 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `n_hydroxy_azole_oxygen` | N-hydroxytriazoles | 4.6 | 0.50 |
 | `enol_oxygen` | HO-C=C next to C=O | cyclic vinylogous acid 4.5, open chain 8.2, 1,2-diketone 9.5 or 10.7 | 0.50 |
 | `carbon_acid` | C-H on a nitro group or between two acceptors | nitromethane 10.2, acetylacetone 9.0, malonate 13.3 | 0.50 |
-| `alcohol_oxygen` | O-H on saturated carbon | `15.9 − 1.42 Σσ*` | 0.50 |
+| `alcohol_oxygen` | O-H on saturated carbon | `15.9 − 1.42 Σσ*`; 1.2 less for the 2′,3′-diol of a riboside (adenosine 12.4) | 0.50 |
 | `sulfinic_acid_oxygen` | S(=O)O-H | aryl 1.8, alkyl 2.3 | 0.50 |
+| `selenol_selenium` | Se-H | `7.0 − 3.50 σ*`; on a ring `5.9 − 1.8 Σσ` | 0.50 |
+| `thioamide_nitrogen` | N-H of a thioamide, without aryl on the nitrogen | 13.4; 11.0 next to C=O or C=S, as in dithiooxamide | 0.40 |
+| `hydrazide_nitrogen` | N-H of an aromatic hydrazide | `12.5 − 2.8 Σσ`: benzohydrazide 12.5, isoniazid 10.8 | 0.40 |
 
 The group on the nitrogen of a sulfonamide lowers its pKa by 1.7 + 1.74 Σσ for an aryl group (sulfonanilides), 5.1
 for an acyl group (8.0 in a ring, as in saccharin) and 8.5 for a second sulfonyl; N-methyl raises it by
@@ -95,6 +98,11 @@ The value is the pKa of the conjugate acid.
 | `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; corrections below | 0.60 |
 | `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; H on the carbon 0.9 less; less 5.3 for each acyl and `2.8 + 2 Σσ` for each aryl on the nitrogens (2.0 if it closes a ring), `0.8 + 1.4 Σσ` for an aryl on the carbon, and half the losses below for the chains; amidoximes 4.9; imines of aromatic rings 12.2 | 0.60 |
 | `imine_nitrogen` | C=N without nitrogen on the carbon | 7.1; 5.3 with O or S on the carbon; less 1.8 for N-N, 3.0 for N-aryl and 1.0 for C-aryl | 0.50 |
+| `enamine_carbon` | carbon beta to the nitrogen of a cyclic enamine, where the proton goes | tertiary 11.9 in a five-membered ring and 11.4 in a six-membered one; with N-H 7.1, as the imine | 0.50 |
+| `indolizine_carbon` | C3 of an indolizine | 3.9, and alkyl groups `− 5.9 Σσₚ` except on C3 | 0.50 |
+| `pyridone_oxygen` | O of an N-alkylated 4-pyridone | `3.3 − 5.9 Σσₘ`; 4-quinolone 2.4 | 0.50 |
+| `phosphine_phosphorus` | P with three single bonds | trimethyl 8.65; less 2.0 per phenyl, 4.75 per hydrogen and 2.67 σ\* for the alkyl groups | 0.50 |
+| `arsine_oxide_oxygen` | As=O without O-H, or cacodylic acid | 3.75, less 0.92 per aryl; cacodylic acid 1.6 | 0.50 |
 
 The acceptors of an amine do not saturate as σ\* does, so each one lowers the pKa by its own amount and
 the amounts add up. These are the losses when the acceptor is on the carbon next to the nitrogen; each
@@ -163,10 +171,10 @@ purines and oximes always do. Errors in pKa units:
 | Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
 |---|---|---|---|---|---|
 | `aromatic_nitrogen` | 978 | 1.07 | 0.40 | 0.65 | 1.66 |
-| `aliphatic_amine` | 747 | 0.35 | 0.29 | 0.46 | 1.16 |
-| `carboxylic_acid_oxygen` | 573 | 0.27 | 0.24 | 0.43 | 0.95 |
-| `aniline_like` | 247 | 0.38 | 0.23 | 0.48 | 1.21 |
-| `phenol_oxygen` | 228 | 0.40 | 0.32 | 0.51 | 1.09 |
+| `aliphatic_amine` | 745 | 0.35 | 0.29 | 0.45 | 1.15 |
+| `carboxylic_acid_oxygen` | 572 | 0.27 | 0.24 | 0.43 | 0.92 |
+| `aniline_like` | 246 | 0.38 | 0.23 | 0.47 | 1.18 |
+| `phenol_oxygen` | 231 | 0.40 | 0.32 | 0.52 | 1.10 |
 | `lactam_nitrogen` | 161 | — | 0.64 | 0.81 | 1.69 |
 | `amidine_nitrogen` | 132 | 5.10 | 0.31 | 0.71 | 1.76 |
 | `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
@@ -176,7 +184,7 @@ purines and oximes always do. Errors in pKa units:
 | `hydroxamic_acid_oxygen` | 27 | — | 0.14 | 0.29 | 0.69 |
 | `sulfonamide_nitrogen` | 26 | — | 0.07 | 0.15 | 0.37 |
 | `oxime_oxygen` | 20 | — | 0.15 | 0.28 | 0.58 |
-| `alcohol_oxygen` | 18 | — | 0.46 | 1.04 | 1.52 |
+| `alcohol_oxygen` | 20 | — | 0.42 | 0.95 | 1.16 |
 | `enol_oxygen` | 15 | — | 0.36 | 0.56 | 1.63 |
 
 Only the first run is independent. It showed rules that were wrong (azo groups taken as amino groups,
@@ -192,7 +200,14 @@ Lactams of pteridines and of other rings with several heteroatoms can be off by 
 acids with bulky groups or a ring on one side. Diazines fused to
 other rings with several heteroatoms can be off by 2 to 4 units, and an amidine inside a larger conjugated system can be off by several units.
 
-Another 145 molecules, most of them amides, enamines, indolizines and dihydropteridines, have no site here.
+The environments with fewer than 15 molecules are not in the table. Among them, the median error is 0.53 for
+13 indolizines and 0.09 for 8 enamines, but up to 1.5 for a methylated indolizine and 2.4 for an enamine
+with N-H; the phosphines were not measured.
+
+Another 22 acids are estimated above 13, where water hides them, although their measured value is usually lower.
+There is no site at all in 74 molecules. The largest groups are hydroxytriazenes (without an independent source
+for a rule), hydrates of aldehydes and trifluoroketones (draw the hydrate instead), dihydropteridines, and
+simple amides and urea. The last are left out on purpose: with a pKa of −0.6 to 0.1 they are not bases in water.
 
 > Zheng, J. W. and Lafontant-Joseph, O. (2026) IUPAC Digitized pKa Dataset, v2.4a. © 2026 International
 > Union of Pure and Applied Chemistry, CC BY-NC 4.0. <https://doi.org/10.5281/zenodo.7236452>
@@ -281,8 +296,8 @@ Python also keeps the deprecated alias `empirical_pka`. The result fields are
   not described.
 - Carboxylate (`CC(=O)[O-]`) has no O-H and therefore no acidic site; pass the
   neutral acid form when screening.
-- Simple ketones, esters, amides and nitriles (C-H and N-H acids weaker than water), enamines and the
-  protonation of C=O groups are not covered. Tautomers are not enumerated: an oxopurine drawn as its enol
+- Simple ketones, esters, amides and nitriles (C-H and N-H acids weaker than water), open-chain enamines and
+  the protonation of C=O groups other than 4-pyridones are not covered. Tautomers are not enumerated: an oxopurine drawn as its enol
   is estimated as a phenol. An amide drawn as `N=C(O)` in a ring that is not aromatic counts as the amide.
 - For a substituent without tabulated constants use the calibrated quantum cycle in
   [redox potentials and pKa](/algorithm/redox-pka#calibrated-pka).

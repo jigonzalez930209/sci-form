@@ -33,6 +33,8 @@ WEAK_ACIDS = (
     "carbon_acid",
     "enol_oxygen",
     "alcohol_oxygen",
+    "thioamide_nitrogen",
+    "hydrazide_nitrogen",
 )
 WEAK_BELOW = 13.0  # weaker ones are not measured in water
 
@@ -63,7 +65,7 @@ def main():
     canonical = sci_form.to_canonical_smiles
     ours = {canonical(s) for _, pairs in ACIDS.values() for p in pairs for s in p[:2]}
 
-    errors, without_site = defaultdict(list), []
+    errors, without_site, too_weak = defaultdict(list), [], 0
     for (_, smiles, kind), values in measured.items():
         try:
             if canonical(smiles) in ours:
@@ -78,7 +80,9 @@ def main():
             is_weak = site and site[0].environment in WEAK_ACIDS
             if is_weak and bases and bases[0].estimated_pka < site[0].estimated_pka:
                 bases = []
-            site = [s for s in site if s.estimated_pka < (WEAK_BELOW if is_weak else ACIDIC_BELOW)]
+            if site and site[0].estimated_pka >= WEAK_BELOW:
+                too_weak += 1
+                continue
         else:
             site = bases[:1]
         if not site:
@@ -91,6 +95,7 @@ def main():
         e = np.array([r[0] for r in rows])
         a = np.abs(e)
         print(f"{name:26} {len(e):5} {np.median(a):7.2f} {a.mean():6.2f} {np.percentile(a, 90):6.2f} {np.median(e):+6.2f}")
+    print(f"acids estimated above {WEAK_BELOW:.0f}: {too_weak}")
     print(f"without a site: {len(without_site)}")
     if "--worst" in sys.argv:
         for name, rows in errors.items():

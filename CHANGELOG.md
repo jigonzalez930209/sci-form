@@ -24,12 +24,17 @@ human-written changelog for the repository.
 - Basic nitrogens of aromatic rings take fused rings, groups on them and several amino groups into account:
   quinazoline 1.1 to 3.2 (measured 3.5), 7-aminoquinoline, aminoacridines, azaindoles, adenine derivatives,
   haloimidazoles and halopyrazoles. Median error against the IUPAC dataset 0.73 to 0.40.
+- More new sites: the basic `enamine_carbon`, `indolizine_carbon`, `pyridone_oxygen`, `phosphine_phosphorus` and
+  `arsine_oxide_oxygen`, and the acidic `selenol_selenium`, `thioamide_nitrogen` and `hydrazide_nitrogen`.
+  `atom_index` is then that of a carbon, oxygen or phosphorus. The hydroxyls of a riboside are 1.2 more
+  acidic (adenosine 13.6 to 12.4, measured 12.35).
 - An amide drawn as its lactim, `N=C(O)`, is no longer a base. Its environment used to be `amidine_nitrogen`
   or `imine_nitrogen`.
 - Corrected pKa values: N-alkylanilines with bulky groups (N,N-diethylaniline 5.1 to 6.6, measured 6.6),
   amidines with groups on the nitrogens or on the carbon (creatinine 8.3 to 4.8, measured 4.8; their median
   error goes from 1.71 to 0.31), acylated piperazines,
-  4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a site go from 590 to 145.
+  4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a
+  site go from 590 to 74, plus 22 acids now counted apart because their estimate is above 13.
 
 ## v3.6.0 - 2026-12-26 - results measured against references
 

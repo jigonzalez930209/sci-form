@@ -11,6 +11,7 @@ use crate::graph::{BondOrder, Hybridization, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
+mod other_sites;
 mod ring_bases;
 mod weak_acids;
 
@@ -680,6 +681,11 @@ impl Graph<'_> {
                     15 if self.terminal_oxygens(centre) > 0 => {
                         Some(("phosphorus_acid_oxygen", self.phosphorus_acid(centre), 0.6))
                     }
+                    // O,O-Diethyl thiophosphate 1.5, as the phosphate
+                    15 if self.doubly_bonded(centre, 16) > 0 => {
+                        let pka = self.phosphorus_acid(centre);
+                        Some(("phosphorus_acid_oxygen", pka, 0.5))
+                    }
                     16 if self.terminal_oxygens(centre) >= 2 => {
                         Some(("sulfonic_acid_oxygen", -2.0, 0.5))
                     }
@@ -728,7 +734,9 @@ impl Graph<'_> {
             7 if self.charge(atom) == 0 => self
                 .sulfonamide(atom)
                 .map(|pka| ("sulfonamide_nitrogen", pka, 0.6))
-                .or_else(|| self.imide(atom).map(|pka| ("imide_nitrogen", pka, 0.6))),
+                .or_else(|| self.imide(atom).map(|pka| ("imide_nitrogen", pka, 0.6)))
+                .or_else(|| self.thioamide_or_hydrazide(atom)),
+            34 => Some(("selenol_selenium", self.selenol(atom), 0.5)),
             6 if self.charge(atom) == 0 => {
                 self.carbon_acid(atom).map(|pka| ("carbon_acid", pka, 0.5))
             }
@@ -1146,7 +1154,10 @@ impl Graph<'_> {
     }
 
     fn basic(&self, atom: usize) -> Option<(&'static str, f64, f64)> {
-        if self.element(atom) != 7 || self.charge(atom) != 0 {
+        if self.element(atom) != 7 {
+            return self.other_base(atom);
+        }
+        if self.charge(atom) != 0 {
             return None;
         }
         if self.is_aromatic(atom) {
@@ -1487,6 +1498,61 @@ mod tests {
             let basic = |smiles| sites(smiles).basic_sites[0].estimated_pka;
             assert!((basic(lactim) - basic(amide)).abs() < 0.3, "{lactim}");
         }
+    }
+
+    #[test]
+    fn the_sites_without_a_nitrogen_lone_pair_have_the_measured_pka() {
+        let mut wrong = Vec::new();
+        for (smiles, environment, measured, tolerance) in [
+            ("CC1=CCCN1C", "enamine_carbon", 11.9, 0.2),
+            ("CC1=CCCCN1C", "enamine_carbon", 11.4, 0.2),
+            ("c1ccn2cccc2c1", "indolizine_carbon", 3.94, 0.2),
+            ("Cn1ccc(=O)cc1", "pyridone_oxygen", 3.3, 0.2),
+            ("Cn1ccc(=O)c2ccccc21", "pyridone_oxygen", 2.4, 0.2),
+            ("CP(C)C", "phosphine_phosphorus", 8.65, 0.2),
+            ("CP(C)c1ccccc1", "phosphine_phosphorus", 6.5, 0.3),
+            (
+                "c1ccc(P(c2ccccc2)c2ccccc2)cc1",
+                "phosphine_phosphorus",
+                2.73,
+                0.3,
+            ),
+            ("C[As](C)(C)=O", "arsine_oxide_oxygen", 3.75, 0.1),
+            (
+                "O=[As](c1ccccc1)(c1ccccc1)c1ccccc1",
+                "arsine_oxide_oxygen",
+                0.99,
+                0.1,
+            ),
+            ("CPC", "phosphine_phosphorus", 3.9, 0.2),
+        ] {
+            let site = &sites(smiles).basic_sites[0];
+            if site.environment != environment || (site.estimated_pka - measured).abs() > tolerance
+            {
+                wrong.push(format!("{smiles}: {site:?} {measured}"));
+            }
+        }
+        for (smiles, environment, measured, tolerance) in [
+            ("[NH3+]CC[SeH]", "selenol_selenium", 5.0, 0.6),
+            ("[SeH]c1ccccc1", "selenol_selenium", 5.9, 0.2),
+            ("CCOP(O)(=S)OCC", "phosphorus_acid_oxygen", 1.5, 0.3),
+            ("CC(N)=S", "thioamide_nitrogen", 13.4, 0.2),
+            ("NNC(=O)c1ccccc1", "hydrazide_nitrogen", 12.5, 0.2),
+            ("NNC(=O)c1ccncc1", "hydrazide_nitrogen", 10.8, 0.5),
+            (
+                "Nc1ncnc2c1ncn2C1OC(CO)C(O)C1O",
+                "alcohol_oxygen",
+                12.35,
+                0.4,
+            ),
+        ] {
+            let site = &sites(smiles).acidic_sites[0];
+            if site.environment != environment || (site.estimated_pka - measured).abs() > tolerance
+            {
+                wrong.push(format!("{smiles}: {site:?} {measured}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]
