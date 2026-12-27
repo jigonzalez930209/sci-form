@@ -6,6 +6,17 @@ the summary below records the substantive work that landed in each release line.
 Future releases should append new sections here so this file remains the maintained,
 human-written changelog for the repository.
 
+## Unreleased
+
+### Behaviour changes
+
+- `compute_empirical_pka` estimates the N-H acids of sulfonamides (`sulfonamide_nitrogen`) and of lactam
+  rings such as uracils and oxopurines (`lactam_nitrogen`, which used to be `pyrrole_like_nitrogen` with
+  a pKa of 17.0). The N-H of azoles now depends on its substituents and on the fused ring: purine 14.2 to
+  8.9 (measured 8.9), benzimidazole 14.2 to 12.8, theophylline 14.2 to 8.8. The basic nitrogen of
+  oxopurines goes down: theophylline 5.5 to 1.7 (measured 1.7). Median errors against the IUPAC dataset:
+  sulfonamides 0.07, azoles 0.35, lactams 0.88.
+
 ## v3.6.0 - 2026-12-26 - results measured against references
 
 Code written for 3.4 and 3.5 still compiles and runs: no public Rust function, type or field was

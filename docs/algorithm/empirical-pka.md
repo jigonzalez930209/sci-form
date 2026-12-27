@@ -49,7 +49,23 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `sulfonic_acid_oxygen` | S(=O)₂O-H | −2 | 0.50 |
 | `ammonium_like` | N⁺-H | that of the free amine, aniline or amidine | 0.62 |
 | `pyridinium_like` | N⁺-H in an aromatic ring | that of the free base | 0.60 |
-| `pyrrole_like_nitrogen` | neutral aromatic N-H | 17.0, 14.2, 9.8 or 4.9 for 1 to 4 nitrogens in the ring | 0.55 |
+| `sulfonamide_nitrogen` | N-H on S(=O)₂ | aryl `10.0 − 1.1 Σσ`, alkyl `10.8 − 1.9 σ*`, less the group on the nitrogen | 0.60 |
+| `pyrrole_like_nitrogen` | N-H of an azole, alone or fused | 17.0, 14.2, 9.8 or 4.9 for 1 to 4 nitrogens in the ring, `− 6.9 Σσₘ` of its substituents | 0.55 |
+| `lactam_nitrogen` | N-H of an aromatic ring with C=O or C=S | six-membered 11.7, five-membered 11.9, less the other groups of the ring | 0.50 |
+
+The group on the nitrogen of a sulfonamide lowers its pKa by 1.7 + 1.74 Σσ for an aryl group (sulfonanilides), 5.1
+for an acyl group (8.0 in a ring, as in saccharin) and 8.5 for a second sulfonyl; N-methyl raises it by
+1.2. In a heteroaryl group (the sulfa drugs) each ring nitrogen lowers it by 2.2, an oxygen by 2.7 and a
+sulfur by 1.4.
+
+A six-membered ring fused to an azole with two or more nitrogens lowers the pKa of its N-H by 1.4, each
+nitrogen in that ring by 1.95 more and each C=O by 2.0; its substituents count as 2.9 times the mean of
+σₘ and σₚ. This gives benzimidazole 12.8, purine 8.9 and theophylline 8.8.
+
+In a lactam ring, each further C=O lowers the pKa by 2.2, C=S in place of C=O by 1.7, a ring nitrogen by
+2.8 (1.2 when it is bonded to the N-H), a ring O or S by 2.4, and substituents by 4 σ. In a fused
+six-membered ring each nitrogen lowers it by 0.75 and each C=O by 2.0. N3-H of a xanthine is 1.8 lower,
+and 3.5 lower in xanthosine and uric acid.
 
 ### Basic sites
 
@@ -75,7 +91,8 @@ from 8.0; the free end of an arylhydrazine is 5.2 and that of a hydrazide 3.2. H
 Taft equation (`13.23 − 3.14 Σσ*` for a primary one).
 
 A nitrogen in a ring fused to that of the site also counts: σ = 0.3 in a pyridine, 1.6 pKa units each in
-a benzimidazole, which gives purine.
+a benzimidazole, which gives purine. Each C=O of that ring lowers the pKa of the imidazole nitrogen by
+1.9, as in theophylline.
 
 A nitrogen next to C=O, C=S, C=N, C≡N, S=O or P=O (amide, urea, sulfonamide) is not a base, nor is
 one whose lone pair belongs to the aromatic sextet, as in pyrrole. The confidence is a fixed weight
@@ -105,25 +122,32 @@ for unusual groups.
 
 A wider test: the IUPAC Digitized pKa Dataset v2.4a. One value per molecule, the median of its first
 pKa in water at 15 to 30 °C, without the entries marked uncertain, molecules with acidic and basic sites
-at the same time, or those of the list above. Errors in pKa units:
+at the same time, or those of the list above. An N-H acid may have a weaker base beside it, because purines
+always do. Errors in pKa units:
 
 | Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
 |---|---|---|---|---|---|
-| `aromatic_nitrogen` | 1077 | 1.07 | 0.75 | 1.00 | 2.18 |
-| `aliphatic_amine` | 764 | 0.35 | 0.31 | 0.51 | 1.28 |
+| `aromatic_nitrogen` | 1011 | 1.07 | 0.73 | 0.98 | 2.19 |
+| `aliphatic_amine` | 761 | 0.35 | 0.31 | 0.51 | 1.27 |
 | `carboxylic_acid_oxygen` | 573 | 0.27 | 0.26 | 0.46 | 0.99 |
-| `aniline_like` | 245 | 0.38 | 0.27 | 0.58 | 1.52 |
+| `aniline_like` | 242 | 0.38 | 0.26 | 0.59 | 1.52 |
 | `phenol_oxygen` | 232 | 0.40 | 0.39 | 0.75 | 1.76 |
-| `amidine_nitrogen` | 108 | 5.10 | 1.71 | 2.11 | 4.02 |
+| `lactam_nitrogen` | 158 | — | 0.88 | 1.03 | 2.40 |
+| `amidine_nitrogen` | 109 | 5.10 | 1.72 | 2.12 | 4.01 |
+| `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
+| `sulfonamide_nitrogen` | 26 | — | 0.07 | 0.15 | 0.37 |
 
 Only the first run is independent. It showed rules that were wrong (azo groups taken as amino groups,
 azoles without their substituents, amidoximes as amidines), which were then corrected with the values of
 simple reference compounds. No constant was fitted to the dataset, but the second column was measured
-after looking at its largest errors. Amidines, and quinazolines and other fused diazines, are still
+after looking at its largest errors. The N-H acids are less independent still: their rules, which 3.6.0 did
+not have (—) or gave without substituents, were written after seeing part of these values, and the
+sulfonamides of the dataset are the same simple compounds that define the constants. Lactams with several
+fused C=O or a halogen next to the N-H can be off by 2 to 4 units. Amidines, and quinazolines and other fused diazines, are still
 screening values only.
 
-Another 590 molecules, most of them purine and pteridine N-H acids, oximes, sulfonamides and amides, have
-no site here.
+Another 342 molecules, most of them oximes, hydroxamic acids, barbiturates, amides, alcohols and C-H acids,
+have no site here.
 
 > Zheng, J. W. and Lafontant-Joseph, O. (2026) IUPAC Digitized pKa Dataset, v2.4a. © 2026 International
 > Union of Pure and Applied Chemistry, CC BY-NC 4.0. <https://doi.org/10.5281/zenodo.7236452>
@@ -149,6 +173,10 @@ These values were produced by the Python binding; Rust and WASM return the same.
 | `CN(C)c1ccncc1` | — | 9.97 `aromatic_nitrogen` |
 | `c1cc[nH]c1` | 17.00 `pyrrole_like_nitrogen` | — |
 | `c1cnc[nH]1` | 14.20 `pyrrole_like_nitrogen` | 7.00 `aromatic_nitrogen` |
+| `c1ncc2[nH]cnc2n1` (purine) | 8.90 `pyrrole_like_nitrogen` | 2.30 `aromatic_nitrogen` |
+| `Cn1c(=O)c2[nH]cnc2n(C)c1=O` (theophylline) | 8.80 `pyrrole_like_nitrogen` | 1.70 `aromatic_nitrogen` |
+| `O=c1cc[nH]c(=O)[nH]1` (uracil) | 9.50 `lactam_nitrogen` | — |
+| `NS(=O)(=O)c1ccccc1` | 10.00 `sulfonamide_nitrogen` | — |
 | `Nc1ccccc1` | — | 4.60 `aniline_like` |
 | `CN(C)c1ccccc1` | — | 5.12 `aniline_like` |
 | `NC(=N)N` | — | 13.60 `amidine_nitrogen` |
@@ -202,6 +230,8 @@ Python also keeps the deprecated alias `empirical_pka`. The result fields are
   not described.
 - Carboxylate (`CC(=O)[O-]`) has no O-H and therefore no acidic site; pass the
   neutral acid form when screening.
-- Alcohols, C-H acids, imines and sulfonamide N-H are not covered. Tautomers are not enumerated.
+- Alcohols, C-H acids, imines, oximes and hydroxamic acids are not covered, nor are imides and amides outside
+  an aromatic ring, such as barbiturates. Tautomers are not enumerated: an oxopurine drawn as its enol is
+  estimated as a phenol.
 - For a substituent without tabulated constants use the calibrated quantum cycle in
   [redox potentials and pKa](/algorithm/redox-pka#calibrated-pka).

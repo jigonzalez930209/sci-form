@@ -1905,6 +1905,15 @@ def test_uvvis_and_empirical_pka():
         "aromatic_nitrogen"
     ]
 
+    for smiles, environment, measured in [
+        ("NS(=O)(=O)c1ccccc1", "sulfonamide_nitrogen", 10.0),
+        ("c1ncc2[nH]cnc2n1", "pyrrole_like_nitrogen", 8.9),
+        ("O=c1cc[nH]c(=O)[nH]1", "lactam_nitrogen", 9.45),
+    ]:
+        site = sci_form.compute_empirical_pka(smiles).acidic_sites[0]
+        assert site.environment == environment
+        assert site.estimated_pka == pytest.approx(measured, abs=0.3)
+
     aniline = sci_form.compute_empirical_pka("Nc1ccccc1")
     assert aniline.acidic_sites == []
     assert [site.environment for site in aniline.basic_sites] == ["aniline_like"]

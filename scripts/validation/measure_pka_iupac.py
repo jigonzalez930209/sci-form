@@ -6,8 +6,9 @@ iupac_high-confidence_v2_4.csv from https://github.com/IUPAC/Dissociation-Consta
 It only measures; no constant is fitted to it. It takes a few seconds.
 
 One value per molecule: the median of its first pKa in water at 15 to 30 °C, without the entries
-marked uncertain. Left out: ions, molecules with acidic and basic sites at the same time, and
-those of fit_pka_classes.py.
+marked uncertain. Left out: ions, those of fit_pka_classes.py, and molecules with acidic and basic
+sites at the same time. N-H acids are the exception, because purines always carry a weak base: they
+only need to be the stronger site.
 """
 
 import csv
@@ -21,6 +22,8 @@ import sci_form
 from fit_pka_classes import ACIDS
 
 ACIDIC_BELOW = 11.0  # weaker acids do not disturb the protonation of a base
+NH_ACIDS = ("sulfonamide_nitrogen", "lactam_nitrogen", "pyrrole_like_nitrogen")
+NH_BELOW = 13.0  # weaker ones are not measured in water
 
 
 def usable(row):
@@ -59,7 +62,14 @@ def main():
             continue
         acids = [s for s in found.acidic_sites if s.estimated_pka < ACIDIC_BELOW]
         bases = found.basic_sites
-        site = (acids if kind == "pKa1" else bases)[:1]
+        if kind == "pKa1":
+            site = found.acidic_sites[:1]
+            is_nh = site and site[0].environment in NH_ACIDS
+            if is_nh and bases and bases[0].estimated_pka < site[0].estimated_pka:
+                bases = []
+            site = [s for s in site if s.estimated_pka < (NH_BELOW if is_nh else ACIDIC_BELOW)]
+        else:
+            site = bases[:1]
         if not site:
             without_site.append((smiles, kind, median(values)))
         elif not (acids and bases):

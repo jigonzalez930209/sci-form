@@ -325,18 +325,24 @@ impl Graph<'_> {
 
     /// Nitrogens with a free lone pair in the six-membered aromatic rings fused to `ring`.
     fn fused_nitrogens(&self, ring: &[usize]) -> usize {
+        self.fused_six_rings(ring)
+            .into_iter()
+            .filter(|&n| self.is_aza(n))
+            .count()
+    }
+
+    /// Atoms of the six-membered aromatic rings fused to `ring` that are not in it.
+    fn fused_six_rings(&self, ring: &[usize]) -> Vec<usize> {
         let mut found: Vec<usize> = ring
             .iter()
             .flat_map(|&member| self.aromatic_rings(member))
             .filter(|other| other.len() == 6)
             .flatten()
-            .filter(|n| {
-                !ring.contains(n) && self.element(*n) == 7 && self.neighbors(*n).count() == 2
-            })
+            .filter(|n| !ring.contains(n))
             .collect();
         found.sort_unstable();
         found.dedup();
-        found.len()
+        found
     }
 
     /// Σσ over the six-membered aromatic rings of `atom`, where the site is or is attached.
@@ -581,7 +587,10 @@ impl Graph<'_> {
         });
         if fused {
             // Benzimidazole 5.5, and 1.6 less for each nitrogen of the other ring (purine 2.4).
-            pka -= 1.5 + 1.6 * self.fused_nitrogens(five) as f64;
+            // Its C=O groups count too: theophylline 1.7, hypoxanthine 2.0.
+            let others = self.fused_six_rings(five);
+            let carbonyls = others.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
+            pka -= 1.5 + 1.6 * self.fused_nitrogens(five) as f64 + 1.9 * carbonyls as f64;
         }
         // 4-Bromoimidazole 3.6 and 4-methylimidazole 7.5: about 9 times σ(meta).
         for &member in five.iter().filter(|&&n| self.element(n) == 6) {
@@ -674,20 +683,234 @@ impl Graph<'_> {
                     Some(("ammonium_like", pka, 0.62))
                 }
             }
-            7 if self.is_aromatic(atom) && self.charge(atom) == 0 => {
-                // Pyrrole 17.0; imidazole and pyrazole 14.2; triazoles near 10; tetrazole 4.9.
-                let nitrogens = self
-                    .aromatic_rings(atom)
-                    .iter()
-                    .filter(|ring| ring.len() == 5)
-                    .map(|ring| ring.iter().filter(|&&n| self.element(n) == 7).count())
-                    .max()
-                    .unwrap_or(1);
-                let pka = [17.0, 14.2, 9.8, 4.9][(nitrogens.max(1) - 1).min(3)];
-                Some(("pyrrole_like_nitrogen", pka, 0.55))
-            }
+            7 if self.charge(atom) == 0 && self.is_aromatic(atom) => Some(self.ring_nh(atom)),
+            7 if self.charge(atom) == 0 => self
+                .sulfonamide(atom)
+                .map(|pka| ("sulfonamide_nitrogen", pka, 0.6)),
             _ => None,
         }
+    }
+
+    /// Whether `atom` is an aromatic nitrogen whose lone pair is free, as in pyridine.
+    fn is_aza(&self, atom: usize) -> bool {
+        self.element(atom) == 7 && self.neighbors(atom).count() == 2
+    }
+
+    /// Whether `atom` carries an exocyclic C=O or C=S, as in a pyridone.
+    fn is_ring_carbonyl(&self, atom: usize) -> bool {
+        self.doubly_bonded(atom, 8) + self.doubly_bonded(atom, 16) > 0
+    }
+
+    /// N-H of an aromatic ring: a lactam if its ring has a C=O or C=S, else an azole.
+    fn ring_nh(&self, nitrogen: usize) -> (&'static str, f64, f64) {
+        let rings = self.aromatic_rings(nitrogen);
+        let lactam = |ring: &&Vec<usize>| ring.iter().any(|&n| self.is_ring_carbonyl(n));
+        if let Some(ring) = rings.iter().find(lactam) {
+            return ("lactam_nitrogen", self.lactam(ring), 0.5);
+        }
+        let pka = rings
+            .iter()
+            .find(|ring| ring.len() == 5)
+            .map_or(17.0, |ring| self.azole(ring));
+        ("pyrrole_like_nitrogen", pka, 0.55)
+    }
+
+    /// N-H acidity of a five-membered ring: pyrrole 17.0, imidazole and pyrazole 14.2, triazoles
+    /// near 10, tetrazole 4.9.
+    fn azole(&self, five: &[usize]) -> f64 {
+        let nitrogens = five.iter().filter(|&&n| self.element(n) == 7).count();
+        let mut pka = [17.0, 14.2, 9.8, 4.9][(nitrogens.max(1) - 1).min(3)];
+        // 4-Nitroimidazole 9.3, 5-aminotetrazole 6.0.
+        for &member in five.iter().filter(|&&n| self.element(n) == 6) {
+            for (group, order) in self.bonds(member) {
+                if order != BondOrder::Aromatic && self.element(group) != 1 {
+                    pka -= 6.9 * self.hammett(group, member).meta;
+                }
+            }
+        }
+        let fused = self.fused_six_rings(five);
+        if !fused.is_empty() && nitrogens > 1 {
+            pka -= 1.4; // benzimidazole 12.8, benzotriazole 8.3; but indole is as pyrrole
+        }
+        for member in fused {
+            if self.is_aza(member) {
+                pka -= 1.95; // purine 8.9
+            } else if self.is_ring_carbonyl(member) {
+                pka -= 2.0; // theophylline 8.7
+            } else if self.element(member) == 6 {
+                // The group is meta to one end of the azole and para to the other: 6-chloropurine
+                // 7.8, adenine 9.8, 5-nitrobenzimidazole 10.7.
+                for (group, order) in self.bonds(member) {
+                    if order != BondOrder::Aromatic && self.element(group) != 1 {
+                        let sigma = self.hammett(group, member);
+                        pka -= 2.9 * (sigma.meta + sigma.para) / 2.0;
+                    }
+                }
+            }
+        }
+        pka
+    }
+
+    /// N-H acidity of a lactam ring drawn as aromatic (pyridones, uracils, oxopurines), given from
+    /// its nitrogen.
+    fn lactam(&self, ring: &[usize]) -> f64 {
+        let nitrogen = ring[0];
+        // 2-Pyridone 11.7 and benzimidazolone 11.9.
+        let mut pka = if ring.len() == 6 { 11.7 } else { 11.9 };
+        let mut carbonyls = 0;
+        for (place, &member) in ring.iter().enumerate().skip(1) {
+            if self.is_ring_carbonyl(member) {
+                carbonyls += 1;
+                if self.doubly_bonded(member, 16) > 0 {
+                    pka -= 1.7; // 2-thiopyridone 10.0, 2-thiouracil 7.75
+                }
+            } else if self.is_aza(member) {
+                // 4-Pyrimidone 8.6 and 6-azauracil 7.0, but 3-pyridazinone 10.5
+                let bonded = place == 1 || place == ring.len() - 1;
+                pka -= if bonded { 1.2 } else { 2.8 };
+            } else if matches!(self.element(member), 8 | 16) {
+                pka -= 2.4; // benzoxazolone 8.9
+            } else if self.element(member) == 6 {
+                for (group, order) in self.bonds(member) {
+                    if order == BondOrder::Aromatic || self.element(group) == 1 {
+                        continue;
+                    }
+                    // 5-Fluorouracil 8.0. A donor conjugates from the para position: cytosine 12.2.
+                    let sigma = self.hammett(group, member);
+                    let para = ring.len() == 6 && place == 3 && sigma.para < 0.0;
+                    pka -= 4.0 * if para { sigma.para } else { sigma.meta };
+                }
+            }
+        }
+        // Each further C=O: uracil 9.5, cyanuric acid 6.9.
+        pka -= 2.2 * f64::from(carbonyls - 1);
+        if ring.len() == 6 {
+            pka -= 0.75 * self.fused_nitrogens(ring) as f64; // lumazine 7.95
+            let fused = self.fused_six_rings(ring);
+            let fused_carbonyls = fused.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
+            pka -= 2.0 * fused_carbonyls as f64; // as in theophylline
+            if carbonyls > 1 {
+                pka -= self.xanthine(nitrogen, ring);
+            }
+        }
+        pka
+    }
+
+    /// How much the imidazole ring of a xanthine lowers the pKa of the N-H next to it (N3):
+    /// xanthine 7.5; xanthosine 5.7 and uric acid 5.5, whose N9 has no free lone pair.
+    fn xanthine(&self, nitrogen: usize, ring: &[usize]) -> f64 {
+        for shared in self.neighbors(nitrogen).filter(|n| ring.contains(n)) {
+            for five in self.aromatic_rings(shared) {
+                if five.len() != 5 {
+                    continue;
+                }
+                let beside = |n: &usize| self.element(*n) == 7 && !ring.contains(n);
+                let Some(nine) = self.neighbors(shared).find(beside) else {
+                    continue;
+                };
+                let substituted = self
+                    .neighbors(nine)
+                    .any(|n| !five.contains(&n) && self.element(n) != 1);
+                let urate = five.iter().any(|&n| self.is_ring_carbonyl(n));
+                return if substituted || urate { 3.5 } else { 1.8 };
+            }
+        }
+        0.0
+    }
+
+    /// N-H acidity next to a sulfonyl group: that of the primary sulfonamide, less the effect of
+    /// the other group on the nitrogen.
+    fn sulfonamide(&self, nitrogen: usize) -> Option<f64> {
+        let sulfur = self
+            .neighbors(nitrogen)
+            .find(|&n| self.element(n) == 16 && self.terminal_oxygens(n) >= 2)?;
+        let rest = self
+            .neighbors(sulfur)
+            .find(|&n| n != nitrogen && self.neighbors(n).count() > 1);
+        let parent = match rest {
+            // Benzenesulfonamide 10.0
+            Some(ring) if self.is_aromatic(ring) => {
+                10.0 - 1.1 * self.sum_sigma(ring, RingSite::Acid)
+            }
+            // Methanesulfonamide 10.8, trifluoromethanesulfonamide 6.3
+            Some(carbon) if self.element(carbon) == 6 => {
+                10.8 - 1.9 * self.sigma_star(carbon, &mut vec![sulfur])
+            }
+            Some(oxygen) if self.element(oxygen) == 8 => 8.7, // sulfamates
+            _ => 10.4,                                        // sulfamides
+        };
+        let group = self
+            .neighbors(nitrogen)
+            .find(|&n| n != sulfur && self.element(n) != 1);
+        let Some(group) = group else {
+            return Some(parent);
+        };
+        let loss = match self.element(group) {
+            6 if self.is_aromatic(group) => self.sulfonamide_aryl(group),
+            // Sulfacetamide 5.4, tolbutamide 5.3; in a ring, saccharin 1.8.
+            6 if self.doubly_bonded(group, 8) > 0 => {
+                if self.share_a_ring(nitrogen, group, sulfur) {
+                    8.0
+                } else {
+                    5.1
+                }
+            }
+            6 if self.doubly_bonded(group, 7) > 0 => 3.0,
+            6 => -1.2 + 1.5 * self.sigma_star(group, &mut vec![nitrogen]), // N-methyl 11.4
+            16 if self.terminal_oxygens(group) >= 2 => 8.5, // dibenzenesulfonimide 1.45
+            8 => 0.7,
+            9 | 17 | 35 | 53 => 5.2, // N-chlorobenzenesulfonamide 4.5
+            _ => 0.0,
+        };
+        Some(parent - loss)
+    }
+
+    /// How much an aromatic ring on the nitrogen lowers the pKa of a sulfonamide.
+    fn sulfonamide_aryl(&self, ring_atom: usize) -> f64 {
+        let rings = self.aromatic_rings(ring_atom);
+        let Some(ring) = rings.first() else {
+            return 1.7;
+        };
+        let aza = ring.iter().filter(|&&n| self.is_aza(n)).count();
+        if ring.len() == 6 && aza == 0 {
+            // Benzenesulfonanilide 8.3
+            return 1.7 + 1.74 * self.sum_sigma(ring_atom, RingSite::Aniline);
+        }
+        // Sulfa drugs: sulfapyridine 8.4, sulfadiazine 6.5, sulfathiazole 7.1, sulfamethoxazole 5.7.
+        let mut loss = 2.2 * aza as f64;
+        for &member in &ring[1..] {
+            match self.element(member) {
+                8 => loss += 2.7,
+                16 => loss += 1.4,
+                6 => {
+                    for (group, order) in self.bonds(member) {
+                        if order != BondOrder::Aromatic && self.element(group) != 1 {
+                            loss += 4.0 * self.hammett(group, member).meta;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+        loss
+    }
+
+    /// Whether `from` and `to`, both bonded to `middle`, are also joined by a path of at most four
+    /// other atoms.
+    fn share_a_ring(&self, middle: usize, from: usize, to: usize) -> bool {
+        let mut reached = vec![from];
+        for _ in 0..5 {
+            let next: Vec<usize> = reached
+                .iter()
+                .flat_map(|&n| self.neighbors(n))
+                .filter(|&n| n != middle)
+                .collect();
+            if next.contains(&to) {
+                return true;
+            }
+            reached = next;
+        }
+        false
     }
 
     /// First dissociation of a P(=O)OH group.
@@ -900,6 +1123,7 @@ mod tests {
             ("Nc1ccc(N=Nc2ccccc2)cc1", 2.8, 0.5),
             ("c1ccc2[nH]cnc2c1", 5.5, 0.3),
             ("c1ncc2[nH]cnc2n1", 2.4, 0.3),
+            ("Cn1c(=O)c2[nH]cnc2n(C)c1=O", 1.7, 0.3),
             ("Brc1c[nH]cn1", 3.6, 0.3),
             ("Cc1ncc[nH]1", 7.86, 0.3),
             ("c1cnc2cccnc2c1", 2.9, 0.7),
@@ -907,6 +1131,97 @@ mod tests {
             ("Cn1ccc(N)nc1=O", 4.55, 0.5),
         ] {
             let pka = sites(smiles).basic_sites[0].estimated_pka;
+            assert!(
+                (pka - measured).abs() < tolerance,
+                "{smiles}: {pka:.2} {measured}"
+            );
+        }
+    }
+
+    /// N-H acids: measured values in water at 25 °C, with the largest error allowed.
+    #[test]
+    fn nh_acids_have_the_measured_pka() {
+        for (smiles, environment, measured, tolerance) in [
+            ("NS(=O)(=O)c1ccccc1", "sulfonamide_nitrogen", 10.0, 0.2),
+            (
+                "NS(=O)(=O)c1ccc([N+](=O)[O-])cc1",
+                "sulfonamide_nitrogen",
+                9.14,
+                0.2,
+            ),
+            ("CS(=O)(=O)N", "sulfonamide_nitrogen", 10.8, 0.2),
+            ("NS(=O)(=O)C(F)(F)F", "sulfonamide_nitrogen", 6.3, 0.7),
+            ("CNS(=O)(=O)c1ccccc1", "sulfonamide_nitrogen", 11.4, 0.3),
+            ("CS(=O)(=O)Nc1ccccc1", "sulfonamide_nitrogen", 8.9, 0.3),
+            ("O=C1NS(=O)(=O)c2ccccc21", "sulfonamide_nitrogen", 1.8, 0.5),
+            (
+                "CC(=O)NS(=O)(=O)c1ccc(N)cc1",
+                "sulfonamide_nitrogen",
+                5.4,
+                0.5,
+            ),
+            (
+                "CCCCNC(=O)NS(=O)(=O)c1ccc(C)cc1",
+                "sulfonamide_nitrogen",
+                5.3,
+                0.4,
+            ),
+            (
+                "Nc1ccc(S(=O)(=O)Nc2ncccn2)cc1",
+                "sulfonamide_nitrogen",
+                6.5,
+                0.4,
+            ),
+            (
+                "Nc1ccc(S(=O)(=O)Nc2nccs2)cc1",
+                "sulfonamide_nitrogen",
+                7.1,
+                0.4,
+            ),
+            (
+                "Cc1cc(NS(=O)(=O)c2ccc(N)cc2)no1",
+                "sulfonamide_nitrogen",
+                5.7,
+                0.6,
+            ),
+            ("c1c[nH]cn1", "pyrrole_like_nitrogen", 14.2, 0.2),
+            ("O=[N+]([O-])c1c[nH]cn1", "pyrrole_like_nitrogen", 9.3, 0.3),
+            ("c1ccc2[nH]cnc2c1", "pyrrole_like_nitrogen", 12.8, 0.2),
+            ("c1ccc2[nH]ccc2c1", "pyrrole_like_nitrogen", 17.0, 0.2),
+            ("c1ccc2[nH]nnc2c1", "pyrrole_like_nitrogen", 8.3, 0.3),
+            ("Nc1nnn[nH]1", "pyrrole_like_nitrogen", 6.0, 0.3),
+            ("c1ncc2[nH]cnc2n1", "pyrrole_like_nitrogen", 8.9, 0.2),
+            ("N1C=NC2=CN=CN=C12", "pyrrole_like_nitrogen", 8.9, 0.2),
+            ("Nc1ncnc2nc[nH]c12", "pyrrole_like_nitrogen", 9.8, 0.4),
+            ("Clc1ncnc2nc[nH]c12", "pyrrole_like_nitrogen", 7.8, 0.4),
+            (
+                "Cn1c(=O)c2[nH]cnc2n(C)c1=O",
+                "pyrrole_like_nitrogen",
+                8.7,
+                0.3,
+            ),
+            ("O=c1cccc[nH]1", "lactam_nitrogen", 11.7, 0.2),
+            ("O=c1ccc[nH]n1", "lactam_nitrogen", 10.5, 0.2),
+            ("O=c1cc[nH]c(=O)[nH]1", "lactam_nitrogen", 9.45, 0.2),
+            ("Cc1c[nH]c(=O)[nH]c1=O", "lactam_nitrogen", 9.9, 0.2),
+            ("O=c1[nH]cc(F)c(=O)[nH]1", "lactam_nitrogen", 8.0, 0.3),
+            ("O=c1[nH]cnc2nc[nH]c12", "pyrrole_like_nitrogen", 8.9, 0.3),
+            ("Nc1nc2nc[nH]c2c(=O)[nH]1", "lactam_nitrogen", 9.3, 0.4),
+            ("O=c1[nH]c(=O)c2[nH]cnc2[nH]1", "lactam_nitrogen", 7.5, 0.4),
+            ("Cn1cnc2c1c(=O)[nH]c(=O)n2C", "lactam_nitrogen", 10.0, 0.6),
+            (
+                "O=c1[nH]c(=O)c2[nH]c(=O)[nH]c2[nH]1",
+                "lactam_nitrogen",
+                5.5,
+                0.6,
+            ),
+            ("O=c1[nH]c(=O)c2nccnc2[nH]1", "lactam_nitrogen", 7.95, 0.3),
+        ] {
+            let found = sites(smiles);
+            // In hypoxanthine both N-H have nearly the same pKa.
+            let site = &found.acidic_sites[0];
+            assert_eq!(site.environment, environment, "{smiles}");
+            let pka = site.estimated_pka;
             assert!(
                 (pka - measured).abs() < tolerance,
                 "{smiles}: {pka:.2} {measured}"
