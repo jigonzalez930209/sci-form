@@ -15,7 +15,8 @@ impl Graph<'_> {
         self.element(atom) == 6 && (self.is_ring_carbonyl(atom) || self.is_lactim(atom))
     }
 
-    fn is_lactim(&self, carbon: usize) -> bool {
+    /// Whether `carbon` is drawn as N=C-OH, the lactim form of an amide.
+    pub(super) fn is_lactim(&self, carbon: usize) -> bool {
         self.doubly_bonded(carbon, 7) > 0
             && self
                 .neighbors(carbon)

@@ -11,6 +11,7 @@ use crate::graph::{BondOrder, Hybridization, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
+mod ring_bases;
 mod weak_acids;
 
 /// How far an inductive effect is followed, in bonds; each saturated carbon keeps 40 % of it.
@@ -228,7 +229,8 @@ impl Graph<'_> {
             para_minus,
             ortho,
         };
-        let acyl = |n: usize| self.element(n) == 6 && self.doubly_bonded(n, 8) > 0;
+        let acyl =
+            |n: usize| self.element(n) == 6 && (self.doubly_bonded(n, 8) > 0 || self.is_lactim(n));
         let count_fluorines = |atom: usize| {
             self.neighbors(atom)
                 .filter(|&n| self.element(n) == 9)
@@ -243,7 +245,10 @@ impl Graph<'_> {
             17 => same(0.37, 0.23, [1.26, 0.68, 0.67, 0.79]),
             35 => same(0.39, 0.23, [1.35, 0.70, 0.71, 0.74]),
             53 => same(0.35, 0.18, [1.34, 0.63, 0.70, 0.58]),
-            8 if self.has_bond(atom, BondOrder::Double) => same(0.35, 0.35, [0.7, 0.55, 0.6, 0.47]),
+            // 3-Methyl-4-pyrimidone 1.8 needs the larger para constant.
+            8 if self.has_bond(atom, BondOrder::Double) => {
+                with(0.35, 0.60, 0.35, [0.7, 0.55, 0.6, 0.47])
+            }
             8 if fluoroalkyl => same(0.38, 0.35, [0.9, 0.6, 0.75, 0.7]),
             16 if self.has_bond(atom, BondOrder::Double) => same(0.6, 0.6, [0.9, 0.7, 0.8, 0.7]),
             16 if fluoroalkyl => same(0.40, 0.50, [1.0, 0.7, 0.8, 0.8]),
@@ -615,7 +620,7 @@ impl Graph<'_> {
             }
             6 if self.has_bond(atom, BondOrder::Triple) && bonded_to(7) => 5.3,
             6 if self.has_bond(atom, BondOrder::Triple) => 2.5,
-            6 if self.doubly_bonded(atom, 8) > 0 => {
+            6 if self.doubly_bonded(atom, 8) > 0 || self.is_lactim(atom) => {
                 let ionised = self
                     .neighbors(atom)
                     .any(|n| self.element(n) == 8 && self.charge(n) < 0);
@@ -632,57 +637,6 @@ impl Graph<'_> {
             // No measured amine to take it from: the usual ratio to σ*.
             _ => 1.5 * self.sigma_star(atom, &mut vec![from]),
         }
-    }
-
-    /// Conjugate acid of a nitrogen of an aromatic ring.
-    fn ring_nitrogen(&self, nitrogen: usize) -> f64 {
-        // Next to an exocyclic C=N the site is an amidine: 1-methyl-2-iminopyrimidine, 10.8.
-        let imine = self
-            .neighbors(nitrogen)
-            .any(|n| self.doubly_bonded(n, 7) > 0);
-        if imine {
-            return 10.8;
-        }
-        let rings = self.aromatic_rings(nitrogen);
-        let Some(five) = rings.iter().find(|ring| ring.len() == 5) else {
-            return 5.25 - 5.90 * self.sum_sigma(nitrogen, RingSite::Pyridine);
-        };
-        // Azoles: the parent depends on the other heteroatoms of the ring.
-        let mut pka = 7.0;
-        for (place, &member) in five.iter().enumerate().skip(1) {
-            let adjacent = place == 1 || place == 4;
-            pka -= match (self.element(member), adjacent) {
-                (8, false) => 6.2,
-                (16, false) => 4.5,
-                (8, true) => 9.0,
-                (16, true) => 7.0,
-                (7, true) => 4.5,
-                (7, false) if self.neighbors(member).count() == 2 => 4.5,
-                _ => 0.0,
-            };
-        }
-        let fused = five.iter().any(|&member| {
-            self.bonds(member)
-                .filter(|&(_, order)| order == BondOrder::Aromatic)
-                .count()
-                > 2
-        });
-        if fused {
-            // Benzimidazole 5.5, and 1.6 less for each nitrogen of the other ring (purine 2.4).
-            // Its C=O groups count too: theophylline 1.7, hypoxanthine 2.0.
-            let others = self.fused_six_rings(five);
-            let carbonyls = others.iter().filter(|&&n| self.is_ring_carbonyl(n)).count();
-            pka -= 1.5 + 1.6 * self.fused_nitrogens(five) as f64 + 1.9 * carbonyls as f64;
-        }
-        // 4-Bromoimidazole 3.6 and 4-methylimidazole 7.5: about 9 times σ(meta).
-        for &member in five.iter().filter(|&&n| self.element(n) == 6) {
-            for (group, order) in self.bonds(member) {
-                if order != BondOrder::Aromatic && self.element(group) != 1 {
-                    pka -= 9.0 * self.hammett(group, member).meta;
-                }
-            }
-        }
-        pka
     }
 
     /// Whether the lone pair of a neutral nitrogen is delocalised into an adjacent C=O, C=S,
@@ -1071,6 +1025,9 @@ impl Graph<'_> {
         if self.is_aromatic(carbon) {
             return self.ring_imine(carbon);
         }
+        if self.is_lactim(carbon) {
+            return None; // an amide or a urea
+        }
         let donors = self
             .bonds(carbon)
             .filter(|&(n, order)| order == BondOrder::Single && self.element(n) == 7)
@@ -1096,6 +1053,7 @@ impl Graph<'_> {
             for group in self.neighbors(n).filter(|&g| g != carbon) {
                 let acyl = self.element(group) == 6
                     && (self.doubly_bonded(group, 8) > 0
+                        || self.is_lactim(group)
                         || self.has_bond(group, BondOrder::Triple));
                 if acyl {
                     // Creatinine 4.8, with the loss of its CH2-C=O
@@ -1154,31 +1112,13 @@ impl Graph<'_> {
         Some(pka)
     }
 
-    /// Conjugate acid of an imine on an aromatic ring: 1-methyl-2-pyridonimine 12.2,
-    /// 1-methyl-2-iminopyrimidine 10.8, 3-methyl-2-thiazolonimine 9.6.
-    fn ring_imine(&self, carbon: usize) -> Option<f64> {
-        let rings = self.aromatic_rings(carbon);
-        let ring = rings
-            .iter()
-            .find(|ring| ring.iter().any(|&n| self.element(n) == 7))?;
-        let mut pka = 12.2;
-        for &member in &ring[1..] {
-            if self.is_aza(member) {
-                pka -= 1.4;
-            } else if matches!(self.element(member), 8 | 16) {
-                pka -= 2.6;
-            }
-        }
-        Some(pka)
-    }
-
     /// Conjugate acid of a C=N without nitrogen on its carbon.
     fn imine(&self, nitrogen: usize) -> Option<f64> {
         let (carbon, _) = self
             .bonds(nitrogen)
             .find(|&(n, order)| order == BondOrder::Double && self.element(n) == 6)?;
         let acyl = |n: usize| self.is_ring_carbonyl(n);
-        if self.neighbors(carbon).any(acyl) || self.is_ring_carbonyl(carbon) {
+        if self.neighbors(carbon).any(acyl) || acyl(carbon) || self.is_lactim(carbon) {
             return None;
         }
         // 2-Methyl-1-pyrroline 7.1; 2-methylthiazoline 5.2 and 2-methyloxazoline 5.5
@@ -1308,6 +1248,7 @@ mod tests {
                 "{smiles}: {pka:.2} {measured}"
             );
         }
+        let mut wrong = Vec::new();
         for (smiles, measured, tolerance) in [
             ("CCN", 10.65, 0.5),
             ("CN(C)C", 9.80, 0.5),
@@ -1346,6 +1287,26 @@ mod tests {
             ("CN=c1ncccn1C", 11.7, 1.0),
             ("Cn1ccc(N)nc1=O", 4.55, 0.5),
             ("Cn1ccccc1=N", 12.2, 0.3),
+            ("CN=c1ncccn1C", 11.7, 0.2),
+            ("c1ccc2ncncc2c1", 3.5, 0.4),
+            ("c1cnc2ncncc2n1", 4.05, 0.9),
+            ("Nc1ncnc2c1ncn2C1OC(CO)C(O)C1O", 3.5, 0.6),
+            ("Nc1ccc2cc3ccccc3nc2c1", 8.0, 0.7),
+            ("Nc1ccc2cccnc2c1", 6.65, 0.3),
+            ("Nc1cccc2cccnc12", 3.95, 0.3),
+            ("O=[N+]([O-])c1ccc2ncccc2c1", 2.7, 0.4),
+            ("Nc1ncccn1", 3.45, 0.3),
+            ("Nc1cccnc1N", 6.9, 0.3),
+            ("Nc1ccncc1N", 9.1, 0.3),
+            ("Nc1cc(N)nc(N)n1", 6.84, 0.5),
+            ("Nc1ccncn1", 5.7, 0.3),
+            ("Nc1nc(N)nc(N)n1", 5.0, 0.4),
+            ("Brc1cn[nH]c1", 0.6, 0.2),
+            ("c1cc2[nH]ccc2cn1", 8.3, 0.3),
+            ("c1cnc2[nH]ccc2c1", 4.6, 0.3),
+            ("Cn1cnccc1=O", 1.8, 0.3),
+            ("c1ccc(Cn2ccnc2)cc1", 6.7, 0.3),
+            ("O=[N+]([O-])c1ccc2[nH]cnc2c1", 3.5, 0.3),
             ("CC1=NCCC1", 7.1, 0.2),
             ("CC1=NCCS1", 5.2, 0.3),
             ("CC1=NNCC1", 5.5, 0.4),
@@ -1356,11 +1317,11 @@ mod tests {
             ("CN(C)c1ccccc1C", 6.1, 0.3),
         ] {
             let pka = sites(smiles).basic_sites[0].estimated_pka;
-            assert!(
-                (pka - measured).abs() < tolerance,
-                "{smiles}: {pka:.2} {measured}"
-            );
+            if (pka - measured).abs() >= tolerance {
+                wrong.push(format!("{smiles}: {pka:.2} {measured}"));
+            }
         }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     /// N-H acids: measured values in water at 25 °C, with the largest error allowed.
@@ -1518,6 +1479,17 @@ mod tests {
     }
 
     #[test]
+    fn a_lactim_is_the_amide_it_stands_for() {
+        for (lactim, amide) in [
+            ("CC(O)=Nc1ccncc1", "CC(=O)Nc1ccncc1"),
+            ("OC1=Nc2cnccc2CC1", "O=C1Nc2cnccc2CC1"),
+        ] {
+            let basic = |smiles| sites(smiles).basic_sites[0].estimated_pka;
+            assert!((basic(lactim) - basic(amide)).abs() < 0.3, "{lactim}");
+        }
+    }
+
+    #[test]
     fn delocalised_lone_pairs_are_not_bases() {
         for smiles in [
             "CC(=O)N",
@@ -1531,6 +1503,8 @@ mod tests {
             "C[N+](C)(C)C",
             "O=[N+]([O-])c1ccccc1",
             "CC#N",
+            "CC(O)=N",
+            "CN=C(C)O",
         ] {
             assert!(sites(smiles).basic_sites.is_empty(), "{smiles}");
         }

@@ -92,7 +92,7 @@ The value is the pKa of the conjugate acid.
 |---|---|---|---|
 | `aliphatic_amine` | N with single bonds to saturated groups | primary 10.64, secondary 11.0, tertiary 10.75 − 0.32 per N-methyl, minus the losses below | 0.75 |
 | `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
-| `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; next to an exocyclic C=N 10.8 | 0.60 |
+| `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; corrections below | 0.60 |
 | `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; H on the carbon 0.9 less; less 5.3 for each acyl and `2.8 + 2 Σσ` for each aryl on the nitrogens (2.0 if it closes a ring), `0.8 + 1.4 Σσ` for an aryl on the carbon, and half the losses below for the chains; amidoximes 4.9; imines of aromatic rings 12.2 | 0.60 |
 | `imine_nitrogen` | C=N without nitrogen on the carbon | 7.1; 5.3 with O or S on the carbon; less 1.8 for N-N, 3.0 for N-aryl and 1.0 for C-aryl | 0.50 |
 
@@ -112,6 +112,22 @@ Taft equation (`13.23 − 3.14 Σσ*` for a primary one).
 A nitrogen in a ring fused to that of the site also counts: σ = 0.3 in a pyridine, 1.6 pKa units each in
 a benzimidazole, which gives purine. Each C=O of that ring lowers the pKa of the imidazole nitrogen by
 1.9, as in theophylline.
+
+Six-membered aromatic rings have these corrections:
+
+| Case | Change | Example (measured) |
+|---|---|---|
+| Benzo ring on one side | −0.35 | quinoline 4.9 |
+| Groups on a benzo ring next to the nitrogen | `− 2.8 Σσ`: para constant at C7 of quinoline (3.4 in acridines), meta constant elsewhere | 7-aminoquinoline 6.65 |
+| Amino group in a diazine or triazine | +0.65 | 2-aminopyrimidine 3.45 |
+| Another amino group, if one is already ortho or para | none for a second ortho or a meta one, except in triazines | 2,3-diaminopyridine 6.9 |
+| N or O in the ring fused to a diazine | −0.75 each (S −1.5) | adenosine 3.5 |
+| Fused pyrimidine with only H at C4 | +2.1, and the previous row does not apply | quinazoline 3.5, pteridine 4.05 |
+| Fused pyrrole | +3.0; +1.7 for 4-azaindole; −0.6 for 7-azaindole | 5-azaindole 8.3 |
+| Exocyclic C=N on the ring | starts from 12.2; 1.4 less between two nitrogens, 0.8 more if N-alkylated | 1-methyl-2-iminopyrimidine 10.8 |
+
+The cation of quinazoline or pteridine adds water at C4, which makes the measured pKa higher than that of
+the ring itself; purines do not do it.
 
 A nitrogen next to C=O, C=S, C=N, C≡N, S=O or P=O (amide, urea, sulfonamide) is not a base, nor is
 one whose lone pair belongs to the aromatic sextet, as in pyrrole. The confidence is a fixed weight
@@ -146,17 +162,17 @@ purines and oximes always do. Errors in pKa units:
 
 | Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
 |---|---|---|---|---|---|
-| `aromatic_nitrogen` | 1001 | 1.07 | 0.73 | 0.97 | 2.14 |
-| `aliphatic_amine` | 747 | 0.35 | 0.29 | 0.46 | 1.17 |
+| `aromatic_nitrogen` | 978 | 1.07 | 0.40 | 0.65 | 1.66 |
+| `aliphatic_amine` | 747 | 0.35 | 0.29 | 0.46 | 1.16 |
 | `carboxylic_acid_oxygen` | 573 | 0.27 | 0.24 | 0.43 | 0.95 |
-| `aniline_like` | 247 | 0.38 | 0.23 | 0.50 | 1.26 |
+| `aniline_like` | 247 | 0.38 | 0.23 | 0.48 | 1.21 |
 | `phenol_oxygen` | 228 | 0.40 | 0.32 | 0.51 | 1.09 |
-| `lactam_nitrogen` | 159 | — | 0.66 | 0.82 | 1.69 |
-| `amidine_nitrogen` | 111 | 5.10 | 0.29 | 0.75 | 1.83 |
+| `lactam_nitrogen` | 161 | — | 0.64 | 0.81 | 1.69 |
+| `amidine_nitrogen` | 132 | 5.10 | 0.31 | 0.71 | 1.76 |
 | `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
 | `imide_nitrogen` | 36 | — | 0.10 | 0.17 | 0.37 |
 | `carbon_acid` | 35 | — | 0.47 | 1.19 | 3.10 |
-| `imine_nitrogen` | 32 | — | 0.65 | 0.91 | 2.41 |
+| `imine_nitrogen` | 33 | — | 0.68 | 1.09 | 2.58 |
 | `hydroxamic_acid_oxygen` | 27 | — | 0.14 | 0.29 | 0.69 |
 | `sulfonamide_nitrogen` | 26 | — | 0.07 | 0.15 | 0.37 |
 | `oxime_oxygen` | 20 | — | 0.15 | 0.28 | 0.58 |
@@ -173,10 +189,10 @@ define the constants. The values of those reference compounds are the usual text
 been traced one by one to their original source.
 
 Lactams of pteridines and of other rings with several heteroatoms can be off by 2 to 3 units, and so can C-H
-acids with bulky groups or a ring on one side. Quinazolines and other fused diazines are still
-screening values only, and an amidine inside a larger conjugated system can be off by several units.
+acids with bulky groups or a ring on one side. Diazines fused to
+other rings with several heteroatoms can be off by 2 to 4 units, and an amidine inside a larger conjugated system can be off by several units.
 
-Another 144 molecules, most of them amides, enamines, indolizines and dihydropteridines, have no site here.
+Another 145 molecules, most of them amides, enamines, indolizines and dihydropteridines, have no site here.
 
 > Zheng, J. W. and Lafontant-Joseph, O. (2026) IUPAC Digitized pKa Dataset, v2.4a. © 2026 International
 > Union of Pure and Applied Chemistry, CC BY-NC 4.0. <https://doi.org/10.5281/zenodo.7236452>
@@ -267,6 +283,6 @@ Python also keeps the deprecated alias `empirical_pka`. The result fields are
   neutral acid form when screening.
 - Simple ketones, esters, amides and nitriles (C-H and N-H acids weaker than water), enamines and the
   protonation of C=O groups are not covered. Tautomers are not enumerated: an oxopurine drawn as its enol
-  is estimated as a phenol.
+  is estimated as a phenol. An amide drawn as `N=C(O)` in a ring that is not aromatic counts as the amide.
 - For a substituent without tabulated constants use the calibrated quantum cycle in
   [redox potentials and pKa](/algorithm/redox-pka#calibrated-pka).

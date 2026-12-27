@@ -15,16 +15,21 @@ human-written changelog for the repository.
   a pKa of 17.0). The N-H of azoles now depends on its substituents and on the fused ring: purine 14.2 to
   8.9 (measured 8.9), benzimidazole 14.2 to 12.8, theophylline 14.2 to 8.8. The basic nitrogen of
   oxopurines goes down: theophylline 5.5 to 1.7 (measured 1.7). Median errors against the IUPAC dataset:
-  sulfonamides 0.07, azoles 0.35, lactams 0.66.
+  sulfonamides 0.07, azoles 0.35, lactams 0.64.
 - It also has new acidic sites: `oxime_oxygen`, `hydroxamic_acid_oxygen`, `n_hydroxy_azole_oxygen`,
   `imide_nitrogen` and `imide_oxygen` (imides, hydantoins, barbiturates), `enol_oxygen`, `carbon_acid`,
   `alcohol_oxygen` and `sulfinic_acid_oxygen`, and the basic site `imine_nitrogen`. **A molecule that
   had no acidic site may have one now: ethanol gives 15.9.** Filter by `environment` or by pKa if you count
   sites.
+- Basic nitrogens of aromatic rings take fused rings, groups on them and several amino groups into account:
+  quinazoline 1.1 to 3.2 (measured 3.5), 7-aminoquinoline, aminoacridines, azaindoles, adenine derivatives,
+  haloimidazoles and halopyrazoles. Median error against the IUPAC dataset 0.73 to 0.40.
+- An amide drawn as its lactim, `N=C(O)`, is no longer a base. Its environment used to be `amidine_nitrogen`
+  or `imine_nitrogen`.
 - Corrected pKa values: N-alkylanilines with bulky groups (N,N-diethylaniline 5.1 to 6.6, measured 6.6),
   amidines with groups on the nitrogens or on the carbon (creatinine 8.3 to 4.8, measured 4.8; their median
-  error goes from 1.71 to 0.29), acylated piperazines,
-  4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a site go from 590 to 144.
+  error goes from 1.71 to 0.31), acylated piperazines,
+  4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a site go from 590 to 145.
 
 ## v3.6.0 - 2026-12-26 - results measured against references
 
