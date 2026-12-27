@@ -1,6 +1,6 @@
 # Release checklist `3.6.0` — results measured against references
 
-**Status: published on 2026-12-26.** 3.6.0 corrects or replaces the methods whose results did not agree with
+**Status: published on 2026-12-27.** 3.6.0 corrects or replaces the methods whose results did not agree with
 measured values or with other programs, and makes the slowest ones faster. Code written for 3.4 and
 3.5 compiles and runs without changes. The full list is in the
 [changelog](https://github.com/jigonzalez930209/sci-form/blob/main/CHANGELOG.md).
