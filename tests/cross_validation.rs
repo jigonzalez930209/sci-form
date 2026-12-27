@@ -13,6 +13,8 @@
 //! See `docs/validation/cross-library-validation.es.md` for the tolerances
 //! and the per-ficha contract.
 
+mod validation_record;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -50,10 +52,6 @@ fn record(
     passed: bool,
     n_cases: usize,
 ) {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("validation");
-    let _ = std::fs::create_dir_all(&dir);
     let payload = serde_json::json!({
         "ficha": ficha,
         "observable": observable,
@@ -64,20 +62,7 @@ fn record(
         "n_cases": n_cases,
         "source": "tests/cross_validation.rs",
     });
-    // Merge with any rows already recorded for this ficha (a ficha can carry
-    // several observables) and replace a previous row with the same key.
-    let path = dir.join(format!("{ficha}.json"));
-    let mut rows: Vec<serde_json::Value> = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|value| match value {
-            serde_json::Value::Array(items) => items,
-            other => vec![other],
-        })
-        .unwrap_or_default();
-    rows.retain(|row| row.get("observable").and_then(|v| v.as_str()) != Some(observable));
-    rows.push(payload);
-    let _ = std::fs::write(&path, serde_json::Value::Array(rows).to_string());
+    validation_record::merge_row(payload);
 }
 
 fn sorted(mut values: Vec<usize>) -> Vec<usize> {

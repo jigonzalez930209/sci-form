@@ -25,7 +25,7 @@
 //! `scripts/validation/collect.py` merges them into
 //! `reports/validation/summary.json`.
 
-use std::path::PathBuf;
+mod validation_record;
 
 /// Write the measured metric to `target/validation/{ficha}.json`.
 fn record(
@@ -37,10 +37,6 @@ fn record(
     passed: bool,
     n_cases: usize,
 ) {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("validation");
-    let _ = std::fs::create_dir(&dir);
     let payload = serde_json::json!({
         "ficha": ficha,
         "observable": observable,
@@ -51,18 +47,7 @@ fn record(
         "n_cases": n_cases,
         "source": "tests/gradient_parity.rs",
     });
-    let path = dir.join(format!("{ficha}.json"));
-    let mut rows: Vec<serde_json::Value> = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .map(|value| match value {
-            serde_json::Value::Array(items) => items,
-            other => vec![other],
-        })
-        .unwrap_or_default();
-    rows.retain(|row| row.get("observable").and_then(|v| v.as_str()) != Some(observable));
-    rows.push(payload);
-    let _ = std::fs::write(&path, serde_json::Value::Array(rows).to_string());
+    validation_record::merge_row(payload);
 }
 
 /// Central-difference gradient of `energy` with respect to the Cartesian

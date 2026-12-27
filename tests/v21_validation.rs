@@ -6,6 +6,8 @@
 
 #![cfg(feature = "alpha-v2")]
 
+mod validation_record;
+
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
@@ -36,10 +38,6 @@ fn fixture(name: &str) -> Value {
 }
 
 fn record(row: Row) {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("target")
-        .join("validation");
-    let _ = std::fs::create_dir_all(&dir);
     let mut payload = json!({
         "ficha": row.ficha,
         "observable": row.observable,
@@ -63,20 +61,7 @@ fn record(row: Row) {
         "{} {:<42} {} = {:.6e} (tol {:.1e}) {:?}",
         row.ficha, row.observable, row.metric, row.value, row.tolerance, row.pass
     );
-    let path = dir.join(format!("{}.json", row.ficha));
-    let mut rows: Vec<Value> = std::fs::read_to_string(&path)
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .map(|value| match value {
-            Value::Array(items) => items,
-            other => vec![other],
-        })
-        .unwrap_or_default();
-    rows.retain(|existing| {
-        existing.get("observable").and_then(Value::as_str) != Some(row.observable)
-    });
-    rows.push(payload);
-    let _ = std::fs::write(&path, Value::Array(rows).to_string());
+    validation_record::merge_row(payload);
 }
 
 fn gate(row: Row) {
