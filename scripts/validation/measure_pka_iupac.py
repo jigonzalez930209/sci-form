@@ -7,8 +7,8 @@ It only measures; no constant is fitted to it. It takes a few seconds.
 
 One value per molecule: the median of its first pKa in water at 15 to 30 °C, without the entries
 marked uncertain. Left out: ions, those of fit_pka_classes.py, and molecules with acidic and basic
-sites at the same time. N-H acids are the exception, because purines always carry a weak base: they
-only need to be the stronger site.
+sites at the same time. The weak acids below are the exception, because purines and oximes always
+carry a weak base: they only need to be the stronger site.
 """
 
 import csv
@@ -22,8 +22,19 @@ import sci_form
 from fit_pka_classes import ACIDS
 
 ACIDIC_BELOW = 11.0  # weaker acids do not disturb the protonation of a base
-NH_ACIDS = ("sulfonamide_nitrogen", "lactam_nitrogen", "pyrrole_like_nitrogen")
-NH_BELOW = 13.0  # weaker ones are not measured in water
+WEAK_ACIDS = (
+    "sulfonamide_nitrogen",
+    "lactam_nitrogen",
+    "pyrrole_like_nitrogen",
+    "imide_nitrogen",
+    "imide_oxygen",
+    "oxime_oxygen",
+    "hydroxamic_acid_oxygen",
+    "carbon_acid",
+    "enol_oxygen",
+    "alcohol_oxygen",
+)
+WEAK_BELOW = 13.0  # weaker ones are not measured in water
 
 
 def usable(row):
@@ -64,10 +75,10 @@ def main():
         bases = found.basic_sites
         if kind == "pKa1":
             site = found.acidic_sites[:1]
-            is_nh = site and site[0].environment in NH_ACIDS
-            if is_nh and bases and bases[0].estimated_pka < site[0].estimated_pka:
+            is_weak = site and site[0].environment in WEAK_ACIDS
+            if is_weak and bases and bases[0].estimated_pka < site[0].estimated_pka:
                 bases = []
-            site = [s for s in site if s.estimated_pka < (NH_BELOW if is_nh else ACIDIC_BELOW)]
+            site = [s for s in site if s.estimated_pka < (WEAK_BELOW if is_weak else ACIDIC_BELOW)]
         else:
             site = bases[:1]
         if not site:

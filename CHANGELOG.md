@@ -15,7 +15,15 @@ human-written changelog for the repository.
   a pKa of 17.0). The N-H of azoles now depends on its substituents and on the fused ring: purine 14.2 to
   8.9 (measured 8.9), benzimidazole 14.2 to 12.8, theophylline 14.2 to 8.8. The basic nitrogen of
   oxopurines goes down: theophylline 5.5 to 1.7 (measured 1.7). Median errors against the IUPAC dataset:
-  sulfonamides 0.07, azoles 0.35, lactams 0.88.
+  sulfonamides 0.07, azoles 0.35, lactams 0.90.
+- It also has new acidic sites: `oxime_oxygen`, `hydroxamic_acid_oxygen`, `n_hydroxy_azole_oxygen`,
+  `imide_nitrogen` and `imide_oxygen` (imides, hydantoins, barbiturates), `enol_oxygen`, `carbon_acid`,
+  `alcohol_oxygen` and `sulfinic_acid_oxygen`, and the basic site `imine_nitrogen`. **A molecule that
+  had no acidic site may have one now: ethanol gives 15.9.** Filter by `environment` or by pKa if you count
+  sites.
+- Corrected pKa values: N-alkylanilines with bulky groups (N,N-diethylaniline 5.1 to 6.6, measured 6.6),
+  amidines with groups on the nitrogens (creatinine 8.3 to 4.8, measured 4.8), acylated piperazines,
+  4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a site go from 590 to 144.
 
 ## v3.6.0 - 2026-12-26 - results measured against references
 

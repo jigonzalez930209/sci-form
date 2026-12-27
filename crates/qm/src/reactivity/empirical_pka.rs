@@ -11,6 +11,8 @@ use crate::graph::{BondOrder, Hybridization, Molecule};
 use petgraph::graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
+mod weak_acids;
+
 /// How far an inductive effect is followed, in bonds; each saturated carbon keeps 40 % of it.
 const INDUCTIVE_RANGE: usize = 6;
 const INDUCTIVE_TRANSMISSION: f64 = 0.4;
@@ -121,6 +123,13 @@ impl Graph<'_> {
                 2.43
             }
             8 => 1.81,
+            34 => 1.5,
+            // Diethyl aminomethylphosphonate loses 3.5 against methylamine.
+            15 if self.terminal_oxygens(atom) > 0
+                && self.neighbors(atom).all(|n| self.charge(n) >= 0) =>
+            {
+                2.4
+            }
             16 => match self.terminal_oxygens(atom) {
                 0 => 1.6,
                 1 => 2.88,
@@ -236,6 +245,7 @@ impl Graph<'_> {
             53 => same(0.35, 0.18, [1.34, 0.63, 0.70, 0.58]),
             8 if self.has_bond(atom, BondOrder::Double) => same(0.35, 0.35, [0.7, 0.55, 0.6, 0.47]),
             8 if fluoroalkyl => same(0.38, 0.35, [0.9, 0.6, 0.75, 0.7]),
+            16 if self.has_bond(atom, BondOrder::Double) => same(0.6, 0.6, [0.9, 0.7, 0.8, 0.7]),
             16 if fluoroalkyl => same(0.40, 0.50, [1.0, 0.7, 0.8, 0.8]),
             16 if fluorines >= 5 => same(0.61, 0.68, [1.5, 1.1, 1.3, 1.2]),
             8 if self.charge(atom) < 0 => same(-0.47, -0.81, [-0.5, -0.9, -0.9, -0.9]),
@@ -303,9 +313,14 @@ impl Graph<'_> {
 
     /// Aromatic rings of five or six atoms through `atom`, each in order and starting there.
     fn aromatic_rings(&self, atom: usize) -> Vec<Vec<usize>> {
-        fn walk(graph: &Graph, path: &mut Vec<usize>, rings: &mut Vec<Vec<usize>>) {
+        self.rings(atom, true)
+    }
+
+    /// Rings of five or six atoms through `atom`, each in order and starting there.
+    fn rings(&self, atom: usize, aromatic: bool) -> Vec<Vec<usize>> {
+        fn walk(graph: &Graph, aromatic: bool, path: &mut Vec<usize>, rings: &mut Vec<Vec<usize>>) {
             for (next, order) in graph.bonds(path[path.len() - 1]) {
-                if order != BondOrder::Aromatic {
+                if aromatic && order != BondOrder::Aromatic {
                     continue;
                 }
                 // Each ring is found in both directions; keep one.
@@ -313,13 +328,13 @@ impl Graph<'_> {
                     rings.push(path.clone());
                 } else if path.len() < 6 && !path.contains(&next) {
                     path.push(next);
-                    walk(graph, path, rings);
+                    walk(graph, aromatic, path, rings);
                     path.pop();
                 }
             }
         }
         let mut rings = Vec::new();
-        walk(self, &mut vec![atom], &mut rings);
+        walk(self, aromatic, &mut vec![atom], &mut rings);
         rings
     }
 
@@ -391,6 +406,30 @@ impl Graph<'_> {
         sum
     }
 
+    fn phenol(&self, carbon: usize) -> f64 {
+        let rings = self.aromatic_rings(carbon);
+        if rings.is_empty() && self.neighbors(carbon).any(|n| self.is_ring_carbonyl(n)) {
+            return 6.9; // tropolone
+        }
+        // Meta to the C=O of a pyranone the group is a vinylogous acid: 4-hydroxycoumarin 4.1,
+        // 4-hydroxy-6-methyl-2-pyranone 4.9.
+        let pyranone = rings.iter().any(|ring| {
+            ring.len() == 6
+                && ring.iter().any(|&n| self.element(n) == 8)
+                && (self.is_ring_carbonyl(ring[2]) || self.is_ring_carbonyl(ring[4]))
+        });
+        if pyranone {
+            return 4.6;
+        }
+        let coumarin = rings.iter().any(|ring| {
+            let fused = self.fused_six_rings(ring);
+            fused.iter().any(|&n| self.element(n) == 8)
+                && fused.iter().any(|&n| self.is_ring_carbonyl(n))
+        });
+        9.99 - 2.23 * self.sum_sigma(carbon, RingSite::Phenol) - if coumarin { 2.2 } else { 0.0 }
+        // 7-hydroxycoumarin 7.8
+    }
+
     fn carboxylic_acid(&self, carbon: usize, oxygens: &[usize]) -> f64 {
         let ring = self
             .neighbors(carbon)
@@ -439,7 +478,8 @@ impl Graph<'_> {
                 - 2.88 * self.sum_sigma(ring, RingSite::Aniline)
                 - 2.3 * azole as f64
                 - more_rings
-                - chains;
+                - chains
+                + self.aniline_crowding(nitrogen, ring, hydrogens);
         }
         if let Some(&next) = carbons.iter().find(|&&n| self.element(n) == 7) {
             // The free end of phenylhydrazine (5.2) and of acetohydrazide (3.2).
@@ -491,6 +531,40 @@ impl Graph<'_> {
         parent - loss - if strained { 3.0 } else { 0.0 }
     }
 
+    /// Gain of an N-alkylaniline whose groups turn the lone pair out of the ring: N,N-diethyl 6.6,
+    /// N-isopropyl 5.8, N-tert-butyl 7.0, N,N-dimethyl-o-toluidine 6.1.
+    fn aniline_crowding(&self, nitrogen: usize, ring: usize, hydrogens: usize) -> f64 {
+        let in_ring = self.rings(nitrogen, false);
+        let bulk: f64 = self
+            .neighbors(nitrogen)
+            .filter(|&n| {
+                self.element(n) == 6
+                    && !self.is_aromatic(n)
+                    && !in_ring.iter().any(|ring| ring.contains(&n))
+            })
+            .map(|n| match (self.hydrogens(n), hydrogens) {
+                (3, _) => 0.0,
+                (2, 0) => 0.75,
+                (2, _) => 0.3,
+                (1, 0) => 1.3,
+                (1, _) => 0.9,
+                _ => 2.2,
+            })
+            .sum();
+        let ortho = hydrogens == 0
+            && self
+                .bonds(ring)
+                .filter(|&(_, order)| order == BondOrder::Aromatic)
+                .any(|(n, _)| {
+                    self.bonds(n).any(|(group, order)| {
+                        order != BondOrder::Aromatic
+                            && self.element(group) != 1
+                            && !in_ring.iter().any(|ring| ring.contains(&group))
+                    })
+                });
+        bulk + if ortho { 1.0 } else { 0.0 }
+    }
+
     /// How much the group that starts at the carbon `atom` lowers the pKa of an amine.
     ///
     /// The losses of all the acceptors add up, without the saturation of the σ* constants.
@@ -531,6 +605,14 @@ impl Graph<'_> {
             8 if self.charge(atom) == 0 => 2.5,
             7 if self.charge(atom) > 0 && self.terminal_oxygens(atom) == 0 => 7.5,
             7 if self.terminal_oxygens(atom) == 0 && !self.lone_pair_is_delocalised(atom) => 1.5,
+            // N-Acetylpiperazine 7.9, N-(methylsulfonyl)piperazine 7.3
+            7 if self.charge(atom) == 0 && self.terminal_oxygens(atom) == 0 => {
+                if self.neighbors(atom).any(|n| self.element(n) == 16) {
+                    3.6
+                } else {
+                    3.0
+                }
+            }
             6 if self.has_bond(atom, BondOrder::Triple) && bonded_to(7) => 5.3,
             6 if self.has_bond(atom, BondOrder::Triple) => 2.5,
             6 if self.doubly_bonded(atom, 8) > 0 => {
@@ -638,11 +720,9 @@ impl Graph<'_> {
                             0.82,
                         ))
                     }
-                    6 if self.is_aromatic(centre) => Some((
-                        "phenol_oxygen",
-                        9.99 - 2.23 * self.sum_sigma(centre, RingSite::Phenol),
-                        0.68,
-                    )),
+                    6 if self.is_aromatic(centre) => {
+                        Some(("phenol_oxygen", self.phenol(centre), 0.68))
+                    }
                     15 if self.terminal_oxygens(centre) > 0 => {
                         Some(("phosphorus_acid_oxygen", self.phosphorus_acid(centre), 0.6))
                     }
@@ -659,6 +739,13 @@ impl Graph<'_> {
                         Some(("arsenic_acid_oxygen", pka, 0.5))
                     }
                     5 => Some(("boron_acid_oxygen", self.boron_acid(centre), 0.6)),
+                    // Benzenesulfinic acid 1.8, methanesulfinic acid 2.3
+                    16 if self.terminal_oxygens(centre) == 1 => {
+                        let aryl = self.neighbors(centre).any(|n| self.is_aromatic(n));
+                        Some(("sulfinic_acid_oxygen", if aryl { 1.8 } else { 2.3 }, 0.5))
+                    }
+                    7 => self.n_hydroxy(atom, centre),
+                    6 => self.carbon_hydroxyl(atom, centre),
                     _ => None,
                 }
             }
@@ -686,7 +773,11 @@ impl Graph<'_> {
             7 if self.charge(atom) == 0 && self.is_aromatic(atom) => Some(self.ring_nh(atom)),
             7 if self.charge(atom) == 0 => self
                 .sulfonamide(atom)
-                .map(|pka| ("sulfonamide_nitrogen", pka, 0.6)),
+                .map(|pka| ("sulfonamide_nitrogen", pka, 0.6))
+                .or_else(|| self.imide(atom).map(|pka| ("imide_nitrogen", pka, 0.6))),
+            6 if self.charge(atom) == 0 => {
+                self.carbon_acid(atom).map(|pka| ("carbon_acid", pka, 0.5))
+            }
             _ => None,
         }
     }
@@ -849,7 +940,11 @@ impl Graph<'_> {
             6 if self.is_aromatic(group) => self.sulfonamide_aryl(group),
             // Sulfacetamide 5.4, tolbutamide 5.3; in a ring, saccharin 1.8.
             6 if self.doubly_bonded(group, 8) > 0 => {
-                if self.share_a_ring(nitrogen, group, sulfur) {
+                if self
+                    .rings(nitrogen, false)
+                    .iter()
+                    .any(|ring| ring.contains(&group) && ring.contains(&sulfur))
+                {
                     8.0
                 } else {
                     5.1
@@ -895,24 +990,6 @@ impl Graph<'_> {
         loss
     }
 
-    /// Whether `from` and `to`, both bonded to `middle`, are also joined by a path of at most four
-    /// other atoms.
-    fn share_a_ring(&self, middle: usize, from: usize, to: usize) -> bool {
-        let mut reached = vec![from];
-        for _ in 0..5 {
-            let next: Vec<usize> = reached
-                .iter()
-                .flat_map(|&n| self.neighbors(n))
-                .filter(|&n| n != middle)
-                .collect();
-            if next.contains(&to) {
-                return true;
-            }
-            reached = next;
-        }
-        false
-    }
-
     /// First dissociation of a P(=O)OH group.
     fn phosphorus_acid(&self, phosphorus: usize) -> f64 {
         let carbons: Vec<usize> = self
@@ -953,6 +1030,9 @@ impl Graph<'_> {
             .bonds(nitrogen)
             .find(|&(n, order)| order == BondOrder::Double && self.element(n) == 6)?
             .0;
+        if self.is_aromatic(carbon) {
+            return self.ring_imine(carbon);
+        }
         let donors = self
             .bonds(carbon)
             .filter(|&(n, order)| order == BondOrder::Single && self.element(n) == 7)
@@ -980,18 +1060,85 @@ impl Graph<'_> {
                     && (self.doubly_bonded(group, 8) > 0
                         || self.has_bond(group, BondOrder::Triple));
                 if acyl {
-                    pka -= 5.3;
+                    // Creatinine 4.8, with the loss of its CH2-C=O
+                    let cyclic = self
+                        .rings(carbon, false)
+                        .iter()
+                        .any(|ring| ring.len() == 5 && ring.contains(&group));
+                    pka -= if cyclic { 7.5 } else { 5.3 };
                 } else if self.is_aromatic(group) {
-                    pka -= 2.8;
+                    let azole = self
+                        .aromatic_rings(group)
+                        .iter()
+                        .filter(|ring| ring.len() == 5)
+                        .flatten()
+                        .filter(|&&n| self.is_aza(n))
+                        .count();
+                    pka -= 2.8 + 2.0 * self.sum_sigma(group, RingSite::Acid) + 1.5 * azole as f64;
+                } else if self.element(group) == 6 {
+                    // The charge is shared by two nitrogens, so half the loss of an amine.
+                    pka -= 0.5 * self.amine_loss(group, &mut vec![n]);
                 }
             }
         }
         // On the carbon: S-methylisothiourea 9.8, benzamidine 11.6.
         for group in self.neighbors(carbon) {
             match self.element(group) {
+                1 => pka -= 0.9, // formamidine 11.5
                 8 | 16 => pka -= 2.6,
                 6 if self.is_aromatic(group) => pka -= 0.8,
                 _ => {}
+            }
+        }
+        Some(pka)
+    }
+
+    /// Conjugate acid of an imine on an aromatic ring: 1-methyl-2-pyridonimine 12.2,
+    /// 1-methyl-2-iminopyrimidine 10.8, 3-methyl-2-thiazolonimine 9.6.
+    fn ring_imine(&self, carbon: usize) -> Option<f64> {
+        let rings = self.aromatic_rings(carbon);
+        let ring = rings
+            .iter()
+            .find(|ring| ring.iter().any(|&n| self.element(n) == 7))?;
+        let mut pka = 12.2;
+        for &member in &ring[1..] {
+            if self.is_aza(member) {
+                pka -= 1.4;
+            } else if matches!(self.element(member), 8 | 16) {
+                pka -= 2.6;
+            }
+        }
+        Some(pka)
+    }
+
+    /// Conjugate acid of a C=N without nitrogen on its carbon.
+    fn imine(&self, nitrogen: usize) -> Option<f64> {
+        let (carbon, _) = self
+            .bonds(nitrogen)
+            .find(|&(n, order)| order == BondOrder::Double && self.element(n) == 6)?;
+        let acyl = |n: usize| self.is_ring_carbonyl(n);
+        if self.neighbors(carbon).any(acyl) || self.is_ring_carbonyl(carbon) {
+            return None;
+        }
+        // 2-Methyl-1-pyrroline 7.1; 2-methylthiazoline 5.2 and 2-methyloxazoline 5.5
+        let mut pka = 7.1;
+        if self
+            .neighbors(carbon)
+            .any(|n| matches!(self.element(n), 8 | 16))
+        {
+            pka = 5.3;
+        }
+        if self.neighbors(carbon).any(|n| self.is_aromatic(n)) {
+            pka -= 1.0;
+        }
+        for group in self.neighbors(nitrogen).filter(|&n| n != carbon) {
+            match self.element(group) {
+                1 => {}
+                7 if !self.lone_pair_is_delocalised(group) => pka -= 1.8, // 3-methyl-2-pyrazoline 5.5
+                6 if acyl(group) || self.has_bond(group, BondOrder::Triple) => return None,
+                6 if self.is_aromatic(group) => pka -= 3.0,
+                6 => {}
+                _ => return None, // oximes
             }
         }
         Some(pka)
@@ -1008,6 +1155,9 @@ impl Graph<'_> {
         }
         if let Some(pka) = self.amidine(atom) {
             return Some(("amidine_nitrogen", pka, 0.6));
+        }
+        if let Some(pka) = self.imine(atom) {
+            return Some(("imine_nitrogen", pka, 0.5));
         }
         if self
             .bonds(atom)
@@ -1115,6 +1265,8 @@ mod tests {
             ("c1cncnc1", 1.1, 0.3),
             ("c1cnc[nH]1", 6.95, 0.3),
             ("NC(=N)N", 13.6, 0.3),
+            ("NC=N", 11.5, 0.2),
+            ("CC(=N)N", 12.4, 0.2),
             ("CC(=O)NC(=N)N", 8.3, 0.3),
             ("NC(=NO)c1ccccc1", 4.99, 0.3),
             ("NNc1ccccc1", 5.2, 0.3),
@@ -1129,6 +1281,15 @@ mod tests {
             ("c1cnc2cccnc2c1", 2.9, 0.7),
             ("CN=c1ncccn1C", 11.7, 1.0),
             ("Cn1ccc(N)nc1=O", 4.55, 0.5),
+            ("Cn1ccccc1=N", 12.2, 0.3),
+            ("CC1=NCCC1", 7.1, 0.2),
+            ("CC1=NCCS1", 5.2, 0.3),
+            ("CC1=NNCC1", 5.5, 0.4),
+            ("CN1CC(=O)NC1=N", 4.84, 0.4),
+            ("CC(=O)N1CCNCC1", 7.9, 0.3),
+            ("CCN(CC)c1ccccc1", 6.6, 0.2),
+            ("CC(C)(C)Nc1ccccc1", 7.0, 0.2),
+            ("CN(C)c1ccccc1C", 6.1, 0.3),
         ] {
             let pka = sites(smiles).basic_sites[0].estimated_pka;
             assert!(
@@ -1227,6 +1388,65 @@ mod tests {
                 "{smiles}: {pka:.2} {measured}"
             );
         }
+    }
+
+    /// The other weak acids: measured values in water at 25 °C, with the largest error allowed.
+    #[test]
+    fn weak_acids_have_the_measured_pka() {
+        for (smiles, environment, measured, tolerance) in [
+            ("CC(C)=NO", "oxime_oxygen", 12.4, 0.2),
+            ("ON=Cc1ccccc1", "oxime_oxygen", 10.7, 0.2),
+            ("CC(=O)C(C)=NO", "oxime_oxygen", 9.3, 0.2),
+            ("CC(=NO)C(C)=NO", "oxime_oxygen", 10.6, 0.2),
+            ("C[n+]1ccccc1C=NO", "oxime_oxygen", 8.0, 0.4),
+            ("CC(=O)NO", "hydroxamic_acid_oxygen", 9.4, 0.2),
+            ("O=C(NO)c1ccccc1", "hydroxamic_acid_oxygen", 8.8, 0.2),
+            ("NC(=O)NO", "hydroxamic_acid_oxygen", 10.6, 0.2),
+            ("ON1C(=O)CCC1=O", "hydroxamic_acid_oxygen", 6.0, 0.3),
+            ("On1nnc2ccccc21", "n_hydroxy_azole_oxygen", 4.6, 0.2),
+            ("O=C1CCC(=O)N1", "imide_nitrogen", 9.6, 0.2),
+            ("O=C1NC(=O)c2ccccc21", "imide_nitrogen", 8.3, 0.2),
+            ("O=C1CNC(=O)N1", "imide_nitrogen", 9.1, 0.2),
+            (
+                "O=C1NC(=O)C(c2ccccc2)(c2ccccc2)N1",
+                "imide_nitrogen",
+                8.3,
+                0.3,
+            ),
+            ("CCC1(CC)C(=O)NC(=O)NC1=O", "imide_nitrogen", 8.0, 0.2),
+            ("CCC1(CC)C(=O)N=C(O)NC1=O", "imide_oxygen", 8.0, 0.2),
+            ("CCC1(c2ccccc2)C(=O)NC(=O)NC1=O", "imide_nitrogen", 7.4, 0.2),
+            ("O=C1CSC(=O)N1", "imide_nitrogen", 6.7, 0.2),
+            ("CC(=O)CC(C)=O", "carbon_acid", 9.0, 0.2),
+            ("O=C1CCCC(=O)C1", "carbon_acid", 5.3, 0.2),
+            ("CCOC(=O)CC(C)=O", "carbon_acid", 10.7, 0.5),
+            ("CCOC(=O)CC(=O)OCC", "carbon_acid", 13.3, 0.2),
+            ("N#CCC#N", "carbon_acid", 11.2, 0.2),
+            ("C[N+](=O)[O-]", "carbon_acid", 10.2, 0.2),
+            ("O=C1C=C(O)CO1", "enol_oxygen", 3.8, 0.8),
+            ("CCO", "alcohol_oxygen", 15.9, 0.2),
+            ("OCC(F)(F)F", "alcohol_oxygen", 12.4, 0.3),
+            ("OC(O)C(Cl)(Cl)Cl", "alcohol_oxygen", 10.0, 0.4),
+            ("O=S(O)c1ccccc1", "sulfinic_acid_oxygen", 1.8, 0.2),
+            ("O=c1cccccc1O", "phenol_oxygen", 6.9, 0.2),
+            ("O=c1ccc2ccc(O)cc2o1", "phenol_oxygen", 7.8, 0.3),
+            ("O=C1C(O)=C(Cl)C(=O)C(O)=C1Cl", "enol_oxygen", 0.9, 0.5),
+            ("O=c1cc(O)c2ccccc2o1", "phenol_oxygen", 4.1, 0.6),
+        ] {
+            let found = sites(smiles);
+            let site = &found.acidic_sites[0];
+            assert_eq!(site.environment, environment, "{smiles}");
+            let pka = site.estimated_pka;
+            assert!(
+                (pka - measured).abs() < tolerance,
+                "{smiles}: {pka:.2} {measured}"
+            );
+        }
+        // One acceptor is not enough for a C-H acid, and an acid keeps its own site.
+        for smiles in ["CC(C)=O", "CC#N", "CC(=O)OCC", "CC(=O)N"] {
+            assert!(sites(smiles).acidic_sites.is_empty(), "{smiles}");
+        }
+        assert_eq!(sites("OC(=O)CC(=O)O").acidic_sites.len(), 2);
     }
 
     #[test]

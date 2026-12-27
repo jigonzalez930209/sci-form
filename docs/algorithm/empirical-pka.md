@@ -52,6 +52,14 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `sulfonamide_nitrogen` | N-H on S(=O)₂ | aryl `10.0 − 1.1 Σσ`, alkyl `10.8 − 1.9 σ*`, less the group on the nitrogen | 0.60 |
 | `pyrrole_like_nitrogen` | N-H of an azole, alone or fused | 17.0, 14.2, 9.8 or 4.9 for 1 to 4 nitrogens in the ring, `− 6.9 Σσₘ` of its substituents | 0.55 |
 | `lactam_nitrogen` | N-H of an aromatic ring with C=O or C=S | six-membered 11.7, five-membered 11.9, less the other groups of the ring | 0.50 |
+| `imide_nitrogen`, `imide_oxygen` | N-H between two C=O; O-H of the same group drawn as N=C-OH | succinimide 9.6, glutarimide 11.4, barbital 8.0 | 0.60, 0.50 |
+| `oxime_oxygen` | C=N-OH | 12.4, less 0.9 for H or aryl on the carbon, 3.1 for C=O | 0.60 |
+| `hydroxamic_acid_oxygen` | O-H on the nitrogen of an amide | alkyl `9.4 − σ*`, aryl `8.8 − Σσ` | 0.60 |
+| `n_hydroxy_azole_oxygen` | N-hydroxytriazoles | 4.6 | 0.50 |
+| `enol_oxygen` | HO-C=C next to C=O | cyclic vinylogous acid 4.5, open chain 8.2, 1,2-diketone 9.5 or 10.7 | 0.50 |
+| `carbon_acid` | C-H on a nitro group or between two acceptors | nitromethane 10.2, acetylacetone 9.0, malonate 13.3 | 0.50 |
+| `alcohol_oxygen` | O-H on saturated carbon | `15.9 − 1.42 Σσ*` | 0.50 |
+| `sulfinic_acid_oxygen` | S(=O)O-H | aryl 1.8, alkyl 2.3 | 0.50 |
 
 The group on the nitrogen of a sulfonamide lowers its pKa by 1.7 + 1.74 Σσ for an aryl group (sulfonanilides), 5.1
 for an acyl group (8.0 in a ring, as in saccharin) and 8.5 for a second sulfonyl; N-methyl raises it by
@@ -67,6 +75,11 @@ In a lactam ring, each further C=O lowers the pKa by 2.2, C=S in place of C=O by
 six-membered ring each nitrogen lowers it by 0.75 and each C=O by 2.0. N3-H of a xanthine is 1.8 lower,
 and 3.5 lower in xanthosine and uric acid.
 
+In an imide ring, each C=O beyond two lowers the pKa by 3.4 (the barbiturates), a ring O by 3.5, S by 2.9,
+C=S by 0.7, and each aryl group on a ring carbon by 0.5. A C-H acid with two acceptors starts from 27 and
+loses 11.0 for an aldehyde, 9.0 for a ketone, 7.9 for C≡N, 7.2 for a sulfone and 6.85 for an ester or
+amide; a six-membered 1,3-dione ring loses 3.7 more and each alkyl group on the carbon adds 2.0.
+
 ### Basic sites
 
 The value is the pKa of the conjugate acid.
@@ -76,7 +89,8 @@ The value is the pKa of the conjugate acid.
 | `aliphatic_amine` | N with single bonds to saturated groups | primary 10.64, secondary 11.0, tertiary 10.75 − 0.32 per N-methyl, minus the losses below | 0.75 |
 | `aniline_like` | N on an aromatic carbon | `4.60`, `4.85` or `5.12` for primary, secondary and tertiary, `− 2.88 Σσ` | 0.55 |
 | `aromatic_nitrogen` | ring N with a free lone pair | pyridines `5.25 − 5.90 Σσ`; azoles by their heteroatoms, `− 9 Σσₘ` of their substituents; next to an exocyclic C=N 10.8 | 0.60 |
-| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; less 5.3 for each acyl and 2.8 for each aryl on the nitrogens; amidoximes 4.9 | 0.60 |
+| `amidine_nitrogen` | C=N with nitrogen on the carbon | amidine 12.4, guanidine 13.6; less 5.3 for each acyl, `2.8 + 2 Σσ` for each aryl on the nitrogens and half the losses below for their chains; amidoximes 4.9; imines of aromatic rings 12.2 | 0.60 |
+| `imine_nitrogen` | C=N without nitrogen on the carbon | 7.1; 5.3 with O or S on the carbon; less 1.8 for N-N, 3.0 for N-aryl and 1.0 for C-aryl | 0.50 |
 
 The acceptors of an amine do not saturate as σ\* does, so each one lowers the pKa by its own amount and
 the amounts add up. These are the losses when the acceptor is on the carbon next to the nitrogen; each
@@ -86,7 +100,8 @@ further carbon halves them:
 |---|---|---|---|---|---|---|---|---|---|---|
 | 5.3 | 3.3 | 3.7 | 2.9 | 2.6 | 2.5 | 2.5 | 2.3 | 1.5 | 1.3 | 1.15 |
 
-Other groups lose 1.5 σ\*. The same losses apply to the chains of N-alkylanilines. Hydrazines start
+Other groups lose 1.5 σ\*. An amide or sulfonamide nitrogen loses 3.0 or 3.6. The same losses apply to the chains of N-alkylanilines,
+which gain up to 2.2 for each bulky group on the nitrogen and 1.0 for a group ortho to NR₂ (N,N-diethylaniline 6.6). Hydrazines start
 from 8.0; the free end of an arylhydrazine is 5.2 and that of a hydrazide 3.2. Hydroxylamines keep the
 Taft equation (`13.23 − 3.14 Σσ*` for a primary one).
 
@@ -122,32 +137,42 @@ for unusual groups.
 
 A wider test: the IUPAC Digitized pKa Dataset v2.4a. One value per molecule, the median of its first
 pKa in water at 15 to 30 °C, without the entries marked uncertain, molecules with acidic and basic sites
-at the same time, or those of the list above. An N-H acid may have a weaker base beside it, because purines
-always do. Errors in pKa units:
+at the same time, or those of the list above. A weak acid may have a weaker base beside it, because
+purines and oximes always do. Errors in pKa units:
 
 | Environment | Molecules | Median, first run | Median, now | Mean, now | 90 % below |
 |---|---|---|---|---|---|
-| `aromatic_nitrogen` | 1011 | 1.07 | 0.73 | 0.98 | 2.19 |
-| `aliphatic_amine` | 761 | 0.35 | 0.31 | 0.51 | 1.27 |
-| `carboxylic_acid_oxygen` | 573 | 0.27 | 0.26 | 0.46 | 0.99 |
-| `aniline_like` | 242 | 0.38 | 0.26 | 0.59 | 1.52 |
-| `phenol_oxygen` | 232 | 0.40 | 0.39 | 0.75 | 1.76 |
-| `lactam_nitrogen` | 158 | — | 0.88 | 1.03 | 2.40 |
-| `amidine_nitrogen` | 109 | 5.10 | 1.72 | 2.12 | 4.01 |
+| `aromatic_nitrogen` | 1004 | 1.07 | 0.73 | 0.97 | 2.14 |
+| `aliphatic_amine` | 747 | 0.35 | 0.29 | 0.46 | 1.17 |
+| `carboxylic_acid_oxygen` | 573 | 0.27 | 0.24 | 0.43 | 0.95 |
+| `aniline_like` | 247 | 0.38 | 0.23 | 0.50 | 1.26 |
+| `phenol_oxygen` | 228 | 0.40 | 0.32 | 0.51 | 1.09 |
+| `lactam_nitrogen` | 159 | — | 0.90 | 1.04 | 2.42 |
+| `amidine_nitrogen` | 109 | 5.10 | 1.40 | 1.45 | 2.27 |
 | `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
+| `imide_nitrogen` | 36 | — | 0.10 | 0.17 | 0.37 |
+| `carbon_acid` | 35 | — | 0.47 | 1.19 | 3.10 |
+| `imine_nitrogen` | 32 | — | 0.65 | 0.91 | 2.41 |
+| `hydroxamic_acid_oxygen` | 27 | — | 0.14 | 0.29 | 0.69 |
 | `sulfonamide_nitrogen` | 26 | — | 0.07 | 0.15 | 0.37 |
+| `oxime_oxygen` | 20 | — | 0.15 | 0.28 | 0.58 |
+| `alcohol_oxygen` | 18 | — | 0.46 | 1.04 | 1.52 |
+| `enol_oxygen` | 15 | — | 0.36 | 0.56 | 1.63 |
 
 Only the first run is independent. It showed rules that were wrong (azo groups taken as amino groups,
 azoles without their substituents, amidoximes as amidines), which were then corrected with the values of
-simple reference compounds. No constant was fitted to the dataset, but the second column was measured
-after looking at its largest errors. The N-H acids are less independent still: their rules, which 3.6.0 did
-not have (—) or gave without substituents, were written after seeing part of these values, and the
-sulfonamides of the dataset are the same simple compounds that define the constants. Lactams with several
-fused C=O or a halogen next to the N-H can be off by 2 to 4 units. Amidines, and quinazolines and other fused diazines, are still
-screening values only.
+simple reference compounds. No constant was fitted to the dataset, but the current values were
+measured after looking at its largest errors. The rules of the other weak acids and of the imines, which 3.6.0 did not have (—) or gave without substituents, were written after
+seeing part of these values, so their errors are those of a check, not of a prediction. Many of those
+molecules, the sulfonamides and barbiturates above all, are also close relatives of the compounds that
+define the constants. The values of those reference compounds are the usual textbook ones; they have not
+been traced one by one to their original source.
 
-Another 342 molecules, most of them oximes, hydroxamic acids, barbiturates, amides, alcohols and C-H acids,
-have no site here.
+Lactams with several fused C=O or a halogen next to the N-H can be off by 2 to 4 units, and so can C-H
+acids with bulky groups or a ring on one side. Amidines, and quinazolines and other fused diazines, are
+still screening values only.
+
+Another 144 molecules, most of them amides, enamines, indolizines and dihydropteridines, have no site here.
 
 > Zheng, J. W. and Lafontant-Joseph, O. (2026) IUPAC Digitized pKa Dataset, v2.4a. © 2026 International
 > Union of Pure and Applied Chemistry, CC BY-NC 4.0. <https://doi.org/10.5281/zenodo.7236452>
@@ -177,6 +202,12 @@ These values were produced by the Python binding; Rust and WASM return the same.
 | `Cn1c(=O)c2[nH]cnc2n(C)c1=O` (theophylline) | 8.80 `pyrrole_like_nitrogen` | 1.70 `aromatic_nitrogen` |
 | `O=c1cc[nH]c(=O)[nH]1` (uracil) | 9.50 `lactam_nitrogen` | — |
 | `NS(=O)(=O)c1ccccc1` | 10.00 `sulfonamide_nitrogen` | — |
+| `CC(C)=NO` | 12.40 `oxime_oxygen` | — |
+| `CC(=O)NO` | 9.40 `hydroxamic_acid_oxygen` | — |
+| `CCC1(CC)C(=O)NC(=O)NC1=O` (barbital) | 8.00 `imide_nitrogen` | — |
+| `CC(=O)CC(C)=O` | 9.00 `carbon_acid` | — |
+| `CCO` | 15.90 `alcohol_oxygen` | — |
+| `CC1=NCCC1` | — | 7.10 `imine_nitrogen` |
 | `Nc1ccccc1` | — | 4.60 `aniline_like` |
 | `CN(C)c1ccccc1` | — | 5.12 `aniline_like` |
 | `NC(=N)N` | — | 13.60 `amidine_nitrogen` |
@@ -230,8 +261,8 @@ Python also keeps the deprecated alias `empirical_pka`. The result fields are
   not described.
 - Carboxylate (`CC(=O)[O-]`) has no O-H and therefore no acidic site; pass the
   neutral acid form when screening.
-- Alcohols, C-H acids, imines, oximes and hydroxamic acids are not covered, nor are imides and amides outside
-  an aromatic ring, such as barbiturates. Tautomers are not enumerated: an oxopurine drawn as its enol is
-  estimated as a phenol.
+- Simple ketones, esters, amides and nitriles (C-H and N-H acids weaker than water), enamines and the
+  protonation of C=O groups are not covered. Tautomers are not enumerated: an oxopurine drawn as its enol
+  is estimated as a phenol.
 - For a substituent without tabulated constants use the calibrated quantum cycle in
   [redox potentials and pKa](/algorithm/redox-pka#calibrated-pka).
