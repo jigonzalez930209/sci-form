@@ -166,6 +166,12 @@ impl Graph<'_> {
                 }
             }
             6 if self.is_aromatic(atom) => 0.60,
+            // An amidine or a thioamide attracts as the amide.
+            6 if self.doubly_bonded(atom, 16) > 0
+                || self.doubly_bonded(atom, 7) > 0 && others(7) > 1 =>
+            {
+                1.65
+            }
             6 if self.has_bond(atom, BondOrder::Double) => 0.40,
             6 => self.sigma_star_saturated(atom, path),
             _ => 0.0,
@@ -413,6 +419,9 @@ impl Graph<'_> {
     }
 
     fn phenol(&self, carbon: usize) -> f64 {
+        if self.aryl_pyrazolone(carbon).is_some() {
+            return weak_acids::ARYL_PYRAZOLONE;
+        }
         let rings = self.aromatic_rings(carbon);
         if rings.is_empty() && self.neighbors(carbon).any(|n| self.is_ring_carbonyl(n)) {
             return 6.9; // tropolone
@@ -777,7 +786,16 @@ impl Graph<'_> {
         for &member in five.iter().filter(|&&n| self.element(n) == 6) {
             for (group, order) in self.bonds(member) {
                 if order != BondOrder::Aromatic && self.element(group) != 1 {
-                    pka -= 6.9 * self.hammett(group, member).meta;
+                    let sigma = self.hammett(group, member);
+                    // In a pyrrole an acceptor on any carbon conjugates with the anion:
+                    // indole-3-carbaldehyde 12.4, 3-acetylindole 13.0.
+                    let conjugated = (sigma.meta + sigma.para_minus) / 2.0;
+                    pka -= 6.9
+                        * if nitrogens == 1 {
+                            sigma.meta.max(conjugated)
+                        } else {
+                            sigma.meta
+                        };
                 }
             }
         }
@@ -808,6 +826,9 @@ impl Graph<'_> {
     /// its nitrogen.
     fn lactam(&self, ring: &[usize]) -> f64 {
         let nitrogen = ring[0];
+        if ring.iter().any(|&n| self.aryl_pyrazolone(n).is_some()) {
+            return weak_acids::ARYL_PYRAZOLONE;
+        }
         // 2-Pyridone 11.7 and benzimidazolone 11.9.
         let mut pka = if ring.len() == 6 { 11.7 } else { 11.9 };
         let six = ring.len() == 6;
@@ -1385,6 +1406,14 @@ mod tests {
             ("O=[N+]([O-])c1c[nH]cn1", "pyrrole_like_nitrogen", 9.3, 0.3),
             ("c1ccc2[nH]cnc2c1", "pyrrole_like_nitrogen", 12.8, 0.2),
             ("c1ccc2[nH]ccc2c1", "pyrrole_like_nitrogen", 17.0, 0.2),
+            ("O=Cc1c[nH]c2ccccc12", "pyrrole_like_nitrogen", 12.4, 0.5),
+            ("CC(=O)c1c[nH]c2ccccc12", "pyrrole_like_nitrogen", 13.0, 0.4),
+            (
+                "O=[N+]([O-])c1ccc2[nH]ccc2c1",
+                "pyrrole_like_nitrogen",
+                14.75,
+                0.2,
+            ),
             ("c1ccc2[nH]nnc2c1", "pyrrole_like_nitrogen", 8.3, 0.3),
             ("Nc1nnn[nH]1", "pyrrole_like_nitrogen", 6.0, 0.3),
             ("c1ncc2[nH]cnc2n1", "pyrrole_like_nitrogen", 8.9, 0.2),
@@ -1467,6 +1496,10 @@ mod tests {
             ("CCO", "alcohol_oxygen", 15.9, 0.2),
             ("OCC(F)(F)F", "alcohol_oxygen", 12.4, 0.3),
             ("OC(O)C(Cl)(Cl)Cl", "alcohol_oxygen", 10.0, 0.4),
+            // The three tautomers of edaravone
+            ("CC1=NN(c2ccccc2)C(=O)C1", "carbon_acid", 7.0, 0.1),
+            ("Cc1cc(=O)n(-c2ccccc2)[nH]1", "lactam_nitrogen", 7.0, 0.1),
+            ("Cc1cc(O)n(-c2ccccc2)n1", "phenol_oxygen", 7.0, 0.1),
             ("O=S(O)c1ccccc1", "sulfinic_acid_oxygen", 1.8, 0.2),
             ("O=c1cccccc1O", "phenol_oxygen", 6.9, 0.2),
             ("O=c1ccc2ccc(O)cc2o1", "phenol_oxygen", 7.8, 0.3),
@@ -1491,6 +1524,9 @@ mod tests {
 
     #[test]
     fn a_lactim_is_the_amide_it_stands_for() {
+        // An amidine attracts as the amide too.
+        let acidic = |smiles| sites(smiles).acidic_sites[0].estimated_pka;
+        assert_eq!(acidic("NC(=N)CO"), acidic("NC(=O)CO"));
         for (lactim, amide) in [
             ("CC(O)=Nc1ccncc1", "CC(=O)Nc1ccncc1"),
             ("OC1=Nc2cnccc2CC1", "O=C1Nc2cnccc2CC1"),

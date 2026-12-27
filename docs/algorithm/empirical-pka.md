@@ -57,12 +57,12 @@ Acids and Bases* (1981), and Hansch, Leo and Taft, *Chem. Rev.* **91**, 165 (199
 | `hydroxamic_acid_oxygen` | O-H on the nitrogen of an amide | alkyl `9.4 − σ*`, aryl `8.8 − Σσ` | 0.60 |
 | `n_hydroxy_azole_oxygen` | N-hydroxytriazoles | 4.6 | 0.50 |
 | `enol_oxygen` | HO-C=C next to C=O | cyclic vinylogous acid 4.5, open chain 8.2, 1,2-diketone 9.5 or 10.7 | 0.50 |
-| `carbon_acid` | C-H on a nitro group or between two acceptors | nitromethane 10.2, acetylacetone 9.0, malonate 13.3 | 0.50 |
+| `carbon_acid` | C-H on a nitro group or between two acceptors; C4 of a 1-aryl-5-pyrazolone | nitromethane 10.2, acetylacetone 9.0, malonate 13.3; edaravone 7.0 | 0.50 |
 | `alcohol_oxygen` | O-H on saturated carbon | `15.9 − 1.42 Σσ*`; 1.2 less for the 2′,3′-diol of a riboside (adenosine 12.4) | 0.50 |
 | `sulfinic_acid_oxygen` | S(=O)O-H | aryl 1.8, alkyl 2.3 | 0.50 |
 | `selenol_selenium` | Se-H | `7.0 − 3.50 σ*`; on a ring `5.9 − 1.8 Σσ` | 0.50 |
-| `thioamide_nitrogen` | N-H of a thioamide, without aryl on the nitrogen | 13.4; 11.0 next to C=O or C=S, as in dithiooxamide | 0.40 |
-| `hydrazide_nitrogen` | N-H of an aromatic hydrazide | `12.5 − 2.8 Σσ`: benzohydrazide 12.5, isoniazid 10.8 | 0.40 |
+| `thioamide_nitrogen` | N-H of a thioamide, without aryl on the nitrogen | alkyl `13.4 − σ*`, aryl `12.8 − Σσ`; 11.0 next to C=O or C=S, as in dithiooxamide | 0.40 |
+| `hydrazide_nitrogen` | N-H of a hydrazide | aryl `12.5 − 2.8 Σσ`: benzohydrazide 12.5, isoniazid 10.8; alkyl `13.1 − σ*` | 0.40 |
 
 The group on the nitrogen of a sulfonamide lowers its pKa by 1.7 + 1.74 Σσ for an aryl group (sulfonanilides), 5.1
 for an acyl group (8.0 in a ring, as in saccharin) and 8.5 for a second sulfonyl; N-methyl raises it by
@@ -71,7 +71,13 @@ sulfur by 1.4.
 
 A six-membered ring fused to an azole with two or more nitrogens lowers the pKa of its N-H by 1.4, each
 nitrogen in that ring by 1.95 more and each C=O by 2.0; its substituents count as 2.9 times the mean of
-σₘ and σₚ. This gives benzimidazole 12.8, purine 8.9 and theophylline 8.8.
+σₘ and σₚ. This gives benzimidazole 12.8, purine 8.9 and theophylline 8.8. In a pyrrole or an indole an
+acceptor on the five-membered ring conjugates with the anion and counts as the mean of σₘ and σₚ⁻:
+indole-3-carbaldehyde 12.8 (measured 12.4), 3-acetylindole 12.8 (13.0).
+
+The 1-aryl-5-pyrazolones give the same pKa, 7.0, in their three tautomers (C-H, N-H and O-H). An acyl group on
+C4 lowers it by 3.1, as in triacetylmethane. For alkyl hydrazides and aryl thioamides there was no reference
+compound: the step from alkyl to aryl (0.6) and the sensitivities are those of the hydroxamic acids.
 
 In a lactam ring, each further C=O lowers the pKa by 2.2, C=S in place of C=O by 1.7 (0.4 for a second
 one), a ring O or S by 2.4, and a ring nitrogen by 2.8. In a six-membered ring a nitrogen bonded to the N-H
@@ -179,12 +185,12 @@ purines and oximes always do. Errors in pKa units:
 | `amidine_nitrogen` | 132 | 5.10 | 0.31 | 0.71 | 1.76 |
 | `pyrrole_like_nitrogen` | 97 | 3.17 | 0.35 | 0.57 | 1.36 |
 | `imide_nitrogen` | 36 | — | 0.10 | 0.17 | 0.37 |
-| `carbon_acid` | 35 | — | 0.47 | 1.19 | 3.10 |
+| `carbon_acid` | 37 | — | 0.44 | 1.14 | 3.06 |
 | `imine_nitrogen` | 33 | — | 0.68 | 1.09 | 2.58 |
 | `hydroxamic_acid_oxygen` | 27 | — | 0.14 | 0.29 | 0.69 |
 | `sulfonamide_nitrogen` | 26 | — | 0.07 | 0.15 | 0.37 |
 | `oxime_oxygen` | 20 | — | 0.15 | 0.28 | 0.58 |
-| `alcohol_oxygen` | 20 | — | 0.42 | 0.95 | 1.16 |
+| `alcohol_oxygen` | 23 | — | 0.25 | 0.83 | 0.94 |
 | `enol_oxygen` | 15 | — | 0.36 | 0.56 | 1.63 |
 
 Only the first run is independent. It showed rules that were wrong (azo groups taken as amino groups,
@@ -204,8 +210,19 @@ The environments with fewer than 15 molecules are not in the table. Among them, 
 13 indolizines and 0.09 for 8 enamines, but up to 1.5 for a methylated indolizine and 2.4 for an enamine
 with N-H; the phosphines were not measured.
 
-Another 22 acids are estimated above 13, where water hides them, although their measured value is usually lower.
-There is no site at all in 74 molecules. The largest groups are hydroxytriazenes (without an independent source
+Another 15 acids are estimated above 13, where water hides them, although their measured value is lower, by
+0.3 to 5 units:
+
+- In four dihydropteridines and similar rings the acid is probably an amide, urea or thiourea N-H on a
+  pyrazine or pyrimidine. That class has no rule, because no independent reference value was found. The
+  hydroxyl of a fifth one, next to two ring nitrogens, is also estimated too high.
+- Two deoxy sugars are drawn as open-chain aldehydes, but in water they are rings with a more acidic O-H.
+  Draw the ring: the error goes from 1.5 to about 0.5.
+- Three amines with an alcohol or an imidazole and two alcohols of a thiooxamide have measured values 3 to 4 units below those of
+  their parent compounds, and 2-hydroxyacetophenone too. No cause was found.
+- Dichloroethanol and a formylindole are off by less than 1.
+
+There is no site at all in 73 molecules. The largest groups are hydroxytriazenes (without an independent source
 for a rule), hydrates of aldehydes and trifluoroketones (draw the hydrate instead), dihydropteridines, and
 simple amides and urea. The last are left out on purpose: with a pKa of −0.6 to 0.1 they are not bases in water.
 

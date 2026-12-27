@@ -209,18 +209,27 @@ impl Graph<'_> {
             return None; // thioureas, ureas and carbamates
         }
         if self.doubly_bonded(carbon, 16) > 0 {
-            // Thioacetamide 13.4, dithiooxamide 11.0
-            let acceptor = self.doubly_bonded(group, 16) + self.doubly_bonded(group, 8) > 0;
-            let loss = if acceptor { 2.4 } else { 0.0 };
-            return Some(("thioamide_nitrogen", 13.4 - loss, 0.4));
+            // Thioacetamide 13.4, dithiooxamide 11.0. An aryl group counts as in the hydroxamic acids.
+            let pka = if self.is_ring_carbonyl(group) {
+                11.0
+            } else if self.is_aromatic(group) {
+                12.8 - self.sum_sigma(group, RingSite::Acid)
+            } else {
+                13.4 - self.sigma_star(group, &mut vec![carbon])
+            };
+            return Some(("thioamide_nitrogen", pka, 0.4));
         }
-        // Benzohydrazide 12.5, isoniazid 10.8
+        // Benzohydrazide 12.5, isoniazid 10.8; alkyl groups as in the hydroxamic acids
         let hydrazide = self
             .groups(nitrogen, carbon)
             .any(|n| self.element(n) == 7 && self.hydrogens(n) == 2);
-        (hydrazide && self.is_aromatic(group)).then(|| {
-            let sigma = self.sum_sigma(group, RingSite::Acid);
-            ("hydrazide_nitrogen", 12.5 - 2.8 * sigma, 0.4)
+        hydrazide.then(|| {
+            let pka = if self.is_aromatic(group) {
+                12.5 - 2.8 * self.sum_sigma(group, RingSite::Acid)
+            } else {
+                13.1 - self.sigma_star(group, &mut vec![carbon])
+            };
+            ("hydrazide_nitrogen", pka, 0.4)
         })
     }
 }

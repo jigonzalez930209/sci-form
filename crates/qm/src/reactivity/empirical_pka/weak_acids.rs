@@ -9,7 +9,34 @@ use crate::graph::BondOrder;
 /// Environment label, pKa and confidence of a site.
 pub(super) type Site = (&'static str, f64, f64);
 
+/// Edaravone, 3-methyl-1-phenyl-2-pyrazolin-5-one.
+pub(super) const ARYL_PYRAZOLONE: f64 = 7.0;
+
 impl Graph<'_> {
+    /// The ring of a 1-aryl-5-pyrazolone, in any of its three tautomers, given its C5 (the carbon
+    /// with the oxygen).
+    pub(super) fn aryl_pyrazolone(&self, carbon: usize) -> Option<Vec<usize>> {
+        let hydroxyl = self
+            .neighbors(carbon)
+            .any(|n| self.element(n) == 8 && self.hydrogens(n) > 0);
+        if self.element(carbon) != 6 || !hydroxyl && self.doubly_bonded(carbon, 8) == 0 {
+            return None;
+        }
+        self.rings(carbon, false).into_iter().find(|ring| {
+            let aryl = |n: usize| {
+                self.neighbors(n)
+                    .any(|group| !ring.contains(&group) && self.is_aromatic(group))
+            };
+            ring.len() == 5
+                && ring.iter().filter(|&&n| self.element(n) == 6).count() == 3
+                && [(1, 2), (4, 3)].iter().any(|&(first, second)| {
+                    self.element(ring[first]) == 7
+                        && self.element(ring[second]) == 7
+                        && aryl(ring[first])
+                })
+        })
+    }
+
     /// Whether `atom` is a carbon of a C=O or C=S group, or of the lactim form N=C-OH of one.
     fn is_acyl(&self, atom: usize) -> bool {
         self.element(atom) == 6 && (self.is_ring_carbonyl(atom) || self.is_lactim(atom))
@@ -230,6 +257,17 @@ impl Graph<'_> {
             .any(|(_, order)| order != BondOrder::Single)
         {
             return None;
+        }
+        if let Some(ring) = self
+            .neighbors(carbon)
+            .filter_map(|n| self.aryl_pyrazolone(n))
+            .find(|ring| ring.contains(&carbon))
+        {
+            // An acyl group on C4 counts as the third one of triacetylmethane.
+            let acyl = self
+                .neighbors(carbon)
+                .any(|n| !ring.contains(&n) && self.doubly_bonded(n, 8) > 0);
+            return Some(ARYL_PYRAZOLONE - if acyl { 3.1 } else { 0.0 });
         }
         let mut acceptors = Vec::new();
         let mut carbonyls = Vec::new();

@@ -28,13 +28,17 @@ human-written changelog for the repository.
   `arsine_oxide_oxygen`, and the acidic `selenol_selenium`, `thioamide_nitrogen` and `hydrazide_nitrogen`.
   `atom_index` is then that of a carbon, oxygen or phosphorus. The hydroxyls of a riboside are 1.2 more
   acidic (adenosine 13.6 to 12.4, measured 12.35).
+- 1-Aryl-5-pyrazolones give 7.0 in their three tautomers (edaravone, measured 7.0). Alkyl hydrazides have the
+  acidic site `hydrazide_nitrogen`. An acceptor on the five-membered ring of a pyrrole or indole counts more
+  (indole-3-carbaldehyde 14.5 to 12.8, measured 12.4), and an amidine or thioamide group lowers the pKa of
+  its neighbours as an amide does.
 - An amide drawn as its lactim, `N=C(O)`, is no longer a base. Its environment used to be `amidine_nitrogen`
   or `imine_nitrogen`.
 - Corrected pKa values: N-alkylanilines with bulky groups (N,N-diethylaniline 5.1 to 6.6, measured 6.6),
   amidines with groups on the nitrogens or on the carbon (creatinine 8.3 to 4.8, measured 4.8; their median
   error goes from 1.71 to 0.31), acylated piperazines,
   4-hydroxypyranones, hydroxycoumarins and tropolone. The IUPAC molecules without a
-  site go from 590 to 74, plus 22 acids now counted apart because their estimate is above 13.
+  site go from 590 to 73, plus 15 acids now counted apart because their estimate is above 13.
 
 ## v3.6.0 - 2026-12-26 - results measured against references
 
